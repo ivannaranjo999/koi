@@ -54,6 +54,7 @@ It listens on localhost only and needs the page's token for every action.
 - **Models:** the planner rates each ticket small, medium or large. Small work runs on Haiku, normal work on Sonnet, hard work on Opus. Each failed attempt moves the next try one tier up. All of this is configurable under `models:` in `koi.yaml`.
 - **Docs:** every change must update the README, `docs/`, help text and `CHANGELOG.md`. The reviewer rejects changes without them.
 - **Reboots and crashes:** if the machine shuts down mid-run, run `koi up` again. Runs that were cut off (no exit code, no result) are marked interrupted, their work is kept, and the stage restarts without using an attempt or moving up a model.
+- **Start at login (Linux):** `koi service install` writes a systemd user unit (`~/.config/systemd/user/koi.service`) that runs `python -m koi up`, enables it and starts it (`--no-start` only enables). `koi service status` shows enabled/active (exit 1 if not running); `koi service uninstall` removes it. The unit contains only your `PATH` (so `claude`, `docker` and `git` are found) and `KOI_HOME` if set, never secrets (those stay in `.env`); re-run `install` if your PATH or tools change. Run `loginctl enable-linger $USER` to start at boot without logging in. Logs: `journalctl --user -u koi`. `koi down` stops it cleanly and systemd does not restart it; stop it for good with `koi service uninstall`. If you started `koi up` by hand, `install` only enables the unit: run `koi down` first, then `systemctl --user start koi`.
 - **Self-update:** with `git.self_update: true` (only for koi's own repo), koi fast-forwards its checkout after a merge. It checks that the new code imports, then restarts itself. Running agents keep going.
 
 ## Commands
@@ -61,6 +62,7 @@ It listens on localhost only and needs the page's token for every action.
 | Command | What it does |
 |---|---|
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one). Stopping keeps the work. |
+| `koi service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
 | `koi idea "…"` | Give a project an idea (`-p NAME`, or run it inside the project's repo) |
 | `koi project list` · `new NAME --idea "…"` · `add PATH` | Projects. `new` creates a git repo under `projects_root`. |
 | `koi init [repo] [--auto-merge] [--verify CMD]` | Set up koi for an existing repo |

@@ -87,6 +87,16 @@ def cmd_up(args) -> int:
     return code
 
 
+def cmd_service(args) -> int:
+    from koi import service
+
+    if args.action == "install":
+        return service.install(start=not args.no_start, running_pid=_pid_alive())
+    if args.action == "uninstall":
+        return service.uninstall()
+    return service.status()
+
+
 def _start_dashboard(gcfg, quiet: bool = False) -> None:
     from koi import dashboard
 
@@ -310,6 +320,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("-d", "--detach", action="store_true", help="run in the background")
     s.add_argument("--once", action="store_true", help="run a single tick (debugging)")
     s.set_defaults(fn=cmd_up)
+
+    s = sub.add_parser("service", help="start koi at login (Linux systemd user service)")
+    s.add_argument("action", choices=["install", "uninstall", "status"])
+    s.add_argument("--no-start", action="store_true", help="install: enable for next login, don't start now")
+    s.set_defaults(fn=cmd_service)
 
     sub.add_parser("down", help="stop koi and its runs (work is kept)").set_defaults(fn=cmd_down)
 
