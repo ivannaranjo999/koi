@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `koi cost` shows average tokens per run with and without the project brain, per role (runs record whether `Brief.md` was in context; older databases are migrated automatically).
 - Brain-first role prompts: all roles read `ctx/brain/` first and follow the note rules; the planner records decisions and sets `brain_areas` (result or split-ticket front matter, sanitised); the reviewer checks map updates; a project without `Brief.md` gets a "Build the project brain" first ticket.
 - Project brain: short Obsidian-readable notes (`Brief`, `Map`, `Map - <Area>`, `Decisions`, `Log`) at `brain.path` or `~/.koi/<project>/brain/`; koi copies the relevant ones into each run's `ctx/brain/`, validates and stages what agents write to `out/brain/`, and applies it (plus a `Log.md` line) only after the ticket merges or is marked done. New `brain:` config section.
 - Work branch model: `git.work_branch` (default `dev` for new projects) is where agents branch from and auto-merge lands; `git.release_branch` (default `main`) stays untouched. A missing work branch is created from the release branch (pushed if there is a remote). `base_branch` still works (one branch for both). New keys `git.release` and `git.release_every` (used by the release step later).

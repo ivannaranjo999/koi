@@ -25,7 +25,8 @@ CREATE TABLE IF NOT EXISTS runs (
     num_turns INTEGER DEFAULT 0,
     session_id TEXT,
     outcome TEXT,
-    summary TEXT
+    summary TEXT,
+    brain INTEGER DEFAULT 0  -- 1 when Brief.md was in the run's ctx/brain
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,7 +52,15 @@ class Store:
         self.db = sqlite3.connect(path, timeout=30)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self._migrate()
         self.db.commit()
+
+    def _migrate(self) -> None:
+        """Add columns that older databases lack (CREATE TABLE IF NOT EXISTS never alters a table)."""
+        cols = {row[1] for row in self.db.execute("PRAGMA table_info(runs)")}
+        if "brain" not in cols:
+            # Runs recorded before the brain existed had no brain in context, so 0 is accurate.
+            self.db.execute("ALTER TABLE runs ADD COLUMN brain INTEGER DEFAULT 0")
 
     # runs ---------------------------------------------------------------
     def add_run(self, ticket_id: str, role: str, model: str) -> int:
@@ -98,6 +107,16 @@ class Store:
         return self.db.execute(
             "SELECT role, COUNT(*) AS runs, SUM(cost_usd) AS cost, SUM(input_tokens + cache_read_tokens) AS input,"
             " SUM(output_tokens) AS output FROM runs WHERE started_at >= ? GROUP BY role ORDER BY cost DESC",
+            (since_iso,),
+        ).fetchall()
+
+    def tokens_by_brain(self, since_iso: str) -> list[sqlite3.Row]:
+        """Per role and brain flag (0/1): finished runs and their average tokens per run (input + cache read + output)."""
+        return self.db.execute(
+            "SELECT role, COALESCE(brain, 0) AS brain, COUNT(*) AS runs,"
+            " AVG(COALESCE(input_tokens, 0) + COALESCE(cache_read_tokens, 0) + COALESCE(output_tokens, 0)) AS avg_tokens"
+            " FROM runs WHERE started_at >= ? AND status != 'running'"
+            " GROUP BY role, COALESCE(brain, 0) ORDER BY role, brain",
             (since_iso,),
         ).fetchall()
 

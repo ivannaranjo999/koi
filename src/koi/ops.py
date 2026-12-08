@@ -132,6 +132,24 @@ def resume(store: Store, board: Board, tid: str | None = None, force: bool = Fal
     return "koi resumed"
 
 
+def brain_token_lines(store: Store, since_iso: str) -> list[str]:
+    """Average tokens per run with and without the brain, per role. Roles missing either side are left out."""
+    by_role: dict[str, dict[int, tuple[int, float]]] = {}
+    for r in store.tokens_by_brain(since_iso):
+        by_role.setdefault(r["role"], {})[int(r["brain"])] = (int(r["runs"]), float(r["avg_tokens"] or 0))
+    rows = []
+    for role, sides in by_role.items():
+        if 0 not in sides or 1 not in sides:
+            continue
+        (n_no, avg_no), (n_yes, avg_yes) = sides[0], sides[1]
+        diff = f"{(avg_yes - avg_no) / avg_no * 100:+.0f}%" if avg_no else "n/a"
+        rows.append(f"  {role:<10} with brain {avg_yes:>10,.0f} (runs={n_yes})  "
+                    f"without {avg_no:>10,.0f} (runs={n_no})  {diff}")
+    if not rows:
+        return []
+    return ["Tokens per run (avg, input + cache read + output), with brain / without brain:"] + rows
+
+
 def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
     now = dt.datetime.now(dt.timezone.utc)
     starts = {"today": now.replace(hour=0, minute=0, second=0, microsecond=0),
@@ -146,6 +164,7 @@ def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
     for r in rows:
         lines.append(f"  {r['role']:<10} runs={r['runs']:<4} ${r['cost'] or 0:7.2f}  "
                      f"in={r['input'] or 0:>9} out={r['output'] or 0:>8}")
+    lines += brain_token_lines(store, since.isoformat())
     done = [t for t in board.tickets() if t.status == "done"]
     if done:
         per = [store.cost_for_ticket(t.id) for t in done]

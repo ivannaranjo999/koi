@@ -81,6 +81,7 @@ Each project has a small knowledge base of short markdown notes, readable in Obs
 - **Applied after merge:** accepted notes wait in `~/.koi/<project>/brain-pending/<ticket>/` and go into the brain only when the ticket merges (auto-merge, a merge koi detects on the remote, or `koi done` / `/done`). Then `Log.md` gets `- YYYY-MM-DD [[T-nnn]] title`. A brain error never blocks a merge.
 - **Brain-first prompts:** every role is told to read `Brief.md` and `Map.md` first and open only what the map points to, and to fix wrong notes in `out/brain/`. The planner records product decisions in `Decisions.md` and names the area notes a ticket needs (`brain_areas` in its result, or in the front matter of split tickets). The reviewer rejects stale map notes like missing docs.
 - **Bootstrap:** if the brain has no `Brief.md`, the planner's prompt says so and its first new ticket is a small "Build the project brain" ticket that the others depend on.
+- **Token saving:** each run records whether `Brief.md` was in its context. `koi cost` then prints average tokens per run (input + cache read + output) with and without the brain, per role, with the percentage difference. A role appears only when both kinds of runs exist in the period. The two groups are different tickets and often different periods (older runs predate the brain), so treat the difference as an indication, not a controlled measurement.
 - Turn it off with `brain: {enabled: false}`.
 
 ## Commands
@@ -96,7 +97,7 @@ Each project has a small knowledge base of short markdown notes, readable in Obs
 | `koi status` · `koi show T-3` · `koi logs T-3` | Board, one ticket, an agent's transcript |
 | `koi retry T-3 [--note "…"]` · `koi done T-3` | Send a ticket back to work, or close it |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause a project or one ticket |
-| `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role, setup check |
+| `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role and average tokens per run with and without the brain, setup check |
 
 ### Interactive mode
 
