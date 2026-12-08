@@ -199,3 +199,28 @@ def test_failed_push_is_retried_on_sync(cfg, tmp_path):
     assert branch not in git("ls-remote", "--heads", str(remote), cwd=cfg.repo)
     e.sync_remote(force=True)
     assert branch in git("ls-remote", "--heads", str(remote), cwd=cfg.repo)
+
+
+def test_stop_runs_interrupts_and_pauses(cfg):
+    from koi.runners import RunState
+
+    class Busy(FakeRunner):
+        stopped = []
+
+        def poll(self, handle, workdir):
+            return RunState(True, None)
+
+        def stop(self, handle):
+            self.stopped.append(handle)
+
+    store = Store(cfg.db_path)
+    e = Engine(cfg, runner=Busy(happy_agent), budget=FixedBudget(),
+               notifier=lambda *a, **k: store.event("notice", a[0]), store=store)
+    t = e.board.create("Long job")
+    e.tick()
+    assert e.store.active_runs()
+    assert e.stop_runs() == 1
+    assert e.runner.stopped
+    assert e.store.runs(t.id)[0]["status"] == "interrupted"
+    assert e.store.get("paused") == "1"
+    assert e.stop_runs() == 0
