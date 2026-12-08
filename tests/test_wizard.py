@@ -78,7 +78,7 @@ def test_init_yes(repo, capsys):
 
 def test_init_interactive(repo, monkeypatch, capsys):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    answers = iter(["", "y", "make test", "", "local"])
+    answers = iter(["", "y", "make test", "local"])
     prompts = []
 
     def fake(p):
@@ -87,7 +87,7 @@ def test_init_interactive(repo, monkeypatch, capsys):
 
     monkeypatch.setattr(builtins, "input", fake)
     assert cli.main(["init", str(repo), "--branch", "main"]) == 0
-    assert len(prompts) == 5
+    assert len(prompts) == 4
     text = (config_mod.projects()[0] / "koi.yaml").read_text()
     assert "auto_merge: true" in text and "make test" in text and "kind: local" in text
 
