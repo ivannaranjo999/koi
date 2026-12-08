@@ -79,6 +79,8 @@ Each project has a small knowledge base of short markdown notes, readable in Obs
 - **Into each run:** koi copies `Brief.md`, `Map.md` and the area maps listed in the ticket's `brain_areas` into the run's `ctx/brain/`, so agents read a few notes instead of exploring the repo. Area maps stop being added past `brain.max_context_bytes` (default 24000).
 - **Out of each run:** agents write new or changed notes to `out/brain/`. Each note needs frontmatter with `updated: YYYY-MM-DD`, at most `brain.max_note_lines` lines (default 60) and no secrets; notes that break a rule are dropped and logged as an event, never failing the run.
 - **Applied after merge:** accepted notes wait in `~/.koi/<project>/brain-pending/<ticket>/` and go into the brain only when the ticket merges (auto-merge, a merge koi detects on the remote, or `koi done` / `/done`). Then `Log.md` gets `- YYYY-MM-DD [[T-nnn]] title`. A brain error never blocks a merge.
+- **Brain-first prompts:** every role is told to read `Brief.md` and `Map.md` first and open only what the map points to, and to fix wrong notes in `out/brain/`. The planner records product decisions in `Decisions.md` and names the area notes a ticket needs (`brain_areas` in its result, or in the front matter of split tickets). The reviewer rejects stale map notes like missing docs.
+- **Bootstrap:** if the brain has no `Brief.md`, the planner's prompt says so and its first new ticket is a small "Build the project brain" ticket that the others depend on.
 - Turn it off with `brain: {enabled: false}`.
 
 ## Commands

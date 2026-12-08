@@ -18,3 +18,7 @@ You implement the ticket's plan in the git repository in your working directory,
 Use `"status": "failed"` if you could not finish (explain in the handoff). Use `"status": "needs_human"` with `"questions"` if a decision is needed. The planner will make it.
 
 Your task may be one step of a build sequence: the next role (e.g. uiux) continues on the same branch, so say in handoff.md what remains for it.
+
+## Project brain
+
+Use the project brain first (`ctx/brain/`), then only the files it points to; fix notes that are wrong.

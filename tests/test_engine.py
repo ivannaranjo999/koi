@@ -509,3 +509,80 @@ def test_brain_disabled_adds_nothing(cfg):
     run_until_quiet(e)
     assert e.merge(e.board.get(t.id))
     assert not (cfg.brain_dir / "Log.md").exists()
+
+
+def test_planner_brain_areas_land_in_meta_and_drive_assemble(cfg):
+    (cfg.brain_dir).mkdir()
+    (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-01-01\n---\nb\n")
+    for a in ("Engine", "Board"):
+        (cfg.brain_dir / f"Map - {a}.md").write_text(f"---\nupdated: 2026-01-01\n---\n{a}\n")
+    seen = {}
+
+    def agent(role, spec):
+        brain = spec.workdir / "ctx" / "brain"
+        seen[role] = sorted(p.name for p in brain.iterdir()) if brain.exists() else []
+        if role == "planner":
+            write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan",
+                                "brain_areas": ["Board", "../evil", "Board", 5, {"x": 1}]}, "# plan\n")
+        else:
+            happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.board.get(t.id).meta["brain_areas"] == ["Board", "5"]
+    assert seen["programmer"] == ["Brief.md", "Map - Board.md"]
+
+
+def test_split_ticket_keeps_brain_areas(cfg):
+    def agent(role, spec):
+        if role == "planner":
+            (spec.workdir / "out" / "tickets" / "01-a.md").write_text(
+                "---\ntitle: A\nbrain_areas: [Engine, 'a/b']\n---\n## Goal\nx\n")
+            write_result(spec, {"status": "success", "summary": "split"}, "# split\n")
+        else:
+            happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Big")
+    e.tick()
+    kids = [x for x in e.board.tickets() if x.meta.get("parent") == t.id]
+    assert kids and kids[0].meta["brain_areas"] == ["Engine"]
+
+
+def test_planner_prompt_flags_missing_brain_only(cfg):
+    prompts_seen = {}
+
+    def agent(role, spec):
+        prompts_seen.setdefault(role, (spec.workdir / "ctx" / "prompt.md").read_text())
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    e.board.create("Add feature")
+    run_until_quiet(e)
+    assert "no brain yet" in prompts_seen["planner"]
+    assert "no brain yet" not in prompts_seen["programmer"]
+
+    cfg.brain_dir.mkdir()
+    (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-01-01\n---\nb\n")
+    prompts_seen.clear()
+    e.board.create("Another")
+    run_until_quiet(e)
+    assert "no brain yet" not in prompts_seen["planner"]
+
+    cfg.brain.enabled = False
+    (cfg.brain_dir / "Brief.md").unlink()
+    prompts_seen.clear()
+    e.board.create("Third")
+    run_until_quiet(e)
+    assert "no brain yet" not in prompts_seen["planner"]
+
+
+def test_every_role_prompt_mentions_the_brain():
+    from koi import prompts
+    for role in ("planner", "programmer", "uiux", "reviewer", "tester"):
+        text = prompts.system_prompt(role)
+        assert "ctx/brain" in text
+        assert "Brief.md" in text
+    assert "stale map rows" in prompts.system_prompt("reviewer")
+    assert "brain_areas" in prompts.system_prompt("planner")

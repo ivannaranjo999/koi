@@ -24,3 +24,14 @@ Every change keeps the project's documentation true. Update the README, the `doc
 ## Decisions and why
 ## Questions for a human (if any)
 ```
+
+## Project brain
+
+The brain is a small set of markdown notes about this project. If `ctx/brain/` exists, read `Brief.md` and `Map.md` there first, then open only the files the map points to. Don't explore the repository beyond that unless the notes are missing something.
+
+If the map was wrong, or a file moved or changed role, fix the note and write the whole corrected note to `out/brain/<same name>` (for a new area use `out/brain/Map - <Area>.md`). Note rules:
+
+- Frontmatter with `updated: YYYY-MM-DD` and `tags`; link other notes with `[[wikilinks]]`.
+- Under 60 lines. Split a big note into `Map - <Area>.md` notes and link them from `Map.md`.
+- Write facts and file paths, never copied code. Use absolute dates. Never put secrets in a note.
+- Area notes have a file table (path | purpose) and a "Status and gotchas" section, newest first.

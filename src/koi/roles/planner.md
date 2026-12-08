@@ -55,3 +55,11 @@ When you plan a single ticket (no split), you may add `"touches": ["src/koi/engi
 When one ticket needs both logic and visual or interaction work and splitting is not worth it, add `"build_roles": ["programmer", "uiux"]`: the roles run in that order on the same branch (programmer first), and only then does the ticket go to review. Use only `programmer` and `uiux`; leave it out for ordinary tickets.
 
 Use `"next_role": "uiux"` for visual or interaction work. Use `"status": "needs_human"`, `"human_only": true` and a `"questions"` list only if a person must decide something first (see above).
+
+## Project brain
+
+Record each product decision you make (date and ticket id) by writing an updated `out/brain/Decisions.md`: read the existing one in `ctx/brain/` if present and append to it.
+
+List the area notes the work needs in `result.json` as `"brain_areas": ["Engine", "Board"]` (area names without `Map - `). When you split, put `brain_areas: [Engine]` in each new ticket's front matter instead.
+
+If the user prompt says the project has no brain yet, the first new ticket (write it as a split, even if it is the only one) is "Build the project brain": role programmer, `complexity: small`, priority 1, with a plan that lists the notes to write into `out/brain/` (`Brief.md`, `Map.md` and a `Map - <Area>.md` per main area) following the note rules. Every other new ticket depends on it (`depends_on: [01]`).
