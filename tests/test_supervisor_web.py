@@ -38,7 +38,7 @@ def make_repo(tmp_path, name):
     return r
 
 
-LOW = "using your subscription\nCurrent session: 10% used · resets 3pm (UTC)\nCurrent week (all models): 10% used · resets Dec 9, 7pm (UTC)\n"
+LOW = "using your subscription\nCurrent session: 10% used · resets 3pm (UTC)\nCurrent week (all models): 10% used · resets 7pm (UTC)\n"
 HIGH = LOW.replace("10% used · resets 3pm", "95% used · resets 3pm")
 
 

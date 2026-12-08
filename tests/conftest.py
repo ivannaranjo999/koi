@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -21,6 +22,11 @@ def hermetic_env(tmp_path_factory, monkeypatch):
     for who in ("AUTHOR", "COMMITTER"):
         monkeypatch.setenv(f"GIT_{who}_NAME", "koi-test")
         monkeypatch.setenv(f"GIT_{who}_EMAIL", "koi-test@example.invalid")
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    yield
+    monkeypatch.undo()  # restore TZ before re-reading it
+    time.tzset()
 
 
 def git(*args, cwd):
