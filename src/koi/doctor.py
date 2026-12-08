@@ -1,0 +1,131 @@
+"""`koi doctor`: check a project's setup and say exactly what to fix. Never prints secret values."""
+
+from __future__ import annotations
+
+import os
+import shutil
+import stat
+import subprocess
+from dataclasses import dataclass
+
+from koi import gitops, usage
+from koi.config import Config
+
+
+@dataclass
+class Check:
+    name: str
+    ok: bool
+    detail: str = ""
+    fix: str = ""
+    required: bool = True
+
+    def line(self) -> str:
+        if self.ok:
+            return f"✔ {self.name}" + (f": {self.detail}" if self.detail else "")
+        mark = "✗" if self.required else "·"
+        text = f"{mark} {self.name}" + (f": {self.detail}" if self.detail else "")
+        return text + (f"\n    fix: {self.fix}" if self.fix else "")
+
+
+def _run(cmd: list[str], timeout: int = 20) -> subprocess.CompletedProcess | None:
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def check_repo(cfg: Config) -> list[Check]:
+    repo = cfg.repo
+    if not repo.is_dir():
+        return [Check("repo", False, f"{repo} does not exist", f"fix `repo:` in {cfg.dir / 'koi.yaml'}")]
+    if not (repo / ".git").exists():
+        return [Check("repo", False, f"{repo} is not a git repository", f"run `git init` in {repo} or fix `repo:` in koi.yaml")]
+    out = [Check("repo", True, str(repo))]
+    branch, remote = cfg.git.base_branch, cfg.git.remote
+    has_branch = gitops.ref_exists(repo, f"refs/heads/{branch}") or gitops.ref_exists(repo, f"refs/remotes/{remote}/{branch}")
+    out.append(Check("base branch", has_branch, branch if has_branch else f"{branch!r} not found",
+                     f"make a first commit on {branch!r} or set `git.base_branch` in koi.yaml"))
+    try:
+        remotes = subprocess.run(["git", "remote"], cwd=repo, capture_output=True, text=True, timeout=20).stdout.split()
+    except (OSError, subprocess.SubprocessError):
+        remotes = []
+    has_remote = remote in remotes
+    out.append(Check("remote", has_remote, remote if has_remote else f"remote {remote!r} not found",
+                     f"`git remote add {remote} <url>`, or set `git.push: false` in koi.yaml", required=False))
+    return out
+
+
+def check_runner(cfg: Config) -> list[Check]:
+    if cfg.runner.kind == "local":
+        found = shutil.which("claude")
+        return [Check("claude CLI", bool(found), "found on PATH" if found else "not on PATH",
+                      "install Claude Code (https://claude.com/claude-code) and make sure `claude` is on PATH")]
+    proc = _run(["docker", "info"])
+    if proc is None or proc.returncode != 0:
+        return [Check("docker", False, "not reachable", "install/start Docker and make sure your user can run `docker info`")]
+    out = [Check("docker", True, "reachable")]
+    img = _run(["docker", "image", "inspect", cfg.runner.image])
+    ok = img is not None and img.returncode == 0
+    out.append(Check("agent image", ok, cfg.runner.image if ok else f"{cfg.runner.image} not found", "run `koi image build`"))
+    return out
+
+
+def check_credentials(cfg: Config) -> list[Check]:
+    env_file = cfg.dir / ".env"
+    if cfg.billing.mode == "api":
+        var = "ANTHROPIC_API_KEY"
+        need = True
+    else:
+        var = "CLAUDE_CODE_OAUTH_TOKEN"
+        need = cfg.runner.kind == "docker"
+    present = bool(os.environ.get(var))
+    if not need:
+        return [Check("credentials", True, "local runner uses your own `claude` login", required=False)]
+    return [Check(f"credentials ({var})", present, "set" if present else "missing",
+                  f"add {var}=... to {env_file}" + (" (get it with `claude setup-token`)" if var == "CLAUDE_CODE_OAUTH_TOKEN" else ""))]
+
+
+def check_env_perms(cfg: Config) -> list[Check]:
+    env_file = cfg.dir / ".env"
+    if not env_file.exists():
+        return [Check(".env permissions", True, "no .env file", required=False)]
+    mode = stat.S_IMODE(env_file.stat().st_mode)
+    return [Check(".env permissions", mode == 0o600, f"{mode:o}", f"run `chmod 600 {env_file}`")]
+
+
+def check_usage(cfg: Config) -> list[Check]:
+    if cfg.billing.mode != "subscription":
+        return []
+    u = usage.fetch()
+    if not u:
+        return [Check("subscription usage", False, "`claude -p \"/usage\"` could not be read",
+                      "make sure `claude` is installed and logged in with your subscription (`claude /login`)")]
+    return [Check("subscription usage", True, u.summary())]
+
+
+def check_telegram(cfg: Config) -> list[Check]:
+    has_token = bool(os.environ.get("TELEGRAM_BOT_TOKEN"))
+    if has_token and cfg.telegram.chat_ids:
+        return [Check("telegram", True, "configured", required=False)]
+    missing = []
+    if not has_token:
+        missing.append("TELEGRAM_BOT_TOKEN in .env")
+    if not cfg.telegram.chat_ids:
+        missing.append("`telegram.chat_ids` in koi.yaml")
+    return [Check("telegram", False, "not configured (optional)", "set " + " and ".join(missing), required=False)]
+
+
+def run_checks(cfg: Config) -> list[Check]:
+    checks: list[Check] = []
+    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram):
+        checks.extend(fn(cfg))
+    return checks
+
+
+def doctor(cfg: Config) -> tuple[str, int]:
+    checks = run_checks(cfg)
+    bad = [c for c in checks if c.required and not c.ok]
+    lines = [f"koi doctor · {cfg.name}"] + [c.line() for c in checks]
+    lines.append("All required checks passed." if not bad else f"{len(bad)} required check(s) failed.")
+    return "\n".join(lines), (1 if bad else 0)

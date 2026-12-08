@@ -296,6 +296,14 @@ def cmd_logs(args) -> int:
     return 0
 
 
+def cmd_doctor(args) -> int:
+    from koi import doctor
+
+    text, code = doctor.doctor(_cfg(args))
+    print(text)
+    return code
+
+
 def cmd_image(args) -> int:
     from koi.runners.docker import build_image
 
@@ -381,6 +389,8 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("logs", help="readable transcript of a run (run number or ticket id)")
     s.add_argument("target")
     s.set_defaults(fn=cmd_logs)
+
+    sub.add_parser("doctor", help="check the project's setup and say what to fix").set_defaults(fn=cmd_doctor)
 
     s = sub.add_parser("image", help="agent image")
     s.add_argument("action", choices=["build"])

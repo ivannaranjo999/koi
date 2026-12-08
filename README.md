@@ -24,6 +24,7 @@ cd ~/Code/your-project            # any git repo with a main branch
 koi init                          # creates ~/.koi/your-project/ (config, .env, board)
 koi image build                   # docker runner: build the agent image once
 claude setup-token                # subscription: paste the token into ~/.koi/your-project/.env
+koi doctor                        # checks the setup and says exactly what to fix
 koi goal "Add a --version flag to the CLI"
 koi up                            # or: koi up -d   (background)
 koi status
