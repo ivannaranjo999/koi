@@ -47,9 +47,9 @@ def test_repo_ok_branch_and_remote(cfg):
     c = {x.name: x for x in doctor.check_repo(cfg)}
     assert c["repo"].ok and c["base branch"].ok
     assert not c["remote"].ok and not c["remote"].required
-    cfg.git.base_branch = "nonexistent"
+    cfg.git.release_branch = "nonexistent"
     assert not {x.name: x for x in doctor.check_repo(cfg)}["base branch"].ok
-    cfg.git.base_branch = "main"
+    cfg.git.release_branch = "main"
     subprocess.run(["git", "remote", "add", "origin", "/x"], cwd=cfg.repo, check=True)
     assert {x.name: x for x in doctor.check_repo(cfg)}["remote"].ok
 

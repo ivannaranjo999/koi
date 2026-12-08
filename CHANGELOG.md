@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Work branch model: `git.work_branch` (default `dev` for new projects) is where agents branch from and auto-merge lands; `git.release_branch` (default `main`) stays untouched. A missing work branch is created from the release branch (pushed if there is a remote). `base_branch` still works (one branch for both). New keys `git.release` and `git.release_every` (used by the release step later).
 - Identical agent runs everywhere: both runners pass `--setting-sources project`, the local runner uses an empty per-run HOME (so it needs `CLAUDE_CODE_OAUTH_TOKEN` like Docker), the agent image pins Claude Code via `CLAUDE_CODE_VERSION`, and `koi doctor` shows the Claude Code version.
 - Build sequences: the planner may set `build_roles: [programmer, uiux]` (or a split ticket `then: [uiux]`); the coding roles run in order on the same branch before review, so uiux work is also done while building. Bounce logs name the actual role.
 - Web: SVG koi logo (inline, same drawing as `favicon.svg`) instead of the fish emoji in the header and on run cards.

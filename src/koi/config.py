@@ -96,7 +96,11 @@ class LimitsConfig:
 @dataclass
 class GitConfig:
     remote: str = "origin"
-    base_branch: str = "main"
+    base_branch: str = "main"  # legacy single-branch key: the default for release_branch
+    work_branch: str | None = None  # where agents branch from and auto-merge lands (default: release_branch)
+    release_branch: str | None = None  # where releases live (default: base_branch)
+    release: str = "auto"  # auto | manual (used by the release ticket)
+    release_every: int = 0  # merged tickets per release; 0 = off
     push: bool = True  # push ready branches to the remote
     open_pr: bool = True  # open a PR when GITHUB_TOKEN is set (only when auto_merge is off)
     auto_merge: bool = False  # merge into the base branch by itself once review and tests pass
@@ -104,6 +108,15 @@ class GitConfig:
     verify_timeout_min: int = 20
     delete_merged_branch: bool = True
     self_update: bool = False  # this project is koi itself: pull and restart after merging
+
+    def __post_init__(self) -> None:
+        # Old koi.yaml files only have base_branch: work == release, i.e. single-branch behaviour.
+        self.release_branch = self.release_branch or self.base_branch
+        self.work_branch = self.work_branch or self.release_branch
+        if self.release not in ("auto", "manual"):
+            raise ValueError("git.release must be 'auto' or 'manual'")
+        if self.release_every < 0:
+            raise ValueError("git.release_every must be 0 or more")
 
 
 @dataclass
@@ -293,7 +306,10 @@ limits:
 
 git:
   remote: origin
-  base_branch: {base_branch}
+  work_branch: {work_branch}          # agents branch from here and auto-merge lands here (same as release_branch: single-branch)
+  release_branch: {release_branch}       # where releases live; koi never merges tickets into it directly when work_branch differs
+  release: auto              # auto | manual: how work_branch is released
+  release_every: 0           # merged tickets per release (0 = off)
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
   verify_command: {verify}   # run on the merged code before pushing; empty = skip

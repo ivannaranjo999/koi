@@ -49,10 +49,10 @@ def check_repo(cfg: Config) -> list[Check]:
     if not (repo / ".git").exists():
         return [Check("repo", False, f"{repo} is not a git repository", f"run `git init` in {repo} or fix `repo:` in koi.yaml")]
     out = [Check("repo", True, str(repo))]
-    branch, remote = cfg.git.base_branch, cfg.git.remote
+    branch, remote = cfg.git.release_branch, cfg.git.remote
     has_branch = gitops.ref_exists(repo, f"refs/heads/{branch}") or gitops.ref_exists(repo, f"refs/remotes/{remote}/{branch}")
     out.append(Check("base branch", has_branch, branch if has_branch else f"{branch!r} not found",
-                     f"make a first commit on {branch!r} or set `git.base_branch` in koi.yaml"))
+                     f"make a first commit on {branch!r} or set `git.release_branch` in koi.yaml"))
     try:
         remotes = subprocess.run(["git", "remote"], cwd=repo, capture_output=True, text=True, timeout=20).stdout.split()
     except (OSError, subprocess.SubprocessError):

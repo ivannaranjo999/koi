@@ -142,6 +142,7 @@ class Engine:
         self.bot = bot
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._last_gate_reason: str | None = None
+        self._work_branch_checked = False
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
     # ------------------------------------------------------------------ loop
@@ -165,7 +166,20 @@ class Engine:
         except Exception as e:  # commands must never stop the coordinator
             self.store.event("telegram_error", describe_error(e))
 
+    def ensure_work_branch(self) -> None:
+        """Once per process (first tick): create the work branch if it is missing."""
+        if self._work_branch_checked:
+            return
+        self._work_branch_checked = True
+        g = self.cfg.git
+        remote = g.remote if gitops.has_remote(self.cfg.repo, g.remote) else None
+        try:
+            gitops.ensure_work_branch(self.cfg.repo, remote, g.work_branch, g.release_branch)
+        except gitops.GitError as e:
+            self.notify(f"could not prepare work branch {g.work_branch}: {e}", kind="error")
+
     def tick(self) -> None:
+        self.ensure_work_branch()
         self._poll_bot()
         self.check_runs()
         self.sync_remote()
@@ -350,7 +364,7 @@ class Engine:
             branch = None
             if role != "planner":
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
-            base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.base_branch)
+            base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.work_branch)
             existing = t.meta.get("branch")
             if role == "planner" and existing and gitops.ref_exists(self.cfg.repo, f"refs/heads/{existing}"):
                 gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing)  # re-plan: see work so far
@@ -581,7 +595,7 @@ class Engine:
         if not branch or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}"):
             self._fail(t, t.role, "no branch with commits was produced")
             return
-        base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.base_branch)
+        base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.work_branch)
         count = int(gitops.git("rev-list", "--count", f"{base}..refs/heads/{branch}", cwd=self.cfg.repo) or 0)
         if count == 0:
             self._fail(t, t.role, "finished without any commits")
@@ -666,11 +680,11 @@ class Engine:
                 if t.meta.get("pr"):
                     link = str(t.meta["pr"])  # already open: the push updated it
                 elif slug and token and g.open_pr:
-                    link = gitops.open_pr(slug, token, g.base_branch, branch, f"{t.id}: {t.title}",
+                    link = gitops.open_pr(slug, token, g.work_branch, branch, f"{t.id}: {t.title}",
                                           _pr_body(t, self.board))
                     self.board.update(t.id, pr=link, log=f"opened {link}")
                 elif slug:
-                    link = gitops.compare_url(slug, g.base_branch, branch)
+                    link = gitops.compare_url(slug, g.work_branch, branch)
             except gitops.GitError as e:
                 self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
         self.notify(f"{t.id} “{t.title}” is ready to merge: {link}", t.id, kind="ready_to_merge")
@@ -688,12 +702,13 @@ class Engine:
         try:
             if remote:
                 gitops.fetch_remote(repo, remote)
-            base = gitops.base_ref(repo, g.remote, g.base_branch)
+            gitops.ensure_work_branch(repo, remote, g.work_branch, g.release_branch)
+            base = gitops.base_ref(repo, g.remote, g.work_branch)
             ok, info = gitops.merge_in_workspace(repo, ws, base, branch, f"{t.id}: {t.title} (merged by koi)")
             if not ok:
                 self.board.add_handoff(t.id, "coordinator", (
                     f"# {t.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
-                    f"{g.base_branch}. Conflicting files:\n{info}\n\n## Next step\nRun `git rebase origin/main`, "
+                    f"{g.work_branch}. Conflicting files:\n{info}\n\n## Next step\nRun `git rebase origin/main`, "
                     "resolve the conflicts keeping both sides' intent, run the tests and commit.\n"))
                 self._bounce(t, "merge conflict with the base branch")
                 return False
@@ -702,21 +717,22 @@ class Engine:
                 if code != 0:
                     self.board.add_handoff(t.id, "coordinator", (
                         f"# {t.id} · coordinator\n## Checks failed after merging with the latest "
-                        f"{g.base_branch}\nCommand: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
+                        f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
                         "## Next step\nRebase onto origin/main and fix the failures.\n"))
                     self._bounce(t, f"`{g.verify_command}` failed on the merged code")
                     return False
-            gitops.publish_merge(repo, ws, info, remote, g.base_branch)
+            gitops.publish_merge(repo, ws, info, remote, g.work_branch)
         except gitops.GitError as e:
             self.notify(f"{t.id}: auto-merge failed, will retry: {e}", t.id, kind="error")
             return False
         finally:
             shutil.rmtree(ws, ignore_errors=True)
-        self.board.update(t.id, status="done", merged=info[:12], log=f"merged into {g.base_branch} ({info[:12]})")
-        self.notify(f"{t.id} “{t.title}” merged into {g.base_branch} ✔", t.id, kind="done")
+        self.board.update(t.id, status="done", merged=info[:12], log=f"merged into {g.work_branch} ({info[:12]})")
+        self.notify(f"{t.id} “{t.title}” merged into {g.work_branch} ✔", t.id, kind="done")
         if g.delete_merged_branch:
             gitops.delete_branch(repo, branch, remote)
-        if remote and gitops.fast_forward_checkout(repo, remote, g.base_branch) and g.self_update:
+        if (remote and gitops.fast_forward_checkout(repo, remote, g.work_branch)
+                and g.self_update and g.work_branch == g.release_branch):
             self.self_updated = True
         return True
 
@@ -731,7 +747,7 @@ class Engine:
                 gitops.fetch_remote(self.cfg.repo, g.remote)
             except gitops.GitError as e:
                 self.store.event("error", f"fetch failed: {e}")
-        base = gitops.base_ref(self.cfg.repo, g.remote, g.base_branch)
+        base = gitops.base_ref(self.cfg.repo, g.remote, g.work_branch)
         remote_ok = gitops.has_remote(self.cfg.repo, g.remote)
         for t in self.board.tickets():
             if t.status == "ready_to_merge" and t.meta.get("branch"):
@@ -755,9 +771,9 @@ class Engine:
                 continue
             if gitops.merges_cleanly(self.cfg.repo, branch, base) is False:
                 self.board.update(t.id, status="in_progress", attempts=0, log=(
-                    f"branch {branch} no longer merges cleanly onto {self.cfg.git.base_branch}: programmer, "
+                    f"branch {branch} no longer merges cleanly onto {self.cfg.git.work_branch}: programmer, "
                     "rebase onto origin/main and resolve the conflicts"))
-                self.notify(f"{t.id} “{t.title}” conflicts with {self.cfg.git.base_branch}; sent back to rebase",
+                self.notify(f"{t.id} “{t.title}” conflicts with {self.cfg.git.work_branch}; sent back to rebase",
                             t.id, kind="conflict", push=False)
 
     # --------------------------------------------------------- human actions

@@ -74,7 +74,7 @@ def test_init_yes(repo, capsys):
     assert "NEXT STEPS" in out and "koi up -d" in out
     pdir = config_mod.projects()[0]
     text = (pdir / "koi.yaml").read_text()
-    assert "base_branch: trunk" in text and "go test" in text
+    assert "release_branch: trunk" in text and "work_branch: dev" in text and "go test" in text
 
 
 def test_init_interactive(repo, monkeypatch, capsys):
