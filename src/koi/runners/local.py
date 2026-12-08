@@ -59,3 +59,13 @@ class LocalRunner:
 
     def cleanup(self, handle: str) -> None:
         pass
+
+    def run_command(self, repo: Path, command: str, timeout_s: int) -> tuple[int, str]:
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")}
+        try:
+            proc = subprocess.run(["bash", "-lc", command], cwd=repo, env=env, capture_output=True, text=True,
+                                  timeout=timeout_s)
+            return proc.returncode, (proc.stdout + proc.stderr)[-6000:]
+        except subprocess.TimeoutExpired:
+            return 124, f"timed out after {timeout_s}s"

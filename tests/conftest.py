@@ -43,6 +43,7 @@ class FakeRunner:
     def __init__(self, script):
         self.script = script
         self.started = []
+        self.verified = []
 
     def agent_root(self, spec):
         return str(spec.workdir)
@@ -60,6 +61,12 @@ class FakeRunner:
 
     def cleanup(self, handle):
         pass
+
+    verify_result = (0, "ok")
+
+    def run_command(self, repo, command, timeout_s):
+        self.verified.append(command)
+        return self.verify_result
 
 
 def write_result(spec, result: dict, handoff: str = "# handoff\nok\n", cost: float = 0.01, is_error=False, text="done"):

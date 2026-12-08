@@ -21,19 +21,46 @@ def koi_home() -> Path:
 
 @dataclass
 class RoleConfig:
-    model: str = "sonnet"
+    model: str = "auto"  # "auto" = pick by ticket complexity (see ModelsConfig); or a fixed model name
     max_parallel: int = 1
     max_turns: int = 60
     tools: list[str] = field(default_factory=list)
 
 
 DEFAULT_ROLES: dict[str, RoleConfig] = {
-    "planner": RoleConfig("opus", 1, 40, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]),
-    "programmer": RoleConfig("sonnet", 2, 80, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "uiux": RoleConfig("sonnet", 1, 80, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "reviewer": RoleConfig("sonnet", 2, 30, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)"]),
-    "tester": RoleConfig("sonnet", 1, 50, ["Read", "Glob", "Grep", "Write", "Bash"]),
+    "planner": RoleConfig("auto", 1, 40, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]),
+    "programmer": RoleConfig("auto", 2, 80, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
+    "uiux": RoleConfig("auto", 1, 80, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
+    "reviewer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)"]),
+    "tester": RoleConfig("auto", 1, 50, ["Read", "Glob", "Grep", "Write", "Bash"]),
 }
+
+
+TIERS = ("small", "medium", "large")
+
+
+def _default_routing() -> dict[str, dict[str, str]]:
+    # role -> ticket complexity -> model tier. Failures step up one tier at a time.
+    return {
+        "planner": {"small": "medium", "medium": "medium", "large": "large"},
+        "programmer": {"small": "small", "medium": "medium", "large": "large"},
+        "uiux": {"small": "small", "medium": "medium", "large": "large"},
+        "reviewer": {"small": "small", "medium": "medium", "large": "medium"},
+        "tester": {"small": "small", "medium": "small", "large": "medium"},
+    }
+
+
+@dataclass
+class ModelsConfig:
+    small: str = "haiku"
+    medium: str = "sonnet"
+    large: str = "opus"
+    default_complexity: str = "medium"  # for tickets the planner has not rated
+    escalate: bool = True  # each failed attempt or rejection moves the next run one tier up
+    routing: dict[str, dict[str, str]] = field(default_factory=_default_routing)
+
+    def model(self, tier: str) -> str:
+        return getattr(self, tier)
 
 
 @dataclass
@@ -60,7 +87,8 @@ class RunnerConfig:
 class LimitsConfig:
     run_timeout_min: int = 45
     max_attempts: int = 2  # failed runs per stage before asking a human
-    max_bounces: int = 3  # review/test rejections before asking a human
+    max_bounces: int = 3  # review/test rejections before re-planning
+    max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     tick_seconds: int = 5
     remote_sync_minutes: int = 5
 
@@ -70,7 +98,12 @@ class GitConfig:
     remote: str = "origin"
     base_branch: str = "main"
     push: bool = True  # push ready branches to the remote
-    open_pr: bool = True  # open a PR when GITHUB_TOKEN is set
+    open_pr: bool = True  # open a PR when GITHUB_TOKEN is set (only when auto_merge is off)
+    auto_merge: bool = False  # merge into the base branch by itself once review and tests pass
+    verify_command: str | None = None  # run on the merged result before pushing, e.g. "python3 -m pytest -q"
+    verify_timeout_min: int = 20
+    delete_merged_branch: bool = True
+    self_update: bool = False  # this project is koi itself: pull and restart after merging
 
 
 @dataclass
@@ -88,6 +121,8 @@ class Config:
     limits: LimitsConfig = field(default_factory=LimitsConfig)
     git: GitConfig = field(default_factory=GitConfig)
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
+    models: ModelsConfig = field(default_factory=ModelsConfig)
+    enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
 
     @property
@@ -121,6 +156,44 @@ def _build(cls, data: dict[str, Any] | None):
     return cls(**data)
 
 
+def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
+    data = dict(data or {})
+    routing = _default_routing()
+    for role, table in (data.pop("routing", None) or {}).items():
+        routing.setdefault(role, {}).update(table or {})
+    m = _build(ModelsConfig, data)
+    m.routing = routing
+    for role, table in routing.items():
+        for complexity, tier in table.items():
+            if complexity not in TIERS or tier not in TIERS:
+                raise ValueError(f"models.routing.{role}: use tiers {', '.join(TIERS)}")
+    if m.default_complexity not in TIERS:
+        raise ValueError(f"models.default_complexity must be one of {', '.join(TIERS)}")
+    return m
+
+
+@dataclass
+class GlobalConfig:
+    """~/.koi/config.yaml: settings shared by every project on this machine."""
+
+    max_parallel: int = 2  # agents at once across all projects
+    projects_root: str = "~/Code/koi-projects"  # where `koi project new` creates repositories
+    dashboard: bool = True  # start the dashboard container with `koi up`
+    dashboard_port: int = 7777
+    dashboard_image: str = "koi-dash:latest"
+    tick_seconds: int = 5
+
+    @property
+    def projects_path(self) -> Path:
+        return Path(self.projects_root).expanduser()
+
+
+def load_global() -> GlobalConfig:
+    path = koi_home() / "config.yaml"
+    raw = yaml.safe_load(path.read_text()) if path.exists() else None
+    return _build(GlobalConfig, raw)
+
+
 def load_dotenv(path: Path) -> None:
     """Minimal .env loader: KEY=VALUE lines; never overrides variables already set."""
     if not path.exists():
@@ -152,6 +225,8 @@ def load(project_dir: Path) -> Config:
         limits=_build(LimitsConfig, raw.get("limits")),
         git=_build(GitConfig, raw.get("git")),
         telegram=_build(TelegramConfig, raw.get("telegram")),
+        models=_build_models(raw.get("models")),
+        enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
     if cfg.billing.mode not in ("subscription", "api"):
@@ -220,7 +295,14 @@ git:
   remote: origin
   base_branch: main
   push: true                 # push branches that pass review and tests
-  open_pr: true              # needs GITHUB_TOKEN in .env; otherwise koi sends a compare link
+  auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
+  verify_command: {verify}   # run on the merged code before pushing; empty = skip
+  open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in .env, else a compare link
+
+models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
+  small: haiku               # and steps up a tier when an attempt fails
+  medium: sonnet
+  large: opus
 
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in .env as TELEGRAM_BOT_TOKEN

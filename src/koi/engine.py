@@ -22,13 +22,14 @@ from koi import budget as budget_mod
 from koi import gitops, ops, prompts
 from koi import runners as runners_mod
 from koi.board import Board, Ticket, parse as parse_ticket
-from koi.config import Config
+from koi.config import TIERS, Config
 from koi.notify import Notifier
 from koi.runners import RunSpec
 from koi.store import Store
 
 ACTIVE_STATUSES = ("backlog", "planned", "in_progress", "review", "testing")
 CODING_ROLES = ("programmer", "uiux")
+IDLE_STATES = ("idle", "blocked")
 LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|out of (?:extra )?usage|credit", re.I)
 
 
@@ -105,6 +106,7 @@ class Engine:
         self.stop_event = threading.Event()
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._last_gate_reason: str | None = None
+        self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
     # ------------------------------------------------------------------ loop
     def run_forever(self) -> None:
@@ -123,6 +125,37 @@ class Engine:
         self.check_runs()
         self.sync_remote()
         self.schedule()
+        self.update_state()
+
+    # ------------------------------------------------------------- state
+    def project_state(self) -> tuple[str, str]:
+        """(state, detail): working | waiting | paused | blocked | idle."""
+        active = self.store.active_runs()
+        if active:
+            return "working", f"{len(active)} agent(s) working"
+        if self.store.get("paused") == "1":
+            return "paused", "paused by you"
+        tickets = self.board.tickets()
+        open_ = [t for t in tickets if t.status != "done"]
+        until = self.paused_until()
+        if until and until > dt.datetime.now(dt.timezone.utc) and any(t.status in ACTIVE_STATUSES for t in open_):
+            return "waiting", f"waiting for usage/budget until {until.astimezone():%a %H:%M}"
+        if not open_:
+            return "idle", "no more work: send me an idea"
+        if any(t.status in ACTIVE_STATUSES + ("ready_to_merge",) for t in open_):
+            return "working", "work queued"
+        return "blocked", f"{len(open_)} ticket(s) need you"
+
+    def update_state(self) -> None:
+        state, detail = self.project_state()
+        previous = self.store.get("project_state")
+        if state != previous:
+            self.store.set("project_state", state)
+            if state == "idle" and previous is not None:
+                self.notify(f"{self.cfg.name}: all work is done. Send me an idea (dashboard, Telegram or "
+                            f"`koi idea \"...\"`).", kind="idle")
+            elif state == "blocked":
+                self.notify(f"{self.cfg.name}: nothing koi can do on its own; {detail}.", kind="blocked")
 
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
@@ -144,28 +177,50 @@ class Engine:
         value = self.store.get("paused_until")
         return dt.datetime.fromisoformat(value) if value else None
 
-    def schedule(self) -> None:
+    def is_paused(self) -> bool:
         if self.store.get("paused") == "1":
-            return
-        now = dt.datetime.now(dt.timezone.utc)
+            return True
         until = self.paused_until()
-        if until and now < until:
-            return
+        if until and dt.datetime.now(dt.timezone.utc) < until:
+            return True
         if until:
             self.store.set("paused_until", None)
             self.notify("Resuming after the pause.", kind="resume")
+        return False
 
+    def candidates(self) -> list[tuple[Ticket, str]]:
+        """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets."""
+        if self.is_paused():
+            return []
         tickets = self.board.tickets()
         active = self.store.active_runs()
         busy = {r["ticket_id"] for r in active}
-        candidates = [t for t in tickets if t.id not in busy and self.ready(t, tickets)]
-        if not candidates:
-            return
+        per_role: dict[str, int] = {}
+        for r in active:
+            per_role[r["role"]] = per_role.get(r["role"], 0) + 1
+        out = []
+        for t in sorted((t for t in tickets if t.id not in busy and self.ready(t, tickets)),
+                        key=lambda t: (t.priority, t.number)):
+            role = role_for(t)
+            if role is None or per_role.get(role, 0) >= self.cfg.roles[role].max_parallel:
+                continue
+            if self.budget.ticket_over_budget(t.id):
+                self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")
+                continue
+            per_role[role] = per_role.get(role, 0) + 1
+            out.append((t, role))
+        return out
 
-        gate = self.budget.gate()
-        if gate.allowed == 0:
-            self._pause_for(gate.reason, gate.resume_at)
-            return
+    def try_start(self, t: Ticket, role: str) -> bool:
+        try:
+            self.start_run(t, role)
+            return True
+        except Exception as e:
+            self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
+            self._fail(t, role, f"could not start: {e}")
+            return False
+
+    def note_gate(self, gate) -> None:
         if gate.reason != self._last_gate_reason:
             if "usage unknown" in gate.reason and "usage unknown" not in (self._last_gate_reason or ""):
                 self.notify("Can't read your Claude usage (`koi usage` to check). Running 1 agent at a time "
@@ -180,30 +235,22 @@ class Engine:
                 self.store.set(key, "1")
                 self.notify(f"Budget warning: {warning}", kind="budget")
 
-        slots = min(self.cfg.billing.max_parallel, gate.allowed) - len(active)
-        per_role: dict[str, int] = {}
-        for r in active:
-            per_role[r["role"]] = per_role.get(r["role"], 0) + 1
-        candidates.sort(key=lambda t: (t.priority, t.number))
-        for t in candidates:
+    def schedule(self) -> None:
+        """Single-project scheduling (the supervisor does this across projects)."""
+        candidates = self.candidates()
+        if not candidates:
+            return
+        gate = self.budget.gate()
+        if gate.allowed == 0:
+            self._pause_for(gate.reason, gate.resume_at)
+            return
+        self.note_gate(gate)
+        slots = min(self.cfg.billing.max_parallel, gate.allowed) - len(self.store.active_runs())
+        for t, role in candidates:
             if slots <= 0:
                 break
-            role = role_for(t)
-            if role is None:
-                continue
-            if per_role.get(role, 0) >= self.cfg.roles[role].max_parallel:
-                continue
-            if self.budget.ticket_over_budget(t.id):
-                self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")
-                continue
-            try:
-                self.start_run(t, role)
-            except Exception as e:
-                self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
-                self._fail(t, role, f"could not start: {e}")
-                continue
-            per_role[role] = per_role.get(role, 0) + 1
-            slots -= 1
+            if self.try_start(t, role):
+                slots -= 1
 
     def ready(self, t: Ticket, tickets: list[Ticket]) -> bool:
         if t.status not in ACTIVE_STATUSES:
@@ -219,8 +266,25 @@ class Engine:
 
     # ------------------------------------------------------------------- runs
     def model_for(self, t: Ticket, role: str) -> str:
-        model = str(t.meta.get("model") or "auto")
-        return self.cfg.roles[role].model if model == "auto" else model
+        """Pick the lightest model that fits: ticket complexity -> tier, one tier up per failure so far."""
+        fixed = str(t.meta.get("model") or "auto")
+        if fixed != "auto":
+            return fixed
+        if self.cfg.roles[role].model != "auto":
+            return self.cfg.roles[role].model
+        m = self.cfg.models
+        complexity = str(t.meta.get("complexity") or m.default_complexity)
+        if complexity not in TIERS:
+            complexity = m.default_complexity
+        tier = TIERS.index(m.routing.get(role, {}).get(complexity, "medium"))
+        if m.escalate:
+            failures = int(t.meta.get("attempts") or 0)
+            if role in CODING_ROLES:
+                failures += int(t.meta.get("bounces") or 0)
+            if role == "planner":
+                failures += int(t.meta.get("replans") or 0)
+            tier = min(tier + failures, len(TIERS) - 1)
+        return m.model(TIERS[tier])
 
     def start_run(self, t: Ticket, role: str) -> int:
         model = self.model_for(t, role)
@@ -234,7 +298,11 @@ class Engine:
             if role != "planner":
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.base_branch)
-            gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch)
+            existing = t.meta.get("branch")
+            if role == "planner" and existing and gitops.ref_exists(self.cfg.repo, f"refs/heads/{existing}"):
+                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing)  # re-plan: see work so far
+            else:
+                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch)
 
             ctx = workdir / "ctx"
             shutil.copy(t.path, ctx / "ticket.md")
@@ -355,7 +423,11 @@ class Engine:
 
         if result.get("status") == "needs_human":
             qs = result.get("questions") or []
-            self._needs_human(t, f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision")
+            why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
+            if role == "planner" or result.get("human_only"):
+                self._needs_human(t, why)
+            else:
+                self._replan(t, why)
         elif not ok:
             self._fail(t, role, reason)
         else:
@@ -382,7 +454,10 @@ class Engine:
             return
         next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
         role = t.role if t.role in CODING_ROLES else next_role
-        self.board.update(t.id, status="planned", role=role, attempts=0, log=f"planner: plan ready for {role}")
+        complexity = result.get("complexity") if result.get("complexity") in TIERS else t.meta.get("complexity")
+        status = "in_progress" if t.meta.get("branch") else "planned"
+        self.board.update(t.id, status=status, role=role, attempts=0, bounces=0, complexity=complexity,
+                          log=f"planner: plan ready for {role} ({complexity or 'unrated'})")
 
     def _import_tickets(self, parent: Ticket, files: list[Path]) -> list[str]:
         mapping: dict[str, str] = {}
@@ -393,10 +468,11 @@ class Engine:
             pending.append((key, meta, body))
         for key, meta, body in pending:
             role = meta.get("role") if meta.get("role") in CODING_ROLES else "programmer"
+            complexity = meta.get("complexity") if meta.get("complexity") in TIERS else None
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=int(meta.get("priority") or parent.priority), parent=parent.id,
-                depends_on=list(parent.depends_on),
+                depends_on=list(parent.depends_on), complexity=complexity,
             )
             mapping[key] = nt.id
         for key, meta, _ in pending:
@@ -430,7 +506,10 @@ class Engine:
     def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "pass":
             self.board.update(t.id, status="ready_to_merge", attempts=0, log="tester: passed")
-            self.publish(self.board.get(t.id))
+            if self.cfg.git.auto_merge:
+                self.merge(self.board.get(t.id))
+            else:
+                self.publish(self.board.get(t.id))
         else:
             self._bounce(t, "tests failed")
 
@@ -438,7 +517,7 @@ class Engine:
         bounces = int(t.meta.get("bounces") or 0) + 1
         if bounces >= self.cfg.limits.max_bounces:
             self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)")
-            self._needs_human(self.board.get(t.id), f"{why}, {bounces} times in a row", return_to="in_progress")
+            self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row")
         else:
             self.board.update(t.id, status="in_progress", bounces=bounces, attempts=0, log=f"{why}, back to the programmer")
 
@@ -447,9 +526,30 @@ class Engine:
         attempts = int(t.meta.get("attempts") or 0) + 1
         if attempts >= self.cfg.limits.max_attempts:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed: {reason}")
-            self._needs_human(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
+            if role == "planner":
+                self._needs_human(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
+            else:
+                self._replan(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
         else:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed ({reason}); retrying")
+
+    def _replan(self, t: Ticket, why: str) -> None:
+        """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
+        replans = int(t.meta.get("replans") or 0)
+        if replans >= self.cfg.limits.max_replans:
+            self._needs_human(t, f"{why} (already re-planned {replans}x)", return_to=t.status)
+            return
+        self.board.add_handoff(t.id, "coordinator", (
+            f"# {t.id} · coordinator\n## Why this ticket is back with the planner\n{why}\n\n"
+            "## What the planner should do\n- Read every handoff, including reviewer and tester reports.\n"
+            "- Answer any open questions yourself as the product owner. Choose the simplest reasonable option and "
+            "write the decision down. Ask a human only for money, security, legal, privacy or irreversible or "
+            "public actions (then set \"human_only\": true in result.json).\n"
+            "- Write a corrected, more concrete plan. Split the ticket if it is too big. Work already on the "
+            "branch is kept; say what to keep or undo.\n"))
+        self.board.update(t.id, status="backlog", attempts=0, bounces=0, replans=replans + 1,
+                          log=f"back to the planner: {why}")
+        self.store.event("replan", why, t.id)
 
     def _needs_human(self, t: Ticket, why: str, return_to: str | None = None) -> None:
         self.board.update(t.id, status="needs_human", return_to=return_to or t.status, log=f"needs human: {why}")
@@ -476,6 +576,51 @@ class Engine:
                 self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
         self.notify(f"{t.id} “{t.title}” is ready to merge: {link}", t.id, kind="ready_to_merge")
 
+    def merge(self, t: Ticket) -> bool:
+        """Merge a ticket branch into the base by itself: fresh base, merge commit, verify, push. Never forces."""
+        g, repo = self.cfg.git, self.cfg.repo
+        branch = t.meta.get("branch")
+        if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
+            self._needs_human(t, "ready to merge but its branch is missing")
+            return False
+        remote = g.remote if gitops.has_remote(repo, g.remote) else None
+        ws = self.cfg.runs_dir / f"merge-{t.id}"
+        shutil.rmtree(ws, ignore_errors=True)
+        try:
+            if remote:
+                gitops.fetch_remote(repo, remote)
+            base = gitops.base_ref(repo, g.remote, g.base_branch)
+            ok, info = gitops.merge_in_workspace(repo, ws, base, branch, f"{t.id}: {t.title} (merged by koi)")
+            if not ok:
+                self.board.add_handoff(t.id, "coordinator", (
+                    f"# {t.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
+                    f"{g.base_branch}. Conflicting files:\n{info}\n\n## Next step\nRun `git rebase origin/main`, "
+                    "resolve the conflicts keeping both sides' intent, run the tests and commit.\n"))
+                self._bounce(t, "merge conflict with the base branch")
+                return False
+            if g.verify_command:
+                code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
+                if code != 0:
+                    self.board.add_handoff(t.id, "coordinator", (
+                        f"# {t.id} · coordinator\n## Checks failed after merging with the latest "
+                        f"{g.base_branch}\nCommand: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
+                        "## Next step\nRebase onto origin/main and fix the failures.\n"))
+                    self._bounce(t, f"`{g.verify_command}` failed on the merged code")
+                    return False
+            gitops.publish_merge(repo, ws, info, remote, g.base_branch)
+        except gitops.GitError as e:
+            self.notify(f"{t.id}: auto-merge failed, will retry: {e}", t.id, kind="error")
+            return False
+        finally:
+            shutil.rmtree(ws, ignore_errors=True)
+        self.board.update(t.id, status="done", merged=info[:12], log=f"merged into {g.base_branch} ({info[:12]})")
+        self.notify(f"{t.id} “{t.title}” merged into {g.base_branch} ✔", t.id, kind="done")
+        if g.delete_merged_branch:
+            gitops.delete_branch(repo, branch, remote)
+        if remote and gitops.fast_forward_checkout(repo, remote, g.base_branch) and g.self_update:
+            self.self_updated = True
+        return True
+
     def sync_remote(self, force: bool = False) -> None:
         now = dt.datetime.now(dt.timezone.utc)
         if not force and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
@@ -495,6 +640,8 @@ class Engine:
                 if gitops.is_merged(self.cfg.repo, branch, base, t.id):
                     self.board.update(t.id, status="done", log="merged")
                     self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
+                elif g.auto_merge:
+                    self.merge(t)  # an earlier auto-merge did not finish: try again
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
                     self.publish(t)  # an earlier push failed (e.g. no access yet): try again
 

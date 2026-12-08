@@ -66,6 +66,19 @@ class DockerRunner:
     def cleanup(self, handle: str) -> None:
         subprocess.run(["docker", "rm", "-f", handle], capture_output=True)
 
+    def run_command(self, repo: Path, command: str, timeout_s: int) -> tuple[int, str]:
+        """Run a shell command (e.g. the test suite) in a throwaway agent container. No credentials."""
+        name = f"koi-verify-{os.getpid()}-{abs(hash(str(repo))) % 10**8}"
+        args = ["docker", "run", "--rm", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
+                "-v", f"{repo}:{ROOT}/repo", "-w", f"{ROOT}/repo", "-e", "HOME=/tmp",
+                "--cpus", self.cfg.cpus, "--memory", self.cfg.memory, self.cfg.image, "bash", "-lc", command]
+        try:
+            proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout_s)
+            return proc.returncode, (proc.stdout + proc.stderr)[-6000:]
+        except subprocess.TimeoutExpired:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True)
+            return 124, f"timed out after {timeout_s}s"
+
 
 def image_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "agent_image"

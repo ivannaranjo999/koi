@@ -78,6 +78,55 @@ def harvest(host: Path, ws: Path, branch: str) -> str:
     return git("rev-parse", f"refs/heads/{branch}", cwd=host)
 
 
+def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: str) -> tuple[bool, str]:
+    """Check out `base` in a fresh ws and merge the branch with a merge commit.
+
+    Returns (True, merged sha) or (False, conflicting file list). The host repo is not touched.
+    """
+    prepare_workspace(host, ws, base, None)
+    git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
+    proc = subprocess.run(["git", "merge", "--no-ff", "-m", message, branch], cwd=ws, capture_output=True, text=True)
+    if proc.returncode != 0:
+        files = git("diff", "--name-only", "--diff-filter=U", cwd=ws, check=False)
+        git("merge", "--abort", cwd=ws, check=False)
+        return False, files or proc.stdout.strip() or proc.stderr.strip()
+    return True, git("rev-parse", "HEAD", cwd=ws)
+
+
+def publish_merge(host: Path, ws: Path, sha: str, remote: str | None, base_branch: str) -> None:
+    """Bring the merge commit into the host repo and push it to the remote's base branch (never forced)."""
+    git("fetch", "-q", str(ws), f"+{sha}:refs/koi/merge", cwd=host)
+    if remote:
+        git("push", "-q", remote, f"refs/koi/merge:refs/heads/{base_branch}", cwd=host)
+        git("fetch", "-q", remote, cwd=host)
+    elif current_branch(host) != base_branch:
+        git("update-ref", f"refs/heads/{base_branch}", sha, cwd=host)
+    else:
+        raise GitError(f"{base_branch} is checked out in {host} and there is no remote: merge it yourself "
+                       f"(git merge --ff-only {sha})")
+    git("update-ref", "-d", "refs/koi/merge", cwd=host, check=False)
+
+
+def current_branch(host: Path) -> str:
+    return git("symbolic-ref", "--quiet", "--short", "HEAD", cwd=host, check=False)
+
+
+def fast_forward_checkout(host: Path, remote: str, base_branch: str) -> bool:
+    """If the host has the base branch checked out with no local changes, fast-forward it. Never forces."""
+    if current_branch(host) != base_branch or git("status", "--porcelain", "--untracked-files=no", cwd=host):
+        return False
+    proc = subprocess.run(["git", "merge", "-q", "--ff-only", f"refs/remotes/{remote}/{base_branch}"],
+                          cwd=host, capture_output=True, text=True)
+    return proc.returncode == 0
+
+
+def delete_branch(host: Path, branch: str, remote: str | None) -> None:
+    if remote and ref_exists(host, f"refs/remotes/{remote}/{branch}"):
+        git("push", "-q", remote, "--delete", branch, cwd=host, check=False)
+    if current_branch(host) != branch:
+        git("branch", "-q", "-D", branch, cwd=host, check=False)
+
+
 def has_remote(host: Path, remote: str) -> bool:
     return remote in git("remote", cwd=host, check=False).split()
 
