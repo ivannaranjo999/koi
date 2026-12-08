@@ -393,14 +393,17 @@ class Engine:
                 shutil.copy(self.board.summary_path, ctx / "project-summary.md")
             has_diff = role == "reviewer"
             has_brain = False
+            brain_in_context = False  # Brief.md was copied: the run had the brain (for `koi cost`)
             brain_missing = False
             if self.cfg.brain.enabled:
                 brain_missing = role == "planner" and not (self.cfg.brain_dir / "Brief.md").is_file()
                 try:
                     areas = t.meta.get("brain_areas") or []
-                    brain_mod.assemble(self.cfg.brain_dir, [str(a) for a in areas] if isinstance(areas, list) else [],
-                                       ctx / "brain", self.cfg.brain.max_context_bytes)
+                    copied = brain_mod.assemble(self.cfg.brain_dir,
+                                                [str(a) for a in areas] if isinstance(areas, list) else [],
+                                                ctx / "brain", self.cfg.brain.max_context_bytes)
                     has_brain = True
+                    brain_in_context = "Brief.md" in copied
                 except Exception as e:  # a brain problem never stops a run
                     self.store.event("brain_error", f"could not assemble brain: {e}", t.id)
             if has_diff:
@@ -425,7 +428,7 @@ class Engine:
             self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
                                   workdir=str(workdir))
             raise
-        self.store.update_run(run_id, handle=handle, workdir=str(workdir))
+        self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
         changes: dict[str, Any] = {}
         if t.status == "planned":
             changes["status"] = "in_progress"
