@@ -68,8 +68,8 @@ def cmd_up(args) -> int:
         with open(log, "ab") as fh:
             proc = subprocess.Popen(cmd, stdout=fh, stderr=fh, stdin=subprocess.DEVNULL, start_new_session=True)
         print(f"koi is up (pid {proc.pid}); log: {log}")
-        if gcfg.dashboard:
-            _start_dashboard(gcfg)
+        if gcfg.dashboard:  # the background process starts it; only one place may, or they race
+            print(f"dashboard: http://localhost:{gcfg.dashboard_port} (starting)")
         return 0
     if gcfg.dashboard and not os.environ.get("KOI_NO_DASH"):
         _start_dashboard(gcfg, quiet=bool(os.environ.get("KOI_RESTARTED")))

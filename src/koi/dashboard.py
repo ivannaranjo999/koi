@@ -78,6 +78,8 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None) -> str:
                 "-v", f"{home}:{home}", "-e", f"KOI_HOME={home}", "--label", f"koi.code={code}",
                 gcfg.dashboard_image)
     if p.returncode != 0:
+        if container_code() == code:  # someone else started the same version at the same moment
+            return url
         raise RuntimeError(f"could not start the dashboard: {p.stderr.strip()[-500:]}")
     return url
 
