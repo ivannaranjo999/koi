@@ -102,7 +102,7 @@ def is_merged(host: Path, branch: str, base: str, ticket_id: str) -> bool:
 
 def github_slug(host: Path, remote: str) -> str | None:
     url = git("remote", "get-url", remote, cwd=host, check=False)
-    m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?/?$", url)
+    m = re.search(r"github[\w.-]*[:/]([^/:]+/[^/]+?)(?:\.git)?/?$", url)  # github.com or an ssh alias like github-koi
     return m.group(1) if m else None
 
 
