@@ -26,6 +26,8 @@ def _pid_alive(cfg=None) -> int | None:
             continue
         try:
             pid = int(path.read_text().strip())
+            if pid == os.getpid():  # after a self-update koi exec()s itself and keeps its pid
+                continue
             os.kill(pid, 0)
             return pid
         except (OSError, ValueError):

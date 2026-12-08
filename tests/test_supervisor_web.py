@@ -221,3 +221,13 @@ def test_transcript_endpoint(web, home):
     store.update_run(rid, workdir=str(wd))
     data = json.loads(call(web + f"/api/projects/webby/runs/{rid}/transcript")[1])
     assert "hello from the pond" in data["text"] and data["running"]
+
+
+def test_restart_does_not_see_itself_as_already_running(home, monkeypatch):
+    import os
+
+    from koi import cli
+    from koi.supervisor import pid_path
+
+    pid_path().write_text(str(os.getpid()))
+    assert cli._pid_alive() is None

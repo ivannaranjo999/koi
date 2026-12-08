@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: after a self-update koi no longer mistakes its own process for an already running koi and exits.
+
 - Telegram commands: `/status`, `/goal`, `/show`, `/retry`, `/done`, `/pause`, `/resume`, `/cost`, `/usage`, `/stop`, polled inside the engine loop (see README, Telegram).
 - Multi-project supervisor: one `koi up` runs every project with a shared agent limit and one usage check.
 - Web dashboard in Docker (`koi dash`, http://localhost:7777): ideas, new projects, live agents and transcripts, boards, usage meters, costs, idle and blocked states.
