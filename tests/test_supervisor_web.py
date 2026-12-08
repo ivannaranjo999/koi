@@ -178,6 +178,16 @@ def test_page_embeds_token_and_lists_projects(web):
     assert data["projects"][0]["state"] == "stopped"
 
 
+def test_page_uses_inline_svg_koi_not_fish_emoji(web):
+    status, html = call(web + "/")
+    assert status == 200
+    assert "\U0001F41F" not in html  # the fish emoji renders differently per OS
+    brand = html[html.index('class="brand"'):html.index("</div>", html.index('class="brand"'))]
+    assert "<svg" in brand and 'aria-hidden="true"' in brand
+    assert "KOI_SVG" in html and "koiIcon(\"fish\")" in html
+    assert "http://" not in html.replace("http://www.w3.org/2000/svg", "") and "https://" not in html
+
+
 def test_idea_via_api_creates_backlog_ticket(web, home):
     status, body = call(web + "/api/projects/webby/ideas", {"text": "Add dark mode\nwith a toggle in settings"})
     assert status == 200, body

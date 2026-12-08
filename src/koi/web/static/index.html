@@ -76,6 +76,8 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .agent{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:rgba(8,33,41,.6)}
 .agent .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .fish{display:inline-block;animation:swim 3s ease-in-out infinite}
+.brand .koi-logo svg{display:block;width:26px;height:26px}
+.fish svg{width:16px;height:16px;vertical-align:middle;margin-right:6px}
 @keyframes swim{50%{transform:translateX(6px) rotate(-6deg)}}
 pre{white-space:pre-wrap;word-break:break-word;background:#061a20;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0 0;max-height:360px;overflow:auto}
 .events{max-height:420px;overflow:auto}
@@ -102,7 +104,7 @@ th{color:var(--muted);font-weight:500}
 </head>
 <body>
 <header>
-  <div class="brand"><span aria-hidden="true">🐟</span> koi <small id="ver"></small></div>
+  <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0b2a33"/><path d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z" fill="#ff8a5b"/><circle cx="24" cy="31" r="2" fill="#0b2a33"/><path d="M30 27c3 2 3 6 0 8" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
   <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
   <div class="meters" id="meters" aria-label="Claude usage"></div>
   <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
@@ -176,6 +178,9 @@ const COLS = [["backlog","Ideas"],["planned","Planned"],["in_progress","Building
 const $ = s => document.querySelector(s);
 let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
 
+// Static trusted markup only (never user data): the koi drawn in SVG, same as favicon.svg.
+const KOI_SVG = '<svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0b2a33"/><path d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z" fill="#ff8a5b"/><circle cx="24" cy="31" r="2" fill="#0b2a33"/><path d="M30 27c3 2 3 6 0 8" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg>';
+function koiIcon(cls){ const e = el("span",{class:cls,"aria-hidden":"true"}); e.innerHTML = KOI_SVG; return e; }
 function el(tag, attrs={}, ...kids){
   const e = document.createElement(tag);
   for (const [k,v] of Object.entries(attrs)){
@@ -256,7 +261,7 @@ function renderAgents(o){
     const open = state.openRun===`${r.project}/${r.id}`;
     const div = el("div",{class:"agent"},
       el("div",{class:"top"},
-        el("div",{}, el("span",{class:"fish","aria-hidden":"true"},"🐟 "), el("strong",{}, r.role), " · ", r.project, " ", el("span",{class:"muted"}, r.ticket)),
+        el("div",{}, koiIcon("fish"), el("strong",{}, r.role), " · ", r.project, " ", el("span",{class:"muted"}, r.ticket)),
         el("span",{class:"tag live"}, `${r.model} · ${ago(r.started)}`)),
       el("div",{class:"row",style:"margin-top:8px"}, el("button",{class:"fit",onclick:()=>{ state.openRun = open?null:`${r.project}/${r.id}`; refresh(); }}, open?"Hide transcript":"Watch live"),
         el("button",{class:"fit ghost",onclick:()=>openTicket(r.project, r.ticket)}, "Ticket")));
