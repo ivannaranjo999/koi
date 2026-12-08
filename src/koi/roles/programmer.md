@@ -22,3 +22,5 @@ Your task may be one step of a build sequence: the next role (e.g. uiux) continu
 ## Project brain
 
 Use the project brain first (`ctx/brain/`), then only the files it points to; fix notes that are wrong.
+
+If `ctx/brain-staged/` exists, it holds notes earlier runs of this ticket wrote; they stay staged, so write to `out/brain/` only the notes you change (whole note).

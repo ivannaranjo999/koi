@@ -23,7 +23,7 @@ def system_prompt(role: str, override_dir: Path | None = None) -> str:
 
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
                 branch: str | None, has_diff: bool, has_brain: bool = False,
-                brain_missing: bool = False) -> str:
+                brain_missing: bool = False, has_staged_brain: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -35,6 +35,9 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         lines += [f"  - {root}/ctx/handoffs/{name}" for name in handoffs]
     if has_brain:
         lines.append(f"- Project brain: read {root}/ctx/brain/ first; write new or changed notes to {root}/out/brain/")
+    if has_staged_brain:
+        lines.append("- Brain notes this ticket already changed (staged, applied after merge): "
+                     f"{root}/ctx/brain-staged/")
     if brain_missing and role == "planner":
         lines.append("- This project has no brain yet (no Brief.md). Make the first new ticket \"Build the project brain\" "
                      "(see your role instructions).")

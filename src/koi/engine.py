@@ -396,6 +396,7 @@ class Engine:
             has_brain = False
             brain_in_context = False  # Brief.md was copied: the run had the brain (for `koi cost`)
             brain_missing = False
+            has_staged = False  # this ticket's staged brain notes (not applied yet) were copied
             if self.cfg.brain.enabled:
                 brain_missing = role == "planner" and not (self.cfg.brain_dir / "Brief.md").is_file()
                 try:
@@ -407,6 +408,12 @@ class Engine:
                     brain_in_context = "Brief.md" in copied
                 except Exception as e:  # a brain problem never stops a run
                     self.store.event("brain_error", f"could not assemble brain: {e}", t.id)
+                try:
+                    has_staged = bool(brain_mod.copy_staged(self.cfg.brain_pending_dir / t.id,
+                                                            ctx / "brain-staged"))
+                except Exception as e:  # a brain problem never stops a run
+                    shutil.rmtree(ctx / "brain-staged", ignore_errors=True)  # no partial set
+                    self.store.event("brain_error", f"could not copy staged brain notes: {e}", t.id)
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
 
@@ -423,7 +430,7 @@ class Engine:
             (ctx / "system.md").write_text(prompts.system_prompt(role, self.cfg.roles_dir))
             (ctx / "prompt.md").write_text(
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
-                                    brain_missing))
+                                    brain_missing, has_staged_brain=has_staged))
             handle = self.runner.start(spec)
         except Exception:
             self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",

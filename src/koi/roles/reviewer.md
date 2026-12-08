@@ -25,4 +25,6 @@ Be strict about real problems and relaxed about taste. Don't request changes for
 
 ## Project brain
 
-Use the project brain first (`ctx/brain/`), then only the files it points to. Check that map notes affected by the diff are updated, like docs (changes in `out/brain/`); request changes for stale map rows (moved, removed or renamed files, changed purpose).
+Use the project brain first (`ctx/brain/`), then only the files it points to. Check that map notes affected by the diff are updated, like docs; request changes for stale map rows (moved, removed or renamed files, changed purpose).
+
+Brain notes the ticket changed are in `ctx/brain-staged/` (they are not in the diff). Review them like docs: at most 60 lines, frontmatter with `updated:`, no secrets, map rows point to existing files, `[[links]]` resolve. If the ticket's work is brain notes and `ctx/brain-staged/` is missing, request changes.
