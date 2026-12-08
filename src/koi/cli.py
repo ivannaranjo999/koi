@@ -10,8 +10,17 @@ import sys
 import time
 from pathlib import Path
 
-from koi import __version__, config as config_mod, ops
+from koi import __version__, config as config_mod, ops, prompt
 from koi.board import STATUSES, Board, normalize_id
+
+_SUBS: dict = {}  # subcommand name -> its parser (so a missing argument gives today's usage error)
+HINT = "Run without arguments in a terminal to be asked for them (see --no-input)."
+
+
+def _missing(name: str, what: str) -> None:
+    """Fail exactly like argparse does for a required argument (usage text, exit code 2)."""
+    _SUBS[name].error(f"the following arguments are required: {what}")
+
 
 def _cfg(args) -> config_mod.Config:
     return config_mod.find_project(getattr(args, "project", None))
@@ -40,9 +49,17 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
     """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS."""
     from koi import projects, wizard
 
+    if repo_arg is None and args.cmd == "project":
+        if not prompt.interactive(args):
+            _missing("project", "target")
+        here = Path.cwd()
+        repo_arg = prompt.ask("Path of the git repository", str(here) if (here / ".git").exists() else "")
+        if not repo_arg:
+            print("koi: no path given", file=sys.stderr)
+            return None
     repo = Path(repo_arg or ".").expanduser().resolve()
     name, auto_merge, verify, branch, runner = args.name, args.auto_merge, args.verify, args.branch, args.runner
-    interactive = sys.stdin.isatty() and not args.yes
+    interactive = prompt.interactive(args) and not args.yes
     if not (repo / ".git").exists():
         print(f"koi: {repo} is not a git repository", file=sys.stderr)
         return None
@@ -202,6 +219,18 @@ def cmd_project(args) -> int:
         return 0
     try:
         if args.action == "new":
+            if args.target is None:
+                if not prompt.interactive(args):
+                    _missing("project", "target")
+                while True:
+                    args.target = prompt.ask("Project name")
+                    try:
+                        projects.check_name(args.target)
+                        break
+                    except projects.ProjectError as e:
+                        print(f"  {e}")
+                if args.idea is None:
+                    args.idea = prompt.ask_multiline("First idea for the planner (empty = none)") or None
             pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge)
             print(f"created {pdir.name}: repo {config_mod.load(pdir).repo}"
                   + (" · idea queued for the planner" if args.idea else ""))
@@ -241,9 +270,58 @@ def cmd_status(args) -> int:
     return 0
 
 
+def _cfg_ask(args) -> config_mod.Config:
+    """Like _cfg, but in a terminal with several projects and no clue which one, let the user pick."""
+    if prompt.interactive(args) and not args.project and not os.environ.get("KOI_PROJECT"):
+        rows = config_mod.projects()
+        if len(rows) > 1:
+            try:
+                return config_mod.find_project(None)
+            except SystemExit:
+                cfgs = [config_mod.load(r) for r in rows]
+                i = prompt.choose("Which project?", [f"{c.name}  ({c.repo})" for c in cfgs])
+                return cfgs[i]
+    return _cfg(args)
+
+
+def _idea_flow(args) -> tuple[str, str | None, int] | None:
+    while True:
+        title = prompt.ask("Title (one line)")
+        if title:
+            break
+        print("  a title is needed")
+    details = args.details
+    if details is None:
+        details = prompt.ask_multiline("Details") or None
+    while True:
+        pr = prompt.ask("Priority 1-5 (1 = most urgent)", str(args.priority))
+        if pr.isdigit() and 1 <= int(pr) <= 5:
+            break
+        print("  please enter a number from 1 to 5")
+    priority = int(pr)
+    if priority != 1 and prompt.confirm("Urgent? (makes it priority 1)", False):
+        priority = 1
+    print(f"\nSummary:\n  title:    {title}\n  priority: {priority}\n  details:  "
+          + (details.replace("\n", "\n            ") if details else "(none)"))
+    if not prompt.confirm("Create it?", True):
+        return None
+    return title, details, priority
+
+
 def cmd_goal(args) -> int:
-    cfg = _cfg(args)
-    print(ops.create_goal(Board(cfg.board_dir), " ".join(args.text), args.details, args.priority))
+    if args.text:
+        cfg = _cfg(args)
+        print(ops.create_goal(Board(cfg.board_dir), " ".join(args.text), args.details, args.priority))
+        return 0
+    if not prompt.interactive(args):
+        _missing(args.cmd, "text")
+    cfg = _cfg_ask(args)
+    made = _idea_flow(args)
+    if made is None:
+        print("nothing created")
+        return 1
+    title, details, priority = made
+    print(ops.create_goal(Board(cfg.board_dir), title, details, priority))
     return 0
 
 
@@ -257,25 +335,66 @@ def cmd_new(args) -> int:
     return 0
 
 
+def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None:
+    """The ticket id from args, or (in a terminal) one picked from a list. None = nothing to pick."""
+    if args.id:
+        return args.id
+    if not prompt.interactive(args):
+        _missing(name, "id")
+    ts = [t for t in board.tickets() if t.status not in skip]
+    ts.sort(key=lambda t: (t.status not in first, t.number))
+    if not ts:
+        print("no tickets to pick from")
+        return None
+    i = prompt.choose("Which ticket?", [f"{t.id}  {t.status:<12} {t.title}" for t in ts])
+    return ts[i].id
+
+
 def cmd_show(args) -> int:
     cfg = _cfg(args)
     store, board = _stores(cfg)
-    print(ops.show_text(cfg, board, store, args.id))
+    tid = _pick_ticket(args, board, "show")
+    if tid is None:
+        return 1
+    print(ops.show_text(cfg, board, store, tid))
     return 0
 
 
 def cmd_set_status(args, status: str, note: str) -> int:
-    print(ops.set_status(Board(_cfg(args).board_dir), args.id, status, note))
+    board = Board(_cfg(args).board_dir)
+    tid = _pick_ticket(args, board, args.cmd, skip=("done",))
+    if tid is None:
+        return 1
+    print(ops.set_status(board, tid, status, note))
     return 0
 
 
 def cmd_retry(args) -> int:
-    print(ops.retry(Board(_cfg(args).board_dir), args.id, args.note, args.to))
+    board = Board(_cfg(args).board_dir)
+    tid = _pick_ticket(args, board, "retry", first=("needs_human",))
+    if tid is None:
+        return 1
+    print(ops.retry(board, tid, args.note, args.to))
     return 0
 
 
 def cmd_move(args) -> int:
-    return cmd_set_status(args, args.status, f"moved to {args.status}")
+    board = Board(_cfg(args).board_dir)
+    if not args.id and not prompt.interactive(args):
+        _missing("move", "id, status")
+    tid = _pick_ticket(args, board, "move")
+    if tid is None:
+        return 1
+    status = args.status
+    if not status:
+        if not prompt.interactive(args):
+            _missing("move", "status")
+        cur = board.get(tid).status
+        opts = list(STATUSES)
+        status = opts[prompt.choose(f"Move {tid} to which status?", opts,
+                                    default=opts.index(cur) if cur in opts else None)]
+    print(ops.set_status(board, tid, status, f"moved to {status}"))
+    return 0
 
 
 def cmd_pause(args) -> int:
@@ -311,6 +430,15 @@ def cmd_logs(args) -> int:
     cfg = _cfg(args)
     store = Store(cfg.db_path)
     target = args.target
+    if not target:
+        if not prompt.interactive(args):
+            _missing("logs", "target")
+        runs = store.runs(None, 15)
+        if not runs:
+            print("no runs yet")
+            return 1
+        i = prompt.choose("Which run?", [f"#{r['id']}  {r['ticket_id']}  {r['role']}  {r['status']}" for r in runs])
+        target = str(runs[i]["id"])
     run = store.run(int(target)) if target.isdigit() else (store.runs(normalize_id(target), 1) or [None])[0]
     if not run:
         print("no such run")
@@ -340,8 +468,11 @@ def cmd_image(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="koi", description="A self-hosted software team of Claude Code agents.")
     p.add_argument("-p", "--project", help="project name (default: the one whose repo you are in)")
+    p.add_argument("--no-input", action="store_true",
+                   help="never ask questions, even in a terminal: a missing argument is an error")
     p.add_argument("--version", action="version", version=f"koi {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
+    _SUBS.clear()
 
     s = sub.add_parser("init", help="set up koi for a git repository")
     s.add_argument("repo", nargs="?")
@@ -374,7 +505,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--port", type=int, default=0)
     s.set_defaults(fn=cmd_dash)
 
-    s = sub.add_parser("project", help="list projects, create a new one from an idea, or add a repository")
+    s = sub.add_parser("project", help="list projects, create a new one from an idea, or add a repository",
+                       epilog="`new` and `add` without a name/path: " + HINT)
     s.add_argument("action", choices=["list", "new", "add"])
     s.add_argument("target", nargs="?", help="new: project name · add: path to a git repository")
     s.add_argument("--idea", help="new: the first idea for the planner")
@@ -392,8 +524,8 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_status)
 
     for name in ("idea", "goal"):
-        s = sub.add_parser(name, help="give the team an idea; the planner takes it from there")
-        s.add_argument("text", nargs="+")
+        s = sub.add_parser(name, help="give the team an idea; the planner takes it from there", epilog=HINT)
+        s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
         s.add_argument("--details")
         s.add_argument("--priority", type=int, default=3)
         s.set_defaults(fn=cmd_goal)
@@ -407,23 +539,23 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--depends", help="comma-separated ticket ids")
     s.set_defaults(fn=cmd_new)
 
-    s = sub.add_parser("show", help="show a ticket, its latest handoff and runs")
-    s.add_argument("id")
+    s = sub.add_parser("show", help="show a ticket, its latest handoff and runs", epilog=HINT)
+    s.add_argument("id", nargs="?")
     s.set_defaults(fn=cmd_show)
 
-    s = sub.add_parser("retry", help="send a ticket back to work (after needs_human)")
-    s.add_argument("id")
+    s = sub.add_parser("retry", help="send a ticket back to work (after needs_human)", epilog=HINT)
+    s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
     s.add_argument("--to", choices=["backlog", "planned", "in_progress", "review", "testing"])
     s.add_argument("--note", help="add a note for the agents")
     s.set_defaults(fn=cmd_retry)
 
-    s = sub.add_parser("done", help="mark a ticket done")
-    s.add_argument("id")
+    s = sub.add_parser("done", help="mark a ticket done", epilog=HINT)
+    s.add_argument("id", nargs="?")
     s.set_defaults(fn=lambda a: cmd_set_status(a, "done", "marked done"))
 
-    s = sub.add_parser("move", help="set a ticket's status")
-    s.add_argument("id")
-    s.add_argument("status", choices=STATUSES)
+    s = sub.add_parser("move", help="set a ticket's status", epilog=HINT)
+    s.add_argument("id", nargs="?")
+    s.add_argument("status", nargs="?", choices=STATUSES)
     s.set_defaults(fn=cmd_move)
 
     s = sub.add_parser("pause", help="pause koi, or one ticket")
@@ -443,8 +575,8 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
     s.set_defaults(fn=cmd_cost)
 
-    s = sub.add_parser("logs", help="readable transcript of a run (run number or ticket id)")
-    s.add_argument("target")
+    s = sub.add_parser("logs", help="readable transcript of a run (run number or ticket id)", epilog=HINT)
+    s.add_argument("target", nargs="?", help="run number or ticket id (a list of recent runs is shown when missing)")
     s.set_defaults(fn=cmd_logs)
 
     sub.add_parser("doctor", help="check the project's setup and say what to fix").set_defaults(fn=cmd_doctor)
@@ -454,6 +586,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--tag")
     s.set_defaults(fn=cmd_image)
 
+    _SUBS.update(sub.choices)
     args = p.parse_args(argv)
     try:
         return int(args.fn(args) or 0)

@@ -49,8 +49,9 @@ def test_ask_defaults_and_cancel():
     def eof(p):
         raise EOFError
 
-    with pytest.raises(SystemExit):
+    with pytest.raises(SystemExit) as e:
         wizard.ask("Q", "d", eof)
+    assert e.value.code == 130
 
 
 def test_next_steps(cfg):

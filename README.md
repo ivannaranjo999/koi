@@ -83,6 +83,17 @@ It listens on localhost only and needs the page's token for every action.
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause a project or one ticket |
 | `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role, setup check |
 
+### Interactive mode
+
+Run a command in a terminal **without** its required arguments and koi asks for them, with defaults in brackets:
+
+- `koi idea` (or `goal`): project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), urgent? (= priority 1), then a summary to confirm.
+- `koi show`, `retry`, `done`, `move`: pick a ticket from a numbered list (`move` then asks for the status; `retry` lists needs_human tickets first).
+- `koi logs`: pick one of the recent runs.
+- `koi project new`: name and first idea. `koi project add`: path (default: the current folder if it is a git repo).
+
+With all arguments given nothing is asked and the output is unchanged. When stdin is not a terminal (scripts, pipes, CI) or you pass the global `--no-input` flag (`koi --no-input retry`), koi never asks and a missing argument is the usual usage error (exit 2). Ctrl+C or Ctrl+D cancels with exit 130.
+
 ## Telegram
 
 Get notifications and control koi from your phone.
