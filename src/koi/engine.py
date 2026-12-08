@@ -96,6 +96,9 @@ def parse_stream(path: Path) -> StreamStats:
     return stats
 
 
+MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
+
+
 def read_result(out: Path) -> dict[str, Any]:
     try:
         data = json.loads((out / "result.json").read_text())
@@ -400,9 +403,22 @@ class Engine:
                     self.runner.stop(run["handle"])
                     self.finish_run(run, timed_out=True)
                 continue
-            self.finish_run(run)
+            # The wrapper script always writes out/exit_code when claude ends. No exit code and no
+            # result means the run was killed from outside (reboot, docker stop): not the agent's fault.
+            lost = runners_mod.read_exit_code(workdir) is None and not read_result(workdir / "out")
+            self.finish_run(run, lost=lost)
 
-    def finish_run(self, run, interrupted: bool = False, timed_out: bool = False) -> None:
+    def _lost_too_often(self, tid: str, role: str) -> bool:
+        streak = 0
+        for r in self.store.runs(tid):
+            if r["status"] == "running" or r["role"] != role:
+                continue
+            if r["outcome"] != "host_restart":
+                break
+            streak += 1
+        return streak >= MAX_HOST_RESTARTS
+
+    def finish_run(self, run, interrupted: bool = False, timed_out: bool = False, lost: bool = False) -> None:
         workdir = Path(run["workdir"])
         out, role, tid = workdir / "out", run["role"], run["ticket_id"]
         stats = parse_stream(out / "stream.jsonl")
@@ -442,6 +458,15 @@ class Engine:
             need = "ANTHROPIC_API_KEY" if self.cfg.billing.mode == "api" else "CLAUDE_CODE_OAUTH_TOKEN (run `claude setup-token`)"
             self.notify(f"Agents can't log in to Claude. koi is paused. Add {need} to {self.cfg.dir / '.env'}, "
                         "restart koi and run `koi resume`.", kind="error")
+            self._cleanup(run)
+            return
+
+        if lost and not timed_out and not self._lost_too_often(tid, role):
+            self.store.update_run(run["id"], status="interrupted", outcome="host_restart")
+            self.board.update(tid, log=f"{role}: run {run['id']} interrupted (machine or container stopped)")
+            self.store.event("run_interrupted", f"{role} run {run['id']}: machine or container stopped", tid)
+            self.notify(f"{tid}: {role} run {run['id']} was interrupted (machine or container stopped); "
+                        "it will restart.", tid, kind="interrupted", push=False)
             self._cleanup(run)
             return
 

@@ -53,6 +53,7 @@ It listens on localhost only and needs the page's token for every action.
 - **Overlapping tickets:** the planner can list `touches` (files or globs) on a ticket. koi won't start a ticket while another in-flight ticket (in progress, review or testing) touches the same files. Tickets without `touches` aren't restricted. If a branch stops merging cleanly onto the base, it goes back to the programmer to rebase (needs git 2.38+).
 - **Models:** the planner rates each ticket small, medium or large. Small work runs on Haiku, normal work on Sonnet, hard work on Opus. Each failed attempt moves the next try one tier up. All of this is configurable under `models:` in `koi.yaml`.
 - **Docs:** every change must update the README, `docs/`, help text and `CHANGELOG.md`. The reviewer rejects changes without them.
+- **Reboots and crashes:** if the machine shuts down mid-run, run `koi up` again. Runs that were cut off (no exit code, no result) are marked interrupted, their work is kept, and the stage restarts without using an attempt or moving up a model.
 - **Self-update:** with `git.self_update: true` (only for koi's own repo), koi fast-forwards its checkout after a merge. It checks that the new code imports, then restarts itself. Running agents keep going.
 
 ## Commands

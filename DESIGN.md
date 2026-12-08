@@ -353,6 +353,7 @@ The Budget Manager runs this **before starting each run** and at least every 5 m
 - **Throttle:** `allowed_parallel` shrinks as `session %` or `week %` approaches `1 - reserve_for_me`. Example with `reserve_for_me: 0.3`: full speed below 50 %, 1 agent between 50 % and 70 %, none above 70 %. The thresholds can be set in config.
 - **Pause:** when no agent is allowed (or a run ends with a usage-limit error), active runs stop cleanly. Branches are already pushed at each commit. Tickets go to `paused` with the **reset time read from `/usage`**, and Telegram says something like "Session limit at 70 %, resuming at 15:10."
 - **Resume:** at the reset time, the coordinator runs `/usage` again (free). If there's room, paused tickets go back into the queue. The interrupted stage restarts from its handoff plus the branch state, optionally continuing the same Claude session with `--resume <session_id>`.
+- **Reboot or crash of the host:** `run.sh` always writes `out/exit_code`. A run that is gone with neither that file nor a `result.json` was killed from outside, so it is marked `interrupted` (`host_restart`), its work is saved, and the stage restarts without counting an attempt. Three such runs in a row count as a failure.
 - **Weekly limit:** this is treated like the session limit, but it can mean pausing for days. Telegram says so clearly, and offers `/resume --force` for users who accept eating into their own share.
 
 #### Two billing shapes for subscriptions

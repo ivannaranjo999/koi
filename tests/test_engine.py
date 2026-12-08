@@ -83,7 +83,7 @@ def test_review_changes_requested_goes_back_to_programmer(cfg):
 
 def test_repeated_failures_escalate_to_human(cfg):
     def broken(role, spec):
-        (spec.workdir / "out" / "stream.jsonl").write_text("")  # crashed, no result
+        (spec.workdir / "out" / "stream.jsonl").write_text(""); (spec.workdir / "out" / "exit_code").write_text("1")  # crashed, no result
 
     e = make_engine(cfg, broken)
     t = e.board.create("Doomed")
@@ -315,3 +315,77 @@ def test_publish_reuses_existing_pr(cfg, monkeypatch):
     monkeypatch.setattr(gitops, "open_pr", lambda *a: calls.append("pr") or "new")
     e.publish(t)
     assert calls == ["push"]
+
+
+# ---- T-009: runs lost to a reboot are interrupted, not failed
+def _lost_engine(cfg, write_exit=None, write_res=False):
+    def agent(role, spec):
+        if role == "programmer":
+            (spec.workdir / "repo" / "wip.py").write_text("x = 1\n")
+        if write_res:
+            write_result(spec, {"status": "success", "summary": "ok"})
+        if write_exit is not None:
+            (spec.workdir / "out" / "exit_code").write_text(str(write_exit))
+
+    e = make_engine(cfg, agent)
+    return e
+
+
+def _planned(e):
+    t = e.board.create("Job")
+    e.board.update(t.id, status="planned", role="programmer")
+    return t
+
+
+def test_lost_run_is_interrupted_and_work_kept(cfg):
+    e = _lost_engine(cfg)
+    t = _planned(e)
+    e.tick()  # start
+    e.tick()  # finish: no exit_code, no result
+    run = e.store.runs(t.id)[-1]
+    assert (run["status"], run["outcome"]) == ("interrupted", "host_restart")
+    t = e.board.get(t.id)
+    assert int(t.meta.get("attempts") or 0) == 0
+    assert e.store.get("paused") != "1" and e.paused_until() is None
+    assert "wip.py" in git("ls-tree", "-r", "--name-only", t.meta["branch"], cwd=cfg.repo)
+
+
+def test_exit_code_without_result_still_fails(cfg):
+    e = _lost_engine(cfg, write_exit=1)
+    t = _planned(e)
+    e.tick()
+    e.tick()
+    assert e.store.runs(t.id)[-1]["status"] == "failed"
+    assert int(e.board.get(t.id).meta.get("attempts") or 0) == 1
+
+
+def test_result_without_exit_code_is_not_lost(cfg):
+    e = _lost_engine(cfg, write_res=True)
+    t = _planned(e)
+    e.tick()
+    e.tick()
+    assert e.store.runs(t.id)[-1]["outcome"] != "host_restart"
+
+
+def test_repeated_host_restarts_become_a_failure(cfg):
+    e = _lost_engine(cfg)
+    t = _planned(e)
+    for _ in range(10):
+        e.tick()
+    outcomes = [r["outcome"] for r in reversed(e.store.runs(t.id))]
+    assert outcomes[:3] == ["host_restart"] * 3
+    assert outcomes[3] == "no_result"
+    assert [r["status"] for r in reversed(e.store.runs(t.id))][3] == "failed"
+
+
+def test_local_runner_ignores_reused_pid(tmp_path, monkeypatch):
+    import os
+    from koi.runners.local import LocalRunner
+
+    r = LocalRunner()
+    monkeypatch.setattr(os, "waitpid", lambda *a: (_ for _ in ()).throw(ChildProcessError()))
+    monkeypatch.setattr(os, "kill", lambda *a: None)
+    monkeypatch.setattr(LocalRunner, "_cmdline", staticmethod(lambda pid: "/usr/bin/vim x"))
+    assert r.poll("pid:4242", tmp_path).running is False
+    monkeypatch.setattr(LocalRunner, "_cmdline", staticmethod(lambda pid: "bash /x/ctx/run.sh"))
+    assert r.poll("pid:4242", tmp_path).running is True
