@@ -1,0 +1,223 @@
+"""Supervisor (many projects, shared limits, requests), project creation and the dashboard API."""
+
+import json
+import threading
+import urllib.error
+import urllib.request
+
+import pytest
+
+from koi import config as config_mod
+from koi import projects, usage
+from koi.engine import Engine
+from koi.store import Store
+from koi.supervisor import Supervisor, submit_request
+
+from conftest import FakeRunner, git, write_result
+from test_engine import happy_agent
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    h = tmp_path / "koihome"
+    monkeypatch.setenv("KOI_HOME", str(h))
+    h.mkdir()
+    (h / "config.yaml").write_text(f"max_parallel: 2\nprojects_root: {tmp_path / 'code'}\ndashboard: false\n")
+    return h
+
+
+def make_repo(tmp_path, name):
+    r = tmp_path / "repos" / name
+    r.mkdir(parents=True)
+    git("init", "-q", "-b", "main", cwd=r)
+    git("config", "user.name", "t", cwd=r)
+    git("config", "user.email", "t@t", cwd=r)
+    (r / "README.md").write_text(name)
+    git("add", ".", cwd=r)
+    git("commit", "-q", "-m", "init", cwd=r)
+    return r
+
+
+LOW = "using your subscription\nCurrent session: 10% used · resets 3pm (UTC)\nCurrent week (all models): 10% used · resets Dec 9, 7pm (UTC)\n"
+HIGH = LOW.replace("10% used · resets 3pm", "95% used · resets 3pm")
+
+
+def supervisor(usage_text=LOW, agent=happy_agent):
+    runners = []
+
+    def factory(cfg, budget):
+        r = FakeRunner(agent)
+        runners.append(r)
+        store = Store(cfg.db_path)
+        return Engine(cfg, runner=r, budget=budget, store=store,
+                      notifier=lambda *a, **k: store.event(k.get("kind", "notice"), a[0], a[1] if len(a) > 1 else None))
+
+    sup = Supervisor(gcfg=config_mod.load_global(), engine_factory=factory,
+                     usage_fetch=lambda: usage.parse(usage_text))
+    return sup, runners
+
+
+def test_projects_share_one_agent_limit_and_one_usage_check(home, tmp_path):
+    for name in ("alpha", "beta", "gamma"):
+        pdir = projects.init_project(make_repo(tmp_path, name), name)
+        board = config_mod.load(pdir)
+        from koi.board import Board
+        Board(board.board_dir).create(f"{name} idea")
+
+    started = []
+
+    def slow_agent(role, spec):  # runs never finish in this test
+        started.append(spec.ticket_id)
+
+    sup, runners = supervisor(agent=slow_agent)
+    sup.refresh_projects()
+    for e in sup.engines.values():  # keep runs "running"
+        e.runner.poll = lambda handle, wd: __import__("koi.runners", fromlist=["RunState"]).RunState(True)
+    sup.tick()
+    sup.tick()
+    assert len(started) == 2  # global max_parallel, across 3 projects
+    assert len(sup.engines) == 3
+    assert all(e.budget is sup.sub_budget for e in sup.engines.values())  # one usage check for the account
+
+
+def test_subscription_limit_pauses_all_projects_with_one_notice(home, tmp_path):
+    from koi.board import Board
+
+    for name in ("alpha", "beta"):
+        pdir = projects.init_project(make_repo(tmp_path, name), name)
+        Board(pdir / "board").create("idea")
+    sup, runners = supervisor(HIGH)
+    sup.tick()
+    assert not any(r.started for r in runners)
+    assert all(e.paused_until() for e in sup.engines.values())
+    pauses = sum(len([x for x in e.store.events(20) if x["kind"] == "pause"]) for e in sup.engines.values())
+    assert pauses == 1
+
+
+def test_full_pipeline_through_supervisor_and_state_file(home, tmp_path):
+    from koi.board import Board
+
+    pdir = projects.init_project(make_repo(tmp_path, "solo"), "solo")
+    t = Board(pdir / "board").create("Build it")
+    sup, _ = supervisor()
+    for _ in range(12):
+        sup.tick()
+    assert Board(pdir / "board").get(t.id).status == "ready_to_merge"
+    state = json.loads((home / "state.json").read_text())
+    assert state["projects"]["solo"]["state"] == "working"
+    assert state["usage"]["windows"][0]["pct"] == 10
+
+
+def test_requests_create_projects_and_stop_runs(home, tmp_path):
+    sup, _ = supervisor()
+    submit_request("new_project", name="Habit Tracker", idea="Track daily habits with streaks")
+    sup.tick()
+    pdir = home / "habit-tracker"
+    assert (pdir / "koi.yaml").exists()
+    cfg = config_mod.load(pdir)
+    assert cfg.git.auto_merge and (cfg.repo / ".git").exists()
+    from koi.board import Board
+    assert Board(cfg.board_dir).tickets()[0].status in ("backlog", "in_progress", "planned")
+    assert "habit-tracker" in sup.engines
+    done = list((home / "requests" / "done").glob("*.json"))
+    assert json.loads(done[0].read_text())["ok"]
+    submit_request("bogus")
+    sup.tick()
+    results = [json.loads(p.read_text()) for p in sorted((home / "requests" / "done").glob("*.json"))]
+    assert results[-1]["ok"] is False
+
+
+def test_new_project_shares_credentials(home, tmp_path):
+    first = projects.init_project(make_repo(tmp_path, "one"), "one")
+    (first / ".env").write_text("CLAUDE_CODE_OAUTH_TOKEN=sk-test\nGITHUB_TOKEN=gh\n")
+    second = projects.new_project("two", "an idea")
+    env = (second / ".env").read_text()
+    assert "CLAUDE_CODE_OAUTH_TOKEN=sk-test" in env
+    assert "GITHUB_TOKEN=gh" not in env  # repo-specific tokens are not copied
+
+
+def test_bad_project_names_rejected(home):
+    with pytest.raises(projects.ProjectError):
+        projects.new_project("../etc")
+
+
+# ------------------------------------------------------------------ web API
+@pytest.fixture
+def web(home, tmp_path):
+    from koi.web.server import make_server
+
+    projects.init_project(make_repo(tmp_path, "webby"), "webby")
+    server = make_server("127.0.0.1", 0, token="tok")
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{server.server_address[1]}"
+    server.shutdown()
+
+
+def call(url, body=None, token="tok", host=None):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["X-Koi-Token"] = token
+    if host:
+        headers["Host"] = host
+    req = urllib.request.Request(url, data=None if body is None else json.dumps(body).encode(), headers=headers,
+                                 method="GET" if body is None else "POST")
+    try:
+        with urllib.request.urlopen(req) as r:
+            return r.status, r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode()
+
+
+def test_page_embeds_token_and_lists_projects(web):
+    status, html = call(web + "/")
+    assert status == 200 and '"tok"' in html
+    status, body = call(web + "/api/overview")
+    data = json.loads(body)
+    assert [p["name"] for p in data["projects"]] == ["webby"]
+    assert data["projects"][0]["state"] == "stopped"
+
+
+def test_idea_via_api_creates_backlog_ticket(web, home):
+    status, body = call(web + "/api/projects/webby/ideas", {"text": "Add dark mode\nwith a toggle in settings"})
+    assert status == 200, body
+    detail = json.loads(call(web + "/api/projects/webby")[1])
+    assert detail["tickets"][0]["title"] == "Add dark mode"
+    assert detail["tickets"][0]["status"] == "backlog"
+    tid = detail["tickets"][0]["id"]
+    t = json.loads(call(web + f"/api/projects/webby/tickets/{tid}")[1])
+    assert "with a toggle in settings" in t["text"]
+
+
+def test_posts_need_token_and_localhost(web):
+    assert call(web + "/api/projects/webby/pause", {}, token=None)[0] == 403
+    assert call(web + "/api/projects/webby/pause", {}, token="wrong")[0] == 403
+    assert call(web + "/api/overview", host="evil.example:7777")[0] == 403
+    assert call(web + "/api/projects/webby/pause", {})[0] == 200
+    assert json.loads(call(web + "/api/overview")[1])["projects"][0]["paused"] is True
+
+
+def test_unknown_project_and_path_traversal(web):
+    assert call(web + "/api/projects/..%2F..%2Fetc")[0] == 404
+    assert call(web + "/api/projects/nope")[0] == 404
+    assert call(web + "/api/projects/webby/tickets/T-999")[0] == 404
+
+
+def test_new_project_request_is_queued(web, home):
+    status, _ = call(web + "/api/projects", {"mode": "new", "name": "fresh", "idea": "x"})
+    assert status == 200
+    queued = list((home / "requests").glob("*.json"))
+    assert json.loads(queued[0].read_text())["type"] == "new_project"
+
+
+def test_transcript_endpoint(web, home):
+    cfg = config_mod.load(home / "webby")
+    store = Store(cfg.db_path)
+    rid = store.add_run("T-001", "programmer", "haiku")
+    wd = cfg.runs_dir / f"{rid:05d}-T-001-programmer"
+    (wd / "out").mkdir(parents=True)
+    (wd / "out" / "stream.jsonl").write_text(json.dumps(
+        {"type": "assistant", "message": {"content": [{"type": "text", "text": "hello from the pond"}]}}) + "\n")
+    store.update_run(rid, workdir=str(wd))
+    data = json.loads(call(web + f"/api/projects/webby/runs/{rid}/transcript")[1])
+    assert "hello from the pond" in data["text"] and data["running"]

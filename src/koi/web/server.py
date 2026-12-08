@@ -1,0 +1,352 @@
+"""koi dashboard: a small JSON API plus one static page. Standard library only.
+
+Reads ~/.koi directly (board files, SQLite, run transcripts, state.json written by the supervisor).
+Actions that only touch ~/.koi (ideas, pause/resume, retry) happen here. Actions that need the
+host (new projects, stopping containers) are queued as requests for the supervisor.
+
+Security: meant to listen on localhost only. Every POST must carry the per-start token that is
+embedded in the page (X-Koi-Token), so other sites in your browser can't drive it.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import hmac
+import json
+import re
+import secrets
+import sys
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+from koi import __version__, config as config_mod, ops
+from koi.board import STATUSES, Board, normalize_id
+from koi.store import Store
+from koi.supervisor import requests_dir, state_path, submit_request
+from koi.transcript import render
+
+STATIC = Path(__file__).resolve().parent / "static"
+MAX_BODY = 64 * 1024
+ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"}  # blocks DNS-rebinding pages from reading the API
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, message: str):
+        super().__init__(message)
+        self.status = status
+
+
+# ------------------------------------------------------------------ data layer
+def _now() -> dt.datetime:
+    return dt.datetime.now(dt.timezone.utc)
+
+
+def read_state() -> dict:
+    try:
+        data = json.loads(state_path().read_text())
+    except (OSError, json.JSONDecodeError):
+        return {"supervisor": {"running": False}, "projects": {}}
+    sup = data.get("supervisor") or {}
+    try:
+        fresh = _now() - dt.datetime.fromisoformat(sup.get("updated")) < dt.timedelta(seconds=60)
+    except (TypeError, ValueError):
+        fresh = False
+    sup["running"] = bool(sup.get("running")) and fresh
+    data["supervisor"] = sup
+    return data
+
+
+def load_project(name: str) -> config_mod.Config:
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", name or ""):
+        raise ApiError(HTTPStatus.NOT_FOUND, "no such project")
+    path = config_mod.koi_home() / name
+    if not (path / "koi.yaml").exists():
+        raise ApiError(HTTPStatus.NOT_FOUND, "no such project")
+    return config_mod.load(path)
+
+
+def _iso_local(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        return dt.datetime.fromisoformat(value).astimezone().isoformat(timespec="seconds")
+    except ValueError:
+        return value
+
+
+def run_row(r) -> dict:
+    return {
+        "id": r["id"], "ticket": r["ticket_id"], "role": r["role"], "model": r["model"], "status": r["status"],
+        "outcome": r["outcome"], "started": _iso_local(r["started_at"]), "ended": _iso_local(r["ended_at"]),
+        "cost": round(r["cost_usd"] or 0, 4), "turns": r["num_turns"], "summary": r["summary"],
+        "input_tokens": (r["input_tokens"] or 0) + (r["cache_read_tokens"] or 0), "output_tokens": r["output_tokens"],
+    }
+
+
+def ticket_row(t, store: Store, active: dict) -> dict:
+    run = active.get(t.id)
+    return {
+        "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority,
+        "complexity": t.meta.get("complexity"), "depends_on": t.depends_on, "branch": t.meta.get("branch"),
+        "pr": t.meta.get("pr"), "updated": t.meta.get("updated"), "attempts": t.meta.get("attempts") or 0,
+        "bounces": t.meta.get("bounces") or 0, "replans": t.meta.get("replans") or 0,
+        "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
+        "run": run_row(run) if run else None,
+    }
+
+
+def project_summary(cfg: config_mod.Config, state: dict) -> dict:
+    store = Store(cfg.db_path)
+    board = Board(cfg.board_dir)
+    tickets = board.tickets()
+    counts = {s: 0 for s in STATUSES}
+    for t in tickets:
+        counts[t.status] = counts.get(t.status, 0) + 1
+    now = _now()
+    day = now.replace(hour=0, minute=0, second=0, microsecond=0)
+    month = day.replace(day=1)
+    pstate = (state.get("projects") or {}).get(cfg.name) or {}
+    sup_running = state.get("supervisor", {}).get("running")
+    if not sup_running:
+        pstate = {"state": "stopped", "detail": "koi is not running (koi up)"}
+    elif not pstate:
+        pstate = {"state": "disabled" if not cfg.enabled else "starting", "detail": ""}
+    return {
+        "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "runner": cfg.runner.kind,
+        "auto_merge": cfg.git.auto_merge, "enabled": cfg.enabled,
+        "state": pstate.get("state"), "detail": pstate.get("detail"),
+        "paused": store.get("paused") == "1", "paused_until": _iso_local(store.get("paused_until")),
+        "counts": counts, "open": sum(v for k, v in counts.items() if k != "done"),
+        "active": [run_row(r) for r in store.active_runs()],
+        "cost_today": round(store.cost_since(day.isoformat()), 2),
+        "cost_month": round(store.cost_since(month.isoformat()), 2),
+    }
+
+
+def overview() -> dict:
+    state = read_state()
+    projects = []
+    for path in config_mod.projects():
+        try:
+            projects.append(project_summary(config_mod.load(path), state))
+        except Exception as e:  # show broken projects instead of failing the page
+            projects.append({"name": path.name, "state": "error", "detail": str(e), "counts": {}, "active": []})
+    done_dir = requests_dir() / "done"
+    results = []
+    if done_dir.exists():
+        for f in sorted(done_dir.glob("*.json"))[-5:]:
+            try:
+                results.append(json.loads(f.read_text()))
+            except (OSError, json.JSONDecodeError):
+                pass
+    return {"version": __version__, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
+            "gate": state.get("gate"), "projects": projects, "requests": results,
+            "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
+
+
+def project_detail(name: str) -> dict:
+    cfg = load_project(name)
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    active = {r["ticket_id"]: r for r in store.active_runs()}
+    events = [{"ts": _iso_local(e["ts"]), "ticket": e["ticket_id"], "kind": e["kind"], "message": e["message"]}
+              for e in store.events(40)]
+    return {"name": name, "tickets": [ticket_row(t, store, active) for t in board.tickets()],
+            "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
+            "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
+
+
+def ticket_detail(name: str, tid: str) -> dict:
+    cfg = load_project(name)
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    try:
+        t = board.get(tid)
+    except KeyError:
+        raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
+    active = {r["ticket_id"]: r for r in store.active_runs()}
+    return {**ticket_row(t, store, active), "text": t.text(),
+            "handoffs": [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)],
+            "runs": [run_row(r) for r in store.runs(t.id, 50)]}
+
+
+def transcript(name: str, run_id: int) -> dict:
+    cfg = load_project(name)
+    r = Store(cfg.db_path).run(run_id)
+    if not r:
+        raise ApiError(HTTPStatus.NOT_FOUND, "no such run")
+    path = Path(r["workdir"] or "") / "out" / "stream.jsonl"
+    if cfg.runs_dir.resolve() not in path.resolve().parents:
+        raise ApiError(HTTPStatus.FORBIDDEN, "run outside the project")
+    text = render(path)
+    return {"run": run_row(r), "running": r["status"] == "running", "text": text[-60000:]}
+
+
+# ------------------------------------------------------------------- actions
+def _text(body: dict, key: str, limit: int = 4000, required: bool = True) -> str | None:
+    value = body.get(key)
+    if value is None or not str(value).strip():
+        if required:
+            raise ApiError(HTTPStatus.BAD_REQUEST, f"{key} is required")
+        return None
+    return str(value).strip()[:limit]
+
+
+def post_action(path: str, body: dict) -> dict:
+    m = re.fullmatch(r"/api/projects/([^/]+)/ideas", path)
+    if m:
+        cfg = load_project(m.group(1))
+        text = _text(body, "text")
+        title, _, rest = text.partition("\n")
+        details = "\n".join(x for x in (rest.strip(), _text(body, "details", required=False)) if x) or None
+        msg = ops.create_goal(Board(cfg.board_dir), title[:120], details or (text if len(title) > 120 else None),
+                              int(body.get("priority") or 3))
+        return {"ok": True, "message": msg}
+    m = re.fullmatch(r"/api/projects/([^/]+)/(pause|resume)", path)
+    if m:
+        cfg = load_project(m.group(1))
+        store, board = Store(cfg.db_path), Board(cfg.board_dir)
+        if m.group(2) == "pause":
+            return {"ok": True, "message": ops.pause(store, board)}
+        return {"ok": True, "message": ops.resume(store, board, force=bool(body.get("force")))}
+    m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/(retry|pause|resume|done)", path)
+    if m:
+        cfg = load_project(m.group(1))
+        store, board = Store(cfg.db_path), Board(cfg.board_dir)
+        tid, action = normalize_id(m.group(2)), m.group(3)
+        try:
+            if action == "retry":
+                msg = ops.retry(board, tid, note=_text(body, "note", required=False))
+            elif action == "pause":
+                msg = ops.pause(store, board, tid)
+            elif action == "resume":
+                msg = ops.resume(store, board, tid)
+            else:
+                msg = ops.set_status(board, tid, "done", "marked done in the dashboard")
+        except KeyError:
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
+        return {"ok": True, "message": msg}
+    m = re.fullmatch(r"/api/projects/([^/]+)/stop", path)
+    if m:
+        load_project(m.group(1))
+        submit_request("stop_runs", project=m.group(1))
+        return {"ok": True, "message": "stopping runs… (the supervisor does this within a few seconds)"}
+    if path == "/api/stop":
+        submit_request("stop_runs")
+        return {"ok": True, "message": "stopping all runs…"}
+    if path == "/api/projects":
+        mode = body.get("mode")
+        if mode == "new":
+            name = _text(body, "name", 64)
+            submit_request("new_project", name=name, idea=_text(body, "idea", required=False),
+                           auto_merge=bool(body.get("auto_merge", True)))
+            return {"ok": True, "message": f"creating {name}… it appears here in a few seconds"}
+        if mode == "add":
+            submit_request("add_project", repo=_text(body, "repo", 500), name=_text(body, "name", 64, False),
+                           auto_merge=bool(body.get("auto_merge", False)))
+            return {"ok": True, "message": "adding the project…"}
+        raise ApiError(HTTPStatus.BAD_REQUEST, "mode must be 'new' or 'add'")
+    raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")
+
+
+# --------------------------------------------------------------------- HTTP
+GETS = [
+    (re.compile(r"/api/overview"), lambda m: overview()),
+    (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
+    (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
+    (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/transcript"), lambda m: transcript(m.group(1), int(m.group(2)))),
+]
+
+
+def make_handler(token: str):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = f"koi/{__version__}"
+
+        def log_message(self, fmt, *args):  # quiet: only errors
+            pass
+
+        def _send(self, status: int, body: bytes, ctype: str) -> None:
+            self.send_response(status)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Referrer-Policy", "no-referrer")
+            self.send_header("Content-Security-Policy",
+                             "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';"
+                             " img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, status: int, data) -> None:
+            self._send(status, json.dumps(data).encode(), "application/json")
+
+        def _local_host(self) -> bool:
+            host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
+            return host in ALLOWED_HOSTS
+
+        def do_GET(self):
+            path = urlparse(self.path).path
+            if not self._local_host():
+                return self._json(403, {"error": "open the dashboard via http://localhost"})
+            try:
+                if path in ("/", "/index.html"):
+                    html = (STATIC / "index.html").read_text().replace("__KOI_TOKEN__", token)
+                    return self._send(200, html.encode(), "text/html; charset=utf-8")
+                if path == "/favicon.svg":
+                    return self._send(200, (STATIC / "favicon.svg").read_bytes(), "image/svg+xml")
+                for pattern, fn in GETS:
+                    m = pattern.fullmatch(path)
+                    if m:
+                        return self._json(200, fn(m))
+                self._json(404, {"error": "not found"})
+            except ApiError as e:
+                self._json(e.status, {"error": str(e)})
+            except Exception as e:
+                print(f"[koi dash] GET {path}: {type(e).__name__}: {e}", file=sys.stderr)
+                self._json(500, {"error": "internal error"})
+
+        def do_POST(self):
+            path = urlparse(self.path).path
+            if not self._local_host():
+                return self._json(403, {"error": "open the dashboard via http://localhost"})
+            try:
+                if not hmac.compare_digest(self.headers.get("X-Koi-Token", ""), token):
+                    raise ApiError(HTTPStatus.FORBIDDEN, "missing or wrong token: reload the page")
+                length = int(self.headers.get("Content-Length") or 0)
+                if length > MAX_BODY:
+                    raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too large")
+                raw = self.rfile.read(length) if length else b"{}"
+                try:
+                    body = json.loads(raw or b"{}")
+                except json.JSONDecodeError:
+                    raise ApiError(HTTPStatus.BAD_REQUEST, "invalid JSON")
+                if not isinstance(body, dict):
+                    raise ApiError(HTTPStatus.BAD_REQUEST, "expected a JSON object")
+                self._json(200, post_action(path, body))
+            except ApiError as e:
+                self._json(e.status, {"error": str(e)})
+            except (ValueError, KeyError) as e:
+                self._json(400, {"error": str(e)})
+            except Exception as e:
+                print(f"[koi dash] POST {path}: {type(e).__name__}: {e}", file=sys.stderr)
+                self._json(500, {"error": "internal error"})
+
+    return Handler
+
+
+def make_server(host: str = "127.0.0.1", port: int = 7777, token: str | None = None) -> ThreadingHTTPServer:
+    token = token or secrets.token_urlsafe(24)
+    server = ThreadingHTTPServer((host, port), make_handler(token))
+    server.daemon_threads = True
+    server.koi_token = token  # type: ignore[attr-defined]
+    return server
+
+
+def serve(host: str = "127.0.0.1", port: int = 7777) -> None:
+    server = make_server(host, port)
+    print(f"koi dashboard on http://{'localhost' if host in ('0.0.0.0', '127.0.0.1') else host}:{port}", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass

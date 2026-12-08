@@ -100,10 +100,13 @@ def publish_merge(host: Path, ws: Path, sha: str, remote: str | None, base_branc
         git("push", "-q", remote, f"refs/koi/merge:refs/heads/{base_branch}", cwd=host)
         git("fetch", "-q", remote, cwd=host)
     elif current_branch(host) != base_branch:
-        git("update-ref", f"refs/heads/{base_branch}", sha, cwd=host)
+        previous = git("rev-parse", f"refs/heads/{base_branch}", cwd=host)
+        git("update-ref", f"refs/heads/{base_branch}", sha, previous, cwd=host)  # fails if it moved meanwhile
+    elif not git("status", "--porcelain", "--untracked-files=no", cwd=host):
+        git("merge", "-q", "--ff-only", "refs/koi/merge", cwd=host)  # local-only repo: fast-forward the checkout
     else:
-        raise GitError(f"{base_branch} is checked out in {host} and there is no remote: merge it yourself "
-                       f"(git merge --ff-only {sha})")
+        raise GitError(f"{base_branch} is checked out in {host} with local changes and there is no remote: "
+                       f"merge it yourself (git merge --ff-only {sha})")
     git("update-ref", "-d", "refs/koi/merge", cwd=host, check=False)
 
 

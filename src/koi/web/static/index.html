@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>koi · the pond</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<style>
+:root{
+  --bg:#071b21; --bg2:#0b2a33; --card:#0f3440; --card2:#123e4c; --line:#1d5163;
+  --text:#e6f4f1; --muted:#8fb3b6; --koi:#ff8a5b; --koi2:#ffb37a; --ok:#5fd3a0; --warn:#f5c560;
+  --bad:#ff6b7d; --info:#69b7ff; --idle:#b48cff;
+  --r:14px; --shadow:0 6px 24px rgba(0,0,0,.25);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%, #0e3a46 0%, var(--bg) 60%) fixed;color:var(--text);font-size:14px}
+a{color:var(--koi2)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--koi)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid var(--koi);outline-offset:2px}
+button.primary{background:var(--koi);color:#2b1308;border-color:var(--koi);font-weight:600}
+button.ghost{background:transparent}
+button.danger{border-color:#6b2b35}
+input,textarea,select{background:#082129;border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+textarea{resize:vertical;min-height:84px}
+header{display:flex;align-items:center;gap:18px;padding:16px 24px;border-bottom:1px solid var(--line);background:rgba(7,27,33,.75);backdrop-filter:blur(6px);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:.5px}
+.brand small{font-weight:400;color:var(--muted);font-size:13px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:var(--muted)}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(95,211,160,.15)}
+.dot.off{background:var(--bad)}
+.meters{display:flex;gap:16px;margin-left:auto;align-items:center;flex-wrap:wrap}
+.meter{min-width:170px}
+.meter .lbl{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin-bottom:4px}
+.bar{position:relative;height:8px;border-radius:6px;background:#0a2730;overflow:hidden;border:1px solid var(--line)}
+.bar>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad));}
+.bar>b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.6}
+main{padding:20px 24px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;max-width:1600px;margin:0 auto}
+@media (max-width:1100px){main{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--card),#0d2f3a);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin:0 0 12px;font-weight:600}
+.idea{display:grid;gap:10px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.row>*{flex:1}
+.row>button,.row>.fit{flex:0 0 auto}
+.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px}
+.proj{cursor:pointer;transition:transform .12s,border-color .12s}
+.proj:hover{transform:translateY(-2px);border-color:var(--koi)}
+.proj.sel{border-color:var(--koi);box-shadow:0 0 0 2px rgba(255,138,91,.25),var(--shadow)}
+.proj h3{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
+.pill.working{color:var(--ok);border-color:#2a6b55}
+.pill.waiting{color:var(--warn);border-color:#6b5a2a}
+.pill.idle{color:var(--idle);border-color:#4f3b7a}
+.pill.blocked,.pill.error{color:var(--bad);border-color:#6b2b35}
+.pill.paused,.pill.stopped{color:var(--muted)}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.stats{display:flex;gap:14px;margin-top:10px;color:var(--muted);font-size:12px;flex-wrap:wrap}
+.stats b{color:var(--text);font-weight:600}
+.idlebox{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(180,140,255,.08);border:1px dashed #4f3b7a;color:#d9c8ff}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px}
+.col{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:120px}
+.col h4{margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:1px}
+.tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:pointer}
+.tk:hover{border-color:var(--koi)}
+.tk .id{color:var(--koi2);font-weight:600;font-size:12px}
+.tk .t{margin:3px 0 6px;line-height:1.3}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#0a2730;color:var(--muted);border:1px solid var(--line)}
+.tag.live{color:var(--ok);border-color:#2a6b55;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){.tag.live{animation:none}.proj{transition:none}.fish{animation:none!important}}
+.agent{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:rgba(8,33,41,.6)}
+.agent .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.fish{display:inline-block;animation:swim 3s ease-in-out infinite}
+@keyframes swim{50%{transform:translateX(6px) rotate(-6deg)}}
+pre{white-space:pre-wrap;word-break:break-word;background:#061a20;border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0 0;max-height:360px;overflow:auto}
+.events{max-height:420px;overflow:auto}
+.ev{padding:6px 0;border-bottom:1px solid rgba(29,81,99,.5);font-size:12.5px}
+.ev .k{font-size:11px;color:var(--muted)}
+.ev.error .k,.ev.needs_human .k{color:var(--bad)}
+.ev.done .k,.ev.ready_to_merge .k{color:var(--ok)}
+.ev.idle .k{color:var(--idle)}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
+.drawer.open{transform:none}
+.drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.drawer .bd{padding:16px 18px;overflow:auto;flex:1}
+details{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:rgba(8,33,41,.6)}
+summary{cursor:pointer;color:var(--koi2)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+td,th{padding:6px 6px;border-bottom:1px solid rgba(29,81,99,.6);text-align:left}
+th{color:var(--muted);font-weight:500}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--koi);padding:10px 16px;border-radius:12px;z-index:30;box-shadow:var(--shadow);display:none;max-width:90vw}
+.empty{color:var(--muted);text-align:center;padding:24px 10px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button.on{border-color:var(--koi);color:var(--koi2)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><span aria-hidden="true">🐟</span> koi <small id="ver"></small></div>
+  <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
+  <div class="meters" id="meters" aria-label="Claude usage"></div>
+  <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
+</header>
+
+<main>
+  <section>
+    <div class="card idea" aria-labelledby="idea-h">
+      <h2 id="idea-h">Give the team an idea</h2>
+      <div class="row">
+        <select id="ideaProject" aria-label="Project"></select>
+        <input id="newName" placeholder="new project name (lowercase, e.g. habit-tracker)" aria-label="New project name" style="display:none">
+      </div>
+      <textarea id="ideaText" placeholder="Describe what you want. One line is fine: “Add dark mode”. The planner decides the details and splits big ideas into tickets."></textarea>
+      <div class="row">
+        <label class="fit small muted"><input type="checkbox" id="ideaUrgent" style="width:auto"> urgent</label>
+        <span class="muted small" id="ideaHint"></span>
+        <button class="primary" id="ideaSend">Send idea</button>
+      </div>
+    </div>
+
+    <div class="projects" id="projects" aria-label="Projects"></div>
+
+    <div class="card" style="margin-top:20px" id="projPanel" hidden>
+      <div class="row" style="margin-bottom:12px">
+        <h2 style="margin:0" id="projTitle"></h2>
+        <span class="fit muted small" id="projMeta"></span>
+        <button class="fit" id="projPause">Pause</button>
+        <button class="fit danger" id="projStop">Stop runs</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="on" data-tab="board" role="tab">Board</button>
+        <button data-tab="runs" role="tab">Runs</button>
+        <button data-tab="summary" role="tab">Project summary</button>
+      </div>
+      <div id="tab-board" class="board"></div>
+      <div id="tab-runs" hidden></div>
+      <div id="tab-summary" hidden></div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Agents in the pond</h2>
+      <div id="agents"></div>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h2>What happened</h2>
+      <div class="events" id="events"></div>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h2>Add an existing repository</h2>
+      <div class="idea">
+        <input id="addRepo" placeholder="/home/you/Code/github.com/you/project" aria-label="Repository path">
+        <div class="row"><label class="fit small muted"><input type="checkbox" id="addMerge" style="width:auto" checked> koi merges by itself</label><button id="addBtn">Add</button></div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="hd"><strong id="dTitle" style="flex:1"></strong><button class="ghost" id="dClose" aria-label="Close">✕</button></div>
+  <div class="bd" id="dBody"></div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+"use strict";
+const TOKEN = "__KOI_TOKEN__";
+const COLS = [["backlog","Ideas"],["planned","Planned"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]];
+const $ = s => document.querySelector(s);
+let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
+
+function el(tag, attrs={}, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)){
+    if (k==="class") e.className=v; else if (k.startsWith("on")) e.addEventListener(k.slice(2),v);
+    else if (v!==null && v!==undefined && v!==false) e.setAttribute(k, v===true?"":v);
+  }
+  for (const k of kids.flat()) if (k!==null && k!==undefined && k!==false) e.append(k instanceof Node?k:document.createTextNode(String(k)));
+  return e;
+}
+async function api(path, body){
+  const opt = body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
+  const r = await fetch(path, opt);
+  const data = await r.json().catch(()=>({error:r.statusText}));
+  if (!r.ok) throw new Error(data.error||r.statusText);
+  return data;
+}
+function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
+async function act(path, body, okMsg){ try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }catch(e){ toast(e.message, true); } }
+function ago(iso){ if(!iso) return ""; const s=(Date.now()-new Date(iso))/1000; if(s<60) return Math.floor(s)+"s"; if(s<3600) return Math.floor(s/60)+"m"; if(s<86400) return Math.floor(s/3600)+"h"; return Math.floor(s/86400)+"d"; }
+function hm(iso){ return iso? new Date(iso).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"}) : ""; }
+function money(v){ return "$"+(v||0).toFixed(2); }
+
+function renderHeader(o){
+  $("#ver").textContent = "v"+o.version;
+  const on = o.supervisor && o.supervisor.running;
+  $("#supdot").className = "dot "+(on?"on":"off");
+  $("#sup").textContent = on ? `running · up to ${o.supervisor.max_parallel} agents` : "not running: start it with `koi up -d`";
+  const m = $("#meters"); m.replaceChildren();
+  if (o.usage && o.usage.windows){
+    const stop = (1-(o.usage.reserve_for_me||0))*100;
+    for (const w of o.usage.windows){
+      const bar = el("div",{class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage"});
+      bar.append(el("i",{style:`width:${Math.min(w.pct,100)}%`}), el("b",{style:`left:${stop}%`,title:"koi stops here (your reserve)"}));
+      m.append(el("div",{class:"meter"}, el("div",{class:"lbl"}, el("span",{}, w.name), el("span",{}, `${Math.round(w.pct)}%`+(w.resets?` · resets ${hm(w.resets)}`:""))), bar));
+    }
+  } else m.append(el("span",{class:"muted small"}, o.gate || "usage: n/a"));
+  if (o.gate) m.title = o.gate;
+}
+
+function renderIdeaSelect(o){
+  const sel = $("#ideaProject"); const cur = sel.value || state.selected;
+  sel.replaceChildren(...o.projects.map(p=>el("option",{value:p.name}, p.name)), el("option",{value:"__new__"},"＋ New project…"));
+  sel.value = [...sel.options].some(x=>x.value===cur) ? cur : (o.projects[0]?o.projects[0].name:"__new__");
+  syncIdeaMode();
+}
+function syncIdeaMode(){
+  const isNew = $("#ideaProject").value==="__new__";
+  $("#newName").style.display = isNew? "" : "none";
+  $("#ideaHint").textContent = isNew? "koi creates a new git repository and starts planning." : "";
+}
+
+function renderProjects(o){
+  const box = $("#projects"); box.replaceChildren();
+  if (!o.projects.length){ box.append(el("div",{class:"card empty"},"No projects yet. Create one with an idea above, or add an existing repository.")); return; }
+  for (const p of o.projects){
+    const c = p.counts||{};
+    const card = el("div",{class:"card proj"+(p.name===state.selected?" sel":""), tabindex:0, role:"button", "aria-pressed":p.name===state.selected,
+      onclick:()=>selectProject(p.name), onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); selectProject(p.name);} }},
+      el("h3",{}, p.name, el("span",{class:"pill "+(p.state||"")}, p.state||"?")),
+      el("div",{class:"muted small",style:"margin-top:6px"}, p.detail||""),
+      el("div",{class:"stats"},
+        el("span",{}, el("b",{}, p.open||0), " open"),
+        el("span",{}, el("b",{}, (p.active||[]).length), " working"),
+        el("span",{}, el("b",{}, c.needs_human||0), " need you"),
+        el("span",{}, el("b",{}, money(p.cost_today)), " today"),
+        el("span",{}, el("b",{}, money(p.cost_month)), " month")),
+      p.state==="idle" ? el("div",{class:"idlebox"},"🌙 No more work here. Send an idea and the team starts again.") : null,
+      p.paused ? el("div",{class:"idlebox",style:"border-color:var(--line);color:var(--muted);background:none"},"Paused by you.") : null);
+    box.append(card);
+  }
+}
+
+function renderAgents(o){
+  const box=$("#agents"); box.replaceChildren();
+  const runs = o.projects.flatMap(p=>(p.active||[]).map(r=>({...r, project:p.name})));
+  if (!runs.length){ box.append(el("div",{class:"empty"},"The pond is calm: no agent is working right now.")); return; }
+  for (const r of runs){
+    const open = state.openRun===`${r.project}/${r.id}`;
+    const div = el("div",{class:"agent"},
+      el("div",{class:"top"},
+        el("div",{}, el("span",{class:"fish","aria-hidden":"true"},"🐟 "), el("strong",{}, r.role), " · ", r.project, " ", el("span",{class:"muted"}, r.ticket)),
+        el("span",{class:"tag live"}, `${r.model} · ${ago(r.started)}`)),
+      el("div",{class:"row",style:"margin-top:8px"}, el("button",{class:"fit",onclick:()=>{ state.openRun = open?null:`${r.project}/${r.id}`; refresh(); }}, open?"Hide transcript":"Watch live"),
+        el("button",{class:"fit ghost",onclick:()=>openTicket(r.project, r.ticket)}, "Ticket")));
+    if (open){ const pre=el("pre",{id:"live-"+r.id},"loading…"); div.append(pre); loadTranscript(r.project, r.id, pre, true); }
+    box.append(div);
+  }
+}
+async function loadTranscript(project, id, pre, follow){
+  try{ const t = await api(`/api/projects/${project}/runs/${id}/transcript`); pre.textContent = t.text || "(nothing yet)"; if(follow) pre.scrollTop = pre.scrollHeight; }
+  catch(e){ pre.textContent = e.message; }
+}
+
+async function renderProject(){
+  const name = state.selected; const panel = $("#projPanel");
+  if (!name || !state.overview || !state.overview.projects.some(p=>p.name===name)){ panel.hidden=true; return; }
+  panel.hidden=false;
+  let d; try{ d = await api(`/api/projects/${name}`); }catch(e){ toast(e.message,true); return; }
+  state.project = d;
+  const p = state.overview.projects.find(x=>x.name===name);
+  $("#projTitle").textContent = name;
+  $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}`;
+  $("#projPause").textContent = p.paused ? "Resume" : "Pause";
+  // board
+  const board = $("#tab-board"); board.replaceChildren();
+  for (const [st,label] of COLS){
+    let ts = d.tickets.filter(t=>t.status===st);
+    if (!ts.length && (st==="paused"||st==="needs_human")) continue;
+    if (st==="done") ts = ts.slice(-12).reverse();
+    const col = el("div",{class:"col"}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))));
+    for (const t of ts){
+      col.append(el("div",{class:"tk",tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
+        el("div",{class:"id"}, t.id),
+        el("div",{class:"t"}, t.title),
+        el("div",{class:"tags"},
+          t.run ? el("span",{class:"tag live"}, `${t.run.role} · ${t.run.model}`) : null,
+          t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
+          t.role && t.role!=="auto" ? el("span",{class:"tag"}, t.role) : null,
+          t.cost ? el("span",{class:"tag"}, money(t.cost)) : null,
+          t.replans ? el("span",{class:"tag"}, `re-planned ${t.replans}×`) : null)));
+    }
+    if (!ts.length) col.append(el("div",{class:"muted small"},"—"));
+    board.append(col);
+  }
+  // runs
+  const runs = $("#tab-runs"); runs.replaceChildren();
+  const tb = el("tbody");
+  for (const r of d.runs) tb.append(el("tr",{},
+    el("td",{}, r.id), el("td",{}, r.ticket), el("td",{}, r.role), el("td",{}, r.model), el("td",{}, r.outcome||r.status),
+    el("td",{}, money(r.cost)), el("td",{}, r.turns), el("td",{}, ago(r.started)),
+    el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(name,r)},"transcript"))));
+  runs.append(el("table",{}, el("thead",{}, el("tr",{}, ...["run","ticket","role","model","outcome","cost","turns","age",""].map(h=>el("th",{},h)))), tb));
+  // summary
+  $("#tab-summary").replaceChildren(d.summary ? el("pre",{style:"max-height:none"}, d.summary) : el("div",{class:"empty"},"The planner writes this the first time it plans."));
+  // events
+  const ev = $("#events"); ev.replaceChildren();
+  for (const e of d.events) ev.append(el("div",{class:"ev "+e.kind}, el("div",{class:"k"}, `${hm(e.ts)} · ${e.kind}${e.ticket?" · "+e.ticket:""}`), el("div",{}, e.message.split("\n")[0])));
+  if (!d.events.length) ev.append(el("div",{class:"empty"},"Nothing yet."));
+}
+
+async function openTicket(project, id){
+  state.drawer = {project, id};
+  let t; try{ t = await api(`/api/projects/${project}/tickets/${id}`); }catch(e){ toast(e.message,true); return; }
+  $("#dTitle").textContent = `${t.id} · ${t.title}`;
+  const note = el("input",{placeholder:"optional note for the agents"});
+  const actions = el("div",{class:"row"},
+    note,
+    el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/retry`,{note:note.value})},"Retry"),
+    t.status==="paused" ? el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/resume`)},"Resume")
+                        : el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/pause`)},"Pause"),
+    el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/done`)},"Mark done"));
+  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
+  $("#dBody").replaceChildren(
+    el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
+    actions,
+    el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
+    el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
+    ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text))),
+    el("h2",{style:"margin-top:18px"},"Runs"), runs);
+  $("#drawer").classList.add("open"); $("#dClose").focus();
+}
+async function openRun(project, r){
+  $("#dTitle").textContent = `Run ${r.id} · ${r.role} on ${r.ticket} · ${r.model}`;
+  const pre = el("pre",{style:"max-height:none"},"loading…");
+  $("#dBody").replaceChildren(el("div",{class:"tags"}, el("span",{class:"tag"}, r.outcome||r.status), el("span",{class:"tag"}, money(r.cost)), el("span",{class:"tag"}, `${r.turns||0} turns`), el("span",{class:"tag"}, `${r.input_tokens||0} in / ${r.output_tokens||0} out tokens`)), pre);
+  $("#drawer").classList.add("open");
+  state.drawer = null;
+  loadTranscript(project, r.id, pre, false);
+}
+function closeDrawer(){ $("#drawer").classList.remove("open"); state.drawer=null; }
+
+function selectProject(name){ state.selected=name; localStorage.setItem("koi.project",name); refresh(); }
+
+async function refresh(){
+  try{
+    const o = await api("/api/overview"); state.overview = o;
+    if (!state.selected && o.projects.length) state.selected = o.projects[0].name;
+    renderHeader(o); renderProjects(o); renderAgents(o);
+    if (document.activeElement!==$("#ideaProject")) renderIdeaSelect(o);
+    for (const r of o.requests||[]) if (!seen.has(r.request)){ seen.add(r.request); if (booted) toast(r.message, !r.ok); }
+    booted = true;
+    await renderProject();
+  }catch(e){ $("#sup").textContent = "dashboard can't reach its data: "+e.message; }
+}
+const seen = new Set(); let booted = false;
+
+$("#ideaProject").addEventListener("change", syncIdeaMode);
+$("#ideaSend").addEventListener("click", async ()=>{
+  const text = $("#ideaText").value.trim(); const proj = $("#ideaProject").value;
+  if (!text) return toast("Write the idea first.", true);
+  const priority = $("#ideaUrgent").checked ? 1 : 3;
+  let r;
+  if (proj==="__new__"){
+    const name = $("#newName").value.trim();
+    if (!name) return toast("Name the new project.", true);
+    r = await act("/api/projects",{mode:"new", name, idea:text, auto_merge:true});
+    if (r) state.selected = name.toLowerCase().replace(/\s+/g,"-");
+  } else r = await act(`/api/projects/${proj}/ideas`,{text, priority});
+  if (r){ $("#ideaText").value=""; $("#newName").value=""; $("#ideaUrgent").checked=false; }
+});
+$("#ideaText").addEventListener("keydown", e=>{ if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) $("#ideaSend").click(); });
+$("#addBtn").addEventListener("click", ()=>{ const repo=$("#addRepo").value.trim(); if(!repo) return toast("Path to a git repository, please.", true); act("/api/projects",{mode:"add", repo, auto_merge:$("#addMerge").checked}).then(r=>{ if(r) $("#addRepo").value=""; }); });
+$("#stopall").addEventListener("click", ()=>{ if (confirm("Stop every running agent and pause all projects? Work is kept.")) act("/api/stop"); });
+$("#projPause").addEventListener("click", ()=>{ const p = state.overview.projects.find(x=>x.name===state.selected); act(`/api/projects/${state.selected}/${p.paused?"resume":"pause"}`, p.paused?{force:true}:{}); });
+$("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
+document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
+  for (const t of ["board","runs","summary"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
+}));
+$("#dClose").addEventListener("click", closeDrawer);
+document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
+
+refresh(); setInterval(refresh, 4000);
+</script>
+</body>
+</html>

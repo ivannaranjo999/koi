@@ -17,92 +17,158 @@ def _cfg(args) -> config_mod.Config:
     return config_mod.find_project(getattr(args, "project", None))
 
 
-def _engine(cfg):
-    from koi.engine import Engine
+def _pid_alive(cfg=None) -> int | None:
+    """The supervisor's pid (one `koi up` for all projects), if it is running."""
+    from koi.supervisor import pid_path
 
-    return Engine(cfg)
-
-
-def _pid_alive(cfg) -> int | None:
-    try:
-        pid = int(cfg.pid_path.read_text().strip())
-        os.kill(pid, 0)
-        return pid
-    except (OSError, ValueError):
-        return None
+    for path in (pid_path(), getattr(cfg, "pid_path", None)):
+        if not path:
+            continue
+        try:
+            pid = int(path.read_text().strip())
+            os.kill(pid, 0)
+            return pid
+        except (OSError, ValueError):
+            continue
+    return None
 
 
 # ---------------------------------------------------------------- commands
 def cmd_init(args) -> int:
-    repo = Path(args.repo or ".").resolve()
-    if not (repo / ".git").exists():
-        print(f"koi: {repo} is not a git repository", file=sys.stderr)
+    from koi import projects
+
+    try:
+        pdir = projects.init_project(Path(args.repo or "."), args.name, args.billing, args.runner,
+                                     args.auto_merge, args.verify)
+    except projects.ProjectError as e:
+        print(f"koi: {e}", file=sys.stderr)
         return 1
-    name = args.name or repo.name
-    pdir = config_mod.koi_home() / name
-    if (pdir / "koi.yaml").exists():
-        print(f"koi: project {name!r} already exists at {pdir}")
-        return 1
-    pdir.mkdir(parents=True)
-    (pdir / "koi.yaml").write_text(
-        config_mod.TEMPLATE.format(name=name, repo=repo, billing=args.billing, runner=args.runner))
-    env = pdir / ".env"
-    env.write_text(
-        "# Secrets for koi. Only the ones you need.\n"
-        "# Subscription + docker runner: run `claude setup-token` and paste the token here.\n"
-        "CLAUDE_CODE_OAUTH_TOKEN=\n"
-        "# API mode:\nANTHROPIC_API_KEY=\n"
-        "# Optional: open pull requests (fine-grained token, this repo only, Contents + Pull requests).\nGITHUB_TOKEN=\n"
-        "# Optional: Telegram notifications.\nTELEGRAM_BOT_TOKEN=\n")
-    env.chmod(0o600)
-    Board(pdir / "board").ensure()
-    print(f"Created koi project {name!r}\n  config: {pdir / 'koi.yaml'}\n  secrets: {env}\n  board: {pdir / 'board'}")
+    print(f"Created koi project {pdir.name!r}\n  config: {pdir / 'koi.yaml'}\n  secrets: {pdir / '.env'}\n"
+          f"  board: {pdir / 'board'}")
     if args.runner == "docker":
-        print("Next: `koi image build`, add your token to .env, then `koi goal \"...\"` and `koi up`.")
+        print("Next: `koi image build`, add your token to .env (`koi doctor` checks), then `koi idea \"...\"` "
+              "and `koi up -d`.")
     else:
-        print("Next: `koi goal \"...\"` and `koi up`.")
+        print("Next: `koi idea \"...\"` and `koi up -d`.")
     return 0
 
 
 def cmd_up(args) -> int:
-    cfg = _cfg(args)
-    pid = _pid_alive(cfg)
+    from koi import supervisor
+
+    pid = _pid_alive()
     if pid:
-        print(f"koi is already running for {cfg.name} (pid {pid})")
+        print(f"koi is already running (pid {pid}). It runs every project; `koi status` shows them.")
         return 1
+    gcfg = config_mod.load_global()
+    only = [args.project] if args.project else None
     if args.detach:
-        log = cfg.dir / "koi.log"
+        log = config_mod.koi_home() / "koi.log"
+        cmd = [sys.executable, "-m", "koi"] + (["-p", args.project] if args.project else []) + ["up"]
         with open(log, "ab") as fh:
-            proc = subprocess.Popen([sys.executable, "-m", "koi", "-p", cfg.name, "up"], stdout=fh, stderr=fh,
-                                    stdin=subprocess.DEVNULL, start_new_session=True)
-        print(f"koi is up for {cfg.name} (pid {proc.pid}); log: {log}")
+            proc = subprocess.Popen(cmd, stdout=fh, stderr=fh, stdin=subprocess.DEVNULL, start_new_session=True)
+        print(f"koi is up (pid {proc.pid}); log: {log}")
+        if gcfg.dashboard:
+            _start_dashboard(gcfg)
         return 0
-    cfg.pid_path.write_text(str(os.getpid()))
+    if gcfg.dashboard and not os.environ.get("KOI_NO_DASH"):
+        _start_dashboard(gcfg, quiet=bool(os.environ.get("KOI_RESTARTED")))
+    sup = supervisor.Supervisor(only=only, gcfg=gcfg)
+    if args.once:
+        sup.refresh_projects()
+        sup.tick()
+        return 0
+    code = sup.run_forever()
+    if code == supervisor.RESTART_EXIT:  # koi merged an update to itself: start the new code in this process
+        os.environ["KOI_RESTARTED"] = "1"
+        os.execv(sys.executable, [sys.executable, "-m", "koi", *sys.argv[1:]])
+    return code
+
+
+def _start_dashboard(gcfg, quiet: bool = False) -> None:
+    from koi import dashboard
+
     try:
-        engine = _engine(cfg)
-        if args.once:
-            engine.tick()
-        else:
-            engine.run_forever()
-    finally:
-        cfg.pid_path.unlink(missing_ok=True)
-    return 0
+        url = dashboard.ensure(gcfg)
+        if not quiet:
+            print(f"dashboard: {url}")
+    except Exception as e:  # docker missing or not running: koi still works without the dashboard
+        print(f"dashboard not started: {e}", file=sys.stderr)
 
 
 def cmd_down(args) -> int:
-    cfg = _cfg(args)
-    pid = _pid_alive(cfg)
+    pid = _pid_alive()
     if not pid:
         print("koi is not running")
         return 0
     os.kill(pid, signal.SIGTERM)
     for _ in range(120):
-        if not _pid_alive(cfg):
-            print("koi stopped")
+        if not _pid_alive():
+            print("koi stopped (the dashboard keeps running; `koi dash --stop` stops it)")
             return 0
         time.sleep(0.5)
     print(f"koi (pid {pid}) is still stopping its runs; check `koi status`")
     return 1
+
+
+def cmd_dash(args) -> int:
+    from koi import dashboard
+
+    gcfg = config_mod.load_global()
+    if args.stop:
+        print("dashboard stopped" if dashboard.stop() else "dashboard was not running")
+        return 0
+    if args.serve or args.local:
+        from koi.web.server import serve
+
+        serve(args.host, args.port or gcfg.dashboard_port)
+        return 0
+    try:
+        print(f"dashboard: {dashboard.ensure(gcfg)}")
+    except Exception as e:
+        print(f"koi: {e}\nTip: `koi dash --local` runs it without Docker.", file=sys.stderr)
+        return 1
+    return 0
+
+
+def cmd_project(args) -> int:
+    from koi import projects
+
+    if args.action == "list":
+        import json
+
+        from koi.supervisor import state_path
+
+        try:
+            states = json.loads(state_path().read_text()).get("projects", {}) if _pid_alive() else {}
+        except (OSError, ValueError):
+            states = {}
+        rows = config_mod.projects()
+        if not rows:
+            print("no projects yet: `koi project new NAME --idea \"...\"` or `koi init` in a repo")
+        for path in rows:
+            try:
+                cfg = config_mod.load(path)
+                st = states.get(cfg.name, {})
+                print(f"  {cfg.name:<20} {st.get('state', 'stopped' if not _pid_alive() else '?'):<9} "
+                      f"{'auto-merge' if cfg.git.auto_merge else 'you merge':<10} {cfg.repo}")
+            except Exception as e:
+                print(f"  {path.name:<20} error: {e}")
+        return 0
+    try:
+        if args.action == "new":
+            pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge)
+            print(f"created {pdir.name}: repo {config_mod.load(pdir).repo}"
+                  + (" · idea queued for the planner" if args.idea else ""))
+        else:
+            pdir = projects.init_project(Path(args.target), args.name, auto_merge=args.auto_merge)
+            print(f"added {pdir.name}")
+    except projects.ProjectError as e:
+        print(f"koi: {e}", file=sys.stderr)
+        return 1
+    if _pid_alive():
+        print("the running koi picks it up within a few seconds")
+    return 0
 
 
 def _stores(cfg):
@@ -112,9 +178,18 @@ def _stores(cfg):
 
 
 def cmd_status(args) -> int:
+    if not args.project and len(config_mod.projects()) > 1:
+        try:
+            config_mod.find_project(None)  # inside a project's repo: show just that one
+        except SystemExit:
+            for path in config_mod.projects():
+                cfg = config_mod.load(path)
+                store, board = _stores(cfg)
+                print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all) + "\n")
+            return 0
     cfg = _cfg(args)
     store, board = _stores(cfg)
-    print(ops.status_text(cfg, store, board, bool(_pid_alive(cfg)), args.all))
+    print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all))
     return 0
 
 
@@ -225,24 +300,44 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--name")
     s.add_argument("--billing", choices=["subscription", "api"], default="subscription")
     s.add_argument("--runner", choices=["docker", "local"], default="docker")
+    s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
+    s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
     s.set_defaults(fn=cmd_init)
 
-    s = sub.add_parser("up", help="start the coordinator")
+    s = sub.add_parser("up", help="start koi for every project (or only -p NAME), plus the dashboard")
     s.add_argument("-d", "--detach", action="store_true", help="run in the background")
     s.add_argument("--once", action="store_true", help="run a single tick (debugging)")
     s.set_defaults(fn=cmd_up)
 
-    sub.add_parser("down", help="stop the coordinator and its runs").set_defaults(fn=cmd_down)
+    sub.add_parser("down", help="stop koi and its runs (work is kept)").set_defaults(fn=cmd_down)
+
+    s = sub.add_parser("dash", help="start the web dashboard in Docker (http://localhost:7777)")
+    s.add_argument("--local", action="store_true", help="run it here, without Docker")
+    s.add_argument("--stop", action="store_true", help="stop the dashboard container")
+    s.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
+    s.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)
+    s.add_argument("--port", type=int, default=0)
+    s.set_defaults(fn=cmd_dash)
+
+    s = sub.add_parser("project", help="list projects, create a new one from an idea, or add a repository")
+    s.add_argument("action", choices=["list", "new", "add"])
+    s.add_argument("target", nargs="?", help="new: project name · add: path to a git repository")
+    s.add_argument("--idea", help="new: the first idea for the planner")
+    s.add_argument("--name", help="add: project name (default: the folder name)")
+    s.add_argument("--auto-merge", action="store_true", help="add: koi merges by itself")
+    s.add_argument("--no-auto-merge", action="store_true", help="new: you merge instead of koi")
+    s.set_defaults(fn=cmd_project)
 
     s = sub.add_parser("status", help="tickets, runs and recent events")
     s.add_argument("-a", "--all", action="store_true", help="include done tickets")
     s.set_defaults(fn=cmd_status)
 
-    s = sub.add_parser("goal", help="add a goal for the planner")
-    s.add_argument("text", nargs="+")
-    s.add_argument("--details")
-    s.add_argument("--priority", type=int, default=3)
-    s.set_defaults(fn=cmd_goal)
+    for name in ("idea", "goal"):
+        s = sub.add_parser(name, help="give the team an idea; the planner takes it from there")
+        s.add_argument("text", nargs="+")
+        s.add_argument("--details")
+        s.add_argument("--priority", type=int, default=3)
+        s.set_defaults(fn=cmd_goal)
 
     s = sub.add_parser("new", help="add a ticket")
     s.add_argument("title", nargs="+")
