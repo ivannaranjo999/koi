@@ -2,12 +2,31 @@ from __future__ import annotations
 
 import json
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
 
 from koi.config import Config
 from koi.runners import RunState
+
+
+@pytest.fixture(autouse=True)
+def hermetic_env(tmp_path_factory, monkeypatch):
+    """Isolate tests from the developer machine: no global git config/identity, no ~/.koi."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.delenv("KOI_HOME", raising=False)
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
+    monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
+    for who in ("AUTHOR", "COMMITTER"):
+        monkeypatch.setenv(f"GIT_{who}_NAME", "koi-test")
+        monkeypatch.setenv(f"GIT_{who}_EMAIL", "koi-test@example.invalid")
+    monkeypatch.setenv("TZ", "UTC")
+    time.tzset()
+    yield
+    monkeypatch.undo()  # restore TZ before re-reading it
+    time.tzset()
 
 
 def git(*args, cwd):

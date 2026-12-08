@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import datetime as dt
 import subprocess
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -112,7 +114,8 @@ def test_env_perms(cfg):
 def test_usage(cfg, monkeypatch):
     monkeypatch.setattr(usage, "fetch", lambda *a, **k: None)
     assert not doctor.check_usage(cfg)[0].ok
-    u = usage.parse("subscription\nCurrent session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)")
+    u = usage.parse("subscription\nCurrent session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)",
+                    now=dt.datetime(2026, 12, 8, 12, 0, tzinfo=ZoneInfo("Europe/Madrid")))
     monkeypatch.setattr(usage, "fetch", lambda *a, **k: u)
     c = doctor.check_usage(cfg)[0]
     assert c.ok and "63%" in c.detail
