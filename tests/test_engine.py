@@ -545,7 +545,7 @@ def test_split_ticket_keeps_brain_areas(cfg):
 
     e = make_engine(cfg, agent)
     t = e.board.create("Big")
-    e.tick()
+    run_until_quiet(e)
     kids = [x for x in e.board.tickets() if x.meta.get("parent") == t.id]
     assert kids and kids[0].meta["brain_areas"] == ["Engine"]
 
