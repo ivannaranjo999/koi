@@ -111,6 +111,7 @@ def test_stage_then_apply(tmp_path):
 
 def test_stage_without_out_brain(tmp_path):
     assert brain.stage(tmp_path / "missing", tmp_path / "p", 60) == ([], [])
+    assert not (tmp_path / "p").exists()
 
 
 def test_copy_staged_copies_only_valid_regular_files(tmp_path):
@@ -135,7 +136,6 @@ def test_copy_staged_without_pending_creates_nothing(tmp_path):
     empty.mkdir()
     assert brain.copy_staged(empty, dest) == []
     assert not dest.exists()  # only created when there is something to copy
-    assert not (tmp_path / "p").exists()
 
 
 # ------------------------------------------------------------------ log

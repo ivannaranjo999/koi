@@ -412,6 +412,7 @@ class Engine:
                     has_staged = bool(brain_mod.copy_staged(self.cfg.brain_pending_dir / t.id,
                                                             ctx / "brain-staged"))
                 except Exception as e:  # a brain problem never stops a run
+                    shutil.rmtree(ctx / "brain-staged", ignore_errors=True)  # no partial set
                     self.store.event("brain_error", f"could not copy staged brain notes: {e}", t.id)
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
