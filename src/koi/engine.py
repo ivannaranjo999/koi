@@ -159,7 +159,12 @@ class Engine:
             self._pause_for(gate.reason, gate.resume_at)
             return
         if gate.reason != self._last_gate_reason:
-            self.store.event("budget", gate.reason)
+            if "usage unknown" in gate.reason and "usage unknown" not in (self._last_gate_reason or ""):
+                self.notify("Can't read your Claude usage (`koi usage` to check). Running 1 agent at a time "
+                            "without the reserve. Log in with `claude` on this machine so koi can see your limits.",
+                            kind="budget")
+            else:
+                self.store.event("budget", gate.reason)
             self._last_gate_reason = gate.reason
         for warning in getattr(self.budget, "warnings", lambda: [])():
             key = f"warned:{dt.date.today()}:{warning.split()[0]}"

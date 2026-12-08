@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import os
 import re
 import subprocess
 import tempfile
@@ -114,8 +115,20 @@ def parse(text: str, now: dt.datetime | None = None) -> Usage | None:
     return usage if usage.windows else None
 
 
+# With either of these set, `/usage` reports the session's cost instead of the plan's limits
+# (seen with CLAUDE_CODE_OAUTH_TOKEN on Claude Code 2.1.339), so read usage with the normal login.
+_CREDENTIAL_VARS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN")
+
+
+def usage_env(environ: dict[str, str] | None = None) -> dict[str, str]:
+    return {k: v for k, v in (environ if environ is not None else os.environ).items() if k not in _CREDENTIAL_VARS}
+
+
 def fetch(claude_bin: str = "claude", timeout: int = 60) -> Usage | None:
-    """Run `/usage` headless. Returns None if the CLI fails or the output is not understood."""
+    """Run `/usage` headless with the machine's normal Claude login.
+
+    Returns None if the CLI fails or the output is not understood.
+    """
     try:
         with tempfile.TemporaryDirectory(prefix="koi-usage-") as tmp:
             proc = subprocess.run(
@@ -124,6 +137,7 @@ def fetch(claude_bin: str = "claude", timeout: int = 60) -> Usage | None:
                 text=True,
                 timeout=timeout,
                 cwd=tmp,
+                env=usage_env(),
             )
         data = json.loads(proc.stdout)
     except (OSError, subprocess.SubprocessError, json.JSONDecodeError):

@@ -76,3 +76,13 @@ def test_api_caps(cfg, tmp_path):
     store.update_run(rid, cost_usd=0.5)
     gate = b.gate()
     assert gate.allowed == 0 and "daily cap" in gate.reason
+
+
+def test_usage_env_drops_credentials():
+    env = usage.usage_env({"PATH": "/bin", "CLAUDE_CODE_OAUTH_TOKEN": "x", "ANTHROPIC_API_KEY": "y", "HOME": "/h"})
+    assert env == {"PATH": "/bin", "HOME": "/h"}
+
+
+def test_token_mode_output_is_not_mistaken_for_usage():
+    text = "Estimated cost:        $0.0000\nUsage:                 0 input, 0 output, 0 cache read, 0 cache write\n"
+    assert usage.parse(text, NOW) is None
