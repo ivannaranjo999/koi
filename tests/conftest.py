@@ -72,6 +72,7 @@ class FakeRunner:
 def write_result(spec, result: dict, handoff: str = "# handoff\nok\n", cost: float = 0.01, is_error=False, text="done"):
     out = spec.workdir / "out"
     (out / "result.json").write_text(json.dumps(result))
+    (out / "exit_code").write_text("1" if is_error else "0")  # run.sh always writes this
     (out / "handoff.md").write_text(handoff)
     (out / "stream.jsonl").write_text(
         json.dumps({"type": "system", "subtype": "init", "session_id": "s1"}) + "\n"

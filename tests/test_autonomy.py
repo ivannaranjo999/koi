@@ -84,7 +84,7 @@ def test_stuck_ticket_is_replanned_then_escalated(cfg):
 
     def agent(role, spec):
         if role == "programmer":
-            (spec.workdir / "out" / "stream.jsonl").write_text("")  # always crashes
+            (spec.workdir / "out" / "stream.jsonl").write_text(""); (spec.workdir / "out" / "exit_code").write_text("1")  # always crashes
         else:
             happy_agent(role, spec)
 

@@ -36,6 +36,17 @@ class LocalRunner:
     def _pid(handle: str) -> int:
         return int(handle.split(":", 1)[1])
 
+    @staticmethod
+    def _cmdline(pid: int) -> str | None:
+        try:
+            return Path(f"/proc/{pid}/cmdline").read_bytes().replace(b"\0", b" ").decode(errors="replace")
+        except OSError:
+            return None
+
+    def _is_ours(self, pid: int) -> bool:
+        cmd = self._cmdline(pid)
+        return cmd is None or "run.sh" in cmd
+
     def poll(self, handle: str, spec_workdir: Path) -> RunState:
         pid = self._pid(handle)
         try:
@@ -45,6 +56,8 @@ class LocalRunner:
         except ChildProcessError:  # not our child (coordinator restarted): check it is alive
             try:
                 os.kill(pid, 0)
+                if not self._is_ours(pid):  # pid reused by an unrelated process after a reboot
+                    return RunState(False, read_exit_code(spec_workdir))
                 code = read_exit_code(spec_workdir)
                 return RunState(code is None, code)
             except ProcessLookupError:
