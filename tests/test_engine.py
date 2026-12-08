@@ -1,5 +1,8 @@
 """End-to-end pipeline tests with a fake runner standing in for Claude Code."""
 
+import pytest
+
+from koi import gitops
 from koi.board import Board
 from koi.budget import Gate
 from koi.engine import Engine
@@ -224,3 +227,91 @@ def test_stop_runs_interrupts_and_pauses(cfg):
     assert e.store.runs(t.id)[0]["status"] == "interrupted"
     assert e.store.get("paused") == "1"
     assert e.stop_runs() == 0
+
+
+def _programmers(e):
+    return [tid for role, tid in e.runner.started if role == "programmer"]
+
+
+def test_overlapping_touches_are_serialized(cfg):
+    cfg.billing.max_parallel = 3
+    cfg.roles["programmer"].max_parallel = 3
+    e = make_engine(cfg, happy_agent)
+    a = e.board.create("A", status="planned", role="programmer", touches=["src/*.py"])
+    b = e.board.create("B", status="planned", role="programmer", touches=["src/a.py"])
+    e.tick()
+    assert _programmers(e) == [a.id]
+    for _ in range(30):
+        e.tick()
+        if e.board.get(a.id).status not in ("in_progress", "review", "testing") and b.id in _programmers(e):
+            break
+        if e.board.get(a.id).status in ("in_progress", "review", "testing"):
+            assert b.id not in _programmers(e)
+    assert e.board.get(a.id).status == "ready_to_merge"
+    assert b.id in _programmers(e)
+
+
+def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
+    cfg.billing.max_parallel = 3
+    cfg.roles["programmer"].max_parallel = 3
+    e = make_engine(cfg, happy_agent, FixedBudget(3))
+    a = e.board.create("A", status="planned", role="programmer", touches=["src/a.py"])
+    b = e.board.create("B", status="planned", role="programmer", touches=["docs/*.md"])
+    c = e.board.create("C", status="planned", role="programmer")
+    e.tick()
+    assert set(_programmers(e)) == {a.id, b.id, c.id}
+
+
+def test_touches_from_split_and_planner_result(cfg):
+    def agent(role, spec):
+        if role == "planner":
+            out = spec.workdir / "out"
+            if spec.ticket_id == "T-001":
+                (out / "tickets").mkdir(parents=True, exist_ok=True)
+                (out / "tickets" / "01-x.md").write_text("---\ntitle: X\ntouches: [src/x.py]\n---\n## Goal\n")
+                write_result(spec, {"status": "success", "summary": "split"}, "split\n")
+            else:
+                write_result(spec, {"status": "success", "touches": ["a/*.py", " "], "summary": "plan"}, "plan\n")
+    e = make_engine(cfg, agent)
+    e.board.create("Big")
+    e.tick(); e.tick()
+    assert e.board.get("T-002").touches == ["src/x.py"]
+    e.board.create("Small")
+    e.tick(); e.tick()
+    assert e.board.get("T-003").touches == ["a/*.py"]
+
+
+def test_sync_sends_conflicting_branch_back_to_programmer(cfg):
+    e = make_engine(cfg, happy_agent)
+    ok = e.board.create("Ok")
+    run_until_quiet(e)
+    assert e.board.get(ok.id).status == "ready_to_merge"
+    cfg.git.auto_merge = False
+    branch = e.board.get(ok.id).meta["branch"]
+    if gitops.merges_cleanly(cfg.repo, branch, "refs/heads/main") is None:
+        pytest.skip("git merge-tree --write-tree needs git >= 2.38")
+    e.sync_remote(force=True)
+    assert e.board.get(ok.id).status == "ready_to_merge"  # clean: unchanged
+    (cfg.repo / "feature.py").write_text("print('other')\n")
+    git("add", ".", cwd=cfg.repo)
+    git("commit", "-q", "-m", "main change", cwd=cfg.repo)
+    e.sync_remote(force=True)
+    t = e.board.get(ok.id)
+    assert t.status == "in_progress"
+    assert "rebase onto origin/main" in t.text()
+
+
+def test_publish_reuses_existing_pr(cfg, monkeypatch):
+    e = make_engine(cfg, happy_agent)
+    cfg.git.push = True
+    cfg.git.open_pr = True
+    t = e.board.create("P", pr="https://example/pr/1", branch="koi/x")
+    t = e.board.get(t.id)
+    calls = []
+    monkeypatch.setenv("GITHUB_TOKEN", "x")
+    monkeypatch.setattr(gitops, "has_remote", lambda *a: True)
+    monkeypatch.setattr(gitops, "push", lambda *a: calls.append("push"))
+    monkeypatch.setattr(gitops, "github_slug", lambda *a: "o/r")
+    monkeypatch.setattr(gitops, "open_pr", lambda *a: calls.append("pr") or "new")
+    e.publish(t)
+    assert calls == ["push"]

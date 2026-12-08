@@ -579,7 +579,7 @@ Stack: Python 3.12, `uv`, `pydantic` (config), `watchfiles` (board watcher), `do
 
 1. **Subscription terms change.** The rules were checked on 2026-12-08 (see §7). Re-check them before every release, and watch whether the separate monthly credit for headless use comes back.
 2. **`/usage` text format.** It is readable text, not a documented API, so it can change with any Claude Code update. Use a strict parser with tests, and fall back safely when parsing fails. Also capture what a run's output looks like when it hits a limit mid-run (ticket T-010).
-3. **Parallel branches conflicting.** Two tickets touching the same files. First approach: the planner marks file areas in each ticket, and the scheduler avoids running overlapping tickets at the same time. Later: rebase and retry.
+3. **Parallel branches conflicting.** Two tickets touching the same files. First approach: the planner marks file areas in each ticket, and the scheduler avoids running overlapping tickets at the same time. Later: rebase and retry. (Implemented in T-004: optional `touches` on tickets, overlap-aware scheduling, and sync sends branches that no longer merge cleanly back for a rebase.)
 4. **Is `/usage` per account or per machine?** The percentages look account-wide, but the "what's contributing" list says "sessions on this machine only". Containers on the same account should see the same percentages. Check this in T-010.
 5. **Tester for UI apps.** Needs a headless browser in the image and maybe emulators. Start with web and CLI projects only.
 6. **Project summary drift.** If it gets out of date, agents get confused. The planner checks it on every goal.

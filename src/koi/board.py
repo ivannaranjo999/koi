@@ -95,6 +95,12 @@ class Ticket:
         return [str(d) for d in (deps if isinstance(deps, list) else [deps])]
 
     @property
+    def touches(self) -> list[str]:
+        """Files or globs this ticket is expected to change (a scheduling hint, optional)."""
+        raw = self.meta.get("touches") or []
+        return [x for x in (str(v).strip() for v in (raw if isinstance(raw, list) else [raw])) if x]
+
+    @property
     def number(self) -> int:
         m = _ID.match(self.id)
         return int(m.group(1)) if m else 0

@@ -56,3 +56,11 @@ def test_handoffs_numbered(tmp_path):
 @pytest.mark.parametrize("raw,expected", [("7", "T-007"), ("t-12", "T-012"), ("T012", "T-012"), ("T-001", "T-001")])
 def test_normalize_id(raw, expected):
     assert normalize_id(raw) == expected
+
+
+def test_touches_property(tmp_path):
+    from koi.board import Board
+    b = Board(tmp_path)
+    assert b.create("a").touches == []
+    assert b.create("b", touches="src/a.py").touches == ["src/a.py"]
+    assert b.create("c", touches=[" x/* ", ""]).touches == ["x/*"]

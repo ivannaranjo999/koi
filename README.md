@@ -50,6 +50,7 @@ It listens on localhost only and needs the page's token for every action.
 
 - **Product decisions:** the planner is the product owner. Agents' questions and stuck tickets go back to it. You're asked only about money, security, legal, privacy, or irreversible or public actions.
 - **Merging** (`git.auto_merge: true`): once review and tests pass, koi merges onto the latest base in a scratch checkout. It runs `git.verify_command` on the result, pushes, and deletes the branch. Conflicts or failing checks send the ticket back to the programmer with the details.
+- **Overlapping tickets:** the planner can list `touches` (files or globs) on a ticket. koi won't start a ticket while another in-flight ticket (in progress, review or testing) touches the same files. Tickets without `touches` aren't restricted. If a branch stops merging cleanly onto the base, it goes back to the programmer to rebase (needs git 2.38+).
 - **Models:** the planner rates each ticket small, medium or large. Small work runs on Haiku, normal work on Sonnet, hard work on Opus. Each failed attempt moves the next try one tier up. All of this is configurable under `models:` in `koi.yaml`.
 - **Docs:** every change must update the README, `docs/`, help text and `CHANGELOG.md`. The reviewer rejects changes without them.
 - **Self-update:** with `git.self_update: true` (only for koi's own repo), koi fast-forwards its checkout after a merge. It checks that the new code imports, then restarts itself. Running agents keep going.
