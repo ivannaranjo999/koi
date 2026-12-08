@@ -480,11 +480,15 @@ class Engine:
             except gitops.GitError as e:
                 self.store.event("error", f"fetch failed: {e}")
         base = gitops.base_ref(self.cfg.repo, g.remote, g.base_branch)
+        remote_ok = gitops.has_remote(self.cfg.repo, g.remote)
         for t in self.board.tickets():
             if t.status == "ready_to_merge" and t.meta.get("branch"):
-                if gitops.is_merged(self.cfg.repo, t.meta["branch"], base, t.id):
+                branch = t.meta["branch"]
+                if gitops.is_merged(self.cfg.repo, branch, base, t.id):
                     self.board.update(t.id, status="done", log="merged")
                     self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
+                elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
+                    self.publish(t)  # an earlier push failed (e.g. no access yet): try again
 
     # --------------------------------------------------------- human actions
     def retry(self, tid: str) -> Ticket:

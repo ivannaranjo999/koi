@@ -173,3 +173,29 @@ def test_missing_login_pauses_everything_without_burning_attempts(cfg):
     assert t.status == "backlog" and int(t.meta.get("attempts") or 0) == 0
     assert e.store.get("paused") == "1"
     assert e.store.runs(t.id)[0]["outcome"] == "no_credential"
+
+
+def test_failed_push_is_retried_on_sync(cfg, tmp_path):
+    remote = tmp_path / "remote.git"
+    git("init", "-q", "--bare", str(remote), cwd=tmp_path)
+    git("remote", "add", "origin", str(remote), cwd=cfg.repo)
+    git("push", "-q", "origin", "main", cwd=cfg.repo)
+    cfg.git.push = True
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Ship it")
+    real_push = __import__("koi.gitops", fromlist=["push"]).push
+    import koi.gitops as g
+
+    def broken_push(*a, **k):
+        raise g.GitError("no access yet")
+
+    g.push = broken_push
+    try:
+        run_until_quiet(e)
+    finally:
+        g.push = real_push
+    branch = e.board.get(t.id).meta["branch"]
+    assert e.board.get(t.id).status == "ready_to_merge"
+    assert branch not in git("ls-remote", "--heads", str(remote), cwd=cfg.repo)
+    e.sync_remote(force=True)
+    assert branch in git("ls-remote", "--heads", str(remote), cwd=cfg.repo)
