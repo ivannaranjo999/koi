@@ -1,0 +1,623 @@
+# koi — Design
+
+> Status: v0 implemented · 2026-12-08 (see §17 for where the code differs from this plan)
+> An open-source, self-hosted software team made of Claude Code agents, run by a coordinator that acts as the team's project manager.
+>
+> **Why "koi":** koi live together in a pond. In the legend, a koi that climbs the waterfall becomes a dragon — a tool that improves itself. The command is `koi`, like `git`.
+
+---
+
+## 1. Vision
+
+You write a goal ("add dark mode", "fix the login bug"). koi turns it into tickets, assigns them to agents (planner, programmer, UI/UX, reviewer, tester), runs them in containers, and reports progress on Telegram. A human approves what matters, such as merges, deploys and anything risky. Everything else runs on its own, including overnight and while you're away.
+
+The first project koi works on is **koi itself**.
+
+### Who it is for
+
+| User | Pays with | What they care about |
+|---|---|---|
+| Solo developer | Claude subscription (Pro / Max) | Easy setup, work continues after usage limits reset, keeping some capacity for themselves |
+| Company / team | Anthropic API key (pay per token) | Spending caps, cost reports, scaling, audit trail |
+
+### Goals
+
+1. **Easy to use**: try it in 5 minutes with Docker. One config file, one command to start and one to stop.
+2. **Smart inside**: a real coordinator that plans, assigns, catches loops and escalates.
+3. **Token-efficient**: cost per ticket close to what a careful human using Claude Code by hand would spend.
+4. **Safe by default**: limited permissions, and a human approves merges and risky actions.
+5. **Visible**: you always know what each agent is doing, what it costs and what is waiting for you.
+6. **Two billing modes**: API budgets and subscription pause/resume are both built in from the start.
+7. **Scales when needed**: Docker by default, Kubernetes when you want more parallel agents.
+
+### Not goals (for now)
+
+- Replacing human judgement on product direction, security or money.
+- Supporting model providers other than Claude.
+- Multi-tenant SaaS hosting. koi is self-hosted.
+
+---
+
+## 2. Design principles
+
+1. **Plain code first, AI only for judgement.** Scheduling, state changes, retries, limits and budget are ordinary Python. The AI is used only where a judgement is needed.
+2. **One writer per piece of state.** Only the coordinator changes ticket status. Agents report results; they never edit the board.
+3. **Short sessions, written handoffs.** Every agent run is a fresh session that starts from a ticket and a short handoff note, never from a long conversation history.
+4. **Everything can be paused and resumed.** Any run can be stopped at any time (out of tokens, out of budget, human pressed pause) and continued later without losing work.
+5. **Files over databases where humans read them.** Tickets are markdown, readable in Obsidian or any editor. Only machine data (runs, costs) goes in SQLite.
+6. **Text from tickets and chat is data, not orders.** Agents follow their role instructions. Ticket text describes work but cannot widen an agent's permissions.
+
+---
+
+## 3. Architecture
+
+```
+            ┌─────────────────────┐        ┌──────────────┐
+  Human ───►│  Telegram bot       │◄──────►│              │
+  (phone)   └─────────────────────┘        │              │
+                                           │ COORDINATOR  │
+  Human ───► Board (markdown tickets) ◄───►│  (Python)    │──► SQLite (runs, costs, events)
+  (Obsidian)                               │              │
+                                           │  Engine      │
+                                           │  Brain       │
+                                           │  Budget      │
+                                           └──────┬───────┘
+                                                  │ start / watch / stop
+                                         ┌────────┴────────┐
+                                    DockerRunner       K8sRunner
+                                         │                 │
+                                ┌────────┴─────────────────┴───────┐
+                                │  Agent containers (1 per run)    │
+                                │  Claude Code headless + role     │
+                                │  works on a git branch           │
+                                └────────────────┬─────────────────┘
+                                                 │ push branch / open PR
+                                                 ▼
+                                              GitHub ──► Human merges
+```
+
+### Components
+
+| Component | Job | AI? |
+|---|---|---|
+| **Board** | Folder of markdown tickets: the source of truth for the work | — |
+| **Coordinator Engine** | State machine, scheduling, limits, retries, loop detection | No |
+| **Coordinator Brain** | Judgement calls: triage failures, pick role/model, write summaries | Yes, rarely |
+| **Budget Manager** | Tracks spend and usage limits; decides how many agents may run | No |
+| **Runner** | Starts, watches, stops agent containers (Docker or Kubernetes) | No |
+| **Agent container** | Runs one role on one ticket, then exits | Yes |
+| **Notifier** | Telegram messages and commands | No (summaries come from the Brain) |
+| **Store** | SQLite: runs, costs, events, pause state | — |
+| **Dashboard** (v2) | Local web page: live agents, logs, costs, resources, on/off | — |
+
+---
+
+## 4. The board: markdown tickets
+
+### Location
+
+The board lives **outside the code repository**, by default in `~/.koi/<project>/board/`. You can point it at a folder in an Obsidian vault. The reason: agents work on many git branches at once, and keeping tickets out of the code repo means branches never conflict over ticket files. The board folder can be its own git repo for history.
+
+```
+board/
+  T-001-runner-interface.md
+  T-002-docker-runner.md
+  goals/
+    G-001-bootstrap-koi.md
+  handoffs/
+    T-002/
+      01-planner.md
+      02-programmer.md
+```
+
+### Ticket format
+
+```markdown
+---
+id: T-002
+title: Docker runner
+status: in_progress        # see state machine
+role: programmer           # who should do the current stage
+priority: 2                # 1 = highest
+depends_on: [T-001]
+goal: G-001
+model: auto                # auto | haiku | sonnet | opus
+budget_usd: 3.00           # API mode cap for this ticket (optional)
+attempts: 1
+branch: koi/T-002-docker-runner
+pr: null
+created: 2026-12-08
+updated: 2026-12-08
+---
+
+## Goal
+Implement DockerRunner that satisfies the Runner interface from T-001.
+
+## Acceptance criteria
+- [ ] `start(run)` launches a container with the right image, env and volume
+- [ ] `status(run)` reports running / finished / failed
+- [ ] `stop(run)` stops the container gracefully (SIGTERM, then SIGKILL after 30 s)
+- [ ] Unit tests pass
+
+## Notes
+(human or planner notes)
+
+## Log
+- 2026-12-08 10:02 planner: plan written → handoffs/T-002/01-planner.md
+- 2026-12-08 10:15 programmer: started (run r-0042)
+```
+
+Humans may edit anything except the fields the coordinator owns (`status`, `attempts`, `branch`, `pr`, `updated`, `## Log`). To move a ticket by hand, use a Telegram command or set `status:` in the file. The coordinator checks every change.
+
+### State machine
+
+```
+ Backlog ──► Planned ──► In progress ──► Review ──► Testing ──► Ready to merge ──► Done
+    ▲           │              │            │           │              │
+    │           └──────────────┴────────────┴───────────┘              │
+    │                    (failed / changes requested → back one stage) │
+    │                                                                  │
+    └──── Needs human ◄── (any stage: loop, risk, unclear, out of attempts)
+          Paused      ◄── (any running stage: budget, usage limit, /pause)
+```
+
+| Status | Who acts | Leaves when |
+|---|---|---|
+| `backlog` | Human / planner | Planner writes a plan → `planned` |
+| `planned` | Coordinator schedules | Dependencies done and a slot is free → `in_progress` |
+| `in_progress` | programmer / uiux | Branch pushed and handoff written → `review` |
+| `review` | reviewer | Approved → `testing`; changes requested → `in_progress` |
+| `testing` | tester | Pass → `ready_to_merge`; fail → `in_progress` |
+| `ready_to_merge` | **Human** | Human merges the PR → `done` |
+| `needs_human` | **Human** | Human answers on Telegram or edits the ticket |
+| `paused` | Coordinator | Budget or usage available again → previous status |
+| `done` | — | — |
+
+---
+
+## 5. The coordinator
+
+### Engine (plain Python, no tokens)
+
+It runs as one long-lived process. It is **event-driven, never polling an AI**:
+
+- **File watcher** on the board: tickets created or edited.
+- **Runner events**: run finished, failed or timed out.
+- **Timer** (every 30 s): check for timeouts, budget resets and scheduled resumes.
+- **Telegram commands**.
+
+Each event runs one step:
+
+```
+on event:
+    update state from event
+    for ticket in tickets that changed:
+        apply transition rules
+    schedule():
+        slots = min(config.max_parallel,
+                    budget.allowed_parallel(),
+                    runner.capacity())
+        candidates = tickets ready for an agent (deps done, not paused),
+                     sorted by priority, then age
+        respect per-role limits (e.g. max 1 uiux at a time)
+        start runs for the top candidates until slots are full
+    notify about anything a human should see
+```
+
+### Loop and failure detection (plain rules)
+
+| Rule | Default | Then |
+|---|---|---|
+| Max attempts per stage | 2 | → `needs_human` |
+| Max turns per run (`--max-turns`) | 40 | Run ends; Brain triages |
+| Wall-clock timeout per run | 45 min | Stop container; Brain triages |
+| Max cost per ticket (API mode) | `budget_usd` or 5 USD | → `needs_human` |
+| Same failure twice (same test or error signature) | — | → `needs_human` without a third try |
+| Review bounces back more than 2 times | — | → `needs_human` |
+
+### Brain (AI, used rarely)
+
+| When | Model | Output |
+|---|---|---|
+| A run failed or timed out | Haiku | `retry` / `replan` / `needs_human`, plus one sentence why |
+| A ticket has `role: auto` or `model: auto` | Haiku | Role and model choice |
+| Daily summary (or `/summary`) | Haiku | A short Telegram message |
+| A new goal arrives | — | Not the Brain: it becomes a `backlog` ticket for the **planner agent**, which splits it into tickets |
+
+The Brain gets small, fixed prompts with only the facts it needs (ticket front matter, last handoff, error tail). It never reads the whole repo.
+
+---
+
+## 6. Agents
+
+### Roles
+
+These build on Ivan's existing agents.
+
+| Role | Does | Allowed to | Default model |
+|---|---|---|---|
+| **planner** | Splits goals into tickets; writes a plan for each ticket | Read repo, write plan and handoff. **No code changes.** | Opus |
+| **programmer** | Implements the plan, adds tests, commits to branch | Read/write repo, run tests, push branch | Sonnet (Opus for tickets marked hard) |
+| **uiux** | Visual and interaction work, screenshots | Same as programmer, plus browser/screenshot tools | Sonnet |
+| **reviewer** | Reviews the **diff only** against the plan and acceptance criteria | Read repo and diff, write review. **No code changes.** | Sonnet |
+| **tester** | Runs the app and tests, checks acceptance criteria | Run commands, write test report. **No code changes.** | Sonnet |
+
+Each role is one file, `roles/<role>.md` (system prompt plus allowed tools plus default model), kept **byte-for-byte stable** so prompt caching works.
+
+### One run = one container
+
+```
+Input (mounted / env):
+  ROLE, TICKET_ID, MODEL, MAX_TURNS
+  /work/ticket.md              (read-only copy)
+  /work/handoffs/*.md          (read-only, previous stages)
+  /work/project-summary.md     (read-only, 1-page project memory)
+  /work/repo                   (fresh clone, checked out on the ticket branch)
+  Auth: ANTHROPIC_API_KEY  or  CLAUDE_CODE_OAUTH_TOKEN
+        GITHUB_TOKEN (fine-grained, this repo only)
+
+Runs:
+  claude -p "<role task prompt>" \
+    --append-system-prompt "$(cat roles/$ROLE.md)" \
+    --model $MODEL --max-turns $MAX_TURNS \
+    --allowedTools "<from role file>" \
+    --output-format stream-json --verbose
+
+Output:
+  /out/handoff.md       (required: what I did, what's left, files that matter, open questions)
+  /out/result.json      (status: success | failed | blocked | needs_human, summary, risk flags)
+  /out/stream.jsonl     (full event log → dashboard "agent chat")
+  git: commits pushed to the ticket branch (programmer/uiux only)
+Exit code: 0 = finished (see result.json), non-zero = crashed
+```
+
+The coordinator reads the `result` event from `stream.jsonl` for **cost, token usage and session id**, and stores them in SQLite.
+
+### Handoff note (the key to token efficiency)
+
+Maximum about 40 lines. Template:
+
+```markdown
+# T-002 · programmer · run r-0042
+## Done
+## Not done / next step
+## Files that matter
+## Decisions and why
+## Questions for human (if any)
+```
+
+The next agent reads the ticket, the handoffs and the project summary, **not** the previous agent's conversation.
+
+### Project summary (shared memory)
+
+`board/project-summary.md`: one page covering the stack, layout, how to run tests and conventions. The planner updates it when something important changes. Every agent reads it first instead of exploring the repo from scratch.
+
+---
+
+## 7. Billing modes and the Budget Manager
+
+Both modes share one interface:
+
+```python
+class Budget(Protocol):
+    def allowed_parallel(self) -> int: ...          # how many runs may be active now
+    def can_start(self, ticket) -> bool: ...
+    def record(self, run_result) -> None: ...       # cost / usage from result event
+    def on_limit_hit(self, run, info) -> Resume: ... # when to try again
+```
+
+### API mode (companies)
+
+```yaml
+billing:
+  mode: api
+  caps:
+    per_ticket_usd: 5
+    per_day_usd: 30
+    per_month_usd: 400
+  warn_at: 0.8          # Telegram warning at 80 % of any cap
+```
+
+- Cost comes from each run's result (`total_cost_usd`), stored per ticket, role, model and day.
+- When a cap would be crossed, no new runs start. Running ones finish (each is already limited by max turns). Affected tickets go to `paused` with the reason "budget", and Telegram tells you.
+- Day and month caps reset on schedule. Paused tickets resume on their own.
+
+### Subscription mode (solo developers)
+
+```yaml
+billing:
+  mode: subscription
+  max_parallel: 2           # more agents only reach the limit sooner
+  reserve_for_me: 0.3       # try to leave ~30 % of the window for your own use
+  quiet_hours: null         # e.g. "09:00-18:00" = only run outside working hours
+```
+
+#### Reading the limits: `claude -p "/usage"`
+
+`claude -p "/usage" --output-format json` runs a **local command**: it uses no tokens (`total_cost_usd: 0`, zero tokens in the result). Its `result` text gives the current limits and reset times. Tested 2026-12-08 on Claude Code 2.1.339:
+
+```
+You are currently using your subscription to power your Claude Code usage
+
+Current session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)
+Current week (all models): 75% used · resets Dec 8, 7pm (Europe/Madrid)
+```
+
+The Budget Manager runs this **before starting each run** and at least every 5 minutes while runs are active. It parses the session % and weekly %, plus their reset times, and stores them in SQLite.
+
+- The text format is not a documented API. The parser must be strict and covered by tests, and if parsing fails koi falls back to safe behaviour: 1 agent at a time, plus back-off after a limit error.
+- `/usage` also lists what used the most (subagents, MCP servers, long sessions). koi shows this in `/cost`, because it's a free hint for cutting token use.
+
+#### Behaviour
+
+- **Throttle:** `allowed_parallel` shrinks as `session %` or `week %` approaches `1 - reserve_for_me`. Example with `reserve_for_me: 0.3`: full speed below 50 %, 1 agent between 50 % and 70 %, none above 70 %. The thresholds can be set in config.
+- **Pause:** when no agent is allowed (or a run ends with a usage-limit error), active runs stop cleanly. Branches are already pushed at each commit. Tickets go to `paused` with the **reset time read from `/usage`**, and Telegram says something like "Session limit at 70 %, resuming at 15:10."
+- **Resume:** at the reset time, the coordinator runs `/usage` again (free). If there's room, paused tickets go back into the queue. The interrupted stage restarts from its handoff plus the branch state, optionally continuing the same Claude session with `--resume <session_id>`.
+- **Weekly limit:** this is treated like the session limit, but it can mean pausing for days. Telegram says so clearly, and offers `/resume --force` for users who accept eating into their own share.
+
+#### Two billing shapes for subscriptions
+
+Anthropic announced that from 2026-06-15, Agent SDK and `claude -p` use on subscription plans would come from a **separate monthly credit** (equal to the plan price, billed at API rates) instead of the interactive limits. Some versions of the official help article say the change was **paused**. On 2026-12-08, `/usage` for a Max account showed the normal session and weekly percentages, so headless use still counted against them at that point.
+
+koi supports both shapes, and `/usage` tells it which one applies:
+
+| Shape | Limit | koi behaves like |
+|---|---|---|
+| Shared limits (seen 2026-12-08) | Session % + week %, with reset times | The throttle and pause rules above |
+| Separate monthly credit | Dollars, monthly reset | API mode, with the credit as the monthly cap and run costs from `total_cost_usd` |
+
+#### What the terms allow
+
+From the [Claude Code legal and compliance page](https://code.claude.com/docs/en/legal-and-compliance), checked 2026-12-08:
+
+- ✅ An end user may sign in to the **unmodified Claude Code binary** with **their own** subscription. koi only ever runs the real `claude` binary, in the user's own containers, with the user's own login.
+- ❌ Third parties may not offer Claude.ai login in their apps, route requests through other people's Free, Pro, Max or Ultra credentials, or "collect, store, or intermediate Claude.ai credentials or session tokens". koi never handles anyone else's login. The token stays in the user's own `.env` or Kubernetes Secret on the user's own machine.
+- ⚠️ "Advertised usage limits … assume ordinary, individual usage." The defaults (`max_parallel: 2`, `reserve_for_me: 0.3`) are deliberately modest, and the README says so.
+- 🏢 Companies, or anyone offering koi to others as a product or service, use **API keys** under the Commercial Terms.
+
+The README must state these rules plainly. Re-check the terms before each release, because Anthropic has changed them several times in 2026.
+
+---
+
+## 8. Token-efficiency rules
+
+These are built into the design, not left as advice:
+
+1. The Engine uses no tokens. Only failures, `auto` choices and summaries reach the Brain, and those use Haiku.
+2. Each role has a default model. Opus is used only for planning and tickets marked `hard`.
+3. Fresh session per run, plus a handoff of 40 lines or fewer, plus a project summary of one page or less.
+4. The reviewer gets the diff and the plan, not the whole repo.
+5. `--max-turns`, timeouts and per-ticket caps on every run.
+6. Fail fast on repeated failure (same error twice → human).
+7. Role prompts are stable for caching. Variable data goes in the user prompt, never the system prompt.
+8. Agents never talk to each other directly. They communicate only through tickets and handoffs.
+9. **Cost per ticket is always visible** (Telegram `/cost`, dashboard). This is how we check that koi really is efficient.
+
+---
+
+## 9. Runners
+
+```python
+class Runner(Protocol):
+    def start(self, run: RunSpec) -> RunHandle: ...
+    def status(self, h: RunHandle) -> RunStatus: ...
+    def logs(self, h: RunHandle) -> Iterator[str]: ...
+    def stop(self, h: RunHandle, grace_s: int = 30) -> None: ...
+    def capacity(self) -> int: ...      # free slots right now
+```
+
+Both runners use the **same agent image** (`koi-agent`: Debian slim + git + Node + Claude Code CLI + gh + project toolchains).
+
+### DockerRunner (default)
+
+- One `docker run` per run, using the Docker SDK for Python.
+- A named volume per run for `/work` and `/out`. It is cleaned up after the coordinator has collected the output.
+- CPU and memory limits per container from config.
+- `capacity()` = configured `max_parallel` minus the number of active runs.
+
+### K8sRunner (opt-in, v2)
+
+- One **Kubernetes Job** per run (`backoffLimit: 0`, because the coordinator owns retries, and `ttlSecondsAfterFinished`).
+- **Scaling comes from the queue.** Ten ready tickets and budget for ten means ten Jobs; an empty queue means zero agent pods. No autoscaler needed for agents. On a cloud cluster, the cluster autoscaler adds and removes nodes as Jobs need them.
+- Secrets come from Kubernetes Secrets. The coordinator runs as a Deployment with a ServiceAccount that may only manage Jobs and Pods in its own namespace.
+- Shipped as a **Helm chart** with a **k3s quick start** for one machine.
+
+---
+
+## 10. Telegram
+
+The bot talks **only to chat IDs in `telegram.allowed_chat_ids`**. Messages from anyone else are ignored and logged.
+
+**Notifications** (each type can be switched on or off):
+- Ticket needs you (`needs_human`, `ready_to_merge`), with the reason and the PR link
+- Budget warning or cap reached; usage limit hit and resume time
+- Daily summary: done, in progress, blocked, cost
+- Run failures (optional, can be noisy)
+
+**Commands:**
+
+| Command | Does |
+|---|---|
+| `/status` | Active runs, queue, paused, waiting for you |
+| `/goal <text>` | Create a goal → backlog ticket for the planner |
+| `/ticket T-012` | Show ticket and latest handoff |
+| `/approve T-012` · `/reject T-012 <why>` | Answer a `needs_human` question |
+| `/pause` · `/resume` | All of koi (or `/pause T-012`) |
+| `/cost [today\|month\|T-012]` | Spend and usage |
+| `/stop` | Stop all runs now (kill switch) |
+| `/summary` | Summary on demand |
+
+Merging stays on GitHub. Telegram links to the PR but does not merge.
+
+---
+
+## 11. Trust and safety
+
+| Risk | Protection |
+|---|---|
+| Agent breaks `main` | Agents push only to `koi/*` branches. Branch protection on `main`. **A human merges.** |
+| Agent leaks or misuses secrets | Containers get only the Claude auth and a **fine-grained GitHub token for one repo** (contents and PRs). No host mounts except the run volume. |
+| Prompt injection through ticket, issue or web text | Role prompts state that ticket text is data. Tool allowlists per role are enforced by the CLI, not by the prompt. Risky actions are not available to agents at all. |
+| Risky actions (deploy, delete, spend, contact people) | Not in any role's allowed tools. If a plan needs one, the agent sets `needs_human`. |
+| Runaway cost or loops | Max turns, timeouts, per-ticket, day and month caps, same-failure rule, `/stop` kill switch. |
+| Strangers controlling the bot | Telegram allowlist by chat ID. |
+| koi editing its own safety rules | Changes to `roles/`, `koi.yaml` defaults, or code under `coordinator/budget` and `coordinator/safety` are **always** `needs_human`, even after the human merges. |
+
+The ability to give more autonomy (for example auto-merge for docs-only changes) comes later. It will be opt-in, per path, and off by default.
+
+---
+
+## 12. Configuration
+
+One file, `koi.yaml`:
+
+```yaml
+project:
+  name: koi
+  repo: git@github.com:<you>/koi.git
+  board: ~/.koi/koi/board
+  default_branch: main
+
+billing:
+  mode: subscription          # or: api
+  max_parallel: 2
+  reserve_for_me: 0.3
+
+runner:
+  kind: docker                # or: kubernetes
+  image: ghcr.io/<you>/koi-agent:latest
+  cpu: "2"
+  memory: 4Gi
+
+limits:
+  max_turns: 40
+  run_timeout_min: 45
+  max_attempts_per_stage: 2
+
+roles:
+  planner:    { model: opus,   max_parallel: 1 }
+  programmer: { model: sonnet, max_parallel: 2 }
+  uiux:       { model: sonnet, max_parallel: 1 }
+  reviewer:   { model: sonnet }
+  tester:     { model: sonnet }
+
+telegram:
+  allowed_chat_ids: [123456789]
+  notify: [needs_human, ready_to_merge, budget, usage_limit, daily_summary]
+  daily_summary_at: "21:00"
+```
+
+Secrets (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`, `TELEGRAM_BOT_TOKEN`) go in `.env`, never in `koi.yaml`.
+
+---
+
+## 13. Repository layout
+
+```
+koi/
+  coordinator/
+    engine.py          # state machine + scheduler
+    brain.py           # the few AI calls
+    budget/            # api.py, subscription.py
+    board.py           # read/write markdown tickets
+    store.py           # SQLite
+    safety.py          # path rules, risk flags
+  runners/
+    base.py            # Runner protocol
+    docker.py
+    kubernetes.py
+  notifier/
+    telegram.py
+  agent-image/
+    Dockerfile
+    entrypoint.sh      # builds the claude -p call from env, writes /out
+  roles/
+    planner.md  programmer.md  uiux.md  reviewer.md  tester.md
+  deploy/
+    compose.yaml
+    helm/koi/
+  cli.py               # `koi up | down | status | goal "..."`
+  koi.example.yaml
+  tests/
+  DESIGN.md
+  README.md
+```
+
+Stack: Python 3.12, `uv`, `pydantic` (config), `watchfiles` (board watcher), `docker` SDK, `kubernetes` client, `python-telegram-bot`, SQLite. Agents run the **Claude Code CLI** in headless mode inside the container. The CLI already gives tool allowlists, sessions, `--resume` and cost in its output, so koi doesn't re-implement an agent loop.
+
+---
+
+## 14. Roadmap
+
+### v0: "it runs one ticket end to end" (local, Docker)
+- Board reader/writer, ticket state machine, SQLite store
+- Agent image and entrypoint; DockerRunner
+- planner → programmer → reviewer → tester on a single ticket
+- Cost recorded per run; `koi status` on the command line
+- **Done when:** a ticket written by hand goes from `planned` to `ready_to_merge` with a PR on GitHub and no human help.
+
+### v1: "it runs on its own and tells you"
+- Scheduler with parallel runs, dependencies, priorities and per-role limits
+- Loop and failure rules; Brain triage
+- API budget caps; subscription pause and auto-resume
+- Telegram bot (notifications and commands)
+- **Done when:** koi works through a goal of about 5 tickets overnight, survives a usage-limit pause, and you follow it all from your phone.
+
+### v2: "you can see it and scale it"
+- Local web dashboard: board view, live agent logs ("agent chat"), cost, CPU/RAM, on/off
+- K8sRunner, Helm chart, k3s quick start
+- **Done when:** switching `runner.kind` to `kubernetes` runs the same goal with N agents at once.
+
+### v3: "it builds itself, and others can use it"
+- koi's own backlog is worked by koi
+- One-command install, docs, example projects, the YouTube video
+- Adapters (optional): GitHub Issues and Jira boards; Slack and Discord notifiers
+
+---
+
+## 15. Open questions and risks
+
+1. **Subscription terms change.** The rules were checked on 2026-12-08 (see §7). Re-check them before every release, and watch whether the separate monthly credit for headless use comes back.
+2. **`/usage` text format.** It is readable text, not a documented API, so it can change with any Claude Code update. Use a strict parser with tests, and fall back safely when parsing fails. Also capture what a run's output looks like when it hits a limit mid-run (ticket T-010).
+3. **Parallel branches conflicting.** Two tickets touching the same files. First approach: the planner marks file areas in each ticket, and the scheduler avoids running overlapping tickets at the same time. Later: rebase and retry.
+4. **Is `/usage` per account or per machine?** The percentages look account-wide, but the "what's contributing" list says "sessions on this machine only". Containers on the same account should see the same percentages. Check this in T-010.
+5. **Tester for UI apps.** Needs a headless browser in the image and maybe emulators. Start with web and CLI projects only.
+6. **Project summary drift.** If it gets out of date, agents get confused. The planner checks it on every goal.
+
+---
+
+## 16. First tickets (to bootstrap koi)
+
+These are written by hand. Once v0 works, koi picks up the rest.
+
+| ID | Title | Depends on |
+|---|---|---|
+| T-001 | Project skeleton: `uv`, package layout, CI running tests | — |
+| T-002 | Config loading (`koi.yaml` + `.env`) with pydantic | T-001 |
+| T-003 | Board: parse and write ticket markdown with front matter | T-001 |
+| T-004 | Store: SQLite schema for runs, costs, events | T-001 |
+| T-005 | Runner protocol + DockerRunner | T-001 |
+| T-006 | Agent image + entrypoint (`claude -p`, writes `/out`) | — |
+| T-007 | Role files: planner, programmer, reviewer, tester | — |
+| T-008 | Engine: state machine + single-ticket pipeline | T-003, T-004, T-005 |
+| T-009 | `koi` CLI: `up`, `down`, `status`, `goal` | T-008 |
+| T-010 | Usage reader: parse `claude -p "/usage"` (session %, week %, resets) with tests; capture what a run looks like when it hits a limit | T-006 |
+
+---
+
+## 17. Implementation notes (v0, 2026-12-08)
+
+Where the first implementation chose differently from the sections above, and why:
+
+| Topic | Plan | v0 does | Why |
+|---|---|---|---|
+| Dependencies | docker SDK, kubernetes client, watchfiles, python-telegram-bot, pydantic | **Only PyYAML.** Docker through the `docker` CLI, Telegram through the Bot HTTP API (`urllib`), config as dataclasses | Easier install, fewer things to break |
+| Board watching | File watcher | The engine re-reads the board every tick (5 s) | Tickets are tiny. Simpler, and no tokens either way. |
+| Git and secrets | Agents push their branch | **The coordinator does all git work on the host.** It prepares each run's checkout from the host repo, collects the branch afterwards, and pushes only after tests pass | Agent containers never hold a GitHub credential. Pushing uses your normal git login; `GITHUB_TOKEN` is needed only to open PRs (otherwise koi sends a compare link). |
+| Runners | Docker, Kubernetes | Docker plus a **LocalRunner** (`runner.kind: local`) that runs `claude` on the host with your normal login | You can try koi in 5 minutes without Docker or a token. It's less isolated, and the docs say so. Kubernetes is still on the roadmap. |
+| Brain | Haiku triage of failures | Plain rules only: retry up to `max_attempts`, then `needs_human` | Zero coordinator tokens. Brain triage is a backlog ticket. |
+| Run limits | `--max-turns` | `--max-turns`, a wall-clock timeout, and in API mode `--max-budget-usd` (whatever is left of the ticket budget) | The CLI enforces the cap itself |
+| Prompt caching | Stable role prompts | Stable role prompts via `--append-system-prompt-file`, plus `--exclude-dynamic-system-prompt-sections` and `--strict-mcp-config` | Better cache reuse across runs, and no stray MCP tools loaded |
+| Paths | `~/.ai-factory` | `~/.koi/<project>/` holds `koi.yaml`, `.env`, `board/`, `runs/` and `koi.db` | |
+
+A run's workdir (`~/.koi/<project>/runs/<id>-<ticket>-<role>/`) holds `ctx/` (ticket, handoffs, summary, diff, prompts, `run.sh`), `out/` (`handoff.md`, `result.json`, `stream.jsonl`, `stderr.log`) and, while it runs, `repo/` and `home/`. `koi logs` renders `out/stream.jsonl` as a readable transcript.

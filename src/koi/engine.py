@@ -1,0 +1,497 @@
+"""The coordinator engine: plain code, no tokens.
+
+Every tick: collect finished runs, sync with the remote now and then, start new runs if the
+budget allows. All ticket status changes happen here.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+import os
+import re
+import shutil
+import signal
+import threading
+import traceback
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from koi import budget as budget_mod
+from koi import gitops, prompts
+from koi import runners as runners_mod
+from koi.board import Board, Ticket, parse as parse_ticket
+from koi.config import Config
+from koi.notify import Notifier
+from koi.runners import RunSpec
+from koi.store import Store
+
+ACTIVE_STATUSES = ("backlog", "planned", "in_progress", "review", "testing")
+CODING_ROLES = ("programmer", "uiux")
+LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|out of (?:extra )?usage|credit", re.I)
+
+
+@dataclass
+class StreamStats:
+    cost_usd: float = 0.0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    num_turns: int = 0
+    session_id: str | None = None
+    is_error: bool = True
+    subtype: str = "no_result"
+    text: str = ""
+
+
+def parse_stream(path: Path) -> StreamStats:
+    stats = StreamStats()
+    if not path.exists():
+        return stats
+    for line in path.read_text(errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("session_id"):
+            stats.session_id = event["session_id"]
+        if event.get("type") == "result":
+            usage = event.get("usage") or {}
+            stats.cost_usd = float(event.get("total_cost_usd") or 0)
+            stats.input_tokens = int(usage.get("input_tokens") or 0) + int(usage.get("cache_creation_input_tokens") or 0)
+            stats.output_tokens = int(usage.get("output_tokens") or 0)
+            stats.cache_read_tokens = int(usage.get("cache_read_input_tokens") or 0)
+            stats.num_turns = int(event.get("num_turns") or 0)
+            stats.is_error = bool(event.get("is_error"))
+            stats.subtype = str(event.get("subtype") or "")
+            stats.text = str(event.get("result") or "")
+    return stats
+
+
+def read_result(out: Path) -> dict[str, Any]:
+    try:
+        data = json.loads((out / "result.json").read_text())
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def role_for(t: Ticket) -> str | None:
+    if t.status == "backlog":
+        return "planner"
+    if t.status in ("planned", "in_progress"):
+        return t.role if t.role in CODING_ROLES else "programmer"
+    if t.status == "review":
+        return "reviewer"
+    if t.status == "testing":
+        return "tester"
+    return None
+
+
+class Engine:
+    def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None):
+        self.cfg = cfg
+        self.store = store or Store(cfg.db_path)
+        self.board = Board(cfg.board_dir)
+        self.board.ensure()
+        self.runner = runner or runners_mod.make(cfg)
+        self.budget = budget or budget_mod.make(cfg, self.store)
+        self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
+        self.stop_event = threading.Event()
+        self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+        self._last_gate_reason: str | None = None
+
+    # ------------------------------------------------------------------ loop
+    def run_forever(self) -> None:
+        signal.signal(signal.SIGTERM, lambda *_: self.stop_event.set())
+        signal.signal(signal.SIGINT, lambda *_: self.stop_event.set())
+        self.notify(f"koi is up for {self.cfg.name} ({self.cfg.billing.mode}, {self.runner.kind} runner)", push=False)
+        while not self.stop_event.is_set():
+            try:
+                self.tick()
+            except Exception:
+                self.notify(f"coordinator error: {traceback.format_exc(limit=3)}", kind="error")
+            self.stop_event.wait(self.cfg.limits.tick_seconds)
+        self.shutdown()
+
+    def tick(self) -> None:
+        self.check_runs()
+        self.sync_remote()
+        self.schedule()
+
+    def shutdown(self) -> None:
+        """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
+        for run in self.store.active_runs():
+            self.runner.stop(run["handle"])
+            self.finish_run(run, interrupted=True)
+        self.notify("koi stopped", push=False)
+
+    # ------------------------------------------------------------- scheduling
+    def paused_until(self) -> dt.datetime | None:
+        value = self.store.get("paused_until")
+        return dt.datetime.fromisoformat(value) if value else None
+
+    def schedule(self) -> None:
+        if self.store.get("paused") == "1":
+            return
+        now = dt.datetime.now(dt.timezone.utc)
+        until = self.paused_until()
+        if until and now < until:
+            return
+        if until:
+            self.store.set("paused_until", None)
+            self.notify("Resuming after the pause.", kind="resume")
+
+        tickets = self.board.tickets()
+        active = self.store.active_runs()
+        busy = {r["ticket_id"] for r in active}
+        candidates = [t for t in tickets if t.id not in busy and self.ready(t, tickets)]
+        if not candidates:
+            return
+
+        gate = self.budget.gate()
+        if gate.allowed == 0:
+            self._pause_for(gate.reason, gate.resume_at)
+            return
+        if gate.reason != self._last_gate_reason:
+            self.store.event("budget", gate.reason)
+            self._last_gate_reason = gate.reason
+        for warning in getattr(self.budget, "warnings", lambda: [])():
+            key = f"warned:{dt.date.today()}:{warning.split()[0]}"
+            if not self.store.get(key):
+                self.store.set(key, "1")
+                self.notify(f"Budget warning: {warning}", kind="budget")
+
+        slots = min(self.cfg.billing.max_parallel, gate.allowed) - len(active)
+        per_role: dict[str, int] = {}
+        for r in active:
+            per_role[r["role"]] = per_role.get(r["role"], 0) + 1
+        candidates.sort(key=lambda t: (t.priority, t.number))
+        for t in candidates:
+            if slots <= 0:
+                break
+            role = role_for(t)
+            if role is None:
+                continue
+            if per_role.get(role, 0) >= self.cfg.roles[role].max_parallel:
+                continue
+            if self.budget.ticket_over_budget(t.id):
+                self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")
+                continue
+            try:
+                self.start_run(t, role)
+            except Exception as e:
+                self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
+                self._fail(t, role, f"could not start: {e}")
+                continue
+            per_role[role] = per_role.get(role, 0) + 1
+            slots -= 1
+
+    def ready(self, t: Ticket, tickets: list[Ticket]) -> bool:
+        if t.status not in ACTIVE_STATUSES:
+            return False
+        status = {x.id: x.status for x in tickets}
+        return all(status.get(dep) == "done" for dep in t.depends_on)
+
+    def _pause_for(self, reason: str, resume_at: dt.datetime | None) -> None:
+        resume_at = resume_at or dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=30)
+        self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
+        local = resume_at.astimezone().strftime("%a %H:%M")
+        self.notify(f"Pausing: {reason}. Resuming at {local}.", kind="pause")
+
+    # ------------------------------------------------------------------- runs
+    def model_for(self, t: Ticket, role: str) -> str:
+        model = str(t.meta.get("model") or "auto")
+        return self.cfg.roles[role].model if model == "auto" else model
+
+    def start_run(self, t: Ticket, role: str) -> int:
+        model = self.model_for(t, role)
+        run_id = self.store.add_run(t.id, role, model)
+        workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
+        try:
+            for sub in ("ctx/handoffs", "out/tickets", "home"):
+                (workdir / sub).mkdir(parents=True, exist_ok=True)
+
+            branch = None
+            if role != "planner":
+                branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
+            base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.base_branch)
+            gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch)
+
+            ctx = workdir / "ctx"
+            shutil.copy(t.path, ctx / "ticket.md")
+            handoffs = []
+            for h in self.board.handoffs(t.id):
+                shutil.copy(h, ctx / "handoffs" / h.name)
+                handoffs.append(h.name)
+            has_summary = self.board.summary_path.exists()
+            if has_summary:
+                shutil.copy(self.board.summary_path, ctx / "project-summary.md")
+            has_diff = role == "reviewer"
+            if has_diff:
+                (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
+
+            spec = RunSpec(
+                run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
+                tools=self.cfg.roles[role].tools, max_turns=self.cfg.roles[role].max_turns,
+                max_budget_usd=self.budget.run_budget_usd(t.id),
+                secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
+                env={"GIT_AUTHOR_NAME": f"koi {role}", "GIT_COMMITTER_NAME": f"koi {role}",
+                     "GIT_AUTHOR_EMAIL": "koi@localhost", "GIT_COMMITTER_EMAIL": "koi@localhost",
+                     "KOI_TICKET": t.id, "KOI_ROLE": role},
+            )
+            root = self.runner.agent_root(spec)
+            (ctx / "system.md").write_text(prompts.system_prompt(role, self.cfg.roles_dir))
+            (ctx / "prompt.md").write_text(
+                prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff))
+            handle = self.runner.start(spec)
+        except Exception:
+            self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
+                                  workdir=str(workdir))
+            raise
+        self.store.update_run(run_id, handle=handle, workdir=str(workdir))
+        changes: dict[str, Any] = {}
+        if t.status == "planned":
+            changes["status"] = "in_progress"
+        if branch and not t.meta.get("branch"):
+            changes["branch"] = branch
+        self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)
+        self.store.event("run_started", f"{role} run {run_id} ({model})", t.id)
+        return run_id
+
+    def check_runs(self) -> None:
+        timeout = dt.timedelta(minutes=self.cfg.limits.run_timeout_min)
+        now = dt.datetime.now(dt.timezone.utc)
+        for run in self.store.active_runs():
+            workdir = Path(run["workdir"] or ".")
+            state = self.runner.poll(run["handle"], workdir)
+            if state.running:
+                if now - dt.datetime.fromisoformat(run["started_at"]) > timeout:
+                    self.runner.stop(run["handle"])
+                    self.finish_run(run, timed_out=True)
+                continue
+            self.finish_run(run)
+
+    def finish_run(self, run, interrupted: bool = False, timed_out: bool = False) -> None:
+        workdir = Path(run["workdir"])
+        out, role, tid = workdir / "out", run["role"], run["ticket_id"]
+        stats = parse_stream(out / "stream.jsonl")
+        result = read_result(out)
+        self.store.update_run(
+            run["id"], ended_at=_now(), cost_usd=stats.cost_usd, input_tokens=stats.input_tokens,
+            output_tokens=stats.output_tokens, cache_read_tokens=stats.cache_read_tokens,
+            num_turns=stats.num_turns, session_id=stats.session_id,
+            summary=str(result.get("summary") or stats.text)[:500],
+        )
+        try:
+            t = self.board.get(tid)
+        except KeyError:
+            self.store.update_run(run["id"], status="failed", outcome="ticket_missing")
+            self._cleanup(run)
+            return
+
+        # Keep any code the agent wrote, whatever happened.
+        repo = workdir / "repo"
+        branch = t.meta.get("branch")
+        if role in CODING_ROLES and branch and repo.exists():
+            try:
+                gitops.commit_leftovers(repo, f"{tid}: work in progress ({role}, run {run['id']})")
+                gitops.harvest(self.cfg.repo, repo, branch)
+            except gitops.GitError as e:
+                self.notify(f"{tid}: could not save branch {branch}: {e}", tid, kind="error")
+
+        handoff = out / "handoff.md"
+        if handoff.exists() and handoff.read_text().strip():
+            self.board.add_handoff(tid, role, handoff.read_text())
+
+        limit_hit = stats.is_error and (LIMIT_TEXT.search(stats.text) or LIMIT_TEXT.search(_tail(out / "stderr.log")))
+        if interrupted or limit_hit:
+            self.store.update_run(run["id"], status="interrupted", outcome="limit" if limit_hit else "stopped")
+            self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if limit_hit else 'stopped'})")
+            if limit_hit:
+                gate = self.budget.gate(fresh=True)
+                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at)
+            self._cleanup(run)
+            return
+
+        ok = not stats.is_error and result.get("status") == "success"
+        if timed_out:
+            outcome, reason = "timeout", f"timed out after {self.cfg.limits.run_timeout_min} min"
+        elif not result:
+            outcome, reason = "no_result", f"no result.json ({stats.subtype or 'no output'})"
+        else:
+            outcome, reason = str(result.get("status")), str(result.get("summary") or "")
+        self.store.update_run(run["id"], status="finished" if ok else "failed", outcome=outcome)
+        self.store.event("run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid)
+
+        if result.get("status") == "needs_human":
+            qs = result.get("questions") or []
+            self._needs_human(t, f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision")
+        elif not ok:
+            self._fail(t, role, reason)
+        else:
+            getattr(self, f"_after_{'coding' if role in CODING_ROLES else role}")(t, result, workdir)
+        self._cleanup(run)
+
+    def _cleanup(self, run) -> None:
+        self.runner.cleanup(run["handle"] or "")
+        workdir = Path(run["workdir"] or "")
+        for sub in ("repo", "home"):
+            shutil.rmtree(workdir / sub, ignore_errors=True)
+
+    # ------------------------------------------------------------ transitions
+    def _after_planner(self, t: Ticket, result: dict, workdir: Path) -> None:
+        out = workdir / "out"
+        if (out / "project-summary.md").exists():
+            shutil.copy(out / "project-summary.md", self.board.summary_path)
+        new_files = sorted((out / "tickets").glob("*.md"))
+        if new_files:
+            created = self._import_tickets(t, new_files)
+            self.board.update(t.id, status="done", attempts=0,
+                              log=f"planner: split into {', '.join(created)}")
+            self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
+            return
+        next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
+        role = t.role if t.role in CODING_ROLES else next_role
+        self.board.update(t.id, status="planned", role=role, attempts=0, log=f"planner: plan ready for {role}")
+
+    def _import_tickets(self, parent: Ticket, files: list[Path]) -> list[str]:
+        mapping: dict[str, str] = {}
+        pending: list[tuple[str, dict, str]] = []
+        for f in files:
+            meta, body = parse_ticket(f.read_text())
+            key = f.stem.split("-", 1)[0]
+            pending.append((key, meta, body))
+        for key, meta, body in pending:
+            role = meta.get("role") if meta.get("role") in CODING_ROLES else "programmer"
+            nt = self.board.create(
+                str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
+                priority=int(meta.get("priority") or parent.priority), parent=parent.id,
+                depends_on=list(parent.depends_on),
+            )
+            mapping[key] = nt.id
+        for key, meta, _ in pending:
+            deps = meta.get("depends_on") or []
+            deps = deps if isinstance(deps, list) else [deps]
+            mapped = [mapping.get(str(d).zfill(2), mapping.get(str(d))) for d in deps]
+            extra = [d for d in mapped if d]
+            if extra:
+                nt = self.board.get(mapping[key])
+                self.board.update(nt.id, depends_on=list(dict.fromkeys(nt.depends_on + extra)))
+        return list(mapping.values())
+
+    def _after_coding(self, t: Ticket, result: dict, workdir: Path) -> None:
+        branch = t.meta.get("branch")
+        if not branch or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}"):
+            self._fail(t, t.role, "no branch with commits was produced")
+            return
+        base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.base_branch)
+        count = int(gitops.git("rev-list", "--count", f"{base}..refs/heads/{branch}", cwd=self.cfg.repo) or 0)
+        if count == 0:
+            self._fail(t, t.role, "finished without any commits")
+            return
+        self.board.update(t.id, status="review", attempts=0, log=f"{t.role}: {count} commit(s) on {branch}, to review")
+
+    def _after_reviewer(self, t: Ticket, result: dict, workdir: Path) -> None:
+        if result.get("verdict") == "approve":
+            self.board.update(t.id, status="testing", attempts=0, log="reviewer: approved")
+        else:
+            self._bounce(t, "reviewer requested changes")
+
+    def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
+        if result.get("verdict") == "pass":
+            self.board.update(t.id, status="ready_to_merge", attempts=0, log="tester: passed")
+            self.publish(self.board.get(t.id))
+        else:
+            self._bounce(t, "tests failed")
+
+    def _bounce(self, t: Ticket, why: str) -> None:
+        bounces = int(t.meta.get("bounces") or 0) + 1
+        if bounces >= self.cfg.limits.max_bounces:
+            self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)")
+            self._needs_human(self.board.get(t.id), f"{why}, {bounces} times in a row", return_to="in_progress")
+        else:
+            self.board.update(t.id, status="in_progress", bounces=bounces, attempts=0, log=f"{why}, back to the programmer")
+
+    def _fail(self, t: Ticket, role: str, reason: str) -> None:
+        t = self.board.get(t.id)
+        attempts = int(t.meta.get("attempts") or 0) + 1
+        if attempts >= self.cfg.limits.max_attempts:
+            self.board.update(t.id, attempts=attempts, log=f"{role} failed: {reason}")
+            self._needs_human(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
+        else:
+            self.board.update(t.id, attempts=attempts, log=f"{role} failed ({reason}); retrying")
+
+    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None) -> None:
+        self.board.update(t.id, status="needs_human", return_to=return_to or t.status, log=f"needs human: {why}")
+        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ koi retry {t.id} | koi show {t.id}", t.id,
+                    kind="needs_human")
+
+    # ---------------------------------------------------------------- remote
+    def publish(self, t: Ticket) -> None:
+        branch = t.meta.get("branch")
+        g = self.cfg.git
+        link = f"branch {branch}"
+        if g.push and branch and gitops.has_remote(self.cfg.repo, g.remote):
+            try:
+                gitops.push(self.cfg.repo, g.remote, branch)
+                slug = gitops.github_slug(self.cfg.repo, g.remote)
+                token = os.environ.get("GITHUB_TOKEN")
+                if slug and token and g.open_pr:
+                    link = gitops.open_pr(slug, token, g.base_branch, branch, f"{t.id}: {t.title}",
+                                          _pr_body(t, self.board))
+                    self.board.update(t.id, pr=link, log=f"opened {link}")
+                elif slug:
+                    link = gitops.compare_url(slug, g.base_branch, branch)
+            except gitops.GitError as e:
+                self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
+        self.notify(f"{t.id} “{t.title}” is ready to merge: {link}", t.id, kind="ready_to_merge")
+
+    def sync_remote(self, force: bool = False) -> None:
+        now = dt.datetime.now(dt.timezone.utc)
+        if not force and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
+            return
+        self._last_remote_sync = now
+        g = self.cfg.git
+        if gitops.has_remote(self.cfg.repo, g.remote):
+            try:
+                gitops.fetch_remote(self.cfg.repo, g.remote)
+            except gitops.GitError as e:
+                self.store.event("error", f"fetch failed: {e}")
+        base = gitops.base_ref(self.cfg.repo, g.remote, g.base_branch)
+        for t in self.board.tickets():
+            if t.status == "ready_to_merge" and t.meta.get("branch"):
+                if gitops.is_merged(self.cfg.repo, t.meta["branch"], base, t.id):
+                    self.board.update(t.id, status="done", log="merged")
+                    self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
+
+    # --------------------------------------------------------- human actions
+    def retry(self, tid: str) -> Ticket:
+        t = self.board.get(tid)
+        target = t.meta.get("return_to") or "planned"
+        if target not in ACTIVE_STATUSES:
+            target = "planned" if t.meta.get("branch") is None else "in_progress"
+        return self.board.update(t.id, status=target, attempts=0, bounces=0, return_to=None,
+                                 log=f"human: retry from {target}")
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+def _tail(path: Path, size: int = 4000) -> str:
+    try:
+        return path.read_text(errors="replace")[-size:]
+    except OSError:
+        return ""
+
+
+def _pr_body(t: Ticket, board: Board) -> str:
+    parts = [f"Ticket **{t.id}**: {t.title}", "", "Built by koi 🐟 (planner → programmer → reviewer → tester).", ""]
+    for h in board.handoffs(t.id)[-3:]:
+        parts += [f"<details><summary>{h.stem}</summary>", "", h.read_text()[:3000], "", "</details>"]
+    return "\n".join(parts)
+

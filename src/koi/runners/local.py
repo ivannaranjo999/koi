@@ -1,0 +1,61 @@
+"""LocalRunner: runs Claude Code directly on this machine, in the run's own git checkout.
+
+Less isolated than Docker: the agent's Bash runs as you. Tool allowlists still apply.
+Uses your normal Claude Code login, so it is the quickest way to try koi.
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import subprocess
+from pathlib import Path
+
+from koi.runners import RunSpec, RunState, read_exit_code, write_script
+
+
+class LocalRunner:
+    kind = "local"
+
+    def agent_root(self, spec: RunSpec) -> str:
+        return str(spec.workdir)
+
+    def start(self, spec: RunSpec) -> str:
+        script = write_script(spec, str(spec.workdir))
+        env = {**os.environ, **spec.env}
+        for key in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN"):
+            if key not in spec.secret_env:
+                env.pop(key, None)
+        log = open(spec.workdir / "out" / "runner.log", "ab")
+        proc = subprocess.Popen(["bash", str(script)], env=env, stdout=log, stderr=log,
+                                stdin=subprocess.DEVNULL, start_new_session=True)
+        log.close()
+        return f"pid:{proc.pid}"
+
+    @staticmethod
+    def _pid(handle: str) -> int:
+        return int(handle.split(":", 1)[1])
+
+    def poll(self, handle: str, spec_workdir: Path) -> RunState:
+        pid = self._pid(handle)
+        try:
+            done_pid, status = os.waitpid(pid, os.WNOHANG)  # reap if it is our child
+            if done_pid == 0:
+                return RunState(True)
+        except ChildProcessError:  # not our child (coordinator restarted): check it is alive
+            try:
+                os.kill(pid, 0)
+                code = read_exit_code(spec_workdir)
+                return RunState(code is None, code)
+            except ProcessLookupError:
+                pass
+        return RunState(False, read_exit_code(spec_workdir))
+
+    def stop(self, handle: str) -> None:
+        try:
+            os.killpg(self._pid(handle), signal.SIGTERM)
+        except (ProcessLookupError, PermissionError):
+            pass
+
+    def cleanup(self, handle: str) -> None:
+        pass

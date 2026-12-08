@@ -1,0 +1,128 @@
+"""SQLite store for machine data: runs, costs, events and coordinator state."""
+
+from __future__ import annotations
+
+import datetime as dt
+import sqlite3
+from pathlib import Path
+from typing import Any
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ticket_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    model TEXT,
+    status TEXT NOT NULL DEFAULT 'running',  -- running | finished | failed | interrupted
+    handle TEXT,
+    workdir TEXT,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    cost_usd REAL DEFAULT 0,
+    input_tokens INTEGER DEFAULT 0,
+    output_tokens INTEGER DEFAULT 0,
+    cache_read_tokens INTEGER DEFAULT 0,
+    num_turns INTEGER DEFAULT 0,
+    session_id TEXT,
+    outcome TEXT,
+    summary TEXT
+);
+CREATE TABLE IF NOT EXISTS events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    ticket_id TEXT,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS state (
+    key TEXT PRIMARY KEY,
+    value TEXT
+);
+"""
+
+
+def utcnow() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+
+
+class Store:
+    def __init__(self, path: Path):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.db = sqlite3.connect(path, timeout=30)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript(SCHEMA)
+        self.db.commit()
+
+    # runs ---------------------------------------------------------------
+    def add_run(self, ticket_id: str, role: str, model: str) -> int:
+        cur = self.db.execute(
+            "INSERT INTO runs (ticket_id, role, model, started_at) VALUES (?, ?, ?, ?)",
+            (ticket_id, role, model, utcnow()),
+        )
+        self.db.commit()
+        return int(cur.lastrowid)
+
+    def update_run(self, run_id: int, **fields: Any) -> None:
+        if not fields:
+            return
+        cols = ", ".join(f"{k} = ?" for k in fields)
+        self.db.execute(f"UPDATE runs SET {cols} WHERE id = ?", (*fields.values(), run_id))
+        self.db.commit()
+
+    def run(self, run_id: int) -> sqlite3.Row:
+        return self.db.execute("SELECT * FROM runs WHERE id = ?", (run_id,)).fetchone()
+
+    def active_runs(self) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM runs WHERE status = 'running' ORDER BY id").fetchall()
+
+    def runs(self, ticket_id: str | None = None, limit: int = 50) -> list[sqlite3.Row]:
+        if ticket_id:
+            return self.db.execute(
+                "SELECT * FROM runs WHERE ticket_id = ? ORDER BY id DESC LIMIT ?", (ticket_id, limit)
+            ).fetchall()
+        return self.db.execute("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+
+    def cost_since(self, since_iso: str) -> float:
+        row = self.db.execute(
+            "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ?", (since_iso,)
+        ).fetchone()
+        return float(row[0])
+
+    def cost_for_ticket(self, ticket_id: str) -> float:
+        row = self.db.execute(
+            "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE ticket_id = ?", (ticket_id,)
+        ).fetchone()
+        return float(row[0])
+
+    def cost_by_role(self, since_iso: str) -> list[sqlite3.Row]:
+        return self.db.execute(
+            "SELECT role, COUNT(*) AS runs, SUM(cost_usd) AS cost, SUM(input_tokens + cache_read_tokens) AS input,"
+            " SUM(output_tokens) AS output FROM runs WHERE started_at >= ? GROUP BY role ORDER BY cost DESC",
+            (since_iso,),
+        ).fetchall()
+
+    # events -------------------------------------------------------------
+    def event(self, kind: str, message: str, ticket_id: str | None = None) -> None:
+        self.db.execute(
+            "INSERT INTO events (ts, ticket_id, kind, message) VALUES (?, ?, ?, ?)",
+            (utcnow(), ticket_id, kind, message),
+        )
+        self.db.commit()
+
+    def events(self, limit: int = 20) -> list[sqlite3.Row]:
+        return self.db.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+
+    # state --------------------------------------------------------------
+    def get(self, key: str, default: str | None = None) -> str | None:
+        row = self.db.execute("SELECT value FROM state WHERE key = ?", (key,)).fetchone()
+        return row[0] if row else default
+
+    def set(self, key: str, value: str | None) -> None:
+        if value is None:
+            self.db.execute("DELETE FROM state WHERE key = ?", (key,))
+        else:
+            self.db.execute(
+                "INSERT INTO state (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                (key, value),
+            )
+        self.db.commit()

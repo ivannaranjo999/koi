@@ -1,0 +1,75 @@
+"""DockerRunner: one container per run, using the docker CLI (no extra Python dependencies)."""
+
+from __future__ import annotations
+
+import os
+import subprocess
+from pathlib import Path
+
+from koi.config import RunnerConfig
+from koi.runners import RunSpec, RunState, read_exit_code, write_script
+
+ROOT = "/work"
+
+
+class DockerRunner:
+    kind = "docker"
+
+    def __init__(self, cfg: RunnerConfig):
+        self.cfg = cfg
+
+    def agent_root(self, spec: RunSpec) -> str:
+        return ROOT
+
+    @staticmethod
+    def _name(spec_or_handle) -> str:
+        return spec_or_handle if isinstance(spec_or_handle, str) else f"koi-run-{spec_or_handle.run_id}"
+
+    def start(self, spec: RunSpec) -> str:
+        write_script(spec, ROOT)
+        name = self._name(spec)
+        args = [
+            "docker", "run", "-d", "--name", name,
+            "--label", "koi.run=1", "--label", f"koi.ticket={spec.ticket_id}",
+            "--user", f"{os.getuid()}:{os.getgid()}",
+            "-v", f"{spec.workdir}:{ROOT}",
+            "-w", f"{ROOT}/repo",
+            "-e", f"HOME={ROOT}/home",
+            "--cpus", self.cfg.cpus, "--memory", self.cfg.memory,
+        ]
+        for key, value in spec.env.items():
+            args += ["-e", f"{key}={value}"]
+        for key in spec.secret_env:
+            if os.environ.get(key):
+                args += ["-e", key]  # value comes from our environment, never on the command line
+        args += [self.cfg.image, "bash", f"{ROOT}/ctx/run.sh"]
+        proc = subprocess.run(args, capture_output=True, text=True)
+        if proc.returncode != 0:
+            raise RuntimeError(f"docker run failed: {proc.stderr.strip()}")
+        return name
+
+    def poll(self, handle: str, spec_workdir: Path) -> RunState:
+        proc = subprocess.run(
+            ["docker", "inspect", "-f", "{{.State.Running}} {{.State.ExitCode}}", handle],
+            capture_output=True, text=True,
+        )
+        if proc.returncode != 0:  # container gone: rely on the exit code file
+            return RunState(False, read_exit_code(spec_workdir))
+        running, code = proc.stdout.split()
+        if running == "true":
+            return RunState(True)
+        return RunState(False, read_exit_code(spec_workdir) if read_exit_code(spec_workdir) is not None else int(code))
+
+    def stop(self, handle: str) -> None:
+        subprocess.run(["docker", "stop", "-t", "30", handle], capture_output=True)
+
+    def cleanup(self, handle: str) -> None:
+        subprocess.run(["docker", "rm", "-f", handle], capture_output=True)
+
+
+def image_dir() -> Path:
+    return Path(__file__).resolve().parent.parent / "agent_image"
+
+
+def build_image(tag: str) -> int:
+    return subprocess.call(["docker", "build", "-t", tag, str(image_dir())])

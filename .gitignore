@@ -1,0 +1,14 @@
+.env
+*.env
+!.env.example
+koi.yaml
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+*.sqlite
+*.db
+.DS_Store
+*.egg-info/
+build/
+dist/

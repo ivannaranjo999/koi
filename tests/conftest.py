@@ -1,0 +1,73 @@
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from koi.config import Config
+from koi.runners import RunState
+
+
+def git(*args, cwd):
+    return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
+
+
+@pytest.fixture
+def repo(tmp_path) -> Path:
+    r = tmp_path / "repo"
+    r.mkdir()
+    git("init", "-q", "-b", "main", cwd=r)
+    git("config", "user.name", "t", cwd=r)
+    git("config", "user.email", "t@t", cwd=r)
+    (r / "README.md").write_text("hello\n")
+    git("add", ".", cwd=r)
+    git("commit", "-q", "-m", "init", cwd=r)
+    return r
+
+
+@pytest.fixture
+def cfg(tmp_path, repo) -> Config:
+    c = Config(name="test", repo=repo, dir=tmp_path / "proj")
+    c.dir.mkdir()
+    c.git.push = False
+    return c
+
+
+class FakeRunner:
+    """Plays an agent: `script(role, spec)` writes outputs/commits in the run workdir synchronously."""
+
+    kind = "fake"
+
+    def __init__(self, script):
+        self.script = script
+        self.started = []
+
+    def agent_root(self, spec):
+        return str(spec.workdir)
+
+    def start(self, spec):
+        self.started.append((spec.role, spec.ticket_id))
+        self.script(spec.role, spec)
+        return f"fake:{spec.run_id}"
+
+    def poll(self, handle, workdir):
+        return RunState(False, 0)
+
+    def stop(self, handle):
+        pass
+
+    def cleanup(self, handle):
+        pass
+
+
+def write_result(spec, result: dict, handoff: str = "# handoff\nok\n", cost: float = 0.01, is_error=False, text="done"):
+    out = spec.workdir / "out"
+    (out / "result.json").write_text(json.dumps(result))
+    (out / "handoff.md").write_text(handoff)
+    (out / "stream.jsonl").write_text(
+        json.dumps({"type": "system", "subtype": "init", "session_id": "s1"}) + "\n"
+        + json.dumps({"type": "result", "subtype": "success", "is_error": is_error, "total_cost_usd": cost,
+                      "num_turns": 3, "result": text, "session_id": "s1",
+                      "usage": {"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 100}}) + "\n")

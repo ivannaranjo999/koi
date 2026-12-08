@@ -1,0 +1,40 @@
+"""Turn a run's stream.jsonl into a short readable transcript (the agent's "chat")."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+
+def _short(value, limit: int = 200) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def render(path: Path) -> str:
+    if not path.exists():
+        return f"(no transcript at {path})"
+    lines: list[str] = []
+    for raw in path.read_text(errors="replace").splitlines():
+        try:
+            ev = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        kind = ev.get("type")
+        if kind == "system" and ev.get("subtype") == "init":
+            lines.append(f"⚙ session {ev.get('session_id')} model={ev.get('model')}")
+        elif kind == "assistant":
+            for block in (ev.get("message") or {}).get("content") or []:
+                if block.get("type") == "text" and block.get("text", "").strip():
+                    lines.append(f"🤖 {_short(block['text'], 600)}")
+                elif block.get("type") == "tool_use":
+                    lines.append(f"🔧 {block.get('name')} {_short(block.get('input'), 160)}")
+        elif kind == "user":
+            for block in (ev.get("message") or {}).get("content") or []:
+                if isinstance(block, dict) and block.get("type") == "tool_result" and block.get("is_error"):
+                    lines.append(f"   ✗ {_short(block.get('content'), 160)}")
+        elif kind == "result":
+            lines.append(f"■ {ev.get('subtype')} · turns={ev.get('num_turns')} · ${ev.get('total_cost_usd') or 0:.3f}"
+                         f" · {_short(ev.get('result') or '', 300)}")
+    return "\n".join(lines) or "(empty transcript)"
