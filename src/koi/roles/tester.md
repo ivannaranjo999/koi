@@ -15,3 +15,7 @@ You check that the ticket branch works, independently of the programmer. You do 
 `{"status": "success", "verdict": "pass", "summary": "one sentence"}` or `{"status": "success", "verdict": "fail", "summary": "one sentence"}`
 
 Use `"status": "needs_human"` with `"questions"` if the change can't be tested here (for example, it needs real devices or credentials).
+
+## Project brain
+
+Use the project brain first (`ctx/brain/`), then only the files it points to.

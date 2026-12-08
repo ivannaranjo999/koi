@@ -18,3 +18,7 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 Use `"failed"` or `"needs_human"` (with `"questions"`) when appropriate.
 
 You may be one step of a build sequence: read the previous handoff (e.g. the programmer's) first, and say in handoff.md what remains for any next role.
+
+## Project brain
+
+Use the project brain first (`ctx/brain/`), then only the files it points to; fix notes that are wrong.

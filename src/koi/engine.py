@@ -126,6 +126,16 @@ def role_for(t: Ticket) -> str | None:
     return None
 
 
+def _brain_areas(raw: Any) -> list[str]:
+    """Area names (without `Map - `) from planner output; anything that is not a valid note name is dropped."""
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, list):
+        return []
+    names = [str(a).strip() for a in raw if isinstance(a, (str, int))]
+    return list(dict.fromkeys(n for n in names if brain_mod.valid_name(brain_mod.area_note(n))))
+
+
 class Engine:
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
@@ -383,7 +393,9 @@ class Engine:
                 shutil.copy(self.board.summary_path, ctx / "project-summary.md")
             has_diff = role == "reviewer"
             has_brain = False
+            brain_missing = False
             if self.cfg.brain.enabled:
+                brain_missing = role == "planner" and not (self.cfg.brain_dir / "Brief.md").is_file()
                 try:
                     areas = t.meta.get("brain_areas") or []
                     brain_mod.assemble(self.cfg.brain_dir, [str(a) for a in areas] if isinstance(areas, list) else [],
@@ -406,7 +418,8 @@ class Engine:
             root = self.runner.agent_root(spec)
             (ctx / "system.md").write_text(prompts.system_prompt(role, self.cfg.roles_dir))
             (ctx / "prompt.md").write_text(
-                prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain))
+                prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
+                                    brain_missing))
             handle = self.runner.start(spec)
         except Exception:
             self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
@@ -583,6 +596,9 @@ class Engine:
         touches = result.get("touches")
         if isinstance(touches, list) and any(str(x).strip() for x in touches):
             extra["touches"] = [str(x).strip() for x in touches if str(x).strip()]
+        areas = _brain_areas(result.get("brain_areas"))
+        if areas:
+            extra["brain_areas"] = areas
         then_note = f" then {', '.join(then_roles)}" if then_roles else ""
         self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0,
                           complexity=complexity, **extra,
@@ -604,6 +620,9 @@ class Engine:
             then_roles = _coding_roles(meta.get("then"))
             if then_roles:
                 extra["then_roles"] = then_roles
+            areas = _brain_areas(meta.get("brain_areas"))
+            if areas:
+                extra["brain_areas"] = areas
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=int(meta.get("priority") or parent.priority), parent=parent.id,
