@@ -621,3 +621,21 @@ Where the first implementation chose differently from the sections above, and wh
 | Paths | `~/.ai-factory` | `~/.koi/<project>/` holds `koi.yaml`, `.env`, `board/`, `runs/` and `koi.db` | |
 
 A run's workdir (`~/.koi/<project>/runs/<id>-<ticket>-<role>/`) holds `ctx/` (ticket, handoffs, summary, diff, prompts, `run.sh`), `out/` (`handoff.md`, `result.json`, `stream.jsonl`, `stderr.log`) and, while it runs, `repo/` and `home/`. `koi logs` renders `out/stream.jsonl` as a readable transcript.
+
+---
+
+## 18. Autonomy, many projects and the dashboard (2026-12-08)
+
+The goal is that the human only brings ideas.
+
+| Area | Decision |
+|---|---|
+| Who decides | The planner is the product owner. Agent questions (`needs_human`) and tickets stuck after `max_attempts` failures or `max_bounces` rejections go back to the planner with a coordinator handoff explaining why (up to `max_replans`). A human is asked only when the planner can't continue, or for `human_only` questions: money, security, legal, privacy, irreversible or public actions. |
+| Merging | `git.auto_merge`: the merge happens in a scratch checkout of the **latest** base (`--no-ff`, message starts with the ticket id). `git.verify_command` runs on the merged tree in the agent image (no credentials). Then a normal (never forced) push of the base branch, branch deletion, and a fast-forward of the host checkout if it is clean and on the base. A conflict or failing check is a "bounce" back to the programmer, with the details in a handoff. |
+| Self-update | `git.self_update` (koi's own repo only): after a merge has fast-forwarded the checkout koi runs from, the supervisor checks that the new code imports, exits its loop and `exec`s itself. Agent containers keep running and the new process adopts them from SQLite. |
+| Models | `models.small/medium/large` (default haiku/sonnet/opus). The planner writes `complexity` per ticket. `models.routing[role][complexity]` gives a tier. Each failed attempt, rejection or replan for that stage adds one tier, up to the top. Roles can still pin a model. |
+| Docs | All coding roles must update the README, `docs/` and help text, plus `CHANGELOG.md` (`## Unreleased`). The reviewer requests changes if they're missing. The planner's acceptance criteria always list docs. |
+| Many projects | `Supervisor` owns one `Engine` per project. `max_parallel` in `~/.koi/config.yaml` caps agents across all projects. Subscription projects share **one** `SubscriptionBudget` (usage limits are per account) and pause together, with one notice. API projects keep their own caps. Projects at equal priority are interleaved fairly. |
+| Requests | The dashboard may run in a container, so host-side actions (create or add a project, stop runs) are written to `~/.koi/requests/*.json`. The supervisor executes them and writes results to `requests/done/`. |
+| State | The supervisor writes `~/.koi/state.json` every tick: supervisor health, usage windows, gate reason, and per-project state (working, waiting, paused, blocked, idle). Changing to *idle* sends one "no more work, send an idea" notice. |
+| Dashboard | `koi.web.server` (stdlib `http.server`, JSON API) plus one static page. It runs in a `python:3.12-slim` container labelled with a hash of the code, rebuilt when the code changes. `~/.koi` is mounted at the same path. Published on `127.0.0.1` only, it rejects non-localhost `Host` headers (DNS rebinding), and every POST needs the per-start token embedded in the page. |

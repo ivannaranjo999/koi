@@ -4,16 +4,16 @@
 
 > A self-hosted software team of Claude Code agents, run by an AI project manager.
 
-You write a goal. koi turns it into tickets, hands them to agents (planner, programmer, UI/UX, reviewer, tester) running in containers, and tells you when something is ready to merge or needs you. It pauses and resumes around your Claude usage limits or your API budget.
+You bring the ideas; koi's team makes them real. The planner turns an idea into tickets and makes the product decisions. Programmers build in containers, a reviewer and a tester check the work, and koi merges it by itself and updates the docs. It works on several projects at once, shows everything in a local dashboard, picks the lightest Claude model that can do each job, and pauses and resumes around your usage limits or API budget.
 
 ```
-goal ──► planner ──► programmer ──► reviewer ──► tester ──► ready to merge ──► you merge
+idea ──► planner ──► programmer ──► reviewer ──► tester ──► merge (checks run) ──► main
             │             ▲             │           │
             └─ splits     └─ changes ───┴───────────┘
-               big goals     requested / tests fail
+               big ideas     requested / tests fail / merge conflict
 ```
 
-**Status:** early (v0). It works end to end on a single machine. See [DESIGN.md](DESIGN.md) for the plan.
+**Status:** early, and building itself. It works end to end on one machine. See [DESIGN.md](DESIGN.md) for the plan.
 
 ## Quick start
 
@@ -22,32 +22,58 @@ git clone https://github.com/ivannaranjo999/koi && cd koi
 python3 -m venv .venv && .venv/bin/pip install -e .
 export PATH="$PWD/.venv/bin:$PATH"
 
-cd ~/Code/your-project            # any git repo with a main branch
-koi init                          # creates ~/.koi/your-project/ (config, .env, board)
-koi image build                   # docker runner: build the agent image once
-claude setup-token                # subscription: paste the token into ~/.koi/your-project/.env
+koi image build                   # the agent image (Docker), once
+claude setup-token                # subscription: you'll paste this token into the project's .env
+koi project new habit-tracker --idea "A web app to track daily habits with streaks"
+#   or, for an existing repo:  cd ~/Code/your-project && koi init --auto-merge --verify "make test"
 koi doctor                        # checks the setup and says exactly what to fix
-koi goal "Add a --version flag to the CLI"
-koi up                            # or: koi up -d   (background)
-koi status
+koi up -d                         # starts every project + the dashboard
+open http://localhost:7777
 ```
 
-Want to try it without Docker? Run `koi init --runner local`. Agents then run on your machine with your normal Claude Code login. That is less isolated, so use it only for trusted repos.
+From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
+
+## The dashboard
+
+`koi up` starts it in Docker on **http://localhost:7777**. `koi dash` restarts it; `koi dash --local` runs it without Docker. It shows:
+
+- **Ideas:** send an idea to any project, or create a new project from an idea.
+- **Projects:** each one's state. *working*, *waiting* (for usage or budget), *blocked* (something needs you), or *idle* ("no more work, send an idea").
+- **Agents in the pond:** who is working on what, with which model, and their live transcript.
+- **Board, runs and project summary** per project. Open any ticket for its plan, handoffs, runs and cost, and to retry, pause or mark it done.
+- **Usage meters** for your Claude session and week, with the reserve line koi won't cross.
+- **Stop all** and per-project pause, resume and stop.
+
+It listens on localhost only and needs the page's token for every action.
+
+## How koi decides on its own
+
+- **Product decisions:** the planner is the product owner. Agents' questions and stuck tickets go back to it. You're asked only about money, security, legal, privacy, or irreversible or public actions.
+- **Merging** (`git.auto_merge: true`): once review and tests pass, koi merges onto the latest base in a scratch checkout. It runs `git.verify_command` on the result, pushes, and deletes the branch. Conflicts or failing checks send the ticket back to the programmer with the details.
+- **Models:** the planner rates each ticket small, medium or large. Small work runs on Haiku, normal work on Sonnet, hard work on Opus. Each failed attempt moves the next try one tier up. All of this is configurable under `models:` in `koi.yaml`.
+- **Docs:** every change must update the README, `docs/`, help text and `CHANGELOG.md`. The reviewer rejects changes without them.
+- **Self-update:** with `git.self_update: true` (only for koi's own repo), koi fast-forwards its checkout after a merge. It checks that the new code imports, then restarts itself. Running agents keep going.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `koi init [repo]` | Set up koi for a git repo (`--billing api`, `--runner local`) |
-| `koi up [-d]` · `koi down` | Start or stop the coordinator. Stopping interrupts runs; their work is kept and resumed. |
-| `koi goal "…"` | Add a goal; the planner plans it or splits it into tickets |
-| `koi new "…" --status planned` | Add a ready-to-build ticket yourself |
+| `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one). Stopping keeps the work. |
+| `koi idea "…"` | Give a project an idea (`-p NAME`, or run it inside the project's repo) |
+| `koi project list` · `new NAME --idea "…"` · `add PATH` | Projects. `new` creates a git repo under `projects_root`. |
+| `koi init [repo] [--auto-merge] [--verify CMD]` | Set up koi for an existing repo |
+| `koi dash [--local\|--stop]` | Dashboard |
 | `koi status` · `koi show T-3` · `koi logs T-3` | Board, one ticket, an agent's transcript |
-| `koi retry T-3 [--note "…"]` | Send a ticket back to work after it needed you |
-| `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause everything or one ticket |
-| `koi usage` · `koi cost [today\|week\|month]` | Subscription usage (free) and spend per role |
+| `koi retry T-3 [--note "…"]` · `koi done T-3` | Send a ticket back to work, or close it |
+| `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause a project or one ticket |
+| `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role, setup check |
 
-Tickets are markdown files in `~/.koi/<project>/board/`. Open that folder in Obsidian or any editor. You can edit goals, plans and acceptance criteria. koi owns `status`, `attempts`, `branch` and the log.
+## Configuration
+
+- `~/.koi/config.yaml` holds machine-wide settings: `max_parallel` (agents at once across **all** projects), `projects_root`, `dashboard`, `dashboard_port`.
+- `~/.koi/<project>/koi.yaml` holds per-project settings: billing, runner, limits, `git.auto_merge`, `git.verify_command`, `models`, `roles` and `telegram`.
+- `~/.koi/<project>/.env` holds secrets. New projects reuse your Claude and Telegram credentials from an existing project. GitHub tokens are per repo and never copied.
+- `~/.koi/<project>/board/` holds the tickets as markdown. Open it in Obsidian if you like.
 
 ## Billing, honestly
 

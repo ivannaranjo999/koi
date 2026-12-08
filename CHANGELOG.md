@@ -1,0 +1,17 @@
+# Changelog
+
+## Unreleased
+
+- Multi-project supervisor: one `koi up` runs every project with a shared agent limit and one usage check.
+- Web dashboard in Docker (`koi dash`, http://localhost:7777): ideas, new projects, live agents and transcripts, boards, usage meters, costs, idle and blocked states.
+- Auto-merge (`git.auto_merge`): merge onto the latest base, run `git.verify_command`, push, delete the branch. Conflicts and failures go back to the programmer.
+- Self-update (`git.self_update`): after merging its own code, koi checks the import and restarts itself.
+- Model routing: the planner rates complexity (small/medium/large → haiku/sonnet/opus), and each failure steps up a tier.
+- Autonomy: questions and stuck tickets go back to the planner (product owner) before a human. `human_only` is for money, security, legal and irreversible actions.
+- Documentation is part of every ticket: roles require README, docs and CHANGELOG updates, and the reviewer enforces it.
+- `koi project list|new|add`, `koi idea`, `koi init --auto-merge --verify`.
+- Failed pushes are retried. `/usage` is read with the normal login (fixes "usage unknown" with `CLAUDE_CODE_OAUTH_TOKEN`).
+
+## 0.1.0 (2026-12-08)
+
+- First version: board, coordinator, budgets (subscription via `/usage`, API caps), Docker and local runners, role prompts, CLI. Then CI (T-001), `koi doctor` (T-002) and the `ops` refactor (T-007), built by koi itself.
