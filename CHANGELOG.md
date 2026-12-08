@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `koi init` / `koi project add` ask short questions in a terminal (name, auto-merge, test command and main branch detected from the repo, runner), accept `--yes`/`--branch`/`--runner`/`--verify`, then run the doctor checks and print a tailored numbered NEXT STEPS list (`koi project new` prints it too).
 - `koi service install|uninstall|status`: start koi at login with a systemd user unit running `koi up` (Linux); re-running `install` restarts an active service so a new PATH applies; documented in the README.
 - Tests: hermetic environment (temp HOME, no global git config, fixed git identity, no `KOI_HOME`) and `setuptools>=77` (needed for the SPDX `license` field), TZ=UTC, time-independent usage tests, and a CI workflow that prints versions and failure summaries.
 - Survive reboots: a run whose process or container vanished without `exit_code` or `result.json` is now `interrupted` (outcome `host_restart`): work kept, no attempt counted, no model escalation, no pause. Three in a row count as a failure. The local runner no longer mistakes a reused pid for a live run.

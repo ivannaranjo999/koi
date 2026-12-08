@@ -293,7 +293,7 @@ limits:
 
 git:
   remote: origin
-  base_branch: main
+  base_branch: {base_branch}
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
   verify_command: {verify}   # run on the merged code before pushing; empty = skip

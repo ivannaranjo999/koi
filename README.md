@@ -25,11 +25,22 @@ export PATH="$PWD/.venv/bin:$PATH"
 koi image build                   # the agent image (Docker), once
 claude setup-token                # subscription: you'll paste this token into the project's .env
 koi project new habit-tracker --idea "A web app to track daily habits with streaks"
-#   or, for an existing repo:  cd ~/Code/your-project && koi init --auto-merge --verify "make test"
-koi doctor                        # checks the setup and says exactly what to fix
+#   or, for an existing repo:  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
 open http://localhost:7777
 ```
+
+`koi init` in a terminal asks a few short questions, with the default in brackets (Enter accepts it):
+
+```
+Project name [your-project]:
+Merge by itself after review and tests? (y/N):
+Test command to verify merges (empty = none) [python3 -m pytest -q]:
+Main branch [main]:
+Runner: docker (isolated) or local [docker]:
+```
+
+The test command and branch are guessed from the repo (package.json `scripts.test`, pytest/pyproject, Makefile `test`, `go.mod`, `Cargo.toml`; `main`/`master`/current branch). Then koi runs `koi doctor` and prints a numbered **NEXT STEPS** list with only what is still missing (Claude token, agent image, Docker, git remote, `koi up -d`), plus how to give the first idea and the dashboard URL. For scripts, pass flags (`--name --auto-merge --verify --runner --branch`) or `--yes` to accept the defaults without asking; without a terminal koi never asks. `koi project add` works the same way.
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
 
@@ -64,8 +75,8 @@ It listens on localhost only and needs the page's token for every action.
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one). Stopping keeps the work. |
 | `koi service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
 | `koi idea "…"` | Give a project an idea (`-p NAME`, or run it inside the project's repo) |
-| `koi project list` · `new NAME --idea "…"` · `add PATH` | Projects. `new` creates a git repo under `projects_root`. |
-| `koi init [repo] [--auto-merge] [--verify CMD]` | Set up koi for an existing repo |
+| `koi project list` · `new NAME --idea "…"` · `add PATH` (same questions and flags as `init`) | Projects. `new` creates a git repo under `projects_root`. |
+| `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for an existing repo: asks short questions, checks the setup, prints NEXT STEPS |
 | `koi dash [--local\|--stop]` | Dashboard |
 | `koi status` · `koi show T-3` · `koi logs T-3` | Board, one ticket, an agent's transcript |
 | `koi retry T-3 [--note "…"]` · `koi done T-3` | Send a ticket back to work, or close it |

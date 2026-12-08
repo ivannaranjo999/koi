@@ -36,23 +36,56 @@ def _pid_alive(cfg=None) -> int | None:
 
 
 # ---------------------------------------------------------------- commands
-def cmd_init(args) -> int:
-    from koi import projects
+def _add_project(args, repo_arg: str | None) -> Path | None:
+    """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS."""
+    from koi import projects, wizard
 
+    repo = Path(repo_arg or ".").expanduser().resolve()
+    name, auto_merge, verify, branch, runner = args.name, args.auto_merge, args.verify, args.branch, args.runner
+    interactive = sys.stdin.isatty() and not args.yes
+    if not (repo / ".git").exists():
+        print(f"koi: {repo} is not a git repository", file=sys.stderr)
+        return None
+    if branch is None:
+        branch = wizard.detect_branch(repo)
+    if args.yes and verify is None:
+        verify = wizard.detect_verify(repo)
+    if interactive:
+        print("A few quick questions (Enter accepts the answer in brackets).")
+        if name is None:
+            while True:
+                name = wizard.ask("Project name", repo.name)
+                try:
+                    projects.check_name(name)
+                    break
+                except projects.ProjectError as e:
+                    print(f"  {e}")
+        if not auto_merge:
+            auto_merge = wizard.ask_yes_no("Merge by itself after review and tests?", False)
+        if verify is None:
+            guess = wizard.detect_verify(repo) or ""
+            verify = wizard.ask("Test command to verify merges (empty = none)", guess) or None
+        if args.branch is None:
+            branch = wizard.ask("Main branch", branch)
+        if runner is None:
+            while True:
+                runner = wizard.ask("Runner: docker (isolated) or local", "docker")
+                if runner in ("docker", "local"):
+                    break
+                print("  please answer docker or local")
     try:
-        pdir = projects.init_project(Path(args.repo or "."), args.name, args.billing, args.runner,
-                                     args.auto_merge, args.verify)
+        pdir = projects.init_project(repo, name, args.billing, runner or "docker", auto_merge, verify, branch)
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
-        return 1
-    print(f"Created koi project {pdir.name!r}\n  config: {pdir / 'koi.yaml'}\n  secrets: {pdir / '.env'}\n"
+        return None
+    print(f"\nCreated koi project {pdir.name!r}\n  config: {pdir / 'koi.yaml'}\n  secrets: {pdir / '.env'}\n"
           f"  board: {pdir / 'board'}")
-    if args.runner == "docker":
-        print("Next: `koi image build`, add your token to .env (`koi doctor` checks), then `koi idea \"...\"` "
-              "and `koi up -d`.")
-    else:
-        print("Next: `koi idea \"...\"` and `koi up -d`.")
-    return 0
+    wizard.report(pdir, bool(_pid_alive()))
+    return pdir
+
+
+def cmd_init(args) -> int:
+    return 0 if _add_project(args, args.repo) else 1
 
 
 def cmd_up(args) -> int:
@@ -172,9 +205,12 @@ def cmd_project(args) -> int:
             pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge)
             print(f"created {pdir.name}: repo {config_mod.load(pdir).repo}"
                   + (" · idea queued for the planner" if args.idea else ""))
+            from koi import wizard
+
+            wizard.report(pdir, bool(_pid_alive()))
         else:
-            pdir = projects.init_project(Path(args.target), args.name, auto_merge=args.auto_merge)
-            print(f"added {pdir.name}")
+            args.billing = "subscription"
+            return 0 if _add_project(args, args.target) else 1
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1
@@ -311,9 +347,11 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("repo", nargs="?")
     s.add_argument("--name")
     s.add_argument("--billing", choices=["subscription", "api"], default="subscription")
-    s.add_argument("--runner", choices=["docker", "local"], default="docker")
+    s.add_argument("--runner", choices=["docker", "local"], help="default: docker")
     s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
     s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
+    s.add_argument("--branch", help="main branch name (default: detected main/master/current)")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask: accept the detected defaults")
     s.set_defaults(fn=cmd_init)
 
     s = sub.add_parser("up", help="start koi for every project (or only -p NAME), plus the dashboard")
@@ -343,6 +381,10 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--name", help="add: project name (default: the folder name)")
     s.add_argument("--auto-merge", action="store_true", help="add: koi merges by itself")
     s.add_argument("--no-auto-merge", action="store_true", help="new: you merge instead of koi")
+    s.add_argument("--verify", help="add: test command run on merged code before pushing")
+    s.add_argument("--runner", choices=["docker", "local"], help="add: default docker")
+    s.add_argument("--branch", help="add: main branch name (default: detected)")
+    s.add_argument("-y", "--yes", action="store_true", help="add: don't ask, accept the detected defaults")
     s.set_defaults(fn=cmd_project)
 
     s = sub.add_parser("status", help="tickets, runs and recent events")
