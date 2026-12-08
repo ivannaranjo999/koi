@@ -1,5 +1,7 @@
 # koi 🐟
 
+[![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
+
 > A self-hosted software team of Claude Code agents, run by an AI project manager.
 
 You write a goal. koi turns it into tickets, hands them to agents (planner, programmer, UI/UX, reviewer, tester) running in containers, and tells you when something is ready to merge or needs you. It pauses and resumes around your Claude usage limits or your API budget.
