@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Tests: hermetic environment (temp HOME, no global git config, fixed git identity, no `KOI_HOME`) and `setuptools>=77` (needed for the SPDX `license` field) so CI behaves like a clean runner.
 - Survive reboots: a run whose process or container vanished without `exit_code` or `result.json` is now `interrupted` (outcome `host_restart`): work kept, no attempt counted, no model escalation, no pause. Three in a row count as a failure. The local runner no longer mistakes a reused pid for a live run.
 - Fix: after a self-update koi no longer mistakes its own process for an already running koi and exits.
 - Overlap-aware scheduling: tickets may list `touches` (files or globs); a fresh ticket waits while an in-flight ticket touches the same files. Branches that stop merging cleanly onto the base go back to `in_progress` for a rebase.
