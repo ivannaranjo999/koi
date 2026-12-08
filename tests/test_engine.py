@@ -159,3 +159,17 @@ def test_board_files_are_plain_markdown(cfg):
     run_until_quiet(e)
     text = Board(cfg.board_dir).get(t.id).path.read_text()
     assert text.startswith("---\nid: T-001\n") and "## Log" in text
+
+
+def test_missing_login_pauses_everything_without_burning_attempts(cfg):
+    def no_login(role, spec):
+        write_result(spec, {}, is_error=True, text="Not logged in · Please run /login")
+
+    e = make_engine(cfg, no_login)
+    t = e.board.create("Needs login")
+    e.tick()
+    e.tick()
+    t = e.board.get(t.id)
+    assert t.status == "backlog" and int(t.meta.get("attempts") or 0) == 0
+    assert e.store.get("paused") == "1"
+    assert e.store.runs(t.id)[0]["outcome"] == "no_credential"

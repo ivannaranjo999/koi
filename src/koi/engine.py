@@ -43,6 +43,7 @@ class StreamStats:
     is_error: bool = True
     subtype: str = "no_result"
     text: str = ""
+    api_error: str | None = None
 
 
 def parse_stream(path: Path) -> StreamStats:
@@ -68,6 +69,7 @@ def parse_stream(path: Path) -> StreamStats:
             stats.is_error = bool(event.get("is_error"))
             stats.subtype = str(event.get("subtype") or "")
             stats.text = str(event.get("result") or "")
+            stats.api_error = event.get("api_error")
     return stats
 
 
@@ -306,6 +308,17 @@ class Engine:
         handoff = out / "handoff.md"
         if handoff.exists() and handoff.read_text().strip():
             self.board.add_handoff(tid, role, handoff.read_text())
+
+        if stats.api_error in ("no_credential", "authentication_failed", "invalid_credential") or (
+                stats.is_error and "not logged in" in stats.text.lower()):
+            self.store.update_run(run["id"], status="interrupted", outcome="no_credential")
+            self.board.update(tid, log=f"{role}: run {run['id']} could not log in to Claude")
+            self.store.set("paused", "1")
+            need = "ANTHROPIC_API_KEY" if self.cfg.billing.mode == "api" else "CLAUDE_CODE_OAUTH_TOKEN (run `claude setup-token`)"
+            self.notify(f"Agents can't log in to Claude. koi is paused. Add {need} to {self.cfg.dir / '.env'}, "
+                        "restart koi and run `koi resume`.", kind="error")
+            self._cleanup(run)
+            return
 
         limit_hit = stats.is_error and (LIMIT_TEXT.search(stats.text) or LIMIT_TEXT.search(_tail(out / "stderr.log")))
         if interrupted or limit_hit:
