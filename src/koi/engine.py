@@ -26,6 +26,7 @@ from koi.config import TIERS, Config
 from koi.notify import Notifier
 from koi.runners import RunSpec
 from koi.store import Store
+from koi.telegram import TelegramBot, UrllibTransport, describe_error
 
 ACTIVE_STATUSES = ("backlog", "planned", "in_progress", "review", "testing")
 CODING_ROLES = ("programmer", "uiux")
@@ -95,7 +96,8 @@ def role_for(t: Ticket) -> str | None:
 
 
 class Engine:
-    def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None):
+    def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
+                 bot=None):
         self.cfg = cfg
         self.store = store or Store(cfg.db_path)
         self.board = Board(cfg.board_dir)
@@ -104,6 +106,10 @@ class Engine:
         self.budget = budget or budget_mod.make(cfg, self.store)
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
         self.stop_event = threading.Event()
+        token = os.environ.get("TELEGRAM_BOT_TOKEN")
+        if bot is None and token and cfg.telegram.chat_ids:
+            bot = TelegramBot(self, cfg.telegram.chat_ids, UrllibTransport(token))
+        self.bot = bot
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._last_gate_reason: str | None = None
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
@@ -121,7 +127,16 @@ class Engine:
             self.stop_event.wait(self.cfg.limits.tick_seconds)
         self.shutdown()
 
+    def _poll_bot(self) -> None:
+        if not self.bot:
+            return
+        try:
+            self.bot.poll()
+        except Exception as e:  # commands must never stop the coordinator
+            self.store.event("telegram_error", describe_error(e))
+
     def tick(self) -> None:
+        self._poll_bot()
         self.check_runs()
         self.sync_remote()
         self.schedule()
