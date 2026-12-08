@@ -8,8 +8,10 @@ RUN apt-get update \
       python3 python3-venv python3-pip build-essential \
  && rm -rf /var/lib/apt/lists/*
 
-# Official Claude Code CLI, unmodified.
-RUN npm install -g @anthropic-ai/claude-code && npm cache clean --force
+# Official Claude Code CLI, unmodified, pinned so every install builds the same image.
+# Bump with: docker build --build-arg CLAUDE_CODE_VERSION=<version> ... (or edit the default).
+ARG CLAUDE_CODE_VERSION=2.1.337
+RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force
 
 # Handy for Python projects (koi itself). Projects can install more in their own steps.
 RUN pip3 install --no-cache-dir --break-system-packages pytest PyYAML

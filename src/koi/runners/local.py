@@ -1,7 +1,9 @@
 """LocalRunner: runs Claude Code directly on this machine, in the run's own git checkout.
 
 Less isolated than Docker: the agent's Bash runs as you. Tool allowlists still apply.
-Uses your normal Claude Code login, so it is the quickest way to try koi.
+Like Docker, the agent gets an empty HOME (the run's home/ dir), so your own ~/.claude (CLAUDE.md,
+agents, skills, hooks, MCP) never applies. Credentials come from CLAUDE_CODE_OAUTH_TOKEN or
+ANTHROPIC_API_KEY in the project's .env (spec.secret_env).
 """
 
 from __future__ import annotations
@@ -26,6 +28,11 @@ class LocalRunner:
         for key in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN"):
             if key not in spec.secret_env:
                 env.pop(key, None)
+        for key in ("CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+            env.pop(key, None)
+        home = spec.workdir / "home"
+        home.mkdir(parents=True, exist_ok=True)
+        env["HOME"] = str(home)
         log = open(spec.workdir / "out" / "runner.log", "ab")
         proc = subprocess.Popen(["bash", str(script)], env=env, stdout=log, stderr=log,
                                 stdin=subprocess.DEVNULL, start_new_session=True)

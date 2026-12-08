@@ -232,8 +232,6 @@ The Brain gets small, fixed prompts with only the facts it needs (ticket front m
 
 ### Roles
 
-These build on Ivan's existing agents.
-
 | Role | Does | Allowed to | Default model |
 |---|---|---|---|
 | **planner** | Splits goals into tickets; writes a plan for each ticket | Read repo, write plan and handoff. **No code changes.** | Opus |
