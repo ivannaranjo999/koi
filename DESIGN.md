@@ -165,7 +165,7 @@ Humans may edit anything except the fields the coordinator owns (`status`, `atte
 |---|---|---|
 | `backlog` | Human / planner | Planner writes a plan → `planned` |
 | `planned` | Coordinator schedules | Dependencies done and a slot is free → `in_progress` |
-| `in_progress` | programmer / uiux | Branch pushed and handoff written → `review` |
+| `in_progress` | programmer / uiux | Branch pushed and handoff written → `review`, or the next coding role of a build sequence (planner `build_roles`, e.g. programmer then uiux; ticket meta `then_roles`) continues on the same branch |
 | `review` | reviewer | Approved → `testing`; changes requested → `in_progress` |
 | `testing` | tester | Pass → `ready_to_merge`; fail → `in_progress` |
 | `ready_to_merge` | **Human** | Human merges the PR → `done` |

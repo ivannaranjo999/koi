@@ -107,6 +107,12 @@ def read_result(out: Path) -> dict[str, Any]:
         return {}
 
 
+def _coding_roles(raw: Any) -> list[str]:
+    """Valid coding roles from a list (or single value), in order, without duplicates."""
+    items = raw if isinstance(raw, list) else ([raw] if raw else [])
+    return list(dict.fromkeys(r for r in (str(x).strip() for x in items) if r in CODING_ROLES))
+
+
 def role_for(t: Ticket) -> str | None:
     if t.status == "backlog":
         return "planner"
@@ -523,14 +529,20 @@ class Engine:
             return
         next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
         role = t.role if t.role in CODING_ROLES else next_role
+        chain = _coding_roles(result.get("build_roles"))
+        then_roles: list[str] = []
+        if chain:
+            role, then_roles = chain[0], chain[1:]
         complexity = result.get("complexity") if result.get("complexity") in TIERS else t.meta.get("complexity")
         status = "in_progress" if t.meta.get("branch") else "planned"
         extra: dict[str, Any] = {}
         touches = result.get("touches")
         if isinstance(touches, list) and any(str(x).strip() for x in touches):
             extra["touches"] = [str(x).strip() for x in touches if str(x).strip()]
-        self.board.update(t.id, status=status, role=role, attempts=0, bounces=0, complexity=complexity, **extra,
-                          log=f"planner: plan ready for {role} ({complexity or 'unrated'})")
+        then_note = f" then {', '.join(then_roles)}" if then_roles else ""
+        self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0,
+                          complexity=complexity, **extra,
+                          log=f"planner: plan ready for {role}{then_note} ({complexity or 'unrated'})")
 
     def _import_tickets(self, parent: Ticket, files: list[Path]) -> list[str]:
         mapping: dict[str, str] = {}
@@ -545,6 +557,9 @@ class Engine:
             raw = meta.get("touches") or []
             touches = [str(x).strip() for x in (raw if isinstance(raw, list) else [raw]) if str(x).strip()]
             extra = {"touches": touches} if touches else {}
+            then_roles = _coding_roles(meta.get("then"))
+            if then_roles:
+                extra["then_roles"] = then_roles
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=int(meta.get("priority") or parent.priority), parent=parent.id,
@@ -571,6 +586,12 @@ class Engine:
         if count == 0:
             self._fail(t, t.role, "finished without any commits")
             return
+        rest = _coding_roles(t.meta.get("then_roles"))
+        if rest:
+            nxt = rest[0]
+            self.board.update(t.id, status="in_progress", role=nxt, then_roles=rest[1:], attempts=0,
+                              log=f"{t.role}: {count} commit(s) on {branch}, {nxt} continues")
+            return
         self.board.update(t.id, status="review", attempts=0, log=f"{t.role}: {count} commit(s) on {branch}, to review")
 
     def _after_reviewer(self, t: Ticket, result: dict, workdir: Path) -> None:
@@ -595,7 +616,7 @@ class Engine:
             self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)")
             self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row")
         else:
-            self.board.update(t.id, status="in_progress", bounces=bounces, attempts=0, log=f"{why}, back to the programmer")
+            self.board.update(t.id, status="in_progress", bounces=bounces, attempts=0, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
 
     def _fail(self, t: Ticket, role: str, reason: str) -> None:
         t = self.board.get(t.id)

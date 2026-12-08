@@ -25,6 +25,7 @@ priority: 2             # 1 = most urgent … 5
 complexity: small       # small | medium | large (see below)
 depends_on: [01]        # file numbers of other new tickets that must be merged first (optional)
 touches: [src/koi/engine.py, "tests/test_*.py"]   # files or globs this ticket will change (optional)
+then: [uiux]            # coding roles that continue on the same branch after `role` (optional)
 ---
 ## Goal
 ## Plan
@@ -50,5 +51,7 @@ When unsure between two levels, pick the lower one. koi moves up a level by itse
 `{"status": "success", "next_role": "programmer", "complexity": "small", "summary": "one sentence"}`
 
 When you plan a single ticket (no split), you may add `"touches": ["src/koi/engine.py", "tests/*.py"]`, the files or globs it will change.
+
+When one ticket needs both logic and visual or interaction work and splitting is not worth it, add `"build_roles": ["programmer", "uiux"]`: the roles run in that order on the same branch (programmer first), and only then does the ticket go to review. Use only `programmer` and `uiux`; leave it out for ordinary tickets.
 
 Use `"next_role": "uiux"` for visual or interaction work. Use `"status": "needs_human"`, `"human_only": true` and a `"questions"` list only if a person must decide something first (see above).

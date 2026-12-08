@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Build sequences: the planner may set `build_roles: [programmer, uiux]` (or a split ticket `then: [uiux]`); the coding roles run in order on the same branch before review, so uiux work is also done while building. Bounce logs name the actual role.
 - Web: SVG koi logo (inline, same drawing as `favicon.svg`) instead of the fish emoji in the header and on run cards.
 - Interactive mode: `koi idea/goal`, `show`, `retry`, `done`, `move`, `logs`, `project new/add` ask for missing arguments in a terminal (shared helpers in `koi/prompt.py`); never when stdin is not a TTY or with the new global `--no-input`. Cancelling (Ctrl+C/Ctrl+D, also in `koi init`) now exits 130 instead of 1. `koi project add` without a path still uses the current folder when not asking.
 - `koi init` / `koi project add` ask short questions in a terminal (name, auto-merge, test command and main branch detected from the repo, runner), accept `--yes`/`--branch`/`--runner`/`--verify`, then run the doctor checks and print a tailored numbered NEXT STEPS list (`koi project new` prints it too).
