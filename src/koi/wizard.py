@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import json
 import subprocess
-import sys
 from pathlib import Path
+
+from koi import prompt as prompt_mod
 
 
 def detect_verify(repo: Path) -> str | None:
@@ -51,30 +52,12 @@ def detect_branch(repo: Path) -> str:
     return _git(repo, "symbolic-ref", "--short", "HEAD") or "main"
 
 
-def cancel() -> None:
-    print("\ncancelled: nothing was written.", file=sys.stderr)
-    raise SystemExit(1)
-
-
 def ask(prompt: str, default: str = "", input_fn=None) -> str:
-    shown = f"{prompt} [{default}]: " if default else f"{prompt}: "
-    try:
-        answer = (input_fn or input)(shown).strip()
-    except (EOFError, KeyboardInterrupt):
-        cancel()
-    return answer or default
+    return prompt_mod.ask(prompt, default, input_fn)
 
 
 def ask_yes_no(prompt: str, default: bool = False, input_fn=None) -> bool:
-    while True:
-        a = ask(f"{prompt} (y/N)" if not default else f"{prompt} (Y/n)", "", input_fn).lower()
-        if not a:
-            return default
-        if a in ("y", "yes"):
-            return True
-        if a in ("n", "no"):
-            return False
-        print("  please answer y or n")
+    return prompt_mod.confirm(prompt, default, input_fn)
 
 
 def next_steps(cfg, checks, running: bool) -> list[str]:

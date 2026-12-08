@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Interactive mode: `koi idea/goal`, `show`, `retry`, `done`, `move`, `logs`, `project new/add` ask for missing arguments in a terminal (shared helpers in `koi/prompt.py`); never when stdin is not a TTY or with the new global `--no-input`. Cancelling (Ctrl+C/Ctrl+D, also in `koi init`) now exits 130 instead of 1. `koi project add` without a path still uses the current folder when not asking.
 - `koi init` / `koi project add` ask short questions in a terminal (name, auto-merge, test command and main branch detected from the repo, runner), accept `--yes`/`--branch`/`--runner`/`--verify`, then run the doctor checks and print a tailored numbered NEXT STEPS list (`koi project new` prints it too).
 - `koi service install|uninstall|status`: start koi at login with a systemd user unit running `koi up` (Linux); re-running `install` restarts an active service so a new PATH applies; documented in the README.
 - Tests: hermetic environment (temp HOME, no global git config, fixed git identity, no `KOI_HOME`) and `setuptools>=77` (needed for the SPDX `license` field), TZ=UTC, time-independent usage tests, and a CI workflow that prints versions and failure summaries.
