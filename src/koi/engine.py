@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from koi import budget as budget_mod
+from koi import brain as brain_mod
 from koi import gitops, ops, prompts
 from koi import runners as runners_mod
 from koi.board import Board, Ticket, parse as parse_ticket
@@ -358,7 +359,7 @@ class Engine:
         run_id = self.store.add_run(t.id, role, model)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
         try:
-            for sub in ("ctx/handoffs", "out/tickets", "home"):
+            for sub in ("ctx/handoffs", "out/tickets", "out/brain", "home"):
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
 
             branch = None
@@ -381,6 +382,15 @@ class Engine:
             if has_summary:
                 shutil.copy(self.board.summary_path, ctx / "project-summary.md")
             has_diff = role == "reviewer"
+            has_brain = False
+            if self.cfg.brain.enabled:
+                try:
+                    areas = t.meta.get("brain_areas") or []
+                    brain_mod.assemble(self.cfg.brain_dir, [str(a) for a in areas] if isinstance(areas, list) else [],
+                                       ctx / "brain", self.cfg.brain.max_context_bytes)
+                    has_brain = True
+                except Exception as e:  # a brain problem never stops a run
+                    self.store.event("brain_error", f"could not assemble brain: {e}", t.id)
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
 
@@ -396,7 +406,7 @@ class Engine:
             root = self.runner.agent_root(spec)
             (ctx / "system.md").write_text(prompts.system_prompt(role, self.cfg.roles_dir))
             (ctx / "prompt.md").write_text(
-                prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff))
+                prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain))
             handle = self.runner.start(spec)
         except Exception:
             self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
@@ -520,8 +530,28 @@ class Engine:
         elif not ok:
             self._fail(t, role, reason)
         else:
+            self.stage_brain(tid, out / "brain")
             getattr(self, f"_after_{'coding' if role in CODING_ROLES else role}")(t, result, workdir)
         self._cleanup(run)
+
+    def stage_brain(self, tid: str, out_brain: Path) -> None:
+        """Keep a successful run's brain notes until the ticket merges. Never fails the run."""
+        if not self.cfg.brain.enabled:
+            return
+        try:
+            staged, problems = brain_mod.stage(out_brain, self.cfg.brain_pending_dir / tid,
+                                               self.cfg.brain.max_note_lines)
+        except Exception as e:
+            self.store.event("brain_error", f"could not stage brain notes: {e}", tid)
+            return
+        if staged:
+            self.store.event("brain_staged", "brain notes staged: " + ", ".join(staged), tid)
+        if problems:
+            self.store.event("brain_rejected", "; ".join(problems)[:1000], tid)
+
+    def apply_brain(self, t: Ticket) -> None:
+        """After a merge: apply the ticket's staged notes and log it. Never blocks the merge."""
+        ops.apply_brain(self.cfg, self.store, t)
 
     def _cleanup(self, run) -> None:
         self.runner.cleanup(run["handle"] or "")
@@ -729,6 +759,7 @@ class Engine:
             shutil.rmtree(ws, ignore_errors=True)
         self.board.update(t.id, status="done", merged=info[:12], log=f"merged into {g.work_branch} ({info[:12]})")
         self.notify(f"{t.id} “{t.title}” merged into {g.work_branch} ✔", t.id, kind="done")
+        self.apply_brain(t)
         if g.delete_merged_branch:
             gitops.delete_branch(repo, branch, remote)
         if (remote and gitops.fast_forward_checkout(repo, remote, g.work_branch)
@@ -755,6 +786,7 @@ class Engine:
                 if gitops.is_merged(self.cfg.repo, branch, base, t.id):
                     self.board.update(t.id, status="done", log="merged")
                     self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
+                    self.apply_brain(t)
                 elif g.auto_merge:
                     self.merge(t)  # an earlier auto-merge did not finish: try again
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):

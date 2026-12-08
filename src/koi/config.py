@@ -120,6 +120,14 @@ class GitConfig:
 
 
 @dataclass
+class BrainConfig:
+    enabled: bool = True  # put the project brain into agent context and update it after merges
+    path: str | None = None  # where the notes live (e.g. inside an Obsidian vault); default <project dir>/brain
+    max_note_lines: int = 60  # longer notes are rejected (split them)
+    max_context_bytes: int = 24000  # area notes stop being added to a run's context past this size
+
+
+@dataclass
 class TelegramConfig:
     chat_ids: list[int] = field(default_factory=list)
 
@@ -135,6 +143,7 @@ class Config:
     git: GitConfig = field(default_factory=GitConfig)
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
+    brain: BrainConfig = field(default_factory=BrainConfig)
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
 
@@ -153,6 +162,18 @@ class Config:
     @property
     def pid_path(self) -> Path:
         return self.dir / "koi.pid"
+
+    @property
+    def brain_dir(self) -> Path:
+        """The project brain: `brain.path` (absolute, ~ expanded) or <project dir>/brain."""
+        if self.brain.path:
+            return Path(self.brain.path).expanduser().resolve()
+        return self.dir / "brain"
+
+    @property
+    def brain_pending_dir(self) -> Path:
+        """Notes from unmerged tickets, one folder per ticket, applied after the merge."""
+        return self.dir / "brain-pending"
 
     @property
     def roles_dir(self) -> Path:
@@ -239,6 +260,7 @@ def load(project_dir: Path) -> Config:
         git=_build(GitConfig, raw.get("git")),
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
+        brain=_build(BrainConfig, raw.get("brain")),
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
@@ -319,6 +341,10 @@ models:                      # koi picks per ticket: small → haiku, medium →
   small: haiku               # and steps up a tier when an attempt fails
   medium: sonnet
   large: opus
+
+brain:                       # project brain: short markdown notes agents read first (Obsidian-friendly)
+  enabled: true
+  # path: ~/Obsidian/{name}  # default: brain/ next to this file
 
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in .env as TELEGRAM_BOT_TOKEN
