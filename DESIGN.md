@@ -290,6 +290,14 @@ The next agent reads the ticket, the handoffs and the project summary, **not** t
 
 `board/project-summary.md`: one page covering the stack, layout, how to run tests and conventions. The planner updates it when something important changes. Every agent reads it first instead of exploring the repo from scratch.
 
+### Project brain (knowledge base)
+
+Not the coordinator "Brain" of §5: this is a per-project folder of short markdown notes (`Brief`, `Map`, `Map - <Area>`, `Decisions`, `Log`, `Log YYYY-MM`), Obsidian-readable, at `brain.path` or `~/.koi/<project>/brain/`. Plain code (`koi/brain.py`) handles it; no AI.
+
+- **Why: tokens.** Agents spend much of a run rediscovering the layout. A few short notes (`Brief`, `Map`, and only the area maps the ticket's `brain_areas` names, capped at `brain.max_context_bytes`) are copied into `ctx/brain/` and read first. Notes are capped at `brain.max_note_lines` so they stay cheap and get split rather than grow.
+- **Why apply after merge: parallel branches.** Several tickets run at once on separate branches. If notes changed the brain as soon as a run finished, other runs would read knowledge about code that may never merge, and a rejected or abandoned ticket would leave false notes behind. So a successful run's `out/brain/` is validated (name whitelist, line limit, `updated:` frontmatter, secret patterns) and staged in `brain-pending/<ticket>/`; the notes are applied (atomic write per note) only when the ticket is done after a merge, and `Log.md` gets one line per merged ticket, older months rolling into `Log YYYY-MM.md`. Failed tickets keep their pending notes for retries.
+- **Never in the way.** Assembly, staging and applying are wrapped so a brain error is only an event; it never fails a run or blocks a merge.
+
 ---
 
 ## 7. Billing modes and the Budget Manager

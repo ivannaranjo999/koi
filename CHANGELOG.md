@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Project brain: short Obsidian-readable notes (`Brief`, `Map`, `Map - <Area>`, `Decisions`, `Log`) at `brain.path` or `~/.koi/<project>/brain/`; koi copies the relevant ones into each run's `ctx/brain/`, validates and stages what agents write to `out/brain/`, and applies it (plus a `Log.md` line) only after the ticket merges or is marked done. New `brain:` config section.
 - Work branch model: `git.work_branch` (default `dev` for new projects) is where agents branch from and auto-merge lands; `git.release_branch` (default `main`) stays untouched. A missing work branch is created from the release branch (pushed if there is a remote). `base_branch` still works (one branch for both). New keys `git.release` and `git.release_every` (used by the release step later).
 - Identical agent runs everywhere: both runners pass `--setting-sources project`, the local runner uses an empty per-run HOME (so it needs `CLAUDE_CODE_OAUTH_TOKEN` like Docker), the agent image pins Claude Code via `CLAUDE_CODE_VERSION`, and `koi doctor` shows the Claude Code version.
 - Build sequences: the planner may set `build_roles: [programmer, uiux]` (or a split ticket `then: [uiux]`); the coding roles run in order on the same branch before review, so uiux work is also done while building. Bounce logs name the actual role.

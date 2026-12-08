@@ -1,0 +1,193 @@
+"""Project brain: pure functions in koi.brain, config parsing and the manual `done` path."""
+
+from pathlib import Path
+
+import pytest
+
+from koi import brain, config as config_mod, ops
+from koi.board import Board
+from koi.store import Store
+
+
+def note(body: str = "text", updated: str = "2026-12-08") -> str:
+    return f"---\nupdated: {updated}\n---\n{body}\n"
+
+
+# ------------------------------------------------------------------ names
+@pytest.mark.parametrize("name", ["Brief.md", "Map.md", "Map - Engine.md", "Map - web ui_2.md",
+                                  "Decisions.md", "Log.md", "Log 2026-11.md"])
+def test_valid_names(name):
+    assert brain.valid_name(name)
+
+
+@pytest.mark.parametrize("name", ["", "Notes.md", "../Brief.md", "sub/Brief.md", "Map - ../x.md", "Map - .md",
+                                  "Map - a/b.md", "Log 2026-13.md", "Log 26-11.md", "brief.md", "Brief.txt",
+                                  "Map - ...md", "..\\Brief.md"])
+def test_invalid_names(name):
+    assert not brain.valid_name(name)
+
+
+# ------------------------------------------------------------------ assemble
+def test_assemble_copies_brief_map_and_listed_existing_areas(tmp_path):
+    b = tmp_path / "brain"
+    b.mkdir()
+    for name in ("Brief.md", "Map.md", "Map - Engine.md", "Map - Web.md", "Decisions.md", "Log.md"):
+        (b / name).write_text(note(name))
+    dest = tmp_path / "ctx" / "brain"
+    got = brain.assemble(b, ["Engine", "Missing", "../etc", "Engine"], dest, 10_000)
+    assert got == ["Brief.md", "Map.md", "Map - Engine.md"]
+    assert sorted(p.name for p in dest.iterdir()) == sorted(got)
+
+
+def test_assemble_honours_max_bytes_for_area_notes(tmp_path):
+    b = tmp_path / "brain"
+    b.mkdir()
+    (b / "Brief.md").write_text("x" * 100)
+    (b / "Map.md").write_text("x" * 100)
+    (b / "Map - A.md").write_text("x" * 100)
+    (b / "Map - B.md").write_text("x" * 100)
+    got = brain.assemble(b, ["A", "B"], tmp_path / "dest", 320)
+    assert got == ["Brief.md", "Map.md", "Map - A.md"]
+    # Brief and Map always go in, even when they alone are over the limit
+    assert brain.assemble(b, ["A"], tmp_path / "dest2", 10) == ["Brief.md", "Map.md"]
+
+
+def test_assemble_without_brain_creates_nothing(tmp_path):
+    dest = tmp_path / "ctx" / "brain"
+    assert brain.assemble(tmp_path / "nope", ["A"], dest, 100) == []
+    assert not dest.exists()
+
+
+# ------------------------------------------------------------------ validate
+def test_validate_rules(tmp_path):
+    d = tmp_path / "out"
+    d.mkdir()
+    (d / "Brief.md").write_text(note("fine"))
+    (d / "Notes.md").write_text(note("bad name"))
+    (d / "Map.md").write_text(note("\n".join(["line"] * 70)))
+    (d / "Decisions.md").write_text("# no frontmatter\n")
+    (d / "Log.md").write_text("---\ntitle: x\n---\nno updated\n")
+    (d / "Map - Keys.md").write_text(note("key sk-ant-abc123"))
+    (d / "Map - Gh.md").write_text(note("ghp_abcdef"))
+    (d / "Map - Pem.md").write_text(note("-----BEGIN RSA PRIVATE KEY-----"))
+    (d / "Map - Env.md").write_text(note("GITHUB_TOKEN=abc"))
+    ok, problems = brain.validate(sorted(d.iterdir()), 60)
+    assert [p.name for p in ok] == ["Brief.md"]
+    text = "\n".join(problems)
+    assert "Notes.md: not an allowed note name" in text
+    assert "Map.md:" in text and "split" in text
+    assert "Decisions.md: needs frontmatter" in text and "Log.md: needs frontmatter" in text
+    for name in ("Map - Keys.md", "Map - Gh.md", "Map - Pem.md", "Map - Env.md"):
+        assert f"{name}: looks like it contains a secret" in text
+
+
+def test_validate_rejects_symlinks(tmp_path):
+    secret = tmp_path / "secret.txt"
+    secret.write_text(note("outside"))
+    d = tmp_path / "out"
+    d.mkdir()
+    (d / "Brief.md").symlink_to(secret)
+    ok, problems = brain.validate([d / "Brief.md"], 60)
+    assert ok == [] and "not a regular file" in problems[0]
+
+
+# ------------------------------------------------------------------ stage / apply
+def test_stage_then_apply(tmp_path):
+    out, pending, b = tmp_path / "out", tmp_path / "pending" / "T-001", tmp_path / "brain"
+    out.mkdir()
+    (out / "Brief.md").write_text(note("v1"))
+    (out / "Bad.md").write_text(note("x"))
+    staged, problems = brain.stage(out, pending, 60)
+    assert staged == ["Brief.md"] and len(problems) == 1
+    # a later run overwrites the same name
+    (out / "Brief.md").write_text(note("v2"))
+    brain.stage(out, pending, 60)
+    assert not b.exists()
+    assert brain.apply(pending, b) == ["Brief.md"]
+    assert (b / "Brief.md").read_text() == note("v2")
+    assert not pending.exists()
+    assert not list(b.glob(".tmp-*"))
+
+
+def test_stage_without_out_brain(tmp_path):
+    assert brain.stage(tmp_path / "missing", tmp_path / "p", 60) == ([], [])
+    assert not (tmp_path / "p").exists()
+
+
+# ------------------------------------------------------------------ log
+def test_log_newest_first_and_roll_over(tmp_path):
+    b = tmp_path / "brain"
+    brain.after_merge(b, tmp_path / "pending", "T-001", "First", "2026-11-03")
+    brain.after_merge(b, tmp_path / "pending", "T-002", "Second\nline", "2026-11-20")
+    log = (b / "Log.md").read_text()
+    assert log.startswith("---\nupdated: 2026-11-20\n---\n")
+    assert log.index("[[T-002]] Second line") < log.index("[[T-001]] First")
+    assert not list(b.glob("Log 2*.md"))
+
+    brain.after_merge(b, tmp_path / "pending", "T-003", "Third", "2026-12-01")
+    log = (b / "Log.md").read_text()
+    assert "[[T-003]]" in log and "T-001" not in log and "T-002" not in log
+    archive = (b / "Log 2026-11.md").read_text()
+    assert "updated: 2026-12-01" in archive
+    assert archive.index("[[T-002]]") < archive.index("[[T-001]]")
+    ok, problems = brain.validate([b / "Log.md", b / "Log 2026-11.md"], 60)
+    assert problems == []
+
+    # a later roll-over appends to the existing archive
+    (b / "Log.md").write_text(note("# Log\n\n- 2026-11-30 [[T-004]] Late"))
+    brain.after_merge(b, tmp_path / "pending", "T-005", "Fifth", "2026-12-02")
+    archive = (b / "Log 2026-11.md").read_text()
+    assert archive.index("[[T-001]]") < archive.index("[[T-004]]")
+    assert archive.count("updated:") == 1
+
+
+def test_after_merge_rejects_bad_ticket_id(tmp_path):
+    with pytest.raises(ValueError):
+        brain.after_merge(tmp_path / "b", tmp_path / "p", "../x", "t")
+
+
+# ------------------------------------------------------------------ config
+def _write_cfg(tmp_path, extra=""):
+    d = tmp_path / "proj"
+    d.mkdir()
+    (d / "koi.yaml").write_text(f"project:\n  name: p\n  repo: {tmp_path}\n{extra}")
+    return d
+
+
+def test_brain_config_defaults(tmp_path):
+    cfg = config_mod.load(_write_cfg(tmp_path))
+    assert cfg.brain == config_mod.BrainConfig()
+    assert cfg.brain.enabled and cfg.brain.max_note_lines == 60 and cfg.brain.max_context_bytes == 24000
+    assert cfg.brain_dir == cfg.dir / "brain"
+
+
+def test_brain_config_path_expands_home(tmp_path):
+    cfg = config_mod.load(_write_cfg(tmp_path, "brain:\n  path: ~/Vault/p\n  max_note_lines: 40\n"))
+    assert cfg.brain_dir == Path.home().resolve() / "Vault" / "p"
+    assert cfg.brain_dir.is_absolute() and cfg.brain.max_note_lines == 40
+
+
+def test_brain_config_rejects_unknown_keys(tmp_path):
+    with pytest.raises(ValueError):
+        config_mod.load(_write_cfg(tmp_path, "brain:\n  colour: red\n"))
+
+
+def test_template_has_brain_section(tmp_path):
+    text = config_mod.TEMPLATE.format(name="p", repo=tmp_path, billing="subscription", runner="docker",
+                                      work_branch="dev", release_branch="main", auto_merge="false", verify="")
+    import yaml
+    assert yaml.safe_load(text)["brain"] == {"enabled": True}
+
+
+# ------------------------------------------------------------------ manual done
+def test_mark_done_applies_staged_notes_once(cfg):
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    board.ensure()
+    t = board.create("Hand merged", status="ready_to_merge")
+    pending = cfg.brain_pending_dir / t.id
+    pending.mkdir(parents=True)
+    (pending / "Brief.md").write_text(note("from ticket"))
+    assert ops.mark_done(cfg, store, board, t.id, "marked done") == f"{t.id} → done"
+    assert (cfg.brain_dir / "Brief.md").read_text() == note("from ticket")
+    ops.mark_done(cfg, store, board, t.id, "marked done")  # again: no second log line
+    assert (cfg.brain_dir / "Log.md").read_text().count(f"[[{t.id}]]") == 1

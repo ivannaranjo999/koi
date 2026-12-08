@@ -22,7 +22,7 @@ def system_prompt(role: str, override_dir: Path | None = None) -> str:
 
 
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
-                branch: str | None, has_diff: bool) -> str:
+                branch: str | None, has_diff: bool, has_brain: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -32,6 +32,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if handoffs:
         lines.append("- Handoffs from earlier stages, oldest first:")
         lines += [f"  - {root}/ctx/handoffs/{name}" for name in handoffs]
+    if has_brain:
+        lines.append(f"- Project brain: read {root}/ctx/brain/ first; write new or changed notes to {root}/out/brain/")
     if has_diff:
         lines.append(f"- Diff to review: {root}/ctx/diff.patch")
     lines.append("")

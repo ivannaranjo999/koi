@@ -440,3 +440,72 @@ def test_bounce_log_names_actual_role(cfg):
     e.board.update(t.id, branch="b")
     e._bounce(e.board.get(t.id), "reviewer requested changes")
     assert "back to the uiux" in e.board.get(t.id).body
+
+
+# ------------------------------------------------------------------ project brain
+BRIEF = "---\nupdated: 2026-12-08\n---\n# Brief\nA test project.\n"
+
+
+def test_brain_notes_are_staged_and_applied_only_after_merge(cfg):
+    brain_dir = cfg.brain_dir
+    brain_dir.mkdir()
+    (brain_dir / "Brief.md").write_text("---\nupdated: 2026-01-01\n---\nold brief\n")
+    (brain_dir / "Map - Engine.md").write_text("---\nupdated: 2026-01-01\n---\nengine map\n")
+    seen = {}
+
+    def agent(role, spec):
+        seen[role] = sorted(p.name for p in (spec.workdir / "ctx" / "brain").iterdir())
+        assert "ctx/brain/ first" in (spec.workdir / "ctx" / "prompt.md").read_text()
+        if role == "programmer":
+            (spec.workdir / "out" / "brain" / "Brief.md").write_text(BRIEF)
+            (spec.workdir / "out" / "brain" / "Notes.md").write_text(BRIEF)  # not an allowed name
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Add feature", brain_areas=["Engine", "Missing"])
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "ready_to_merge"
+    assert seen["programmer"] == ["Brief.md", "Map - Engine.md"]
+    assert (cfg.brain_pending_dir / t.id / "Brief.md").read_text() == BRIEF
+    assert not (cfg.brain_pending_dir / t.id / "Notes.md").exists()
+    assert "old brief" in (brain_dir / "Brief.md").read_text()  # unchanged until merged
+    assert any("Notes.md" in ev["message"] for ev in e.store.events(100) if ev["kind"] == "brain_rejected")
+
+    assert e.merge(t)
+    assert e.board.get(t.id).status == "done"
+    assert (brain_dir / "Brief.md").read_text() == BRIEF
+    assert not (cfg.brain_pending_dir / t.id).exists()
+    log = (brain_dir / "Log.md").read_text()
+    assert f"[[{t.id}]] Add feature" in log
+
+
+def test_brain_failure_never_blocks_merge(cfg, monkeypatch):
+    from koi import brain
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(brain, "after_merge", boom)
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.merge(e.board.get(t.id))
+    assert e.board.get(t.id).status == "done"
+
+
+def test_brain_disabled_adds_nothing(cfg):
+    cfg.brain.enabled = False
+    cfg.brain_dir.mkdir()
+    (cfg.brain_dir / "Brief.md").write_text(BRIEF)
+
+    def agent(role, spec):
+        assert not (spec.workdir / "ctx" / "brain").exists()
+        assert "ctx/brain" not in (spec.workdir / "ctx" / "prompt.md").read_text()
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.merge(e.board.get(t.id))
+    assert not (cfg.brain_dir / "Log.md").exists()

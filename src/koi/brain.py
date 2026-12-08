@@ -1,0 +1,211 @@
+"""The project brain: a small, Obsidian-readable markdown knowledge base per project.
+
+The coordinator copies the relevant notes into each run's `ctx/brain/` (so agents read a few
+short notes instead of exploring the repository), stages the notes an agent writes to
+`out/brain/` per ticket, and applies them to the brain only after the ticket merged (parallel
+branches never see each other's unmerged knowledge). Pure functions, stdlib only, no AI.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import os
+import re
+import shutil
+import tempfile
+from pathlib import Path
+
+FIXED_NAMES = ("Brief.md", "Map.md", "Decisions.md", "Log.md")
+_AREA = re.compile(r"^Map - ([A-Za-z0-9][A-Za-z0-9 _-]{0,60})\.md$")
+_LOG_ARCHIVE = re.compile(r"^Log (\d{4})-(\d{2})\.md$")
+_UPDATED = re.compile(r"^updated:\s*['\"]?\d{4}-\d{2}-\d{2}['\"]?\s*$", re.M)
+_FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\s*(?:\n|\Z)", re.S)
+_LOG_ENTRY = re.compile(r"^- (\d{4})-(\d{2})-\d{2} ")
+SECRET_PATTERNS = (
+    re.compile(r"sk-ant-"),
+    re.compile(r"ghp_"),
+    re.compile(r"BEGIN .*PRIVATE KEY"),
+    re.compile(r"TOKEN="),
+)
+
+
+def valid_name(name: str) -> bool:
+    """Only the known note names; never a path."""
+    if not name or "/" in name or "\\" in name or ".." in name:
+        return False
+    if name in FIXED_NAMES or _AREA.match(name):
+        return True
+    m = _LOG_ARCHIVE.match(name)
+    return bool(m and 1 <= int(m.group(2)) <= 12)
+
+
+def area_note(area: str) -> str:
+    return f"Map - {area}.md"
+
+
+def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: int) -> list[str]:
+    """Copy Brief, Map and the listed area maps into `dest`. Area maps stop at `max_bytes` in total."""
+    if not brain_dir.is_dir():
+        return []
+    wanted: list[tuple[str, bool]] = [("Brief.md", False), ("Map.md", False)]
+    wanted += [(area_note(str(a)), True) for a in (areas or [])]
+    copied: list[str] = []
+    total = 0
+    for name, is_area in wanted:
+        src = brain_dir / name
+        if not valid_name(name) or name in copied or not src.is_file() or src.is_symlink():
+            continue
+        size = src.stat().st_size
+        if is_area and total + size > max_bytes:
+            break
+        dest.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dest / name)
+        copied.append(name)
+        total += size
+    return copied
+
+
+def check_note(name: str, text: str, max_lines: int) -> str | None:
+    """Why the note is not acceptable, or None."""
+    if not valid_name(name):
+        return f"{name}: not an allowed note name (Brief, Map, Map - <Area>, Decisions, Log)"
+    lines = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
+    if lines > max_lines:
+        return f"{name}: {lines} lines, over the {max_lines}-line limit; split it into smaller notes"
+    fm = _FRONTMATTER.match(text)
+    if not fm or not _UPDATED.search(fm.group(1)):
+        return f"{name}: needs frontmatter with `updated: YYYY-MM-DD`"
+    for pat in SECRET_PATTERNS:
+        if pat.search(text):
+            return f"{name}: looks like it contains a secret; not stored"
+    return None
+
+
+def validate(files: list[Path], max_lines: int) -> tuple[list[Path], list[str]]:
+    ok: list[Path] = []
+    problems: list[str] = []
+    for f in files:
+        if f.is_symlink() or not f.is_file():
+            problems.append(f"{f.name}: not a regular file")
+            continue
+        try:
+            text = f.read_text()
+        except (OSError, UnicodeDecodeError):
+            problems.append(f"{f.name}: not readable as text")
+            continue
+        why = check_note(f.name, text, max_lines)
+        if why:
+            problems.append(why)
+        else:
+            ok.append(f)
+    return ok, problems
+
+
+def stage(out_brain: Path, pending: Path, max_lines: int) -> tuple[list[str], list[str]]:
+    """Copy valid notes from a run's out/brain/ to the ticket's pending dir. Returns (staged, problems)."""
+    if not out_brain.is_dir():
+        return [], []
+    ok, problems = validate(sorted(out_brain.iterdir()), max_lines)
+    staged = []
+    for f in ok:
+        pending.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, pending / f.name)
+        staged.append(f.name)
+    return staged, problems
+
+
+def _write_atomic(path: Path, text: str) -> None:
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".md")
+    try:
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+
+
+def apply(pending: Path, brain_dir: Path) -> list[str]:
+    """Move staged notes into the brain (atomic per note) and delete the pending dir."""
+    brain_dir.mkdir(parents=True, exist_ok=True)
+    applied = []
+    if pending.is_dir():
+        for f in sorted(pending.iterdir()):
+            if f.is_file() and not f.is_symlink() and valid_name(f.name):
+                _write_atomic(brain_dir / f.name, f.read_text())
+                applied.append(f.name)
+        shutil.rmtree(pending, ignore_errors=True)
+    return applied
+
+
+def _split_frontmatter(text: str) -> tuple[str, str]:
+    m = _FRONTMATTER.match(text)
+    return (m.group(1), text[m.end():]) if m else ("", text)
+
+
+def _with_updated(front: str, day: str) -> str:
+    kept = [ln for ln in front.splitlines() if not ln.startswith("updated:")]
+    return "---\n" + "\n".join(kept + [f"updated: {day}"]) + "\n---\n"
+
+
+def roll_over(brain_dir: Path, day: str) -> list[str]:
+    """Move Log.md entries from months older than its newest entry into `Log YYYY-MM.md` (appended)."""
+    log = brain_dir / "Log.md"
+    if not log.is_file():
+        return []
+    front, body = _split_frontmatter(log.read_text())
+    lines = body.splitlines()
+    months = [f"{m.group(1)}-{m.group(2)}" for ln in lines if (m := _LOG_ENTRY.match(ln))]
+    if not months:
+        return []
+    newest = max(months)
+    keep: list[str] = []
+    moved: dict[str, list[str]] = {}
+    for ln in lines:
+        m = _LOG_ENTRY.match(ln)
+        month = f"{m.group(1)}-{m.group(2)}" if m else None
+        if month and month < newest:
+            moved.setdefault(month, []).append(ln)
+        else:
+            keep.append(ln)
+    for month, entries in sorted(moved.items()):
+        archive = brain_dir / f"Log {month}.md"
+        if archive.is_file():
+            a_front, a_body = _split_frontmatter(archive.read_text())
+            text = _with_updated(a_front, day) + a_body.rstrip("\n") + "\n" + "\n".join(entries) + "\n"
+        else:
+            text = _with_updated("", day) + f"# Log {month}\n\n" + "\n".join(entries) + "\n"
+        _write_atomic(archive, text)
+    if moved:
+        _write_atomic(log, _with_updated(front, day) + "\n".join(keep).rstrip("\n") + "\n")
+    return sorted(moved)
+
+
+def record_merge(brain_dir: Path, ticket_id: str, title: str, day: str) -> None:
+    """Prepend `- YYYY-MM-DD [[T-nnn]] title` to Log.md (newest first), then roll older months over."""
+    brain_dir.mkdir(parents=True, exist_ok=True)
+    log = brain_dir / "Log.md"
+    front, body = _split_frontmatter(log.read_text()) if log.is_file() else ("", "# Log\n\n")
+    entry = f"- {day} [[{ticket_id}]] {' '.join(title.split())}"
+    lines = body.splitlines()
+    at = next((i for i, ln in enumerate(lines) if ln.startswith("- ")), None)
+    if at is None:  # no entries yet: after the heading and blank lines
+        at = len(lines)
+        while at > 0 and not lines[at - 1].strip():
+            at -= 1
+        lines = lines[:at] + ([""] if at else []) + [entry]
+    else:
+        lines.insert(at, entry)
+    _write_atomic(log, _with_updated(front, day) + "\n".join(lines).rstrip("\n") + "\n")
+    roll_over(brain_dir, day)
+
+
+def after_merge(brain_dir: Path, pending_root: Path, ticket_id: str, title: str,
+                day: str | None = None) -> list[str]:
+    """Apply a merged ticket's staged notes and log the merge. Returns the applied note names."""
+    day = day or dt.date.today().isoformat()
+    if "/" in ticket_id or ".." in ticket_id:
+        raise ValueError(f"bad ticket id {ticket_id!r}")
+    applied = apply(pending_root / ticket_id, brain_dir)
+    record_merge(brain_dir, ticket_id, title, day)
+    return applied

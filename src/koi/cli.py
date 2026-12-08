@@ -360,11 +360,16 @@ def cmd_show(args) -> int:
 
 
 def cmd_set_status(args, status: str, note: str) -> int:
-    board = Board(_cfg(args).board_dir)
+    cfg = _cfg(args)
+    board = Board(cfg.board_dir)
     tid = _pick_ticket(args, board, args.cmd, skip=("done",))
     if tid is None:
         return 1
-    print(ops.set_status(board, tid, status, note))
+    if status == "done":
+        store, board = _stores(cfg)
+        print(ops.mark_done(cfg, store, board, tid, note))
+    else:
+        print(ops.set_status(board, tid, status, note))
     return 0
 
 

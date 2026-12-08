@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 
+from koi import brain as brain_mod
 from koi import usage as usage_mod
 from koi.board import Board
 from koi.store import Store
@@ -91,6 +92,26 @@ def set_status(board: Board, tid: str, status: str, note: str) -> str:
     extra = {"return_to": t.status} if status == "paused" else {}
     board.update(t.id, status=status, log=f"human: {note}", **extra)
     return f"{t.id} → {status}"
+
+
+def apply_brain(cfg, store: Store, t) -> None:
+    """A ticket merged (or was marked done): apply its staged brain notes and log it. Never raises."""
+    if not cfg.brain.enabled:
+        return
+    try:
+        applied = brain_mod.after_merge(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title)
+        store.event("brain_applied", "brain updated" + (": " + ", ".join(applied) if applied else ""), t.id)
+    except Exception as e:  # a brain problem must never block a merge
+        store.event("brain_error", f"could not update brain: {e}", t.id)
+
+
+def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
+    """A human says the ticket is done (merged by hand): set the status and update the brain."""
+    t = board.get(tid)
+    msg = set_status(board, t.id, "done", note)
+    if t.status != "done":
+        apply_brain(cfg, store, board.get(t.id))
+    return msg
 
 
 def pause(store: Store, board: Board, tid: str | None = None) -> str:

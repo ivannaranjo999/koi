@@ -71,6 +71,16 @@ It listens on localhost only and needs the page's token for every action.
 - **Start at login (Linux):** `koi service install` writes a systemd user unit (`~/.config/systemd/user/koi.service`) that runs `python -m koi up`, enables it and starts it (`--no-start` only enables). `koi service status` shows enabled/active (exit 1 if not running); `koi service uninstall` removes it. The unit contains only your `PATH` (so `claude`, `docker` and `git` are found) and `KOI_HOME` if set, never secrets (those stay in `.env`); re-run `install` if your PATH or tools change (it restarts a running service so the change applies; with `--no-start` run `systemctl --user restart koi` yourself). Run `loginctl enable-linger $USER` to start at boot without logging in. Logs: `journalctl --user -u koi`. `koi down` stops it cleanly and systemd does not restart it; stop it for good with `koi service uninstall`. If you started `koi up` by hand, `install` only enables the unit: run `koi down` first, then `systemctl --user start koi`.
 - **Self-update:** with `git.self_update: true` (only for koi's own repo), koi fast-forwards its checkout after a merge. It checks that the new code imports, then restarts itself. Running agents keep going.
 
+## Project brain
+
+Each project has a small knowledge base of short markdown notes, readable in Obsidian: by default `~/.koi/<project>/brain/`, or set `brain.path` in `koi.yaml` (for example a folder inside your vault; `~` is expanded).
+
+- **Notes:** `Brief.md` (what the project is), `Map.md` (overall layout), `Map - <Area>.md` (one area in more detail), `Decisions.md`, `Log.md` (one line per merged ticket, newest first) and `Log YYYY-MM.md` (older months, rolled over automatically). Other names are ignored.
+- **Into each run:** koi copies `Brief.md`, `Map.md` and the area maps listed in the ticket's `brain_areas` into the run's `ctx/brain/`, so agents read a few notes instead of exploring the repo. Area maps stop being added past `brain.max_context_bytes` (default 24000).
+- **Out of each run:** agents write new or changed notes to `out/brain/`. Each note needs frontmatter with `updated: YYYY-MM-DD`, at most `brain.max_note_lines` lines (default 60) and no secrets; notes that break a rule are dropped and logged as an event, never failing the run.
+- **Applied after merge:** accepted notes wait in `~/.koi/<project>/brain-pending/<ticket>/` and go into the brain only when the ticket merges (auto-merge, a merge koi detects on the remote, or `koi done` / `/done`). Then `Log.md` gets `- YYYY-MM-DD [[T-nnn]] title`. A brain error never blocks a merge.
+- Turn it off with `brain: {enabled: false}`.
+
 ## Commands
 
 | Command | What it does |
@@ -122,7 +132,7 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 ## Configuration
 
 - `~/.koi/config.yaml` holds machine-wide settings: `max_parallel` (agents at once across **all** projects), `projects_root`, `dashboard`, `dashboard_port`.
-- `~/.koi/<project>/koi.yaml` holds per-project settings: billing, runner, limits, `git.auto_merge`, `git.verify_command`, `models`, `roles` and `telegram`.
+- `~/.koi/<project>/koi.yaml` holds per-project settings: billing, runner, limits, `git.auto_merge`, `git.verify_command`, `models`, `roles`, `brain` and `telegram`.
 - `~/.koi/<project>/.env` holds secrets. New projects reuse your Claude and Telegram credentials from an existing project. GitHub tokens are per repo and never copied.
 - `~/.koi/<project>/board/` holds the tickets as markdown. Open it in Obsidian if you like.
 
