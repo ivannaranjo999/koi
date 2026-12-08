@@ -24,7 +24,7 @@ def check_name(name: str) -> str:
 
 
 def init_project(repo: Path, name: str | None = None, billing: str = "subscription", runner: str = "docker",
-                 auto_merge: bool = False, verify: str | None = None) -> Path:
+                 auto_merge: bool = False, verify: str | None = None, base_branch: str = "main") -> Path:
     repo = repo.expanduser().resolve()
     if not (repo / ".git").exists():
         raise ProjectError(f"{repo} is not a git repository")
@@ -34,7 +34,7 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
         raise ProjectError(f"project {name!r} already exists at {pdir}")
     pdir.mkdir(parents=True, exist_ok=True)
     (pdir / "koi.yaml").write_text(config_mod.TEMPLATE.format(
-        name=name, repo=repo, billing=billing, runner=runner,
+        name=name, repo=repo, billing=billing, runner=runner, base_branch=base_branch,
         auto_merge="true" if auto_merge else "false", verify=f'"{verify}"' if verify else "null"))
     env = pdir / ".env"
     if not env.exists():
