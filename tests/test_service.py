@@ -7,11 +7,14 @@ from koi import cli, service
 
 
 class Rec:
-    def __init__(self, rc=0, out="active\n"):
+    def __init__(self, rc=0, out="active\n", active="inactive\n"):
+        self.active = active
         self.calls, self.rc, self.out = [], rc, out
 
     def __call__(self, cmd, **kw):
         self.calls.append(cmd[2:])
+        if cmd[2] == "is-active":
+            return subprocess.CompletedProcess(cmd, 0, self.active, "")
         return subprocess.CompletedProcess(cmd, self.rc, self.out, "")
 
 
@@ -40,8 +43,22 @@ def test_install_writes_and_enables(env):
     assert service.install(run=run) == 0
     p = env / "systemd/user/koi.service"
     assert f"{sys.executable} -m koi up" in p.read_text()
-    assert run.calls == [["daemon-reload"], ["enable", "--now", "koi.service"]]
+    assert run.calls == [["daemon-reload"], ["is-active", "koi.service"], ["enable", "--now", "koi.service"]]
     assert service.install(run=Rec()) == 0  # idempotent
+
+
+def test_reinstall_while_service_active_restarts(env, capsys):
+    service.install(run=Rec())
+    run = Rec(active="active\n")
+    # the pid file holds the service's own pid: not a manual run
+    assert service.install(run=run, running_pid=123) == 0
+    assert run.calls[-2:] == [["enable", "koi.service"], ["restart", "koi.service"]]
+    out = capsys.readouterr().out
+    assert "by hand" not in out and "restarted" in out
+    run = Rec(active="active\n")
+    assert service.install(start=False, run=run) == 0
+    assert run.calls[-1] == ["enable", "koi.service"]
+    assert "systemctl --user restart koi" in capsys.readouterr().out
 
 
 def test_install_no_start_and_manual_running(env):
@@ -51,6 +68,7 @@ def test_install_no_start_and_manual_running(env):
     run = Rec()
     service.install(run=run, running_pid=123)
     assert run.calls[-1] == ["enable", "koi.service"]
+    assert "restart" not in [c[0] for c in run.calls]
 
 
 def test_install_refuses(env, monkeypatch):
@@ -74,8 +92,8 @@ def test_uninstall(env):
 def test_status(env, capsys):
     assert service.status(run=Rec()) == 1  # not installed
     service.install(run=Rec())
-    assert service.status(run=Rec(out="active\n")) == 0
-    assert service.status(run=Rec(rc=3, out="inactive\n")) == 1
+    assert service.status(run=Rec(active="active\n")) == 0
+    assert service.status(run=Rec(rc=3, active="inactive\n")) == 1
     assert "journalctl" in capsys.readouterr().out
 
 

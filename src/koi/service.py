@@ -68,15 +68,28 @@ def install(start: bool = True, run=subprocess.run, running_pid: int | None = No
     p.write_text(render_unit())
     print(f"wrote {p}")
     _systemctl("daemon-reload", run=run)
-    if start and running_pid:
+    # If the unit is already running, its own pid is in koi's pid file: that is not a manual `koi up`.
+    active = (_systemctl("is-active", UNIT_NAME, run=run).stdout or "").strip() == "active"
+    if start and running_pid and not active:
         print(f"koi is already running by hand (pid {running_pid}): enabled, not started. "
               "Run `koi down`, then `systemctl --user start koi`.")
         start = False
-    r = _systemctl("enable", *(["--now"] if start else []), UNIT_NAME, run=run)
+    r = _systemctl("enable", *(["--now"] if start and not active else []), UNIT_NAME, run=run)
     if r.returncode != 0:
         print(f"systemctl enable failed: {(r.stderr or '').strip()}", file=sys.stderr)
         return 1
-    print("koi will start at login" + (" and is starting now." if start else "."))
+    if active and start:
+        # `enable --now` leaves an active unit alone; restart so the new unit (PATH etc.) applies.
+        r = _systemctl("restart", UNIT_NAME, run=run)
+        if r.returncode != 0:
+            print(f"systemctl restart failed: {(r.stderr or '').strip()}", file=sys.stderr)
+            return 1
+        print("koi will start at login and was restarted with the new unit.")
+    elif active:
+        print("koi will start at login. It is running with the old unit: "
+              "`systemctl --user restart koi` applies the change.")
+    else:
+        print("koi will start at login" + (" and is starting now." if start else "."))
     print("Tip: `loginctl enable-linger $USER` starts it at boot without logging in. "
           "Logs: `journalctl --user -u koi -n 50`. Re-run install if PATH or tools change.")
     return 0
