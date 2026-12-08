@@ -1,7 +1,7 @@
 """The coordinator engine: plain code, no tokens.
 
 Every tick: collect finished runs, sync with the remote now and then, start new runs if the
-budget allows. All ticket status changes happen here.
+budget allows, release when due (`git.release: auto`). All ticket status changes happen here.
 """
 
 from __future__ import annotations
@@ -195,6 +195,7 @@ class Engine:
         self.check_runs()
         self.sync_remote()
         self.schedule()
+        self.auto_release()
         self.update_state()
 
     # ------------------------------------------------------------- state
@@ -792,6 +793,7 @@ class Engine:
             shutil.rmtree(ws, ignore_errors=True)
         self.board.update(t.id, status="done", merged=info[:12], log=f"merged into {g.work_branch} ({info[:12]})")
         self.notify(f"{t.id} “{t.title}” merged into {g.work_branch} ✔", t.id, kind="done")
+        self._note_unreleased(t.id)
         self.apply_brain(t)
         if g.delete_merged_branch:
             gitops.delete_branch(repo, branch, remote)
@@ -819,6 +821,7 @@ class Engine:
                 if gitops.is_merged(self.cfg.repo, branch, base, t.id):
                     self.board.update(t.id, status="done", log="merged")
                     self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
+                    self._note_unreleased(t.id)
                     self.apply_brain(t)
                 elif g.auto_merge:
                     self.merge(t)  # an earlier auto-merge did not finish: try again
@@ -839,6 +842,166 @@ class Engine:
                                   "programmer, rebase onto origin/main and resolve the conflicts")
                 self.notify(f"{t.id} “{t.title}” conflicts with {self.cfg.git.work_branch}; sent back to rebase",
                             t.id, kind="conflict", push=False)
+
+    # --------------------------------------------------------------- release
+    def _note_unreleased(self, tid: str) -> None:
+        ids = self._unreleased_ids()
+        if tid not in ids:
+            self.store.set("unreleased_tickets", json.dumps(ids + [tid]))
+
+    def _unreleased_ids(self) -> list[str]:
+        try:
+            ids = json.loads(self.store.get("unreleased_tickets") or "[]")
+        except json.JSONDecodeError:
+            return []
+        return [str(i) for i in ids] if isinstance(ids, list) else []
+
+    def unreleased_tickets(self) -> list[Ticket]:
+        """Done tickets merged since the last release, in merge order."""
+        out = []
+        for tid in self._unreleased_ids():
+            try:
+                t = self.board.get(tid)
+            except KeyError:
+                continue
+            if t.status == "done":
+                out.append(t)
+        return out
+
+    def release(self, version: str | None = None) -> str:
+        """Release the work branch: merge back release-branch hotfixes, bump versions, roll the changelog,
+        commit `Release vX.Y.Z`, verify, fast-forward the release branch, tag and push. Never forces.
+
+        Everything happens in a fresh workspace; nothing is published unless every step succeeded.
+        Returns the version. Raises release_mod.ReleaseError or gitops.GitError.
+        """
+        from koi import release as release_mod
+
+        g, repo = self.cfg.git, self.cfg.repo
+        work, rel = g.work_branch, g.release_branch
+        remote = g.remote if gitops.has_remote(repo, g.remote) else None
+        ws = self.cfg.runs_dir / "release"
+        shutil.rmtree(ws, ignore_errors=True)
+        included = self._unreleased_ids()
+        try:
+            if remote:
+                gitops.fetch_remote(repo, remote)
+            gitops.ensure_work_branch(repo, remote, work, rel)
+            work_ref = gitops.base_ref(repo, g.remote, work)
+            gitops.prepare_workspace(repo, ws, work_ref, None)
+            rel_sha = gitops.git("rev-parse", "HEAD", cwd=ws)
+            if work != rel:
+                rel_ref = gitops.base_ref(repo, g.remote, rel)
+                if not gitops.ref_exists(repo, rel_ref):
+                    raise release_mod.ReleaseError(f"release branch {rel} does not exist")
+                gitops.git("fetch", "-q", str(repo), f"+{rel_ref}:refs/koi/release", cwd=ws)
+                rel_sha = gitops.git("rev-parse", "refs/koi/release", cwd=ws)
+                if gitops.unreleased_commits(ws, "refs/koi/release", "HEAD"):  # hotfix on the release branch
+                    label = gitops.last_tag(repo, rel_sha) or rel_sha[:7]
+                    ok, info = gitops.merge_into_workspace(ws, "refs/koi/release",
+                                                           f"Merge {rel} ({label}) into {work}")
+                    if not ok:
+                        raise release_mod.ReleaseError(
+                            f"{rel} has commits {work} lacks and they conflict with {work}; merge {rel} into "
+                            f"{work} by hand, then release again. Conflicting files:\n{info}")
+            last = gitops.last_tag(repo)
+            since = "refs/koi/release" if work != rel else (f"refs/tags/{last}" if last else None)
+            if since and not gitops.unreleased_commits(ws, "HEAD", since):
+                raise release_mod.ReleaseError(f"nothing to release: {work} has no commits since the last release")
+            changelog = ws / "CHANGELOG.md"
+            if not changelog.is_file():
+                raise release_mod.ReleaseError("nothing to release: there is no CHANGELOG.md")
+            text = changelog.read_text()
+            new_version = release_mod.next_version(text, last, version)
+            tag = f"v{new_version}"
+            if gitops.ref_exists(repo, f"refs/tags/{tag}") or (
+                    remote and gitops.git("ls-remote", "--tags", remote, f"refs/tags/{tag}", cwd=repo)):
+                raise release_mod.ReleaseError(f"tag {tag} already exists")
+            changelog.write_text(release_mod.roll_changelog(text, new_version, dt.date.today().isoformat()))
+            release_mod.bump_files(ws, new_version)
+            gitops.git("add", "-A", cwd=ws)
+            gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
+            if g.verify_command:
+                code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
+                if code != 0:
+                    raise release_mod.ReleaseError(f"`{g.verify_command}` failed on the release (exit {code}); "
+                                                   f"nothing was published.\n{output[-1500:]}")
+            if work != rel and not gitops.is_ancestor(ws, rel_sha, "HEAD"):
+                raise release_mod.ReleaseError(f"release branch {rel} is not an ancestor of {work}")
+            gitops.git("tag", "-a", tag, "-m", f"Release {tag}", cwd=ws)
+            sha = gitops.git("rev-parse", "HEAD", cwd=ws)
+            self._publish_release(ws, sha, tag, remote, [work] if work == rel else [rel, work])
+        finally:
+            shutil.rmtree(ws, ignore_errors=True)
+        ids = [t.id for t in self.unreleased_tickets() if t.id in included]
+        self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
+        self.store.set("release_failed_at", None)
+        self.store.set("release_failed_msg", None)
+        where = f"{rel} fast-forwarded to {work}" if work != rel else f"tagged on {rel}"
+        self.notify(f"{self.cfg.name} released {tag} ({where})"
+                    + (f": {', '.join(ids)}" if ids else ""), kind="release")
+        return new_version
+
+    def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str]) -> None:
+        """Bring the release commit and tag into the host repo and move the branches; one atomic push."""
+        repo = self.cfg.repo
+        gitops.git("fetch", "-q", str(ws), f"+{sha}:refs/koi/release", f"refs/tags/{tag}:refs/tags/{tag}", cwd=repo)
+        try:
+            if remote:
+                # plain push (no +, no lease): the remote refuses anything but a fast-forward; all or nothing
+                gitops.git("push", "-q", "--atomic", remote,
+                           *[f"refs/koi/release:refs/heads/{b}" for b in branches], f"refs/tags/{tag}", cwd=repo)
+                gitops.fetch_remote(repo, remote)
+                for b in branches:
+                    gitops.fast_forward_checkout(repo, remote, b)
+            else:
+                for b in branches:
+                    gitops.advance_local_branch(repo, b, "refs/koi/release")
+        except gitops.GitError:
+            gitops.git("tag", "-d", tag, cwd=repo, check=False)
+            raise
+        finally:
+            gitops.git("update-ref", "-d", "refs/koi/release", cwd=repo, check=False)
+
+    def auto_release(self) -> None:
+        """`git.release: auto`: release merged tickets when the project is idle or `release_every` is reached.
+        A failure is retried after `remote_sync_minutes` and notified once per distinct error."""
+        g = self.cfg.git
+        if g.release != "auto" or self.store.active_runs():
+            return
+        pending = self.unreleased_tickets()
+        if not pending:
+            return
+        failed = self.store.get("release_failed_at")
+        now = dt.datetime.now(dt.timezone.utc)
+        if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
+            return
+        if not (self.project_state()[0] == "idle" or (g.release_every > 0 and len(pending) >= g.release_every)):
+            return
+        from koi.release import ReleaseError
+
+        try:
+            self.release()
+        except (ReleaseError, gitops.GitError) as e:
+            msg = str(e)
+            self.store.set("release_failed_at", now.isoformat())
+            if msg != self.store.get("release_failed_msg"):
+                self.store.set("release_failed_msg", msg)
+                quiet = msg.startswith("nothing to release")
+                self.notify(f"{self.cfg.name}: automatic release did not happen: {msg}", kind="release_failed",
+                            push=not quiet)
+            else:
+                self.store.event("release_failed", msg[:500])
+
+    def release_text(self, version: str | None = None) -> str:
+        """For `koi release` and Telegram `/release`: release and say what happened, never raises."""
+        from koi.release import ReleaseError
+
+        try:
+            return f"released v{self.release(version)}"
+        except (ReleaseError, gitops.GitError) as e:
+            self.store.event("release_failed", str(e)[:500])
+            return f"release failed: {e}"
 
     # --------------------------------------------------------- human actions
     def retry(self, tid: str) -> Ticket:

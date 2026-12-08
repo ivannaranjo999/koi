@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `koi release [--version X.Y.Z]` (and Telegram `/release`) plus automatic releases (`git.release: auto`, on idle or every `git.release_every` merged tickets): merge release-branch hotfixes back into the work branch, pick the version from `## Unreleased` (BREAKING/feature/fix, first `0.1.0`), bump `pyproject.toml`/`package.json`(+lock)/`Cargo.toml`, roll the changelog, commit `Release vX.Y.Z`, verify, fast-forward the release branch, annotated tag, one atomic push (never forced).
 - Fewer CHANGELOG.md merge conflicts: `.gitattributes` with `CHANGELOG.md merge=union` (also added by `koi init`/`koi project add`/`new`), the coordinator auto-resolves conflicts that touch only changelog/union files, and other merge conflicts no longer count as bounces (own `conflicts` counter, `limits.max_conflict_retries`, default 3, then `needs_human`).
 - `koi cost` shows average tokens per run with and without the project brain, per role (runs record whether `Brief.md` was in context; older databases are migrated automatically).
 - Brain-first role prompts: all roles read `ctx/brain/` first and follow the note rules; the planner records decisions and sets `brain_areas` (result or split-ticket front matter, sanitised); the reviewer checks map updates; a project without `Brief.md` gets a "Build the project brain" first ticket.

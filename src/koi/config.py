@@ -100,7 +100,7 @@ class GitConfig:
     base_branch: str = "main"  # legacy single-branch key: the default for release_branch
     work_branch: str | None = None  # where agents branch from and auto-merge lands (default: release_branch)
     release_branch: str | None = None  # where releases live (default: base_branch)
-    release: str = "auto"  # auto | manual (used by the release ticket)
+    release: str = "auto"  # auto | manual: release by itself when idle / every release_every tickets
     release_every: int = 0  # merged tickets per release; 0 = off
     push: bool = True  # push ready branches to the remote
     open_pr: bool = True  # open a PR when GITHUB_TOKEN is set (only when auto_merge is off)
@@ -332,7 +332,7 @@ git:
   remote: origin
   work_branch: {work_branch}          # agents branch from here and auto-merge lands here (same as release_branch: single-branch)
   release_branch: {release_branch}       # where releases live; koi never merges tickets into it directly when work_branch differs
-  release: auto              # auto | manual: how work_branch is released
+  release: auto              # auto | manual: release work_branch by itself when idle (koi release = by hand)
   release_every: 0           # merged tickets per release (0 = off)
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
