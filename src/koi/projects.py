@@ -45,7 +45,7 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
             "# API mode:\nANTHROPIC_API_KEY=\n"
             "# Optional: open pull requests (fine-grained token, this repo only, Contents + Pull requests).\n"
             "GITHUB_TOKEN=\n"
-            "# Optional: Telegram notifications.\nTELEGRAM_BOT_TOKEN=\n")
+            "# Optional: Telegram notifications and commands.\nTELEGRAM_BOT_TOKEN=\n")
     env.chmod(0o600)
     _share_credentials(env)
     Board(pdir / "board").ensure()

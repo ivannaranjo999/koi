@@ -68,6 +68,28 @@ It listens on localhost only and needs the page's token for every action.
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause a project or one ticket |
 | `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role, setup check |
 
+## Telegram
+
+Get notifications and control koi from your phone.
+
+1. Create a bot with @BotFather (`/newbot`) and copy its token.
+2. Put `TELEGRAM_BOT_TOKEN=<token>` in `~/.koi/<project>/.env`.
+3. Send your bot any message, then open `https://api.telegram.org/bot<token>/getUpdates` and read `message.chat.id`.
+4. Put that id in `koi.yaml` under `telegram.chat_ids: [123456789]` and restart koi.
+
+Only chats in `chat_ids` are answered; others are ignored. koi checks for commands every tick (~5 s). Messages older than 10 minutes are skipped. Only one process may poll a bot: a webhook set on it makes `getUpdates` fail with HTTP 409.
+
+| Command | What it does |
+|---|---|
+| `/status` | Board and state |
+| `/goal <text>` | Add an idea |
+| `/show T-3` | One ticket with its latest handoff |
+| `/retry T-3 [note]` · `/done T-3` | Send back to work, or close |
+| `/pause [T-3]` · `/resume [T-3]` | Pause or resume koi or one ticket |
+| `/cost [today\|week\|month]` · `/usage` | Spend, usage |
+| `/stop` | Stop running agents and pause koi |
+| `/help` | Command list |
+
 ## Configuration
 
 - `~/.koi/config.yaml` holds machine-wide settings: `max_parallel` (agents at once across **all** projects), `projects_root`, `dashboard`, `dashboard_port`.

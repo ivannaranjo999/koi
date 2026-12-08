@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Telegram commands: `/status`, `/goal`, `/show`, `/retry`, `/done`, `/pause`, `/resume`, `/cost`, `/usage`, `/stop`, polled inside the engine loop (see README, Telegram).
 - Multi-project supervisor: one `koi up` runs every project with a shared agent limit and one usage check.
 - Web dashboard in Docker (`koi dash`, http://localhost:7777): ideas, new projects, live agents and transcripts, boards, usage meters, costs, idle and blocked states.
 - Auto-merge (`git.auto_merge`): merge onto the latest base, run `git.verify_command`, push, delete the branch. Conflicts and failures go back to the programmer.
