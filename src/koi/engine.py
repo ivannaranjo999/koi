@@ -603,7 +603,7 @@ class Engine:
         if areas:
             extra["brain_areas"] = areas
         then_note = f" then {', '.join(then_roles)}" if then_roles else ""
-        self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0,
+        self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, conflicts=0,
                           complexity=complexity, **extra,
                           log=f"planner: plan ready for {role}{then_note} ({complexity or 'unrated'})")
 
@@ -684,6 +684,17 @@ class Engine:
         else:
             self.board.update(t.id, status="in_progress", bounces=bounces, attempts=0, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
 
+    def _conflict(self, t: Ticket, why: str) -> None:
+        """A merge conflict is not the programmer's fault: count it apart from bounces."""
+        n = int(self.board.get(t.id).meta.get("conflicts") or 0) + 1
+        limit = self.cfg.limits.max_conflict_retries
+        if n >= limit:
+            self.board.update(t.id, conflicts=n, log=f"{why} ({n}x)")
+            self._needs_human(self.board.get(t.id), f"{why}, {n} times in a row")
+        else:
+            self.board.update(t.id, status="in_progress", conflicts=n, attempts=0,
+                              log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'} to rebase")
+
     def _fail(self, t: Ticket, role: str, reason: str) -> None:
         t = self.board.get(t.id)
         attempts = int(t.meta.get("attempts") or 0) + 1
@@ -710,7 +721,7 @@ class Engine:
             "public actions (then set \"human_only\": true in result.json).\n"
             "- Write a corrected, more concrete plan. Split the ticket if it is too big. Work already on the "
             "branch is kept; say what to keep or undo.\n"))
-        self.board.update(t.id, status="backlog", attempts=0, bounces=0, replans=replans + 1,
+        self.board.update(t.id, status="backlog", attempts=0, bounces=0, conflicts=0, replans=replans + 1,
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)
 
@@ -762,7 +773,7 @@ class Engine:
                     f"# {t.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
                     f"{g.work_branch}. Conflicting files:\n{info}\n\n## Next step\nRun `git rebase origin/main`, "
                     "resolve the conflicts keeping both sides' intent, run the tests and commit.\n"))
-                self._bounce(t, "merge conflict with the base branch")
+                self._conflict(t, "merge conflict with the base branch")
                 return False
             if g.verify_command:
                 code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
@@ -824,9 +835,8 @@ class Engine:
                     or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}")):
                 continue
             if gitops.merges_cleanly(self.cfg.repo, branch, base) is False:
-                self.board.update(t.id, status="in_progress", attempts=0, log=(
-                    f"branch {branch} no longer merges cleanly onto {self.cfg.git.work_branch}: programmer, "
-                    "rebase onto origin/main and resolve the conflicts"))
+                self._conflict(t, f"branch {branch} no longer merges cleanly onto {self.cfg.git.work_branch}: "
+                                  "programmer, rebase onto origin/main and resolve the conflicts")
                 self.notify(f"{t.id} “{t.title}” conflicts with {self.cfg.git.work_branch}; sent back to rebase",
                             t.id, kind="conflict", push=False)
 
