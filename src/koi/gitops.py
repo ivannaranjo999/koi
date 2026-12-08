@@ -117,9 +117,52 @@ def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: st
     proc = subprocess.run(["git", "merge", "--no-ff", "-m", message, branch], cwd=ws, capture_output=True, text=True)
     if proc.returncode != 0:
         files = git("diff", "--name-only", "--diff-filter=U", cwd=ws, check=False)
+        if files and _resolve_union(ws, files.splitlines()):
+            git("-c", "core.editor=true", "commit", "--no-edit", "-q", cwd=ws)
+            return True, git("rev-parse", "HEAD", cwd=ws)
         git("merge", "--abort", cwd=ws, check=False)
         return False, files or proc.stdout.strip() or proc.stderr.strip()
     return True, git("rev-parse", "HEAD", cwd=ws)
+
+
+def is_union_file(cwd: Path, path: str) -> bool:
+    """True for CHANGELOG.md and for files whose `merge` attribute is `union`."""
+    if path == "CHANGELOG.md":
+        return True
+    out = git("check-attr", "merge", "--", path, cwd=cwd, check=False)
+    return out.rsplit(":", 1)[-1].strip() == "union"
+
+
+def _resolve_union(ws: Path, files: list[str]) -> bool:
+    """Resolve a conflicted merge in `ws` by keeping both sides' lines, but only if every conflicted
+    file is a union file with content on both sides. Returns False (nothing changed) otherwise."""
+    if not all(is_union_file(ws, f) for f in files):
+        return False
+    stages = {}
+    for f in files:
+        ls = git("ls-files", "-u", "--", f, cwd=ws, check=False)
+        nums = {line.split()[2] for line in ls.splitlines() if line.strip()}
+        if not {"2", "3"} <= nums:
+            return False  # delete/modify conflict: a human decision
+        stages[f] = "1" in nums
+    for f in files:
+        blobs = []
+        for n in ("1", "2", "3"):
+            proc = subprocess.run(["git", "show", f":{n}:{f}"], cwd=ws, capture_output=True)
+            blobs.append(proc.stdout if proc.returncode == 0 else b"")
+        tmp = ws / ".git" / "koi-union"
+        tmp.mkdir(exist_ok=True)
+        paths = []
+        for n, data in zip(("base", "ours", "theirs"), (blobs[0], blobs[1], blobs[2])):
+            (tmp / n).write_bytes(data)
+            paths.append(str(tmp / n))
+        proc = subprocess.run(["git", "merge-file", "--union", "-p", paths[1], paths[0], paths[2]],
+                              cwd=ws, capture_output=True)
+        if proc.returncode < 0 or proc.returncode > 127:
+            return False
+        (ws / f).write_bytes(proc.stdout)
+        git("add", "--", f, cwd=ws)
+    return True
 
 
 def publish_merge(host: Path, ws: Path, sha: str, remote: str | None, base_branch: str) -> None:
@@ -173,9 +216,13 @@ def push(host: Path, remote: str, branch: str) -> None:
 
 def merges_cleanly(host: Path, branch: str, base: str) -> bool | None:
     """True if the branch merges into base without conflicts, False if not, None if unknown (git < 2.38)."""
-    proc = subprocess.run(["git", "merge-tree", "--write-tree", "--no-messages", f"refs/heads/{branch}", base],
+    proc = subprocess.run(["git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"refs/heads/{branch}", base],
                           cwd=host, capture_output=True, text=True)
-    return {0: True, 1: False}.get(proc.returncode)
+    if proc.returncode == 1:
+        # conflicts only in CHANGELOG.md / union files are resolved by the coordinator itself
+        names = [n for n in proc.stdout.splitlines()[1:] if n.strip()]
+        return bool(names) and all(is_union_file(host, n) for n in names)
+    return {0: True}.get(proc.returncode)
 
 
 def is_merged(host: Path, branch: str, base: str, ticket_id: str) -> bool:

@@ -83,7 +83,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
         target = "in_progress" if t.meta.get("branch") else "planned"
     if note:
         board.update(t.id, log=f"human note: {note}")
-    board.update(t.id, status=target, attempts=0, bounces=0, return_to=None, log=f"human: retry from {target}")
+    board.update(t.id, status=target, attempts=0, bounces=0, conflicts=0, return_to=None, log=f"human: retry from {target}")
     return f"{t.id} → {target}"
 
 

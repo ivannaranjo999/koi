@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Fewer CHANGELOG.md merge conflicts: `.gitattributes` with `CHANGELOG.md merge=union` (also added by `koi init`/`koi project add`/`new`), the coordinator auto-resolves conflicts that touch only changelog/union files, and other merge conflicts no longer count as bounces (own `conflicts` counter, `limits.max_conflict_retries`, default 3, then `needs_human`).
 - `koi cost` shows average tokens per run with and without the project brain, per role (runs record whether `Brief.md` was in context; older databases are migrated automatically).
 - Brain-first role prompts: all roles read `ctx/brain/` first and follow the note rules; the planner records decisions and sets `brain_areas` (result or split-ticket front matter, sanitised); the reviewer checks map updates; a project without `Brief.md` gets a "Build the project brain" first ticket.
 - Project brain: short Obsidian-readable notes (`Brief`, `Map`, `Map - <Area>`, `Decisions`, `Log`) at `brain.path` or `~/.koi/<project>/brain/`; koi copies the relevant ones into each run's `ctx/brain/`, validates and stages what agents write to `out/brain/`, and applies it (plus a `Log.md` line) only after the ticket merges or is marked done. New `brain:` config section.

@@ -23,6 +23,39 @@ def check_name(name: str) -> str:
     return name
 
 
+UNION_LINE = "CHANGELOG.md merge=union"
+
+
+def write_union_attribute(repo: Path) -> bool:
+    """Make sure .gitattributes merges CHANGELOG.md with the union driver. True if the file changed."""
+    path = repo / ".gitattributes"
+    text = path.read_text() if path.exists() else ""
+    for line in text.splitlines():
+        parts = line.split()
+        if parts and parts[0] == "CHANGELOG.md" and "merge=union" in parts[1:]:
+            return False
+    if text and not text.endswith("\n"):
+        text += "\n"
+    path.write_text(text + UNION_LINE + "\n")
+    return True
+
+
+def ensure_union_changelog(repo: Path) -> bool:
+    """Add the union-merge line for CHANGELOG.md and commit only .gitattributes. Never raises."""
+    try:
+        if not write_union_attribute(repo):
+            return False
+        git = ["git", "-c", "user.name=koi", "-c", "user.email=koi@localhost"]
+        subprocess.run(["git", "add", "--", ".gitattributes"], cwd=repo, check=True, capture_output=True)
+        subprocess.run([*git, "commit", "-q", "-m",
+                        "koi: merge CHANGELOG.md with the union driver (fewer merge conflicts)",
+                        "--", ".gitattributes"], cwd=repo, check=True, capture_output=True)
+        return True
+    except (subprocess.CalledProcessError, OSError) as e:
+        print(f"warning: could not commit .gitattributes ({e}); add `{UNION_LINE}` yourself")
+        return False
+
+
 def init_project(repo: Path, name: str | None = None, billing: str = "subscription", runner: str = "docker",
                  auto_merge: bool = False, verify: str | None = None, base_branch: str = "main",
                  work_branch: str | None = "dev") -> Path:
@@ -51,6 +84,7 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
     env.chmod(0o600)
     _share_credentials(env)
     Board(pdir / "board").ensure()
+    ensure_union_changelog(repo)
     return pdir
 
 
@@ -96,6 +130,7 @@ def new_project(name: str, idea: str | None = None, root: Path | None = None, **
 
     g("init", "-q", "-b", "main")
     (repo / "README.md").write_text(f"# {name}\n\n{idea or 'A new project built by koi.'}\n")
+    write_union_attribute(repo)
     (repo / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n\n- Project created by koi.\n")
     g("add", "-A")
     subprocess.run(["git", "-c", "user.name=koi", "-c", "user.email=koi@localhost", "commit", "-q", "-m",
