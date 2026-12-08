@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- koi's own project brain (`Brief`, `Map`, area maps, `Decisions`, `Log`): agents read a few short notes instead of exploring the repository.
 - A ticket's staged brain notes are copied into `ctx/brain-staged/` of every later run of that ticket (reviewer, tester, re-runs), so the reviewer can check them; the reviewer no longer looks for notes in its own `out/brain/`.
 - Add `koi release [--version X.Y.Z]` (and Telegram `/release`) plus automatic releases (`git.release: auto`, on idle or every `git.release_every` merged tickets): merge release-branch hotfixes back into the work branch, pick the version from `## Unreleased` (BREAKING/feature/fix, first `0.1.0`), bump `pyproject.toml`/`package.json`(+lock)/`Cargo.toml`, roll the changelog, commit `Release vX.Y.Z`, verify, fast-forward the release branch, annotated tag, one atomic push (never forced).
 - Fewer CHANGELOG.md merge conflicts: `.gitattributes` with `CHANGELOG.md merge=union` (also added by `koi init`/`koi project add`/`new`), the coordinator auto-resolves conflicts that touch only changelog/union files, and other merge conflicts no longer count as bounces (own `conflicts` counter, `limits.max_conflict_retries`, default 3, then `needs_human`).
