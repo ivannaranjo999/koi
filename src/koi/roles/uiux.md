@@ -16,3 +16,5 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 `{"status": "success", "summary": "one sentence", "tests": "what you ran"}`
 
 Use `"failed"` or `"needs_human"` (with `"questions"`) when appropriate.
+
+You may be one step of a build sequence: read the previous handoff (e.g. the programmer's) first, and say in handoff.md what remains for any next role.

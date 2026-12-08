@@ -389,3 +389,54 @@ def test_local_runner_ignores_reused_pid(tmp_path, monkeypatch):
     assert r.poll("pid:4242", tmp_path).running is False
     monkeypatch.setattr(LocalRunner, "_cmdline", staticmethod(lambda pid: "bash /x/ctx/run.sh"))
     assert r.poll("pid:4242", tmp_path).running is True
+
+
+def test_build_roles_run_in_sequence_before_review(cfg):
+    def agent(role, spec):
+        if role == "planner":
+            write_result(spec, {"status": "success", "build_roles": ["programmer", "uiux", "bogus", "uiux"],
+                                "summary": "plan"}, "plan\n")
+        elif role == "uiux":
+            assert "02-programmer.md" in [p.name for p in (spec.workdir / "ctx" / "handoffs").glob("*.md")]
+            repo = spec.workdir / "repo"
+            (repo / "ui.css").write_text("a{}\n")
+            git("add", ".", cwd=repo)
+            git("commit", "-q", "-m", f"{spec.ticket_id}: ui", cwd=repo)
+            write_result(spec, {"status": "success", "summary": "ui"}, "# ui\n")
+        else:
+            happy_agent(role, spec)
+    e = make_engine(cfg, agent)
+    t = e.board.create("Mixed")
+    e.tick(); e.tick()
+    t = e.board.get(t.id)
+    assert (t.role, t.meta["then_roles"]) == ("programmer", ["uiux"])
+    run_until_quiet(e)
+    assert [r for r, _ in e.runner.started] == ["planner", "programmer", "uiux", "reviewer", "tester"]
+    assert e.board.get(t.id).status == "ready_to_merge"
+
+
+def test_no_build_roles_is_unchanged_and_import_honours_then(cfg):
+    def agent(role, spec):
+        if role == "planner" and spec.ticket_id == "T-001":
+            out = spec.workdir / "out"
+            (out / "tickets").mkdir(parents=True, exist_ok=True)
+            (out / "tickets" / "01-x.md").write_text("---\ntitle: X\nthen: [uiux, nope]\n---\n## Goal\n")
+            write_result(spec, {"status": "success", "summary": "split"}, "split\n")
+        else:
+            happy_agent(role, spec)
+    e = make_engine(cfg, agent)
+    e.board.create("Big")
+    e.tick(); e.tick()
+    assert e.board.get("T-002").meta["then_roles"] == ["uiux"]
+    e.board.create("Plain")
+    e.tick(); e.tick()
+    t = e.board.get("T-003")
+    assert t.role == "programmer" and not t.meta.get("then_roles")
+
+
+def test_bounce_log_names_actual_role(cfg):
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("X", status="review", role="uiux")
+    e.board.update(t.id, branch="b")
+    e._bounce(e.board.get(t.id), "reviewer requested changes")
+    assert "back to the uiux" in e.board.get(t.id).body
