@@ -58,6 +58,7 @@ def write_script(spec: RunSpec, root: str) -> Path:
         "--append-system-prompt-file", f"{root}/ctx/system.md",
         "--exclude-dynamic-system-prompt-sections",
         "--strict-mcp-config",
+        "--setting-sources", "project",  # only the repo's own .claude/ settings, never the user's
         "--allowedTools", *spec.tools,
     ]
     if spec.max_budget_usd is not None:

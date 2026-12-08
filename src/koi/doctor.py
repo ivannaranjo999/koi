@@ -35,6 +35,13 @@ def _run(cmd: list[str], timeout: int = 20) -> subprocess.CompletedProcess | Non
         return None
 
 
+def _claude_version(cmd: list[str], timeout: int = 20) -> str | None:
+    proc = _run(cmd, timeout)
+    if proc is None or proc.returncode != 0 or not proc.stdout.strip():
+        return None
+    return proc.stdout.strip().splitlines()[0]
+
+
 def check_repo(cfg: Config) -> list[Check]:
     repo = cfg.repo
     if not repo.is_dir():
@@ -59,7 +66,8 @@ def check_repo(cfg: Config) -> list[Check]:
 def check_runner(cfg: Config) -> list[Check]:
     if cfg.runner.kind == "local":
         found = shutil.which("claude")
-        return [Check("claude CLI", bool(found), "found on PATH" if found else "not on PATH",
+        ver = _claude_version(["claude", "--version"]) if found else None
+        return [Check("claude CLI", bool(found), ("found on PATH" + (f" · {ver}" if ver else "")) if found else "not on PATH",
                       "install Claude Code (https://claude.com/claude-code) and make sure `claude` is on PATH")]
     proc = _run(["docker", "info"])
     if proc is None or proc.returncode != 0:
@@ -68,6 +76,10 @@ def check_runner(cfg: Config) -> list[Check]:
     img = _run(["docker", "image", "inspect", cfg.runner.image])
     ok = img is not None and img.returncode == 0
     out.append(Check("agent image", ok, cfg.runner.image if ok else f"{cfg.runner.image} not found", "run `koi image build`"))
+    if ok:
+        ver = _claude_version(["docker", "run", "--rm", "--entrypoint", "claude", cfg.runner.image, "--version"], 60)
+        out.append(Check("claude version", ver is not None, ver or "could not be read from the image",
+                         "rebuild with `koi image build`", required=False))
     return out
 
 
@@ -78,10 +90,7 @@ def check_credentials(cfg: Config) -> list[Check]:
         need = True
     else:
         var = "CLAUDE_CODE_OAUTH_TOKEN"
-        need = cfg.runner.kind == "docker"
     present = bool(os.environ.get(var))
-    if not need:
-        return [Check("credentials", True, "local runner uses your own `claude` login", required=False)]
     return [Check(f"credentials ({var})", present, "set" if present else "missing",
                   f"add {var}=... to {env_file}" + (" (get it with `claude setup-token`)" if var == "CLAUDE_CODE_OAUTH_TOKEN" else ""))]
 

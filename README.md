@@ -42,6 +42,8 @@ Runner: docker (isolated) or local [docker]:
 
 The test command and branch are guessed from the repo (package.json `scripts.test`, pytest/pyproject, Makefile `test`, `go.mod`, `Cargo.toml`; `main`/`master`/current branch). Then koi runs `koi doctor` and prints a numbered **NEXT STEPS** list with only what is still missing (Claude token, agent image, Docker, git remote, `koi up -d`), plus how to give the first idea and the dashboard URL. For scripts, pass flags (`--name --auto-merge --verify --runner --branch`) or `--yes` to accept the defaults without asking; without a terminal koi never asks. `koi project add` works the same way.
 
+**Self-contained.** Roles ship in `src/koi/roles`, and agents run in the `koi-agent` image (Claude Code pinned to a tested version; `koi doctor` shows it). Both runners give the agent an empty per-run HOME and pass `--setting-sources project`, so your own `~/.claude` (CLAUDE.md, agents, skills, hooks, MCP) never affects agents and runs behave the same on every machine; only the repo's own `.claude/` applies. The local runner therefore also needs `CLAUDE_CODE_OAUTH_TOKEN` in `.env` (`claude setup-token`) instead of your own login. The verify command (`koi.yaml` `verify`) still runs with your normal environment.
+
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
 
 ## The dashboard

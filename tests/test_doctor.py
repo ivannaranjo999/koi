@@ -76,7 +76,7 @@ def test_docker_unreachable_and_image(cfg, monkeypatch):
     c = doctor.check_runner(cfg)
     assert c[0].ok and not c[1].ok and "koi image build" in c[1].fix
     monkeypatch.setattr(doctor.subprocess, "run", fake_run(0))
-    assert all(x.ok for x in doctor.check_runner(cfg))
+    assert all(x.ok for x in doctor.check_runner(cfg) if x.required)
 
 
 def test_docker_missing_binary(cfg, monkeypatch):
@@ -97,7 +97,20 @@ def test_credentials(cfg, monkeypatch):
     cfg.billing.mode = "subscription"
     cfg.runner.kind = "local"
     monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN")
+    assert not doctor.check_credentials(cfg)[0].ok  # local runner needs the token too
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sekret")
     assert doctor.check_credentials(cfg)[0].ok
+
+
+def test_claude_version_shown(cfg, monkeypatch):
+    out = SimpleNamespace(returncode=0, stdout="2.1.337 (Claude Code)\n", stderr="")
+    monkeypatch.setattr(doctor, "_run", lambda cmd, timeout=20: out)
+    monkeypatch.setattr(doctor.shutil, "which", lambda n: "/usr/bin/claude")
+    cfg.runner.kind = "local"
+    assert "2.1.337" in doctor.check_runner(cfg)[0].detail
+    cfg.runner.kind = "docker"
+    c = {x.name: x for x in doctor.check_runner(cfg)}
+    assert "2.1.337" in c["claude version"].detail
 
 
 def test_env_perms(cfg):
