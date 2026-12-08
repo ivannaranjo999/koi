@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import datetime as dt
 import os
 import signal
 import subprocess
@@ -11,14 +10,8 @@ import sys
 import time
 from pathlib import Path
 
-from koi import __version__, config as config_mod
+from koi import __version__, config as config_mod, ops
 from koi.board import STATUSES, Board, normalize_id
-
-STATUS_ICON = {
-    "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
-    "ready_to_merge": "⇡", "done": "✔", "needs_human": "!", "paused": "‖",
-}
-
 
 def _cfg(args) -> config_mod.Config:
     return config_mod.find_project(getattr(args, "project", None))
@@ -112,49 +105,22 @@ def cmd_down(args) -> int:
     return 1
 
 
-def cmd_status(args) -> int:
+def _stores(cfg):
     from koi.store import Store
 
+    return Store(cfg.db_path), Board(cfg.board_dir)
+
+
+def cmd_status(args) -> int:
     cfg = _cfg(args)
-    store = Store(cfg.db_path)
-    board = Board(cfg.board_dir)
-    pid = _pid_alive(cfg)
-    state = "running" if pid else "stopped"
-    if store.get("paused") == "1":
-        state += ", paused by you (koi resume)"
-    elif store.get("paused_until"):
-        until = dt.datetime.fromisoformat(store.get("paused_until")).astimezone().strftime("%a %H:%M")
-        state += f", waiting until {until}"
-    print(f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner")
-    active = {r["ticket_id"]: r for r in store.active_runs()}
-    tickets = board.tickets()
-    if not args.all:
-        tickets = [t for t in tickets if t.status != "done"]
-    if not tickets:
-        print("  (no open tickets — add one with `koi goal \"...\"`)")
-    for t in tickets:
-        run = active.get(t.id)
-        extra = f"  ← {run['role']} working (run {run['id']})" if run else ""
-        cost = store.cost_for_ticket(t.id)
-        cost_s = f" ${cost:.2f}" if cost else ""
-        print(f"  {STATUS_ICON.get(t.status, '?')} {t.id} [{t.status}] {t.title}{cost_s}{extra}")
-    events = store.events(5)
-    if events:
-        print("recent:")
-        for e in reversed(events):
-            ts = dt.datetime.fromisoformat(e["ts"]).astimezone().strftime("%H:%M")
-            print(f"  {ts} {e['ticket_id'] or '':6} {e['message'].splitlines()[0][:110]}")
+    store, board = _stores(cfg)
+    print(ops.status_text(cfg, store, board, bool(_pid_alive(cfg)), args.all))
     return 0
 
 
 def cmd_goal(args) -> int:
     cfg = _cfg(args)
-    title = " ".join(args.text).strip()
-    body = f"## Goal\n{title}\n"
-    if args.details:
-        body += f"\n## Details\n{args.details}\n"
-    t = Board(cfg.board_dir).create(title, body, status="backlog", priority=args.priority)
-    print(f"{t.id} created → the planner will pick it up ({t.path})")
+    print(ops.create_goal(Board(cfg.board_dir), " ".join(args.text), args.details, args.priority))
     return 0
 
 
@@ -169,48 +135,19 @@ def cmd_new(args) -> int:
 
 
 def cmd_show(args) -> int:
-    from koi.store import Store
-
     cfg = _cfg(args)
-    board = Board(cfg.board_dir)
-    t = board.get(args.id)
-    print(t.text())
-    hs = board.handoffs(t.id)
-    if hs:
-        print(f"--- latest handoff: {hs[-1].name} ---")
-        print(hs[-1].read_text())
-    runs = Store(cfg.db_path).runs(t.id, 10)
-    if runs:
-        print("--- runs ---")
-        for r in runs:
-            print(f"  run {r['id']} {r['role']:<10} {r['status']:<11} {r['outcome'] or '':<14} "
-                  f"${r['cost_usd'] or 0:.2f} turns={r['num_turns']} {r['workdir']}")
+    store, board = _stores(cfg)
+    print(ops.show_text(cfg, board, store, args.id))
     return 0
 
 
 def cmd_set_status(args, status: str, note: str) -> int:
-    cfg = _cfg(args)
-    board = Board(cfg.board_dir)
-    t = board.get(args.id)
-    extra = {"return_to": t.status} if status == "paused" else {}
-    board.update(t.id, status=status, log=f"human: {note}", **extra)
-    print(f"{t.id} → {status}")
+    print(ops.set_status(Board(_cfg(args).board_dir), args.id, status, note))
     return 0
 
 
 def cmd_retry(args) -> int:
-    cfg = _cfg(args)
-    from koi.engine import ACTIVE_STATUSES
-
-    board = Board(cfg.board_dir)
-    t = board.get(args.id)
-    target = args.to or t.meta.get("return_to") or "planned"
-    if target not in ACTIVE_STATUSES:
-        target = "in_progress" if t.meta.get("branch") else "planned"
-    if args.note:
-        board.update(t.id, log=f"human note: {args.note}")
-    board.update(t.id, status=target, attempts=0, bounces=0, return_to=None, log=f"human: retry from {target}")
-    print(f"{t.id} → {target}")
+    print(ops.retry(Board(_cfg(args).board_dir), args.id, args.note, args.to))
     return 0
 
 
@@ -219,31 +156,14 @@ def cmd_move(args) -> int:
 
 
 def cmd_pause(args) -> int:
-    cfg = _cfg(args)
-    if args.id:
-        return cmd_set_status(args, "paused", "paused")
-    from koi.store import Store
-
-    Store(cfg.db_path).set("paused", "1")
-    print("koi paused: no new runs start (running ones finish). `koi resume` to continue.")
+    store, board = _stores(_cfg(args))
+    print(ops.pause(store, board, args.id))
     return 0
 
 
 def cmd_resume(args) -> int:
-    cfg = _cfg(args)
-    if args.id:
-        board = Board(cfg.board_dir)
-        t = board.get(args.id)
-        board.update(t.id, status=t.meta.get("return_to") or "planned", return_to=None, log="human: resumed")
-        print(f"{t.id} resumed")
-        return 0
-    from koi.store import Store
-
-    store = Store(cfg.db_path)
-    store.set("paused", None)
-    if args.force:
-        store.set("paused_until", None)
-    print("koi resumed")
+    store, board = _stores(_cfg(args))
+    print(ops.resume(store, board, args.id, args.force))
     return 0
 
 
@@ -251,31 +171,14 @@ def cmd_usage(args) -> int:
     from koi import usage
 
     u = usage.fetch()
-    if not u:
-        print("Could not read subscription usage (API key login, or the /usage format changed).")
-        return 1
-    print(u.raw.split("\n\nWhat's contributing")[0].strip() if not args.full else u.raw)
-    return 0
+    print(ops.usage_text(u, args.full))
+    return 0 if u else 1
 
 
 def cmd_cost(args) -> int:
-    from koi.store import Store
-
     cfg = _cfg(args)
-    store = Store(cfg.db_path)
-    now = dt.datetime.now(dt.timezone.utc)
-    since = {"today": now.replace(hour=0, minute=0, second=0, microsecond=0),
-             "week": now - dt.timedelta(days=7),
-             "month": now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)}[args.period]
-    rows = store.cost_by_role(since.isoformat())
-    total = sum(r["cost"] or 0 for r in rows)
-    print(f"Cost since {since.astimezone():%Y-%m-%d %H:%M} (API-equivalent on subscriptions): ${total:.2f}")
-    for r in rows:
-        print(f"  {r['role']:<10} runs={r['runs']:<4} ${r['cost'] or 0:7.2f}  in={r['input'] or 0:>9} out={r['output'] or 0:>8}")
-    done = [t for t in Board(cfg.board_dir).tickets() if t.status == "done"]
-    if done:
-        per = [store.cost_for_ticket(t.id) for t in done]
-        print(f"Average per finished ticket: ${sum(per) / len(per):.2f} over {len(done)} ticket(s)")
+    store, board = _stores(cfg)
+    print(ops.cost_text(cfg, store, board, args.period))
     return 0
 
 

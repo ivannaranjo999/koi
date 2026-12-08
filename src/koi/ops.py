@@ -1,0 +1,138 @@
+"""Operator commands shared by the CLI and the Telegram bot.
+
+Every function returns plain text and never prints. Unknown ticket ids raise KeyError
+(from `Board.get`); callers turn that into a message.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+
+from koi import usage as usage_mod
+from koi.board import Board
+from koi.store import Store
+
+STATUS_ICON = {
+    "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
+    "ready_to_merge": "⇡", "done": "✔", "needs_human": "!", "paused": "‖",
+}
+
+PERIODS = ("today", "week", "month")
+
+
+def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False) -> str:
+    state = "running" if running else "stopped"
+    if store.get("paused") == "1":
+        state += ", paused by you (koi resume)"
+    elif store.get("paused_until"):
+        until = dt.datetime.fromisoformat(store.get("paused_until")).astimezone().strftime("%a %H:%M")
+        state += f", waiting until {until}"
+    lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
+    active = {r["ticket_id"]: r for r in store.active_runs()}
+    tickets = board.tickets()
+    if not all_tickets:
+        tickets = [t for t in tickets if t.status != "done"]
+    if not tickets:
+        lines.append("  (no open tickets — add one with `koi goal \"...\"`)")
+    for t in tickets:
+        run = active.get(t.id)
+        extra = f"  ← {run['role']} working (run {run['id']})" if run else ""
+        cost = store.cost_for_ticket(t.id)
+        cost_s = f" ${cost:.2f}" if cost else ""
+        lines.append(f"  {STATUS_ICON.get(t.status, '?')} {t.id} [{t.status}] {t.title}{cost_s}{extra}")
+    events = store.events(5)
+    if events:
+        lines.append("recent:")
+        for e in reversed(events):
+            ts = dt.datetime.fromisoformat(e["ts"]).astimezone().strftime("%H:%M")
+            lines.append(f"  {ts} {e['ticket_id'] or '':6} {e['message'].splitlines()[0][:110]}")
+    return "\n".join(lines)
+
+
+def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3) -> str:
+    title = text.strip()
+    body = f"## Goal\n{title}\n"
+    if details:
+        body += f"\n## Details\n{details}\n"
+    t = board.create(title, body, status="backlog", priority=priority)
+    return f"{t.id} created → the planner will pick it up"
+
+
+def show_text(cfg, board: Board, store: Store, tid: str) -> str:
+    t = board.get(tid)
+    lines = [t.text()]
+    hs = board.handoffs(t.id)
+    if hs:
+        lines += [f"--- latest handoff: {hs[-1].name} ---", hs[-1].read_text()]
+    runs = store.runs(t.id, 10)
+    if runs:
+        lines.append("--- runs ---")
+        for r in runs:
+            lines.append(f"  run {r['id']} {r['role']:<10} {r['status']:<11} {r['outcome'] or '':<14} "
+                         f"${r['cost_usd'] or 0:.2f} turns={r['num_turns']} {r['workdir']}")
+    return "\n".join(lines)
+
+
+def retry(board: Board, tid: str, note: str | None = None, to: str | None = None) -> str:
+    from koi.engine import ACTIVE_STATUSES  # lazy: engine imports ops
+
+    t = board.get(tid)
+    target = to or t.meta.get("return_to") or "planned"
+    if target not in ACTIVE_STATUSES:
+        target = "in_progress" if t.meta.get("branch") else "planned"
+    if note:
+        board.update(t.id, log=f"human note: {note}")
+    board.update(t.id, status=target, attempts=0, bounces=0, return_to=None, log=f"human: retry from {target}")
+    return f"{t.id} → {target}"
+
+
+def set_status(board: Board, tid: str, status: str, note: str) -> str:
+    t = board.get(tid)
+    extra = {"return_to": t.status} if status == "paused" else {}
+    board.update(t.id, status=status, log=f"human: {note}", **extra)
+    return f"{t.id} → {status}"
+
+
+def pause(store: Store, board: Board, tid: str | None = None) -> str:
+    if tid:
+        return set_status(board, tid, "paused", "paused")
+    store.set("paused", "1")
+    return "koi paused: no new runs start (running ones finish). `koi resume` to continue."
+
+
+def resume(store: Store, board: Board, tid: str | None = None, force: bool = False) -> str:
+    if tid:
+        t = board.get(tid)
+        board.update(t.id, status=t.meta.get("return_to") or "planned", return_to=None, log="human: resumed")
+        return f"{t.id} resumed"
+    store.set("paused", None)
+    if force:
+        store.set("paused_until", None)
+    return "koi resumed"
+
+
+def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
+    now = dt.datetime.now(dt.timezone.utc)
+    starts = {"today": now.replace(hour=0, minute=0, second=0, microsecond=0),
+              "week": now - dt.timedelta(days=7),
+              "month": now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)}
+    if period not in starts:
+        raise ValueError(f"unknown period {period!r}; use one of {', '.join(PERIODS)}")
+    since = starts[period]
+    rows = store.cost_by_role(since.isoformat())
+    total = sum(r["cost"] or 0 for r in rows)
+    lines = [f"Cost since {since.astimezone():%Y-%m-%d %H:%M} (API-equivalent on subscriptions): ${total:.2f}"]
+    for r in rows:
+        lines.append(f"  {r['role']:<10} runs={r['runs']:<4} ${r['cost'] or 0:7.2f}  "
+                     f"in={r['input'] or 0:>9} out={r['output'] or 0:>8}")
+    done = [t for t in board.tickets() if t.status == "done"]
+    if done:
+        per = [store.cost_for_ticket(t.id) for t in done]
+        lines.append(f"Average per finished ticket: ${sum(per) / len(per):.2f} over {len(done)} ticket(s)")
+    return "\n".join(lines)
+
+
+def usage_text(u: usage_mod.Usage | None, full: bool = False) -> str:
+    if not u:
+        return "Could not read subscription usage (API key login, or the /usage format changed)."
+    return u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()

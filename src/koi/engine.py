@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from koi import budget as budget_mod
-from koi import gitops, prompts
+from koi import gitops, ops, prompts
 from koi import runners as runners_mod
 from koi.board import Board, Ticket, parse as parse_ticket
 from koi.config import Config
@@ -126,10 +126,18 @@ class Engine:
 
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
-        for run in self.store.active_runs():
+        self.stop_runs(pause=False)
+        self.notify("koi stopped", push=False)
+
+    def stop_runs(self, pause: bool = True) -> int:
+        """Stop every active run (work is kept, not counted as an attempt); optionally pause scheduling."""
+        runs = self.store.active_runs()
+        for run in runs:
             self.runner.stop(run["handle"])
             self.finish_run(run, interrupted=True)
-        self.notify("koi stopped", push=False)
+        if pause:
+            self.store.set("paused", "1")
+        return len(runs)
 
     # ------------------------------------------------------------- scheduling
     def paused_until(self) -> dt.datetime | None:
@@ -492,12 +500,8 @@ class Engine:
 
     # --------------------------------------------------------- human actions
     def retry(self, tid: str) -> Ticket:
-        t = self.board.get(tid)
-        target = t.meta.get("return_to") or "planned"
-        if target not in ACTIVE_STATUSES:
-            target = "planned" if t.meta.get("branch") is None else "in_progress"
-        return self.board.update(t.id, status=target, attempts=0, bounces=0, return_to=None,
-                                 log=f"human: retry from {target}")
+        ops.retry(self.board, tid)
+        return self.board.get(tid)
 
 
 def _now() -> str:

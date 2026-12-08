@@ -1,0 +1,119 @@
+"""Operator commands in koi.ops: plain strings, no printing."""
+
+import pytest
+
+from koi import ops
+from koi.board import Board
+from koi.store import Store
+
+
+@pytest.fixture
+def env(cfg):
+    return cfg, Store(cfg.db_path), Board(cfg.board_dir)
+
+
+def test_status_hides_done_unless_all(env):
+    cfg, store, board = env
+    board.create("Open one")
+    d = board.create("Finished one", status="done")
+    text = ops.status_text(cfg, store, board, running=True)
+    assert "Open one" in text and "Finished one" not in text
+    assert "running" in text.splitlines()[0]
+    assert d.id in ops.status_text(cfg, store, board, running=False, all_tickets=True)
+    assert "stopped" in ops.status_text(cfg, store, board, running=False).splitlines()[0]
+
+
+def test_status_empty_board(env):
+    cfg, store, board = env
+    assert "no open tickets" in ops.status_text(cfg, store, board, True)
+
+
+def test_create_goal(env):
+    _, _, board = env
+    msg = ops.create_goal(board, " Add thing ", details="more", priority=2)
+    t = board.tickets()[0]
+    assert msg == f"{t.id} created → the planner will pick it up"
+    assert t.status == "backlog" and t.meta["priority"] == 2
+    assert "## Details\nmore" in t.path.read_text()
+
+
+def test_retry_resets_and_picks_target(env):
+    _, _, board = env
+    t = board.create("x", status="needs_human")
+    board.update(t.id, attempts=3, bounces=2, return_to="review")
+    assert ops.retry(board, t.id, note="try again") == f"{t.id} → review"
+    t = board.get(t.id)
+    assert t.status == "review" and t.meta["attempts"] == 0 and t.meta["bounces"] == 0
+    assert "human note: try again" in t.path.read_text()
+    assert ops.retry(board, t.id, to="testing") == f"{t.id} → testing"
+    board.update(t.id, status="needs_human", return_to="done", branch="koi/x")
+    assert ops.retry(board, t.id).endswith("in_progress")
+    board.update(t.id, status="needs_human", return_to=None, branch=None)
+    assert ops.retry(board, t.id).endswith("planned")
+
+
+def test_pause_resume_global(env):
+    _, store, board = env
+    assert "paused" in ops.pause(store, board)
+    assert store.get("paused") == "1"
+    store.set("paused_until", "2030-01-01T00:00:00+00:00")
+    ops.resume(store, board)
+    assert store.get("paused") is None and store.get("paused_until")
+    ops.resume(store, board, force=True)
+    assert store.get("paused_until") is None
+
+
+def test_pause_resume_ticket(env):
+    _, store, board = env
+    t = board.create("x", status="review")
+    assert ops.pause(store, board, t.id) == f"{t.id} → paused"
+    assert board.get(t.id).meta["return_to"] == "review"
+    assert store.get("paused") is None
+    assert ops.resume(store, board, t.id) == f"{t.id} resumed"
+    assert board.get(t.id).status == "review"
+
+
+def test_set_status_and_id_normalizing(env):
+    _, _, board = env
+    t = board.create("x")
+    assert ops.set_status(board, "t-001", "done", "marked done") == f"{t.id} → done"
+    assert board.get(t.id).status == "done"
+
+
+def test_unknown_id_raises(env):
+    cfg, store, board = env
+    for call in (lambda: ops.show_text(cfg, board, store, "T-99"), lambda: ops.retry(board, "99"),
+                 lambda: ops.set_status(board, "99", "done", "n"), lambda: ops.resume(store, board, "99")):
+        with pytest.raises(KeyError):
+            call()
+
+
+def test_show_text(env):
+    cfg, store, board = env
+    t = board.create("Shown")
+    rid = store.add_run(t.id, "planner", "m")
+    store.update_run(rid, cost_usd=0.5)
+    text = ops.show_text(cfg, board, store, t.id)
+    assert "Shown" in text and "--- runs ---" in text and "$0.50" in text
+
+
+def test_cost_text(env):
+    cfg, store, board = env
+    t = board.create("x", status="done")
+    rid = store.add_run(t.id, "programmer", "m")
+    store.update_run(rid, cost_usd=1.25)
+    for period in ("today", "week", "month"):
+        text = ops.cost_text(cfg, store, board, period)
+        assert "$1.25" in text and "programmer" in text
+    assert "Average per finished ticket: $1.25 over 1" in text
+    with pytest.raises(ValueError):
+        ops.cost_text(cfg, store, board, "year")
+
+
+def test_usage_text():
+    class U:
+        raw = "Session 10%\n\nWhat's contributing\nstuff"
+
+    assert ops.usage_text(U()) == "Session 10%"
+    assert "stuff" in ops.usage_text(U(), full=True)
+    assert "Could not read" in ops.usage_text(None)
