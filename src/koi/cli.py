@@ -49,9 +49,8 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
     """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS."""
     from koi import projects, wizard
 
-    if repo_arg is None and args.cmd == "project":
-        if not prompt.interactive(args):
-            _missing("project", "target")
+    if repo_arg is None and args.cmd == "project" and prompt.interactive(args) and not args.yes:
+        # Without a terminal (or with --yes) the current directory is used, as before.
         here = Path.cwd()
         repo_arg = prompt.ask("Path of the git repository", str(here) if (here / ".git").exists() else "")
         if not repo_arg:

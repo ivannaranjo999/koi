@@ -90,7 +90,7 @@ Run a command in a terminal **without** its required arguments and koi asks for 
 - `koi idea` (or `goal`): project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), urgent? (= priority 1), then a summary to confirm.
 - `koi show`, `retry`, `done`, `move`: pick a ticket from a numbered list (`move` then asks for the status; `retry` lists needs_human tickets first).
 - `koi logs`: pick one of the recent runs.
-- `koi project new`: name and first idea. `koi project add`: path (default: the current folder if it is a git repo).
+- `koi project new`: name and first idea. `koi project add`: path (default: the current folder if it is a git repo). Without a terminal, with `--no-input` or with `--yes`, `koi project add` uses the current folder without asking, as before.
 
 With all arguments given nothing is asked and the output is unchanged. When stdin is not a terminal (scripts, pipes, CI) or you pass the global `--no-input` flag (`koi --no-input retry`), koi never asks and a missing argument is the usual usage error (exit 2). Ctrl+C or Ctrl+D cancels with exit 130.
 

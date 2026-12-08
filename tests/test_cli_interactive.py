@@ -56,7 +56,7 @@ def test_idea_decline(proj, monkeypatch, capsys):
 
 
 @pytest.mark.parametrize("argv", [["idea"], ["goal"], ["show"], ["retry"], ["done"], ["move"], ["move", "T-1"],
-                                  ["logs"], ["project", "new"], ["project", "add"]])
+                                  ["logs"], ["project", "new"]])
 def test_non_tty_and_no_input_usage_error(proj, monkeypatch, argv, capsys):
     no_prompts(monkeypatch, False)
     with pytest.raises(SystemExit) as e:
@@ -150,6 +150,22 @@ def test_project_new_interactive(repo, monkeypatch, tmp_path):
     assert cli.main(["project", "new"]) == 0
     pdir = config_mod.koi_home() / "cool"
     assert Board(pdir / "board").get("T-001").title == "build it"
+
+
+def test_project_add_non_tty_uses_cwd(repo, monkeypatch):
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    monkeypatch.chdir(repo)
+    no_prompts(monkeypatch, False)
+    assert cli.main(["project", "add", "--yes"]) == 0
+    assert config_mod.projects()
+
+
+def test_project_add_no_input_uses_cwd(repo, monkeypatch):
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    monkeypatch.chdir(repo)
+    no_prompts(monkeypatch, True)
+    assert cli.main(["--no-input", "project", "add"]) == 0
+    assert config_mod.projects()
 
 
 def test_project_add_default_cwd(repo, monkeypatch):
