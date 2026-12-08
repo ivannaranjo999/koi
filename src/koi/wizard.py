@@ -83,7 +83,7 @@ def next_steps(cfg, checks, running: bool) -> list[str]:
             steps.append(f"Add a git remote (`git remote add {cfg.git.remote} <url>`) and check `git push` works, "
                          "or set `git.push: false` in koi.yaml")
         elif c.name == "base branch":
-            steps.append(f"Make a first commit on {cfg.git.base_branch!r} or fix `git.base_branch` in koi.yaml")
+            steps.append(f"Make a first commit on {cfg.git.release_branch!r} or fix `git.release_branch` in koi.yaml")
         elif c.name == "repo":
             steps.append(f"Fix `repo:` in {cfg.dir / 'koi.yaml'}")
         elif c.name == "subscription usage":

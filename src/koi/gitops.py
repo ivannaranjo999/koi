@@ -35,10 +35,39 @@ def base_ref(repo: Path, remote: str, branch: str) -> str:
     return remote_ref if ref_exists(repo, remote_ref) else f"refs/heads/{branch}"
 
 
+def ensure_work_branch(host: Path, remote: str | None, work: str, release: str) -> None:
+    """Make sure the work branch exists. No-op when work == release. Never resets or forces.
+
+    Missing everywhere: create it from the release branch (remote ref preferred) and push it if there is a
+    remote. Only on the remote: create the local branch from it.
+    """
+    if work == release:
+        return
+    local, remote_ref = f"refs/heads/{work}", f"refs/remotes/{remote}/{work}" if remote else None
+    if remote_ref and not ref_exists(host, remote_ref):
+        try:
+            git("fetch", "-q", remote, cwd=host)
+        except GitError:
+            pass
+    if remote_ref and ref_exists(host, remote_ref):
+        if not ref_exists(host, local):
+            git("branch", "-q", work, remote_ref, cwd=host)
+        return
+    if not ref_exists(host, local):
+        src = base_ref(host, remote, release) if remote else f"refs/heads/{release}"
+        if not ref_exists(host, src):
+            raise GitError(f"release branch {release!r} does not exist, cannot create {work!r} from it")
+        git("branch", "-q", work, src, cwd=host)
+    if remote:
+        git("push", "-q", remote, f"{local}:{local}", cwd=host)
+        git("fetch", "-q", remote, cwd=host)
+
+
 def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None) -> str:
     """Create ws as a fresh repo holding the ticket branch (or the base, detached, when branch is None).
 
-    Also stores the base as origin/main inside ws so agents can diff against it. Returns the base sha.
+    Also stores the base as origin/main inside ws so agents can diff against it. That name is internal and
+    agent prompts rely on it, so it stays "origin/main" even when the work branch is e.g. dev. Returns the base sha.
     """
     ws.mkdir(parents=True, exist_ok=True)
     git("init", "-q", cwd=ws)

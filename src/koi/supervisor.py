@@ -120,6 +120,7 @@ class Supervisor:
         self.process_requests()  # first, so a project created from the dashboard joins this tick
         self.refresh_projects()
         for e in self.engines.values():
+            self._guard(e, e.ensure_work_branch)
             self._guard(e, e.check_runs)
             self._guard(e, e.sync_remote)
         self.schedule()

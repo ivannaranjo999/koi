@@ -36,7 +36,7 @@ open http://localhost:7777
 Project name [your-project]:
 Merge by itself after review and tests? (y/N):
 Test command to verify merges (empty = none) [python3 -m pytest -q]:
-Main branch [main]:
+Release branch [main]:
 Runner: docker (isolated) or local [docker]:
 ```
 
@@ -63,6 +63,7 @@ It listens on localhost only and needs the page's token for every action.
 
 - **Product decisions:** the planner is the product owner. Agents' questions and stuck tickets go back to it. You're asked only about money, security, legal, privacy, or irreversible or public actions.
 - **Merging** (`git.auto_merge: true`): once review and tests pass, koi merges onto the latest base in a scratch checkout. It runs `git.verify_command` on the result, pushes, and deletes the branch. Conflicts or failing checks send the ticket back to the programmer with the details.
+- **Branch model** (`git.work_branch`, `git.release_branch`): agents branch from the *work* branch (default `dev` for new projects) and auto-merge lands there; the *release* branch (default `main`) is not touched by tickets. koi creates a missing work branch from the release branch (and pushes it when there is a remote), and reuses an existing one. Old configs with only `git.base_branch` keep working with one branch for both. Also in `koi.yaml`: `git.release: auto|manual` and `git.release_every: N` (reserved for the release step, which comes later). With `work_branch != release_branch`, PRs target the work branch and `self_update` does not fire after a merge.
 - **Overlapping tickets:** the planner can list `touches` (files or globs) on a ticket. koi won't start a ticket while another in-flight ticket (in progress, review or testing) touches the same files. Tickets without `touches` aren't restricted. If a branch stops merging cleanly onto the base, it goes back to the programmer to rebase (needs git 2.38+).
 - **Models:** the planner rates each ticket small, medium or large. Small work runs on Haiku, normal work on Sonnet, hard work on Opus. Each failed attempt moves the next try one tier up. All of this is configurable under `models:` in `koi.yaml`.
 - **Docs:** every change must update the README, `docs/`, help text and `CHANGELOG.md`. The reviewer rejects changes without them.

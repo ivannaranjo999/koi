@@ -82,7 +82,7 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
             guess = wizard.detect_verify(repo) or ""
             verify = wizard.ask("Test command to verify merges (empty = none)", guess) or None
         if args.branch is None:
-            branch = wizard.ask("Main branch", branch)
+            branch = wizard.ask("Release branch (work happens on a separate dev branch)", branch)
         if runner is None:
             while True:
                 runner = wizard.ask("Runner: docker (isolated) or local", "docker")
@@ -480,7 +480,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--runner", choices=["docker", "local"], help="default: docker")
     s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
     s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
-    s.add_argument("--branch", help="main branch name (default: detected main/master/current)")
+    s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
     s.add_argument("-y", "--yes", action="store_true", help="don't ask: accept the detected defaults")
     s.set_defaults(fn=cmd_init)
 
@@ -514,7 +514,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--no-auto-merge", action="store_true", help="new: you merge instead of koi")
     s.add_argument("--verify", help="add: test command run on merged code before pushing")
     s.add_argument("--runner", choices=["docker", "local"], help="add: default docker")
-    s.add_argument("--branch", help="add: main branch name (default: detected)")
+    s.add_argument("--branch", help="add: release branch name (default: detected)")
     s.add_argument("-y", "--yes", action="store_true", help="add: don't ask, accept the detected defaults")
     s.set_defaults(fn=cmd_project)
 
