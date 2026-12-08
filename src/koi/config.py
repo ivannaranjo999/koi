@@ -132,7 +132,8 @@ def load_dotenv(path: Path) -> None:
         key, value = line.split("=", 1)
         key = key.strip().removeprefix("export ").strip()
         value = value.strip().strip('"').strip("'")
-        os.environ.setdefault(key, value)
+        if value:  # an empty `KEY=` placeholder must not set an empty variable
+            os.environ.setdefault(key, value)
 
 
 def load(project_dir: Path) -> Config:
