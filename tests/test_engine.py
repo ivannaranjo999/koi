@@ -480,6 +480,61 @@ def test_brain_notes_are_staged_and_applied_only_after_merge(cfg):
     assert f"[[{t.id}]] Add feature" in log
 
 
+def test_staged_notes_reach_reviewer_and_rerun_but_not_other_tickets(cfg):
+    seen = {}
+    bounced = []
+
+    def agent(role, spec):
+        staged = spec.workdir / "ctx" / "brain-staged"
+        prompt = (spec.workdir / "ctx" / "prompt.md").read_text()
+        seen.setdefault(role, []).append((sorted(p.name for p in staged.iterdir()) if staged.is_dir() else None,
+                                          "ctx/brain-staged/" in prompt))
+        if role == "programmer" and not bounced:
+            (spec.workdir / "out" / "brain" / "Brief.md").write_text(BRIEF)
+        if role == "reviewer" and not bounced:
+            assert (staged / "Brief.md").read_text() == BRIEF
+            bounced.append(True)
+            write_result(spec, {"status": "success", "verdict": "changes_requested", "summary": "more"})
+            return
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    assert seen["reviewer"][0] == (["Brief.md"], True)  # reviewer: staged notes, named in the prompt
+    assert seen["programmer"][0] == (None, False)  # first run: nothing staged yet
+    assert seen["programmer"][1] == (["Brief.md"], True)  # re-run after the bounce sees the earlier notes
+    assert (cfg.brain_pending_dir / t.id / "Brief.md").read_text() == BRIEF  # still staged, not applied
+    assert not (cfg.brain_dir / "Brief.md").exists()
+
+
+def test_no_staged_notes_means_no_brain_staged_dir_or_prompt_line(cfg):
+    def agent(role, spec):
+        assert not (spec.workdir / "ctx" / "brain-staged").exists()
+        assert "ctx/brain-staged" not in (spec.workdir / "ctx" / "prompt.md").read_text()
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+
+
+def test_staged_copy_failure_only_logs_and_run_goes_on(cfg, monkeypatch):
+    from koi import brain
+
+    def boom(*a, **k):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(brain, "copy_staged", boom)
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    assert any(ev["kind"] == "brain_error" and "staged" in ev["message"] for ev in e.store.events(100))
+
+
 def test_brain_failure_never_blocks_merge(cfg, monkeypatch):
     from koi import brain
 
@@ -501,11 +556,14 @@ def test_brain_disabled_adds_nothing(cfg):
 
     def agent(role, spec):
         assert not (spec.workdir / "ctx" / "brain").exists()
+        assert not (spec.workdir / "ctx" / "brain-staged").exists()
         assert "ctx/brain" not in (spec.workdir / "ctx" / "prompt.md").read_text()
         happy_agent(role, spec)
 
     e = make_engine(cfg, agent)
     t = e.board.create("Add feature")
+    (cfg.brain_pending_dir / t.id).mkdir(parents=True)  # even with notes staged, nothing is copied
+    (cfg.brain_pending_dir / t.id / "Brief.md").write_text(BRIEF)
     run_until_quiet(e)
     assert e.merge(e.board.get(t.id))
     assert not (cfg.brain_dir / "Log.md").exists()
@@ -585,4 +643,7 @@ def test_every_role_prompt_mentions_the_brain():
         assert "ctx/brain" in text
         assert "Brief.md" in text
     assert "stale map rows" in prompts.system_prompt("reviewer")
+    assert "ctx/brain-staged/" in prompts.system_prompt("reviewer")
+    for role in ("programmer", "uiux", "tester"):
+        assert "ctx/brain-staged/" in prompts.system_prompt(role)
     assert "brain_areas" in prompts.system_prompt("planner")

@@ -111,6 +111,30 @@ def test_stage_then_apply(tmp_path):
 
 def test_stage_without_out_brain(tmp_path):
     assert brain.stage(tmp_path / "missing", tmp_path / "p", 60) == ([], [])
+
+
+def test_copy_staged_copies_only_valid_regular_files(tmp_path):
+    pending, dest = tmp_path / "pending" / "T-001", tmp_path / "ctx" / "brain-staged"
+    pending.mkdir(parents=True)
+    (pending / "Brief.md").write_text(note("brief"))
+    (pending / "Map - Engine.md").write_text(note("engine"))
+    (pending / "Notes.md").write_text(note("not an allowed name"))
+    (pending / "Log.md").symlink_to(tmp_path / "elsewhere.md")
+    (tmp_path / "elsewhere.md").write_text(note("outside"))
+    assert brain.copy_staged(pending, dest) == ["Brief.md", "Map - Engine.md"]
+    assert (dest / "Brief.md").read_text() == note("brief")
+    assert not (dest / "Notes.md").exists()
+    assert not (dest / "Log.md").exists()
+
+
+def test_copy_staged_without_pending_creates_nothing(tmp_path):
+    dest = tmp_path / "ctx" / "brain-staged"
+    assert brain.copy_staged(tmp_path / "missing", dest) == []
+    assert not dest.exists()
+    empty = tmp_path / "empty"
+    empty.mkdir()
+    assert brain.copy_staged(empty, dest) == []
+    assert not dest.exists()  # only created when there is something to copy
     assert not (tmp_path / "p").exists()
 
 

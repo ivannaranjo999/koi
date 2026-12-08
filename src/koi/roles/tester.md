@@ -19,3 +19,5 @@ Use `"status": "needs_human"` with `"questions"` if the change can't be tested h
 ## Project brain
 
 Use the project brain first (`ctx/brain/`), then only the files it points to.
+
+If this ticket has staged brain notes, they are in `ctx/brain-staged/`.

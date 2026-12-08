@@ -114,6 +114,21 @@ def stage(out_brain: Path, pending: Path, max_lines: int) -> tuple[list[str], li
     return staged, problems
 
 
+def copy_staged(pending: Path, dest: Path) -> list[str]:
+    """Copy a ticket's staged notes into a later run's ctx (`dest`, created only if something is copied).
+    Skips symlinks and names that are not allowed. Returns the names copied."""
+    if not pending.is_dir():
+        return []
+    copied: list[str] = []
+    for f in sorted(pending.iterdir()):
+        if f.is_symlink() or not f.is_file() or not valid_name(f.name):
+            continue
+        dest.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(f, dest / f.name)
+        copied.append(f.name)
+    return copied
+
+
 def _write_atomic(path: Path, text: str) -> None:
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".md")
     try:
