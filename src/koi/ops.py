@@ -165,7 +165,7 @@ def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
         lines.append(f"  {r['role']:<10} runs={r['runs']:<4} ${r['cost'] or 0:7.2f}  "
                      f"in={r['input'] or 0:>9} out={r['output'] or 0:>8}")
     lines += brain_token_lines(store, since.isoformat())
-    done =[t for t in board.tickets() if t.status == "done"]
+    done = [t for t in board.tickets() if t.status == "done"]
     if done:
         per = [store.cost_for_ticket(t.id) for t in done]
         lines.append(f"Average per finished ticket: ${sum(per) / len(per):.2f} over {len(done)} ticket(s)")

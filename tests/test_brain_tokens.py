@@ -1,5 +1,6 @@
 """Runs record whether the brain was in context, and `koi cost` compares tokens per run with and without it."""
 
+import datetime
 import sqlite3
 
 import pytest
@@ -33,6 +34,10 @@ CREATE TABLE runs (
     summary TEXT
 );
 """
+
+
+def _now():
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 def finished_run(store, role, brain, tokens, started_at=None):
@@ -85,7 +90,7 @@ def test_tokens_by_brain_averages_finished_runs_per_role_and_flag(env):
 
 def test_cost_text_compares_roles_with_both_kinds_of_runs(env):
     cfg, store, board = env
-    now = "2026-12-08T10:00:00+00:00"
+    now = _now()
     finished_run(store, "programmer", 1, (100, 0, 100), now)  # 200
     finished_run(store, "programmer", 1, (100, 0, 100), now)  # 200
     finished_run(store, "programmer", 0, (300, 0, 200), now)  # 500
@@ -102,7 +107,7 @@ def test_cost_text_compares_roles_with_both_kinds_of_runs(env):
 def test_cost_text_omits_comparison_without_both_sides(env):
     cfg, store, board = env
     assert "with brain" not in ops.cost_text(cfg, store, board, "month")
-    finished_run(store, "programmer", 1, (100, 0, 100), "2026-12-08T10:00:00+00:00")
+    finished_run(store, "programmer", 1, (100, 0, 100), _now())
     assert "with brain" not in ops.cost_text(cfg, store, board, "month")
 
 
