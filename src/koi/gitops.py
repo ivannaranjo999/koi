@@ -142,6 +142,13 @@ def push(host: Path, remote: str, branch: str) -> None:
     git("push", "-q", "--force-with-lease", remote, f"refs/heads/{branch}:refs/heads/{branch}", cwd=host)
 
 
+def merges_cleanly(host: Path, branch: str, base: str) -> bool | None:
+    """True if the branch merges into base without conflicts, False if not, None if unknown (git < 2.38)."""
+    proc = subprocess.run(["git", "merge-tree", "--write-tree", "--no-messages", f"refs/heads/{branch}", base],
+                          cwd=host, capture_output=True, text=True)
+    return {0: True, 1: False}.get(proc.returncode)
+
+
 def is_merged(host: Path, branch: str, base: str, ticket_id: str) -> bool:
     """True if the branch is in base (merge / rebase) or a squash commit names the ticket."""
     if ref_exists(host, f"refs/heads/{branch}") and subprocess.run(

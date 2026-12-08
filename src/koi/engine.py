@@ -7,6 +7,7 @@ budget allows. All ticket status changes happen here.
 from __future__ import annotations
 
 import datetime as dt
+import fnmatch
 import json
 import os
 import re
@@ -30,6 +31,26 @@ from koi.telegram import TelegramBot, UrllibTransport, describe_error
 
 ACTIVE_STATUSES = ("backlog", "planned", "in_progress", "review", "testing")
 CODING_ROLES = ("programmer", "uiux")
+HOLDING_STATUSES = ("in_progress", "review", "testing")
+
+
+def _norm_path(p: str) -> str:
+    p = p.strip()
+    while p.startswith("./"):
+        p = p[2:]
+    return p.rstrip("/")
+
+
+def touches_overlap(a: list[str], b: list[str]) -> bool:
+    """True if any path/glob in a may match the same files as one in b (globs either way, directory prefixes)."""
+    for x in map(_norm_path, a):
+        for y in map(_norm_path, b):
+            if not x or not y:
+                continue
+            if (fnmatch.fnmatchcase(x, y) or fnmatch.fnmatchcase(y, x)
+                    or y.startswith(x + "/") or x.startswith(y + "/")):
+                return True
+    return False
 IDLE_STATES = ("idle", "blocked")
 LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|out of (?:extra )?usage|credit", re.I)
 
@@ -213,6 +234,9 @@ class Engine:
         per_role: dict[str, int] = {}
         for r in active:
             per_role[r["role"]] = per_role.get(r["role"], 0) + 1
+        # tickets whose branches are in flight; a fresh overlapping ticket waits for them
+        holders = [(t.id, t.touches) for t in tickets
+                   if t.status in HOLDING_STATUSES and t.meta.get("branch") and t.touches]
         out = []
         for t in sorted((t for t in tickets if t.id not in busy and self.ready(t, tickets)),
                         key=lambda t: (t.priority, t.number)):
@@ -222,6 +246,11 @@ class Engine:
             if self.budget.ticket_over_budget(t.id):
                 self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")
                 continue
+            fresh = role in CODING_ROLES and not t.meta.get("branch") and t.touches
+            if fresh and any(hid != t.id and touches_overlap(t.touches, ht) for hid, ht in holders):
+                continue
+            if fresh:
+                holders.append((t.id, t.touches))
             per_role[role] = per_role.get(role, 0) + 1
             out.append((t, role))
         return out
@@ -471,7 +500,11 @@ class Engine:
         role = t.role if t.role in CODING_ROLES else next_role
         complexity = result.get("complexity") if result.get("complexity") in TIERS else t.meta.get("complexity")
         status = "in_progress" if t.meta.get("branch") else "planned"
-        self.board.update(t.id, status=status, role=role, attempts=0, bounces=0, complexity=complexity,
+        extra: dict[str, Any] = {}
+        touches = result.get("touches")
+        if isinstance(touches, list) and any(str(x).strip() for x in touches):
+            extra["touches"] = [str(x).strip() for x in touches if str(x).strip()]
+        self.board.update(t.id, status=status, role=role, attempts=0, bounces=0, complexity=complexity, **extra,
                           log=f"planner: plan ready for {role} ({complexity or 'unrated'})")
 
     def _import_tickets(self, parent: Ticket, files: list[Path]) -> list[str]:
@@ -484,10 +517,13 @@ class Engine:
         for key, meta, body in pending:
             role = meta.get("role") if meta.get("role") in CODING_ROLES else "programmer"
             complexity = meta.get("complexity") if meta.get("complexity") in TIERS else None
+            raw = meta.get("touches") or []
+            touches = [str(x).strip() for x in (raw if isinstance(raw, list) else [raw]) if str(x).strip()]
+            extra = {"touches": touches} if touches else {}
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=int(meta.get("priority") or parent.priority), parent=parent.id,
-                depends_on=list(parent.depends_on), complexity=complexity,
+                depends_on=list(parent.depends_on), complexity=complexity, **extra,
             )
             mapping[key] = nt.id
         for key, meta, _ in pending:
@@ -581,7 +617,9 @@ class Engine:
                 gitops.push(self.cfg.repo, g.remote, branch)
                 slug = gitops.github_slug(self.cfg.repo, g.remote)
                 token = os.environ.get("GITHUB_TOKEN")
-                if slug and token and g.open_pr:
+                if t.meta.get("pr"):
+                    link = str(t.meta["pr"])  # already open: the push updated it
+                elif slug and token and g.open_pr:
                     link = gitops.open_pr(slug, token, g.base_branch, branch, f"{t.id}: {t.title}",
                                           _pr_body(t, self.board))
                     self.board.update(t.id, pr=link, log=f"opened {link}")
@@ -659,6 +697,22 @@ class Engine:
                     self.merge(t)  # an earlier auto-merge did not finish: try again
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
                     self.publish(t)  # an earlier push failed (e.g. no access yet): try again
+        self._check_conflicts(base)
+
+    def _check_conflicts(self, base: str) -> None:
+        """Send tickets whose branch no longer merges onto the base back to the programmer."""
+        busy = {r["ticket_id"] for r in self.store.active_runs()}
+        for t in self.board.tickets():
+            branch = t.meta.get("branch")
+            if (t.status not in ("review", "testing", "ready_to_merge") or not branch or t.id in busy
+                    or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}")):
+                continue
+            if gitops.merges_cleanly(self.cfg.repo, branch, base) is False:
+                self.board.update(t.id, status="in_progress", attempts=0, log=(
+                    f"branch {branch} no longer merges cleanly onto {self.cfg.git.base_branch}: programmer, "
+                    "rebase onto origin/main and resolve the conflicts"))
+                self.notify(f"{t.id} “{t.title}” conflicts with {self.cfg.git.base_branch}; sent back to rebase",
+                            t.id, kind="conflict", push=False)
 
     # --------------------------------------------------------- human actions
     def retry(self, tid: str) -> Ticket:

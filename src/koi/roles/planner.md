@@ -24,6 +24,7 @@ role: programmer        # or uiux for visual work
 priority: 2             # 1 = most urgent … 5
 complexity: small       # small | medium | large (see below)
 depends_on: [01]        # file numbers of other new tickets that must be merged first (optional)
+touches: [src/koi/engine.py, "tests/test_*.py"]   # files or globs this ticket will change (optional)
 ---
 ## Goal
 ## Plan
@@ -31,6 +32,8 @@ depends_on: [01]        # file numbers of other new tickets that must be merged 
 - [ ] ...
 ## How to test
 ```
+
+Give `touches` whenever you can predict the files, so koi does not run tickets that change the same files at once.
 
 Order the tickets so that dependencies come first. Prefer fewer, meaningful tickets over many tiny ones.
 
@@ -45,5 +48,7 @@ When unsure between two levels, pick the lower one. koi moves up a level by itse
 ## result.json
 
 `{"status": "success", "next_role": "programmer", "complexity": "small", "summary": "one sentence"}`
+
+When you plan a single ticket (no split), you may add `"touches": ["src/koi/engine.py", "tests/*.py"]`, the files or globs it will change.
 
 Use `"next_role": "uiux"` for visual or interaction work. Use `"status": "needs_human"`, `"human_only": true` and a `"questions"` list only if a person must decide something first (see above).
