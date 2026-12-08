@@ -158,3 +158,9 @@ def test_tick_survives_bot_crash(env):
     e.bot = Boom()
     e.tick()
     assert e.store.events(1)[0]["message"] == "ValueError"
+
+
+def test_release_command(env):
+    e, tr, clock = env
+    assert e.bot.handle("/release banana").startswith("release failed:")
+    assert "/release" in e.bot.handle("/help")

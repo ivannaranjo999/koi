@@ -125,6 +125,7 @@ class Supervisor:
             self._guard(e, e.sync_remote)
         self.schedule()
         for e in self.engines.values():
+            self._guard(e, e.auto_release)
             self._guard(e, e.update_state)
         if self.sub_budget:
             self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.

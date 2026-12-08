@@ -114,15 +114,7 @@ def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: st
     """
     prepare_workspace(host, ws, base, None)
     git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
-    proc = subprocess.run(["git", "merge", "--no-ff", "-m", message, branch], cwd=ws, capture_output=True, text=True)
-    if proc.returncode != 0:
-        files = git("diff", "--name-only", "--diff-filter=U", cwd=ws, check=False)
-        if files and _resolve_union(ws, files.splitlines()):
-            git("-c", "core.editor=true", "commit", "--no-edit", "-q", cwd=ws)
-            return True, git("rev-parse", "HEAD", cwd=ws)
-        git("merge", "--abort", cwd=ws, check=False)
-        return False, files or proc.stdout.strip() or proc.stderr.strip()
-    return True, git("rev-parse", "HEAD", cwd=ws)
+    return merge_into_workspace(ws, branch, message)
 
 
 def is_union_file(cwd: Path, path: str) -> bool:
@@ -180,6 +172,63 @@ def publish_merge(host: Path, ws: Path, sha: str, remote: str | None, base_branc
         raise GitError(f"{base_branch} is checked out in {host} with local changes and there is no remote: "
                        f"merge it yourself (git merge --ff-only {sha})")
     git("update-ref", "-d", "refs/koi/merge", cwd=host, check=False)
+
+
+def last_tag(repo: Path, ref: str | None = None) -> str | None:
+    """The highest `vX.Y.Z` tag (reachable from `ref` when given), or None."""
+    from koi.release import latest_tag
+
+    args = ["tag", "--list", "v*"] + (["--merged", ref] if ref else [])
+    return latest_tag(git(*args, cwd=repo, check=False).split())
+
+
+def unreleased_commits(repo: Path, work: str, release: str) -> list[str]:
+    """Subjects of the commits on `work` that `release` (a branch ref or tag) lacks, newest first."""
+    out = git("log", "--format=%s", f"{release}..{work}", cwd=repo, check=False)
+    return [line for line in out.splitlines() if line.strip()]
+
+
+def is_ancestor(repo: Path, older: str, newer: str) -> bool:
+    return subprocess.run(["git", "merge-base", "--is-ancestor", older, newer], cwd=repo,
+                          capture_output=True).returncode == 0
+
+
+def merge_into_workspace(ws: Path, ref: str, message: str) -> tuple[bool, str]:
+    """Merge `ref` into the checked-out ws (merge commit). Union files are resolved; otherwise abort.
+
+    Returns (True, sha) or (False, conflicting files)."""
+    proc = subprocess.run(["git", "merge", "--no-ff", "-m", message, ref], cwd=ws, capture_output=True, text=True)
+    if proc.returncode == 0:
+        return True, git("rev-parse", "HEAD", cwd=ws)
+    files = git("diff", "--name-only", "--diff-filter=U", cwd=ws, check=False)
+    if files and _resolve_union(ws, files.splitlines()):
+        git("-c", "core.editor=true", "commit", "--no-edit", "-q", cwd=ws)
+        return True, git("rev-parse", "HEAD", cwd=ws)
+    git("merge", "--abort", cwd=ws, check=False)
+    return False, files or proc.stdout.strip() or proc.stderr.strip()
+
+
+def advance_local_branch(host: Path, branch: str, ref: str) -> None:
+    """Move a local branch to `ref` without a remote, only forward and never forced.
+
+    Not checked out: update-ref with the old value (fails if it moved meanwhile). Checked out with a clean
+    tree: fast-forward the checkout. Checked out with local changes: GitError."""
+    sha = git("rev-parse", f"{ref}^{{commit}}", cwd=host)
+    if not ref_exists(host, f"refs/heads/{branch}"):
+        git("update-ref", f"refs/heads/{branch}", sha, "", cwd=host)
+        return
+    previous = git("rev-parse", f"refs/heads/{branch}", cwd=host)
+    if previous == sha:
+        return
+    if not is_ancestor(host, previous, sha):
+        raise GitError(f"{branch} is not an ancestor of {sha[:12]}: refusing to move it (no force)")
+    if current_branch(host) != branch:
+        git("update-ref", f"refs/heads/{branch}", sha, previous, cwd=host)
+    elif not git("status", "--porcelain", "--untracked-files=no", cwd=host):
+        git("merge", "-q", "--ff-only", sha, cwd=host)
+    else:
+        raise GitError(f"{branch} is checked out in {host} with local changes and there is no remote: "
+                       f"move it yourself (git merge --ff-only {sha})")
 
 
 def current_branch(host: Path) -> str:

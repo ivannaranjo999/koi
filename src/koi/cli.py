@@ -428,6 +428,19 @@ def cmd_cost(args) -> int:
     return 0
 
 
+def cmd_release(args) -> int:
+    from koi.engine import Engine
+    from koi.notify import Notifier
+    from koi.store import Store
+
+    cfg = _cfg_ask(args)
+    store = Store(cfg.db_path)
+    e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
+    text = e.release_text(args.version)
+    print(text)
+    return 0 if text.startswith("released") else 1
+
+
 def cmd_logs(args) -> int:
     from koi.store import Store
 
@@ -578,6 +591,13 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("cost", help="spend per role")
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
     s.set_defaults(fn=cmd_cost)
+
+    s = sub.add_parser("release", help="release the work branch: version bump, changelog, tag, push",
+                       description="Merge release-branch hotfixes back, bump the version (from CHANGELOG.md "
+                                   "## Unreleased unless --version), roll the changelog, commit `Release vX.Y.Z`, "
+                                   "verify, fast-forward the release branch, tag and push. Never forces.")
+    s.add_argument("--version", dest="version", metavar="X.Y.Z", help="release this version instead of the computed one")
+    s.set_defaults(fn=cmd_release)
 
     s = sub.add_parser("logs", help="readable transcript of a run (run number or ticket id)", epilog=HINT)
     s.add_argument("target", nargs="?", help="run number or ticket id (a list of recent runs is shown when missing)")

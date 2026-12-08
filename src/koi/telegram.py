@@ -29,6 +29,7 @@ HELP = """koi commands:
 /resume [T-3] - resume
 /cost [today|week|month] - spend
 /usage - subscription usage / budget
+/release [X.Y.Z] - release the work branch (tag, push)
 /stop - stop running agents and pause
 /help - this list"""
 
@@ -142,6 +143,8 @@ class TelegramBot:
             if e.cfg.billing.mode == "api":
                 return e.budget.gate().reason
             return ops.usage_text(e.budget.usage())
+        if cmd == "release":
+            return e.release_text(args[0] if args else None)
         if cmd == "stop":
             n = e.stop_runs(pause=True)
             return f"stopped {n} run(s); koi is paused, /resume to continue"
