@@ -128,11 +128,16 @@ def check_telegram(cfg: Config) -> list[Check]:
 
 
 def check_layout(cfg: Config) -> list[Check]:
+    out: list[Check] = []
     left = migrate.leftovers()
-    if not left:
-        return []
-    return [Check("old ~/.koi layout", False, "leftovers: " + ", ".join(left),
-                  "start koi (`koi up`) to migrate", required=False)]
+    if left:
+        out.append(Check("old ~/.koi layout", False, "leftovers: " + ", ".join(left),
+                         "start koi (`koi up`) to migrate", required=False))
+    unknown = migrate.unknown_leftovers()
+    if unknown:
+        out.append(Check("unknown ~/.koi items", False, "not part of the layout: " + ", ".join(n for n, _ in unknown),
+                         "; ".join(f"{n}: {fix}" for n, fix in unknown), required=False))
+    return out
 
 
 def run_checks(cfg: Config) -> list[Check]:
