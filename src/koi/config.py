@@ -248,8 +248,9 @@ class GlobalConfig:
         return Path(self.projects_root).expanduser()
 
 
-def load_global() -> GlobalConfig:
-    path = paths.global_config()
+def load_global(path: Path | None = None) -> GlobalConfig:
+    """config/koi.yaml (or `path`, e.g. a candidate copy being validated before it is written)."""
+    path = path or paths.global_config()
     raw = yaml.safe_load(path.read_text()) if path.exists() else None
     return _build(GlobalConfig, raw)
 
@@ -262,8 +263,13 @@ def read_dotenv(path: Path) -> dict[str, str]:
     """KEY=VALUE lines of a .env file; comments and empty `KEY=` placeholders are skipped."""
     if not path.exists():
         return {}
+    return parse_dotenv(path.read_text())
+
+
+def parse_dotenv(text: str) -> dict[str, str]:
+    """The KEY=VALUE pairs of .env text, exactly as read_dotenv reads a file."""
     out: dict[str, str] = {}
-    for line in path.read_text().splitlines():
+    for line in text.splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
             continue
@@ -306,8 +312,11 @@ def load_secrets(name: str) -> dict[str, str]:
     return out
 
 
-def load(project: str | Path) -> Config:
-    """Load a project by name (config/projects/<name>.yaml) or from an explicit yaml file path."""
+def load(project: str | Path, *, with_secrets: bool = True) -> Config:
+    """Load a project by name (config/projects/<name>.yaml) or from an explicit yaml file path.
+
+    with_secrets=False skips reading the .env files (no os.environ changes): used to validate a candidate file.
+    """
     if isinstance(project, Path):
         path = project
         raw = yaml.safe_load(path.read_text()) or {}
@@ -340,7 +349,8 @@ def load(project: str | Path) -> Config:
         raise ValueError("billing.mode must be 'subscription' or 'api'")
     if cfg.runner.kind not in ("docker", "local"):
         raise ValueError("runner.kind must be 'docker' or 'local'")
-    cfg.secrets = load_secrets(name)
+    if with_secrets:
+        cfg.secrets = load_secrets(name)
     return cfg
 
 

@@ -1,0 +1,584 @@
+"""The settings schema: one `Setting` per config key, the single source of truth for `koi config` and the
+dashboard. Pure and importable (no CLI or web code).
+
+Scopes and files (all under KOI_HOME, see paths.py):
+    global          config/koi.yaml                 keys without a dot, e.g. `max_parallel`
+    project         config/projects/<n>.yaml        dotted keys, e.g. `billing.max_parallel`
+    secret_shared   config/secrets.env              UPPER_CASE names from config.SECRET_NAMES
+    secret_project  config/projects/<n>.env         the same names, for one project (overrides the shared file)
+
+Defaults are read from the dataclasses in config.py, never repeated here. Secret values are never returned
+and never appear in error messages.
+
+koi loads its config once when it starts (Supervisor/Engine keep the Config objects), so every setting is
+`restart=True`: a change applies the next time koi starts.
+
+`python3 -m koi.settings --markdown` prints the settings table that README.md embeds.
+"""
+
+from __future__ import annotations
+
+import difflib
+import math
+import re
+import sys
+import tempfile
+import textwrap
+from dataclasses import MISSING, dataclass, fields
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from koi import config as config_mod, paths, yamledit
+
+SCOPES = ("global", "project", "secret_shared", "secret_project")
+SECRET_SCOPES = ("secret_shared", "secret_project")
+TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path")
+GROUPS = {
+    "billing": "subscription or API, agents at once, spending caps",
+    "limits": "timeouts, attempts, how many agents and tickets at once",
+    "git": "branches, push, pull requests, merging, releases",
+    "models": "which Claude model each tier and role uses",
+    "notifications": "Telegram",
+    "runner": "Docker or local, image, CPU and memory",
+    "brain": "the project brain (notes agents read first)",
+    "general": "dashboard, where projects live, project on/off",
+}
+
+# dataclass fields that deliberately have no Setting (the coverage test reads this)
+NOT_SETTINGS = {
+    ("RoleConfig", "tools"): "tool allow-lists: edit with `koi config edit`",
+    ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
+}
+
+
+@dataclass(frozen=True)
+class Setting:
+    key: str
+    scope: str
+    type: str
+    default: Any = None
+    help: str = ""
+    group: str = "general"
+    choices: tuple = ()
+    min: float | None = None
+    max: float | None = None
+    secret: bool = False
+    restart: bool = True  # koi reads its config once at start
+    nullable: bool = False
+    family: str = ""  # generated keys share one row in the docs, e.g. roles.<role>.model
+
+    @property
+    def path(self) -> list[str]:
+        """Where the key lives inside its YAML file."""
+        return self.key.split(".")
+
+
+class _Reset:
+    def __repr__(self) -> str:
+        return "RESET"
+
+
+RESET = _Reset()  # apply_changes({key: RESET}) resets a key to its default
+
+
+def _default(cls, name: str) -> Any:
+    f = next(f for f in fields(cls) if f.name == name)
+    if f.default is not MISSING:
+        return f.default
+    if f.default_factory is not MISSING:
+        return f.default_factory()
+    return None
+
+
+# key -> (type, group, help, extra) for every plain dataclass field; defaults come from the dataclass
+_GLOBAL = {
+    "max_parallel": ("int", "limits", "agents at once across all projects", {"min": 1}),
+    "projects_root": ("path", "general", "where `koi project new` creates repositories", {}),
+    "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
+    "dashboard_port": ("int", "general", "port of the web dashboard", {"min": 1, "max": 65535}),
+    "dashboard_image": ("str", "general", "Docker image of the dashboard", {}),
+    "tick_seconds": ("int", "limits", "seconds between supervisor ticks", {"min": 1}),
+}
+
+_SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
+    "billing": (config_mod.BillingConfig, {
+        "mode": ("enum", "billing", "subscription (your Claude plan) or api (ANTHROPIC_API_KEY)",
+                 {"choices": ("subscription", "api")}),
+        "max_parallel": ("int", "billing", "agents at once for this project", {"min": 1}),
+        "reserve_for_me": ("float", "billing", "subscription: share of each usage window kept for you",
+                           {"min": 0, "max": 1}),
+        "slow_band": ("float", "billing", "subscription: drop to 1 agent this far below the stop line",
+                      {"min": 0, "max": 1}),
+        "per_ticket_usd": ("float", "billing", "api mode: spending cap per ticket (USD)", {"min": 0}),
+        "per_day_usd": ("float", "billing", "api mode: spending cap per day (USD)", {"min": 0}),
+        "per_month_usd": ("float", "billing", "api mode: spending cap per month (USD)", {"min": 0}),
+        "warn_at": ("float", "billing", "api mode: warn at this share of a cap", {"min": 0, "max": 1}),
+    }),
+    "runner": (config_mod.RunnerConfig, {
+        "kind": ("enum", "runner", "docker (isolated, recommended) or local (runs on this machine)",
+                 {"choices": ("docker", "local")}),
+        "image": ("str", "runner", "agent image (build with `koi image build`)", {}),
+        "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
+        "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
+    }),
+    "limits": (config_mod.LimitsConfig, {
+        "run_timeout_min": ("int", "limits", "minutes before a run is stopped", {"min": 1}),
+        "max_attempts": ("int", "limits", "failed runs per stage before a human is asked", {"min": 1}),
+        "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
+        "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
+                                 {"min": 0}),
+        "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",
+                        {"min": 0}),
+        "plan_ahead": ("int", "limits", "planned-but-not-started tickets per project", {"min": 1}),
+        "max_same_file": ("int", "limits", "most in-flight tickets that may touch the same file", {"min": 1}),
+        "tick_seconds": ("int", "limits", "seconds between engine ticks", {"min": 1}),
+        "remote_sync_minutes": ("int", "limits", "minutes between fetches of the remote", {"min": 0}),
+    }),
+    "git": (config_mod.GitConfig, {
+        "remote": ("str", "git", "git remote koi pushes to", {}),
+        "base_branch": ("str", "git", "legacy single-branch key: the default for release_branch", {}),
+        "work_branch": ("str", "git", "agents branch from here and auto-merge lands here (null: release_branch)",
+                        {"nullable": True}),
+        "release_branch": ("str", "git", "where releases live (null: base_branch)", {"nullable": True}),
+        "release": ("enum", "git", "auto: release by itself when idle; manual: only `koi release`",
+                    {"choices": ("auto", "manual")}),
+        "release_every": ("int", "git", "merged tickets per release (0 = off)", {"min": 0}),
+        "push": ("bool", "git", "push branches that pass review and tests", {}),
+        "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
+        "auto_merge": ("bool", "git", "merge by itself once review and tests pass", {}),
+        "verify_command": ("str", "git", "run on the merged code before pushing (null: skip)", {"nullable": True}),
+        "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
+        "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
+        "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),
+        "integrate_early": ("bool", "git", "after each merge, merge the work branch into in-flight branches", {}),
+    }),
+    "models": (config_mod.ModelsConfig, {
+        "small": ("str", "models", "model of the small tier", {}),
+        "medium": ("str", "models", "model of the medium tier", {}),
+        "large": ("str", "models", "model of the large tier", {}),
+        "default_complexity": ("enum", "models", "complexity of tickets the planner has not rated",
+                               {"choices": config_mod.TIERS}),
+        "escalate": ("bool", "models", "each failed attempt moves the next run one tier up", {}),
+    }),
+    "brain": (config_mod.BrainConfig, {
+        "enabled": ("bool", "brain", "give agents the project brain and update it after merges", {}),
+        "path": ("path", "brain", "where the notes live (null: projects/<n>/brain)", {"nullable": True}),
+        "max_note_lines": ("int", "brain", "longer notes are rejected", {"min": 1}),
+        "max_context_bytes": ("int", "brain", "area notes stop being added to a run's context past this size",
+                              {"min": 0}),
+        "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
+    }),
+    "telegram": (config_mod.TelegramConfig, {
+        "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),
+    }),
+}
+
+_ROLE_FIELDS = {
+    "model": ("str", "models", "auto (pick by ticket complexity) or a fixed model for this role, e.g. opus", {}),
+    "max_parallel": ("int", "limits", "agents of this role at once", {"min": 0}),
+    "max_turns": ("int", "limits", "most agent turns per run of this role", {"min": 1}),
+}
+
+_SECRETS = {
+    "ANTHROPIC_API_KEY": ("billing", "API key for billing.mode api"),
+    "CLAUDE_CODE_OAUTH_TOKEN": ("billing", "subscription token from `claude setup-token`"),
+    "GITHUB_TOKEN": ("git", "opens pull requests (fine-grained, this repo only)"),
+    "TELEGRAM_BOT_TOKEN": ("notifications", "token of your Telegram bot"),
+}
+
+
+def _build_registry() -> dict[str, Setting]:
+    out: list[Setting] = []
+
+    def add(key, scope, spec, default, family=""):
+        typ, group, help_, extra = spec
+        out.append(Setting(key=key, scope=scope, type=typ, default=default, help=help_, group=group,
+                           family=family, **extra))
+
+    for name, spec in _GLOBAL.items():
+        add(name, "global", spec, _default(config_mod.GlobalConfig, name))
+    out.append(Setting("project.enabled", "project", "bool", _default(config_mod.Config, "enabled"),
+                       "koi works on this project (false: it is skipped)", "general"))
+    out.append(Setting("project.repo", "project", "path", None, "the project's git repository (required)",
+                       "general"))
+    for section, (cls, specs) in _SECTIONS.items():
+        for name, spec in specs.items():
+            add(f"{section}.{name}", "project", spec, _default(cls, name))
+    routing = config_mod._default_routing()
+    for role in config_mod.ROLES:
+        for complexity in config_mod.TIERS:
+            out.append(Setting(f"models.routing.{role}.{complexity}", "project", "enum", routing[role][complexity],
+                               "model tier this role uses for tickets of this complexity", "models",
+                               choices=config_mod.TIERS, family="models.routing.<role>.<complexity>"))
+    for role in config_mod.ROLES:
+        base = config_mod.DEFAULT_ROLES[role]
+        for name, spec in _ROLE_FIELDS.items():
+            add(f"roles.{role}.{name}", "project", spec, getattr(base, name), family=f"roles.<role>.{name}")
+    for name in config_mod.SECRET_NAMES:
+        group, help_ = _SECRETS.get(name, ("general", "secret"))
+        scope = "secret_project" if name in config_mod.PROJECT_ONLY_SECRETS else "secret_shared"
+        out.append(Setting(name, scope, "str", None, help_, group, secret=True))
+    return {s.key: s for s in out}
+
+
+REGISTRY: dict[str, Setting] = _build_registry()
+
+
+def all_settings(group: str | None = None) -> list[Setting]:
+    return [s for s in REGISTRY.values() if group is None or s.group == group]
+
+
+def find(key: str) -> Setting:
+    if key in REGISTRY:
+        return REGISTRY[key]
+    close = difflib.get_close_matches(key, list(REGISTRY), n=3)
+    hint = f" Did you mean: {', '.join(close)}?" if close else " See `koi config list`."
+    raise ValueError(f"unknown setting {key!r}.{hint}")
+
+
+# ------------------------------------------------------------------ parse and validate
+_TRUE = {"true", "yes", "on", "1"}
+_FALSE = {"false", "no", "off", "0"}
+
+
+def _what(s: Setting, text: Any) -> str:
+    """The offending input, for messages; secrets are never shown."""
+    return "" if s.secret else f" (got {text!r})"
+
+
+def _split_list(text: str) -> list:
+    t = text.strip()
+    if t.startswith("["):
+        try:
+            v = yaml.safe_load(t)
+        except yaml.YAMLError:
+            raise ValueError("not a valid list")
+        if not isinstance(v, list):
+            raise ValueError("not a valid list")
+        return v
+    return [x for x in re.split(r"[,\s]+", t) if x]
+
+
+def parse(setting: Setting, text: Any) -> Any:
+    """A CLI string or a JSON value -> the typed value. Raises ValueError with a human message."""
+    s = setting
+    if not isinstance(text, str):
+        if text is None and (s.nullable or s.secret):
+            return None
+        if s.type == "float" and isinstance(text, int) and not isinstance(text, bool):
+            return float(text)
+        return text  # validate() checks the type
+    raw = text
+    text = text.strip()
+    if s.secret:
+        return raw.rstrip("\r\n")
+    if s.nullable and text.lower() in ("", "null", "none", "~"):
+        return None
+    try:
+        if s.type == "int":
+            return int(text)
+        if s.type == "float":
+            v = float(text)
+            if not math.isfinite(v):
+                raise ValueError
+            return v
+        if s.type == "bool":
+            low = text.lower()
+            if low in _TRUE:
+                return True
+            if low in _FALSE:
+                return False
+            raise ValueError
+        if s.type == "list_int":
+            return [int(x) for x in _split_list(text)]
+        if s.type == "list_str":
+            return [str(x) for x in _split_list(text)]
+    except ValueError:
+        raise ValueError(f"{s.key}: expected {_expect(s)}{_what(s, raw)}") from None
+    return text
+
+
+def _expect(s: Setting) -> str:
+    return {
+        "int": "a whole number", "float": "a number", "bool": "true or false (yes/no, on/off)",
+        "list_int": "a list of whole numbers, e.g. 1,2 or [1, 2]", "list_str": "a list, e.g. a,b or [a, b]",
+        "enum": "one of " + ", ".join(map(str, s.choices)), "path": "a path", "str": "text",
+    }[s.type]
+
+
+def validate(setting: Setting, value: Any) -> Any:
+    """Check a typed value; returns it (ints become floats for float settings). Raises ValueError."""
+    s = setting
+    bad = ValueError(f"{s.key}: expected {_expect(s)}{_what(s, value)}")
+    if value is None:
+        if s.nullable:
+            return None
+        raise ValueError(f"{s.key}: a value is required" + ("" if s.secret else "; use `koi config unset` "
+                                                                                 "to go back to the default"))
+    if s.secret:
+        if not isinstance(value, str) or not value:
+            raise ValueError(f"{s.key}: expected a non-empty secret")
+        try:
+            yamledit.env_quote(value)
+        except ValueError as e:
+            raise ValueError(f"{s.key}: {e}") from None
+        return value
+    if s.type in ("int", "float"):
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise bad
+        if s.type == "int" and not isinstance(value, int):
+            raise bad
+        if s.type == "float":
+            value = float(value)
+            if not math.isfinite(value):
+                raise bad
+        if s.min is not None and value < s.min:
+            raise ValueError(f"{s.key}: must be at least {s.min}{_what(s, value)}")
+        if s.max is not None and value > s.max:
+            raise ValueError(f"{s.key}: must be at most {s.max}{_what(s, value)}")
+        return value
+    if s.type == "bool":
+        if not isinstance(value, bool):
+            raise bad
+        return value
+    if s.type == "enum":
+        if value not in s.choices:
+            raise bad
+        return value
+    if s.type in ("str", "path"):
+        if not isinstance(value, str) or not value.strip() or "\n" in value:
+            raise ValueError(f"{s.key}: expected non-empty text on one line{_what(s, value)}")
+        return value
+    if s.type in ("list_int", "list_str"):
+        item = int if s.type == "list_int" else str
+        if not isinstance(value, list) or any(isinstance(v, bool) or not isinstance(v, item) for v in value):
+            raise bad
+        if item is str and any(not v.strip() or "\n" in v for v in value):
+            raise bad
+        return list(value)
+    raise bad
+
+
+# ------------------------------------------------------------------ files
+def _check_scope(setting: Setting, scope: str) -> None:
+    if scope not in SCOPES:
+        raise ValueError(f"unknown scope {scope!r} (one of {', '.join(SCOPES)})")
+    ok = scope in SECRET_SCOPES if setting.secret else scope == setting.scope
+    if not ok:
+        raise ValueError(f"{setting.key} is a {setting.scope} setting, not {scope}")
+
+
+def file_for(scope: str, name: str | None = None) -> Path:
+    """The file a scope lives in. Project scopes need the project name."""
+    if scope == "global":
+        return paths.global_config()
+    if scope == "secret_shared":
+        return paths.secrets_env()
+    if not name:
+        raise ValueError(f"{scope} settings need a project (pass -p NAME)")
+    if scope == "project":
+        return paths.project_config(name)
+    if scope == "secret_project":
+        return paths.project_env(name)
+    raise ValueError(f"unknown scope {scope!r}")
+
+
+def _read(scope: str, name: str | None) -> str:
+    path = file_for(scope, name)
+    if path.exists():
+        return path.read_text()
+    if scope == "project":
+        raise ValueError(f"no project named {name!r} (run `koi init`)")
+    return ""
+
+
+def _lookup(data: Any, path: list[str]) -> tuple[bool, Any]:
+    for p in path:
+        if not isinstance(data, dict) or p not in data:
+            return False, None
+        data = data[p]
+    return True, data
+
+
+def get(scope: str, name: str | None, key: str) -> dict:
+    """{key, value, default, is_default, set, restart}. For secrets only {key, secret, set, is_default}: the
+    value is never returned. `set` means the key is in the file; `value` falls back to the default."""
+    s = find(key)
+    _check_scope(s, scope)
+    text = _read(scope, name)
+    if s.secret:
+        present = s.key in config_mod.parse_dotenv(text)
+        return {"key": s.key, "secret": True, "set": present, "is_default": not present, "restart": s.restart}
+    try:
+        data = yaml.safe_load(text) if text else None
+    except yaml.YAMLError as e:
+        raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
+    present, value = _lookup(data, s.path)
+    if not present:
+        value = s.default
+    return {"key": s.key, "value": value, "default": s.default, "is_default": value == s.default,
+            "set": present, "restart": s.restart}
+
+
+def check_text(scope: str, name: str | None, text: str) -> None:
+    """Raise ValueError when `text` would not load as this scope's file (checked on a temp copy)."""
+    if scope in SECRET_SCOPES:
+        config_mod.parse_dotenv(text)
+        return
+    with tempfile.TemporaryDirectory(prefix="koi-config-") as d:
+        tmp = Path(d) / ("koi.yaml" if scope == "global" else f"{name}.yaml")
+        tmp.write_text(text)
+        try:
+            if scope == "global":
+                config_mod.load_global(tmp)
+            else:
+                config_mod.load(tmp, with_secrets=False)
+        except Exception as e:  # any loader failure means koi would not start with this file
+            detail = f"missing key {e}" if isinstance(e, KeyError) else str(e)
+            raise ValueError(f"the change would break the config: {detail}") from None
+
+
+def write_file(scope: str, name: str | None, text: str) -> Path:
+    """Back up the current file and replace it atomically (.env files: mode 600)."""
+    path = file_for(scope, name)
+    yamledit.backup(path)
+    yamledit.atomic_write(path, text, mode=0o600 if scope in SECRET_SCOPES else None)
+    return path
+
+
+def apply_changes(scope: str, name: str | None, changes: dict[str, Any]) -> Path | None:
+    """Validate every change first, then write the file once. A value of RESET goes back to the default.
+    Returns the file written, or None when nothing changed. Raises ValueError and writes nothing on error."""
+    plan: list[tuple[Setting, Any]] = []
+    errors: list[str] = []
+    for key, raw in changes.items():
+        try:
+            s = find(key)
+            _check_scope(s, scope)
+            plan.append((s, RESET if raw is RESET else validate(s, parse(s, raw))))
+        except ValueError as e:
+            errors.append(str(e))
+    if errors:
+        raise ValueError("\n".join(errors))
+    old = _read(scope, name)
+    new = old
+    for s, value in plan:
+        if scope in SECRET_SCOPES:
+            new = yamledit.env_unset(new, s.key) if value is RESET else yamledit.env_set(new, s.key, value)
+        elif value is RESET:
+            new = yamledit.delete_key(new, s.path)
+        else:
+            new = yamledit.set_value(new, s.path, value)
+    if new == old:
+        if scope in SECRET_SCOPES and file_for(scope, name).exists():
+            file_for(scope, name).chmod(0o600)
+        return None
+    check_text(scope, name, new)
+    return write_file(scope, name, new)
+
+
+def set_value(scope: str, name: str | None, key: str, value: Any) -> Path | None:
+    return apply_changes(scope, name, {key: value})
+
+
+def reset_to_default(scope: str, name: str | None, key: str) -> Path | None:
+    """Remove the key from its file (a .env key becomes an empty `KEY=` placeholder)."""
+    return apply_changes(scope, name, {key: RESET})
+
+
+# ------------------------------------------------------------------ docs
+def show(value: Any) -> str:
+    """A value as YAML text (what `koi config get` prints)."""
+    if value is None:
+        return "null"
+    try:
+        return yamledit.format_scalar(value)
+    except ValueError:
+        return str(value)
+
+
+def _allowed(s: Setting) -> str:
+    if s.secret:
+        return "secret"
+    if s.choices:
+        return " \\| ".join(map(str, s.choices))
+    parts = []
+    if s.min is not None and s.max is not None:
+        parts.append(f"{s.min}–{s.max}")
+    elif s.min is not None:
+        parts.append(f"≥ {s.min}")
+    elif s.max is not None:
+        parts.append(f"≤ {s.max}")
+    if s.nullable:
+        parts.append("or null")
+    return " ".join(parts)
+
+
+def _default_cell(s: Setting) -> str:
+    if s.secret:
+        return "—"
+    if s.key == "project.repo":
+        return "(required)"
+    return f"`{show(s.default)}`"
+
+
+def markdown() -> str:
+    """The settings table for README.md (key | type | default | allowed | restart | help)."""
+    lines = [
+        "| key | type | default | allowed | restart | help |",
+        "|---|---|---|---|---|---|",
+    ]
+    families: dict[str, list[Setting]] = {}
+    for s in REGISTRY.values():
+        if s.family:
+            families.setdefault(s.family, []).append(s)
+    seen: set[str] = set()
+    for s in REGISTRY.values():
+        key, default, help_ = s.key, _default_cell(s), s.help
+        if s.family:
+            if s.family in seen:
+                continue
+            seen.add(s.family)
+            members = families[s.family]
+            key = s.family
+            defaults = {show(m.default) for m in members}
+            if len(defaults) == 1:
+                default = f"`{defaults.pop()}`"
+            elif s.family.startswith("roles."):
+                default = ", ".join(f"{m.key.split('.')[1]} `{show(m.default)}`" for m in members)
+            else:
+                default = "per role (`koi config list`)"
+        typ = "secret" if s.secret else s.type
+        restart = "yes" if s.restart else "no"
+        lines.append(f"| `{key}` | {typ} | {default} | {_allowed(s)} | {restart} | {help_} |")
+    return "\n".join(lines) + "\n"
+
+
+def epilog() -> str:
+    """The settings per group, for `koi config -h`."""
+    out = ["settings by group (koi config list --group G shows values):"]
+    for group, about in GROUPS.items():
+        keys = []
+        for s in all_settings(group):
+            k = s.family or s.key
+            if k not in keys:
+                keys.append(k)
+        if keys:
+            out.append(f"  {group}: {about}")
+            out.append(textwrap.fill(", ".join(keys), 100, initial_indent="    ", subsequent_indent="    "))
+    return "\n".join(out)
+
+
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if argv != ["--markdown"]:
+        print("usage: python3 -m koi.settings --markdown", file=sys.stderr)
+        return 2
+    sys.stdout.write(markdown())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
