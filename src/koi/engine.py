@@ -271,14 +271,35 @@ class Engine:
         per_role: dict[str, int] = {}
         for r in active:
             per_role[r["role"]] = per_role.get(r["role"], 0) + 1
-        # tickets whose branches are in flight; a fresh overlapping ticket waits for them
+        # tickets whose branches are in flight; a fresh ticket waits only when max_same_file of them share a file
         _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead)
         waiting_ids = {t.id for t in waiting}
-        holders = [(t.id, t.touches) for t in tickets
+        cap = max(1, int(self.cfg.limits.max_same_file))
+        holders = [(t.id, ops.effective_touches(self.cfg.repo, t)) for t in tickets
                    if t.status in HOLDING_STATUSES and t.meta.get("branch") and t.touches]
+        holders = [(hid, ht) for hid, ht in holders if ht]
+
+        def is_fresh(t: Ticket) -> bool:
+            return role_for(t) in CODING_ROLES and not t.meta.get("branch") and bool(t.touches)
+
+        def overlap_count(t: Ticket) -> int:
+            if not is_fresh(t):
+                return 0
+            mine = ops.effective_touches(self.cfg.repo, t)
+            return sum(1 for hid, ht in holders if hid != t.id and touches_overlap(mine, ht))
+
+        def at_cap(t: Ticket) -> bool:
+            for pat in ops.effective_touches(self.cfg.repo, t):
+                if sum(1 for hid, ht in holders if hid != t.id and touches_overlap([pat], ht)) >= cap:
+                    return True
+            return False
+
         out = []
-        for t in sorted((t for t in tickets if t.id not in busy and self.ready(t, tickets)),
-                        key=lambda t: (t.priority, t.number)):
+        # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
+        remaining = [t for t in tickets if t.id not in busy and self.ready(t, tickets)]
+        while remaining:
+            t = min(remaining, key=lambda t: (t.priority, overlap_count(t) > 0, t.number))
+            remaining.remove(t)
             role = role_for(t)
             if role is None or per_role.get(role, 0) >= self.cfg.roles[role].max_parallel:
                 continue
@@ -287,11 +308,11 @@ class Engine:
             if self.budget.ticket_over_budget(t.id):
                 self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")
                 continue
-            fresh = role in CODING_ROLES and not t.meta.get("branch") and t.touches
-            if fresh and any(hid != t.id and touches_overlap(t.touches, ht) for hid, ht in holders):
+            fresh = is_fresh(t)
+            if fresh and at_cap(t):
                 continue
             if fresh:
-                holders.append((t.id, t.touches))
+                holders.append((t.id, ops.effective_touches(self.cfg.repo, t)))
             per_role[role] = per_role.get(role, 0) + 1
             out.append((t, role))
         return out

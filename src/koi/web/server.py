@@ -259,6 +259,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     active = {r["ticket_id"]: r for r in store.active_runs()}
     waiting = _waiting_ids(cfg, board.tickets(), active)
     return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
+            "shares_with": ops.shares_with(cfg.repo, board.tickets(), t),
             "handoffs": [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)],
             "runs": [run_row(r) for r in store.runs(t.id, 50)]}
 

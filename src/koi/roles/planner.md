@@ -36,7 +36,7 @@ then: [uiux]            # coding roles that continue on the same branch after `r
 ## How to test
 ```
 
-Give `touches` whenever you can predict the files, so koi does not run tickets that change the same files at once.
+Give `touches` whenever you can predict the files, so koi can prefer tickets that do not overlap. It is a preference, not a lock: tickets that share files still run in parallel (up to a cap) and merge later.
 
 Order the tickets so that dependencies come first. Prefer fewer, meaningful tickets over many tiny ones.
 

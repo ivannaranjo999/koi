@@ -94,6 +94,7 @@ class LimitsConfig:
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
+    max_same_file: int = 3  # most in-flight tickets that may touch the same file (touches is a preference, not a lock)
     tick_seconds: int = 5
     remote_sync_minutes: int = 5
 
@@ -400,7 +401,8 @@ limits:
   max_attempts: 2
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
-  plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans are exempt)
+  plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
+  max_same_file: 3          # most in-flight tickets that may touch the same file; they merge later (CHANGELOG.md never counts)
 
 git:
   remote: origin

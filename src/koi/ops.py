@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 
 from koi import brain as brain_mod
+from koi import gitops
 from koi import usage as usage_mod
 from koi.board import Board
 from koi.store import Store
@@ -28,6 +29,7 @@ def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahea
 
     Planned-ahead = `planned` tickets without a branch (incl. split children) plus fresh backlog tickets
     being planned right now. Re-plans (`replans` > 0 or a branch) are never limited or counted.
+    Fresh priority 1/2 tickets are always allowed, even when the queue is full.
     Returns (allowed, waiting), both ordered by (priority, number)."""
     status = {t.id: t.status for t in tickets}
 
@@ -39,7 +41,37 @@ def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahea
                 or (fresh(t) and t.id in planning_ids))
     idle = sorted((t for t in tickets if fresh(t) and t.id not in planning_ids), key=lambda t: (t.priority, t.number))
     free = max(0, max(1, int(plan_ahead)) - ahead)
-    return idle[:free], idle[free:]
+    urgent = [t for t in idle[free:] if t.priority <= 2]  # p1/p2 ideas jump the queue
+    return sorted(idle[:free] + urgent, key=lambda t: (t.priority, t.number)), [t for t in idle[free:] if t.priority > 2]
+
+
+def effective_touches(repo, t) -> list[str]:
+    """A ticket's `touches` without literal union-merge files (CHANGELOG.md): those never conflict."""
+    out = []
+    for p in t.touches:
+        if any(c in p for c in "*?[") or not gitops.is_union_file(repo, p.strip().lstrip("./") or p):
+            out.append(p)
+    return out
+
+
+def shares_with(repo, tickets: list, t) -> dict[str, list[str]]:
+    """In-flight tickets (branch, in progress/review/testing) whose touches overlap `t`'s: {id: [files]}."""
+    from koi.engine import HOLDING_STATUSES, _norm_path, touches_overlap  # lazy: engine imports ops
+
+    mine = effective_touches(repo, t)
+    out: dict[str, list[str]] = {}
+    for o in tickets:
+        if o.id == t.id or o.status not in HOLDING_STATUSES or not o.meta.get("branch"):
+            continue
+        theirs = effective_touches(repo, o)
+        files = [_norm_path(p) for p in mine if touches_overlap([p], theirs)]
+        if files:
+            out[o.id] = files
+    return out
+
+
+def shares_lines(repo, tickets: list, t) -> list[str]:
+    return [f"shares {', '.join(files)} with {oid} (will merge)" for oid, files in shares_with(repo, tickets, t).items()]
 
 
 def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False) -> str:
@@ -90,6 +122,7 @@ def create_goal(board: Board, text: str, details: str | None = None, priority: i
 def show_text(cfg, board: Board, store: Store, tid: str) -> str:
     t = board.get(tid)
     lines = [t.text()]
+    lines += shares_lines(cfg.repo, board.tickets(), t)
     hs = board.handoffs(t.id)
     if hs:
         lines += [f"--- latest handoff: {hs[-1].name} ---", hs[-1].read_text()]
