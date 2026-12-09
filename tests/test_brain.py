@@ -37,7 +37,7 @@ def test_assemble_copies_brief_map_and_listed_existing_areas(tmp_path):
     dest = tmp_path / "ctx" / "brain"
     got = brain.assemble(b, ["Engine", "Missing", "../etc", "Engine"], dest, 10_000)
     assert got == ["Brief.md", "Map.md", "Map - Engine.md"]
-    assert sorted(p.name for p in dest.iterdir()) == sorted(got)
+    assert sorted(p.name for p in dest.iterdir()) == sorted(got + ["Decisions (tail).md"])
 
 
 def test_assemble_honours_max_bytes_for_area_notes(tmp_path):
@@ -95,7 +95,7 @@ def test_validate_rules(tmp_path):
     (d / "Map - Pem.md").write_text(note("-----BEGIN RSA PRIVATE KEY-----"))
     (d / "Map - Env.md").write_text(note("GITHUB_TOKEN=abc"))
     (d / "Map - Plain.md").write_text(note("no link", link=False))
-    ok, problems = brain.validate(sorted(d.iterdir()), 60)
+    ok, problems = brain.validate(sorted(d.iterdir()), 60, append_only=())
     assert [p.name for p in ok] == ["Brief.md"]
     assert "Map - Plain.md: has no [[wikilink]]" in "\n".join(problems)
     text = "\n".join(problems)
@@ -122,7 +122,7 @@ def test_stage_then_apply(tmp_path):
     out.mkdir()
     (out / "Brief.md").write_text(note("v1"))
     (out / "Bad.md").write_text(note("x"))
-    staged, problems = brain.stage(out, pending, 60)
+    staged, problems, _ = brain.stage(out, pending, 60)
     assert staged == ["Brief.md"] and len(problems) == 1
     # a later run overwrites the same name
     (out / "Brief.md").write_text(note("v2"))
@@ -135,7 +135,7 @@ def test_stage_then_apply(tmp_path):
 
 
 def test_stage_without_out_brain(tmp_path):
-    assert brain.stage(tmp_path / "missing", tmp_path / "p", 60) == ([], [])
+    assert brain.stage(tmp_path / "missing", tmp_path / "p", 60) == ([], [], [])
     assert not (tmp_path / "p").exists()
 
 
@@ -240,3 +240,101 @@ def test_mark_done_applies_staged_notes_once(cfg):
     assert (cfg.brain_dir / "Brief.md").read_text() == note("from ticket")
     ops.mark_done(cfg, store, board, t.id, "marked done")  # again: no second log line
     assert (cfg.brain_dir / "Log.md").read_text().count(f"[[{t.id}]]") == 1
+
+
+# ------------------------------------------------------------------ append-only, un-stage, tail
+DEC = "---\nupdated: 2026-12-01\ntags: [decisions]\n---\n- 2026-12-01 T-001 first\n- 2026-12-02 T-002 second\n"
+
+
+def _pend(tmp_path, name, text):
+    p = tmp_path / "pending"
+    p.mkdir(exist_ok=True)
+    (p / name).write_text(text)
+    return p
+
+
+def test_partial_decisions_is_appended_never_overwrites(tmp_path):
+    b = tmp_path / "b"
+    b.mkdir()
+    (b / "Decisions.md").write_text(DEC)
+    pending = _pend(tmp_path, "Decisions.md", "- 2026-12-09 T-064 new\n")
+    assert brain.apply(pending, b, day="2026-12-09") == ["Decisions.md"]
+    text = (b / "Decisions.md").read_text()
+    assert "T-001 first" in text and "T-002 second" in text
+    assert text.rstrip().endswith("- 2026-12-09 T-064 new")
+    assert "updated: 2026-12-09" in text and "tags: [decisions]" in text
+
+
+def test_append_has_no_duplicates_even_for_a_full_old_style_file(tmp_path):
+    b = tmp_path / "b"
+    b.mkdir()
+    (b / "Decisions.md").write_text(DEC)
+    full = DEC.replace("updated: 2026-12-01", "updated: 2026-12-09") + "- 2026-12-09 T-064 new\n"
+    for _ in range(2):
+        brain.apply(_pend(tmp_path, "Decisions.md", full), b, day="2026-12-09")
+    text = (b / "Decisions.md").read_text()
+    assert text.count("T-001 first") == 1 and text.count("T-064 new") == 1
+
+
+def test_append_creates_missing_decisions_and_log_inserts_newest_first(tmp_path):
+    b = tmp_path / "b"
+    brain.apply(_pend(tmp_path, "Decisions.md", "- a\n"), b, day="2026-12-09")
+    assert (b / "Decisions.md").read_text().startswith("---\nupdated: 2026-12-09\n---\n- a")
+    (b / "Log.md").write_text("---\nupdated: 2026-12-01\n---\n# Log\n\n- 2026-12-01 [[T-001]] old\n")
+    brain.apply(_pend(tmp_path, "Log.md", "- 2026-12-05 [[T-009]] newer\n"), b, day="2026-12-09")
+    lines = (b / "Log.md").read_text().splitlines()
+    assert lines.index("- 2026-12-05 [[T-009]] newer") < lines.index("- 2026-12-01 [[T-001]] old")
+
+
+def test_check_note_append_only_needs_no_frontmatter_or_link_and_limits_additions():
+    assert brain.check_note("Decisions.md", "- one\n", 60) is None
+    assert brain.check_note("Decisions.md", "- x\n" * 61, 60)
+    assert brain.check_note("Decisions.md", "- TOKEN=abc\n", 60)
+    assert brain.check_note("Decisions.md", "- one\n", 60, append_only=()) 
+
+
+def test_stage_merges_append_only_additions_across_runs(tmp_path):
+    out, pending = tmp_path / "out", tmp_path / "p"
+    out.mkdir()
+    (out / "Decisions.md").write_text("- one\n- two\n")
+    brain.stage(out, pending, 60)
+    (out / "Decisions.md").write_text("- two\n- three\n")
+    staged, problems, _ = brain.stage(out, pending, 60)
+    assert staged == ["Decisions.md"] and problems == []
+    assert (pending / "Decisions.md").read_text().splitlines() == ["- one", "- two", "- three"]
+
+
+def test_stage_unstages_with_empty_file_or_delete_marker(tmp_path):
+    out, pending = tmp_path / "out", tmp_path / "p"
+    out.mkdir()
+    (out / "Brief.md").write_text(note())
+    (out / "Map - Engine.md").write_text(note())
+    brain.stage(out, pending, 60)
+    (out / "Brief.md").write_text("  \n")
+    (out / "Map - Engine.md").unlink()
+    (out / "Map - Engine.md.delete").write_text("")
+    (out / "Nope.md.delete").write_text("")
+    staged, problems, unstaged = brain.stage(out, pending, 60)
+    assert staged == [] and problems == [] and unstaged == ["Brief.md", "Map - Engine.md"]
+    assert not pending.exists()
+
+
+def test_assemble_writes_decisions_tail_but_it_cannot_be_staged(tmp_path):
+    b, ctx = tmp_path / "b", tmp_path / "ctx"
+    b.mkdir()
+    (b / "Brief.md").write_text(note())
+    brain.assemble(b, [], ctx, 1000)
+    assert not (ctx / "Decisions (tail).md").exists()
+    (b / "Decisions.md").write_text("---\nupdated: 2026-12-01\n---\n" + "".join(f"- d{i}\n" for i in range(30)))
+    brain.assemble(b, [], ctx, 1000)
+    tail = (ctx / "Decisions (tail).md").read_text().splitlines()
+    assert tail == [f"- d{i}" for i in range(10, 30)]
+    assert not brain.valid_name("Decisions (tail).md")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "Decisions (tail).md").write_text("- x\n")
+    assert brain.stage(out, tmp_path / "p", 60)[0] == []
+
+
+def test_append_only_default_config():
+    assert config_mod.BrainConfig().append_only == ["Decisions.md", "Log.md"]

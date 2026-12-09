@@ -1,5 +1,6 @@
 """End-to-end pipeline tests with a fake runner standing in for Claude Code."""
 
+import shutil
 import pytest
 
 from koi import gitops, ops
@@ -864,3 +865,37 @@ def test_brain_warning_after_merge_for_broken_links_and_big_notes(cfg):
     assert len(ev) == 1
     assert "Brief: [[Map - Gone]]" in ev[0]["message"] and "T-001" not in ev[0]["message"]
     assert "Brief is near the 60-line limit" in ev[0]["message"]
+
+
+def test_brain_unstage_and_partial_decisions_through_the_engine(cfg):
+    pend = cfg.brain_pending_dir
+    cfg.brain_dir.mkdir()
+    (cfg.brain_dir / "Decisions.md").write_text("---\nupdated: 2026-01-01\n---\n- keep me\n")
+
+    def agent(role, spec):
+        out = spec.workdir / "out" / "brain"
+        if role == "programmer":
+            (out / "Brief.md").write_text(BRIEF)
+            (out / "Decisions.md").write_text("- new line\n")
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Add feature")
+    e.stage_brain(t.id, _write_out(cfg, {"Brief.md": BRIEF, "Decisions.md": "- new line\n"}), "programmer")
+    assert (pend / t.id / "Brief.md").exists()
+    e.stage_brain(t.id, _write_out(cfg, {"Brief.md.delete": ""}), "programmer")
+    assert not (pend / t.id / "Brief.md").exists()
+    assert any(ev["kind"] == "brain_unstaged" for ev in e.store.events(100))
+    e.apply_brain(e.board.get(t.id))
+    text = (cfg.brain_dir / "Decisions.md").read_text()
+    assert "- keep me" in text and "- new line" in text
+    assert not (cfg.brain_dir / "Brief.md").exists()
+
+
+def _write_out(cfg, files):
+    d = cfg.dir / "tmp-out-brain"
+    shutil.rmtree(d, ignore_errors=True)
+    d.mkdir(parents=True)
+    for k, v in files.items():
+        (d / k).write_text(v)
+    return d

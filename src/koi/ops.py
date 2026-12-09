@@ -179,7 +179,8 @@ def apply_brain(cfg, store: Store, t) -> None:
     if not cfg.brain.enabled:
         return
     try:
-        applied = brain_mod.after_merge(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title)
+        applied = brain_mod.after_merge(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title,
+                                       append_only=cfg.brain.append_only)
         store.event("brain_applied", "brain updated" + (": " + ", ".join(applied) if applied else ""), t.id)
         _brain_warnings(cfg, store, t.id)
     except Exception as e:  # a brain problem must never block a merge
