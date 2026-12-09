@@ -704,3 +704,54 @@ def test_status_marks_tickets_waiting_to_be_planned(cfg):
     text = ops.status_text(cfg, e.store, e.board, True)
     assert text.count("waiting to be planned") == 2
     assert "T-001" in text and "T-001 [planned]" in text
+
+
+def test_sensitive_risk_floors_every_role_at_medium(cfg):
+    e = make_engine(cfg, lambda r, s: None)
+    t = e.board.create("Runner", complexity="small", risk="sensitive")
+    n = e.board.create("Docs", complexity="small")
+    for role in ("planner", "programmer", "reviewer", "tester"):
+        assert e.model_for(t, role) == cfg.models.medium
+    assert e.model_for(n, "programmer") == cfg.models.small
+    cfg.models.routing["reviewer"] = {"small": "small", "medium": "small", "large": "small"}
+    assert e.model_for(t, "reviewer") == cfg.models.medium
+    fixed = e.board.create("Pinned", complexity="small", risk="sensitive", model="claude-x")
+    assert e.model_for(fixed, "reviewer") == "claude-x"
+
+
+def test_replan_keeps_escalated_tier(cfg):
+    e = make_engine(cfg, lambda r, s: None)
+    t = e.board.create("Big", complexity="small")
+    e.board.update(t.id, attempts=2, role="programmer")
+    t = e.board.get(t.id)
+    assert e.model_for(t, "programmer") == cfg.models.large
+    e._replan(t, "stuck")
+    t = e.board.get(t.id)
+    assert t.meta["min_tier"] == "large" and t.meta["attempts"] == 0
+    e._after_planner(t, {"status": "success", "complexity": "small"}, cfg.runs_dir)
+    t = e.board.get(t.id)
+    assert t.meta["complexity"] == "small"
+    assert e.model_for(t, "programmer") == cfg.models.large
+    assert e.model_for(t, "reviewer") == cfg.models.large
+
+
+def test_risk_from_planner_result_is_sticky_and_validated(cfg):
+    e = make_engine(cfg, lambda r, s: None)
+    t = e.board.create("X")
+    e._after_planner(e.board.get(t.id), {"status": "success", "risk": "sensitive"}, cfg.runs_dir)
+    assert e.board.get(t.id).meta["risk"] == "sensitive"
+    e._after_planner(e.board.get(t.id), {"status": "success", "risk": "bogus"}, cfg.runs_dir)
+    assert e.board.get(t.id).meta["risk"] == "sensitive"
+    e._after_planner(e.board.get(t.id), {"status": "success", "risk": "normal"}, cfg.runs_dir)
+    assert e.board.get(t.id).meta["risk"] == "normal"
+
+
+def test_split_children_inherit_or_set_risk(cfg, tmp_path):
+    e = make_engine(cfg, lambda r, s: None)
+    parent = e.board.create("P", risk="sensitive")
+    d = tmp_path / "tk"; d.mkdir()
+    (d / "01-a.md").write_text("---\ntitle: A\n---\nbody\n")
+    (d / "02-b.md").write_text("---\ntitle: B\nrisk: normal\n---\nbody\n")
+    ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
+    assert e.board.get(ids[0]).meta["risk"] == "sensitive"
+    assert e.board.get(ids[1]).meta["risk"] == "normal"

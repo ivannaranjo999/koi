@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Complexity ratings account for risk: the planner marks infrastructure/security work `risk: sensitive` (at least the medium model for every role), a replan keeps the escalated tier, and `koi status` and the dashboard show complexity and risk (T-036).
 
 - Just-in-time planning: `limits.plan_ahead` (default 1) caps planned-but-not-started tickets per project, so the planner no longer plans the whole backlog at once; the rest show as "waiting to be planned" in status and on the dashboard; re-plans are exempt.
 - Add `install.sh` (also `curl -fsSL …/install.sh | sh`): checks Python 3.11+/git/Docker, installs the latest release with uv, pipx or a private venv, writes `~/.koi/install.json`, builds the agent image and runs `koi doctor`; idempotent, no sudo. README gets an Install section and a shorter Quick start.

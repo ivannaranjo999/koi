@@ -23,6 +23,7 @@ title: Short imperative title
 role: programmer        # or uiux for visual work
 priority: 2             # 1 = most urgent … 5
 complexity: small       # small | medium | large (see below)
+risk: normal            # normal | sensitive (optional, see below)
 depends_on: [01]        # file numbers of other new tickets that must be merged first (optional)
 touches: [src/koi/engine.py, "tests/test_*.py"]   # files or globs this ticket will change (optional)
 then: [uiux]            # coding roles that continue on the same branch after `role` (optional)
@@ -38,17 +39,21 @@ Give `touches` whenever you can predict the files, so koi does not run tickets t
 
 Order the tickets so that dependencies come first. Prefer fewer, meaningful tickets over many tiny ones.
 
-## Complexity (this decides which model does the work, so be honest)
+## Complexity and risk (this decides which model does the work, so be honest)
+
+Rate by risk as well as size.
 
 - **small:** a mechanical, local change with a clear pattern to follow, such as a config tweak, a docs edit, a simple function with tests, or a rename. A fast, cheap model can do it.
 - **medium:** normal feature work across a few files, with some design judgement.
 - **large:** tricky logic, concurrency, security-sensitive code, broad refactors, or unclear existing code.
 
-When unsure between two levels, pick the lower one. koi moves up a level by itself if an attempt fails.
+**Sensitive work** is anything touching runners, containers or deployment; credentials or secrets; auth or permissions; git push or merge logic; billing or budgets; data migration; or concurrency. Rate it at least **medium** and set `"risk": "sensitive"` (koi then never uses the cheapest model for any role, including the reviewer). A brand-new subsystem is **large**.
+
+For ordinary work, when unsure between two levels, pick the lower one: koi moves up a level by itself if an attempt fails. For sensitive work, when unsure, pick the higher one.
 
 ## result.json
 
-`{"status": "success", "next_role": "programmer", "complexity": "small", "summary": "one sentence"}`
+`{"status": "success", "next_role": "programmer", "complexity": "small", "risk": "normal", "summary": "one sentence"}`
 
 When you plan a single ticket (no split), you may add `"touches": ["src/koi/engine.py", "tests/*.py"]`, the files or globs it will change.
 

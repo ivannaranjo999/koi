@@ -63,7 +63,10 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         cost_s = f" ${cost:.2f}" if cost else ""
         if t.id in waiting_ids:
             extra += "  ⏳ waiting to be planned"
-        lines.append(f"  {STATUS_ICON.get(t.status, '?')} {t.id} [{t.status}] {t.title}{cost_s}{extra}")
+        rating = t.meta.get("complexity") or "?"
+        if t.meta.get("risk") == "sensitive":
+            rating += ", sensitive"
+        lines.append(f"  {STATUS_ICON.get(t.status, '?')} {t.id} [{t.status}] {t.title} ({rating}){cost_s}{extra}")
     events = store.events(5)
     if events:
         lines.append("recent:")

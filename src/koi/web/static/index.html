@@ -70,6 +70,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .tk .t{margin:3px 0 6px;line-height:1.3}
 .tags{display:flex;gap:6px;flex-wrap:wrap}
 .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#0a2730;color:var(--muted);border:1px solid var(--line)}
+.tag.warn{color:#e6b450;border-color:#7a5c1e}
 .tag.live{color:var(--ok);border-color:#2a6b55;animation:pulse 1.6s infinite}
 @keyframes pulse{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.tag.live{animation:none}.proj{transition:none}.fish{animation:none!important}}
@@ -298,6 +299,7 @@ async function renderProject(){
         el("div",{class:"tags"},
           t.run ? el("span",{class:"tag live"}, `${t.run.role} · ${t.run.model}`) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
+          t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,
           t.role && t.role!=="auto" ? el("span",{class:"tag"}, t.role) : null,
           t.cost ? el("span",{class:"tag"}, money(t.cost)) : null,
           t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
@@ -335,7 +337,7 @@ async function openTicket(project, id){
     el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/done`)},"Mark done"));
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   $("#dBody").replaceChildren(
-    el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
+    el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
     actions,
     el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
