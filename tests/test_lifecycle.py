@@ -143,6 +143,10 @@ def test_agent_image_build_has_label(monkeypatch):
     assert f"koi.code={docker_runner.agent_image_hash()}" in seen[0]
 
 
+def SMOKE_OK():  # the new code still loads the running project ("koi")
+    return subprocess.CompletedProcess([], 0, '{"projects": {"koi": "ok"}}', "")
+
+
 def test_supervisor_self_update_uses_install(home, monkeypatch):
     install(home)
     calls = []
@@ -155,7 +159,7 @@ def test_supervisor_self_update_uses_install(home, monkeypatch):
             self.notes.append((msg, kw))
 
     sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(),
-                                update_fn=lambda **kw: calls.append(kw) or 0)
+                                update_fn=lambda **kw: calls.append(kw) or 0, smoke_fn=SMOKE_OK)
     sup.engines = {"koi": E()}
     monkeypatch.setattr(supervisor.subprocess, "run",
                         lambda *a, **k: subprocess.CompletedProcess(a, 0, "", ""))
@@ -163,7 +167,7 @@ def test_supervisor_self_update_uses_install(home, monkeypatch):
     assert calls and calls[0]["restart"] is False and calls[0]["version"] is None
     assert sup.restart_requested
 
-    sup2 = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), update_fn=lambda **kw: 1)
+    sup2 = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), update_fn=lambda **kw: 1, smoke_fn=SMOKE_OK)
     sup2.engines = {"koi": E()}
     sup2.maybe_restart()
     assert not sup2.restart_requested
@@ -172,7 +176,8 @@ def test_supervisor_self_update_uses_install(home, monkeypatch):
 
 def test_supervisor_without_install_keeps_checkout_flow(home, monkeypatch):
     calls = []
-    sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), update_fn=lambda **kw: calls.append(kw) or 0)
+    sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), update_fn=lambda **kw: calls.append(kw) or 0,
+                                smoke_fn=SMOKE_OK)
 
     class E:
         self_updated = True

@@ -224,3 +224,23 @@ def usage_text(u: usage_mod.Usage | None, full: bool = False) -> str:
     if not u:
         return "Could not read subscription usage (API key login, or the /usage format changed)."
     return u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()
+
+
+def smoke_probe() -> dict[str, str]:
+    """Read-only check that this code can load every project on this machine: name -> "ok" or the error.
+
+    Used by the supervisor before it restarts on new code (`koi smoke`). Loads each project's config and
+    reads its board; never opens the database, migrates or creates a file or folder."""
+    from koi import config as config_mod
+
+    out: dict[str, str] = {}
+    for name in config_mod.projects():
+        try:
+            cfg = config_mod.load(name)
+            if not cfg.board_dir.is_dir():
+                raise FileNotFoundError(f"board folder missing: {cfg.board_dir}")
+            Board(cfg.board_dir).tickets()
+            out[name] = "ok"
+        except Exception as e:  # report every project, not only the first broken one
+            out[name] = f"{type(e).__name__}: {e}"[:300]
+    return out

@@ -471,6 +471,13 @@ def cmd_logs(args) -> int:
     return 0
 
 
+def cmd_smoke(args) -> int:
+    import json
+
+    print(json.dumps({"projects": ops.smoke_probe()}))
+    return 0
+
+
 def cmd_doctor(args) -> int:
     from koi import doctor, migrate
 
@@ -580,10 +587,11 @@ class _KoiParser(argparse.ArgumentParser):
     def _what_to_do(self) -> str:
         subs = next((a for a in self._actions if isinstance(a, argparse._SubParsersAction)), None)
         if subs is not None:  # the top-level parser: list the commands
+            # commands added without help= (e.g. `smoke`) are internal and not listed
             helps = {a.dest: a.help or "" for a in subs._choices_actions}
-            width = max((len(name) for name in subs.choices), default=0)
+            width = max((len(name) for name in helps), default=0)
             lines = ["commands:"]
-            lines += [f"  {name:<{width}}  {helps.get(name, '')}".rstrip() for name in subs.choices]
+            lines += [f"  {name:<{width}}  {helps[name]}".rstrip() for name in subs.choices if name in helps]
             lines.append("run `koi <command> -h` for details")
             return "\n".join(lines) + "\n"
         cmd = self.prog.split()[-1]
@@ -728,6 +736,9 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_logs)
 
     sub.add_parser("doctor", help="check the project's setup and say what to fix").set_defaults(fn=cmd_doctor)
+    # hidden (no help=): used by the supervisor before it restarts on new code
+    sub.add_parser("smoke", description="Read-only: print JSON saying whether every project loads with this "
+                                        "code (used before a self-update restart).").set_defaults(fn=cmd_smoke)
 
     s = sub.add_parser("image", help="agent image")
     s.add_argument("action", choices=["build"])
@@ -759,7 +770,8 @@ def main(argv: list[str] | None = None) -> int:
     from koi import migrate
 
     # `down` must be able to stop an old koi that blocks the migration; `doctor` reports leftovers
-    if args.cmd not in ("down", "doctor") and migrate.run_once(lambda m: print(f"koi: {m}", file=sys.stderr)):
+    # `smoke` is read-only: it must see the data exactly as it is, so it never migrates
+    if args.cmd not in ("down", "doctor", "smoke") and migrate.run_once(lambda m: print(f"koi: {m}", file=sys.stderr)):
         return 1
     try:
         return int(args.fn(args) or 0)
