@@ -45,6 +45,11 @@ def _plain(value: Any) -> Any:
     return value
 
 
+def _as_list(raw: Any) -> list[str]:
+    """A front-matter list of ids (a bare value counts as a one-item list), blanks dropped."""
+    return [x for x in (str(v).strip() for v in (raw if isinstance(raw, list) else [raw])) if x]
+
+
 def parse(text: str) -> tuple[dict[str, Any], str]:
     m = _FRONT.match(text)
     if not m:
@@ -93,6 +98,11 @@ class Ticket:
     def depends_on(self) -> list[str]:
         deps = self.meta.get("depends_on") or []
         return [str(d) for d in (deps if isinstance(deps, list) else [deps])]
+
+    @property
+    def ships_with(self) -> list[str]:
+        """Tickets that must merge together with this one, as one group (never alone)."""
+        return [normalize_id(x) for x in _as_list(self.meta.get("ships_with") or [])]
 
     @property
     def touches(self) -> list[str]:
@@ -154,6 +164,7 @@ class Board:
             "role": meta.pop("role", "auto"),
             "priority": meta.pop("priority", 3),
             "depends_on": meta.pop("depends_on", []),
+            **({"ships_with": _as_list(meta.pop("ships_with"))} if meta.get("ships_with") else {}),
             "model": meta.pop("model", "auto"),
             "attempts": 0,
             "bounces": 0,
