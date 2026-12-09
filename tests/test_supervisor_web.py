@@ -385,3 +385,33 @@ def test_page_has_blocked_panel(web):
     html = call(web + "/")[1]
     assert "Needs your decision" in html
     assert "Send answer & continue" in html and "waiting for you" in html
+
+
+def test_page_token_line_matches_client_refresh_regex(web):
+    # index.html's refreshToken() reads the token back from "/" with this same pattern.
+    import re
+    status, html = call(web + "/")
+    assert status == 200
+    assert 'let TOKEN = "tok";' in html
+    assert re.search(r'(?:const|let) TOKEN = "([^"]+)"', html).group(1) == "tok"
+
+
+def test_bad_token_post_is_403_without_reload_wording(web, home):
+    status, body = call(web + "/api/projects/webby/ideas", {"text": "x"}, token="stale")
+    assert status == 403
+    assert json.loads(body)["error"] == "missing or wrong token"
+    assert "reload" not in body
+
+
+def test_wrong_host_post_is_still_rejected(web, home):
+    status, body = call(web + "/api/projects/webby/ideas", {"text": "x"}, token="tok", host="evil.example")
+    assert status == 403
+    assert "localhost" in json.loads(body)["error"]
+
+
+def test_front_end_refetches_token_once_on_403():
+    from pathlib import Path
+    html = (Path(__file__).parents[1] / "src/koi/web/static/index.html").read_text()
+    assert "let TOKEN" in html and "async function refreshToken" in html
+    api_src = html[html.index("async function api("):html.index("function toast(")]
+    assert api_src.count("refreshToken()") == 1 and api_src.count("fetch(path, requestOpts(body))") == 2

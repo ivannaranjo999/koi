@@ -190,7 +190,7 @@ th{color:var(--muted);font-weight:500}
 
 <script>
 "use strict";
-const TOKEN = "__KOI_TOKEN__";
+let TOKEN = "__KOI_TOKEN__";
 const COLS = [["backlog","Ideas"],["planned","Planned"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]];
 const $ = s => document.querySelector(s);
 let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
@@ -207,9 +207,24 @@ function el(tag, attrs={}, ...kids){
   for (const k of kids.flat()) if (k!==null && k!==undefined && k!==false) e.append(k instanceof Node?k:document.createTextNode(String(k)));
   return e;
 }
+function requestOpts(body){
+  return body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
+}
+// The token changes each time the dashboard restarts, so an open tab can hold a stale one.
+// Re-read it from the page (same origin, not cached). Returns false if that fails.
+async function refreshToken(){
+  try{
+    const r = await fetch("/", {cache:"no-store"});
+    if(!r.ok) return false;
+    const m = (await r.text()).match(/(?:const|let) TOKEN = "([^"]+)"/);
+    if(!m) return false;
+    TOKEN = m[1];
+    return true;
+  }catch(e){ return false; }
+}
 async function api(path, body){
-  const opt = body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
-  const r = await fetch(path, opt);
+  let r = await fetch(path, requestOpts(body));
+  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body));
   const data = await r.json().catch(()=>({error:r.statusText}));
   if (!r.ok) throw new Error(data.error||r.statusText);
   return data;
