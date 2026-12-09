@@ -81,6 +81,9 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .tk .t{margin:3px 0 6px;line-height:1.3}
 .tags{display:flex;gap:6px;flex-wrap:wrap}
 .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#0a2730;color:var(--muted);border:1px solid var(--line)}
+.blocked{border:1px solid var(--bad);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--card2)}
+.blocked h2{margin:0 0 6px;color:var(--bad)}
+.blocked textarea{width:100%;min-height:90px;box-sizing:border-box;margin:6px 0}
 .tag.warn{color:#e6b450;border-color:#7a5c1e}
 .tag.live{color:var(--ok);border-color:#2a6b55;animation:pulse 1.6s infinite}
 @keyframes pulse{50%{opacity:.55}}
@@ -318,6 +321,7 @@ async function renderProject(){
         el("div",{class:"t"}, t.title),
         el("div",{class:"tags"},
           el("span",{class:"tag"}, `P${t.priority} ${PRIORITIES[t.priority]||""}`.trim()),
+          t.status==="needs_human" ? el("span",{class:"tag warn"}, "waiting for you") : null,
           t.run ? el("span",{class:"tag live"}, `${t.run.role} · ${t.run.model}`) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
           t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,
@@ -377,6 +381,25 @@ async function openTicket(project, id){
     t.status==="paused" ? el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/resume`)},"Resume")
                         : el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/pause`)},"Pause"),
     el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/done`)},"Mark done"));
+  let blocked = null;
+  if (t.blocked){
+    const b = t.blocked, base = `/api/projects/${project}/tickets/${id}`;
+    const ans = el("textarea",{id:"blockedAnswer","aria-label":"Your answer",placeholder:"Your answer to the agents"});
+    const send = async ()=>{
+      if (!ans.value.trim()) return toast("Write your answer first.", true);
+      if (await act(`${base}/retry`,{note:ans.value})) closeDrawer();
+    };
+    ans.addEventListener("keydown", e=>{ if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) send(); });
+    blocked = el("div",{class:"blocked"},
+      el("h2",{},"Needs your decision"),
+      b.reason ? el("p",{}, b.reason) : null,
+      b.questions.length ? el("ul",{}, ...b.questions.map(q=>el("li",{}, q))) : null,
+      el("p",{class:"muted"}, `Your answer goes to the agents as a note and the ticket continues from ${b.return_to||"planned"}.`),
+      el("label",{for:"blockedAnswer"},"Your answer"), ans,
+      el("div",{class:"row"},
+        el("button",{class:"fit",onclick:send},"Send answer & continue"),
+        el("button",{class:"fit ghost",onclick:async()=>{ if (confirm("Mark this ticket done without answering?") && await act(`${base}/done`)) closeDrawer(); }},"Mark done")));
+  }
   let prio = null;
   if (t.status==="backlog" || t.status==="planned"){
     const sel = prioSelect("Ticket priority", t.priority);
@@ -385,7 +408,7 @@ async function openTicket(project, id){
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   $("#dBody").replaceChildren(
     el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
-    actions, prio,
+    blocked, actions, prio,
     el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
     ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text))),
