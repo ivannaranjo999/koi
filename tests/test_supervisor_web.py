@@ -284,3 +284,18 @@ def test_set_ticket_priority_action(web, home):
 def test_page_has_priority_selector_not_urgent_checkbox(web):
     html = call(web + "/")[1]
     assert "ideaPriority" in html and "ideaUrgent" not in html
+
+
+def test_board_fits_the_window_and_long_columns_scroll_inside(web):
+    html = call(web + "/")[1]
+    css = html[html.index("<style>"):html.index("</style>")]
+    # the panel is as tall as the window under the sticky header; only the card lists scroll
+    assert "#projPanel{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,76px) - 20px)" in css
+    assert ".board{flex:1;min-height:0;" in css and "overflow-y:hidden" in css
+    assert ".col{" in css and "min-height:0;overflow:hidden" in css
+    assert ".cards{flex:1;min-height:0;overflow-y:auto" in css
+    # hidden tabs really hide (the board's display rule used to override the hidden attribute)
+    assert "[hidden]{display:none!important}" in css
+    # each column's tickets live in its own scroll container; the header height feeds the layout
+    assert 'el("div",{class:"cards", "data-st":st})' in html
+    assert 'setProperty("--hdr"' in html and "ResizeObserver" in html
