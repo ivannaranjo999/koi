@@ -142,6 +142,7 @@ def test_failed_verification_sends_ticket_back(cfg, tmp_path):
 
 def test_merge_conflict_sends_ticket_back_to_rebase(cfg, tmp_path):
     _with_remote(cfg, tmp_path)
+    cfg.limits.conflict_resolver = False  # today's path; the resolver is tested in test_conflicts.py
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Conflicts")
     for _ in range(3):  # planner, programmer, reviewer started / finished
