@@ -241,3 +241,46 @@ def test_restart_does_not_see_itself_as_already_running(home, monkeypatch):
 
     pid_path().write_text(str(os.getpid()))
     assert cli._pid_alive() is None
+
+
+def _prio(web, tid):
+    return {t["id"]: t["priority"] for t in json.loads(call(web + "/api/projects/webby")[1])["tickets"]}[tid]
+
+
+def test_idea_priority_validation(web):
+    url = web + "/api/projects/webby/ideas"
+    for bad in (0, 6, "x", 2.5, True, [1]):
+        assert call(url, {"text": "x", "priority": bad})[0] == 400, bad
+    assert call(url, {"text": "a", "priority": 2})[0] == 200
+    assert call(url, {"text": "b", "priority": "4"})[0] == 200
+    assert call(url, {"text": "c", "urgent": True})[0] == 200
+    assert call(url, {"text": "d"})[0] == 200
+    assert call(url, {"text": "e", "urgent": True, "priority": 5})[0] == 200
+    got = {t["title"]: t["priority"] for t in json.loads(call(web + "/api/projects/webby")[1])["tickets"]}
+    assert got == {"a": 2, "b": 4, "c": 1, "d": 3, "e": 5}
+
+
+def test_set_ticket_priority_action(web, home):
+    from koi.board import Board
+    from koi.web.server import load_project
+
+    call(web + "/api/projects/webby/ideas", {"text": "idea"})
+    tid = json.loads(call(web + "/api/projects/webby")[1])["tickets"][0]["id"]
+    url = web + f"/api/projects/webby/tickets/{tid}/priority"
+    assert call(url, {"priority": 1}, token=None)[0] == 403
+    for bad in (None, 0, 6, "x", 2.5, True):
+        assert call(url, {"priority": bad})[0] == 400, bad
+    assert call(url, {})[0] == 400
+    assert call(web + "/api/projects/webby/tickets/T-999/priority", {"priority": 2})[0] == 404
+    assert _prio(web, tid) == 3
+    assert call(url, {"priority": 5})[0] == 200
+    assert _prio(web, tid) == 5
+    assert "priority: 5" in json.loads(call(web + f"/api/projects/webby/tickets/{tid}")[1])["text"]
+    Board(load_project("webby").board_dir).update(tid, status="in_progress")
+    assert call(url, {"priority": 2})[0] == 400
+    assert _prio(web, tid) == 5
+
+
+def test_page_has_priority_selector_not_urgent_checkbox(web):
+    html = call(web + "/")[1]
+    assert "ideaPriority" in html and "ideaUrgent" not in html

@@ -18,6 +18,8 @@ STATUS_ICON = {
     "ready_to_merge": "⇡", "done": "✔", "needs_human": "!", "paused": "‖",
 }
 
+PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
+
 PERIODS = ("today", "week", "month")
 
 
@@ -118,6 +120,12 @@ def set_status(board: Board, tid: str, status: str, note: str) -> str:
     extra = {"return_to": t.status} if status == "paused" else {}
     board.update(t.id, status=status, log=f"human: {note}", **extra)
     return f"{t.id} → {status}"
+
+
+def set_priority(board: Board, tid: str, priority: int) -> str:
+    t = board.get(tid)
+    board.update(t.id, priority=priority, log=f"human: priority -> {priority}")
+    return f"{t.id} priority → {priority} ({PRIORITIES.get(priority, '')})"
 
 
 def apply_brain(cfg, store: Store, t) -> None:

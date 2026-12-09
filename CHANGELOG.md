@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: a 1-5 priority selector replaces the idea box's urgent checkbox (API `priority`, validated; legacy `urgent` = 1), board cards show priority, and the ticket drawer can change it for backlog/planned tickets (T-019).
 - Complexity ratings account for risk: the planner marks infrastructure/security work `risk: sensitive` (at least the medium model for every role), a replan keeps the escalated tier, and `koi status` and the dashboard show complexity and risk (T-036).
 
 - Just-in-time planning: `limits.plan_ahead` (default 1) caps planned-but-not-started tickets per project, so the planner no longer plans the whole backlog at once; the rest show as "waiting to be planned" in status and on the dashboard; re-plans are exempt.

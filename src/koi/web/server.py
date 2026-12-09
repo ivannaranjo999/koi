@@ -200,6 +200,20 @@ def _text(body: dict, key: str, limit: int = 4000, required: bool = True) -> str
     return str(value).strip()[:limit]
 
 
+def _priority(body: dict, required: bool = False) -> int:
+    """`priority` must be an integer 1-5; without it the legacy `urgent` flag means 1, else 3."""
+    value = body.get("priority")
+    if value is None or value == "":
+        if required:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "priority must be 1-5")
+        return 1 if body.get("urgent") else 3
+    if isinstance(value, str) and re.fullmatch(r"\d+", value.strip()):
+        value = int(value.strip())
+    if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "priority must be 1-5")
+    return value
+
+
 def post_action(path: str, body: dict) -> dict:
     m = re.fullmatch(r"/api/projects/([^/]+)/ideas", path)
     if m:
@@ -208,8 +222,20 @@ def post_action(path: str, body: dict) -> dict:
         title, _, rest = text.partition("\n")
         details = "\n".join(x for x in (rest.strip(), _text(body, "details", required=False)) if x) or None
         msg = ops.create_goal(Board(cfg.board_dir), title[:120], details or (text if len(title) > 120 else None),
-                              int(body.get("priority") or 3))
+                              _priority(body))
         return {"ok": True, "message": msg}
+    m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/priority", path)
+    if m:
+        cfg = load_project(m.group(1))
+        board = Board(cfg.board_dir)
+        try:
+            t = board.get(normalize_id(m.group(2)))
+        except KeyError:
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
+        priority = _priority(body, required=True)
+        if t.status not in ("backlog", "planned"):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "priority can only change while a ticket is backlog or planned")
+        return {"ok": True, "message": ops.set_priority(board, t.id, priority)}
     m = re.fullmatch(r"/api/projects/([^/]+)/(pause|resume)", path)
     if m:
         cfg = load_project(m.group(1))

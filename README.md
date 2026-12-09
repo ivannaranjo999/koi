@@ -59,10 +59,10 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 
 `koi up` starts it in Docker on **http://localhost:7777**. `koi dash` restarts it; `koi dash --local` runs it without Docker. It shows:
 
-- **Ideas:** send an idea to any project, or create a new project from an idea.
+- **Ideas:** send an idea to any project, or create a new project from an idea. A priority selector (1 urgent, 2 high, 3 normal (default), 4 low, 5 someday) matches the CLI. The API takes `priority` 1-5 (anything else is a 400); the old `urgent: true` flag still means priority 1.
 - **Projects:** each one's state. *working*, *waiting* (for usage or budget), *blocked* (something needs you), or *idle* ("no more work, send an idea").
 - **Agents in the pond:** who is working on what, with which model, and their live transcript.
-- **Board, runs and project summary** per project. Open any ticket for its plan, handoffs, runs and cost, and to retry, pause or mark it done.
+- **Board, runs and project summary** per project. Open any ticket for its plan, handoffs, runs and cost, and to retry, pause or mark it done. Board cards show each ticket's priority; the drawer changes it for backlog and planned tickets (`POST /api/projects/{p}/tickets/{id}/priority`).
 - **Usage meters** for your Claude session and week, with the reserve line koi won't cross.
 - **Stop all** and per-project pause, resume and stop.
 
