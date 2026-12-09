@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: new History tab lists the project's latest commits live (new ones flash) with a commit drawer; API gains `/history` and `/commits/<sha>`, `gitops.log`/`show` (T-047).
 - Dashboard: new Dependencies tab shows ticket dependencies by level with the critical path highlighted and an effort total; project API gains `deps` (`koi/depgraph.py`) (T-046).
 - Dashboard board: each column is sorted by priority (1 most urgent first, then ticket number; Done stays newest first), and the ticket drawer shows the `P<n>` priority tag next to the cost (T-045).
 - Dashboard: after a restart the open tab re-reads its token and retries a rejected action once, so no manual reload is needed; the 403 message no longer says "reload the page" (T-044).

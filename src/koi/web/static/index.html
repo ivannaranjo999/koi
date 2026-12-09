@@ -65,7 +65,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 /* The panel is as tall as the window below the sticky header; only the columns' card lists scroll (min-height:0 at every level). */
 #projPanel{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,76px) - 20px);min-height:420px;scroll-margin-top:var(--hdr,76px)}
 #projPanel>.row,#projPanel>.tabs{flex:none}
-#tab-runs,#tab-summary,#tab-release,#tab-deps{flex:1;min-height:0;overflow:auto}
+#tab-runs,#tab-history,#tab-summary,#tab-release,#tab-deps{flex:1;min-height:0;overflow:auto}
 .relhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 #unreleased{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
 #unreleased li{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -91,6 +91,8 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .blocked textarea{width:100%;min-height:90px;box-sizing:border-box;margin:6px 0}
 .tag.warn{color:#e6b450;border-color:#7a5c1e}
 .tag.live{color:var(--ok);border-color:#2a6b55;animation:pulse 1.6s infinite}
+@keyframes fresh{from{background:rgba(255,160,80,.35)}to{background:transparent}}
+.fresh td{animation:fresh 3s ease-out}
 @keyframes pulse{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.tag.live{animation:none}.proj{transition:none}.fish{animation:none!important}}
 .agent{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:rgba(8,33,41,.6)}
@@ -160,12 +162,14 @@ th{color:var(--muted);font-weight:500}
         <button data-tab="deps" role="tab">Dependencies</button>
         <button data-tab="runs" role="tab">Runs</button>
         <button data-tab="release" role="tab" id="relTab">Release</button>
+        <button data-tab="history" role="tab">History</button>
         <button data-tab="summary" role="tab">Project summary</button>
       </div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
       <div id="tab-runs" hidden></div>
       <div id="tab-release" hidden></div>
+      <div id="tab-history" hidden></div>
       <div id="tab-summary" hidden></div>
     </div>
   </section>
@@ -407,6 +411,7 @@ async function renderProject(){
   const rl = d.release || {unreleased:[]};
   $("#relTab").textContent = rl.unreleased.length ? `Release (${rl.unreleased.length})` : "Release";
   const none = !rl.unreleased.length;
+  if (state.tab==="history") await renderHistory(name);
   $("#tab-release").replaceChildren(
     el("div",{class:"relhead"},
       el("div",{class:"muted small"}, `Last release: ${rl.last_tag||"none yet"} · ${rl.work_branch} → ${rl.release_branch}${rl.mode==="auto"?" · releases automatically":""}`),
@@ -475,6 +480,29 @@ async function openTicket(project, id){
     el("h2",{style:"margin-top:18px"},"Runs"), runs);
   $("#drawer").classList.add("open"); $("#dClose").focus();
 }
+async function renderHistory(name){
+  let h; try{ h = await api(`/api/projects/${name}/history`); }catch(e){ return; }
+  const box = $("#tab-history");
+  if (state.seenFor!==name){ state.seenFor=name; state.seenCommits=null; }
+  const first = state.seenCommits==null; const seenSet = state.seenCommits || new Set();
+  if (!h.commits.length){ box.replaceChildren(el("div",{class:"empty"}, h.note || "No commits yet.")); state.seenCommits=seenSet; return; }
+  const tb = el("tbody",{});
+  for (const c of h.commits){
+    const fresh = !first && !seenSet.has(c.sha); seenSet.add(c.sha);
+    tb.append(el("tr",{class:fresh?"fresh":"",tabindex:0,role:"button",onclick:()=>openCommit(name,c.sha),onkeydown:e=>{if(e.key==="Enter")openCommit(name,c.sha);}},
+      el("td",{}, c.short), el("td",{}, c.subject, ...c.refs.map(r=>el("span",{class:"tag",style:"margin-left:6px"}, r))),
+      el("td",{}, c.author), el("td",{}, ago(c.ts))));
+  }
+  state.seenCommits = seenSet;
+  box.replaceChildren(el("table",{}, el("thead",{}, el("tr",{}, ...["commit","message","author","age"].map(x=>el("th",{},x)))), tb));
+}
+async function openCommit(project, sha){
+  let c; try{ c = await api(`/api/projects/${project}/commits/${sha}`); }catch(e){ toast(e.message,true); return; }
+  $("#dTitle").textContent = `${c.short} · ${c.message.split("\n")[0]}`;
+  $("#dBody").replaceChildren(el("div",{class:"tags"}, el("span",{class:"tag"}, c.author), el("span",{class:"tag"}, c.ts||""), ...c.refs.map(r=>el("span",{class:"tag"}, r))),
+    el("pre",{style:"max-height:none"}, c.message), el("h2",{style:"margin-top:18px"},"Changed files"), el("pre",{style:"max-height:none"}, c.stat));
+  state.drawer = null; $("#drawer").classList.add("open"); $("#dClose").focus();
+}
 async function openRun(project, r){
   $("#dTitle").textContent = `Run ${r.id} · ${r.role} on ${r.ticket} · ${r.model}`;
   const pre = el("pre",{style:"max-height:none"},"loading…");
@@ -525,7 +553,8 @@ $("#projPause").addEventListener("click", ()=>{ const p = state.overview.project
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
-  for (const t of ["board","deps","runs","release","summary"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
+  for (const t of ["board","deps","runs","release","history","summary"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
+  state.tab = b.dataset.tab; if (state.tab==="history") refresh();
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });

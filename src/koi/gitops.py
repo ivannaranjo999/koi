@@ -311,3 +311,36 @@ def open_pr(slug: str, token: str, base: str, branch: str, title: str, body: str
     except urllib.error.HTTPError as e:
         detail = e.read().decode(errors="replace")[:300]
         raise GitError(f"GitHub PR failed ({e.code}): {detail}") from e
+
+
+_SHA = re.compile(r"[0-9a-fA-F]{7,40}")
+
+
+def log(repo: Path, limit: int = 100) -> list[dict]:
+    """Newest commits across all refs, read-only. Empty list for a repo without commits."""
+    out = git("log", "--all", "--date-order", "-n", str(int(limit)),
+              "--format=%H%x1f%h%x1f%an%x1f%aI%x1f%D%x1f%s%x1e", cwd=repo, check=False)
+    commits = []
+    for rec in out.split("\x1e"):
+        parts = rec.strip("\n").split("\x1f")
+        if len(parts) != 6:
+            continue
+        sha, short, author, ts, refs, subject = parts
+        commits.append({"sha": sha, "short": short, "author": author, "ts": ts,
+                        "refs": [r.strip() for r in refs.split(",") if r.strip()], "subject": subject})
+    return commits
+
+
+def show(repo: Path, sha: str) -> dict:
+    """One commit: message, author, date and the changed-files stat (no diff)."""
+    if not _SHA.fullmatch(sha):
+        raise ValueError("not a commit id")
+    out = git("show", "--stat", "--format=%H%x1f%h%x1f%an%x1f%aI%x1f%D%x1f%B%x1e", sha, cwd=repo)
+    head, _, stat = out.partition("\x1e")
+    parts = head.split("\x1f", 5)
+    if len(parts) != 6:
+        raise GitError("unexpected git output")
+    full, short, author, ts, refs, message = parts
+    return {"sha": full, "short": short, "author": author, "ts": ts,
+            "refs": [r.strip() for r in refs.split(",") if r.strip()],
+            "message": message.strip(), "stat": stat.strip()}

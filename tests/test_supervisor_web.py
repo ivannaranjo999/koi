@@ -434,3 +434,41 @@ def test_front_end_refetches_token_once_on_403():
     assert "let TOKEN" in html and "async function refreshToken" in html
     api_src = html[html.index("async function api("):html.index("function toast(")]
     assert api_src.count("refreshToken()") == 1 and api_src.count("fetch(path, requestOpts(body))") == 2
+
+
+def test_history_and_commit_detail(web, tmp_path):
+    repo = tmp_path / "repos" / "webby"
+    st, body = call(web + "/api/projects/webby/history")
+    h = json.loads(body)
+    assert st == 200 and "init" in [c["subject"] for c in h["commits"]] and h["head"] == h["commits"][0]["sha"]
+    (repo / "b.txt").write_text("x")
+    git("add", ".", cwd=repo)
+    git("commit", "-q", "-m", "second", cwd=repo)
+    h2 = json.loads(call(web + "/api/projects/webby/history")[1])
+    assert h2["commits"][0]["subject"] == "second" and h2["head"] != h["head"]
+    st, body = call(web + f"/api/projects/webby/commits/{h2['head']}")
+    d = json.loads(body)
+    assert st == 200 and d["message"] == "second" and "b.txt" in d["stat"]
+    assert call(web + "/api/projects/webby/commits/abcdef1")[0] == 404
+    assert call(web + "/api/projects/nope/history")[0] == 404
+
+
+def test_gitops_log_show(tmp_path):
+    from koi import gitops
+    empty = tmp_path / "e"
+    empty.mkdir()
+    git("init", "-q", "-b", "main", cwd=empty)
+    assert gitops.log(empty) == []
+    repo = make_repo(tmp_path, "g")
+    git("branch", "feat", cwd=repo)
+    c = gitops.log(repo)
+    assert len(c) == 1 and any("feat" in r for r in c[0]["refs"])
+    for bad in ("--output=x", "zz", "abc"):
+        with pytest.raises(ValueError):
+            gitops.show(repo, bad)
+    assert gitops.show(repo, c[0]["sha"])["message"] == "init"
+
+
+def test_page_has_history_tab(web):
+    html = call(web + "/")[1]
+    assert 'data-tab="history"' in html and 'id="tab-history"' in html

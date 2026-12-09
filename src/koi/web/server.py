@@ -236,6 +236,28 @@ def transcript(name: str, run_id: int) -> dict:
 
 
 # ------------------------------------------------------------------- actions
+def history(name: str) -> dict:
+    cfg = load_project(name)
+    if not Path(cfg.repo).is_dir():
+        return {"head": None, "commits": [], "note": "history needs `koi dash --local` (the repo is not visible here)"}
+    commits = gitops.log(Path(cfg.repo))
+    for c in commits:
+        c["ts"] = _iso_local(c["ts"])
+    return {"head": commits[0]["sha"] if commits else None, "commits": commits, "note": None}
+
+
+def commit_detail(name: str, sha: str) -> dict:
+    cfg = load_project(name)
+    try:
+        c = gitops.show(Path(cfg.repo), sha)
+    except ValueError:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "bad commit id")
+    except (gitops.GitError, OSError):
+        raise ApiError(HTTPStatus.NOT_FOUND, "no such commit")
+    c["ts"] = _iso_local(c["ts"])
+    return c
+
+
 def _text(body: dict, key: str, limit: int = 4000, required: bool = True) -> str | None:
     value = body.get(key)
     if value is None or not str(value).strip():
@@ -341,6 +363,8 @@ GETS = [
     (re.compile(r"/api/overview"), lambda m: overview()),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
+    (re.compile(r"/api/projects/([^/]+)/history"), lambda m: history(m.group(1))),
+    (re.compile(r"/api/projects/([^/]+)/commits/([^/]+)"), lambda m: commit_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/transcript"), lambda m: transcript(m.group(1), int(m.group(2)))),
 ]
 
