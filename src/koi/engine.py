@@ -488,7 +488,9 @@ class Engine:
             (ctx / "system.md").write_text(prompts.system_prompt(role, self.cfg.roles_dir))
             (ctx / "prompt.md").write_text(
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
-                                    brain_missing, has_staged_brain=has_staged))
+                                    brain_missing, has_staged_brain=has_staged,
+                                    rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
+                                                 if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
         except Exception:
             self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",

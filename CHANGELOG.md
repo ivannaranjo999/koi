@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi init` / `koi project add` detect your setup (test command from CI/Makefile/package.json/…, git host, `dev`/`develop` work branch, rules files, AI CLIs, Docker) and reuse it; no Docker suggests the local runner; agent prompts point to AGENTS.md/CONTRIBUTING.md/CLAUDE.md when present; new `src/koi/detect.py` (T-077).
 - Brain: `Decisions.md` and `Log.md` are append-only (`brain.append_only`): agents write only their new lines and koi appends them without duplicates; an empty note or `<Note>.md.delete` in `out/brain/` un-stages it (`brain_unstaged`); runs get the last 20 lines of Decisions in `ctx/brain/Decisions (tail).md` (T-064).
 - One unreadable ticket file no longer breaks the board or reuses its ID: new IDs come from file names, `handoffs/` folders and a `.next_id` counter (never from headers); broken tickets are listed in `koi status` and the dashboard (banner with file, line, YAML error and fix hint), skipped by the engine with one notification, and failed by `koi doctor`; dashboard 500s now show the exception (T-066).
 - History tab works in the Docker dashboard: the supervisor writes `state/projects/<p>/history.json` (commits, tags, branches, ahead/behind, commit details) when refs change; the dashboard serves it when the repo is not visible, shows "updated Xs ago" or "start koi to see live history" (T-063).
