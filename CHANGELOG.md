@@ -3,6 +3,7 @@
 ## Unreleased
 - Dashboard: new Dependencies tab shows ticket dependencies by level with the critical path highlighted and an effort total; project API gains `deps` (`koi/depgraph.py`) (T-046).
 - Dashboard board: each column is sorted by priority (1 most urgent first, then ticket number; Done stays newest first), and the ticket drawer shows the `P<n>` priority tag next to the cost (T-045).
+- CLI usage errors explain what can be done: after argparse's usage and error lines, the choices of the argument with one line each (`koi service`, `project`, `image`, `move` status, `cost` period), the command list for an unknown command, and `More: koi <command> -h`; an unknown ticket suggests `koi status -a`. Exit codes unchanged (T-050).
 - Dashboard: after a restart the open tab re-reads its token and retries a rejected action once, so no manual reload is needed; the 403 message no longer says "reload the page" (T-044).
 - Dashboard: opening a ticket that waits for a human shows a "Needs your decision" panel (reason, questions, answer box, Send answer & continue); the answer is sent as a retry note; ticket detail API gains `blocked` (T-043).
 - Brain updates are expected on every code ticket: programmer/uiux prompts require updating area notes (or `Brain: unchanged because ...`), the reviewer requests changes without one, notes need a `[[wikilink]]`, and koi logs `brain_not_updated` / `brain_warning` (broken links, notes near the size limit) without ever blocking (T-040).

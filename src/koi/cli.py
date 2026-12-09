@@ -537,8 +537,77 @@ def cmd_uninstall(args) -> int:
     return 1 if failed else 0
 
 
-def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="koi", description="A self-hosted software team of Claude Code agents.")
+# What each choice of a positional argument means, shown after a usage error. Keyed by command, then
+# argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
+CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
+    "service": {"action": {
+        "install": "start koi at login (systemd user unit) and start it now",
+        "uninstall": "stop and remove the login service",
+        "status": "show whether the service is installed and running",
+    }},
+    "project": {"action": {
+        "list": "list the projects koi knows",
+        "new": 'create a project from an idea: `koi project new NAME --idea "..."`',
+        "add": "add an existing git repository: `koi project add PATH`",
+    }},
+    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name)"}},
+    "move": {"status": {
+        "backlog": "needs a plan (the planner picks it up)",
+        "planned": "plan ready, waiting for a programmer",
+        "in_progress": "a programmer or uiux is working, or rework after review or tests",
+        "review": "waiting for the reviewer",
+        "testing": "waiting for the tester",
+        "ready_to_merge": "reviewed and tested; you merge the branch",
+        "done": "finished",
+        "needs_human": "an agent needs your answer (`koi show T-3`, then `koi retry T-3`)",
+        "paused": "set aside until `koi resume T-3` puts it back",
+    }},
+    "cost": {"period": {
+        "today": "since midnight (UTC)",
+        "week": "the last 7 days",
+        "month": "since the 1st of this month (default)",
+    }},
+}
+
+
+class _KoiParser(argparse.ArgumentParser):
+    """argparse whose usage errors also say what can be done: the commands, or the choices of an argument."""
+
+    def error(self, message: str) -> None:
+        self.print_usage(sys.stderr)
+        self.exit(2, f"{self.prog}: error: {message}\n{self._what_to_do()}")
+
+    def _what_to_do(self) -> str:
+        subs = next((a for a in self._actions if isinstance(a, argparse._SubParsersAction)), None)
+        if subs is not None:  # the top-level parser: list the commands
+            helps = {a.dest: a.help or "" for a in subs._choices_actions}
+            width = max((len(name) for name in subs.choices), default=0)
+            lines = ["commands:"]
+            lines += [f"  {name:<{width}}  {helps.get(name, '')}".rstrip() for name in subs.choices]
+            lines.append("run `koi <command> -h` for details")
+            return "\n".join(lines) + "\n"
+        cmd = self.prog.split()[-1]
+        lines = []
+        for a in self._actions:
+            if a.option_strings or not a.choices or isinstance(a, argparse._SubParsersAction):
+                continue
+            explained = CHOICE_HELP.get(cmd, {}).get(a.dest, {})
+            width = max(len(str(c)) for c in a.choices)
+            lines.append(f"{a.dest} is one of:")
+            lines += [f"  {c:<{width}}  {explained.get(c, '')}".rstrip() for c in a.choices]
+        lines.append(f"More: koi {cmd} -h")
+        return "\n".join(lines) + "\n"
+
+
+def _hint_for(msg: str) -> str:
+    """A next step for a runtime error we know about (empty when we don't)."""
+    if msg.startswith("no ticket "):
+        return "Try `koi status -a` to list the ticket ids."
+    return ""
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = _KoiParser(prog="koi", description="A self-hosted software team of Claude Code agents.")
     p.add_argument("-p", "--project", help="project name (default: the one whose repo you are in)")
     p.add_argument("--no-input", action="store_true",
                    help="never ask questions, even in a terminal: a missing argument is an error")
@@ -682,7 +751,11 @@ def main(argv: list[str] | None = None) -> int:
     s.set_defaults(fn=cmd_uninstall)
 
     _SUBS.update(sub.choices)
-    args = p.parse_args(argv)
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
     from koi import migrate
 
     # `down` must be able to stop an old koi that blocks the migration; `doctor` reports leftovers
@@ -691,5 +764,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         return int(args.fn(args) or 0)
     except KeyError as e:
-        print(f"koi: {e.args[0]}", file=sys.stderr)
+        msg = str(e.args[0])
+        hint = _hint_for(msg)
+        print(f"koi: {msg}" + (f"\n{hint}" if hint else ""), file=sys.stderr)
         return 1

@@ -1,0 +1,126 @@
+"""Usage errors say what can be done: the choices of an argument, or the commands; runtime errors a next step."""
+
+import argparse
+import builtins
+import sys
+
+import pytest
+
+from koi import cli, config as config_mod, projects
+
+
+@pytest.fixture
+def proj(repo, monkeypatch):
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    pdir = projects.init_project(repo, "demo")
+    monkeypatch.chdir(repo)
+    return config_mod.load(pdir.name)
+
+
+def no_prompts(monkeypatch):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
+    monkeypatch.setattr(builtins, "input", lambda p="": pytest.fail("prompted"))
+
+
+def usage_error(argv, capsys) -> str:
+    with pytest.raises(SystemExit) as e:
+        cli.main(argv)
+    assert e.value.code == 2
+    return capsys.readouterr().err
+
+
+def test_service_without_action_explains_choices(capsys):
+    err = usage_error(["service"], capsys)
+    lines = err.splitlines()
+    assert lines[0].startswith("usage: koi service")
+    assert lines[1] == "koi service: error: the following arguments are required: action"
+    assert lines[2] == "action is one of:"
+    assert "  install    start koi at login (systemd user unit) and start it now" in lines
+    assert "  uninstall  stop and remove the login service" in lines
+    assert "  status     show whether the service is installed and running" in lines
+    assert lines[-1] == "More: koi service -h"
+
+
+def test_invalid_choice_explains_choices(capsys):
+    err = usage_error(["service", "foo"], capsys)
+    assert "invalid choice: 'foo'" in err
+    assert "  install    start koi at login" in err
+    assert "More: koi service -h" in err
+
+
+@pytest.mark.parametrize("argv, line", [
+    (["project"], "  list  list the projects koi knows"),
+    (["image"], "  build  build the agent image (`--tag NAME` picks its name)"),
+    (["cost", "year"], "  month  since the 1st of this month (default)"),
+])
+def test_other_subcommands_explain_choices(argv, line, capsys):
+    err = usage_error(argv, capsys)
+    assert "is one of:" in err
+    assert line in err.splitlines()
+    assert err.rstrip().endswith(f"More: koi {argv[0]} -h")
+
+
+def test_move_missing_status_lists_statuses(proj, monkeypatch, capsys):
+    no_prompts(monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["move", "T-1"])
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    assert "the following arguments are required: status" in err
+    assert "status is one of:" in err
+    for status in cli.STATUSES:
+        assert f"  {status}" in err
+    assert "set aside until `koi resume T-3` puts it back" in err
+
+
+def test_no_command_lists_commands(capsys):
+    err = usage_error([], capsys)
+    assert "the following arguments are required: cmd" in err
+    assert "commands:" in err
+    assert "  service    start koi at login" in err
+    assert "  init       set up koi for a git repository" in err
+    assert "run `koi <command> -h` for details" in err
+
+
+def test_unknown_command_lists_commands(capsys):
+    err = usage_error(["nope"], capsys)
+    assert "invalid choice: 'nope'" in err
+    assert "commands:" in err and "  status     tickets, runs and recent events" in err
+
+
+def test_help_output_unchanged(capsys):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["service", "-h"])
+    assert e.value.code == 0
+    out = capsys.readouterr().out
+    assert "is one of" not in out and "More:" not in out
+
+
+def test_missing_argument_without_choices_still_points_at_help(capsys):
+    err = usage_error(["new"], capsys)
+    assert "the following arguments are required: title" in err
+    assert "More: koi new -h" in err
+    assert "is one of" not in err
+
+
+def test_unknown_ticket_prints_next_step_and_exits_1(proj, capsys):
+    assert cli.main(["show", "T-999"]) == 1
+    err = capsys.readouterr().err
+    assert "koi: no ticket T-999" in err
+    assert "koi status -a" in err
+
+
+def test_every_choice_has_an_explanation():
+    """A new command or choice must come with its explanation in CHOICE_HELP."""
+    parser = cli._build_parser()
+    sub = next(a for a in parser._actions if isinstance(a, argparse._SubParsersAction))
+    checked = 0
+    for name, child in sub.choices.items():
+        for a in child._actions:
+            if a.option_strings or not a.choices or isinstance(a, argparse._SubParsersAction):
+                continue
+            explained = cli.CHOICE_HELP.get(name, {}).get(a.dest, {})
+            missing = [c for c in a.choices if c not in explained]
+            assert not missing, f"koi {name} {a.dest}: no explanation for {missing}"
+            checked += 1
+    assert checked >= 5

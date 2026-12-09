@@ -143,6 +143,8 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 | `koi release [--version X.Y.Z]` | Release the work branch: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push (see Releases above) |
 | `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role and average tokens per run with and without the brain, setup check |
 
+A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi service` explains `install`, `uninstall` and `status`), or the list of commands for an unknown command, and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes are unchanged (2 for usage errors, 1 for other errors).
+
 ### Interactive mode
 
 Run a command in a terminal **without** its required arguments and koi asks for them, with defaults in brackets:
