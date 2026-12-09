@@ -613,3 +613,15 @@ def test_broken_ticket_does_not_break_dashboard(web, home):
     assert status == 200 and data["broken"][0]["file"] == "T-061-bad.md" and data["broken"][0]["line"] == 3
     status, body = call(web + "/api/projects/webby/tickets/T-061")
     assert status == 422 and "T-061-bad.md" in json.loads(body)["error"]
+
+
+def test_broken_unreleased_ticket_does_not_break_project_detail(web, home):
+    cfg = config_mod.load("webby")
+    from koi.board import Board
+    b = Board(cfg.board_dir)
+    t = b.create("Shipped thing")
+    b.update(t.id, status="done")
+    Store(cfg.db_path).set("unreleased_tickets", json.dumps([t.id]))
+    t.path.write_text(f"---\nid: {t.id}\ntitle: a: b\nstatus: done\n---\n")
+    status, body = call(web + "/api/projects/webby")
+    assert status == 200 and json.loads(body)["release"]["unreleased"] == []

@@ -200,7 +200,7 @@ def release_info(cfg, store: Store, board: Board) -> dict:
     for tid in ids if isinstance(ids, list) else []:
         try:
             t = board.get(str(tid))
-        except KeyError:
+        except (KeyError, BrokenTicketError):
             continue
         if t.status == "done":
             unreleased.append({"id": t.id, "title": t.title})
