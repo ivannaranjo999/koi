@@ -24,7 +24,8 @@ STATUSES = (
     "needs_human",
     "paused",
 )
-OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated")
+OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated",
+         "integrated", "conflict_with_base")
 
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 _ID = re.compile(r"^T-(\d+)")

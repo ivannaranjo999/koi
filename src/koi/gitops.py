@@ -279,8 +279,50 @@ def fetch_remote(host: Path, remote: str) -> None:
     git("fetch", "-q", "--prune", remote, cwd=host)
 
 
-def push(host: Path, remote: str, branch: str) -> None:
-    git("push", "-q", "--force-with-lease", remote, f"refs/heads/{branch}:refs/heads/{branch}", cwd=host)
+def push(host: Path, remote: str, branch: str, force_with_lease: bool = True) -> None:
+    """Push a ticket branch. `force_with_lease=False` is a plain push that the remote refuses unless it is a
+    fast-forward (used by `update_branch`)."""
+    lease = ["--force-with-lease"] if force_with_lease else []
+    git("push", "-q", *lease, remote, f"refs/heads/{branch}:refs/heads/{branch}", cwd=host)
+
+
+def update_branch(host: Path, ws: Path, branch: str, base: str, message: str,
+                  remote: str | None = None) -> tuple[str, str]:
+    """Bring a ticket branch up to date with `base` by merging base INTO it, in the scratch workspace `ws`.
+
+    Never rebases, never forces, never touches the host working tree (unless the branch is checked out there
+    with a clean tree, see `advance_local_branch`). A branch with no commits of its own is fast-forwarded.
+    Union files (CHANGELOG.md) are resolved. Returns one of:
+      ("uptodate", head sha)   base is already in the branch: nothing done
+      ("clean", new head sha)  the host branch moved forward; pushed (plain push) when `remote` is given
+                               and the branch is already on it. A push failure raises GitError after the
+                               local branch moved.
+      ("conflict", files)      nothing changed anywhere
+    The caller removes `ws`."""
+    ref = f"refs/heads/{branch}"
+    if not ref_exists(host, ref):
+        raise GitError(f"branch {branch} does not exist")
+    head = git("rev-parse", ref, cwd=host)
+    if is_ancestor(host, base, ref):
+        return "uptodate", head
+    prepare_workspace(host, ws, base, branch)
+    if is_ancestor(ws, "HEAD", "refs/remotes/origin/main"):
+        new = git("rev-parse", "refs/remotes/origin/main", cwd=ws)  # no own commits: fast-forward
+    else:
+        ok, info = merge_into_workspace(ws, "refs/remotes/origin/main", message)
+        if not ok:
+            return "conflict", info
+        new = info
+    git("fetch", "-q", str(ws), f"+{new}:refs/koi/update", cwd=host)
+    try:
+        if git("rev-parse", ref, cwd=host) != head:
+            raise GitError(f"{branch} moved while it was being updated")
+        advance_local_branch(host, branch, "refs/koi/update")
+    finally:
+        git("update-ref", "-d", "refs/koi/update", cwd=host, check=False)
+    if remote and ref_exists(host, f"refs/remotes/{remote}/{branch}"):
+        push(host, remote, branch, force_with_lease=False)
+    return "clean", new
 
 
 def merges_cleanly(host: Path, branch: str, base: str) -> bool | None:
