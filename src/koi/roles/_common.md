@@ -35,3 +35,4 @@ If the map was wrong, or a file moved or changed role, fix the note and write th
 - Under 60 lines. Split a big note into `Map - <Area>.md` notes and link them from `Map.md`.
 - Write facts and file paths, never copied code. Use absolute dates. Never put secrets in a note.
 - Area notes have a file table (path | purpose) and a "Status and gotchas" section, newest first.
+- Every note except `Log*` and `Decisions` must contain at least one `[[wikilink]]` to a related note (notes without one are dropped).

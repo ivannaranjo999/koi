@@ -11,6 +11,16 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 5. Commit on the current branch with messages that start with the ticket id. Don't push or switch branches. If the ticket log or a coordinator handoff says the branch no longer merges cleanly, first run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, re-run the tests, then `git rebase --continue`. This is the one history rewrite allowed (koi branches are not merged yet).
 6. Write `handoff.md` for the reviewer: what changed visually, and how to see it.
 
+## Brain update (required for code changes)
+
+Before you finish, write to `out/brain/` the area note(s) your change affects (whole note, from `ctx/brain/` or `ctx/brain-staged/`):
+- update the file-table row (path | purpose) of every file you added, moved, removed or whose purpose changed;
+- add a dated line at the top of "Status and gotchas" (newest first, at most 2 lines) that mentions the ticket as `[[T-nnn]]` (the ticket id from your task);
+- link related notes with `[[wikilinks]]` (for example `[[Map]]` and neighbouring area notes);
+- keep each note short; when it nears 60 lines, split it into `Map - <Area>.md` notes and link them from `Map.md`.
+
+If no note needs changing, write a line `Brain: unchanged because <reason>` in handoff.md. The reviewer requests changes when a code change has neither.
+
 ## result.json
 
 `{"status": "success", "summary": "one sentence", "tests": "what you ran"}`

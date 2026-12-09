@@ -21,6 +21,9 @@ _LOG_ARCHIVE = re.compile(r"^Log (\d{4})-(\d{2})\.md$")
 _UPDATED = re.compile(r"^updated:\s*['\"]?\d{4}-\d{2}-\d{2}['\"]?\s*$", re.M)
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\s*(?:\n|\Z)", re.S)
 _LOG_ENTRY = re.compile(r"^- (\d{4})-(\d{2})-\d{2} ")
+_WIKILINK = re.compile(r"\[\[([^\[\]|#\n]+)(?:[|#][^\[\]\n]*)?\]\]")
+_TICKET_ID = re.compile(r"^T-\d+$")
+NO_LINK_NEEDED = ("Decisions.md",)  # plus every Log*.md
 SECRET_PATTERNS = (
     re.compile(r"sk-ant-"),
     re.compile(r"ghp_"),
@@ -78,7 +81,32 @@ def check_note(name: str, text: str, max_lines: int) -> str | None:
     for pat in SECRET_PATTERNS:
         if pat.search(text):
             return f"{name}: looks like it contains a secret; not stored"
+    if not name.startswith("Log") and name not in NO_LINK_NEEDED and not _WIKILINK.search(text):
+        return f"{name}: has no [[wikilink]]; link related notes, e.g. [[Map]] or [[Map - <Area>]]"
     return None
+
+
+def size_warning(text: str, max_lines: int) -> bool:
+    """True when the note is over 80% of the line limit (time to split it)."""
+    lines = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
+    return lines > max_lines * 0.8
+
+
+def broken_links(brain_dir: Path) -> list[str]:
+    """`Note: [[Target]]` for every wikilink to a note that has no file. Ticket ids (T-012) are ignored."""
+    if not brain_dir.is_dir():
+        return []
+    broken: list[str] = []
+    for f in sorted(brain_dir.glob("*.md")):
+        try:
+            text = f.read_text()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for target in dict.fromkeys(m.group(1).strip() for m in _WIKILINK.finditer(text)):
+            if _TICKET_ID.match(target) or (brain_dir / f"{target}.md").is_file():
+                continue
+            broken.append(f"{f.stem}: [[{target}]]")
+    return broken
 
 
 def validate(files: list[Path], max_lines: int) -> tuple[list[Path], list[str]]:

@@ -9,8 +9,9 @@ from koi.board import Board
 from koi.store import Store
 
 
-def note(body: str = "text", updated: str = "2026-12-08") -> str:
-    return f"---\nupdated: {updated}\n---\n{body}\n"
+def note(body: str = "text", updated: str = "2026-12-08", link: bool = True) -> str:
+    tail = "\nSee [[Map]]." if link else ""
+    return f"---\nupdated: {updated}\n---\n{body}{tail}\n"
 
 
 # ------------------------------------------------------------------ names
@@ -58,6 +59,28 @@ def test_assemble_without_brain_creates_nothing(tmp_path):
     assert not dest.exists()
 
 
+# ------------------------------------------------------------------ links and size
+def test_check_note_requires_a_wikilink_except_log_and_decisions():
+    assert "no [[wikilink]]" in brain.check_note("Map.md", note(link=False), 60)
+    assert "no [[wikilink]]" in brain.check_note("Map - Engine.md", note(link=False), 60)
+    assert brain.check_note("Map.md", note("see [[Brief|the brief]]", link=False), 60) is None
+    for name in ("Decisions.md", "Log.md", "Log 2026-11.md"):
+        assert brain.check_note(name, note(link=False), 60) is None
+
+
+def test_size_warning_over_80_percent():
+    assert not brain.size_warning("a\n" * 48, 60)
+    assert brain.size_warning("a\n" * 49, 60)
+    assert not brain.size_warning("", 60)
+
+
+def test_broken_links(tmp_path):
+    (tmp_path / "Map.md").write_text(note("[[Brief]] [[Map - Gone]] [[T-012]] [[Brief|x]]"))
+    (tmp_path / "Brief.md").write_text(note("[[Map#h]] [[Nope|alias]]"))
+    assert brain.broken_links(tmp_path) == ["Brief: [[Nope]]", "Map: [[Map - Gone]]"]
+    assert brain.broken_links(tmp_path / "missing") == []
+
+
 # ------------------------------------------------------------------ validate
 def test_validate_rules(tmp_path):
     d = tmp_path / "out"
@@ -71,8 +94,10 @@ def test_validate_rules(tmp_path):
     (d / "Map - Gh.md").write_text(note("ghp_abcdef"))
     (d / "Map - Pem.md").write_text(note("-----BEGIN RSA PRIVATE KEY-----"))
     (d / "Map - Env.md").write_text(note("GITHUB_TOKEN=abc"))
+    (d / "Map - Plain.md").write_text(note("no link", link=False))
     ok, problems = brain.validate(sorted(d.iterdir()), 60)
     assert [p.name for p in ok] == ["Brief.md"]
+    assert "Map - Plain.md: has no [[wikilink]]" in "\n".join(problems)
     text = "\n".join(problems)
     assert "Notes.md: not an allowed note name" in text
     assert "Map.md:" in text and "split" in text

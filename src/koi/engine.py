@@ -570,11 +570,11 @@ class Engine:
         elif not ok:
             self._fail(t, role, reason)
         else:
-            self.stage_brain(tid, out / "brain")
+            self.stage_brain(tid, out / "brain", role)
             getattr(self, f"_after_{'coding' if role in CODING_ROLES else role}")(t, result, workdir)
         self._cleanup(run)
 
-    def stage_brain(self, tid: str, out_brain: Path) -> None:
+    def stage_brain(self, tid: str, out_brain: Path, role: str = "") -> None:
         """Keep a successful run's brain notes until the ticket merges. Never fails the run."""
         if not self.cfg.brain.enabled:
             return
@@ -588,6 +588,8 @@ class Engine:
             self.store.event("brain_staged", "brain notes staged: " + ", ".join(staged), tid)
         if problems:
             self.store.event("brain_rejected", "; ".join(problems)[:1000], tid)
+        if not staged and role in CODING_ROLES:
+            self.store.event("brain_not_updated", f"{role} run staged no brain notes", tid)
 
     def apply_brain(self, t: Ticket) -> None:
         """After a merge: apply the ticket's staged notes and log it. Never blocks the merge."""

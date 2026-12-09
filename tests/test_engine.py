@@ -443,7 +443,7 @@ def test_bounce_log_names_actual_role(cfg):
 
 
 # ------------------------------------------------------------------ project brain
-BRIEF = "---\nupdated: 2026-12-08\n---\n# Brief\nA test project.\n"
+BRIEF = "---\nupdated: 2026-12-08\n---\n# Brief\nA test project. See [[Map]].\n"
 
 
 def test_brain_notes_are_staged_and_applied_only_after_merge(cfg):
@@ -774,3 +774,42 @@ def test_commits_are_authored_by_plain_koi_for_every_role(cfg):
         assert s.env["GIT_AUTHOR_EMAIL"] == "koi@localhost"
         assert s.env["GIT_COMMITTER_EMAIL"] == "koi@localhost"
         assert s.env["KOI_ROLE"] == s.role  # the role is still recorded, just not in the commit name
+
+
+def test_brain_not_updated_event_when_coding_run_stages_nothing(cfg):
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"  # a warning, never a block
+    ev = [x for x in e.store.events(200) if x["kind"] == "brain_not_updated"]
+    assert len(ev) == 1 and "programmer" in ev[0]["message"]
+
+
+def test_no_brain_not_updated_event_when_notes_staged(cfg):
+    def agent(role, spec):
+        if role == "programmer":
+            (spec.workdir / "out" / "brain" / "Brief.md").write_text(BRIEF)
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    e.board.create("Add feature")
+    run_until_quiet(e)
+    assert not [x for x in e.store.events(200) if x["kind"] == "brain_not_updated"]
+
+
+def test_brain_warning_after_merge_for_broken_links_and_big_notes(cfg):
+    def agent(role, spec):
+        if role == "programmer":
+            (spec.workdir / "out" / "brain" / "Brief.md").write_text(
+                "---\nupdated: 2026-12-08\n---\n[[Map - Gone]] [[T-001]]\n" + "line\n" * 50)
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.merge(e.board.get(t.id))
+    assert e.board.get(t.id).status == "done"  # warnings never block the merge
+    ev = [x for x in e.store.events(200) if x["kind"] == "brain_warning"]
+    assert len(ev) == 1
+    assert "Brief: [[Map - Gone]]" in ev[0]["message"] and "T-001" not in ev[0]["message"]
+    assert "Brief is near the 60-line limit" in ev[0]["message"]

@@ -19,6 +19,8 @@ You review one change: the diff of the ticket branch against the base. You do no
 
 Be strict about real problems and relaxed about taste. Don't request changes for style the project doesn't enforce. Your approval may be merged into the main branch automatically, with no human looking, so don't approve anything you wouldn't ship.
 
+**Brain update:** when the ticket changes code, request changes if there are no notes in `ctx/brain-staged/` and the programmer's handoff has no `Brain: unchanged because ...` line with a believable reason.
+
 ## result.json
 
 `{"status": "success", "verdict": "approve", "summary": "one sentence"}` or `{"status": "success", "verdict": "changes_requested", "summary": "one sentence"}`
