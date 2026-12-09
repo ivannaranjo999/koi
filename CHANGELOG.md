@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi init` / `koi project add` detect your setup (test command from CI/Makefile/package.json/…, git host, `dev`/`develop` work branch, rules files, AI CLIs, Docker) and reuse it; no Docker suggests the local runner; agent prompts point to AGENTS.md/CONTRIBUTING.md/CLAUDE.md when present; new `src/koi/detect.py` (T-077).
 - Brain: `Decisions.md` and `Log.md` are append-only (`brain.append_only`): agents write only their new lines and koi appends them without duplicates; an empty note or `<Note>.md.delete` in `out/brain/` un-stages it (`brain_unstaged`); runs get the last 20 lines of Decisions in `ctx/brain/Decisions (tail).md` (T-064).
 - History tab works in the Docker dashboard: the supervisor writes `state/projects/<p>/history.json` (commits, tags, branches, ahead/behind, commit details) when refs change; the dashboard serves it when the repo is not visible, shows "updated Xs ago" or "start koi to see live history" (T-063).
 - Add integrate early: after each merge koi merges the work branch into every other in-flight ticket branch (never rebased or forced; branches with a running agent wait for the run to end; conflicts leave the branch unchanged and set `conflict_with_base`); turn off with `git.integrate_early: false` (T-068).

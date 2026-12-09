@@ -2,54 +2,13 @@
 
 from __future__ import annotations
 
-import json
-import subprocess
 from pathlib import Path
 
-from koi import prompt as prompt_mod
+from koi import detect as detect_mod, prompt as prompt_mod
 
 
-def detect_verify(repo: Path) -> str | None:
-    """Guess the command that tests the repo, or None."""
-    pkg = repo / "package.json"
-    if pkg.is_file():
-        try:
-            if json.loads(pkg.read_text()).get("scripts", {}).get("test"):
-                return "npm test"
-        except (OSError, ValueError, AttributeError):
-            pass
-    tests = repo / "tests"
-    if (any((repo / n).is_file() for n in ("pytest.ini", "tox.ini", "pyproject.toml"))
-            or (tests.is_dir() and any(tests.glob("test_*.py")))):
-        return "python3 -m pytest -q"
-    mk = repo / "Makefile"
-    if mk.is_file():
-        try:
-            if any(line.startswith("test:") or line.startswith("test ") and ":" in line
-                   for line in mk.read_text().splitlines()):
-                return "make test"
-        except OSError:
-            pass
-    if (repo / "go.mod").is_file():
-        return "go test ./..."
-    if (repo / "Cargo.toml").is_file():
-        return "cargo test"
-    return None
-
-
-def _git(repo: Path, *args: str) -> str:
-    try:
-        r = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True, timeout=20)
-    except (OSError, subprocess.SubprocessError):
-        return ""
-    return r.stdout.strip() if r.returncode == 0 else ""
-
-
-def detect_branch(repo: Path) -> str:
-    for b in ("main", "master"):
-        if _git(repo, "rev-parse", "--verify", "-q", f"refs/heads/{b}"):
-            return b
-    return _git(repo, "symbolic-ref", "--short", "HEAD") or "main"
+detect_verify = detect_mod.detect_verify
+detect_branch = detect_mod.detect_branch
 
 
 def ask(prompt: str, default: str = "", input_fn=None) -> str:
