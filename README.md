@@ -15,20 +15,29 @@ idea ──► planner ──► programmer ──► reviewer ──► tester 
 
 **Status:** early, and building itself. It works end to end on one machine. See [DESIGN.md](DESIGN.md) for the plan.
 
+## Install
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/ivannaranjo999/koi/main/install.sh | sh
+```
+
+Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents run in it). `install.sh` installs the latest release (the highest `vX.Y.Z` tag; `main` if there are none) with `uv tool`, else `pipx`, else a private venv, builds the agent image if Docker works, and runs `koi doctor`. No sudo. Run it again to upgrade; it is safe to repeat. Overrides: `KOI_HOME` (default `~/.koi`), `KOI_REPO`, `KOI_VERSION` (e.g. `0.3.0`), `KOI_INSTALLER` (`uv`, `pipx` or `venv`).
+
+**What goes where:** the program lives in the tool environment (uv/pipx, or `~/.koi/venv` with `~/.local/bin/koi` linking to it); your data (projects, tickets, run history, `.env` tokens) lives in `~/.koi`; `~/.koi/install.json` records how koi was installed. The repository is not needed afterwards: delete the clone if you used one. If `~/.local/bin` is not on your `PATH`, the script says so and prints the line to add. See [Update](#update) and [Uninstall](#uninstall).
+
+**Developers:** in a clone, use `python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'` instead; there is no `install.json`, so `koi update` leaves updating to you.
+
 ## Quick start
 
 ```sh
-git clone https://github.com/ivannaranjo999/koi && cd koi
-python3 -m venv .venv && .venv/bin/pip install -e .
-export PATH="$PWD/.venv/bin:$PATH"
-
-koi image build                   # the agent image (Docker), once
 claude setup-token                # subscription: you'll paste this token into the project's .env
 koi project new habit-tracker --idea "A web app to track daily habits with streaks"
 #   or, for an existing repo:  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
 open http://localhost:7777
 ```
+
+(`koi image build` builds the agent image again if the installer skipped it because Docker was not running.)
 
 `koi init` in a terminal asks a few short questions, with the default in brackets (Enter accepts it):
 
