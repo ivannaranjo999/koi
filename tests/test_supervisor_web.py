@@ -333,3 +333,55 @@ def test_supervisor_release_request_reports_errors(home, tmp_path):
     sup.tick()
     last = json.loads(sorted((home / "state" / "requests" / "done").glob("*.json"))[-1].read_text())
     assert last["ok"] is False and "release failed" in last["message"]
+
+
+def _blocked_ticket(web, log_lines, status="needs_human", **meta):
+    from koi.board import Board
+    from koi.web.server import load_project
+
+    call(web + "/api/projects/webby/ideas", {"text": "idea"})
+    tid = json.loads(call(web + "/api/projects/webby")[1])["tickets"][0]["id"]
+    board = Board(load_project("webby").board_dir)
+    for line in log_lines:
+        board.update(tid, log=line)
+    board.update(tid, status=status, **meta)
+    return tid, board
+
+
+def _detail(web, tid):
+    return json.loads(call(web + f"/api/projects/webby/tickets/{tid}")[1])
+
+
+def test_blocked_info_for_needs_human_ticket(web):
+    tid, _ = _blocked_ticket(web, ["needs human: old reason",
+                                   "needs human: planner has questions: Which DB?; Keep v1 API?"],
+                             return_to="planned")
+    b = _detail(web, tid)["blocked"]
+    assert b["reason"] == "planner has questions: Which DB?; Keep v1 API?"
+    assert b["questions"] == ["Which DB?", "Keep v1 API?"]
+    assert b["return_to"] == "planned"
+
+
+def test_blocked_info_without_questions_or_return_to(web):
+    tid, _ = _blocked_ticket(web, ["needs human: programmer needs a decision"])
+    b = _detail(web, tid)["blocked"]
+    assert b == {"reason": "programmer needs a decision", "questions": [], "return_to": None}
+
+
+def test_blocked_is_null_for_other_statuses(web):
+    tid, _ = _blocked_ticket(web, ["needs human: x"], status="planned")
+    assert _detail(web, tid)["blocked"] is None
+
+
+def test_answering_a_blocked_ticket_goes_through_retry_note(web):
+    tid, board = _blocked_ticket(web, ["needs human: planner has questions: Which DB?"], return_to="in_progress")
+    assert call(web + f"/api/projects/webby/tickets/{tid}/retry", {"note": "Use SQLite"})[0] == 200
+    d = _detail(web, tid)
+    assert d["blocked"] is None and d["status"] == "in_progress"
+    assert "human note: Use SQLite" in d["text"]
+
+
+def test_page_has_blocked_panel(web):
+    html = call(web + "/")[1]
+    assert "Needs your decision" in html
+    assert "Send answer & continue" in html and "waiting for you" in html

@@ -187,6 +187,27 @@ def project_detail(name: str) -> dict:
             "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
 
 
+def blocked_reason(text: str) -> str | None:
+    """The reason of the LAST `needs human: ...` log line of a ticket, or None."""
+    found = None
+    for line in text.splitlines():
+        m = re.match(r"\s*-\s+(?:\S+\s+\S+\s+)?(?:\S+:\s+)?needs human: (.*)", line)
+        if m:
+            found = m.group(1).strip()
+    return found
+
+
+def blocked_info(t) -> dict | None:
+    if t.status != "needs_human":
+        return None
+    reason = blocked_reason(t.text()) or ""
+    questions: list[str] = []
+    m = re.match(r"\w+ has questions: (.*)", reason, re.S)
+    if m:
+        questions = [q.strip() for q in m.group(1).split("; ") if q.strip()]
+    return {"reason": reason, "questions": questions, "return_to": t.meta.get("return_to")}
+
+
 def ticket_detail(name: str, tid: str) -> dict:
     cfg = load_project(name)
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
@@ -196,7 +217,7 @@ def ticket_detail(name: str, tid: str) -> dict:
         raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     waiting = _waiting_ids(cfg, board.tickets(), active)
-    return {**ticket_row(t, store, active, waiting), "text": t.text(),
+    return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
             "handoffs": [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)],
             "runs": [run_row(r) for r in store.runs(t.id, 50)]}
 
