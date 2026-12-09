@@ -39,6 +39,27 @@ def hermetic_env(tmp_path_factory, monkeypatch):
     time.tzset()
 
 
+@pytest.fixture(autouse=True)
+def machine_free_detection(monkeypatch):
+    """`koi init` detection must not depend on this machine: no AI CLIs, no Docker, never run `docker`.
+
+    Tests that want tools present pass their own `which`/`run` to `detect.detect`.
+    """
+    from koi import detect
+
+    real = detect.detect
+
+    def no_docker_run(cmd, **kw):
+        if cmd and cmd[0] == "docker":
+            raise AssertionError("a test tried to run docker")
+        return subprocess.run(cmd, **kw)
+
+    def fake(repo, which=lambda name: None, run=no_docker_run):
+        return real(repo, which, run)
+
+    monkeypatch.setattr(detect, "detect", fake)
+
+
 def git(*args, cwd):
     return subprocess.run(["git", *args], cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 

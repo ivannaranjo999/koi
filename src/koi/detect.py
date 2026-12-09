@@ -85,7 +85,9 @@ def _ci_command(repo: Path) -> tuple[str, str] | None:
                 if line and not line.startswith("#") and not line.startswith("- "):
                     in_script = False
                 continue
-            if cmd and cmd not in ("|", ">") and _TEST_RUN.search(cmd) and "pip install" not in cmd.split("&&")[0]:
+            # Skip install steps such as `pip install pytest && ...`: they mention a test tool but set up, not test.
+            is_install = "pip install" in cmd.split("&&")[0]
+            if cmd and cmd not in ("|", ">") and _TEST_RUN.search(cmd) and not is_install:
                 hit = next((p.strip() for p in cmd.split("&&") if _TEST_RUN.search(p)), cmd)
                 return hit, f"from {f.relative_to(repo)}"
     return None

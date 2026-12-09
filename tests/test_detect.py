@@ -142,3 +142,48 @@ def test_prompt_rules_line():
     assert "Follow the project's rules" not in prompts.user_prompt(**a)
     assert "- Follow the project's rules in: AGENTS.md, CLAUDE.md" in prompts.user_prompt(
         **a, rules_files=["AGENTS.md", "CLAUDE.md"])
+
+
+def _interactive(monkeypatch, answers):
+    import builtins
+    import sys
+
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    asked = []
+    it = iter(answers)
+
+    def fake(p=""):
+        asked.append(p)
+        return next(it)
+    monkeypatch.setattr(builtins, "input", fake)
+    return asked
+
+
+def test_add_project_interactive_defaults_from_detection(tmp_path, no_docker, monkeypatch, capsys):
+    r = mk(tmp_path, {"Cargo.toml": ""})
+    asked = _interactive(monkeypatch, ["p4", "n", "", "", ""])  # Enter accepts every detected default
+    assert cli.main(["init", str(r)]) == 0
+    test_q = next(p for p in asked if p.startswith("Test command"))
+    runner_q = next(p for p in asked if p.startswith("Runner"))
+    assert "[cargo test]" in test_q and "[local]" in runner_q
+    assert "without isolation" in capsys.readouterr().out
+    txt = _cfg_text("p4")
+    assert "cargo test" in txt and "kind: local" in txt
+
+
+def test_add_project_interactive_docker_default_and_override(tmp_path, monkeypatch):
+    monkeypatch.setattr(doctor, "run_checks", lambda cfg: [Check("repo", True, "x")])
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    real = detect.detect
+    monkeypatch.setattr(detect, "detect", lambda repo: real(repo, fake_which("docker"), ok_run(0)))
+    r = mk(tmp_path)
+    asked = _interactive(monkeypatch, ["p5", "n", "", "", ""])
+    assert cli.main(["init", str(r)]) == 0
+    assert "[docker]" in next(p for p in asked if p.startswith("Runner"))
+    assert "kind: docker" in _cfg_text("p5")
+    # Docker missing: local is suggested, but the user may still choose docker.
+    monkeypatch.setattr(detect, "detect", lambda repo: real(repo, fake_which(), ok_run(1)))
+    r = mk(tmp_path)
+    _interactive(monkeypatch, ["p6", "n", "", "", "docker"])
+    assert cli.main(["init", str(r)]) == 0
+    assert "kind: docker" in _cfg_text("p6")
