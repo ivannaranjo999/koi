@@ -406,3 +406,39 @@ def show(repo: Path, sha: str) -> dict:
     return {"sha": full, "short": short, "author": author, "ts": ts,
             "refs": [r.strip() for r in refs.split(",") if r.strip()],
             "message": message.strip(), "stat": stat.strip()}
+
+
+def refs_fingerprint(repo: Path) -> str:
+    """Cheap change detector: every ref with its sha (includes HEAD's branch). Empty if git fails."""
+    return git("for-each-ref", cwd=repo, check=False) + "\n" + git("rev-parse", "--verify", "--quiet", "HEAD", cwd=repo, check=False)
+
+
+def snapshot(repo: Path, work: str, release: str, limit: int = 100, details: int = 0) -> dict:
+    """Read-only view of the repo for the History tab: commits, tags, branch heads, ahead/behind.
+
+    `details` > 0 also embeds show() for the newest N commits (the dashboard cannot run git itself)."""
+    commits = log(repo, limit)
+    refs = git("for-each-ref", "--format=%(refname) %(objectname)", cwd=repo, check=False)
+    tags, branches = [], []
+    for line in refs.splitlines():
+        name, _, sha = line.partition(" ")
+        if name.startswith("refs/tags/"):
+            tags.append({"name": name[10:], "sha": sha})
+        elif name.startswith("refs/heads/"):
+            branches.append({"name": name[11:], "sha": sha})
+        elif name.startswith("refs/remotes/") and not name.endswith("/HEAD"):
+            branches.append({"name": name[13:], "sha": sha})
+    ahead = behind = None
+    if work != release and ref_exists(repo, work) and ref_exists(repo, release):
+        out = git("rev-list", "--left-right", "--count", f"{release}...{work}", cwd=repo, check=False).split()
+        if len(out) == 2:
+            behind, ahead = int(out[0]), int(out[1])
+    det = {}
+    for c in commits[:details]:
+        try:
+            det[c["sha"]] = show(repo, c["sha"])
+        except (GitError, ValueError):
+            pass
+    return {"head": commits[0]["sha"] if commits else None, "commits": commits, "tags": tags,
+            "branches": branches, "work": {"branch": work, "release": release, "ahead": ahead, "behind": behind},
+            "inflight": [b for b in branches if b["name"].startswith("koi/")], "details": det}
