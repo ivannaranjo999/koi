@@ -128,6 +128,19 @@ def set_priority(board: Board, tid: str, priority: int) -> str:
     return f"{t.id} priority → {priority} ({PRIORITIES.get(priority, '')})"
 
 
+def _brain_warnings(cfg, store: Store, tid: str) -> None:
+    """Warn (event only) about broken wikilinks and notes near the line limit. Never raises."""
+    try:
+        parts = [f"broken link {b}" for b in brain_mod.broken_links(cfg.brain_dir)]
+        for f in sorted(cfg.brain_dir.glob("*.md")):
+            if brain_mod.size_warning(f.read_text(), cfg.brain.max_note_lines):
+                parts.append(f"{f.stem} is near the {cfg.brain.max_note_lines}-line limit; split it")
+        if parts:
+            store.event("brain_warning", "; ".join(parts)[:1000], tid)
+    except Exception as e:
+        store.event("brain_error", f"brain check failed: {e}", tid)
+
+
 def apply_brain(cfg, store: Store, t) -> None:
     """A ticket merged (or was marked done): apply its staged brain notes and log it. Never raises."""
     if not cfg.brain.enabled:
@@ -135,6 +148,7 @@ def apply_brain(cfg, store: Store, t) -> None:
     try:
         applied = brain_mod.after_merge(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title)
         store.event("brain_applied", "brain updated" + (": " + ", ".join(applied) if applied else ""), t.id)
+        _brain_warnings(cfg, store, t.id)
     except Exception as e:  # a brain problem must never block a merge
         store.event("brain_error", f"could not update brain: {e}", t.id)
 
