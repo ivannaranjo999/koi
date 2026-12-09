@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-from koi import doctor, usage
+from koi import doctor, paths, usage
 from koi.cli import main
 
 
@@ -115,13 +115,15 @@ def test_claude_version_shown(cfg, monkeypatch):
 
 def test_env_perms(cfg):
     assert doctor.check_env_perms(cfg)[0].ok
-    env = cfg.dir / ".env"
-    env.write_text("X=1\n")
-    env.chmod(0o644)
-    c = doctor.check_env_perms(cfg)[0]
-    assert not c.ok and "chmod 600" in c.fix
-    env.chmod(0o600)
-    assert doctor.check_env_perms(cfg)[0].ok
+    for env in (paths.secrets_env(), cfg.env_path):
+        env.parent.mkdir(parents=True, exist_ok=True)
+        env.write_text("X=1\n")
+        env.chmod(0o644)
+        bad = [c for c in doctor.check_env_perms(cfg) if not c.ok]
+        assert len(bad) == 1 and env.name in bad[0].name and f"chmod 600 {env}" in bad[0].fix
+        env.chmod(0o600)
+        assert all(c.ok for c in doctor.check_env_perms(cfg))
+    assert len(doctor.check_env_perms(cfg)) == 2
 
 
 def test_usage(cfg, monkeypatch):

@@ -96,7 +96,7 @@ The first project koi works on is **koi itself**.
 
 ### Location
 
-The board lives **outside the code repository**, by default in `~/.koi/<project>/board/`. You can point it at a folder in an Obsidian vault. The reason: agents work on many git branches at once, and keeping tickets out of the code repo means branches never conflict over ticket files. The board folder can be its own git repo for history.
+The board lives **outside the code repository**, by default in `~/.koi/projects/<project>/board/`. You can point it at a folder in an Obsidian vault. The reason: agents work on many git branches at once, and keeping tickets out of the code repo means branches never conflict over ticket files. The board folder can be its own git repo for history.
 
 ```
 board/
@@ -292,7 +292,7 @@ The next agent reads the ticket, the handoffs and the project summary, **not** t
 
 ### Project brain (knowledge base)
 
-Not the coordinator "Brain" of §5: this is a per-project folder of short markdown notes (`Brief`, `Map`, `Map - <Area>`, `Decisions`, `Log`, `Log YYYY-MM`), Obsidian-readable, at `brain.path` or `~/.koi/<project>/brain/`. Plain code (`koi/brain.py`) handles it; no AI.
+Not the coordinator "Brain" of §5: this is a per-project folder of short markdown notes (`Brief`, `Map`, `Map - <Area>`, `Decisions`, `Log`, `Log YYYY-MM`), Obsidian-readable, at `brain.path` or `~/.koi/projects/<project>/brain/`. Plain code (`koi/brain.py`) handles it; no AI.
 
 - **Why: tokens.** Agents spend much of a run rediscovering the layout. A few short notes (`Brief`, `Map`, and only the area maps the ticket's `brain_areas` names, capped at `brain.max_context_bytes`) are copied into `ctx/brain/` and read first. Notes are capped at `brain.max_note_lines` so they stay cheap and get split rather than grow.
 - **Why apply after merge: parallel branches.** Several tickets run at once on separate branches. If notes changed the brain as soon as a run finished, other runs would read knowledge about code that may never merge, and a rejected or abandoned ticket would leave false notes behind. So a successful run's `out/brain/` is validated (name whitelist, line limit, `updated:` frontmatter, secret patterns) and staged in `brain-pending/<ticket>/`; the notes are applied (atomic write per note) only when the ticket is done after a merge, and `Log.md` gets one line per merged ticket, older months rolling into `Log YYYY-MM.md`. Failed tickets keep their pending notes for retries, and every later run of the ticket gets them in `ctx/brain-staged/` (the reviewer reviews them there, since they are not in the diff).
@@ -483,7 +483,7 @@ One file, `koi.yaml`:
 project:
   name: koi
   repo: git@github.com:<you>/koi.git
-  board: ~/.koi/koi/board
+  board: ~/.koi/projects/koi/board
   default_branch: main
 
 billing:
@@ -515,7 +515,7 @@ telegram:
   daily_summary_at: "21:00"
 ```
 
-Secrets (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`, `TELEGRAM_BOT_TOKEN`) go in `.env`, never in `koi.yaml`.
+Secrets (`ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN`, `GITHUB_TOKEN`, `TELEGRAM_BOT_TOKEN`) go in `.env` files (`~/.koi/config/secrets.env`, shared, and `~/.koi/config/projects/<project>.env`, which overrides it; the real environment overrides both), never in `koi.yaml`.
 
 ---
 
@@ -626,9 +626,9 @@ Where the first implementation chose differently from the sections above, and wh
 | Brain | Haiku triage of failures | Plain rules only: retry up to `max_attempts`, then `needs_human` | Zero coordinator tokens. Brain triage is a backlog ticket. |
 | Run limits | `--max-turns` | `--max-turns`, a wall-clock timeout, and in API mode `--max-budget-usd` (whatever is left of the ticket budget) | The CLI enforces the cap itself |
 | Prompt caching | Stable role prompts | Stable role prompts via `--append-system-prompt-file`, plus `--exclude-dynamic-system-prompt-sections` and `--strict-mcp-config` | Better cache reuse across runs, and no stray MCP tools loaded |
-| Paths | `~/.ai-factory` | `~/.koi/<project>/` holds `koi.yaml`, `.env`, `board/`, `runs/` and `koi.db` | |
+| Paths | `~/.ai-factory` | `~/.koi/` (or `KOI_HOME`) split in three, all from `koi/paths.py`: `config/` (`koi.yaml`, `secrets.env`, `projects/<n>.yaml`, `projects/<n>.env`), `projects/<n>/` (human-readable `board/`, `brain/`), `state/` (`koi.db`, `state.json`, `koi.pid`, `install.json`, `requests/`, `logs/`, `projects/<n>/koi.db`, `projects/<n>/runs/`) | Config, human files and machine state are separate, so the human parts are easy to back up or open in Obsidian. |
 
-A run's workdir (`~/.koi/<project>/runs/<id>-<ticket>-<role>/`) holds `ctx/` (ticket, handoffs, summary, diff, prompts, `run.sh`), `out/` (`handoff.md`, `result.json`, `stream.jsonl`, `stderr.log`) and, while it runs, `repo/` and `home/`. `koi logs` renders `out/stream.jsonl` as a readable transcript.
+A run's workdir (`~/.koi/state/projects/<project>/runs/<id>-<ticket>-<role>/`) holds `ctx/` (ticket, handoffs, summary, diff, prompts, `run.sh`), `out/` (`handoff.md`, `result.json`, `stream.jsonl`, `stderr.log`) and, while it runs, `repo/` and `home/`. `koi logs` renders `out/stream.jsonl` as a readable transcript.
 
 ---
 
@@ -642,11 +642,11 @@ The goal is that the human only brings ideas.
 | Who decides | The planner is the product owner. Agent questions (`needs_human`) and tickets stuck after `max_attempts` failures or `max_bounces` rejections go back to the planner with a coordinator handoff explaining why (up to `max_replans`). A human is asked only when the planner can't continue, or for `human_only` questions: money, security, legal, privacy, irreversible or public actions. |
 | Merging | `git.auto_merge`: the merge happens in a scratch checkout of the **latest** base (`--no-ff`, message starts with the ticket id). `git.verify_command` runs on the merged tree in the agent image (no credentials). The base is `git.work_branch` (default `dev` for new projects; legacy `base_branch` configs have work == `release_branch`). A missing work branch is created from `git.release_branch` on the first tick and before each merge, and pushed if there is a remote; an existing one is never reset. Releases to the release branch are a separate step (see Releases). Then a normal (never forced) push of the work branch, branch deletion, and a fast-forward of the host checkout if it is clean and on the base. A failing check is a "bounce" back to the programmer, with the details in a handoff. A merge conflict is not a bounce (it is not the programmer's fault): conflicts only in `CHANGELOG.md` or `merge=union` files are resolved by the coordinator (`git merge-file --union`); others go back for a rebase and count in `conflicts`, which escalates to `needs_human` at `limits.max_conflict_retries` (default 3). `koi init`/`koi project new` add `CHANGELOG.md merge=union` to `.gitattributes`. |
 | Releases | `Engine.release` (CLI `koi release`, Telegram `/release`, or `auto_release` in the tick after scheduling) works in a scratch checkout of the work branch: merge release-branch-only commits (hotfixes) back as `Merge <release> (<last tag or sha>) into <work>`, abort on a real conflict; version from `CHANGELOG.md` `## Unreleased` (BREAKING major, add/new/feat/support/introduce minor, else patch; first `0.1.0`; `--version` must be greater); `koi/release.py` (pure) bumps `pyproject.toml`/`package.json`(+lock via npm)/`Cargo.toml` and rolls the changelog; commit `Release vX.Y.Z`; `verify_command`; check the release branch is an ancestor; annotated tag; one `git push --atomic` of release branch, work branch and tag without `+` or lease, so the remote only accepts fast-forwards (local-only repos: forward-only `update-ref`/`merge --ff-only`). Nothing is published before every step passed; a refused push deletes the local tag. Auto: `git.release: auto`, no active runs, tickets in the `unreleased_tickets` state key (appended when koi merges or sees a merge on the remote, cleared on release), and the project idle or `release_every` reached. Failures set `release_failed_at` (retry after `remote_sync_minutes`) and notify once per distinct message, so there is no retry storm. |
-| Self-update | `git.self_update` (koi's own repo only): after a merge has fast-forwarded the checkout koi runs from, the supervisor checks that the new code imports, exits its loop and `exec`s itself. Agent containers keep running and the new process adopts them from SQLite. When install.sh installed koi (`~/.koi/install.json`), the supervisor first runs `koi update` logic (`koi/lifecycle.py`: latest semver tag or `main`, the recorded uv/pipx/venv method, image rebuild only on a `koi.code` label change) instead of relying on the checkout. With `work_branch != release_branch` only a successful `release()` triggers it (merges land on the work branch), and only when koi's checkout is on the release branch at the release commit. |
+| Self-update | `git.self_update` (koi's own repo only): after a merge has fast-forwarded the checkout koi runs from, the supervisor checks that the new code imports, exits its loop and `exec`s itself. Agent containers keep running and the new process adopts them from SQLite. When install.sh installed koi (`~/.koi/state/install.json`), the supervisor first runs `koi update` logic (`koi/lifecycle.py`: latest semver tag or `main`, the recorded uv/pipx/venv method, image rebuild only on a `koi.code` label change) instead of relying on the checkout. With `work_branch != release_branch` only a successful `release()` triggers it (merges land on the work branch), and only when koi's checkout is on the release branch at the release commit. |
 | Install lifecycle | `koi update` / `koi uninstall` (`koi/lifecycle.py`): pure planning (source selection, install argv, ordered uninstall `Step`s) plus executors with an injectable `run`, so tests need no Docker, network or pip. Uninstall deletes only paths inside `~/.koi` or the recorded `koi` path and keeps `~/.koi` unless asked. |
 | Models | `models.small/medium/large` (default haiku/sonnet/opus). The planner writes `complexity` and `risk` (`normal|sensitive`) per ticket. A sensitive ticket gets at least the medium tier for every role (so its reviewer is never on the cheapest model); a replan stores the tier reached so far as `min_tier`, which the ticket never drops below afterwards. `models.routing[role][complexity]` gives a tier. Each failed attempt, rejection or replan for that stage adds one tier, up to the top. Roles can still pin a model. |
 | Docs | All coding roles must update the README, `docs/` and help text, plus `CHANGELOG.md` (`## Unreleased`). The reviewer requests changes if they're missing. The planner's acceptance criteria always list docs. |
-| Many projects | `Supervisor` owns one `Engine` per project. `max_parallel` in `~/.koi/config.yaml` caps agents across all projects. Subscription projects share **one** `SubscriptionBudget` (usage limits are per account) and pause together, with one notice. API projects keep their own caps. Projects at equal priority are interleaved fairly. |
-| Requests | The dashboard may run in a container, so host-side actions (create or add a project, stop runs) are written to `~/.koi/requests/*.json`. The supervisor executes them and writes results to `requests/done/`. |
-| State | The supervisor writes `~/.koi/state.json` every tick: supervisor health, usage windows, gate reason, and per-project state (working, waiting, paused, blocked, idle). Changing to *idle* sends one "no more work, send an idea" notice. |
+| Many projects | `Supervisor` owns one `Engine` per project. `max_parallel` in `~/.koi/config/koi.yaml` caps agents across all projects. Subscription projects share **one** `SubscriptionBudget` (usage limits are per account) and pause together, with one notice. API projects keep their own caps. Projects at equal priority are interleaved fairly. |
+| Requests | The dashboard may run in a container, so host-side actions (create or add a project, stop runs) are written to `~/.koi/state/requests/*.json`. The supervisor executes them and writes results to `requests/done/`. |
+| State | The supervisor writes `~/.koi/state/state.json` every tick: supervisor health, usage windows, gate reason, and per-project state (working, waiting, paused, blocked, idle). Changing to *idle* sends one "no more work, send an idea" notice. |
 | Dashboard | `koi.web.server` (stdlib `http.server`, JSON API) plus one static page. It runs in a `python:3.12-slim` container labelled with a hash of the code, rebuilt when the code changes. `~/.koi` is mounted at the same path. Published on `127.0.0.1` only, it rejects non-localhost `Host` headers (DNS rebinding), and every POST needs the per-start token embedded in the page. |

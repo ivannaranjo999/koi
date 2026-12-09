@@ -1,4 +1,7 @@
-"""Project configuration: ~/.koi/<project>/koi.yaml plus secrets from the environment or .env."""
+"""Project configuration: config/projects/<n>.yaml under KOI_HOME, plus secrets.
+
+Secrets precedence: the real environment, then config/projects/<n>.env, then config/secrets.env.
+"""
 
 from __future__ import annotations
 
@@ -9,14 +12,14 @@ from typing import Any
 
 import yaml
 
+from koi import paths
+
 ROLES = ("planner", "programmer", "uiux", "reviewer", "tester")
 
-# Secrets are only ever read from the environment (or the project's .env file).
+# Secrets are only ever read from the environment or koi's .env files (see load_secrets).
 SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
-
-
-def koi_home() -> Path:
-    return Path(os.environ.get("KOI_HOME", Path.home() / ".koi")).expanduser()
+# Per-project secrets kept only on Config, never put into the shared process environment.
+PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
 
 
 @dataclass
@@ -138,7 +141,7 @@ class TelegramConfig:
 class Config:
     name: str
     repo: Path
-    dir: Path
+    dir: Path  # human work dir: projects/<n>/ (board, brain, roles)
     billing: BillingConfig = field(default_factory=BillingConfig)
     runner: RunnerConfig = field(default_factory=RunnerConfig)
     limits: LimitsConfig = field(default_factory=LimitsConfig)
@@ -148,6 +151,20 @@ class Config:
     brain: BrainConfig = field(default_factory=BrainConfig)
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
+    state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
+    secrets: dict[str, str] = field(default_factory=dict, repr=False)  # this project's resolved secrets
+
+    def __post_init__(self) -> None:
+        if self.state_dir is None:
+            self.state_dir = self.dir
+
+    @property
+    def config_path(self) -> Path:
+        return paths.project_config(self.name)
+
+    @property
+    def env_path(self) -> Path:
+        return paths.project_env(self.name)
 
     @property
     def board_dir(self) -> Path:
@@ -155,15 +172,19 @@ class Config:
 
     @property
     def runs_dir(self) -> Path:
-        return self.dir / "runs"
+        return self.state_dir / "runs"
 
     @property
     def db_path(self) -> Path:
-        return self.dir / "koi.db"
+        return self.state_dir / paths.DB_NAME
 
     @property
     def pid_path(self) -> Path:
-        return self.dir / "koi.pid"
+        return self.state_dir / paths.PID_NAME
+
+    def secret(self, key: str) -> str | None:
+        """A secret for this project (see load_secrets for the precedence)."""
+        return self.secrets.get(key) or os.environ.get(key) or None
 
     @property
     def brain_dir(self) -> Path:
@@ -210,7 +231,7 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
 
 @dataclass
 class GlobalConfig:
-    """~/.koi/config.yaml: settings shared by every project on this machine."""
+    """config/koi.yaml: settings shared by every project on this machine."""
 
     max_parallel: int = 2  # agents at once across all projects
     projects_root: str = "~/Code/koi-projects"  # where `koi project new` creates repositories
@@ -225,15 +246,20 @@ class GlobalConfig:
 
 
 def load_global() -> GlobalConfig:
-    path = koi_home() / "config.yaml"
+    path = paths.global_config()
     raw = yaml.safe_load(path.read_text()) if path.exists() else None
     return _build(GlobalConfig, raw)
 
 
-def load_dotenv(path: Path) -> None:
-    """Minimal .env loader: KEY=VALUE lines; never overrides variables already set."""
+# Values koi itself put into os.environ from .env files, so they are not mistaken for the real environment.
+_from_files: dict[str, str] = {}
+
+
+def read_dotenv(path: Path) -> dict[str, str]:
+    """KEY=VALUE lines of a .env file; comments and empty `KEY=` placeholders are skipped."""
     if not path.exists():
-        return
+        return {}
+    out: dict[str, str] = {}
     for line in path.read_text().splitlines():
         line = line.strip()
         if not line or line.startswith("#") or "=" not in line:
@@ -242,20 +268,61 @@ def load_dotenv(path: Path) -> None:
         key = key.strip().removeprefix("export ").strip()
         value = value.strip().strip('"').strip("'")
         if value:  # an empty `KEY=` placeholder must not set an empty variable
-            os.environ.setdefault(key, value)
+            out[key] = value
+    return out
 
 
-def load(project_dir: Path) -> Config:
-    raw = yaml.safe_load((project_dir / "koi.yaml").read_text()) or {}
-    proj = raw.get("project", {})
+def load_dotenv(path: Path, skip: tuple[str, ...] = ()) -> dict[str, str]:
+    """Minimal .env loader into os.environ; never overrides variables already set. Returns the file's values."""
+    values = read_dotenv(path)
+    for key, value in values.items():
+        if key not in skip and key not in os.environ:
+            os.environ[key] = value
+            _from_files[key] = value
+    return values
+
+
+def _real_env(key: str) -> str | None:
+    value = os.environ.get(key)
+    return value if value and _from_files.get(key) != value else None
+
+
+def load_secrets(name: str) -> dict[str, str]:
+    """Resolve secrets for one project: real environment, then config/projects/<n>.env, then config/secrets.env.
+
+    Both files are also loaded into os.environ (setdefault; one supervisor serves several projects), except
+    PROJECT_ONLY_SECRETS from the project file, which stay on the Config so they cannot leak to another project.
+    """
+    project = load_dotenv(paths.project_env(name), skip=PROJECT_ONLY_SECRETS)
+    shared = load_dotenv(paths.secrets_env())
+    out = {}
+    for key in SECRET_NAMES:
+        value = _real_env(key) or project.get(key) or shared.get(key)
+        if value:
+            out[key] = value
+    return out
+
+
+def load(project: str | Path) -> Config:
+    """Load a project by name (config/projects/<name>.yaml) or from an explicit yaml file path."""
+    if isinstance(project, Path):
+        path = project
+        raw = yaml.safe_load(path.read_text()) or {}
+        name = (raw.get("project") or {}).get("name", path.stem)
+    else:
+        path = paths.project_config(project)
+        raw = yaml.safe_load(path.read_text()) or {}
+        name = project
+    proj = raw.get("project") or {}
     roles = {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()}
-    for name, overrides in (raw.get("roles") or {}).items():
-        base = vars(roles.get(name, RoleConfig()))
-        roles[name] = _build(RoleConfig, {**base, **(overrides or {})})
+    for role, overrides in (raw.get("roles") or {}).items():
+        base = vars(roles.get(role, RoleConfig()))
+        roles[role] = _build(RoleConfig, {**base, **(overrides or {})})
     cfg = Config(
-        name=proj.get("name", project_dir.name),
+        name=name,
         repo=Path(proj["repo"]).expanduser(),
-        dir=project_dir,
+        dir=paths.project_dir(name),
+        state_dir=paths.project_state_dir(name),
         billing=_build(BillingConfig, raw.get("billing")),
         runner=_build(RunnerConfig, raw.get("runner")),
         limits=_build(LimitsConfig, raw.get("limits")),
@@ -270,15 +337,20 @@ def load(project_dir: Path) -> Config:
         raise ValueError("billing.mode must be 'subscription' or 'api'")
     if cfg.runner.kind not in ("docker", "local"):
         raise ValueError("runner.kind must be 'docker' or 'local'")
-    load_dotenv(project_dir / ".env")
+    cfg.secrets = load_secrets(name)
     return cfg
 
 
-def projects() -> list[Path]:
-    home = koi_home()
-    if not home.exists():
+def exists(name: str) -> bool:
+    return paths.project_config(name).exists()
+
+
+def projects() -> list[str]:
+    """Names of the projects on this machine (config/projects/*.yaml)."""
+    d = paths.projects_config_dir()
+    if not d.is_dir():
         return []
-    return sorted(p for p in home.iterdir() if (p / "koi.yaml").exists())
+    return sorted(p.stem for p in d.glob("*.yaml"))
 
 
 def find_project(name: str | None = None, cwd: Path | None = None) -> Config:
@@ -286,13 +358,12 @@ def find_project(name: str | None = None, cwd: Path | None = None) -> Config:
     name = name or os.environ.get("KOI_PROJECT")
     all_projects = projects()
     if name:
-        path = koi_home() / name
-        if not (path / "koi.yaml").exists():
+        if not exists(name):
             raise SystemExit(f"koi: no project named {name!r} (run `koi init`)")
-        return load(path)
+        return load(name)
     cwd = (cwd or Path.cwd()).resolve()
-    for path in all_projects:
-        cfg = load(path)
+    for pname in all_projects:
+        cfg = load(pname)
         if cwd == cfg.repo.resolve() or cfg.repo.resolve() in cwd.parents:
             return cfg
     if len(all_projects) == 1:
@@ -303,7 +374,8 @@ def find_project(name: str | None = None, cwd: Path | None = None) -> Config:
 
 
 TEMPLATE = """\
-# koi project configuration. Secrets go in .env next to this file, never here.
+# koi project configuration. Secrets never go here: shared ones in ../secrets.env,
+# this project's own ones (they override the shared file) in {name}.env next to this file.
 project:
   name: {name}
   repo: {repo}
@@ -339,7 +411,7 @@ git:
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
   verify_command: {verify}   # run on the merged code before pushing; empty = skip
-  open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in .env, else a compare link
+  open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a compare link
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
   small: haiku               # and steps up a tier when an attempt fails
@@ -348,10 +420,10 @@ models:                      # koi picks per ticket: small → haiku, medium →
 
 brain:                       # project brain: short markdown notes agents read first (Obsidian-friendly)
   enabled: true
-  # path: ~/Obsidian/{name}  # default: brain/ next to this file
+  # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
 
 telegram:
-  chat_ids: []               # your chat id(s); bot token goes in .env as TELEGRAM_BOT_TOKEN
+  chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN
 
 # roles:                     # override models, limits or tools per role
 #   programmer: {{ model: opus, max_parallel: 1 }}

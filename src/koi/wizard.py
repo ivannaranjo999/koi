@@ -62,6 +62,7 @@ def ask_yes_no(prompt: str, default: bool = False, input_fn=None) -> bool:
 
 def next_steps(cfg, checks, running: bool) -> list[str]:
     """Numbered, short steps for what is still missing."""
+    from koi import paths
     from koi.config import load_global
 
     steps: list[str] = []
@@ -72,20 +73,20 @@ def next_steps(cfg, checks, running: bool) -> list[str]:
             var = "ANTHROPIC_API_KEY" if cfg.billing.mode == "api" else "CLAUDE_CODE_OAUTH_TOKEN"
             how = "Get an API key from console.anthropic.com, then" if var == "ANTHROPIC_API_KEY" \
                 else "Run `claude setup-token`, then"
-            steps.append(f"{how} paste it after {var}= in {cfg.dir / '.env'}")
+            steps.append(f"{how} paste it after {var}= in {paths.secrets_env()}")
         elif c.name == "docker":
-            steps.append("Start Docker (or switch to `runner.kind: local` in koi.yaml)")
+            steps.append(f"Start Docker (or switch to `runner.kind: local` in {cfg.config_path})")
         elif c.name == "agent image":
             steps.append("Build the agent image: `koi image build`")
         elif c.name == "claude CLI":
             steps.append("Install Claude Code (https://claude.com/claude-code) so `claude` is on PATH")
         elif c.name == "remote":
             steps.append(f"Add a git remote (`git remote add {cfg.git.remote} <url>`) and check `git push` works, "
-                         "or set `git.push: false` in koi.yaml")
+                         f"or set `git.push: false` in {cfg.config_path}")
         elif c.name == "base branch":
-            steps.append(f"Make a first commit on {cfg.git.release_branch!r} or fix `git.release_branch` in koi.yaml")
+            steps.append(f"Make a first commit on {cfg.git.release_branch!r} or fix `git.release_branch` in {cfg.config_path}")
         elif c.name == "repo":
-            steps.append(f"Fix `repo:` in {cfg.dir / 'koi.yaml'}")
+            steps.append(f"Fix `repo:` in {cfg.config_path}")
         elif c.name == "subscription usage":
             steps.append("Log in to Claude with your subscription: `claude /login`")
         elif c.required:
@@ -103,7 +104,7 @@ def report(pdir: Path, running: bool) -> None:
     """Run doctor on the new project and print the NEXT STEPS."""
     from koi import config as config_mod, doctor
 
-    cfg = config_mod.load(pdir)
+    cfg = config_mod.load(pdir.name)
     checks = doctor.run_checks(cfg)
     print("\nChecking the setup:")
     for c in checks:

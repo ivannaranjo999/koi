@@ -3,7 +3,7 @@ import sys
 
 import pytest
 
-from koi import cli, config as config_mod, projects
+from koi import cli, config as config_mod, paths, projects
 from koi.board import Board
 from koi.store import Store
 
@@ -13,7 +13,7 @@ def proj(repo, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     pdir = projects.init_project(repo, "demo")
     monkeypatch.chdir(repo)
-    return config_mod.load(pdir)
+    return config_mod.load(pdir.name)
 
 
 def tty(monkeypatch, *answers):
@@ -93,7 +93,7 @@ def test_idea_picks_project(repo, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     tty(monkeypatch, "2", "T", "", "", "n", "y")
     assert cli.main(["idea"]) == 0
-    assert Board(config_mod.load(config_mod.koi_home() / "two").board_dir).get("T-001").title == "T"
+    assert Board(config_mod.load("two").board_dir).get("T-001").title == "T"
 
 
 def test_show_retry_done_pick(proj, monkeypatch, capsys):
@@ -148,7 +148,7 @@ def test_project_new_interactive(repo, monkeypatch, tmp_path):
     monkeypatch.setattr(config_mod, "load_global", lambda: config_mod.GlobalConfig(projects_root=str(tmp_path / "pr")))
     tty(monkeypatch, "Bad Name!", "cool", "build it", "")
     assert cli.main(["project", "new"]) == 0
-    pdir = config_mod.koi_home() / "cool"
+    pdir = paths.project_dir("cool")
     assert Board(pdir / "board").get("T-001").title == "build it"
 
 

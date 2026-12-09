@@ -23,14 +23,14 @@ curl -fsSL https://raw.githubusercontent.com/ivannaranjo999/koi/main/install.sh 
 
 Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents run in it). `install.sh` installs the latest release (the highest `vX.Y.Z` tag; `main` if there are none) with `uv tool`, else `pipx`, else a private venv, builds the agent image if Docker works, and runs `koi doctor`. No sudo. Run it again to upgrade; it is safe to repeat. Overrides: `KOI_HOME` (default `~/.koi`), `KOI_REPO`, `KOI_VERSION` (e.g. `0.3.0`), `KOI_INSTALLER` (`uv`, `pipx` or `venv`).
 
-**What goes where:** the program lives in the tool environment (uv/pipx, or `~/.koi/venv` with `~/.local/bin/koi` linking to it); your data (projects, tickets, run history, `.env` tokens) lives in `~/.koi`; `~/.koi/install.json` records how koi was installed. The repository is not needed afterwards: delete the clone if you used one. If `~/.local/bin` is not on your `PATH`, the script says so and prints the line to add. See [Update](#update) and [Uninstall](#uninstall).
+**What goes where:** the program lives in the tool environment (uv/pipx, or `~/.koi/venv` with `~/.local/bin/koi` linking to it); your data (projects, tickets, run history, `.env` tokens) lives in `~/.koi` (see [Where koi keeps things](#where-koi-keeps-things)); `~/.koi/state/install.json` records how koi was installed. The repository is not needed afterwards: delete the clone if you used one. If `~/.local/bin` is not on your `PATH`, the script says so and prints the line to add. See [Update](#update) and [Uninstall](#uninstall).
 
 **Developers:** in a clone, use `python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'` instead; there is no `install.json`, so `koi update` leaves updating to you.
 
 ## Quick start
 
 ```sh
-claude setup-token                # subscription: you'll paste this token into the project's .env
+claude setup-token                # subscription: you'll paste this token into ~/.koi/config/secrets.env
 koi project new habit-tracker --idea "A web app to track daily habits with streaks"
 #   or, for an existing repo:  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
@@ -51,7 +51,7 @@ Runner: docker (isolated) or local [docker]:
 
 The test command and branch are guessed from the repo (package.json `scripts.test`, pytest/pyproject, Makefile `test`, `go.mod`, `Cargo.toml`; `main`/`master`/current branch). Then koi runs `koi doctor` and prints a numbered **NEXT STEPS** list with only what is still missing (Claude token, agent image, Docker, git remote, `koi up -d`), plus how to give the first idea and the dashboard URL. For scripts, pass flags (`--name --auto-merge --verify --runner --branch`) or `--yes` to accept the defaults without asking; without a terminal koi never asks. `koi project add` works the same way.
 
-**Self-contained.** Roles ship in `src/koi/roles`, and agents run in the `koi-agent` image (Claude Code pinned to a tested version; `koi doctor` shows it). Both runners give the agent an empty per-run HOME and pass `--setting-sources project`, so your own `~/.claude` (CLAUDE.md, agents, skills, hooks, MCP) never affects agents and runs behave the same on every machine; only the repo's own `.claude/` applies. The local runner therefore also needs `CLAUDE_CODE_OAUTH_TOKEN` in `.env` (`claude setup-token`) instead of your own login. The verify command (`koi.yaml` `verify`) still runs with your normal environment.
+**Self-contained.** Roles ship in `src/koi/roles`, and agents run in the `koi-agent` image (Claude Code pinned to a tested version; `koi doctor` shows it). Both runners give the agent an empty per-run HOME and pass `--setting-sources project`, so your own `~/.claude` (CLAUDE.md, agents, skills, hooks, MCP) never affects agents and runs behave the same on every machine; only the repo's own `.claude/` applies. The local runner therefore also needs `CLAUDE_CODE_OAUTH_TOKEN` in `~/.koi/config/secrets.env` (`claude setup-token`) instead of your own login. The verify command (`git.verify_command` in the project's yaml) still runs with your normal environment.
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
 
@@ -78,20 +78,20 @@ It listens on localhost only and needs the page's token for every action.
 - **Releases** (`koi release [--version X.Y.Z]`, Telegram `/release [X.Y.Z]`, or automatic): in a scratch checkout of the work branch koi first merges any commits only the release branch has (a hotfix) into it as `Merge main (vX) into dev` (a conflict there stops the release; only `CHANGELOG.md`/`merge=union` conflicts are resolved). It picks the version from the `## Unreleased` lines of `CHANGELOG.md`: a line containing `BREAKING` gives a major bump, a line starting with add/new/feat/support/introduce a minor one, anything else a patch; the first release (no `vX.Y.Z` tag yet) is `0.1.0`; `--version` overrides but must be a valid `X.Y.Z` greater than the last tag. It sets the version in `pyproject.toml` (`[project]`), `package.json` (plus `npm install --package-lock-only` when there is a `package-lock.json` and npm is installed) and `Cargo.toml` (`[package]`) when they exist, turns `## Unreleased` into `## vX.Y.Z (date)` under a fresh empty `## Unreleased`, commits `Release vX.Y.Z` and runs `git.verify_command` on it. Only if all of that worked does it fast-forward the release branch to the work branch, create the annotated tag `vX.Y.Z` and push both branches and the tag in one atomic push (never forced; if someone pushed meanwhile, nothing moves). Without a remote the local branches are moved forward instead. With one branch (`work_branch == release_branch`) it just bumps, commits and tags. There is nothing to release without new commits or without entries under `## Unreleased` (a missing `CHANGELOG.md` counts as nothing to release). An existing tag is never reused. Every release is notified with its version and tickets.
 - **Automatic releases** (`git.release: auto`, the default; `manual` turns them off): koi remembers which tickets merged since the last release. When no agent is running it releases them as soon as the project is idle (no open tickets), or earlier once `git.release_every` (> 0) tickets are waiting. A failed automatic release is notified once per distinct error and retried only every `limits.remote_sync_minutes`.
 - **Overlapping tickets:** the planner can list `touches` (files or globs) on a ticket. koi won't start a ticket while another in-flight ticket (in progress, review or testing) touches the same files. Tickets without `touches` aren't restricted. If a branch stops merging cleanly onto the base, it goes back to the programmer to rebase (needs git 2.38+).
-- **Models:** the planner rates each ticket small, medium or large. Small work runs on Haiku, normal work on Sonnet, hard work on Opus. Each failed attempt moves the next try one tier up. All of this is configurable under `models:` in `koi.yaml`.
+- **Models:** the planner rates each ticket small, medium or large. Small work runs on Haiku, normal work on Sonnet, hard work on Opus. Each failed attempt moves the next try one tier up. All of this is configurable under `models:` in `~/.koi/config/projects/<project>.yaml`.
 - **Docs:** every change must update the README, `docs/`, help text and `CHANGELOG.md`. The reviewer rejects changes without them.
 - **Reboots and crashes:** if the machine shuts down mid-run, run `koi up` again. Runs that were cut off (no exit code, no result) are marked interrupted, their work is kept, and the stage restarts without using an attempt or moving up a model.
-- **Start at login (Linux):** `koi service install` writes a systemd user unit (`~/.config/systemd/user/koi.service`) that runs `python -m koi up`, enables it and starts it (`--no-start` only enables). `koi service status` shows enabled/active (exit 1 if not running); `koi service uninstall` removes it. The unit contains only your `PATH` (so `claude`, `docker` and `git` are found) and `KOI_HOME` if set, never secrets (those stay in `.env`); re-run `install` if your PATH or tools change (it restarts a running service so the change applies; with `--no-start` run `systemctl --user restart koi` yourself). Run `loginctl enable-linger $USER` to start at boot without logging in. Logs: `journalctl --user -u koi`. `koi down` stops it cleanly and systemd does not restart it; stop it for good with `koi service uninstall`. If you started `koi up` by hand, `install` only enables the unit: run `koi down` first, then `systemctl --user start koi`.
+- **Start at login (Linux):** `koi service install` writes a systemd user unit (`~/.config/systemd/user/koi.service`) that runs `python -m koi up`, enables it and starts it (`--no-start` only enables). `koi service status` shows enabled/active (exit 1 if not running); `koi service uninstall` removes it. The unit contains only your `PATH` (so `claude`, `docker` and `git` are found) and `KOI_HOME` if set, never secrets (those stay in `~/.koi/config/*.env`); re-run `install` if your PATH or tools change (it restarts a running service so the change applies; with `--no-start` run `systemctl --user restart koi` yourself). Run `loginctl enable-linger $USER` to start at boot without logging in. Logs: `journalctl --user -u koi`. `koi down` stops it cleanly and systemd does not restart it; stop it for good with `koi service uninstall`. If you started `koi up` by hand, `install` only enables the unit: run `koi down` first, then `systemctl --user start koi`.
 - **Self-update:** with `git.self_update: true` (only for koi's own repo), koi fast-forwards its checkout after a merge. With separate work and release branches (dev/main) a merge does not restart koi; a successful release does, provided koi's checkout is on the release branch (otherwise koi says so and leaves it). It checks that the new code imports, then restarts itself. Running agents keep going.
 
 ## Project brain
 
-Each project has a small knowledge base of short markdown notes, readable in Obsidian: by default `~/.koi/<project>/brain/`, or set `brain.path` in `koi.yaml` (for example a folder inside your vault; `~` is expanded).
+Each project has a small knowledge base of short markdown notes, readable in Obsidian: by default `~/.koi/projects/<project>/brain/`, or set `brain.path` in the project's yaml (for example a folder inside your vault; `~` is expanded).
 
 - **Notes:** `Brief.md` (what the project is), `Map.md` (overall layout), `Map - <Area>.md` (one area in more detail), `Decisions.md`, `Log.md` (one line per merged ticket, newest first) and `Log YYYY-MM.md` (older months, rolled over automatically). Other names are ignored.
 - **Into each run:** koi copies `Brief.md`, `Map.md` and the area maps listed in the ticket's `brain_areas` into the run's `ctx/brain/`, so agents read a few notes instead of exploring the repo. Area maps stop being added past `brain.max_context_bytes` (default 24000).
 - **Out of each run:** agents write new or changed notes to `out/brain/`. Each note needs frontmatter with `updated: YYYY-MM-DD`, at most `brain.max_note_lines` lines (default 60) and no secrets; notes that break a rule are dropped and logged as an event, never failing the run.
-- **Applied after merge:** accepted notes wait in `~/.koi/<project>/brain-pending/<ticket>/` and go into the brain only when the ticket merges (auto-merge, a merge koi detects on the remote, or `koi done` / `/done`). Then `Log.md` gets `- YYYY-MM-DD [[T-nnn]] title`. Until then, every later run of the same ticket (reviewer, tester, re-runs) gets the staged notes in `ctx/brain-staged/`. A brain error never blocks a merge.
+- **Applied after merge:** accepted notes wait in `~/.koi/projects/<project>/brain-pending/<ticket>/` and go into the brain only when the ticket merges (auto-merge, a merge koi detects on the remote, or `koi done` / `/done`). Then `Log.md` gets `- YYYY-MM-DD [[T-nnn]] title`. Until then, every later run of the same ticket (reviewer, tester, re-runs) gets the staged notes in `ctx/brain-staged/`. A brain error never blocks a merge.
 - **Brain-first prompts:** every role is told to read `Brief.md` and `Map.md` first and open only what the map points to, and to fix wrong notes in `out/brain/`. The planner records product decisions in `Decisions.md` and names the area notes a ticket needs (`brain_areas` in its result, or in the front matter of split tickets). The reviewer rejects stale map notes like missing docs.
 - **Bootstrap:** if the brain has no `Brief.md`, the planner's prompt says so and its first new ticket is a small "Build the project brain" ticket that the others depend on.
 - **Token saving:** each run records whether `Brief.md` was in its context. `koi cost` then prints average tokens per run (input + cache read + output) with and without the brain, per role, with the percentage difference. A role appears only when both kinds of runs exist in the period. The two groups are different tickets and often different periods (older runs predate the brain), so treat the difference as an indication, not a controlled measurement.
@@ -99,7 +99,7 @@ Each project has a small knowledge base of short markdown notes, readable in Obs
 
 ### Upgrading to a work/release branch split
 
-For an existing project (e.g. koi's own repo with `self_update: true`), add to `~/.koi/<project>/koi.yaml`:
+For an existing project (e.g. koi's own repo with `self_update: true`), add to `~/.koi/config/projects/<project>.yaml`:
 
 ```yaml
 git:
@@ -115,7 +115,7 @@ On the next start koi creates `dev` from `main` (and pushes it when there is a r
 
 ## Update
 
-`koi update` installs the newest release (the highest `vX.Y.Z` tag of the source repo; `main` when there are no tags yet, with a note) with the same method install.sh used (`uv tool install --force`, `pipx install --force` or `~/.koi/venv/bin/pip install --upgrade`, never a different one). `koi update --version 0.3.0` installs tag `v0.3.0`. Afterwards it rebuilds only the images whose code changed (the agent image and the dashboard carry a `koi.code` label; without Docker it warns and skips this) and, if koi was running, stops it and starts it again with the new `koi` binary (`koi up -d`). The install method, source URL, version and `koi` path live in `~/.koi/install.json`; without that file (a git checkout with `pip install -e`) `koi update` refuses: update with `git pull` / `pip install -U` yourself. With `git.self_update` on and an `install.json`, koi runs the same update after merging a change to itself and then restarts.
+`koi update` installs the newest release (the highest `vX.Y.Z` tag of the source repo; `main` when there are no tags yet, with a note) with the same method install.sh used (`uv tool install --force`, `pipx install --force` or `~/.koi/venv/bin/pip install --upgrade`, never a different one). `koi update --version 0.3.0` installs tag `v0.3.0`. Afterwards it rebuilds only the images whose code changed (the agent image and the dashboard carry a `koi.code` label; without Docker it warns and skips this) and, if koi was running, stops it and starts it again with the new `koi` binary (`koi up -d`). The install method, source URL, version and `koi` path live in `~/.koi/state/install.json`; without that file (a git checkout with `pip install -e`) `koi update` refuses: update with `git pull` / `pip install -U` yourself. With `git.self_update` on and an `install.json`, koi runs the same update after merging a change to itself and then restarts.
 
 The installed package never needs the git checkout: roles, the agent `Dockerfile` and the web assets ship inside the package (a test runs koi from a copy of `src/koi` alone).
 
@@ -156,9 +156,9 @@ With all arguments given nothing is asked and the output is unchanged. When stdi
 Get notifications and control koi from your phone.
 
 1. Create a bot with @BotFather (`/newbot`) and copy its token.
-2. Put `TELEGRAM_BOT_TOKEN=<token>` in `~/.koi/<project>/.env`.
+2. Put `TELEGRAM_BOT_TOKEN=<token>` in `~/.koi/config/secrets.env`.
 3. Send your bot any message, then open `https://api.telegram.org/bot<token>/getUpdates` and read `message.chat.id`.
-4. Put that id in `koi.yaml` under `telegram.chat_ids: [123456789]` and restart koi.
+4. Put that id in `~/.koi/config/projects/<project>.yaml` under `telegram.chat_ids: [123456789]` and restart koi.
 
 Only chats in `chat_ids` are answered; others are ignored. koi checks for commands every tick (~5 s). Messages older than 10 minutes are skipped. Only one process may poll a bot: a webhook set on it makes `getUpdates` fail with HTTP 409.
 
@@ -176,10 +176,34 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 
 ## Configuration
 
-- `~/.koi/config.yaml` holds machine-wide settings: `max_parallel` (agents at once across **all** projects), `projects_root`, `dashboard`, `dashboard_port`.
-- `~/.koi/<project>/koi.yaml` holds per-project settings: billing, runner, limits, `git.auto_merge`, `git.verify_command`, `git.work_branch`/`git.release_branch`, `git.release` (`auto`\|`manual`), `git.release_every`, `models`, `roles`, `brain` and `telegram`.
-- `~/.koi/<project>/.env` holds secrets. New projects reuse your Claude and Telegram credentials from an existing project. GitHub tokens are per repo and never copied.
-- `~/.koi/<project>/board/` holds the tickets as markdown. Open it in Obsidian if you like.
+- `~/.koi/config/koi.yaml` holds machine-wide settings: `max_parallel` (agents at once across **all** projects), `projects_root`, `dashboard`, `dashboard_port`.
+- `~/.koi/config/projects/<project>.yaml` holds per-project settings: billing, runner, limits, `git.auto_merge`, `git.verify_command`, `git.work_branch`/`git.release_branch`, `git.release` (`auto`\|`manual`), `git.release_every`, `models`, `roles`, `brain` and `telegram`.
+- `~/.koi/config/secrets.env` holds secrets shared by all projects (Claude token or API key, Telegram bot token); `~/.koi/config/projects/<project>.env` holds this project's own secrets (e.g. `GITHUB_TOKEN`) and overrides the shared file.
+- `~/.koi/projects/<project>/board/` holds the tickets as markdown. Open it in Obsidian if you like.
+
+### Where koi keeps things
+
+Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every path comes from `src/koi/paths.py`.
+
+```
+~/.koi/
+  config/koi.yaml                machine-wide settings
+  config/secrets.env             shared secrets, mode 600
+  config/projects/<n>.yaml       per-project settings
+  config/projects/<n>.env        per-project secrets (override secrets.env), mode 600
+  projects/<n>/board/            tickets, project-summary.md, handoffs/ (human-readable)
+  projects/<n>/brain/            the project brain (see above)
+  state/koi.db                   machine-wide usage cache
+  state/state.json, koi.pid      written by the running koi (read by the dashboard)
+  state/install.json             how install.sh installed koi
+  state/requests/                dashboard requests for the host
+  state/logs/koi.log             log of `koi up -d`
+  state/projects/<n>/koi.db      run history, costs, events
+  state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts
+  venv/                          only when install.sh fell back to a private venv
+```
+
+Secrets precedence, per project: the real environment wins, then `config/projects/<n>.env`, then `config/secrets.env`. Empty `KEY=` placeholders are ignored. `GITHUB_TOKEN` from a project file stays with that project (it is not put into koi's shared process environment). koi creates the `.env` files with mode 600 and `koi doctor` checks it.
 
 ## Billing, honestly
 

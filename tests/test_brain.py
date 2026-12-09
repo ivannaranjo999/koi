@@ -175,7 +175,7 @@ def _write_cfg(tmp_path, extra=""):
     d = tmp_path / "proj"
     d.mkdir()
     (d / "koi.yaml").write_text(f"project:\n  name: p\n  repo: {tmp_path}\n{extra}")
-    return d
+    return d / "koi.yaml"
 
 
 def test_brain_config_defaults(tmp_path):
