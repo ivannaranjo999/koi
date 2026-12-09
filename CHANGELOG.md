@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: after a restart the open tab re-reads its token and retries a rejected action once, so no manual reload is needed; the 403 message no longer says "reload the page" (T-044).
 - Dashboard: opening a ticket that waits for a human shows a "Needs your decision" panel (reason, questions, answer box, Send answer & continue); the answer is sent as a retry note; ticket detail API gains `blocked` (T-043).
 - Brain updates are expected on every code ticket: programmer/uiux prompts require updating area notes (or `Brain: unchanged because ...`), the reviewer requests changes without one, notes need a `[[wikilink]]`, and koi logs `brain_not_updated` / `brain_warning` (broken links, notes near the size limit) without ever blocking (T-040).
 - First start of the new version migrates an old flat `~/.koi` to `config/ projects/ state/` safely and once (`koi/migrate.py`: refuses while koi or an agent run is alive, runs left `running` by a crashed koi are reconciled instead of blocking, backup tarball, shared `secrets.env`, run paths rewritten); `~/.koi/README.md` explains the tree; `koi doctor` flags old-layout leftovers and `koi down` can stop an old-layout koi; neither migrates (T-034).

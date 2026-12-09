@@ -398,7 +398,7 @@ def make_handler(token: str):
                 return self._json(403, {"error": "open the dashboard via http://localhost"})
             try:
                 if not hmac.compare_digest(self.headers.get("X-Koi-Token", ""), token):
-                    raise ApiError(HTTPStatus.FORBIDDEN, "missing or wrong token: reload the page")
+                    raise ApiError(HTTPStatus.FORBIDDEN, "missing or wrong token")
                 length = int(self.headers.get("Content-Length") or 0)
                 if length > MAX_BODY:
                     raise ApiError(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too large")
