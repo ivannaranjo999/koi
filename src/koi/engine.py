@@ -270,6 +270,8 @@ class Engine:
         for r in active:
             per_role[r["role"]] = per_role.get(r["role"], 0) + 1
         # tickets whose branches are in flight; a fresh overlapping ticket waits for them
+        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead)
+        waiting_ids = {t.id for t in waiting}
         holders = [(t.id, t.touches) for t in tickets
                    if t.status in HOLDING_STATUSES and t.meta.get("branch") and t.touches]
         out = []
@@ -277,6 +279,8 @@ class Engine:
                         key=lambda t: (t.priority, t.number)):
             role = role_for(t)
             if role is None or per_role.get(role, 0) >= self.cfg.roles[role].max_parallel:
+                continue
+            if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
             if self.budget.ticket_over_budget(t.id):
                 self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")

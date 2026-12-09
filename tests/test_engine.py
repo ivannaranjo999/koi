@@ -647,3 +647,60 @@ def test_every_role_prompt_mentions_the_brain():
     for role in ("programmer", "uiux", "tester"):
         assert "ctx/brain-staged/" in prompts.system_prompt(role)
     assert "brain_areas" in prompts.system_prompt("planner")
+
+
+# ------------------------------------------------------- just-in-time planning
+def _plan_only(cfg, n=8, plan_ahead=1):
+    cfg.limits.plan_ahead = plan_ahead
+    cfg.roles["programmer"].max_parallel = 0  # keep planned tickets planned
+    e = make_engine(cfg, happy_agent)
+    for i in range(n):
+        e.board.create(f"Idea {i}", status="backlog", priority=3 if i != 5 else 1)
+    return e
+
+
+def _planners(e):
+    return [tid for role, tid in e.runner.started if role == "planner"]
+
+
+def test_plan_ahead_one_plans_a_single_ticket_until_it_starts(cfg):
+    e = _plan_only(cfg)
+    run_until_quiet(e, 5)
+    assert _planners(e) == ["T-006"]  # priority 1 first
+    assert e.board.get("T-006").status == "planned"
+    e.board.update("T-006", status="in_progress")  # a programmer started on it
+    run_until_quiet(e, 3)
+    assert _planners(e) == ["T-006", "T-001"]  # then by age
+    run_until_quiet(e, 3)
+    assert len(_planners(e)) == 2
+
+
+def test_plan_ahead_three_and_split_children_take_slots(cfg):
+    e = _plan_only(cfg, plan_ahead=3)
+    run_until_quiet(e, 5)
+    assert _planners(e) == ["T-006", "T-001", "T-002"]
+
+
+def test_planned_split_child_holds_a_slot(cfg):
+    e = _plan_only(cfg, n=3, plan_ahead=2)
+    e.board.create("Child", status="planned", role="programmer", parent="T-001")
+    run_until_quiet(e, 3)
+    assert len(_planners(e)) == 1
+
+
+def test_replans_are_not_limited(cfg):
+    e = _plan_only(cfg, n=2)
+    run_until_quiet(e, 3)
+    assert _planners(e) == ["T-001"]
+    e.board.create("Stuck", status="backlog", replans=1)
+    run_until_quiet(e, 3)
+    assert "T-003" in _planners(e) and "T-002" not in _planners(e)
+
+
+def test_status_marks_tickets_waiting_to_be_planned(cfg):
+    from koi import ops
+    e = _plan_only(cfg, n=3)
+    run_until_quiet(e, 3)
+    text = ops.status_text(cfg, e.store, e.board, True)
+    assert text.count("waiting to be planned") == 2
+    assert "T-001" in text and "T-001 [planned]" in text

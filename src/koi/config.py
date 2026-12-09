@@ -90,6 +90,7 @@ class LimitsConfig:
     max_bounces: int = 3  # review/test rejections before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
+    plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
     tick_seconds: int = 5
     remote_sync_minutes: int = 5
 
@@ -327,6 +328,7 @@ limits:
   max_attempts: 2
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
+  plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans are exempt)
 
 git:
   remote: origin

@@ -300,6 +300,7 @@ async function renderProject(){
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
           t.role && t.role!=="auto" ? el("span",{class:"tag"}, t.role) : null,
           t.cost ? el("span",{class:"tag"}, money(t.cost)) : null,
+          t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
           t.replans ? el("span",{class:"tag"}, `re-planned ${t.replans}×`) : null)));
     }
     if (!ts.length) col.append(el("div",{class:"muted small"},"—"));
