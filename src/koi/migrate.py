@@ -65,6 +65,11 @@ def write_readme(home: Path | None = None) -> None:
         pass  # a read-only home must not stop koi
 
 
+def old_pid_path(home: Path | None = None) -> Path:
+    """Pid file of a koi started before the migration (old layout). `koi down` checks it too."""
+    return (home or paths.home()) / "koi.pid"
+
+
 def _pid_alive(pid_file: Path) -> bool:
     try:
         pid = int(pid_file.read_text().strip())
@@ -161,13 +166,14 @@ def migrate(log: Callable[[str], None] = print, home: Path | None = None) -> boo
     if not detect(home):
         return False
     # --- safety checks, before anything moves
-    if _pid_alive(home / "koi.pid"):
-        raise MigrationError("koi is still running (see koi.pid). Run `koi down`, then try again.")
+    if _pid_alive(old_pid_path(home)):
+        raise MigrationError("an older koi is still running (see koi.pid). Stop it with `koi down` "
+                             "(or end that process), then try again.")
     projects = _old_projects(home)
     for d in projects:
         if (d / "koi.db").is_file() and _running(d / "koi.db"):
             raise MigrationError(f"project {d.name} still has a run in progress. "
-                                 "Wait until runs finish (or `koi down`), then try again.")
+                                 "Wait until runs finish (or stop koi with `koi down`), then try again.")
     moves = _plan(home)
     for src, dst in moves:
         if dst.exists() or dst.is_symlink():

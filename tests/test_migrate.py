@@ -109,3 +109,37 @@ def test_doctor_flags_leftovers(old, cfg_for_doctor=None):
     assert checks and not checks[0].ok and not checks[0].required and "koi up" in checks[0].fix
     migrate.migrate(lambda m: None)
     assert doctor.check_layout(None) == []
+
+
+def test_down_skips_hook_and_stops_old_koi(old, monkeypatch, capsys):
+    import signal
+
+    from koi import cli
+
+    alive = {4242}
+    sent = []
+
+    def fake_kill(pid, sig):
+        if pid not in alive:
+            raise ProcessLookupError
+        if sig:
+            sent.append((pid, sig))
+            alive.discard(pid)
+
+    monkeypatch.setattr(os, "kill", fake_kill)
+    monkeypatch.setattr(cli.time, "sleep", lambda s: None)
+    (old / "koi.pid").write_text("4242")
+    assert main(["status"]) == 1
+    err = capsys.readouterr().err
+    assert "still running" in err and "koi down" in err
+    assert main(["down"]) == 0  # not refused by the migration hook, finds the old pid file
+    assert sent == [(4242, signal.SIGTERM)]
+    assert (old / "config.yaml").exists() and not (old / "config").exists()  # down does not migrate
+
+
+def test_doctor_cli_reports_leftovers_without_migrating(old, capsys):
+    assert main(["doctor"]) == 0
+    out = capsys.readouterr().out
+    assert "old ~/.koi layout" in out and "koi up" in out
+    assert (old / "config.yaml").exists() and (old / "alpha" / "koi.yaml").exists()
+    assert not (old / "config").exists() and not (old / "state").exists()
