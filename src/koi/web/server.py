@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from koi import __version__, config as config_mod, gitops, ops
+from koi import __version__, config as config_mod, depgraph, gitops, ops
 from koi.board import STATUSES, Board, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -181,8 +181,9 @@ def project_detail(name: str) -> dict:
               for e in store.events(40)]
     tickets = board.tickets()
     waiting = _waiting_ids(cfg, tickets, active)
+    rows = [ticket_row(t, store, active, waiting) for t in tickets]
     return {"name": name, "release": release_info(cfg, store, board),
-            "tickets": [ticket_row(t, store, active, waiting) for t in tickets],
+            "tickets": rows, "deps": depgraph.analyze(rows),
             "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
             "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
 

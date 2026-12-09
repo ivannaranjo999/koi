@@ -65,7 +65,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 /* The panel is as tall as the window below the sticky header; only the columns' card lists scroll (min-height:0 at every level). */
 #projPanel{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,76px) - 20px);min-height:420px;scroll-margin-top:var(--hdr,76px)}
 #projPanel>.row,#projPanel>.tabs{flex:none}
-#tab-runs,#tab-summary,#tab-release{flex:1;min-height:0;overflow:auto}
+#tab-runs,#tab-summary,#tab-release,#tab-deps{flex:1;min-height:0;overflow:auto}
 .relhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 #unreleased{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
 #unreleased li{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
@@ -76,6 +76,11 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .col h4{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:1px}
 .cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;scrollbar-width:thin}
 .tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:pointer}
+.dg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;align-items:start;overflow-x:auto}
+.tk.crit{border-color:var(--koi);box-shadow:0 0 0 1px var(--koi)}
+.tk.done{opacity:.55}
+.tk .needs{font-size:11px;color:var(--muted);margin-top:5px}
+.tag.crit{color:var(--koi);border-color:var(--koi);font-weight:600}
 .tk:hover{border-color:var(--koi)}
 .tk .id{color:var(--koi2);font-weight:600;font-size:12px}
 .tk .t{margin:3px 0 6px;line-height:1.3}
@@ -152,11 +157,13 @@ th{color:var(--muted);font-weight:500}
       </div>
       <div class="tabs" role="tablist">
         <button class="on" data-tab="board" role="tab">Board</button>
+        <button data-tab="deps" role="tab">Dependencies</button>
         <button data-tab="runs" role="tab">Runs</button>
         <button data-tab="release" role="tab" id="relTab">Release</button>
         <button data-tab="summary" role="tab">Project summary</button>
       </div>
       <div id="tab-board" class="board"></div>
+      <div id="tab-deps" hidden></div>
       <div id="tab-runs" hidden></div>
       <div id="tab-release" hidden></div>
       <div id="tab-summary" hidden></div>
@@ -311,6 +318,37 @@ async function loadTranscript(project, id, pre, follow){
   catch(e){ pre.textContent = e.message; }
 }
 
+function renderDeps(name, d){
+  const box = $("#tab-deps"); const g = d.deps; const keep = box.querySelector(".dg"); const keepLeft = keep ? keep.scrollLeft : 0;
+  box.replaceChildren();
+  if (!g.nodes.length){ box.append(el("div",{class:"empty"},"No tickets yet.")); return; }
+  const cp = g.critical_path;
+  box.append(el("p",{}, cp.length ? `Critical path: ${cp.join(" → ")} (${g.critical_effort} of ${g.total_effort} effort units; small=1, medium=2, large=4, done=0)` : "Nothing open: no critical path."));
+  if (g.cycles.length) box.append(el("p",{class:"tag warn"}, "Dependency cycle: " + g.cycles.map(c=>c.join(" ↔ ")).join("; ") + " (left out of the path)"));
+  const miss = g.nodes.filter(n=>n.missing.length);
+  if (miss.length) box.append(el("p",{class:"tag warn"}, "Unknown dependencies: " + miss.map(n=>`${n.id} → ${n.missing.join(", ")}`).join("; ")));
+  if (!g.nodes.some(n=>n.depends_on.length || n.missing.length)) box.append(el("p",{class:"muted small"},"No ticket depends on another one."));
+  const cols = new Map();
+  for (const n of g.nodes){ const k = n.level===null ? "cycle" : n.level; if (!cols.has(k)) cols.set(k, []); cols.get(k).push(n); }
+  const keys = [...cols.keys()].sort((a,b)=> a==="cycle" ? 1 : b==="cycle" ? -1 : a-b);
+  const grid = el("div",{class:"dg"});
+  for (const k of keys){
+    const col = el("div",{class:"col"}, el("h4",{}, k==="cycle" ? "In a cycle" : k===0 ? "Start (no dependencies)" : `After level ${k-1}`, el("span",{}, String(cols.get(k).length))));
+    for (const n of cols.get(k)){
+      const open = ()=>openTicket(name, n.id);
+      col.append(el("div",{class:"tk"+(n.on_critical?" crit":"")+(n.status==="done"?" done":""),tabindex:0,role:"button",onclick:open,onkeydown:e=>{if(e.key==="Enter")open();}},
+        el("div",{class:"id"}, n.id),
+        el("div",{class:"t"}, n.title),
+        el("div",{class:"tags"},
+          n.on_critical ? el("span",{class:"tag crit"}, "critical") : null,
+          el("span",{class:"tag"}, n.status),
+          n.complexity ? el("span",{class:"tag"}, n.complexity) : null),
+        n.blocked_by.length ? el("div",{class:"needs"}, "needs: " + n.blocked_by.join(", ")) : null));
+    }
+    grid.append(col);
+  }
+  box.append(grid); grid.scrollLeft = keepLeft;
+}
 async function renderProject(){
   const name = state.selected; const panel = $("#projPanel");
   if (!name || !state.overview || !state.overview.projects.some(p=>p.name===name)){ panel.hidden=true; return; }
@@ -356,6 +394,7 @@ async function renderProject(){
   }
   for (const [st,c] of Object.entries(lists)) c.scrollTop = keepTop[st] || 0;
   board.scrollLeft = keepLeft;
+  renderDeps(name, d);
   // runs
   const runs = $("#tab-runs"); runs.replaceChildren();
   const tb = el("tbody");
@@ -486,7 +525,7 @@ $("#projPause").addEventListener("click", ()=>{ const p = state.overview.project
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
-  for (const t of ["board","runs","release","summary"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
+  for (const t of ["board","deps","runs","release","summary"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });

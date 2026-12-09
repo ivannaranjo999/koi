@@ -199,6 +199,8 @@ def test_idea_via_api_creates_backlog_ticket(web, home):
     detail = json.loads(call(web + "/api/projects/webby")[1])
     assert detail["tickets"][0]["title"] == "Add dark mode"
     assert detail["tickets"][0]["status"] == "backlog"
+    assert detail["deps"]["critical_path"] == [detail["tickets"][0]["id"]]
+    assert detail["deps"]["nodes"][0]["level"] == 0
     tid = detail["tickets"][0]["id"]
     t = json.loads(call(web + f"/api/projects/webby/tickets/{tid}")[1])
     assert "with a toggle in settings" in t["text"]
