@@ -17,8 +17,32 @@ def _role_file(name: str, override_dir: Path | None) -> str:
     return (PACKAGE_ROLES / f"{name}.md").read_text()
 
 
+# Roles whose file is the whole system prompt (no `_common.md`: no tickets, documentation or brain duties).
+STANDALONE_ROLES = ("resolver",)
+
+
 def system_prompt(role: str, override_dir: Path | None = None) -> str:
+    if role in STANDALONE_ROLES:
+        return _role_file(role, override_dir)
     return _role_file("_common", override_dir).rstrip() + "\n\n" + _role_file(role, override_dir)
+
+
+def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None) -> str:
+    """User prompt for the merge-conflict resolver (its context is only ctx/conflicts.md and ctx/tickets.md)."""
+    lines = [f"Your job: act as koi's merge-conflict **resolver** for ticket {ticket_id}.", "",
+             "Context (read these first, nothing else is provided):",
+             f"- Conflict hunks with the lines around them: {root}/ctx/conflicts.md",
+             f"- Goals and acceptance criteria of the tickets on both sides: {root}/ctx/tickets.md", "",
+             f"Your working directory is the git repository at {root}/repo, in the middle of a merge. "
+             "Conflicted files:"]
+    lines += [f"- {f}" for f in files]
+    lines.append("")
+    if verify_command:
+        lines.append(f"Verify command (run it after resolving; it must pass): `{verify_command}`")
+    else:
+        lines.append("This project has no verify command: check your resolution by reading it carefully.")
+    lines += ["", "When you are done, write these files:", f"- {root}/out/handoff.md", f"- {root}/out/result.json"]
+    return "\n".join(lines) + "\n"
 
 
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
