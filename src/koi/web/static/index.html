@@ -480,6 +480,7 @@ async function openTicket(project, id){
   $("#dBody").replaceChildren(
     el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
     blocked, actions, prio,
+    ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
     el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
     ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text))),

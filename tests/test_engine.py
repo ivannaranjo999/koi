@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import gitops
+from koi import gitops, ops
 from koi.board import Board
 from koi.budget import Gate
 from koi.engine import Engine
@@ -233,22 +233,73 @@ def _programmers(e):
     return [tid for role, tid in e.runner.started if role == "programmer"]
 
 
-def test_overlapping_touches_are_serialized(cfg):
-    cfg.billing.max_parallel = 3
-    cfg.roles["programmer"].max_parallel = 3
-    e = make_engine(cfg, happy_agent)
+def _parallel_cfg(cfg, n=4):
+    cfg.billing.max_parallel = n
+    cfg.roles["programmer"].max_parallel = n
+
+
+def test_overlapping_touches_run_in_parallel(cfg):
+    _parallel_cfg(cfg)
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
     a = e.board.create("A", status="planned", role="programmer", touches=["src/*.py"])
     b = e.board.create("B", status="planned", role="programmer", touches=["src/a.py"])
     e.tick()
-    assert _programmers(e) == [a.id]
-    for _ in range(30):
+    assert set(_programmers(e)) == {a.id, b.id}
+
+
+def test_max_same_file_caps_in_flight_tickets(cfg):
+    _parallel_cfg(cfg)
+    cfg.limits.max_same_file = 2
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
+    ts = [e.board.create(n, status="planned", role="programmer", touches=["src/a.py"]) for n in "ABC"]
+    e.tick()
+    assert set(_programmers(e)) == {ts[0].id, ts[1].id}
+    for _ in range(40):
         e.tick()
-        if e.board.get(a.id).status not in ("in_progress", "review", "testing") and b.id in _programmers(e):
+        if ts[2].id in _programmers(e):
             break
-        if e.board.get(a.id).status in ("in_progress", "review", "testing"):
-            assert b.id not in _programmers(e)
-    assert e.board.get(a.id).status == "ready_to_merge"
-    assert b.id in _programmers(e)
+    assert ts[2].id in _programmers(e)
+
+
+def test_equal_priority_prefers_non_overlapping_but_priority_wins(cfg):
+    _parallel_cfg(cfg)
+    cfg.billing.max_parallel = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(1))
+    h = e.board.create("H", status="in_progress", role="programmer", touches=["src/a.py"], branch="koi/h")
+    a = e.board.create("A", status="planned", role="programmer", touches=["src/a.py"])
+    b = e.board.create("B", status="planned", role="programmer", touches=["docs/x.md"])
+    assert [t.id for t, _ in e.candidates() if t.id != h.id][0] == b.id
+    e.board.update(a.id, priority=1)
+    assert [t.id for t, _ in e.candidates() if t.id != h.id][0] == a.id
+
+
+def test_union_file_touches_never_overlap(cfg):
+    _parallel_cfg(cfg)
+    cfg.limits.max_same_file = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
+    a = e.board.create("A", status="planned", role="programmer", touches=["CHANGELOG.md"])
+    b = e.board.create("B", status="planned", role="programmer", touches=["CHANGELOG.md"])
+    e.tick()
+    assert set(_programmers(e)) == {a.id, b.id}
+
+
+def test_shares_with_lists_in_flight_overlaps(cfg):
+    e = make_engine(cfg, happy_agent)
+    h = e.board.create("H", status="in_progress", role="programmer", touches=["src/a.py"], branch="koi/h")
+    t = e.board.create("T", status="planned", role="programmer", touches=["src/*.py", "x.md"])
+    assert ops.shares_with(cfg.repo, e.board.tickets(), t) == {h.id: ["src/*.py"]}
+    assert ops.shares_lines(cfg.repo, e.board.tickets(), t) == [f"shares src/*.py with {h.id} (will merge)"]
+    assert f"shares src/*.py with {h.id} (will merge)" in ops.show_text(cfg, e.board, e.store, t.id)
+
+
+def test_plan_queue_priority_1_2_skips_plan_ahead():
+    from types import SimpleNamespace as N
+    def tk(i, p):
+        return N(id=f"T-{i:03}", number=i, priority=p, status="backlog", meta={}, depends_on=[])
+    ts = [tk(1, 3), tk(2, 3), tk(3, 2), tk(4, 1)]
+    allowed, waiting = ops.plan_queue(ts, set(), 1)
+    assert [t.id for t in allowed] == ["T-004", "T-003"]
+    assert [t.id for t in waiting] == ["T-001", "T-002"]
 
 
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
