@@ -114,6 +114,7 @@ class GitConfig:
     verify_timeout_min: int = 20
     delete_merged_branch: bool = True
     self_update: bool = False  # this project is koi itself: pull and restart after merging
+    integrate_early: bool = True  # after each merge, merge the work branch into the other in-flight branches
 
     def __post_init__(self) -> None:
         # Old koi.yaml files only have base_branch: work == release, i.e. single-branch behaviour.
@@ -414,6 +415,7 @@ git:
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
   verify_command: {verify}   # run on the merged code before pushing; empty = skip
   open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a compare link
+  integrate_early: true      # after each merge, merge work_branch into the other in-flight ticket branches
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
   small: haiku               # and steps up a tier when an attempt fails
