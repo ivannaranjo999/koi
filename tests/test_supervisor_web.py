@@ -532,3 +532,72 @@ def test_header_shows_size_next_to_meters(web):
     assert 'id="disk"' in html and 'title="Size of ~/.koi' in html
     assert html.index('id="meters"') < html.index('id="disk"') < html.index('id="stopall"')
     assert "function bytes(n)" in html
+
+
+# ------------------------------------------------------------ history snapshot (Docker dashboard)
+def test_supervisor_writes_history_only_when_refs_change(home, tmp_path, monkeypatch):
+    from koi import paths, supervisor as supmod
+
+    repo = make_repo(tmp_path, "snap")
+    projects.init_project(repo, "snap")
+    sup, _ = supervisor()
+    monkeypatch.setattr(supmod, "HISTORY_MIN_SECONDS", 0)
+    sup.refresh_projects()
+    e = sup.engines["snap"]
+    f = paths.history_json("snap")
+    assert not f.exists()
+    assert sup.write_history(e) and f.exists()
+    data = json.loads(f.read_text())
+    assert "init" in [c["subject"] for c in data["commits"]] and data["head"] in data["details"] and data["updated"]
+    assert not sup.write_history(e)  # refs unchanged: no rewrite
+    git("tag", "v1", cwd=repo)
+    (repo / "b.txt").write_text("x")
+    git("add", ".", cwd=repo)
+    git("commit", "-q", "-m", "second", cwd=repo)
+    assert sup.write_history(e)
+    data = json.loads(f.read_text())
+    assert data["commits"][0]["subject"] == "second" and [t["name"] for t in data["tags"]] == ["v1"]
+    monkeypatch.setattr(supmod, "HISTORY_MIN_SECONDS", 3600)  # throttled even when refs change
+    git("branch", "koi/T-001-x", cwd=repo)
+    assert not sup.write_history(e)
+
+
+def test_history_tick_survives_git_failure(home, tmp_path):
+    repo = make_repo(tmp_path, "broken")
+    projects.init_project(repo, "broken")
+    sup, _ = supervisor()
+    sup.tick()
+    import shutil
+    shutil.rmtree(repo)
+    sup.tick()  # must not raise
+
+
+def test_dashboard_serves_snapshot_without_repo(web, home, tmp_path, monkeypatch):
+    import shutil
+    from koi import paths, supervisor as supmod
+
+    sup, _ = supervisor()
+    monkeypatch.setattr(supmod, "HISTORY_MIN_SECONDS", 0)
+    sup.refresh_projects()
+    assert call(web + "/api/projects/webby/history")[0] == 200
+    sup.write_history(sup.engines["webby"])
+    sup.write_state()
+    shutil.rmtree(tmp_path / "repos" / "webby")  # the container cannot see the repo
+    h = json.loads(call(web + "/api/projects/webby/history")[1])
+    assert h["source"] == "snapshot" and not h["stale"] and "init" in [c["subject"] for c in h["commits"]] and h["updated"]
+    st, body = call(web + f"/api/projects/webby/commits/{h['head']}")
+    assert st == 200 and json.loads(body)["sha"] == h["head"]
+    assert call(web + f"/api/projects/webby/commits/{h['head'][:7]}")[0] == 200
+    assert call(web + "/api/projects/webby/commits/abcdef1")[0] == 404
+    sup.write_state(running=False)
+    h = json.loads(call(web + "/api/projects/webby/history")[1])
+    assert h["stale"] and "start koi" in h["note"] and "--local" not in h["note"]
+    paths.history_json("webby").unlink()
+    h = json.loads(call(web + "/api/projects/webby/history")[1])
+    assert h["commits"] == [] and "Start koi" in h["note"]
+
+
+def test_no_dash_local_history_message():
+    from pathlib import Path
+    root = Path(__file__).parents[1] / "src/koi/web"
+    assert "dash --local" not in (root / "server.py").read_text() + (root / "static/index.html").read_text()

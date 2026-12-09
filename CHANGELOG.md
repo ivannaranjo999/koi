@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- History tab works in the Docker dashboard: the supervisor writes `state/projects/<p>/history.json` (commits, tags, branches, ahead/behind, commit details) when refs change; the dashboard serves it when the repo is not visible, shows "updated Xs ago" or "start koi to see live history" (T-063).
 - `touches` no longer blocks starting a ticket: non-overlapping tickets go first within a priority, and at most `limits.max_same_file` (default 3) in-flight tickets may share a file; CHANGELOG.md never counts. Priority 1/2 ideas skip the `plan_ahead` queue. `koi show` and the drawer say "shares … with T-x (will merge)" (T-067).
 - Self-update: before restarting on merged koi code, the supervisor runs the new code read-only against the real `~/.koi` (hidden `koi smoke`, JSON per project) and restarts only if every running project still loads; otherwise it notifies once per update and keeps the old code running (T-061).
 - New `ships_with: [T-x]` ticket field: tickets that are only safe together merge as one group once all are ready to merge (one scratch checkout, merged in order, one verify, one push; a conflict or failing check pushes nothing); the planner writes it when splitting, and planner, reviewer and tester prompts now require backward compatibility with existing user data (T-062).
