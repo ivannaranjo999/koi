@@ -32,6 +32,8 @@ from koi.telegram import TelegramBot, UrllibTransport, describe_error
 ACTIVE_STATUSES = ("backlog", "planned", "in_progress", "review", "testing")
 CODING_ROLES = ("programmer", "uiux")
 HOLDING_STATUSES = ("in_progress", "review", "testing")
+# tickets whose branch koi brings up to date after each merge (integrate early); status never changes
+INTEGRATE_STATUSES = ("in_progress", "review", "testing", "ready_to_merge", "needs_human", "paused")
 
 
 def _norm_path(p: str) -> str:
@@ -492,11 +494,13 @@ class Engine:
                 if now - dt.datetime.fromisoformat(run["started_at"]) > timeout:
                     self.runner.stop(run["handle"])
                     self.finish_run(run, timed_out=True)
+                    self._integrate_pending(run["ticket_id"])
                 continue
             # The wrapper script always writes out/exit_code when claude ends. No exit code and no
             # result means the run was killed from outside (reboot, docker stop): not the agent's fault.
             lost = runners_mod.read_exit_code(workdir) is None and not read_result(workdir / "out")
             self.finish_run(run, lost=lost)
+            self._integrate_pending(run["ticket_id"])
 
     def _lost_too_often(self, tid: str, role: str) -> bool:
         streak = 0
@@ -594,6 +598,15 @@ class Engine:
             self.stage_brain(tid, out / "brain", role)
             getattr(self, f"_after_{'coding' if role in CODING_ROLES else role}")(t, result, workdir)
         self._cleanup(run)
+
+    def _integrate_pending(self, tid: str) -> None:
+        """A merge skipped this ticket while its agent ran: update its branch now. Never fails the run."""
+        if tid not in json.loads(self.store.get("integrate_pending") or "[]"):
+            return
+        try:
+            self.integrate_early(only=[tid])
+        except Exception as e:
+            self.store.event("integrate_error", f"updating the branch after the run failed: {e}", tid)
 
     def stage_brain(self, tid: str, out_brain: Path, role: str = "") -> None:
         """Keep a successful run's brain notes until the ticket merges. Never fails the run."""
@@ -928,7 +941,8 @@ class Engine:
         ids = [m.id for m in members]
         for m in members:
             together = f", together with {', '.join(i for i in ids if i != m.id)}" if grouped else ""
-            self.board.update(m.id, status="done", merged=info[:12],
+            extra = {"conflict_with_base": False} if self.board.get(m.id).meta.get("conflict_with_base") else {}
+            self.board.update(m.id, status="done", merged=info[:12], **extra,
                               log=f"merged into {g.work_branch} ({info[:12]}{together})")
         if grouped:
             self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
@@ -942,7 +956,81 @@ class Engine:
         if (remote and gitops.fast_forward_checkout(repo, remote, g.work_branch)
                 and g.self_update and g.work_branch == g.release_branch):
             self.self_updated = True
+        try:
+            self.integrate_early(ids)
+        except Exception as e:  # never undo or fail the merge that triggered it
+            self.store.event("integrate_error", f"updating in-flight branches failed: {e}", t.id)
         return True
+
+    # ------------------------------------------------------ integrate early
+    def integrate_early(self, merged_ids: list[str] | None = None, only: list[str] | None = None) -> dict[str, str]:
+        """Merge the work branch INTO every other in-flight ticket branch (no AI, never forced, never rebased).
+
+        Tickets with a running agent are skipped (their workspace owns the branch) and remembered in the
+        `integrate_pending` state key; `finish_run` retries them when their run ends. `only` limits the pass
+        to those ticket ids. Returns {ticket id: "clean" | "conflict" | "uptodate" | "busy" | "error"}."""
+        g, repo = self.cfg.git, self.cfg.repo
+        if not g.integrate_early:
+            return {}
+        skip = set(merged_ids or [])
+        busy = {r["ticket_id"] for r in self.store.active_runs()}
+        pending = set(json.loads(self.store.get("integrate_pending") or "[]"))
+        remote = g.remote if gitops.has_remote(repo, g.remote) else None
+        base = gitops.base_ref(repo, g.remote, g.work_branch)
+        results: dict[str, str] = {}
+        for t in self.board.tickets():
+            branch = t.meta.get("branch")
+            if (t.id in skip or (only is not None and t.id not in only) or t.status not in INTEGRATE_STATUSES
+                    or not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}")):
+                if only is not None and t.id in only:
+                    pending.discard(t.id)
+                continue
+            if t.id in busy:
+                pending.add(t.id)
+                results[t.id] = "busy"
+                continue
+            pending.discard(t.id)
+            results[t.id] = self._integrate_one(t, branch, base, remote if g.push else None)
+        self.store.set("integrate_pending", json.dumps(sorted(pending)) if pending else None)
+        return results
+
+    def _integrate_one(self, t: Ticket, branch: str, base: str, remote: str | None) -> str:
+        g, repo = self.cfg.git, self.cfg.repo
+        ws = self.cfg.runs_dir / f"integrate-{t.id}"
+        shutil.rmtree(ws, ignore_errors=True)
+        try:
+            status, info = gitops.update_branch(repo, ws, branch, base,
+                                                f"{t.id}: merge {g.work_branch} into {branch} (koi integrate early)")
+        except gitops.GitError as e:
+            self.store.event("integrate_error", f"could not update {branch} with {g.work_branch}: {e}", t.id)
+            return "error"
+        finally:
+            shutil.rmtree(ws, ignore_errors=True)
+        if status == "conflict":
+            files = ", ".join(info.split())
+            if not t.meta.get("conflict_with_base"):
+                self.board.update(t.id, conflict_with_base=True,
+                                  log=f"branch conflicts with {g.work_branch} ({files}); left unchanged")
+                self.store.event("integrate_conflict", f"{branch} conflicts with {g.work_branch}: {files}", t.id)
+            return status
+        changes = {"conflict_with_base": False} if t.meta.get("conflict_with_base") else {}
+        if status == "uptodate":
+            if changes:
+                self.board.update(t.id, **changes)
+            return status
+        self.board.update(t.id, integrated=info[:12], **changes,
+                          log=f"branch updated with {g.work_branch} ({info[:12]})")
+        self.board.add_handoff(t.id, "coordinator", (
+            f"# {t.id} · coordinator\n## Branch updated\nkoi merged the latest {g.work_branch} into {branch} "
+            f"({info[:12]}) so you work on fresh code. Your checkout already contains it; nothing to do. "
+            "The ticket status did not change.\n"))
+        self.store.event("integrated", f"{branch} updated with {g.work_branch} ({info[:12]})", t.id)
+        if remote and gitops.ref_exists(repo, f"refs/remotes/{remote}/{branch}"):
+            try:
+                gitops.push(repo, remote, branch, force_with_lease=False)
+            except gitops.GitError as e:
+                self.store.event("integrate_error", f"push of updated {branch} failed: {e}", t.id)
+        return status
 
     def sync_remote(self, force: bool = False) -> None:
         now = dt.datetime.now(dt.timezone.utc)
