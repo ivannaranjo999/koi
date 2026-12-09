@@ -375,6 +375,11 @@ async function renderProject(){
   const keepTop = {}; for (const c of board.querySelectorAll(".cards")) keepTop[c.dataset.st] = c.scrollTop;
   const keepLeft = board.scrollLeft;
   board.replaceChildren();
+  if ((d.broken||[]).length){
+    board.append(el("div",{class:"blocked"}, el("h2",{}, `${d.broken.length} broken ticket file(s): koi skips them`),
+      ...d.broken.map(b=>el("div",{}, `${b.file}${b.line?`, line ${b.line}`:""}: ${b.error}`)),
+      el("div",{class:"muted"}, "fix: " + d.broken[0].hint)));
+  }
   const lists = {};
   for (const [st,label] of COLS){
     let ts = d.tickets.filter(t=>t.status===st);

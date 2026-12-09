@@ -101,6 +101,10 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         if t.meta.get("risk") == "sensitive":
             rating += ", sensitive"
         lines.append(f"  {STATUS_ICON.get(t.status, '?')} {t.id} [{t.status}] {t.title} ({rating}){cost_s}{extra}")
+    broken = board.broken()
+    if broken:
+        lines.append("broken tickets (koi skips them; " + broken[0].HINT + "):")
+        lines += [f"  ✗ {b.describe()}" for b in broken]
     events = store.events(5)
     if events:
         lines.append("recent:")

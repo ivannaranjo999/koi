@@ -22,7 +22,7 @@ from koi import budget as budget_mod
 from koi import brain as brain_mod
 from koi import gitops, ops, paths, prompts
 from koi import runners as runners_mod
-from koi.board import Board, Ticket, parse as parse_ticket
+from koi.board import Board, BrokenTicketError, Ticket, parse as parse_ticket
 from koi.config import TIERS, Config
 from koi.notify import Notifier
 from koi.runners import RunSpec
@@ -200,7 +200,27 @@ class Engine:
         self.sync_remote()
         self.schedule()
         self.auto_release()
+        self.report_broken()
         self.update_state()
+
+    def report_broken(self) -> None:
+        """Tell the human once per broken ticket file (and again if it changes and is still broken)."""
+        try:
+            known = set(json.loads(self.store.get("broken_notified") or "[]"))
+        except (json.JSONDecodeError, TypeError):
+            known = set()
+        current = {}
+        for b in self.board.broken():
+            try:
+                mtime = b.path.stat().st_mtime_ns
+            except OSError:
+                mtime = 0
+            current[f"{b.file}@{mtime}"] = b
+        for key, b in current.items():
+            if key not in known:
+                self.notify(f"{b.describe()}. koi skips it until fixed: {b.HINT}.", kind="broken")
+        if set(current) != known:
+            self.store.set("broken_notified", json.dumps(sorted(current)))
 
     # ------------------------------------------------------------- state
     def project_state(self) -> tuple[str, str]:
@@ -529,6 +549,14 @@ class Engine:
             t = self.board.get(tid)
         except KeyError:
             self.store.update_run(run["id"], status="failed", outcome="ticket_missing")
+            self._cleanup(run)
+            return
+        except BrokenTicketError as e:
+            # The ticket file was broken (e.g. hand-edited) while its agent ran. Without its header there
+            # is no branch to harvest or status to move, so fail the run and tell the user once.
+            self.store.update_run(run["id"], status="failed", outcome="ticket_broken")
+            self.notify(f"{tid}: run {run['id']} ({role}) ended but the ticket file is broken: {e}. "
+                        "Fix the file and `koi retry` it.", tid, kind="error")
             self._cleanup(run)
             return
 
@@ -1054,7 +1082,7 @@ class Engine:
             if t.status == "ready_to_merge" and t.meta.get("branch"):
                 try:
                     t = self.board.get(t.id)  # a group merge earlier in this loop may have finished it
-                except KeyError:
+                except (KeyError, BrokenTicketError):
                     continue
                 if t.status != "ready_to_merge" or not t.meta.get("branch"):
                     continue
@@ -1105,8 +1133,8 @@ class Engine:
         for tid in self._unreleased_ids():
             try:
                 t = self.board.get(tid)
-            except KeyError:
-                continue
+            except (KeyError, BrokenTicketError):
+                continue  # a broken file is reported by the board scan, not here
             if t.status == "done":
                 out.append(t)
         return out

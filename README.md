@@ -51,6 +51,8 @@ Runner: docker (isolated) or local [docker]:
 
 The test command and branch are guessed from the repo (package.json `scripts.test`, pytest/pyproject, Makefile `test`, `go.mod`, `Cargo.toml`; `main`/`master`/current branch). Then koi runs `koi doctor` and prints a numbered **NEXT STEPS** list with only what is still missing (Claude token, agent image, Docker, git remote, `koi up -d`), plus how to give the first idea and the dashboard URL. For scripts, pass flags (`--name --auto-merge --verify --runner --branch`) or `--yes` to accept the defaults without asking; without a terminal koi never asks. `koi project add` works the same way.
 
+**Hand-edited tickets.** Quote a title that contains `: ` or `#`. A ticket whose header does not parse is shown as `broken: <file>, line X: <error>` in `koi status` and a red dashboard banner, is skipped by koi (one notification) and still keeps its number (new IDs come from file names, `handoffs/` and `.next_id`, never from headers). Fix the file; `koi doctor` re-checks.
+
 **Self-contained.** Roles ship in `src/koi/roles`, and agents run in the `koi-agent` image (Claude Code pinned to a tested version; `koi doctor` shows it). Both runners give the agent an empty per-run HOME and pass `--setting-sources project`, so your own `~/.claude` (CLAUDE.md, agents, skills, hooks, MCP) never affects agents and runs behave the same on every machine; only the repo's own `.claude/` applies. The local runner therefore also needs `CLAUDE_CODE_OAUTH_TOKEN` in `~/.koi/config/secrets.env` (`claude setup-token`) instead of your own login. The verify command (`git.verify_command` in the project's yaml) still runs with your normal environment.
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
@@ -161,7 +163,7 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 | `koi retry T-3 [--note "…"]` · `koi done T-3` | Send a ticket back to work, or close it |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause a project or one ticket |
 | `koi release [--version X.Y.Z]` | Release the work branch: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push (see Releases above) |
-| `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role and average tokens per run with and without the brain, setup check |
+| `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role and average tokens per run with and without the brain, setup check (also validates every ticket file's header) |
 
 A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi service` explains `install`, `uninstall` and `status`), or the list of commands for an unknown command, and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes are unchanged (2 for usage errors, 1 for other errors).
 
