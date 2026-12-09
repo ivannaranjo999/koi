@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import os
 import subprocess
 from pathlib import Path
@@ -84,5 +85,17 @@ def image_dir() -> Path:
     return Path(__file__).resolve().parent.parent / "agent_image"
 
 
+def agent_image_hash() -> str:
+    """Hash of the files in agent_image/: the image's `koi.code` label (`koi update` rebuilds when it differs)."""
+    h = hashlib.sha256()
+    root = image_dir()
+    for path in sorted(root.rglob("*")):
+        if path.is_file() and "__pycache__" not in path.parts:
+            h.update(str(path.relative_to(root)).encode())
+            h.update(path.read_bytes())
+    return h.hexdigest()[:16]
+
+
 def build_image(tag: str) -> int:
-    return subprocess.call(["docker", "build", "-t", tag, str(image_dir())])
+    return subprocess.call(["docker", "build", "--label", f"koi.code={agent_image_hash()}", "-t", tag,
+                            str(image_dir())])

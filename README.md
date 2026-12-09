@@ -86,12 +86,23 @@ Each project has a small knowledge base of short markdown notes, readable in Obs
 - **Token saving:** each run records whether `Brief.md` was in its context. `koi cost` then prints average tokens per run (input + cache read + output) with and without the brain, per role, with the percentage difference. A role appears only when both kinds of runs exist in the period. The two groups are different tickets and often different periods (older runs predate the brain), so treat the difference as an indication, not a controlled measurement.
 - Turn it off with `brain: {enabled: false}`.
 
+## Update
+
+`koi update` installs the newest release (the highest `vX.Y.Z` tag of the source repo; `main` when there are no tags yet, with a note) with the same method install.sh used (`uv tool install --force`, `pipx install --force` or `~/.koi/venv/bin/pip install --upgrade`, never a different one). `koi update --version 0.3.0` installs tag `v0.3.0`. Afterwards it rebuilds only the images whose code changed (the agent image and the dashboard carry a `koi.code` label; without Docker it warns and skips this) and, if koi was running, stops it and starts it again with the new `koi` binary (`koi up -d`). The install method, source URL, version and `koi` path live in `~/.koi/install.json`; without that file (a git checkout with `pip install -e`) `koi update` refuses: update with `git pull` / `pip install -U` yourself. With `git.self_update` on and an `install.json`, koi runs the same update after merging a change to itself and then restarts.
+
+The installed package never needs the git checkout: roles, the agent `Dockerfile` and the web assets ship inside the package (a test runs koi from a copy of `src/koi` alone).
+
+## Uninstall
+
+`koi uninstall --dry-run` lists what would happen, in order: stop koi; remove containers named `koi-*` (runs, verify, dashboard; nothing else); remove `koi-agent:*` and the dashboard image; remove the login service if installed; uninstall the tool (`uv tool uninstall koi-factory`, `pipx uninstall koi-factory`, or delete `~/.koi/venv`, last); remove `~/.local/bin/koi` only if it points into that venv or is the recorded `koi` path. `~/.koi` (tickets, run history, `.env` tokens) is **kept** by default: in a terminal koi asks `Delete ~/.koi? … [y/N]`; `--purge` deletes it without asking, after printing how many tickets, databases and `.env` files are lost; with `--no-input` and no `--purge` it is kept. Project repositories are never touched (and `~/.koi` is kept if one lives inside it): koi deletes only paths inside `~/.koi` or the recorded `koi` path.
+
 ## Commands
 
 | Command | What it does |
 |---|---|
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one). Stopping keeps the work. |
 | `koi service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
+| `koi update [--version X.Y.Z]` · `koi uninstall [--purge] [--dry-run]` | Update koi (install.sh installs), or remove it (see Update and Uninstall above) |
 | `koi idea "…"` | Give a project an idea (`-p NAME`, or run it inside the project's repo) |
 | `koi project list` · `new NAME --idea "…"` · `add PATH` (same questions and flags as `init`) | Projects. `new` creates a git repo under `projects_root`. |
 | `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for an existing repo: asks short questions, checks the setup, prints NEXT STEPS |

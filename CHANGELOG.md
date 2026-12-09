@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add `koi update [--version X]` (latest semver tag, else `main`, with the method recorded in `~/.koi/install.json`; rebuilds only images whose `koi.code` label changed, restarts a running koi with the new binary; also used by `git.self_update`) and `koi uninstall [--purge] [--dry-run]` (containers, images, service, tool, `~/.local/bin/koi`; keeps `~/.koi` unless confirmed or `--purge`; never deletes outside `~/.koi`). The agent image now carries a `koi.code` label; a test proves the package runs without the git checkout.
 - koi's own project brain (`Brief`, `Map`, area maps, `Decisions`, `Log`): agents read a few short notes instead of exploring the repository.
 - A ticket's staged brain notes are copied into `ctx/brain-staged/` of every later run of that ticket (reviewer, tester, re-runs), so the reviewer can check them; the reviewer no longer looks for notes in its own `out/brain/`.
 - Add `koi release [--version X.Y.Z]` (and Telegram `/release`) plus automatic releases (`git.release: auto`, on idle or every `git.release_every` merged tickets): merge release-branch hotfixes back into the work branch, pick the version from `## Unreleased` (BREAKING/feature/fix, first `0.1.0`), bump `pyproject.toml`/`package.json`(+lock)/`Cargo.toml`, roll the changelog, commit `Release vX.Y.Z`, verify, fast-forward the release branch, annotated tag, one atomic push (never forced).

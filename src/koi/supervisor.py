@@ -5,7 +5,8 @@
 - Picks up new or re-enabled projects while running.
 - Handles requests from the dashboard (~/.koi/requests/*.json) that need the host: new projects, stopping runs.
 - Writes ~/.koi/state.json every tick for the dashboard.
-- After koi merges a change to its own code (git.self_update), checks the new code imports and restarts itself.
+- After koi merges a change to its own code (git.self_update), runs `koi update` when install.sh installed koi,
+  checks the new code imports and restarts itself.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ import threading
 import traceback
 from pathlib import Path
 
-from koi import __version__, budget as budget_mod, config as config_mod, projects as projects_mod
+from koi import __version__, budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod
 from koi.engine import Engine
 from koi.store import Store
 
@@ -53,12 +54,13 @@ def submit_request(kind: str, **payload) -> Path:
 
 class Supervisor:
     def __init__(self, only: list[str] | None = None, gcfg: config_mod.GlobalConfig | None = None,
-                 engine_factory=None, usage_fetch=None):
+                 engine_factory=None, usage_fetch=None, update_fn=None):
         self.gcfg = gcfg or config_mod.load_global()
         self.only = only
         self.engines: dict[str, Engine] = {}
         self.engine_factory = engine_factory or (lambda cfg, budget: Engine(cfg, budget=budget))
         self.usage_fetch = usage_fetch
+        self.update_fn = update_fn or lifecycle.update  # self-update of an install.sh install
         self.sub_budget: budget_mod.SubscriptionBudget | None = None
         self.stop_event = threading.Event()
         self.started = dt.datetime.now(dt.timezone.utc)
@@ -264,12 +266,19 @@ class Supervisor:
 
     # --------------------------------------------------------------- restart
     def maybe_restart(self) -> None:
-        """koi merged a change to its own code and the checkout was fast-forwarded: restart if it imports."""
+        """koi merged a change to its own code: update the install (if install.sh made it), restart if it imports."""
         for e in self.engines.values():
             e.self_updated = False
+        any_engine = next(iter(self.engines.values()))
+        if lifecycle.read_install() is not None:
+            # Installed by install.sh: the running code is the tool install, not the checkout; update it.
+            out: list[str] = []
+            if self.update_fn(version=None, restart=False, say=out.append) != 0:
+                any_engine.notify("koi merged an update to itself but `koi update` failed; staying on the "
+                                  "running version:\n" + "\n".join(out)[-800:], kind="error")
+                return
         check = subprocess.run([sys.executable, "-c", "import koi.cli, koi.engine, koi.supervisor, koi.web.server"],
                                capture_output=True, text=True)
-        any_engine = next(iter(self.engines.values()))
         if check.returncode != 0:
             any_engine.notify(f"koi merged an update but the new code does not import; staying on the running "
                               f"version until a fix is merged:\n{check.stderr[-800:]}", kind="error")

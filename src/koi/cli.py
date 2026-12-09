@@ -482,6 +482,48 @@ def cmd_image(args) -> int:
     return build_image(args.tag or (cfg.runner.image if cfg else "koi-agent:latest"))
 
 
+def cmd_update(args) -> int:
+    from koi import lifecycle
+
+    return lifecycle.update(version=args.version)
+
+
+def cmd_uninstall(args) -> int:
+    from koi import lifecycle
+
+    home = config_mod.koi_home()
+    install = lifecycle.read_install()
+    found = lifecycle.discover()
+    if install is None:
+        print("koi was not installed by install.sh: the koi package itself is left alone "
+              f"(remove it yourself, e.g. `pip uninstall {lifecycle.PACKAGE_NAME}`).")
+    delete_home = False
+    if home.exists():
+        if args.purge:
+            delete_home = True
+            print(f"--purge: {home} will be deleted. Lost for good:")
+            for line in lifecycle.what_is_lost(home):
+                print(f"  - {line}")
+        elif not args.dry_run and prompt.interactive(args):
+            delete_home = prompt.confirm(f"Delete {home}? tickets, history and tokens in .env will be lost", False)
+    steps = lifecycle.plan_uninstall(install, home, delete_home=delete_home, pid=_pid_alive(), **found)
+    if args.dry_run:
+        print("koi uninstall would:")
+        for i, step in enumerate(steps, 1):
+            print(f"  {i}. {step.description}")
+        return 0
+    failed = 0
+    for step in steps:
+        print(f"- {step.description}")
+        try:
+            step.action()
+        except Exception as e:  # keep going: a half-done uninstall is worse than a reported failure
+            failed += 1
+            print(f"  failed: {e}", file=sys.stderr)
+    print("koi is uninstalled." if not failed else f"koi uninstall finished with {failed} failed step(s).")
+    return 1 if failed else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="koi", description="A self-hosted software team of Claude Code agents.")
     p.add_argument("-p", "--project", help="project name (default: the one whose repo you are in)")
@@ -609,6 +651,22 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("action", choices=["build"])
     s.add_argument("--tag")
     s.set_defaults(fn=cmd_image)
+
+    s = sub.add_parser("update", help="update koi (installed by install.sh) to the latest release or --version",
+                       description="Install the latest release tag (or --version X, or main when there are no "
+                                   "tags) with the method install.sh used, rebuild changed images, restart koi "
+                                   "if it was running. Reads ~/.koi/install.json.")
+    s.add_argument("--version", dest="version", metavar="X.Y.Z", help="install this version (tag vX.Y.Z)")
+    s.set_defaults(fn=cmd_update)
+
+    s = sub.add_parser("uninstall", help="remove koi: containers, images, service, the tool; ~/.koi on request",
+                       description="Stop koi, remove koi-* containers, koi-agent and dashboard images, the login "
+                                   "service and the tool install. ~/.koi (tickets, history, .env tokens) is kept "
+                                   "unless you confirm in a terminal or pass --purge. Project repositories are "
+                                   "never touched.")
+    s.add_argument("--purge", action="store_true", help="also delete ~/.koi without asking")
+    s.add_argument("--dry-run", action="store_true", help="only list what would be done")
+    s.set_defaults(fn=cmd_uninstall)
 
     _SUBS.update(sub.choices)
     args = p.parse_args(argv)
