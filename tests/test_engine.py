@@ -755,3 +755,22 @@ def test_split_children_inherit_or_set_risk(cfg, tmp_path):
     ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
     assert e.board.get(ids[0]).meta["risk"] == "sensitive"
     assert e.board.get(ids[1]).meta["risk"] == "normal"
+
+
+def test_commits_are_authored_by_plain_koi_for_every_role(cfg):
+    specs = []
+
+    def agent(role, spec):
+        specs.append(spec)
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    e.board.create("Add feature")
+    run_until_quiet(e)
+    assert {s.role for s in specs} >= {"planner", "programmer", "reviewer", "tester"}
+    for s in specs:
+        assert s.env["GIT_AUTHOR_NAME"] == "koi", s.role
+        assert s.env["GIT_COMMITTER_NAME"] == "koi", s.role
+        assert s.env["GIT_AUTHOR_EMAIL"] == "koi@localhost"
+        assert s.env["GIT_COMMITTER_EMAIL"] == "koi@localhost"
+        assert s.env["KOI_ROLE"] == s.role  # the role is still recorded, just not in the commit name
