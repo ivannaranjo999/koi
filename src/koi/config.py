@@ -14,7 +14,7 @@ import yaml
 
 from koi import paths
 
-ROLES = ("planner", "programmer", "uiux", "reviewer", "tester")
+ROLES = ("planner", "programmer", "uiux", "reviewer", "tester", "resolver")
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
 SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
@@ -36,6 +36,8 @@ DEFAULT_ROLES: dict[str, RoleConfig] = {
     "uiux": RoleConfig("auto", 1, 80, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
     "reviewer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)"]),
     "tester": RoleConfig("auto", 1, 50, ["Read", "Glob", "Grep", "Write", "Bash"]),
+    # resolves merge conflicts in koi's merge workspace (auto-merge); see conflicts.py
+    "resolver": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
 }
 
 
@@ -50,6 +52,7 @@ def _default_routing() -> dict[str, dict[str, str]]:
         "uiux": {"small": "small", "medium": "medium", "large": "large"},
         "reviewer": {"small": "small", "medium": "medium", "large": "medium"},
         "tester": {"small": "small", "medium": "small", "large": "medium"},
+        "resolver": {"small": "small", "medium": "small", "large": "small"},
     }
 
 
@@ -92,6 +95,7 @@ class LimitsConfig:
     max_attempts: int = 2  # failed runs per stage before asking a human
     max_bounces: int = 3  # review/test rejections before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
+    conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
     max_same_file: int = 3  # most in-flight tickets that may touch the same file (touches is a preference, not a lock)
@@ -115,6 +119,9 @@ class GitConfig:
     delete_merged_branch: bool = True
     self_update: bool = False  # this project is koi itself: pull and restart after merging
     integrate_early: bool = True  # after each merge, merge the work branch into the other in-flight branches
+    # merge conflicts in generated files: [{glob: "docs/api/*.md", command: "make api-docs"}]; koi takes the
+    # base version and rebuilds it with the command (see conflicts.py)
+    conflict_rules: list[dict[str, str]] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # Old koi.yaml files only have base_branch: work == release, i.e. single-branch behaviour.
@@ -124,6 +131,10 @@ class GitConfig:
             raise ValueError("git.release must be 'auto' or 'manual'")
         if self.release_every < 0:
             raise ValueError("git.release_every must be 0 or more")
+        if not isinstance(self.conflict_rules, list) or not all(
+                isinstance(r, dict) and isinstance(r.get("glob"), str) and isinstance(r.get("command"), str)
+                and set(r) <= {"glob", "command"} for r in self.conflict_rules):
+            raise ValueError("git.conflict_rules must be a list of {glob, command}")
 
 
 @dataclass
@@ -413,6 +424,7 @@ limits:
   max_attempts: 2
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
+  conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
   plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
   max_same_file: 3          # most in-flight tickets that may touch the same file; they merge later (CHANGELOG.md never counts)
 
@@ -427,6 +439,8 @@ git:
   verify_command: {verify}   # run on the merged code before pushing; empty = skip
   open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a compare link
   integrate_early: true      # after each merge, merge work_branch into the other in-flight ticket branches
+  # conflict_rules:          # generated files: on a merge conflict take the base version and rebuild it
+  #   - {{ glob: "docs/api/*.md", command: "make api-docs" }}
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
   small: haiku               # and steps up a tier when an attempt fails

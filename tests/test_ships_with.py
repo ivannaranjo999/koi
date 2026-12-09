@@ -120,6 +120,7 @@ def test_unknown_partner_waits(cfg, tmp_path, monkeypatch):
 
 def test_group_conflict_pushes_nothing_and_routes_the_conflicting_ticket(cfg, tmp_path, monkeypatch):
     remote = _with_remote(cfg, tmp_path)
+    cfg.limits.conflict_resolver = False  # today's path; group + resolver is in test_conflicts.py
     pushes = _count_pushes(monkeypatch)
     e = make_engine(cfg, agent(shared=True))
     a, b = _pair(e)

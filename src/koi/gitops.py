@@ -228,6 +228,43 @@ def merge_into_workspace(ws: Path, ref: str, message: str) -> tuple[bool, str]:
     return False, files or proc.stdout.strip() or proc.stderr.strip()
 
 
+def merge_keep_conflict(ws: Path, ref: str, message: str) -> tuple[bool, str | list[str]]:
+    """Merge `ref` into the checked-out ws (merge commit, diff3 markers) and leave a conflict IN PLACE.
+
+    Returns (True, merged sha) or (False, conflicted files); the ws then stays mid-merge so the conflict
+    rules (`conflicts.py`) or the resolver agent can act on it. A failure that is not a content conflict
+    (e.g. untracked files in the way) aborts the merge and raises GitError."""
+    proc = subprocess.run(["git", "-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "-m", message, ref],
+                          cwd=ws, capture_output=True, text=True)
+    if proc.returncode == 0:
+        return True, git("rev-parse", "HEAD", cwd=ws)
+    files = unmerged_files(ws)
+    if not files:
+        git("merge", "--abort", cwd=ws, check=False)
+        raise GitError(f"git merge {ref}: {proc.stderr.strip() or proc.stdout.strip()}")
+    return False, files
+
+
+def unmerged_files(ws: Path) -> list[str]:
+    """Files still conflicted in the ws index."""
+    return [f for f in git("diff", "--name-only", "--diff-filter=U", cwd=ws, check=False).splitlines() if f]
+
+
+def merging(ws: Path) -> bool:
+    """True while the ws is in the middle of a merge (MERGE_HEAD exists)."""
+    return ref_exists(ws, "MERGE_HEAD")
+
+
+def abort_merge(ws: Path) -> None:
+    git("merge", "--abort", cwd=ws, check=False)
+
+
+def conclude_merge(ws: Path) -> str:
+    """Commit a merge whose conflicts are all resolved and staged. Returns the merge sha."""
+    git("-c", "core.editor=true", "commit", "--no-edit", "-q", cwd=ws)
+    return git("rev-parse", "HEAD", cwd=ws)
+
+
 def advance_local_branch(host: Path, branch: str, ref: str) -> None:
     """Move a local branch to `ref` without a remote, only forward and never forced.
 
