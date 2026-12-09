@@ -8,7 +8,7 @@ Layout (KOI_HOME, default ~/.koi):
     config/projects/<n>.env       per-project secrets, override secrets.env (mode 600)
     projects/<n>/board/           tickets, project-summary.md, handoffs/ (human-readable)
     projects/<n>/brain/           project brain (reserved)
-    state/koi.db, state.json, koi.pid, install.json, requests/, logs/koi.log
+    state/koi.db, state.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
     state/projects/<n>/koi.db, runs/
 
 Standard library only.
@@ -87,6 +87,11 @@ def pid_file() -> Path:
 def install_json(base: Path | None = None) -> Path:
     """install.json under `base` (a KOI_HOME) or the current home."""
     return (base or home()) / "state" / "install.json"
+
+
+def config_backups_dir() -> Path:
+    """Copies of config files taken before `koi config` changes them (newest 20 per file)."""
+    return state_dir() / "config-backups"
 
 
 def requests_dir() -> Path:

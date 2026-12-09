@@ -163,6 +163,7 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 | `koi retry T-3 [--note "…"]` · `koi done T-3` | Send a ticket back to work, or close it |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause a project or one ticket |
 | `koi release [--version X.Y.Z]` | Release the work branch: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push (see Releases above) |
+| `koi config` · `koi config get\|set\|unset KEY [VALUE]` · `list [--group G]` · `edit [FILE]` · `path` | Show and change settings safely (interactive menu without arguments; see Configuration) |
 | `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role and average tokens per run with and without the brain, setup check (also validates every ticket file's header) |
 
 A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi service` explains `install`, `uninstall` and `status`), or the list of commands for an unknown command, and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes are unchanged (2 for usage errors, 1 for other errors).
@@ -208,6 +209,97 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 - `~/.koi/config/secrets.env` holds secrets shared by all projects (Claude token or API key, Telegram bot token); `~/.koi/config/projects/<project>.env` holds this project's own secrets (e.g. `GITHUB_TOKEN`) and overrides the shared file.
 - `~/.koi/projects/<project>/board/` holds the tickets as markdown. Open it in Obsidian if you like.
 
+### Changing settings: `koi config`
+
+`koi config` reads and changes every setting below without hand-editing YAML. Run it without arguments in a terminal for a menu (pick a group, then a setting; it shows the help, current value and default; secrets are typed hidden). Without a terminal it prints the usage.
+
+```sh
+koi config list [--group git]                # every setting: value, default, when it applies
+koi -p myproj config get billing.max_parallel
+koi -p myproj config set billing.max_parallel 3
+koi -p myproj config unset billing.max_parallel   # back to the default (removes the key from the file)
+koi config set max_parallel 4                 # keys without a dot are machine-wide (config/koi.yaml)
+koi config set TELEGRAM_BOT_TOKEN             # secrets: asked hidden, or `--stdin`; get prints only set/not set
+koi config edit [project|global|secrets|project-secrets]   # $VISUAL/$EDITOR (default vi) on a copy
+koi config path [KEY]                         # where the files are
+```
+
+- Keys without a dot live in `config/koi.yaml`; dotted keys in `config/projects/<n>.yaml` (pick the project with `-p NAME` or run inside its repo); UPPER_CASE secrets in `config/secrets.env`, or with `-p NAME` in that project's `config/projects/<n>.env` (`GITHUB_TOKEN` always goes to the project file). A secret given on the command line works but prints a warning (shell history): prefer `--stdin` or the hidden prompt. Secret values are never printed.
+- Every change is validated first (type, range, allowed values, and the whole file must still load, e.g. `project.repo` cannot be removed); on any error nothing is written. Several changes at once (dashboard API `settings.apply_changes`) are all checked, then written once.
+- Edits keep your comments, key order and every other line byte-identical; a changed line keeps its `# comment`. A missing key is added at the end of its section, a missing section at the end of the file; unknown keys are kept. A file shape the editor cannot change safely (flow mappings like `billing: {mode: api}`, multi-line values, anchors) is refused with a hint to use `koi config edit`, which validates your edit (re-edit or abort on error).
+- Before each write the old file is copied to `state/config-backups/<UTC time>-<file>` (newest 20 per file; copies of `.env` files are mode 600); files are replaced atomically and `.env` files are mode 600. `koi config unset` of a secret leaves an empty `KEY=` placeholder.
+- koi reads its configuration once when it starts, so changes apply after a restart; when koi is running, `koi config` says so (`koi down`, then `koi up`).
+
+The settings table below is generated from `src/koi/settings.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*` and `models.routing.<role>.<complexity>` exist for each role (planner, programmer, uiux, reviewer, tester) and complexity (small, medium, large). Role tool lists (`roles.<role>.tools`) are only changed with `koi config edit`.
+
+<!-- settings:start -->
+| key | type | default | allowed | restart | help |
+|---|---|---|---|---|---|
+| `max_parallel` | int | `2` | ≥ 1 | yes | agents at once across all projects |
+| `projects_root` | path | `~/Code/koi-projects` |  | yes | where `koi project new` creates repositories |
+| `dashboard` | bool | `true` |  | yes | start the dashboard container with `koi up` |
+| `dashboard_port` | int | `7777` | 1–65535 | yes | port of the web dashboard |
+| `dashboard_image` | str | `koi-dash:latest` |  | yes | Docker image of the dashboard |
+| `tick_seconds` | int | `5` | ≥ 1 | yes | seconds between supervisor ticks |
+| `project.enabled` | bool | `true` |  | yes | koi works on this project (false: it is skipped) |
+| `project.repo` | path | (required) |  | yes | the project's git repository (required) |
+| `billing.mode` | enum | `subscription` | subscription \| api | yes | subscription (your Claude plan) or api (ANTHROPIC_API_KEY) |
+| `billing.max_parallel` | int | `2` | ≥ 1 | yes | agents at once for this project |
+| `billing.reserve_for_me` | float | `0.3` | 0–1 | yes | subscription: share of each usage window kept for you |
+| `billing.slow_band` | float | `0.2` | 0–1 | yes | subscription: drop to 1 agent this far below the stop line |
+| `billing.per_ticket_usd` | float | `5.0` | ≥ 0 | yes | api mode: spending cap per ticket (USD) |
+| `billing.per_day_usd` | float | `30.0` | ≥ 0 | yes | api mode: spending cap per day (USD) |
+| `billing.per_month_usd` | float | `400.0` | ≥ 0 | yes | api mode: spending cap per month (USD) |
+| `billing.warn_at` | float | `0.8` | 0–1 | yes | api mode: warn at this share of a cap |
+| `runner.kind` | enum | `docker` | docker \| local | yes | docker (isolated, recommended) or local (runs on this machine) |
+| `runner.image` | str | `koi-agent:latest` |  | yes | agent image (build with `koi image build`) |
+| `runner.cpus` | str | `"2"` |  | yes | CPU limit of an agent container (docker --cpus) |
+| `runner.memory` | str | `4g` |  | yes | memory limit of an agent container (docker --memory) |
+| `limits.run_timeout_min` | int | `45` | ≥ 1 | yes | minutes before a run is stopped |
+| `limits.max_attempts` | int | `2` | ≥ 1 | yes | failed runs per stage before a human is asked |
+| `limits.max_bounces` | int | `3` | ≥ 0 | yes | review/test rejections before re-planning |
+| `limits.max_conflict_retries` | int | `3` | ≥ 0 | yes | merge conflicts sent back for a rebase before a human is asked |
+| `limits.conflict_resolver` | bool | `true` |  | yes | on a merge conflict try automatic rules, then a small resolver agent, before the programmer |
+| `limits.max_replans` | int | `1` | ≥ 0 | yes | times the planner re-plans a stuck ticket before a human is asked |
+| `limits.plan_ahead` | int | `1` | ≥ 1 | yes | planned-but-not-started tickets per project |
+| `limits.max_same_file` | int | `3` | ≥ 1 | yes | most in-flight tickets that may touch the same file |
+| `limits.tick_seconds` | int | `5` | ≥ 1 | yes | seconds between engine ticks |
+| `limits.remote_sync_minutes` | int | `5` | ≥ 0 | yes | minutes between fetches of the remote |
+| `git.remote` | str | `origin` |  | yes | git remote koi pushes to |
+| `git.base_branch` | str | `main` |  | yes | legacy single-branch key: the default for release_branch |
+| `git.work_branch` | str | `null` | or null | yes | agents branch from here and auto-merge lands here (null: release_branch) |
+| `git.release_branch` | str | `null` | or null | yes | where releases live (null: base_branch) |
+| `git.release` | enum | `auto` | auto \| manual | yes | auto: release by itself when idle; manual: only `koi release` |
+| `git.release_every` | int | `0` | ≥ 0 | yes | merged tickets per release (0 = off) |
+| `git.push` | bool | `true` |  | yes | push branches that pass review and tests |
+| `git.open_pr` | bool | `true` |  | yes | open a PR when GITHUB_TOKEN is set (only when auto_merge is off) |
+| `git.auto_merge` | bool | `false` |  | yes | merge by itself once review and tests pass |
+| `git.verify_command` | str | `null` | or null | yes | run on the merged code before pushing (null: skip) |
+| `git.verify_timeout_min` | int | `20` | ≥ 1 | yes | minutes the verify command may run |
+| `git.delete_merged_branch` | bool | `true` |  | yes | delete a ticket branch after it is merged |
+| `git.self_update` | bool | `false` |  | yes | this project is koi itself: pull and restart after merging |
+| `git.integrate_early` | bool | `true` |  | yes | after each merge, merge the work branch into in-flight branches |
+| `models.small` | str | `haiku` |  | yes | model of the small tier |
+| `models.medium` | str | `sonnet` |  | yes | model of the medium tier |
+| `models.large` | str | `opus` |  | yes | model of the large tier |
+| `models.default_complexity` | enum | `medium` | small \| medium \| large | yes | complexity of tickets the planner has not rated |
+| `models.escalate` | bool | `true` |  | yes | each failed attempt moves the next run one tier up |
+| `brain.enabled` | bool | `true` |  | yes | give agents the project brain and update it after merges |
+| `brain.path` | path | `null` | or null | yes | where the notes live (null: projects/<n>/brain) |
+| `brain.max_note_lines` | int | `60` | ≥ 1 | yes | longer notes are rejected |
+| `brain.max_context_bytes` | int | `24000` | ≥ 0 | yes | area notes stop being added to a run's context past this size |
+| `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | yes | notes agents only add lines to |
+| `telegram.chat_ids` | list_int | `[]` |  | yes | Telegram chats koi answers and notifies |
+| `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | yes | model tier this role uses for tickets of this complexity |
+| `roles.<role>.model` | str | `auto` |  | yes | auto (pick by ticket complexity) or a fixed model for this role, e.g. opus |
+| `roles.<role>.max_parallel` | int | planner `1`, programmer `2`, uiux `1`, reviewer `2`, tester `1`, resolver `1` | ≥ 0 | yes | agents of this role at once |
+| `roles.<role>.max_turns` | int | planner `40`, programmer `80`, uiux `80`, reviewer `30`, tester `50`, resolver `30` | ≥ 1 | yes | most agent turns per run of this role |
+| `ANTHROPIC_API_KEY` | secret | — | secret | yes | API key for billing.mode api |
+| `CLAUDE_CODE_OAUTH_TOKEN` | secret | — | secret | yes | subscription token from `claude setup-token` |
+| `GITHUB_TOKEN` | secret | — | secret | yes | opens pull requests (fine-grained, this repo only) |
+| `TELEGRAM_BOT_TOKEN` | secret | — | secret | yes | token of your Telegram bot |
+<!-- settings:end -->
+
 ### Where koi keeps things
 
 Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every path comes from `src/koi/paths.py`.
@@ -224,6 +316,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   state/state.json, koi.pid      written by the running koi (read by the dashboard)
   state/install.json             how install.sh installed koi
   state/requests/                dashboard requests for the host
+  state/config-backups/          copies of config files before `koi config` changed them (newest 20 per file)
   state/logs/koi.log             log of `koi up -d`
   state/projects/<n>/koi.db      run history, costs, events
   state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts
