@@ -14,6 +14,7 @@
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 body{margin:0;background:radial-gradient(1200px 600px at 20% -10%, #0e3a46 0%, var(--bg) 60%) fixed;color:var(--text);font-size:14px}
 a{color:var(--koi2)}
 button,input,textarea,select{font:inherit;color:inherit}
@@ -61,9 +62,14 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .stats{display:flex;gap:14px;margin-top:10px;color:var(--muted);font-size:12px;flex-wrap:wrap}
 .stats b{color:var(--text);font-weight:600}
 .idlebox{margin-top:10px;padding:10px 12px;border-radius:10px;background:rgba(180,140,255,.08);border:1px dashed #4f3b7a;color:#d9c8ff}
-.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;overflow-x:auto;padding-bottom:6px}
-.col{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:12px;padding:10px;min-height:120px}
-.col h4{margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:1px}
+/* The panel is as tall as the window below the sticky header; only the columns' card lists scroll (min-height:0 at every level). */
+#projPanel{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,76px) - 20px);min-height:420px;scroll-margin-top:var(--hdr,76px)}
+#projPanel>.row,#projPanel>.tabs{flex:none}
+#tab-runs,#tab-summary{flex:1;min-height:0;overflow:auto}
+.board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:12px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
+.col{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.col h4{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:1px}
+.cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;scrollbar-width:thin}
 .tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:pointer}
 .tk:hover{border-color:var(--koi)}
 .tk .id{color:var(--koi2);font-weight:600;font-size:12px}
@@ -286,14 +292,21 @@ async function renderProject(){
   $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}`;
   $("#projPause").textContent = p.paused ? "Resume" : "Pause";
   // board
-  const board = $("#tab-board"); board.replaceChildren();
+  const board = $("#tab-board");
+  // The board re-renders every few seconds: keep each column's and the board's scroll position.
+  const keepTop = {}; for (const c of board.querySelectorAll(".cards")) keepTop[c.dataset.st] = c.scrollTop;
+  const keepLeft = board.scrollLeft;
+  board.replaceChildren();
+  const lists = {};
   for (const [st,label] of COLS){
     let ts = d.tickets.filter(t=>t.status===st);
     if (!ts.length && (st==="paused"||st==="needs_human")) continue;
     if (st==="done") ts = ts.slice(-12).reverse();
-    const col = el("div",{class:"col"}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))));
+    const cards = el("div",{class:"cards", "data-st":st});
+    const col = el("div",{class:"col"}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
+    lists[st] = cards;
     for (const t of ts){
-      col.append(el("div",{class:"tk",tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
+      cards.append(el("div",{class:"tk",tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
         el("div",{class:"id"}, t.id),
         el("div",{class:"t"}, t.title),
         el("div",{class:"tags"},
@@ -306,9 +319,11 @@ async function renderProject(){
           t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
           t.replans ? el("span",{class:"tag"}, `re-planned ${t.replans}×`) : null)));
     }
-    if (!ts.length) col.append(el("div",{class:"muted small"},"—"));
+    if (!ts.length) cards.append(el("div",{class:"muted small"},"—"));
     board.append(col);
   }
+  for (const [st,c] of Object.entries(lists)) c.scrollTop = keepTop[st] || 0;
+  board.scrollLeft = keepLeft;
   // runs
   const runs = $("#tab-runs"); runs.replaceChildren();
   const tb = el("tbody");
@@ -369,7 +384,11 @@ async function openRun(project, r){
 }
 function closeDrawer(){ $("#drawer").classList.remove("open"); state.drawer=null; }
 
-function selectProject(name){ state.selected=name; localStorage.setItem("koi.project",name); refresh(); }
+function selectProject(name){
+  state.selected=name; localStorage.setItem("koi.project",name);
+  // Bring the board into view under the sticky header (instant, so reduced-motion users get the same).
+  refresh().then(()=>{ const p=$("#projPanel"); if (!p.hidden) p.scrollIntoView({block:"start", behavior:"auto"}); });
+}
 
 async function refresh(){
   try{
@@ -409,6 +428,11 @@ document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
+
+// The panel's height depends on the header, which wraps on narrow windows.
+const hdrEl = document.querySelector("header");
+const setHdrVar = () => document.documentElement.style.setProperty("--hdr", hdrEl.offsetHeight+"px");
+if (typeof ResizeObserver === "function") new ResizeObserver(setHdrVar).observe(hdrEl); else setHdrVar();
 
 refresh(); setInterval(refresh, 4000);
 </script>

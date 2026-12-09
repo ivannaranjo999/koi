@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: the kanban board fits the window and a column with many tickets scrolls inside itself (headers stay visible, horizontal scroll kept); switching tabs now hides the board and keeps scroll positions across refreshes (T-020).
 - Dashboard: a 1-5 priority selector replaces the idea box's urgent checkbox (API `priority`, validated; legacy `urgent` = 1), board cards show priority, and the ticket drawer can change it for backlog/planned tickets (T-019).
 - Complexity ratings account for risk: the planner marks infrastructure/security work `risk: sensitive` (at least the medium model for every role), a replan keeps the escalated tier, and `koi status` and the dashboard show complexity and risk (T-036).
 
