@@ -671,6 +671,18 @@ class Engine:
             if extra:
                 nt = self.board.get(mapping[key])
                 self.board.update(nt.id, depends_on=list(dict.fromkeys(nt.depends_on + extra)))
+        ships: dict[str, list[str]] = {}
+        for key, meta, _ in pending:  # file numbers -> new ids, symmetric (a ships with b = b ships with a)
+            raw = meta.get("ships_with") or []
+            for d in (raw if isinstance(raw, list) else [raw]):
+                other = mapping.get(str(d).strip().zfill(2), mapping.get(str(d).strip()))
+                if other and other != mapping[key]:
+                    ships.setdefault(mapping[key], []).append(other)
+                    ships.setdefault(other, []).append(mapping[key])
+        for tid, partners in ships.items():
+            # depends_on waits for `done`, which a partner only reaches together with this ticket: drop it
+            deps = [d for d in self.board.get(tid).depends_on if d not in partners]
+            self.board.update(tid, ships_with=sorted(set(partners)), depends_on=deps)
         return list(mapping.values())
 
     def _after_coding(self, t: Ticket, result: dict, workdir: Path) -> None:
@@ -700,6 +712,11 @@ class Engine:
     def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "pass":
             self.board.update(t.id, status="ready_to_merge", attempts=0, log="tester: passed")
+            _, waiting = self.ship_state(self.board.get(t.id))
+            if waiting:  # merged (or published) together when the last partner passes
+                self.notify(f"{t.id} “{t.title}” passed and waits for {', '.join(waiting)}: they ship together",
+                            t.id, kind="waiting", push=False)
+                return
             if self.cfg.git.auto_merge:
                 self.merge(self.board.get(t.id))
             else:
@@ -764,8 +781,54 @@ class Engine:
         self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ koi retry {t.id} | koi show {t.id}", t.id,
                     kind="needs_human")
 
+    # ------------------------------------------------------------ ship groups
+    def ship_group(self, t: Ticket) -> tuple[list[Ticket], list[str]]:
+        """The tickets that merge together with `t`: `ships_with` in both directions, transitively.
+
+        Returns (members including `t`, ordered by depends_on then number; partner ids not on the board)."""
+        tickets = {x.id: x for x in self.board.tickets()}
+        tickets.setdefault(t.id, t)
+        seen, missing, todo = {t.id}, set(), [t.id]
+        while todo:
+            cur = todo.pop()
+            links = set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with}
+            for pid in links - seen:
+                seen.add(pid)
+                if pid in tickets:
+                    todo.append(pid)
+                else:
+                    missing.add(pid)
+        left = sorted((tickets[i] for i in seen if i in tickets), key=lambda x: x.number)
+        ordered: list[Ticket] = []
+        while left:
+            ids = {x.id for x in left}
+            nxt = next((x for x in left if not ids & set(x.depends_on)), left[0])  # a cycle: by number
+            ordered.append(nxt)
+            left.remove(nxt)
+        return ordered, sorted(missing)
+
+    def ship_state(self, t: Ticket) -> tuple[list[Ticket], list[str]]:
+        """(group members still to merge, partner ids to wait for). Partners already done count as shipped;
+        a partner that is unknown, not ready_to_merge or has no branch is waited for. `t` itself is never
+        in the waiting list (callers check its own branch)."""
+        group, missing = self.ship_group(t)
+        todo = [m for m in group if m.status != "done"]
+        waiting = [m.id for m in todo if m.id != t.id and (
+            m.status != "ready_to_merge" or not m.meta.get("branch")
+            or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{m.meta['branch']}"))]
+        return todo, waiting + missing
+
     # ---------------------------------------------------------------- remote
     def publish(self, t: Ticket) -> None:
+        todo, waiting = self.ship_state(t)
+        if waiting:
+            self.notify(f"{t.id} “{t.title}” passed and waits for {', '.join(waiting)}: they ship together",
+                        t.id, kind="waiting", push=False)
+            return
+        for m in todo if len(todo) > 1 else [t]:
+            self._publish_one(m, [x.id for x in todo if x.id != m.id] if len(todo) > 1 else [])
+
+    def _publish_one(self, t: Ticket, partners: list[str]) -> None:
         branch = t.meta.get("branch")
         g = self.cfg.git
         link = f"branch {branch}"
@@ -784,15 +847,24 @@ class Engine:
                     link = gitops.compare_url(slug, g.work_branch, branch)
             except gitops.GitError as e:
                 self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
-        self.notify(f"{t.id} “{t.title}” is ready to merge: {link}", t.id, kind="ready_to_merge")
+        together = f" (merge together with {', '.join(partners)}: they ship together)" if partners else ""
+        self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge")
 
     def merge(self, t: Ticket) -> bool:
-        """Merge a ticket branch into the base by itself: fresh base, merge commit, verify, push. Never forces."""
+        """Merge a ticket branch into the base: fresh base, merge commit, verify, push. Never forces.
+
+        A ticket with `ships_with` partners merges only together with all of them (each one ready_to_merge),
+        in order in one scratch workspace, verified once and pushed once; until then this returns False."""
         g, repo = self.cfg.git, self.cfg.repo
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
             self._needs_human(t, "ready to merge but its branch is missing")
             return False
+        todo, waiting = self.ship_state(t)
+        if waiting:
+            return False  # stays ready_to_merge until every partner is
+        members = todo if len(todo) > 1 else [t]
+        grouped = len(members) > 1
         remote = g.remote if gitops.has_remote(repo, g.remote) else None
         ws = self.cfg.runs_dir / f"merge-{t.id}"
         shutil.rmtree(ws, ignore_errors=True)
@@ -801,22 +873,30 @@ class Engine:
                 gitops.fetch_remote(repo, remote)
             gitops.ensure_work_branch(repo, remote, g.work_branch, g.release_branch)
             base = gitops.base_ref(repo, g.remote, g.work_branch)
-            ok, info = gitops.merge_in_workspace(repo, ws, base, branch, f"{t.id}: {t.title} (merged by koi)")
+            ok, info, at = gitops.merge_many_in_workspace(
+                repo, ws, base, [(m.meta["branch"], f"{m.id}: {m.title} (merged by koi)") for m in members])
             if not ok:
-                self.board.add_handoff(t.id, "coordinator", (
-                    f"# {t.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
-                    f"{g.work_branch}. Conflicting files:\n{info}\n\n## Next step\nRun `git rebase origin/main`, "
+                bad = members[at]
+                before = (f"\nIt was merged after {', '.join(m.id for m in members[:at])} (they ship together), "
+                          "so the conflict may be with their changes.\n") if at else ""
+                self.board.add_handoff(bad.id, "coordinator", (
+                    f"# {bad.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
+                    f"{g.work_branch}. Conflicting files:\n{info}\n{before}\n## Next step\nRun `git rebase origin/main`, "
                     "resolve the conflicts keeping both sides' intent, run the tests and commit.\n"))
-                self._conflict(t, "merge conflict with the base branch")
+                self._conflict(self.board.get(bad.id), "merge conflict with the base branch")
                 return False
             if g.verify_command:
                 code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
                 if code != 0:
-                    self.board.add_handoff(t.id, "coordinator", (
-                        f"# {t.id} · coordinator\n## Checks failed after merging with the latest "
-                        f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
-                        "## Next step\nRebase onto origin/main and fix the failures.\n"))
-                    self._bounce(t, f"`{g.verify_command}` failed on the merged code")
+                    group_note = (f"\nThe merged code held {', '.join(m.id for m in members)} together "
+                                  "(they ship together); any of them may cause it.\n") if grouped else ""
+                    for m in members:
+                        self.board.add_handoff(m.id, "coordinator", (
+                            f"# {m.id} · coordinator\n## Checks failed after merging with the latest "
+                            f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n{group_note}\n"
+                            f"```\n{output[-3000:]}\n```\n\n"
+                            "## Next step\nRebase onto origin/main and fix the failures.\n"))
+                    self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
                     return False
             gitops.publish_merge(repo, ws, info, remote, g.work_branch)
         except gitops.GitError as e:
@@ -824,12 +904,20 @@ class Engine:
             return False
         finally:
             shutil.rmtree(ws, ignore_errors=True)
-        self.board.update(t.id, status="done", merged=info[:12], log=f"merged into {g.work_branch} ({info[:12]})")
-        self.notify(f"{t.id} “{t.title}” merged into {g.work_branch} ✔", t.id, kind="done")
-        self._note_unreleased(t.id)
-        self.apply_brain(t)
-        if g.delete_merged_branch:
-            gitops.delete_branch(repo, branch, remote)
+        ids = [m.id for m in members]
+        for m in members:
+            together = f", together with {', '.join(i for i in ids if i != m.id)}" if grouped else ""
+            self.board.update(m.id, status="done", merged=info[:12],
+                              log=f"merged into {g.work_branch} ({info[:12]}{together})")
+        if grouped:
+            self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
+        else:
+            self.notify(f"{t.id} “{t.title}” merged into {g.work_branch} ✔", t.id, kind="done")
+        for m in members:
+            self._note_unreleased(m.id)
+            self.apply_brain(self.board.get(m.id))
+            if g.delete_merged_branch:
+                gitops.delete_branch(repo, m.meta["branch"], remote)
         if (remote and gitops.fast_forward_checkout(repo, remote, g.work_branch)
                 and g.self_update and g.work_branch == g.release_branch):
             self.self_updated = True
@@ -850,12 +938,20 @@ class Engine:
         remote_ok = gitops.has_remote(self.cfg.repo, g.remote)
         for t in self.board.tickets():
             if t.status == "ready_to_merge" and t.meta.get("branch"):
+                try:
+                    t = self.board.get(t.id)  # a group merge earlier in this loop may have finished it
+                except KeyError:
+                    continue
+                if t.status != "ready_to_merge" or not t.meta.get("branch"):
+                    continue
                 branch = t.meta["branch"]
                 if gitops.is_merged(self.cfg.repo, branch, base, t.id):
                     self.board.update(t.id, status="done", log="merged")
                     self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
                     self._note_unreleased(t.id)
                     self.apply_brain(t)
+                elif self.ship_state(t)[1]:
+                    continue  # waits for its ships_with partners
                 elif g.auto_merge:
                     self.merge(t)  # an earlier auto-merge did not finish: try again
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):

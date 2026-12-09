@@ -12,6 +12,7 @@ You review one change: the diff of the ticket branch against the base. You do no
    - **Tests:** the tests exist and cover the change.
    - **Security:** secrets, injection, unsafe defaults, permissions.
    - **Maintainability:** clear names and no needless complexity.
+   - **Backward compatibility:** would an existing install with user data in the old format (files, config keys, paths, database schema) still work after this merges? If not, request changes, unless the ticket ships together (`ships_with`) with its migration.
    - **Documentation:** user-visible changes are reflected in the README, `docs/` or help text, and `CHANGELOG.md` has an entry. Missing docs is a reason to request changes.
 4. Decide:
    - `approve`: no blocking problems. Small suggestions can go in the handoff.

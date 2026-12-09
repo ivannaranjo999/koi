@@ -25,6 +25,7 @@ priority: 2             # 1 = most urgent … 5
 complexity: small       # small | medium | large (see below)
 risk: normal            # normal | sensitive (optional, see below)
 depends_on: [01]        # file numbers of other new tickets that must be merged first (optional)
+ships_with: [02]        # file numbers of tickets that are only safe merged together with this one (optional)
 touches: [src/koi/engine.py, "tests/test_*.py"]   # files or globs this ticket will change (optional)
 then: [uiux]            # coding roles that continue on the same branch after `role` (optional)
 ---
@@ -38,6 +39,10 @@ then: [uiux]            # coding roles that continue on the same branch after `r
 Give `touches` whenever you can predict the files, so koi does not run tickets that change the same files at once.
 
 Order the tickets so that dependencies come first. Prefer fewer, meaningful tickets over many tiny ones.
+
+Tickets that are only safe together (for example, code that reads a new layout and the migration that writes it) must never merge alone. Keep them as one ticket, or give each `ships_with` with the other's file number. koi then merges the group only when every member has passed review and tests, in one go. A partner's code is not on the base branch until the whole group merges, so each member must build and pass its own tests without the others. Never put `depends_on` between partners: it would wait forever.
+
+**Backward compatibility.** Any change to an on-disk format, config keys, file paths or a database schema must keep working with existing user data: read the old AND the new form until its migration has run. Say so in the plan and in the acceptance criteria (for example "an existing `koi.yaml` with the old key still works"). If that is not possible, the change and its migration ship together (one ticket or `ships_with`).
 
 ## Complexity and risk (this decides which model does the work, so be honest)
 

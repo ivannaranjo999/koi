@@ -117,6 +117,26 @@ def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: st
     return merge_into_workspace(ws, branch, message)
 
 
+def merge_many_in_workspace(host: Path, ws: Path, base: str,
+                            branches: list[tuple[str, str]]) -> tuple[bool, str, int]:
+    """Merge several (branch, message) pairs in order onto `base` in one fresh ws, one merge commit each.
+
+    Returns (True, final sha, len(branches)) or (False, conflicting files, index of the branch that conflicted).
+    The host repo is not touched."""
+    if not branches:
+        raise GitError("nothing to merge")
+    branch, message = branches[0]
+    ok, info = merge_in_workspace(host, ws, base, branch, message)
+    if not ok:
+        return False, info, 0
+    for i, (branch, message) in enumerate(branches[1:], start=1):
+        git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
+        ok, info = merge_into_workspace(ws, branch, message)
+        if not ok:
+            return False, info, i
+    return True, info, len(branches)
+
+
 def is_union_file(cwd: Path, path: str) -> bool:
     """True for CHANGELOG.md and for files whose `merge` attribute is `union`."""
     if path == "CHANGELOG.md":

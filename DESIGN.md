@@ -120,6 +120,7 @@ status: in_progress        # see state machine
 role: programmer           # who should do the current stage
 priority: 2                # 1 = highest
 depends_on: [T-001]
+ships_with: [T-003]        # merge only together with these (optional, symmetric)
 goal: G-001
 model: auto                # auto | haiku | sonnet | opus
 budget_usd: 3.00           # API mode cap for this ticket (optional)
