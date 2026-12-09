@@ -117,3 +117,11 @@ def test_usage_text():
     assert ops.usage_text(U()) == "Session 10%"
     assert "stuff" in ops.usage_text(U(), full=True)
     assert "Could not read" in ops.usage_text(None)
+
+
+def test_status_shows_complexity_and_risk(env):
+    cfg, store, board = env
+    board.create("Plain", complexity="small")
+    board.create("Scary", complexity="medium", risk="sensitive")
+    text = ops.status_text(cfg, store, board, running=True)
+    assert "Plain (small)" in text and "Scary (medium, sensitive)" in text

@@ -89,7 +89,7 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
     run = active.get(t.id)
     return {
         "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority,
-        "complexity": t.meta.get("complexity"), "depends_on": t.depends_on, "branch": t.meta.get("branch"),
+        "complexity": t.meta.get("complexity"), "risk": t.meta.get("risk"), "depends_on": t.depends_on, "branch": t.meta.get("branch"),
         "pr": t.meta.get("pr"), "updated": t.meta.get("updated"), "attempts": t.meta.get("attempts") or 0,
         "bounces": t.meta.get("bounces") or 0, "replans": t.meta.get("replans") or 0,
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),

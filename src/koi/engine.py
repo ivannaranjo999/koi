@@ -136,6 +136,9 @@ def _brain_areas(raw: Any) -> list[str]:
     return list(dict.fromkeys(n for n in names if brain_mod.valid_name(brain_mod.area_note(n))))
 
 
+RISKS = ("normal", "sensitive")
+
+
 class Engine:
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
@@ -348,18 +351,15 @@ class Engine:
         self.notify(f"Pausing: {reason}. Resuming at {local}.", kind="pause")
 
     # ------------------------------------------------------------------- runs
-    def model_for(self, t: Ticket, role: str) -> str:
-        """Pick the lightest model that fits: ticket complexity -> tier, one tier up per failure so far."""
-        fixed = str(t.meta.get("model") or "auto")
-        if fixed != "auto":
-            return fixed
-        if self.cfg.roles[role].model != "auto":
-            return self.cfg.roles[role].model
+    def _tier_index(self, t: Ticket, role: str) -> int:
+        """Tier for a role: routing by complexity -> risk floor -> one up per failure -> kept (min_tier) floor."""
         m = self.cfg.models
         complexity = str(t.meta.get("complexity") or m.default_complexity)
         if complexity not in TIERS:
             complexity = m.default_complexity
         tier = TIERS.index(m.routing.get(role, {}).get(complexity, "medium"))
+        if t.meta.get("risk") == "sensitive":
+            tier = max(tier, TIERS.index("medium"))
         if m.escalate:
             failures = int(t.meta.get("attempts") or 0)
             if role in CODING_ROLES:
@@ -367,7 +367,19 @@ class Engine:
             if role == "planner":
                 failures += int(t.meta.get("replans") or 0)
             tier = min(tier + failures, len(TIERS) - 1)
-        return m.model(TIERS[tier])
+        kept = t.meta.get("min_tier")
+        if kept in TIERS:
+            tier = max(tier, TIERS.index(kept))
+        return tier
+
+    def model_for(self, t: Ticket, role: str) -> str:
+        """Pick the lightest model that fits (see _tier_index). A fixed ticket or role model wins."""
+        fixed = str(t.meta.get("model") or "auto")
+        if fixed != "auto":
+            return fixed
+        if self.cfg.roles[role].model != "auto":
+            return self.cfg.roles[role].model
+        return self.cfg.models.model(TIERS[self._tier_index(t, role)])
 
     def start_run(self, t: Ticket, role: str) -> int:
         model = self.model_for(t, role)
@@ -608,6 +620,8 @@ class Engine:
         complexity = result.get("complexity") if result.get("complexity") in TIERS else t.meta.get("complexity")
         status = "in_progress" if t.meta.get("branch") else "planned"
         extra: dict[str, Any] = {}
+        if result.get("risk") in RISKS:
+            extra["risk"] = result["risk"]
         touches = result.get("touches")
         if isinstance(touches, list) and any(str(x).strip() for x in touches):
             extra["touches"] = [str(x).strip() for x in touches if str(x).strip()]
@@ -632,6 +646,9 @@ class Engine:
             raw = meta.get("touches") or []
             touches = [str(x).strip() for x in (raw if isinstance(raw, list) else [raw]) if str(x).strip()]
             extra = {"touches": touches} if touches else {}
+            risk = meta.get("risk") if meta.get("risk") in RISKS else parent.meta.get("risk")
+            if risk in RISKS:
+                extra["risk"] = risk
             then_roles = _coding_roles(meta.get("then"))
             if then_roles:
                 extra["then_roles"] = then_roles
@@ -733,7 +750,10 @@ class Engine:
             "public actions (then set \"human_only\": true in result.json).\n"
             "- Write a corrected, more concrete plan. Split the ticket if it is too big. Work already on the "
             "branch is kept; say what to keep or undo.\n"))
+        role = t.role if t.role in self.cfg.roles else "programmer"
+        kept = TIERS[self._tier_index(t, role)]  # keep the escalated tier across the replan
         self.board.update(t.id, status="backlog", attempts=0, bounces=0, conflicts=0, replans=replans + 1,
+                          min_tier=kept,
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)
 
