@@ -66,6 +66,11 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 #projPanel{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,76px) - 20px);min-height:420px;scroll-margin-top:var(--hdr,76px)}
 #projPanel>.row,#projPanel>.tabs{flex:none}
 #tab-runs,#tab-summary,#tab-release{flex:1;min-height:0;overflow:auto}
+.relhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+#unreleased{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
+#unreleased li{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#unreleased li b{color:var(--koi);font-weight:600;margin-right:8px}
+#releaseBtn:disabled{opacity:.5;cursor:not-allowed}
 .board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:12px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
 .col{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .col h4{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:1px}
@@ -337,12 +342,14 @@ async function renderProject(){
   // release
   const rl = d.release || {unreleased:[]};
   $("#relTab").textContent = rl.unreleased.length ? `Release (${rl.unreleased.length})` : "Release";
+  const none = !rl.unreleased.length;
   $("#tab-release").replaceChildren(
-    el("div",{class:"muted small"}, `Last release: ${rl.last_tag||"none yet"} · work branch ${rl.work_branch} → release branch ${rl.release_branch}${rl.mode==="auto"?" · releases automatically":""}`),
-    rl.failed ? el("div",{class:"idlebox"}, "Last automatic release attempt: "+rl.failed) : null,
-    rl.unreleased.length ? el("ul",{id:"unreleased"}, ...rl.unreleased.map(t=>el("li",{}, `${t.id} ${t.title}`)))
-                         : el("div",{class:"empty"},"Nothing merged since the last release."),
-    el("button",{id:"releaseBtn",class:"fit",onclick:()=>{ if (confirm(`Release ${name}? This tags and pushes ${rl.release_branch}.`)) act(`/api/projects/${name}/release`); }}, "Release"));
+    el("div",{class:"relhead"},
+      el("div",{class:"muted small"}, `Last release: ${rl.last_tag||"none yet"} · ${rl.work_branch} → ${rl.release_branch}${rl.mode==="auto"?" · releases automatically":""}`),
+      el("button",{id:"releaseBtn",class:"fit",disabled:none,title:none?"Nothing to release":"",onclick:()=>{ if (confirm(`Release ${name}? This tags and pushes ${rl.release_branch}.`)) act(`/api/projects/${name}/release`); }}, "Release")),
+    rl.failed ? el("div",{class:"idlebox",role:"alert"}, "Last automatic release attempt: "+rl.failed) : null,
+    none ? el("div",{class:"empty"},"Nothing merged since the last release.")
+         : el("ul",{id:"unreleased","aria-label":"Unreleased tickets"}, ...rl.unreleased.map(t=>el("li",{}, el("b",{},t.id), t.title))));
   // summary
   $("#tab-summary").replaceChildren(d.summary ? el("pre",{style:"max-height:none"}, d.summary) : el("div",{class:"empty"},"The planner writes this the first time it plans."));
   // events
