@@ -1,4 +1,6 @@
+import json
 import re
+import shlex
 import subprocess
 from pathlib import Path
 
@@ -65,3 +67,14 @@ def test_dockerfile_pins_claude_code():
     text = (Path(koi.__file__).parent / "agent_image" / "Dockerfile").read_text()
     assert re.search(r"^ARG CLAUDE_CODE_VERSION=\d+\.\d+\.\d+$", text, re.M)
     assert "claude-code@${CLAUDE_CODE_VERSION}" in text
+
+
+def test_script_disables_co_authored_by_trailer(tmp_path):
+    text = write_script(spec(tmp_path), "/work").read_text()
+    claude_line = next(line for line in text.splitlines() if line.startswith("claude "))
+    args = shlex.split(claude_line)
+    settings = json.loads(args[args.index("--settings") + 1])
+    assert settings["attribution"]["commit"] == ""
+    assert settings["attribution"]["pr"] == ""
+    assert settings["includeCoAuthoredBy"] is False
+    assert args.index("--settings") < args.index("--allowedTools")  # variadic flag must come after

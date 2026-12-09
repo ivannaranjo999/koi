@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,6 +48,12 @@ class Runner(Protocol):
     def run_command(self, repo: Path, command: str, timeout_s: int) -> tuple[int, str]: ...
 
 
+# Commits are authored by plain "koi" (no Co-Authored-By trailer). Empty attribution hides the trailer in
+# current Claude Code; includeCoAuthoredBy covers older versions. Passed as a flag so it applies in both runners.
+NO_ATTRIBUTION_SETTINGS = json.dumps(
+    {"attribution": {"commit": "", "pr": ""}, "includeCoAuthoredBy": False}, separators=(",", ":"))
+
+
 def write_script(spec: RunSpec, root: str) -> Path:
     """Write ctx/run.sh: runs Claude Code headless, streams events to out/stream.jsonl, records the exit code."""
     q = shlex.quote
@@ -59,6 +66,7 @@ def write_script(spec: RunSpec, root: str) -> Path:
         "--exclude-dynamic-system-prompt-sections",
         "--strict-mcp-config",
         "--setting-sources", "project",  # only the repo's own .claude/ settings, never the user's
+        "--settings", NO_ATTRIBUTION_SETTINGS,  # before --allowedTools (variadic)
         "--allowedTools", *spec.tools,
     ]
     if spec.max_budget_usd is not None:

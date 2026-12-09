@@ -438,7 +438,7 @@ class Engine:
                 tools=self.cfg.roles[role].tools, max_turns=self.cfg.roles[role].max_turns,
                 max_budget_usd=self.budget.run_budget_usd(t.id),
                 secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
-                env={"GIT_AUTHOR_NAME": f"koi {role}", "GIT_COMMITTER_NAME": f"koi {role}",
+                env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
                      "GIT_AUTHOR_EMAIL": "koi@localhost", "GIT_COMMITTER_EMAIL": "koi@localhost",
                      "KOI_TICKET": t.id, "KOI_ROLE": role},
             )
