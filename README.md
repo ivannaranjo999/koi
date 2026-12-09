@@ -259,6 +259,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `limits.max_attempts` | int | `2` | ≥ 1 | yes | failed runs per stage before a human is asked |
 | `limits.max_bounces` | int | `3` | ≥ 0 | yes | review/test rejections before re-planning |
 | `limits.max_conflict_retries` | int | `3` | ≥ 0 | yes | merge conflicts sent back for a rebase before a human is asked |
+| `limits.conflict_resolver` | bool | `true` |  | yes | on a merge conflict try automatic rules, then a small resolver agent, before the programmer |
 | `limits.max_replans` | int | `1` | ≥ 0 | yes | times the planner re-plans a stuck ticket before a human is asked |
 | `limits.plan_ahead` | int | `1` | ≥ 1 | yes | planned-but-not-started tickets per project |
 | `limits.max_same_file` | int | `3` | ≥ 1 | yes | most in-flight tickets that may touch the same file |
@@ -291,8 +292,8 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `telegram.chat_ids` | list_int | `[]` |  | yes | Telegram chats koi answers and notifies |
 | `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | yes | model tier this role uses for tickets of this complexity |
 | `roles.<role>.model` | str | `auto` |  | yes | auto (pick by ticket complexity) or a fixed model for this role, e.g. opus |
-| `roles.<role>.max_parallel` | int | planner `1`, programmer `2`, uiux `1`, reviewer `2`, tester `1` | ≥ 0 | yes | agents of this role at once |
-| `roles.<role>.max_turns` | int | planner `40`, programmer `80`, uiux `80`, reviewer `30`, tester `50` | ≥ 1 | yes | most agent turns per run of this role |
+| `roles.<role>.max_parallel` | int | planner `1`, programmer `2`, uiux `1`, reviewer `2`, tester `1`, resolver `1` | ≥ 0 | yes | agents of this role at once |
+| `roles.<role>.max_turns` | int | planner `40`, programmer `80`, uiux `80`, reviewer `30`, tester `50`, resolver `30` | ≥ 1 | yes | most agent turns per run of this role |
 | `ANTHROPIC_API_KEY` | secret | — | secret | yes | API key for billing.mode api |
 | `CLAUDE_CODE_OAUTH_TOKEN` | secret | — | secret | yes | subscription token from `claude setup-token` |
 | `GITHUB_TOKEN` | secret | — | secret | yes | opens pull requests (fine-grained, this repo only) |

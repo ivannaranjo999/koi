@@ -50,6 +50,7 @@ GROUPS = {
 NOT_SETTINGS = {
     ("RoleConfig", "tools"): "tool allow-lists: edit with `koi config edit`",
     ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
+    ("GitConfig", "conflict_rules"): "list of {glob, command} mappings: edit with `koi config edit`",
 }
 
 
@@ -129,6 +130,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
                                  {"min": 0}),
+        "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
+                              "before the programmer", {}),
         "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",
                         {"min": 0}),
         "plan_ahead": ("int", "limits", "planned-but-not-started tickets per project", {"min": 1}),
