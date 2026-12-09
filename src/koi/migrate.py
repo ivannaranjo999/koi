@@ -2,7 +2,10 @@
 
 Old layout: config.yaml, state.json, koi.pid, koi.log, global.db, requests/, and per project
 <n>/{koi.yaml,.env,board/,runs/,koi.db,roles/}. Safe (refuses while koi or a run is alive, never
-overwrites; runs left `running` by a crashed koi do not block) and idempotent. Never prints secret values.
+overwrites; runs left `running` by a crashed koi do not block) and idempotent. Unknown per-project
+items (brain/, brain-pending/, notes...) move to projects/<n>/; a yaml-less folder holding only brain
+dirs is a future project's brain. Regenerated files (state.json, koi.pid, koi.log) written by a new
+koi do not block it. Never prints secret values.
 """
 
 from __future__ import annotations
@@ -20,6 +23,12 @@ from koi import paths
 
 SHARED_KEYS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN")
 RESERVED = {"config", "projects", "state", "venv"}
+_BRAIN_DIRS = {"brain", "brain-pending"}
+_DB_SIDECARS = ("koi.db-wal", "koi.db-shm", "koi.db-journal")
+# Per-project items with a dedicated destination; anything else moves to projects/<n>/<same name>.
+_PROJECT_KNOWN = {"koi.yaml", ".env", "board", "roles", "runs", "koi.db", *_DB_SIDECARS}
+# Top-level items of the old layout (covered by the "start koi to migrate" message).
+_OLD_TOP = {"config.yaml", "state.json", "koi.pid", "koi.log", "global.db", "requests", "README.md"}
 
 README = """\
 # ~/.koi
@@ -48,10 +57,24 @@ def _old_projects(home: Path) -> list[Path]:
                   if d.is_dir() and d.name not in RESERVED and (d / "koi.yaml").is_file())
 
 
+def _brain_only_dirs(home: Path) -> list[Path]:
+    """Folders without koi.yaml holding only brain/ and/or brain-pending/: a brain for a future project."""
+    if not home.is_dir():
+        return []
+    out = []
+    for d in sorted(home.iterdir()):
+        if not d.is_dir() or d.is_symlink() or d.name in RESERVED or (d / "koi.yaml").is_file():
+            continue
+        names = {e.name for e in d.iterdir()}
+        if names and names <= _BRAIN_DIRS:
+            out.append(d)
+    return out
+
+
 def detect(home: Path | None = None) -> bool:
     """True when old-layout files are present."""
     home = home or paths.home()
-    return (home / "config.yaml").is_file() or bool(_old_projects(home))
+    return (home / "config.yaml").is_file() or bool(_old_projects(home)) or bool(_brain_only_dirs(home))
 
 
 def write_readme(home: Path | None = None) -> None:
@@ -175,7 +198,42 @@ def _plan(home: Path) -> list[tuple[Path, Path]]:
         add(d / "roles", home / "projects" / n / "roles")
         add(d / "runs", st / "projects" / n / "runs")
         add(d / "koi.db", st / "projects" / n / "koi.db")
+        for side in _DB_SIDECARS:
+            add(d / side, st / "projects" / n / side)
+        for e in sorted(d.iterdir()):
+            if e.name not in _PROJECT_KNOWN:
+                add(e, home / "projects" / n / e.name)
+    for d in _brain_only_dirs(home):
+        for e in sorted(d.iterdir()):
+            add(e, home / "projects" / d.name / e.name)
     return moves
+
+
+def _regenerated(home: Path, moves: list[tuple[Path, Path]]) -> tuple[list[tuple[Path, Path]], list[Callable[[], None]]]:
+    """Drop conflicts that a new koi regenerated (state.json, koi.pid, koi.log) from the move list and
+    return the actions that resolve them; run those only after the conflict check passed."""
+    st = home / "state"
+    keep: list[tuple[Path, Path]] = []
+    actions: list[Callable[[], None]] = []
+    for src, dst in moves:
+        if (dst.exists() or dst.is_symlink()) and src.parent == home and src.is_file() and not src.is_symlink():
+            if src.name in ("state.json", "koi.pid") and dst == st / src.name:
+                actions.append(lambda s=src: s.unlink())  # the new one wins
+                continue
+            if src.name == "koi.log" and dst == st / "logs" / "koi.log":
+                actions.append(lambda s=src, d=dst: _keep_old_log(s, d))
+                continue
+        keep.append((src, dst))
+    return keep, actions
+
+
+def _keep_old_log(src: Path, dst: Path) -> None:
+    target = dst.with_name("koi.log.pre-migration")
+    i = 0
+    while target.exists() or target.is_symlink():
+        i += 1
+        target = dst.with_name(f"koi.log.pre-migration-{i}")
+    shutil.move(str(src), str(target))
 
 
 def _backup(home: Path, moves: list[tuple[Path, Path]], log: Callable[[str], None]) -> None:
@@ -212,7 +270,8 @@ def migrate(log: Callable[[str], None] = print, home: Path | None = None) -> boo
             if live:
                 raise MigrationError(f"project {d.name} still has a run in progress (run {live[0]}). "
                                      "Wait until it finishes (or stop it), then try again.")
-    moves = _plan(home)
+    brain_only = _brain_only_dirs(home)
+    moves, resolve = _regenerated(home, _plan(home))
     for src, dst in moves:
         if dst.exists() or dst.is_symlink():
             raise MigrationError(f"cannot migrate: {dst} already exists (old file: {src}). "
@@ -228,6 +287,11 @@ def migrate(log: Callable[[str], None] = print, home: Path | None = None) -> boo
                     break
     _backup(home, moves, log)
     # --- move
+    for act in resolve:
+        act()
+    if resolve:
+        log("state.json/koi.pid already written by the new koi were kept; old koi.log kept as "
+            "state/logs/koi.log.pre-migration")
     for src, dst in moves:
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.move(str(src), str(dst))
@@ -267,10 +331,34 @@ def migrate(log: Callable[[str], None] = print, home: Path | None = None) -> boo
             finally:
                 con.close()
         try:
-            d.rmdir()  # only when emptied; leftovers (brain/, brain-pending/) stay for the user
+            d.rmdir()  # only when emptied (should always be: every entry moved)
         except OSError:
             pass
-    return bool(moves)
+    for d in brain_only:
+        try:
+            d.rmdir()
+        except OSError:
+            pass
+    return bool(moves or resolve)
+
+
+def unknown_leftovers(home: Path | None = None) -> list[tuple[str, str]]:
+    """(name, suggested fix) of items in ~/.koi outside config/ projects/ state/ README.md venv/ that the
+    old-layout message does not already cover (for `koi doctor`)."""
+    home = home or paths.home()
+    if not home.is_dir():
+        return []
+    old = {d.name for d in _old_projects(home)}
+    brain_only = {d.name for d in _brain_only_dirs(home)}
+    out = []
+    for e in sorted(home.iterdir()):
+        if e.name in RESERVED or e.name in _OLD_TOP or e.name in old:
+            continue
+        if e.name in brain_only:
+            out.append((e.name, f"`koi up` migrates it to projects/{e.name}/brain"))
+        else:
+            out.append((e.name, "move into projects/<name>/ or delete if unused"))
+    return out
 
 
 def leftovers(home: Path | None = None) -> list[str]:

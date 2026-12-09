@@ -20,10 +20,11 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
 
-from koi import __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
+from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
 from koi.engine import Engine
 from koi.store import Store
 
@@ -69,6 +70,9 @@ def submit_request(kind: str, **payload) -> Path:
     return path
 
 
+HISTORY_MIN_SECONDS = 5  # snapshot throttle; tests patch it
+
+
 class Supervisor:
     def __init__(self, only: list[str] | None = None, gcfg: config_mod.GlobalConfig | None = None,
                  engine_factory=None, usage_fetch=None, update_fn=None, smoke_fn=None):
@@ -84,6 +88,7 @@ class Supervisor:
         self.stop_event = threading.Event()
         self.started = dt.datetime.now(dt.timezone.utc)
         self.last_gate = None
+        self._hist: dict[str, tuple[str, float]] = {}  # project -> (refs fingerprint, last write)
         self._known_projects: set[str] = set()
         self.restart_requested = False
 
@@ -148,6 +153,7 @@ class Supervisor:
         for e in self.engines.values():
             self._guard(e, e.auto_release)
             self._guard(e, e.update_state)
+            self._guard(e, lambda e=e: self.write_history(e))
         if self.sub_budget:
             self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.
         self.write_state()
@@ -272,6 +278,27 @@ class Supervisor:
         raise ValueError(f"unknown request type {kind!r}")
 
     # ------------------------------------------------------------------ state
+    def write_history(self, e: Engine) -> bool:
+        """Snapshot the repo for the dashboard when its refs changed (at most every HISTORY_MIN_SECONDS)."""
+        name, repo = e.cfg.name, Path(e.cfg.repo)
+        last = self._hist.get(name)
+        now = time.monotonic()
+        if last and now - last[1] < HISTORY_MIN_SECONDS:
+            return False
+        fp = gitops.refs_fingerprint(repo)
+        if last and last[0] == fp and paths.history_json(name).exists():
+            return False
+        g = e.cfg.git
+        data = gitops.snapshot(repo, g.work_branch, g.release_branch, limit=100, details=30)
+        data["updated"] = dt.datetime.now(dt.timezone.utc).isoformat()
+        path = paths.history_json(name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data))
+        tmp.replace(path)
+        self._hist[name] = (fp, now)
+        return True
+
     def write_state(self, running: bool = True) -> None:
         usage = self.sub_budget._cache if self.sub_budget else None
         data = {

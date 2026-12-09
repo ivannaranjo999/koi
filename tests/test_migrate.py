@@ -187,3 +187,77 @@ def test_doctor_cli_reports_leftovers_without_migrating(old, capsys):
     assert "old ~/.koi layout" in out and "koi up" in out
     assert (old / "config.yaml").exists() and (old / "alpha" / "koi.yaml").exists()
     assert not (old / "config").exists() and not (old / "state").exists()
+
+
+def test_migrate_moves_brain_and_unknown_project_items(old):
+    a = old / "alpha"
+    for name in ("brain", "brain-pending", "notes"):
+        (a / name).mkdir()
+        (a / name / "f.md").write_text(name)
+    (a / "extra.txt").write_text("x")
+    migrate.migrate(lambda m: None)
+    for name in ("brain", "brain-pending", "notes"):
+        assert (old / "projects/alpha" / name / "f.md").read_text() == name
+    assert (old / "projects/alpha/extra.txt").exists()
+    assert not a.exists()
+    assert not migrate.migrate(lambda m: None)
+
+
+def test_brain_only_folder_moves_to_future_project(old):
+    (old / "futureproj" / "brain").mkdir(parents=True)
+    (old / "futureproj" / "brain" / "Brief.md").write_text("b")
+    assert migrate.unknown_leftovers(old) == [("futureproj", "`koi up` migrates it to projects/futureproj/brain")]
+    migrate.migrate(lambda m: None)
+    assert (old / "projects/futureproj/brain/Brief.md").read_text() == "b"
+    assert not (old / "futureproj").exists()
+
+
+def test_brain_only_folder_alone_is_detected(tmp_path, monkeypatch):
+    home = tmp_path / "h"
+    monkeypatch.setenv("KOI_HOME", str(home))
+    (home / "p" / "brain-pending").mkdir(parents=True)
+    (home / "p" / "brain-pending" / "n.md").write_text("n")
+    assert migrate.detect()
+    assert migrate.migrate(lambda m: None)
+    assert (home / "projects/p/brain-pending/n.md").exists() and not (home / "p").exists()
+    assert not migrate.detect() and not migrate.migrate(lambda m: None)
+
+
+def test_regenerated_files_do_not_block(old):
+    (old / "state/logs").mkdir(parents=True)
+    (old / "state/state.json").write_text('{"new": 1}')
+    (old / "state/koi.pid").write_text("999999999")
+    (old / "state/logs/koi.log").write_text("new log\n")
+    (old / "koi.pid").write_text("999999999")
+    assert migrate.migrate(lambda m: None)
+    assert (old / "state/state.json").read_text() == '{"new": 1}'
+    assert not (old / "state.json").exists() and not (old / "koi.pid").exists()
+    assert (old / "state/logs/koi.log").read_text() == "new log\n"
+    assert (old / "state/logs/koi.log.pre-migration").read_text() == "log\n"
+    assert (old / "config/koi.yaml").exists()
+
+
+def test_brain_conflict_refuses_without_moving(old):
+    (old / "alpha/brain").mkdir()
+    (old / "projects/alpha/brain").mkdir(parents=True)
+    (old / "state").mkdir()
+    (old / "state/state.json").write_text("new")
+    with pytest.raises(migrate.MigrationError, match="already exists"):
+        migrate.migrate(lambda m: None)
+    assert (old / "alpha/brain").exists() and (old / "state.json").exists() and (old / "config.yaml").exists()
+    assert (old / "koi.log").exists()
+
+
+def test_doctor_lists_unknown_items(tmp_path, monkeypatch):
+    home = tmp_path / "h"
+    monkeypatch.setenv("KOI_HOME", str(home))
+    for n in ("config", "projects", "state", "venv"):
+        (home / n).mkdir(parents=True)
+    (home / "README.md").write_text("r")
+    assert doctor.check_layout(None) == []
+    (home / "stray").mkdir()
+    (home / "stray" / "x").write_text("x")
+    (home / "old.txt").write_text("x")
+    checks = doctor.check_layout(None)
+    assert len(checks) == 1 and not checks[0].required and not checks[0].ok
+    assert "stray" in checks[0].detail and "old.txt" in checks[0].detail and "projects/<name>/" in checks[0].fix

@@ -277,24 +277,54 @@ def transcript(name: str, run_id: int) -> dict:
 
 
 # ------------------------------------------------------------------- actions
+def _read_snapshot(name: str) -> dict | None:
+    try:
+        data = json.loads(paths.history_json(name).read_text())
+    except (OSError, json.JSONDecodeError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
 def history(name: str) -> dict:
+    """Commits for the History tab: straight from git when the repo is visible (local dashboard),
+    otherwise from the supervisor's snapshot (the Docker dashboard mounts only ~/.koi)."""
     cfg = load_project(name)
-    if not Path(cfg.repo).is_dir():
-        return {"head": None, "commits": [], "note": "history needs `koi dash --local` (the repo is not visible here)"}
-    commits = gitops.log(Path(cfg.repo))
-    for c in commits:
+    if Path(cfg.repo).is_dir():
+        g = cfg.git
+        h = gitops.snapshot(Path(cfg.repo), g.work_branch, g.release_branch)
+        h.pop("details", None)
+        h.update(source="git", updated=None, stale=False, note=None)
+    else:
+        h = _read_snapshot(name)
+        if h is None:
+            return {"head": None, "commits": [], "source": "none", "stale": True, "note": "Start koi to see live history."}
+        h.pop("details", None)
+        h["source"] = "snapshot"
+        h["stale"] = not read_state()["supervisor"].get("running")
+        h["note"] = "koi is not running: start koi to see live history." if h["stale"] else None
+    for c in h["commits"]:
         c["ts"] = _iso_local(c["ts"])
-    return {"head": commits[0]["sha"] if commits else None, "commits": commits, "note": None}
+    h["updated"] = _iso_local(h.get("updated"))
+    return h
 
 
 def commit_detail(name: str, sha: str) -> dict:
     cfg = load_project(name)
-    try:
-        c = gitops.show(Path(cfg.repo), sha)
-    except ValueError:
+    if not gitops._SHA.fullmatch(sha):
         raise ApiError(HTTPStatus.BAD_REQUEST, "bad commit id")
-    except (gitops.GitError, OSError):
-        raise ApiError(HTTPStatus.NOT_FOUND, "no such commit")
+    if Path(cfg.repo).is_dir():
+        try:
+            c = gitops.show(Path(cfg.repo), sha)
+        except ValueError:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "bad commit id")
+        except (gitops.GitError, OSError):
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such commit")
+    else:
+        details = (_read_snapshot(name) or {}).get("details") or {}
+        c = next((d for full, d in details.items() if full.startswith(sha.lower())), None)
+        if c is None:
+            raise ApiError(HTTPStatus.NOT_FOUND, "commit not in the snapshot")
+        c = dict(c)
     c["ts"] = _iso_local(c["ts"])
     return c
 
