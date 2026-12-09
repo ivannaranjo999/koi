@@ -234,6 +234,11 @@ async function act(path, body, okMsg){ try{ const r=await api(path, body||{}); t
 function ago(iso){ if(!iso) return ""; const s=(Date.now()-new Date(iso))/1000; if(s<60) return Math.floor(s)+"s"; if(s<3600) return Math.floor(s/60)+"m"; if(s<86400) return Math.floor(s/3600)+"h"; return Math.floor(s/86400)+"d"; }
 function hm(iso){ return iso? new Date(iso).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"}) : ""; }
 function money(v){ return "$"+(v||0).toFixed(2); }
+// Priority 1 (most urgent) sorts first; a missing or bad value counts as 3 (normal). Ties: by ticket number.
+function prioOf(t){ return Number(t.priority)||3; }
+function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
+function byPriority(a,b){ return (prioOf(a)-prioOf(b)) || (ticketNum(a.id)-ticketNum(b.id)); }
+function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n} ${PRIORITIES[n]||""}`.trim()); }
 
 function renderHeader(o){
   $("#ver").textContent = "v"+o.version;
@@ -327,6 +332,7 @@ async function renderProject(){
     let ts = d.tickets.filter(t=>t.status===st);
     if (!ts.length && (st==="paused"||st==="needs_human")) continue;
     if (st==="done") ts = ts.slice(-12).reverse();
+    else ts = [...ts].sort(byPriority);
     const cards = el("div",{class:"cards", "data-st":st});
     const col = el("div",{class:"col"}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
     lists[st] = cards;
@@ -335,7 +341,7 @@ async function renderProject(){
         el("div",{class:"id"}, t.id),
         el("div",{class:"t"}, t.title),
         el("div",{class:"tags"},
-          el("span",{class:"tag"}, `P${t.priority} ${PRIORITIES[t.priority]||""}`.trim()),
+          prioTag(t),
           t.status==="needs_human" ? el("span",{class:"tag warn"}, "waiting for you") : null,
           t.run ? el("span",{class:"tag live"}, `${t.run.role} · ${t.run.model}`) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
@@ -422,7 +428,7 @@ async function openTicket(project, id){
   }
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   $("#dBody").replaceChildren(
-    el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
+    el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
     blocked, actions, prio,
     el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
