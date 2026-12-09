@@ -21,7 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from koi import __version__, config as config_mod, ops
+from koi import __version__, config as config_mod, gitops, ops
 from koi.board import STATUSES, Board, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -151,6 +151,29 @@ def overview() -> dict:
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 
 
+def release_info(cfg, store: Store, board: Board) -> dict:
+    """Done tickets merged since the last release, the last tag and the branches (read-only, no git writes)."""
+    try:
+        ids = json.loads(store.get("unreleased_tickets") or "[]")
+    except json.JSONDecodeError:
+        ids = []
+    unreleased = []
+    for tid in ids if isinstance(ids, list) else []:
+        try:
+            t = board.get(str(tid))
+        except KeyError:
+            continue
+        if t.status == "done":
+            unreleased.append({"id": t.id, "title": t.title})
+    try:
+        last = gitops.last_tag(cfg.repo)
+    except Exception:  # no git here (dashboard container) or repo missing
+        last = None
+    return {"unreleased": unreleased, "last_tag": last, "work_branch": cfg.git.work_branch,
+            "release_branch": cfg.git.release_branch, "mode": cfg.git.release,
+            "failed": store.get("release_failed_msg")}
+
+
 def project_detail(name: str) -> dict:
     cfg = load_project(name)
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
@@ -159,7 +182,8 @@ def project_detail(name: str) -> dict:
               for e in store.events(40)]
     tickets = board.tickets()
     waiting = _waiting_ids(cfg, tickets, active)
-    return {"name": name, "tickets": [ticket_row(t, store, active, waiting) for t in tickets],
+    return {"name": name, "release": release_info(cfg, store, board),
+            "tickets": [ticket_row(t, store, active, waiting) for t in tickets],
             "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
             "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
 
@@ -260,6 +284,14 @@ def post_action(path: str, body: dict) -> dict:
         except KeyError:
             raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
         return {"ok": True, "message": msg}
+    m = re.fullmatch(r"/api/projects/([^/]+)/release", path)
+    if m:
+        load_project(m.group(1))
+        version = _text(body, "version", 32, required=False)
+        if version and not re.fullmatch(r"v?\d+\.\d+\.\d+", version):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "version must look like 1.2.3")
+        submit_request("release", project=m.group(1), version=version)
+        return {"ok": True, "message": "releasing… (the result appears here in a few seconds)"}
     m = re.fullmatch(r"/api/projects/([^/]+)/stop", path)
     if m:
         load_project(m.group(1))

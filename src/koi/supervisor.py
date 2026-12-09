@@ -239,6 +239,17 @@ class Supervisor:
             names = [req["project"]] if req.get("project") else list(self.engines)
             n = sum(self.engines[name].stop_runs(pause=True) for name in names if name in self.engines)
             return f"stopped {n} run(s); paused {', '.join(names)}"
+        if kind == "release":
+            name = req.get("project")
+            if name not in self.engines:
+                raise ValueError(f"no such project: {name}")
+            from koi.gitops import GitError
+            from koi.release import ReleaseError
+
+            try:
+                return f"{name}: released v{self.engines[name].release(req.get('version') or None)}"
+            except (ReleaseError, GitError) as e:
+                raise ValueError(f"{name}: release failed: {e}") from None
         raise ValueError(f"unknown request type {kind!r}")
 
     # ------------------------------------------------------------------ state

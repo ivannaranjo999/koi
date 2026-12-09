@@ -971,7 +971,20 @@ class Engine:
         where = f"{rel} fast-forwarded to {work}" if work != rel else f"tagged on {rel}"
         self.notify(f"{self.cfg.name} released {tag} ({where})"
                     + (f": {', '.join(ids)}" if ids else ""), kind="release")
+        if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
+            self._self_update_after_release(tag)
         return new_version
+
+    def _self_update_after_release(self, tag: str) -> None:
+        """koi's own checkout follows the release branch: if it is on it (and now at the release), restart."""
+        repo, rel = self.cfg.repo, self.cfg.git.release_branch
+        head = gitops.git("rev-parse", "HEAD", cwd=repo, check=False)
+        tagged = gitops.git("rev-list", "-n1", f"refs/tags/{tag}", cwd=repo, check=False)
+        if gitops.current_branch(repo) == rel and head and head == tagged:
+            self.self_updated = True
+        else:
+            self.notify(f"{self.cfg.name}: released {tag}, but koi's checkout is not on {rel} at the release "
+                        f"(or has local changes), so koi did not restart; update it by hand.", kind="release_failed")
 
     def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str]) -> None:
         """Bring the release commit and tag into the host repo and move the branches; one atomic push."""

@@ -321,3 +321,28 @@ def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
     e.tick()
     assert git("tag", "--list", cwd=remote) == "v0.1.0"
     assert e.store.get("release_failed_at") is None
+
+
+def test_self_update_only_after_a_release_on_the_release_branch(cfg, tmp_path):
+    _dev_setup(cfg, tmp_path, "- Add f.py\n")
+    cfg.git.self_update = True
+    e = make_engine(cfg, happy_agent)
+    assert e.release_text() == "released v0.1.0"
+    assert not e.self_updated  # koi's checkout is on dev, not the release branch: no restart, but a notice
+    assert any(ev["kind"] == "release_failed" for ev in e.store.events(10))
+    git("checkout", "-q", "dev", cwd=cfg.repo)
+    _commit(cfg.repo, {"CHANGELOG.md": (cfg.repo / "CHANGELOG.md").read_text().replace(
+        "## Unreleased\n", "## Unreleased\n\n- Fix f.py\n", 1)}, "T-2: fix")
+    git("push", "-q", "origin", "dev", cwd=cfg.repo)
+    git("checkout", "-q", "main", cwd=cfg.repo)
+    assert e.release_text() == "released v0.1.1"
+    assert e.self_updated
+    assert git("rev-parse", "HEAD", cwd=cfg.repo) == git("rev-parse", "v0.1.1^{commit}", cwd=cfg.repo)
+
+
+def test_release_without_self_update_never_flags(cfg, tmp_path):
+    _dev_setup(cfg, tmp_path, "- Add f.py\n")
+    git("checkout", "-q", "main", cwd=cfg.repo)
+    e = make_engine(cfg, happy_agent)
+    assert e.release_text() == "released v0.1.0"
+    assert not e.self_updated
