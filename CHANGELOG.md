@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Self-update: before restarting on merged koi code, the supervisor runs the new code read-only against the real `~/.koi` (hidden `koi smoke`, JSON per project) and restarts only if every running project still loads; otherwise it notifies once per update and keeps the old code running (T-061).
 - New `ships_with: [T-x]` ticket field: tickets that are only safe together merge as one group once all are ready to merge (one scratch checkout, merged in order, one verify, one push; a conflict or failing check pushes nothing); the planner writes it when splitting, and planner, reviewer and tester prompts now require backward compatibility with existing user data (T-062).
 - Dashboard top bar shows the disk usage of `~/.koi` next to the usage meters, refreshed at most every 10 minutes (`overview` gains `disk`) (T-049).
 - Tests pin the dashboard tab switcher hiding the kanban board under Runs and Project summary (T-048); no behaviour change.

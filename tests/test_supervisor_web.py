@@ -1,6 +1,7 @@
 """Supervisor (many projects, shared limits, requests), project creation and the dashboard API."""
 
 import json
+import subprocess
 import threading
 import urllib.error
 import urllib.request
@@ -53,7 +54,9 @@ def supervisor(usage_text=LOW, agent=happy_agent):
                       notifier=lambda *a, **k: store.event(k.get("kind", "notice"), a[0], a[1] if len(a) > 1 else None))
 
     sup = Supervisor(gcfg=config_mod.load_global(), engine_factory=factory,
-                     usage_fetch=lambda: usage.parse(usage_text))
+                     usage_fetch=lambda: usage.parse(usage_text),
+                     smoke_fn=lambda: subprocess.CompletedProcess(
+                         [], 0, json.dumps({"projects": {n: "ok" for n in sup.engines}}), ""))
     return sup, runners
 
 
