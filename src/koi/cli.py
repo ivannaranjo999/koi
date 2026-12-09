@@ -28,9 +28,11 @@ def _cfg(args) -> config_mod.Config:
 
 def _pid_alive(cfg=None) -> int | None:
     """The supervisor's pid (one `koi up` for all projects), if it is running."""
+    from koi.migrate import old_pid_path
     from koi.supervisor import pid_path
 
-    for path in (pid_path(), getattr(cfg, "pid_path", None)):
+    # old_pid_path: a koi started before the ~/.koi layout migration, so `koi down` can stop it
+    for path in (pid_path(), getattr(cfg, "pid_path", None), old_pid_path()):
         if not path:
             continue
         try:
@@ -470,9 +472,18 @@ def cmd_logs(args) -> int:
 
 
 def cmd_doctor(args) -> int:
-    from koi import doctor
+    from koi import doctor, migrate
 
-    text, code = doctor.doctor(_cfg(args))
+    try:
+        cfg = _cfg(args)
+    except SystemExit:
+        if not migrate.detect():
+            raise
+        # old layout, nothing migrated yet: no project config to check, only report the leftovers
+        lines = ["koi doctor · old layout"] + [c.line() for c in doctor.check_layout(None)]
+        print("\n".join(lines))
+        return 0
+    text, code = doctor.doctor(cfg)
     print(text)
     return code
 
@@ -672,6 +683,11 @@ def main(argv: list[str] | None = None) -> int:
 
     _SUBS.update(sub.choices)
     args = p.parse_args(argv)
+    from koi import migrate
+
+    # `down` must be able to stop an old koi that blocks the migration; `doctor` reports leftovers
+    if args.cmd not in ("down", "doctor") and migrate.run_once(lambda m: print(f"koi: {m}", file=sys.stderr)):
+        return 1
     try:
         return int(args.fn(args) or 0)
     except KeyError as e:

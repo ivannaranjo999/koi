@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- First start of the new version migrates an old flat `~/.koi` to `config/ projects/ state/` safely and once (`koi/migrate.py`: refuses while koi or an agent run is alive, runs left `running` by a crashed koi are reconciled instead of blocking, backup tarball, shared `secrets.env`, run paths rewritten); `~/.koi/README.md` explains the tree; `koi doctor` flags old-layout leftovers and `koi down` can stop an old-layout koi; neither migrates (T-034).
 - New `~/.koi` layout from one module (`koi/paths.py`): `config/` (`koi.yaml`, shared `secrets.env`, `projects/<n>.yaml` and `<n>.env`), `projects/<n>/board/`, `state/` (`koi.db`, `state.json`, `koi.pid`, `install.json`, `requests/`, `logs/koi.log`, `projects/<n>/koi.db` and `runs/`); secrets precedence is environment, then the project `.env`, then `secrets.env`; new projects no longer copy tokens. Existing `~/.koi/<project>/` data is not moved yet (a follow-up migrates it) (T-033).
 - Dashboard Release tab lists unreleased tickets and the last tag, with a Release button; `self_update` follows releases when work and release branches differ; README "Upgrading" section (T-027).
 - Commits made by agents are authored by plain `koi` for every role (no role suffix), and Claude Code's `Co-Authored-By: Claude` trailer is switched off via `--settings` in each run's `ctx/run.sh` (T-024).

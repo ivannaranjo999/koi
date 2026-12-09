@@ -203,6 +203,8 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   venv/                          only when install.sh fell back to a private venv
 ```
 
+**Upgrading from the old flat layout** (`~/.koi/config.yaml`, `~/.koi/<project>/koi.yaml`, …): the first `koi` command of the new version (except `koi down` and `koi doctor`) moves everything to the layout above, once. It refuses (nothing moved) while the old koi is running or an agent run is still alive: `koi down` stops the old koi, then start again with `koi up`. Runs left marked running by a koi that crashed or a machine that rebooted do not block it: the new koi marks them interrupted and restarts them. It never overwrites an existing file, logs each `moved A -> B`, writes `state/backup-<time>.tar.gz` (mode 600) with your old config and `.env` files, rewrites run paths in the run history, and builds `config/secrets.env` from the first project's tokens. `koi doctor` only reports leftovers (it never migrates). `~/.koi/README.md` explains the tree.
+
 Secrets precedence, per project: the real environment wins, then `config/projects/<n>.env`, then `config/secrets.env`. Empty `KEY=` placeholders are ignored. `GITHUB_TOKEN` from a project file stays with that project (it is not put into koi's shared process environment). koi creates the `.env` files with mode 600 and `koi doctor` checks it.
 
 ## Billing, honestly
