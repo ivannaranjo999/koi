@@ -492,7 +492,13 @@ async function renderHistory(name){
   const box = $("#tab-history");
   if (state.seenFor!==name){ state.seenFor=name; state.seenCommits=null; }
   const first = state.seenCommits==null; const seenSet = state.seenCommits || new Set();
-  if (!h.commits.length){ box.replaceChildren(el("div",{class:"empty"}, h.note || "No commits yet.")); state.seenCommits=seenSet; return; }
+  const info = el("div",{class:"tags",style:"margin-bottom:8px"},
+    el("span",{class:"tag"}, h.source==="git" ? "live" : (h.updated ? `updated ${ago(h.updated)} ago` : "no snapshot")),
+    ...(h.work&&h.work.ahead!=null ? [el("span",{class:"tag"}, `${h.work.branch}: ${h.work.ahead} ahead / ${h.work.behind} behind ${h.work.release}`)] : []),
+    ...(h.inflight||[]).map(b=>el("span",{class:"tag"}, `${b.name} @ ${b.sha.slice(0,7)}`)),
+    ...(h.tags||[]).slice(-8).map(t=>el("span",{class:"tag"}, `🏷 ${t.name}`)));
+  const warn = h.note ? el("div",{class:"empty"}, h.note) : null;
+  if (!h.commits.length){ box.replaceChildren(...[info, el("div",{class:"empty"}, h.note || "No commits yet.")].slice(h.source==="none"?1:0)); state.seenCommits=seenSet; return; }
   const tb = el("tbody",{});
   for (const c of h.commits){
     const fresh = !first && !seenSet.has(c.sha); seenSet.add(c.sha);
@@ -501,7 +507,7 @@ async function renderHistory(name){
       el("td",{}, c.author), el("td",{}, ago(c.ts))));
   }
   state.seenCommits = seenSet;
-  box.replaceChildren(el("table",{}, el("thead",{}, el("tr",{}, ...["commit","message","author","age"].map(x=>el("th",{},x)))), tb));
+  box.replaceChildren(info, ...(warn?[warn]:[]), el("table",{}, el("thead",{}, el("tr",{}, ...["commit","message","author","age"].map(x=>el("th",{},x)))), tb));
 }
 async function openCommit(project, sha){
   let c; try{ c = await api(`/api/projects/${project}/commits/${sha}`); }catch(e){ toast(e.message,true); return; }
