@@ -292,6 +292,23 @@ def test_page_has_priority_selector_not_urgent_checkbox(web):
     assert "ideaPriority" in html and "ideaUrgent" not in html
 
 
+def test_board_sorts_by_priority_and_shows_it_on_cards_and_drawer(web):
+    url = web + "/api/projects/webby/ideas"
+    for text, prio in [("low", 5), ("urgent", 1), ("normal", 3)]:
+        assert call(url, {"text": text, "priority": prio})[0] == 200
+    tickets = json.loads(call(web + "/api/projects/webby")[1])["tickets"]
+    assert {t["title"]: t["priority"] for t in tickets} == {"low": 5, "urgent": 1, "normal": 3}
+    html = call(web + "/")[1]
+    # column sort: priority ascending, then ticket number; done column keeps its newest-first order
+    assert "function byPriority(a,b)" in html and "[...ts].sort(byPriority)" in html
+    assert 'if (st==="done") ts = ts.slice(-12).reverse();' in html
+    assert "function prioOf(t){ return Number(t.priority)||3; }" in html
+    # card and drawer both show the P<n> tag; the drawer tags row has it next to the cost tag
+    assert 'prioTag(t),' in html
+    drawer = html[html.index('el("div",{class:"tags",style:"margin-bottom:10px"}'):]
+    assert drawer.index("prioTag(t)") < drawer.index("money(t.cost)")
+
+
 def test_board_fits_the_window_and_long_columns_scroll_inside(web):
     html = call(web + "/")[1]
     css = html[html.index("<style>"):html.index("</style>")]
