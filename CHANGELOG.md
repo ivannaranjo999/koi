@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Dashboard: Runs and Project summary tabs hide the kanban board (the global `[hidden]` rule wins over `.board{display:grid}`); tests pin the rule and the tab switcher (T-048).
+- Tests pin the dashboard tab switcher hiding the kanban board under Runs and Project summary (T-048); no behaviour change.
 - Dashboard: new History tab lists the project's latest commits live (new ones flash) with a commit drawer; API gains `/history` and `/commits/<sha>`, `gitops.log`/`show` (T-047).
 - Dashboard: new Dependencies tab shows ticket dependencies by level with the critical path highlighted and an effort total; project API gains `deps` (`koi/depgraph.py`) (T-046).
 - Dashboard board: each column is sorted by priority (1 most urgent first, then ticket number; Done stays newest first), and the ticket drawer shows the `P<n>` priority tag next to the cost (T-045).
