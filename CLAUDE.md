@@ -11,6 +11,8 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 Inside the koi agent container, `pytest` and `PyYAML` are preinstalled. There, `pip install -e . --break-system-packages` (or `python3 -m pytest` with `PYTHONPATH=src`) is enough.
 
+`python3 scripts/ci_check.py` reproduces the GitHub CI job (clean clone of committed HEAD, fresh venv, `pip install -e '.[dev]'`, scrubbed env, pytest command read from `.github/workflows/`). The tester runs it; run it before finishing too (needs network; exit 3 = install failed).
+
 Tests run hermetically (tmp HOME, no global git config, TZ=UTC) through the autouse fixture in `tests/conftest.py`, so new tests must not rely on the developer machine.
 
 All tests must pass before you finish. Add tests for every change. `tests/test_engine.py` shows how to drive the engine with `FakeRunner`. No test may call the real `claude` CLI, Docker or the network.

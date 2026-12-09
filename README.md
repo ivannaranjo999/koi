@@ -96,6 +96,10 @@ Each project has a small knowledge base of short markdown notes, readable in Obs
 - **Token saving:** each run records whether `Brief.md` was in its context. `koi cost` then prints average tokens per run (input + cache read + output) with and without the brain, per role, with the percentage difference. A role appears only when both kinds of runs exist in the period. The two groups are different tickets and often different periods (older runs predate the brain), so treat the difference as an indication, not a controlled measurement.
 - Turn it off with `brain: {enabled: false}`.
 
+## CI parity check
+
+`python3 scripts/ci_check.py` reproduces the GitHub CI job locally: it clones the committed branch (uncommitted or untracked files fail the check), builds a fresh venv for each Python found (current, 3.11, 3.13), installs `.[dev]` and runs the pytest command from `.github/workflows/` with a scrubbed environment. Exit 0 = pass, 1 = failure, 3 = install failed (parity not verified). The tester agent runs it.
+
 ## Update
 
 `koi update` installs the newest release (the highest `vX.Y.Z` tag of the source repo; `main` when there are no tags yet, with a note) with the same method install.sh used (`uv tool install --force`, `pipx install --force` or `~/.koi/venv/bin/pip install --upgrade`, never a different one). `koi update --version 0.3.0` installs tag `v0.3.0`. Afterwards it rebuilds only the images whose code changed (the agent image and the dashboard carry a `koi.code` label; without Docker it warns and skips this) and, if koi was running, stops it and starts it again with the new `koi` binary (`koi up -d`). The install method, source URL, version and `koi` path live in `~/.koi/install.json`; without that file (a git checkout with `pip install -e`) `koi update` refuses: update with `git pull` / `pip install -U` yourself. With `git.self_update` on and an `install.json`, koi runs the same update after merging a change to itself and then restarts.

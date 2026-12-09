@@ -238,7 +238,7 @@ The Brain gets small, fixed prompts with only the facts it needs (ticket front m
 | **programmer** | Implements the plan, adds tests, commits to branch | Read/write repo, run tests, push branch | Sonnet (Opus for tickets marked hard) |
 | **uiux** | Visual and interaction work, screenshots | Same as programmer, plus browser/screenshot tools | Sonnet |
 | **reviewer** | Reviews the **diff only** against the plan and acceptance criteria | Read repo and diff, write review. **No code changes.** | Sonnet |
-| **tester** | Runs the app and tests, checks acceptance criteria | Run commands, write test report. **No code changes.** | Sonnet |
+| **tester** | Runs the app and tests (incl. `scripts/ci_check.py`, a local replay of the GitHub CI job), checks acceptance criteria | Run commands, write test report. **No code changes.** | Sonnet |
 
 Each role is one file, `roles/<role>.md` (system prompt plus allowed tools plus default model), kept **byte-for-byte stable** so prompt caching works.
 
