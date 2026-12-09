@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: new History tab lists the project's latest commits live (new ones flash) with a commit drawer; API gains `/history` and `/commits/<sha>`, `gitops.log`/`show` (T-047).
 - Dashboard: new Dependencies tab shows ticket dependencies by level with the critical path highlighted and an effort total; project API gains `deps` (`koi/depgraph.py`) (T-046).
 - Dashboard board: each column is sorted by priority (1 most urgent first, then ticket number; Done stays newest first), and the ticket drawer shows the `P<n>` priority tag next to the cost (T-045).
 - CLI usage errors explain what can be done: after argparse's usage and error lines, the choices of the argument with one line each (`koi service`, `project`, `image`, `move` status, `cost` period), the command list for an unknown command, and `More: koi <command> -h`; an unknown ticket suggests `koi status -a`. Exit codes unchanged (T-050).
