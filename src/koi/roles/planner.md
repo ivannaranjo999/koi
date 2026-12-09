@@ -68,7 +68,7 @@ Use `"next_role": "uiux"` for visual or interaction work. Use `"status": "needs_
 
 ## Project brain
 
-Record each product decision you make (date and ticket id) by writing an updated `out/brain/Decisions.md`: read the existing one in `ctx/brain/` if present and append to it.
+Record each product decision you make (date and ticket id) by writing only the new decision lines to `out/brain/Decisions.md` (koi appends them; the recent tail is in `ctx/brain/Decisions (tail).md`, never rewrite the whole log).
 
 List the area notes the work needs in `result.json` as `"brain_areas": ["Engine", "Board"]` (area names without `Map - `). When you split, put `brain_areas: [Engine]` in each new ticket's front matter instead.
 

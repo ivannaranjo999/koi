@@ -24,6 +24,10 @@ _LOG_ENTRY = re.compile(r"^- (\d{4})-(\d{2})-\d{2} ")
 _WIKILINK = re.compile(r"\[\[([^\[\]|#\n]+)(?:[|#][^\[\]\n]*)?\]\]")
 _TICKET_ID = re.compile(r"^T-\d+$")
 NO_LINK_NEEDED = ("Decisions.md",)  # plus every Log*.md
+APPEND_ONLY = ("Decisions.md", "Log.md")  # never replaced on apply: agents write only their new lines
+TAIL_LINES = 20  # agents see the last lines of Decisions.md in ctx instead of the whole log
+TAIL_NAME = "Decisions (tail).md"  # not a valid note name, so it can never be staged
+DELETE_SUFFIX = ".delete"  # out/brain/<Note>.md.delete (or an empty <Note>.md) un-stages the note
 SECRET_PATTERNS = (
     re.compile(r"sk-ant-"),
     re.compile(r"ghp_"),
@@ -65,18 +69,29 @@ def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: in
         shutil.copyfile(src, dest / name)
         copied.append(name)
         total += size
+    decisions = brain_dir / "Decisions.md"
+    if decisions.is_file() and not decisions.is_symlink():
+        try:
+            _, body = _split_frontmatter(decisions.read_text())
+            dest.mkdir(parents=True, exist_ok=True)
+            (dest / TAIL_NAME).write_text("\n".join(body.splitlines()[-TAIL_LINES:]) + "\n")
+        except (OSError, UnicodeDecodeError):
+            pass
     return copied
 
 
-def check_note(name: str, text: str, max_lines: int) -> str | None:
-    """Why the note is not acceptable, or None."""
+def check_note(name: str, text: str, max_lines: int, append_only: tuple[str, ...] | list[str] = APPEND_ONLY
+               ) -> str | None:
+    """Why the note is not acceptable, or None. Append-only notes are additions: no frontmatter or link needed."""
     if not valid_name(name):
         return f"{name}: not an allowed note name (Brief, Map, Map - <Area>, Decisions, Log)"
+    if name in append_only:
+        text = _split_frontmatter(text)[1]
     lines = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
     if lines > max_lines:
         return f"{name}: {lines} lines, over the {max_lines}-line limit; split it into smaller notes"
     fm = _FRONTMATTER.match(text)
-    if not fm or not _UPDATED.search(fm.group(1)):
+    if name not in append_only and (not fm or not _UPDATED.search(fm.group(1))):
         return f"{name}: needs frontmatter with `updated: YYYY-MM-DD`"
     for pat in SECRET_PATTERNS:
         if pat.search(text):
@@ -109,7 +124,8 @@ def broken_links(brain_dir: Path) -> list[str]:
     return broken
 
 
-def validate(files: list[Path], max_lines: int) -> tuple[list[Path], list[str]]:
+def validate(files: list[Path], max_lines: int,
+             append_only: tuple[str, ...] | list[str] = APPEND_ONLY) -> tuple[list[Path], list[str]]:
     ok: list[Path] = []
     problems: list[str] = []
     for f in files:
@@ -121,7 +137,7 @@ def validate(files: list[Path], max_lines: int) -> tuple[list[Path], list[str]]:
         except (OSError, UnicodeDecodeError):
             problems.append(f"{f.name}: not readable as text")
             continue
-        why = check_note(f.name, text, max_lines)
+        why = check_note(f.name, text, max_lines, append_only)
         if why:
             problems.append(why)
         else:
@@ -129,17 +145,66 @@ def validate(files: list[Path], max_lines: int) -> tuple[list[Path], list[str]]:
     return ok, problems
 
 
-def stage(out_brain: Path, pending: Path, max_lines: int) -> tuple[list[str], list[str]]:
-    """Copy valid notes from a run's out/brain/ to the ticket's pending dir. Returns (staged, problems)."""
+def _additions(text: str) -> list[str]:
+    """The non-blank lines of an addition (frontmatter dropped, trailing spaces kept out)."""
+    return [ln.rstrip() for ln in _split_frontmatter(text)[1].splitlines() if ln.strip()]
+
+
+def _merge_lines(existing: list[str], new: list[str]) -> list[str]:
+    """`new` lines that are not in `existing` (compared stripped), without repeats."""
+    seen = {ln.strip() for ln in existing}
+    out: list[str] = []
+    for ln in new:
+        if ln.strip() not in seen:
+            seen.add(ln.strip())
+            out.append(ln)
+    return out
+
+
+def stage(out_brain: Path, pending: Path, max_lines: int,
+          append_only: tuple[str, ...] | list[str] = APPEND_ONLY) -> tuple[list[str], list[str], list[str]]:
+    """Copy valid notes from a run's out/brain/ to the ticket's pending dir.
+
+    Returns (staged, problems, unstaged). An empty `<Note>.md` or a `<Note>.md.delete` marker removes
+    that note from the pending dir (never from the live brain). Append-only notes are merged into an
+    already staged file, so two runs of one ticket keep both sets of lines.
+    """
     if not out_brain.is_dir():
-        return [], []
-    ok, problems = validate(sorted(out_brain.iterdir()), max_lines)
+        return [], [], []
+    unstaged: list[str] = []
+    candidates: list[Path] = []
+    for f in sorted(out_brain.iterdir()):
+        if f.name.endswith(DELETE_SUFFIX):
+            target = f.name[: -len(DELETE_SUFFIX)]
+            if valid_name(target) and not f.is_symlink():
+                (pending / target).unlink(missing_ok=True)
+                unstaged.append(target)
+            continue
+        if valid_name(f.name) and f.is_file() and not f.is_symlink():
+            try:
+                empty = not f.read_text().strip()
+            except (OSError, UnicodeDecodeError):
+                empty = False
+            if empty:
+                (pending / f.name).unlink(missing_ok=True)
+                unstaged.append(f.name)
+                continue
+        candidates.append(f)
+    ok, problems = validate(candidates, max_lines, append_only)
     staged = []
     for f in ok:
         pending.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(f, pending / f.name)
+        if f.name in append_only:
+            target = pending / f.name
+            have = _additions(target.read_text()) if target.is_file() else []
+            lines = have + _merge_lines(have, _additions(f.read_text()))
+            target.write_text("\n".join(lines) + "\n")
+        else:
+            shutil.copyfile(f, pending / f.name)
         staged.append(f.name)
-    return staged, problems
+    if pending.is_dir() and not any(pending.iterdir()):
+        pending.rmdir()
+    return staged, problems, sorted(dict.fromkeys(unstaged))
 
 
 def copy_staged(pending: Path, dest: Path) -> list[str]:
@@ -168,14 +233,43 @@ def _write_atomic(path: Path, text: str) -> None:
         raise
 
 
-def apply(pending: Path, brain_dir: Path) -> list[str]:
-    """Move staged notes into the brain (atomic per note) and delete the pending dir."""
+def _append_lines(existing: str | None, additions: str, name: str, day: str) -> str:
+    """The live note with `additions` added (never replaced). Lines already present are skipped.
+    Log.md gets them above its first `- ` entry (newest first); other notes at the end."""
+    new = _additions(additions)
+    if existing is None:
+        front, body = "", ("# Log\n\n" if name.startswith("Log") else "")
+    else:
+        front, body = _split_frontmatter(existing)
+    lines = body.splitlines()
+    new = _merge_lines(lines, new)
+    if new:
+        at = next((i for i, ln in enumerate(lines) if ln.startswith("- ")), None) if name.startswith("Log") else None
+        if at is not None:
+            lines[at:at] = new
+        else:
+            while lines and not lines[-1].strip():
+                lines.pop()
+            lines += new
+    return _with_updated(front, day) + "\n".join(lines).rstrip("\n") + "\n"
+
+
+def apply(pending: Path, brain_dir: Path, append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
+          day: str | None = None) -> list[str]:
+    """Move staged notes into the brain (atomic per note) and delete the pending dir.
+    Append-only notes (Decisions, Log) are appended to, never replaced."""
+    day = day or dt.date.today().isoformat()
     brain_dir.mkdir(parents=True, exist_ok=True)
     applied = []
     if pending.is_dir():
         for f in sorted(pending.iterdir()):
             if f.is_file() and not f.is_symlink() and valid_name(f.name):
-                _write_atomic(brain_dir / f.name, f.read_text())
+                if f.name in append_only:
+                    live = brain_dir / f.name
+                    existing = live.read_text() if live.is_file() else None
+                    _write_atomic(live, _append_lines(existing, f.read_text(), f.name, day))
+                else:
+                    _write_atomic(brain_dir / f.name, f.read_text())
                 applied.append(f.name)
         shutil.rmtree(pending, ignore_errors=True)
     return applied
@@ -244,11 +338,11 @@ def record_merge(brain_dir: Path, ticket_id: str, title: str, day: str) -> None:
 
 
 def after_merge(brain_dir: Path, pending_root: Path, ticket_id: str, title: str,
-                day: str | None = None) -> list[str]:
+                day: str | None = None, append_only: tuple[str, ...] | list[str] = APPEND_ONLY) -> list[str]:
     """Apply a merged ticket's staged notes and log the merge. Returns the applied note names."""
     day = day or dt.date.today().isoformat()
     if "/" in ticket_id or ".." in ticket_id:
         raise ValueError(f"bad ticket id {ticket_id!r}")
-    applied = apply(pending_root / ticket_id, brain_dir)
+    applied = apply(pending_root / ticket_id, brain_dir, append_only, day)
     record_merge(brain_dir, ticket_id, title, day)
     return applied

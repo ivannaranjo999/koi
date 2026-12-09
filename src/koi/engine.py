@@ -613,16 +613,19 @@ class Engine:
         if not self.cfg.brain.enabled:
             return
         try:
-            staged, problems = brain_mod.stage(out_brain, self.cfg.brain_pending_dir / tid,
-                                               self.cfg.brain.max_note_lines)
+            staged, problems, unstaged = brain_mod.stage(
+                out_brain, self.cfg.brain_pending_dir / tid, self.cfg.brain.max_note_lines,
+                self.cfg.brain.append_only)
         except Exception as e:
             self.store.event("brain_error", f"could not stage brain notes: {e}", tid)
             return
         if staged:
             self.store.event("brain_staged", "brain notes staged: " + ", ".join(staged), tid)
+        if unstaged:
+            self.store.event("brain_unstaged", "brain notes un-staged: " + ", ".join(unstaged), tid)
         if problems:
             self.store.event("brain_rejected", "; ".join(problems)[:1000], tid)
-        if not staged and role in CODING_ROLES:
+        if not staged and not unstaged and role in CODING_ROLES:
             self.store.event("brain_not_updated", f"{role} run staged no brain notes", tid)
 
     def apply_brain(self, t: Ticket) -> None:

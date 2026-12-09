@@ -33,4 +33,4 @@ You may be one step of a build sequence: read the previous handoff (e.g. the pro
 
 Use the project brain first (`ctx/brain/`), then only the files it points to; fix notes that are wrong.
 
-If `ctx/brain-staged/` exists, it holds notes earlier runs of this ticket wrote; they stay staged, so write to `out/brain/` only the notes you change (whole note).
+If `ctx/brain-staged/` exists, it holds notes earlier runs of this ticket wrote; they stay staged, so write to `out/brain/` only the notes you change (whole note; for `Decisions.md` only your new lines). To remove a staged note you no longer want, write an empty `out/brain/<Note>.md` or `<Note>.md.delete`.
