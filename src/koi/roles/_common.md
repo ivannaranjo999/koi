@@ -36,3 +36,5 @@ If the map was wrong, or a file moved or changed role, fix the note and write th
 - Write facts and file paths, never copied code. Use absolute dates. Never put secrets in a note.
 - Area notes have a file table (path | purpose) and a "Status and gotchas" section, newest first.
 - Every note except `Log*` and `Decisions` must contain at least one `[[wikilink]]` to a related note (notes without one are dropped).
+
+`Decisions.md` and `Log.md` are append-only: write only your new lines to `out/brain/Decisions.md` (no frontmatter needed), never the whole log; koi appends them after merge and skips duplicates. The last 20 lines of the log are in `ctx/brain/Decisions (tail).md`. To remove a note staged earlier by this ticket, write an empty `out/brain/<Note>.md` or an empty `out/brain/<Note>.md.delete`.

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Brain: `Decisions.md` and `Log.md` are append-only (`brain.append_only`): agents write only their new lines and koi appends them without duplicates; an empty note or `<Note>.md.delete` in `out/brain/` un-stages it (`brain_unstaged`); runs get the last 20 lines of Decisions in `ctx/brain/Decisions (tail).md` (T-064).
 - Add integrate early: after each merge koi merges the work branch into every other in-flight ticket branch (never rebased or forced; branches with a running agent wait for the run to end; conflicts leave the branch unchanged and set `conflict_with_base`); turn off with `git.integrate_early: false` (T-068).
 - `touches` no longer blocks starting a ticket: non-overlapping tickets go first within a priority, and at most `limits.max_same_file` (default 3) in-flight tickets may share a file; CHANGELOG.md never counts. Priority 1/2 ideas skip the `plan_ahead` queue. `koi show` and the drawer say "shares … with T-x (will merge)" (T-067).
 - Self-update: before restarting on merged koi code, the supervisor runs the new code read-only against the real `~/.koi` (hidden `koi smoke`, JSON per project) and restarts only if every running project still loads; otherwise it notifies once per update and keeps the old code running (T-061).
