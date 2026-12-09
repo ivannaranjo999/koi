@@ -55,6 +55,21 @@ The test command and branch are guessed from the repo (package.json `scripts.tes
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
 
+## Bring your own setup
+
+`koi init` and `koi project add` look at your repository and machine (no network, no AI) and print a `Detected:` block. Interactive questions use these as defaults; `--yes` or a non-terminal uses them without asking. Explicit flags (`--verify`, `--branch`, `--runner`, `--name`) always win.
+
+| What | How it is found |
+| --- | --- |
+| Test command | CI first (`.github/workflows/*.yml` `run:` lines, `.gitlab-ci.yml` `script:`), then `Makefile` `test:`, `package.json` `scripts.test`, `pyproject.toml`/`pytest.ini`/`tox.ini`/`tests/`, `Cargo.toml`, `go.mod`; the source is shown |
+| Git host | `origin` URL: github, gitlab, gitea, other, or none |
+| Branches | `main` or `master` as release branch; an existing `dev`/`develop` becomes the work branch |
+| Rules files | `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/`; agents are told to follow AGENTS.md/CONTRIBUTING.md/CLAUDE.md (names only) |
+| AI CLIs | `claude`, `codex`, `gemini` on PATH (claude is the default; logins are not checked) |
+| Docker | `docker info` answers within 5 s; otherwise the `local` runner is suggested (it runs agents on your machine without isolation; Docker isolates them). You can still choose `docker` |
+
+With nothing found, defaults apply: current branch, no test command, runner docker if available else local.
+
 ## The dashboard
 
 `koi up` starts it in Docker on **http://localhost:7777**. `koi dash` restarts it; `koi dash --local` runs it without Docker. It shows:

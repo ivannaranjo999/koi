@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi init` / `koi project add` detect your setup (test command from CI/Makefile/package.json/…, git host, `dev`/`develop` work branch, rules files, AI CLIs, Docker) and reuse it; no Docker suggests the local runner; agent prompts point to AGENTS.md/CONTRIBUTING.md/CLAUDE.md when present; new `src/koi/detect.py` (T-077).
 - Add integrate early: after each merge koi merges the work branch into every other in-flight ticket branch (never rebased or forced; branches with a running agent wait for the run to end; conflicts leave the branch unchanged and set `conflict_with_base`); turn off with `git.integrate_early: false` (T-068).
 - Layout migration now also moves per-project `brain/`, `brain-pending/` and any other unknown project folder to `projects/<n>/`, moves a yaml-less folder holding only brain dirs to `projects/<n>/brain`, and is no longer blocked by `state.json`/`koi.pid`/`koi.log` a new koi already wrote (old log kept as `koi.log.pre-migration`); `koi doctor` lists unknown items in `~/.koi` with a fix (T-052).
 - `touches` no longer blocks starting a ticket: non-overlapping tickets go first within a priority, and at most `limits.max_same_file` (default 3) in-flight tickets may share a file; CHANGELOG.md never counts. Priority 1/2 ideas skip the `plan_ahead` queue. `koi show` and the drawer say "shares … with T-x (will merge)" (T-067).

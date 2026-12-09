@@ -64,10 +64,17 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
     if not (repo / ".git").exists():
         print(f"koi: {repo} is not a git repository", file=sys.stderr)
         return None
+    from koi import detect
+
+    found = detect.detect(repo)
+    print("Detected:")
+    print("\n".join("  " + ln for ln in detect.summary_lines(found)))
+    if not found.docker:
+        print(detect.LOCAL_NOTE)
     if branch is None:
-        branch = wizard.detect_branch(repo)
-    if args.yes and verify is None:
-        verify = wizard.detect_verify(repo)
+        branch = found.base_branch
+    if verify is None and not interactive:
+        verify = found.verify_command
     if interactive:
         print("A few quick questions (Enter accepts the answer in brackets).")
         if name is None:
@@ -81,18 +88,19 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
         if not auto_merge:
             auto_merge = wizard.ask_yes_no("Merge by itself after review and tests?", False)
         if verify is None:
-            guess = wizard.detect_verify(repo) or ""
+            guess = found.verify_command or ""
             verify = wizard.ask("Test command to verify merges (empty = none)", guess) or None
         if args.branch is None:
             branch = wizard.ask("Release branch (work happens on a separate dev branch)", branch)
         if runner is None:
             while True:
-                runner = wizard.ask("Runner: docker (isolated) or local", "docker")
+                runner = wizard.ask("Runner: docker (isolated) or local", found.runner)
                 if runner in ("docker", "local"):
                     break
                 print("  please answer docker or local")
     try:
-        pdir = projects.init_project(repo, name, args.billing, runner or "docker", auto_merge, verify, branch)
+        pdir = projects.init_project(repo, name, args.billing, runner or found.runner, auto_merge, verify, branch,
+                                     **({"work_branch": found.work_branch} if found.work_branch else {}))
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
         return None
@@ -627,7 +635,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("repo", nargs="?")
     s.add_argument("--name")
     s.add_argument("--billing", choices=["subscription", "api"], default="subscription")
-    s.add_argument("--runner", choices=["docker", "local"], help="default: docker")
+    s.add_argument("--runner", choices=["docker", "local"], help="default: docker if it is running, else local")
     s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
     s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
     s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
@@ -663,7 +671,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--auto-merge", action="store_true", help="add: koi merges by itself")
     s.add_argument("--no-auto-merge", action="store_true", help="new: you merge instead of koi")
     s.add_argument("--verify", help="add: test command run on merged code before pushing")
-    s.add_argument("--runner", choices=["docker", "local"], help="add: default docker")
+    s.add_argument("--runner", choices=["docker", "local"], help="add: default docker if it is running, else local")
     s.add_argument("--branch", help="add: release branch name (default: detected)")
     s.add_argument("-y", "--yes", action="store_true", help="add: don't ask, accept the detected defaults")
     s.set_defaults(fn=cmd_project)
