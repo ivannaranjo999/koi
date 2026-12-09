@@ -66,6 +66,34 @@ def render(meta: dict[str, Any], body: str) -> str:
     return f"---\n{head}\n---\n{body if body.startswith(chr(10)) else chr(10) + body}"
 
 
+class BrokenTicketError(ValueError):
+    """A ticket file whose header cannot be read; the message says which file, line and why."""
+
+
+@dataclass
+class BrokenTicket:
+    path: Path
+    error: str
+    line: int | None = None
+
+    HINT = "fix the header (quote titles that contain ': ')"
+
+    @property
+    def file(self) -> str:
+        return self.path.name
+
+    def describe(self) -> str:
+        where = f", line {self.line}" if self.line else ""
+        return f"broken: {self.file}{where}: {self.error}"
+
+
+def _broken_from(path: Path, err: Exception) -> BrokenTicket:
+    mark = getattr(err, "problem_mark", None)
+    line = mark.line + 2 if mark is not None else None  # +1 for 1-based, +1 for the `---` line
+    problem = getattr(err, "problem", None) or str(err)
+    return BrokenTicket(path, " ".join(str(problem).split()), line)
+
+
 @dataclass
 class Ticket:
     path: Path
@@ -134,6 +162,18 @@ class Board:
         meta, body = parse(path.read_text())
         return Ticket(path, meta, body)
 
+    def broken(self) -> list[BrokenTicket]:
+        """Ticket files whose header does not parse (they keep their number but are never scheduled)."""
+        out = []
+        for path in sorted(self.root.glob("T-*.md")):
+            try:
+                self._load(path)
+            except (ValueError, yaml.YAMLError) as e:
+                out.append(_broken_from(path, e))
+            except OSError:
+                continue
+        return out
+
     def tickets(self) -> list[Ticket]:
         out = []
         for path in sorted(self.root.glob("T-*.md")):
@@ -148,11 +188,41 @@ class Board:
         matches = sorted(self.root.glob(f"{tid}-*.md")) + sorted(self.root.glob(f"{tid}.md"))
         if not matches:
             raise KeyError(f"no ticket {tid}")
-        return self._load(matches[0])
+        try:
+            return self._load(matches[0])
+        except (ValueError, yaml.YAMLError) as e:
+            raise BrokenTicketError(_broken_from(matches[0], e).describe()) from e
+
+    @property
+    def counter_path(self) -> Path:
+        return self.root / ".next_id"
 
     def next_id(self) -> str:
-        nums = [t.number for t in self.tickets()]
-        return f"T-{(max(nums) + 1) if nums else 1:03d}"
+        """One above every number ever used: file names, handoff folders and the counter, never headers.
+        A broken (unparseable) file therefore still reserves its number."""
+        nums = [0]
+        for path in self.root.glob("T-*.md"):
+            m = _ID.match(path.name)
+            if m:
+                nums.append(int(m.group(1)))
+        if self.handoffs_dir.exists():
+            for path in self.handoffs_dir.glob("T-*"):
+                m = _ID.match(path.name)
+                if m:
+                    nums.append(int(m.group(1)))
+        try:
+            nums.append(int(self.counter_path.read_text().strip()))
+        except (OSError, ValueError):
+            pass
+        return f"T-{max(nums) + 1:03d}"
+
+    def _save_counter(self, tid: str) -> None:
+        m = _ID.match(tid)
+        if not m:
+            return
+        tmp = self.counter_path.with_name(".next_id.tmp")
+        tmp.write_text(f"{int(m.group(1))}\n")
+        tmp.replace(self.counter_path)
 
     def create(self, title: str, body: str = "", **meta: Any) -> Ticket:
         self.ensure()
@@ -180,6 +250,7 @@ class Board:
         body = body.rstrip() + "\n\n## Log\n"
         t = Ticket(self.root / f"{tid}-{slugify(title)}.md", full, "\n" + body.lstrip("\n"))
         t.path.write_text(t.text())
+        self._save_counter(tid)
         return t
 
     def update(self, tid: str, log: str | None = None, **changes: Any) -> Ticket:

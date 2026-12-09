@@ -899,3 +899,24 @@ def _write_out(cfg, files):
     for k, v in files.items():
         (d / k).write_text(v)
     return d
+
+def test_broken_ticket_is_skipped_and_notified_once(cfg):
+    notes = []
+    store = Store(cfg.db_path)
+    e = Engine(cfg, runner=FakeRunner(happy_agent), budget=FixedBudget(),
+               notifier=lambda *a, **k: notes.append((a[0], k.get("kind"))), store=store)
+    e.board.ensure()
+    bad = e.board.root / "T-061-bad.md"
+    bad.write_text("---\nid: T-061\ntitle: a: b\n---\n\n## Goal\nx\n")
+    for _ in range(3):
+        e.tick()
+    assert e.runner.started == []
+    assert [n for n in notes if n[1] == "broken"] == [(notes[0][0], "broken")] and "T-061-bad.md" in notes[0][0]
+    t = e.board.create("Real work")
+    assert t.id == "T-062"
+    bad.write_text("---\nid: T-061\ntitle: c: d\n---\n")  # changed, still broken
+    e.tick()
+    assert len([n for n in notes if n[1] == "broken"]) == 2
+    bad.write_text("---\nid: T-061\ntitle: 'ok'\nstatus: done\n---\n")
+    e.tick()
+    assert e.store.get("broken_notified") == "[]"

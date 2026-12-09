@@ -140,9 +140,20 @@ def check_layout(cfg: Config) -> list[Check]:
     return out
 
 
+def check_tickets(cfg: Config) -> list[Check]:
+    from koi.board import Board
+    if not cfg.board_dir.exists():
+        return []
+    bad = Board(cfg.board_dir).broken()
+    if not bad:
+        return [Check("ticket files", True, "all headers parse")]
+    return [Check("ticket files", False, "; ".join(b.describe() for b in bad),
+                  f"edit the file(s) in {cfg.board_dir}: {bad[0].HINT}")]
+
+
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram, check_layout):
+    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram, check_layout, check_tickets):
         checks.extend(fn(cfg))
     return checks
 

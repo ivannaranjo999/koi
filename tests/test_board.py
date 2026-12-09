@@ -64,3 +64,41 @@ def test_touches_property(tmp_path):
     assert b.create("a").touches == []
     assert b.create("b", touches="src/a.py").touches == ["src/a.py"]
     assert b.create("c", touches=[" x/* ", ""]).touches == ["x/*"]
+
+
+BROKEN = "---\nid: T-061\ntitle: Fix: the thing\nstatus: backlog\n---\n\n## Goal\nx\n"
+
+
+def test_broken_header_reserves_id_and_is_listed(tmp_path):
+    b = Board(tmp_path)
+    b.ensure()
+    (tmp_path / "T-061-fix.md").write_text(BROKEN)
+    assert b.tickets() == []
+    assert b.next_id() == "T-062"
+    [bad] = b.broken()
+    assert bad.file == "T-061-fix.md" and bad.line == 3
+    assert bad.describe().startswith("broken: T-061-fix.md, line 3: ")
+    with pytest.raises(ValueError, match="broken: T-061-fix.md"):
+        b.get("T-061")
+    assert b.create("next").id == "T-062"
+
+
+def test_counter_and_handoffs_reserve_ids(tmp_path):
+    b = Board(tmp_path)
+    t = b.create("one")
+    assert (tmp_path / ".next_id").read_text().strip() == "1"
+    t.path.unlink()
+    assert b.next_id() == "T-002"  # no reuse after delete
+    (tmp_path / ".next_id").unlink()
+    assert b.next_id() == "T-001"
+    b.add_handoff("T-007", "planner", "x")
+    assert b.next_id() == "T-008"
+
+
+def test_odd_titles_round_trip(tmp_path):
+    b = Board(tmp_path)
+    for title in ["a: b", "# not a comment", 'say "hi" and \'yo\'', "- dash", "[list] {map}", "x: y: z #w"]:
+        t = b.create(title)
+        b.update(t.id, status="planned")
+        assert b.get(t.id).title == title
+    assert b.broken() == []

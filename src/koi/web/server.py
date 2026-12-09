@@ -25,7 +25,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from koi import __version__, config as config_mod, depgraph, gitops, ops, paths
-from koi.board import STATUSES, Board, normalize_id
+from koi.board import STATUSES, Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
 from koi.transcript import render
@@ -213,6 +213,10 @@ def release_info(cfg, store: Store, board: Board) -> dict:
             "failed": store.get("release_failed_msg")}
 
 
+def broken_row(b) -> dict:
+    return {"file": b.file, "line": b.line, "error": b.error, "hint": b.HINT, "text": b.describe()}
+
+
 def project_detail(name: str) -> dict:
     cfg = load_project(name)
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
@@ -223,6 +227,7 @@ def project_detail(name: str) -> dict:
     waiting = _waiting_ids(cfg, tickets, active)
     rows = [ticket_row(t, store, active, waiting) for t in tickets]
     return {"name": name, "release": release_info(cfg, store, board),
+            "broken": [broken_row(b) for b in board.broken()],
             "tickets": rows, "deps": depgraph.analyze(rows),
             "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
             "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
@@ -256,6 +261,8 @@ def ticket_detail(name: str, tid: str) -> dict:
         t = board.get(tid)
     except KeyError:
         raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
+    except BrokenTicketError as e:
+        raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{e}. Fix the header (quote titles that contain ': ').")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     waiting = _waiting_ids(cfg, board.tickets(), active)
     return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
@@ -486,7 +493,7 @@ def make_handler(token: str):
                 self._json(e.status, {"error": str(e)})
             except Exception as e:
                 print(f"[koi dash] GET {path}: {type(e).__name__}: {e}", file=sys.stderr)
-                self._json(500, {"error": "internal error"})
+                self._json(500, {"error": f"internal error: {type(e).__name__}: {e}"[:300]})
 
         def do_POST(self):
             path = urlparse(self.path).path
@@ -512,7 +519,7 @@ def make_handler(token: str):
                 self._json(400, {"error": str(e)})
             except Exception as e:
                 print(f"[koi dash] POST {path}: {type(e).__name__}: {e}", file=sys.stderr)
-                self._json(500, {"error": "internal error"})
+                self._json(500, {"error": f"internal error: {type(e).__name__}: {e}"[:300]})
 
     return Handler
 

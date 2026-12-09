@@ -200,7 +200,27 @@ class Engine:
         self.sync_remote()
         self.schedule()
         self.auto_release()
+        self.report_broken()
         self.update_state()
+
+    def report_broken(self) -> None:
+        """Tell the human once per broken ticket file (and again if it changes and is still broken)."""
+        try:
+            known = set(json.loads(self.store.get("broken_notified") or "[]"))
+        except (json.JSONDecodeError, TypeError):
+            known = set()
+        current = {}
+        for b in self.board.broken():
+            try:
+                mtime = b.path.stat().st_mtime_ns
+            except OSError:
+                mtime = 0
+            current[f"{b.file}@{mtime}"] = b
+        for key, b in current.items():
+            if key not in known:
+                self.notify(f"{b.describe()}. koi skips it until fixed: {b.HINT}.", kind="broken")
+        if set(current) != known:
+            self.store.set("broken_notified", json.dumps(sorted(current)))
 
     # ------------------------------------------------------------- state
     def project_state(self) -> tuple[str, str]:

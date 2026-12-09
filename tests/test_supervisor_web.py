@@ -9,6 +9,7 @@ import urllib.request
 import pytest
 
 from koi import config as config_mod
+from koi import paths
 from koi import projects, usage
 from koi.engine import Engine
 from koi.store import Store
@@ -601,3 +602,14 @@ def test_no_dash_local_history_message():
     from pathlib import Path
     root = Path(__file__).parents[1] / "src/koi/web"
     assert "dash --local" not in (root / "server.py").read_text() + (root / "static/index.html").read_text()
+
+
+def test_broken_ticket_does_not_break_dashboard(web, home):
+    board_dir = paths.board_dir("webby")
+    board_dir.mkdir(parents=True, exist_ok=True)
+    (board_dir / "T-061-bad.md").write_text("---\nid: T-061\ntitle: a: b\n---\n\nbody\n")
+    status, body = call(web + "/api/projects/webby")
+    data = json.loads(body)
+    assert status == 200 and data["broken"][0]["file"] == "T-061-bad.md" and data["broken"][0]["line"] == 3
+    status, body = call(web + "/api/projects/webby/tickets/T-061")
+    assert status == 422 and "T-061-bad.md" in json.loads(body)["error"]
