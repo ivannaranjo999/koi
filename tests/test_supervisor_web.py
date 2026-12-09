@@ -472,3 +472,60 @@ def test_gitops_log_show(tmp_path):
 def test_page_has_history_tab(web):
     html = call(web + "/")[1]
     assert 'data-tab="history"' in html and 'id="tab-history"' in html
+
+
+# ------------------------------------------------------------ disk usage (top bar)
+@pytest.fixture
+def disk(monkeypatch):
+    from koi.web import server as srv
+
+    monkeypatch.setitem(srv._disk_cache, "home", None)  # no walk result carried over from another test
+    clock = {"now": 1000.0}
+    monkeypatch.setattr(srv, "_clock", lambda: clock["now"])
+    return srv, clock
+
+
+def _tree_sum(root):
+    import os
+
+    return sum(os.path.getsize(os.path.join(d, f)) for d, _, fs in os.walk(root) for f in fs
+               if not os.path.islink(os.path.join(d, f)))
+
+
+def test_overview_reports_size_of_whole_koi_home(web, home, disk):
+    (home / "projects" / "deep").mkdir(parents=True)
+    (home / "projects" / "deep" / "run.jsonl").write_bytes(b"x" * 4321)
+    data = json.loads(call(web + "/api/overview")[1])
+    assert data["disk"]["bytes"] == _tree_sum(home)
+    assert data["disk"]["bytes"] >= 4321
+    assert data["disk"]["checked"]
+
+
+def test_disk_walk_is_cached_for_ten_minutes(web, home, disk):
+    srv, clock = disk
+    first = json.loads(call(web + "/api/overview")[1])["disk"]["bytes"]
+    (home / "big.bin").write_bytes(b"y" * 5000)
+    clock["now"] += 599
+    assert json.loads(call(web + "/api/overview")[1])["disk"]["bytes"] == first  # polls inside the TTL reuse it
+    clock["now"] += 1
+    assert json.loads(call(web + "/api/overview")[1])["disk"]["bytes"] == first + 5000
+
+
+def test_disk_walk_does_not_follow_symlinks_and_survives_missing_paths(home, tmp_path, disk):
+    srv, _ = disk
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "huge.bin").write_bytes(b"z" * 10000)
+    (home / "link").symlink_to(outside, target_is_directory=True)
+    (home / "file-link").symlink_to(outside / "huge.bin")
+    (home / "a.txt").write_bytes(b"a" * 7)
+    assert srv._tree_bytes(home) == _tree_sum(home)  # regular files only, symlinks skipped
+    assert srv._tree_bytes(home) < 10000 and srv._tree_bytes(home) >= 7
+    assert srv._tree_bytes(tmp_path / "does-not-exist") == 0
+
+
+def test_header_shows_size_next_to_meters(web):
+    html = call(web + "/")[1]
+    assert 'id="disk"' in html and 'title="Size of ~/.koi' in html
+    assert html.index('id="meters"') < html.index('id="disk"') < html.index('id="stopall"')
+    assert "function bytes(n)" in html

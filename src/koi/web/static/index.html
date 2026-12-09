@@ -129,6 +129,7 @@ th{color:var(--muted);font-weight:500}
   <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0b2a33"/><path d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z" fill="#ff8a5b"/><circle cx="24" cy="31" r="2" fill="#0b2a33"/><path d="M30 27c3 2 3 6 0 8" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
   <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
   <div class="meters" id="meters" aria-label="Claude usage"></div>
+  <span id="disk" class="muted small" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span>
   <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
 </header>
 
@@ -251,6 +252,8 @@ function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
 function byPriority(a,b){ return (prioOf(a)-prioOf(b)) || (ticketNum(a.id)-ticketNum(b.id)); }
 function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n} ${PRIORITIES[n]||""}`.trim()); }
 
+function bytes(n){ const u=["B","KB","MB","GB","TB"]; let v=n||0, i=0; while(v>=1024 && i<u.length-1){ v/=1024; i++; } return (i?v.toFixed(1):String(v))+" "+u[i]; }
+
 function renderHeader(o){
   $("#ver").textContent = "v"+o.version;
   const on = o.supervisor && o.supervisor.running;
@@ -266,6 +269,9 @@ function renderHeader(o){
     }
   } else m.append(el("span",{class:"muted small"}, o.gate || "usage: n/a"));
   if (o.gate) m.title = o.gate;
+  const d = $("#disk");
+  d.hidden = !o.disk;
+  if (o.disk) d.textContent = ".koi " + bytes(o.disk.bytes);
 }
 
 function renderIdeaSelect(o){
