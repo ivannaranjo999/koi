@@ -1,7 +1,8 @@
 # Changelog
 
 ## Unreleased
-- Commits made by agents are authored by plain `koi` for every role (no role suffix), and Claude Code's `Co-Authored-By: Claude` trailer is switched off via `--settings` in each run's `ctx/run.sh` (T-024).
+
+- Dashboard Release tab lists unreleased tickets and the last tag, with a Release button; `self_update` follows releases when work and release branches differ; README "Upgrading" section.- Commits made by agents are authored by plain `koi` for every role (no role suffix), and Claude Code's `Co-Authored-By: Claude` trailer is switched off via `--settings` in each run's `ctx/run.sh` (T-024).
 - Tester checks GitHub CI parity: new `scripts/ci_check.py` clones the committed branch, builds a fresh venv per Python, installs `.[dev]` and runs the workflow's pytest command with a scrubbed env; dirty trees fail (T-021).
 - Dashboard: the kanban board fits the window and a column with many tickets scrolls inside itself (headers stay visible, horizontal scroll kept); switching tabs now hides the board and keeps scroll positions across refreshes (T-020).
 - Dashboard: a 1-5 priority selector replaces the idea box's urgent checkbox (API `priority`, validated; legacy `urgent` = 1), board cards show priority, and the ticket drawer can change it for backlog/planned tickets (T-019).

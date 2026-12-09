@@ -299,3 +299,31 @@ def test_board_fits_the_window_and_long_columns_scroll_inside(web):
     # each column's tickets live in its own scroll container; the header height feeds the layout
     assert 'el("div",{class:"cards", "data-st":st})' in html
     assert 'setProperty("--hdr"' in html and "ResizeObserver" in html
+
+
+def test_release_endpoint_and_info(web, home):
+    cfg = config_mod.load(home / "webby")
+    from koi.board import Board
+    b = Board(cfg.board_dir)
+    t = b.create("Shipped thing")
+    b.update(t.id, status="done")
+    Store(cfg.db_path).set("unreleased_tickets", json.dumps([t.id, "T-999"]))
+    info = json.loads(call(web + "/api/projects/webby")[1])["release"]
+    assert info["unreleased"] == [{"id": t.id, "title": "Shipped thing"}]
+    assert info["last_tag"] is None and info["release_branch"] == cfg.git.release_branch
+    assert call(web + "/api/projects/webby/release", {"version": "nope"})[0] == 400
+    assert call(web + "/api/projects/webby/release", {}, token="bad")[0] == 403
+    assert call(web + "/api/projects/nope/release", {})[0] == 404
+    assert call(web + "/api/projects/webby/release", {"version": "1.2.3"})[0] == 200
+    req = json.loads(next((home / "requests").glob("*.json")).read_text())
+    assert req["type"] == "release" and req["project"] == "webby" and req["version"] == "1.2.3"
+
+
+def test_supervisor_release_request_reports_errors(home, tmp_path):
+    projects.init_project(make_repo(tmp_path, "rel"), "rel")
+    sup, _ = supervisor()
+    sup.tick()
+    submit_request("release", project="rel")
+    sup.tick()
+    last = json.loads(sorted((home / "requests" / "done").glob("*.json"))[-1].read_text())
+    assert last["ok"] is False and "release failed" in last["message"]
