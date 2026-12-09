@@ -77,13 +77,57 @@ def test_refuses_live_pid(old):
     assert (old / "config.yaml").exists() and not (old / "state").exists()
 
 
-def test_refuses_running_run(old):
-    s = Store(old / "alpha" / "koi.db")
-    s.add_run("T-002", "planner", "m")
+def _add_running(home, handle, workdir=None):
+    s = Store(home / "alpha" / "koi.db")
+    rid = s.add_run("T-002", "planner", "m")
+    if handle is not None:
+        s.update_run(rid, handle=handle, workdir=workdir)
     s.db.close()
-    with pytest.raises(migrate.MigrationError, match="Wait until runs finish"):
+    return rid
+
+
+def test_refuses_running_run(old, monkeypatch):
+    monkeypatch.setattr(migrate, "_handle_alive", lambda handle, workdir: True)
+    _add_running(old, "pid:1")
+    with pytest.raises(migrate.MigrationError, match="Wait until it finishes"):
         migrate.migrate(lambda m: None)
     assert (old / "alpha" / "board").exists() and not (old / "config").exists()
+
+
+def test_stale_running_row_does_not_block(old):
+    """koi crashed mid-run (no koi.pid, run process gone): migrate, leave the row for the engine."""
+    wd = old / "alpha" / "runs" / "00002-T-002-planner"
+    wd.mkdir()
+    gone = _add_running(old, "pid:999999999", str(wd))
+    never = _add_running(old, None)  # crashed before the run started
+    logs = []
+    assert migrate.migrate(logs.append)
+    db = sqlite3.connect(old / "state/projects/alpha/koi.db")
+    rows = {r[0]: r[1:] for r in db.execute("SELECT id, status, outcome, workdir FROM runs")}
+    assert rows[gone] == ("running", None, str(old / "state/projects/alpha/runs/00002-T-002-planner"))
+    assert rows[never][:2] == ("interrupted", "host_restart")
+    assert sum("left running" in m for m in logs) == 2
+
+
+def test_handle_alive(tmp_path, monkeypatch):
+    assert not migrate._handle_alive(None, None)
+    assert not migrate._handle_alive("pid:999999999", None)
+    assert not migrate._handle_alive(f"pid:{os.getpid()}", None)  # pytest is not run.sh: reused pid
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out" / "exit_code").write_text("0")
+    assert not migrate._handle_alive("pid:1", str(tmp_path))  # finished: exit code written
+
+    class P:
+        returncode, stdout = 0, "true\n"
+    monkeypatch.setattr(migrate.subprocess, "run", lambda *a, **k: P())
+    assert migrate._handle_alive("koi-run-5", None)
+    P.stdout = "false\n"
+    assert not migrate._handle_alive("koi-run-5", None)
+
+    def no_docker(*a, **k):
+        raise FileNotFoundError("docker")
+    monkeypatch.setattr(migrate.subprocess, "run", no_docker)
+    assert not migrate._handle_alive("koi-run-5", None)
 
 
 def test_conflict_stops_without_moving(old):

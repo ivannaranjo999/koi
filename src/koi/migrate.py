@@ -2,7 +2,7 @@
 
 Old layout: config.yaml, state.json, koi.pid, koi.log, global.db, requests/, and per project
 <n>/{koi.yaml,.env,board/,runs/,koi.db,roles/}. Safe (refuses while koi or a run is alive, never
-overwrites) and idempotent. Never prints secret values.
+overwrites; runs left `running` by a crashed koi do not block) and idempotent. Never prints secret values.
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ import datetime as dt
 import os
 import shutil
 import sqlite3
+import subprocess
 import tarfile
 from pathlib import Path
 from typing import Callable
@@ -86,15 +87,49 @@ def _pid_alive(pid_file: Path) -> bool:
     return True
 
 
-def _running(db: Path) -> bool:
+def _handle_alive(handle: str | None, workdir: str | None) -> bool:
+    """Is the run behind a runner handle still going? Mirrors runners/local.py and docker.py poll()."""
+    if not handle:
+        return False  # koi stopped between recording the run and starting it: nothing runs
+    if workdir and (Path(workdir) / "out" / "exit_code").exists():
+        return False
+    if handle.startswith("pid:"):
+        try:
+            pid = int(handle.split(":", 1)[1])
+            os.kill(pid, 0)
+        except (ValueError, ProcessLookupError):
+            return False
+        except PermissionError:
+            return True
+        try:
+            cmd = Path(f"/proc/{pid}/cmdline").read_bytes()
+        except OSError:
+            return True  # cannot tell: assume it is ours
+        return b"run.sh" in cmd  # otherwise the pid was reused after a reboot
+    try:
+        proc = subprocess.run(["docker", "inspect", "-f", "{{.State.Running}}", handle],
+                              capture_output=True, text=True, timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return False  # no docker: no container can be running
+    return proc.returncode == 0 and proc.stdout.strip() == "true"
+
+
+def _running(db: Path) -> tuple[list[int], list[int]]:
+    """Ids of runs marked running in an old project DB, split into (live, stale).
+    Stale rows were left behind by a koi that crashed or a machine that rebooted."""
+    live: list[int] = []
+    stale: list[int] = []
     try:
         con = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
         try:
-            return con.execute("SELECT 1 FROM runs WHERE status = 'running' LIMIT 1").fetchone() is not None
+            rows = con.execute("SELECT id, handle, workdir FROM runs WHERE status = 'running'").fetchall()
         finally:
             con.close()
     except sqlite3.Error:
-        return False  # no readable runs table: nothing running
+        return live, stale  # no readable runs table: nothing running
+    for rid, handle, workdir in rows:
+        (live if _handle_alive(handle, workdir) else stale).append(rid)
+    return live, stale
 
 
 def _read_env(f: Path) -> dict[str, str]:
@@ -170,10 +205,13 @@ def migrate(log: Callable[[str], None] = print, home: Path | None = None) -> boo
         raise MigrationError("an older koi is still running (see koi.pid). Stop it with `koi down` "
                              "(or end that process), then try again.")
     projects = _old_projects(home)
+    stale: dict[str, list[int]] = {}
     for d in projects:
-        if (d / "koi.db").is_file() and _running(d / "koi.db"):
-            raise MigrationError(f"project {d.name} still has a run in progress. "
-                                 "Wait until runs finish (or stop koi with `koi down`), then try again.")
+        if (d / "koi.db").is_file():
+            live, stale[d.name] = _running(d / "koi.db")
+            if live:
+                raise MigrationError(f"project {d.name} still has a run in progress (run {live[0]}). "
+                                     "Wait until it finishes (or stop it), then try again.")
     moves = _plan(home)
     for src, dst in moves:
         if dst.exists() or dst.is_symlink():
@@ -214,9 +252,18 @@ def migrate(log: Callable[[str], None] = print, home: Path | None = None) -> boo
                 con.execute("UPDATE runs SET workdir = ? || substr(workdir, ?) WHERE workdir = ? OR workdir LIKE ? ESCAPE '\\'",
                             (new_prefix, len(old_prefix) + 1, old_prefix,
                              old_prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "/%"))
+                # Stale runs: the new koi reconciles those with a handle (lost run: interrupted, restarted);
+                # one without a handle never started, so close it here.
+                for rid in stale.get(n, []):
+                    con.execute("UPDATE runs SET status = 'interrupted', outcome = 'host_restart', "
+                                "ended_at = COALESCE(ended_at, ?) WHERE id = ? AND status = 'running' "
+                                "AND (handle IS NULL OR handle = '')",
+                                (dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"), rid))
+                    log(f"project {n}: run {rid} was left running by a stopped koi; it will be marked "
+                        "interrupted and restarted")
                 con.commit()
-            except sqlite3.Error:
-                pass
+            except sqlite3.Error as e:
+                log(f"warning: could not update runs in {db}: {e}")
             finally:
                 con.close()
         try:
