@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard top bar shows the disk usage of `~/.koi` next to the usage meters, refreshed at most every 10 minutes (`overview` gains `disk`) (T-049).
 - Tests pin the dashboard tab switcher hiding the kanban board under Runs and Project summary (T-048); no behaviour change.
 - Dashboard: new History tab lists the project's latest commits live (new ones flash) with a commit drawer; API gains `/history` and `/commits/<sha>`, `gitops.log`/`show` (T-047).
 - Dashboard: new Dependencies tab shows ticket dependencies by level with the critical path highlighted and an effort total; project API gains `deps` (`koi/depgraph.py`) (T-046).

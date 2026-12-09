@@ -14,14 +14,17 @@ import datetime as dt
 import hmac
 import json
 import re
+import os
 import secrets
 import sys
+import threading
+import time
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from koi import __version__, config as config_mod, depgraph, gitops, ops
+from koi import __version__, config as config_mod, depgraph, gitops, ops, paths
 from koi.board import STATUSES, Board, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -39,6 +42,43 @@ class ApiError(Exception):
 
 
 # ------------------------------------------------------------------ data layer
+DISK_TTL = 600  # seconds between walks of ~/.koi, however often the page polls
+_disk_lock = threading.Lock()
+_disk_cache: dict = {"home": None, "at": 0.0, "bytes": 0, "checked": None}
+_clock = time.monotonic  # indirection so tests can move time
+
+
+def _tree_bytes(root: Path) -> int:
+    """Apparent size of all regular files under `root`. Symlinks are not followed; unreadable entries are skipped."""
+    total = 0
+    stack = [str(root)]
+    while stack:
+        current = stack.pop()
+        try:
+            with os.scandir(current) as it:
+                for entry in it:
+                    try:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(entry.path)
+                        elif entry.is_file(follow_symlinks=False):
+                            total += entry.stat(follow_symlinks=False).st_size
+                    except OSError:
+                        continue
+        except OSError:
+            continue
+    return total
+
+
+def disk_usage() -> dict:
+    """{"bytes", "checked"} for the whole koi home. Walked at most once per DISK_TTL (cached per home)."""
+    home = str(paths.home())
+    with _disk_lock:  # concurrent requests wait for one walk instead of starting their own
+        now = _clock()
+        if _disk_cache["home"] != home or now - _disk_cache["at"] >= DISK_TTL:
+            _disk_cache.update(home=home, at=now, bytes=_tree_bytes(Path(home)), checked=_now().isoformat(timespec="seconds"))
+        return {"bytes": _disk_cache["bytes"], "checked": _disk_cache["checked"]}
+
+
 def _now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
@@ -146,7 +186,7 @@ def overview() -> dict:
             except (OSError, json.JSONDecodeError):
                 pass
     return {"version": __version__, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "projects": projects, "requests": results,
+            "gate": state.get("gate"), "projects": projects, "requests": results, "disk": disk_usage(),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 
 
