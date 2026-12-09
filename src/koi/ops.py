@@ -21,6 +21,25 @@ STATUS_ICON = {
 PERIODS = ("today", "week", "month")
 
 
+def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahead: int) -> tuple[list, list]:
+    """Just-in-time planning: which fresh backlog tickets may go to the planner now, and which must wait.
+
+    Planned-ahead = `planned` tickets without a branch (incl. split children) plus fresh backlog tickets
+    being planned right now. Re-plans (`replans` > 0 or a branch) are never limited or counted.
+    Returns (allowed, waiting), both ordered by (priority, number)."""
+    status = {t.id: t.status for t in tickets}
+
+    def fresh(t) -> bool:
+        return (t.status == "backlog" and not t.meta.get("branch") and not (t.meta.get("replans") or 0)
+                and all(status.get(d) == "done" for d in t.depends_on))
+
+    ahead = sum(1 for t in tickets if (t.status == "planned" and not t.meta.get("branch"))
+                or (fresh(t) and t.id in planning_ids))
+    idle = sorted((t for t in tickets if fresh(t) and t.id not in planning_ids), key=lambda t: (t.priority, t.number))
+    free = max(0, max(1, int(plan_ahead)) - ahead)
+    return idle[:free], idle[free:]
+
+
 def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False) -> str:
     state = "running" if running else "stopped"
     if store.get("paused") == "1":
@@ -31,6 +50,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
+    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead)
+    waiting_ids = {t.id for t in waiting}
     if not all_tickets:
         tickets = [t for t in tickets if t.status != "done"]
     if not tickets:
@@ -40,6 +61,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         extra = f"  ← {run['role']} working (run {run['id']})" if run else ""
         cost = store.cost_for_ticket(t.id)
         cost_s = f" ${cost:.2f}" if cost else ""
+        if t.id in waiting_ids:
+            extra += "  ⏳ waiting to be planned"
         lines.append(f"  {STATUS_ICON.get(t.status, '?')} {t.id} [{t.status}] {t.title}{cost_s}{extra}")
     events = store.events(5)
     if events:

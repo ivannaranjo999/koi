@@ -85,7 +85,7 @@ def run_row(r) -> dict:
     }
 
 
-def ticket_row(t, store: Store, active: dict) -> dict:
+def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset()) -> dict:
     run = active.get(t.id)
     return {
         "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority,
@@ -93,8 +93,12 @@ def ticket_row(t, store: Store, active: dict) -> dict:
         "pr": t.meta.get("pr"), "updated": t.meta.get("updated"), "attempts": t.meta.get("attempts") or 0,
         "bounces": t.meta.get("bounces") or 0, "replans": t.meta.get("replans") or 0,
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
-        "run": run_row(run) if run else None,
+        "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
     }
+
+
+def _waiting_ids(cfg, tickets, active) -> set:
+    return {t.id for t in ops.plan_queue(tickets, set(active), cfg.limits.plan_ahead)[1]}
 
 
 def project_summary(cfg: config_mod.Config, state: dict) -> dict:
@@ -118,6 +122,7 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
         "auto_merge": cfg.git.auto_merge, "enabled": cfg.enabled,
         "state": pstate.get("state"), "detail": pstate.get("detail"),
         "paused": store.get("paused") == "1", "paused_until": _iso_local(store.get("paused_until")),
+        "waiting_to_plan": len(_waiting_ids(cfg, tickets, {r["ticket_id"] for r in store.active_runs()})),
         "counts": counts, "open": sum(v for k, v in counts.items() if k != "done"),
         "active": [run_row(r) for r in store.active_runs()],
         "cost_today": round(store.cost_since(day.isoformat()), 2),
@@ -152,7 +157,9 @@ def project_detail(name: str) -> dict:
     active = {r["ticket_id"]: r for r in store.active_runs()}
     events = [{"ts": _iso_local(e["ts"]), "ticket": e["ticket_id"], "kind": e["kind"], "message": e["message"]}
               for e in store.events(40)]
-    return {"name": name, "tickets": [ticket_row(t, store, active) for t in board.tickets()],
+    tickets = board.tickets()
+    waiting = _waiting_ids(cfg, tickets, active)
+    return {"name": name, "tickets": [ticket_row(t, store, active, waiting) for t in tickets],
             "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
             "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
 
@@ -165,7 +172,8 @@ def ticket_detail(name: str, tid: str) -> dict:
     except KeyError:
         raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
     active = {r["ticket_id"]: r for r in store.active_runs()}
-    return {**ticket_row(t, store, active), "text": t.text(),
+    waiting = _waiting_ids(cfg, board.tickets(), active)
+    return {**ticket_row(t, store, active, waiting), "text": t.text(),
             "handoffs": [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)],
             "runs": [run_row(r) for r in store.runs(t.id, 50)]}
 
