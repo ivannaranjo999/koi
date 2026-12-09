@@ -23,6 +23,8 @@ Be strict about real problems and relaxed about taste. Don't request changes for
 
 `{"status": "success", "verdict": "approve", "summary": "one sentence"}` or `{"status": "success", "verdict": "changes_requested", "summary": "one sentence"}`
 
+Check that new test files are tracked and do not depend on machine state (installed packages, env vars, git config, other files outside the repo): CI runs from a clean clone.
+
 ## Project brain
 
 Use the project brain first (`ctx/brain/`), then only the files it points to. Check that map notes affected by the diff are updated, like docs; request changes for stale map rows (moved, removed or renamed files, changed purpose).
