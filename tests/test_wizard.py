@@ -5,7 +5,7 @@ import sys
 
 import pytest
 
-from koi import cli, config as config_mod, doctor, wizard
+from koi import cli, config as config_mod, doctor, paths, wizard
 from koi.doctor import Check
 
 
@@ -72,8 +72,7 @@ def test_init_yes(repo, capsys):
     assert cli.main(["init", str(repo), "--yes"]) == 0
     out = capsys.readouterr().out
     assert "NEXT STEPS" in out and "koi up -d" in out
-    pdir = config_mod.projects()[0]
-    text = (pdir / "koi.yaml").read_text()
+    text = paths.project_config(config_mod.projects()[0]).read_text()
     assert "release_branch: trunk" in text and "work_branch: dev" in text and "go test" in text
 
 
@@ -89,7 +88,7 @@ def test_init_interactive(repo, monkeypatch, capsys):
     monkeypatch.setattr(builtins, "input", fake)
     assert cli.main(["init", str(repo), "--branch", "main"]) == 0
     assert len(prompts) == 4
-    text = (config_mod.projects()[0] / "koi.yaml").read_text()
+    text = paths.project_config(config_mod.projects()[0]).read_text()
     assert "auto_merge: true" in text and "make test" in text and "kind: local" in text
 
 

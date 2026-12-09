@@ -53,7 +53,7 @@ fi
 SPEC="git+$KOI_REPO@$REF"
 
 # ---- install
-mkdir -p "$KOI_HOME"
+mkdir -p "$KOI_HOME/state"
 say "Installing koi $REF with $KOI_INSTALLER ..."
 case "$KOI_INSTALLER" in
   uv) uv tool install --force "$SPEC" </dev/null ;;
@@ -76,7 +76,7 @@ fi
 
 # ---- record how koi was installed (read by `koi update` and `koi uninstall`)
 printf '{"method": "%s", "source": "%s", "version": "%s", "bin": "%s", "installed": "%s"}\n' \
-  "$KOI_INSTALLER" "$KOI_REPO" "$REF" "$KOI_BIN" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$KOI_HOME/install.json"
+  "$KOI_INSTALLER" "$KOI_REPO" "$REF" "$KOI_BIN" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$KOI_HOME/state/install.json"
 
 # ---- PATH
 case ":$PATH:" in

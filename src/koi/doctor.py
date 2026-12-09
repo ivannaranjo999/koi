@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-import os
 import shutil
 import stat
 import subprocess
 from dataclasses import dataclass
 
-from koi import gitops, usage
+from koi import gitops, paths, usage
 from koi.config import Config
 
 
@@ -45,21 +44,21 @@ def _claude_version(cmd: list[str], timeout: int = 20) -> str | None:
 def check_repo(cfg: Config) -> list[Check]:
     repo = cfg.repo
     if not repo.is_dir():
-        return [Check("repo", False, f"{repo} does not exist", f"fix `repo:` in {cfg.dir / 'koi.yaml'}")]
+        return [Check("repo", False, f"{repo} does not exist", f"fix `repo:` in {cfg.config_path}")]
     if not (repo / ".git").exists():
-        return [Check("repo", False, f"{repo} is not a git repository", f"run `git init` in {repo} or fix `repo:` in koi.yaml")]
+        return [Check("repo", False, f"{repo} is not a git repository", f"run `git init` in {repo} or fix `repo:` in {cfg.config_path}")]
     out = [Check("repo", True, str(repo))]
     branch, remote = cfg.git.release_branch, cfg.git.remote
     has_branch = gitops.ref_exists(repo, f"refs/heads/{branch}") or gitops.ref_exists(repo, f"refs/remotes/{remote}/{branch}")
     out.append(Check("base branch", has_branch, branch if has_branch else f"{branch!r} not found",
-                     f"make a first commit on {branch!r} or set `git.release_branch` in koi.yaml"))
+                     f"make a first commit on {branch!r} or set `git.release_branch` in {cfg.config_path}"))
     try:
         remotes = subprocess.run(["git", "remote"], cwd=repo, capture_output=True, text=True, timeout=20).stdout.split()
     except (OSError, subprocess.SubprocessError):
         remotes = []
     has_remote = remote in remotes
     out.append(Check("remote", has_remote, remote if has_remote else f"remote {remote!r} not found",
-                     f"`git remote add {remote} <url>`, or set `git.push: false` in koi.yaml", required=False))
+                     f"`git remote add {remote} <url>`, or set `git.push: false` in {cfg.config_path}", required=False))
     return out
 
 
@@ -84,23 +83,26 @@ def check_runner(cfg: Config) -> list[Check]:
 
 
 def check_credentials(cfg: Config) -> list[Check]:
-    env_file = cfg.dir / ".env"
+    env_file = paths.secrets_env()
     if cfg.billing.mode == "api":
         var = "ANTHROPIC_API_KEY"
         need = True
     else:
         var = "CLAUDE_CODE_OAUTH_TOKEN"
-    present = bool(os.environ.get(var))
+    present = bool(cfg.secret(var))
     return [Check(f"credentials ({var})", present, "set" if present else "missing",
-                  f"add {var}=... to {env_file}" + (" (get it with `claude setup-token`)" if var == "CLAUDE_CODE_OAUTH_TOKEN" else ""))]
+                  f"add {var}=... to {env_file} (or {cfg.env_path} for this project only)" + (" (get it with `claude setup-token`)" if var == "CLAUDE_CODE_OAUTH_TOKEN" else ""))]
 
 
 def check_env_perms(cfg: Config) -> list[Check]:
-    env_file = cfg.dir / ".env"
-    if not env_file.exists():
-        return [Check(".env permissions", True, "no .env file", required=False)]
-    mode = stat.S_IMODE(env_file.stat().st_mode)
-    return [Check(".env permissions", mode == 0o600, f"{mode:o}", f"run `chmod 600 {env_file}`")]
+    """Each secrets file that exists (shared secrets.env, the project's <n>.env) must be mode 600."""
+    out = []
+    for env_file in (paths.secrets_env(), cfg.env_path):
+        if not env_file.exists():
+            continue
+        mode = stat.S_IMODE(env_file.stat().st_mode)
+        out.append(Check(f"{env_file.name} permissions", mode == 0o600, f"{mode:o}", f"run `chmod 600 {env_file}`"))
+    return out or [Check("secrets permissions", True, "no secrets files", required=False)]
 
 
 def check_usage(cfg: Config) -> list[Check]:
@@ -114,14 +116,14 @@ def check_usage(cfg: Config) -> list[Check]:
 
 
 def check_telegram(cfg: Config) -> list[Check]:
-    has_token = bool(os.environ.get("TELEGRAM_BOT_TOKEN"))
+    has_token = bool(cfg.secret("TELEGRAM_BOT_TOKEN"))
     if has_token and cfg.telegram.chat_ids:
         return [Check("telegram", True, "configured", required=False)]
     missing = []
     if not has_token:
-        missing.append("TELEGRAM_BOT_TOKEN in .env")
+        missing.append(f"TELEGRAM_BOT_TOKEN in {paths.secrets_env()}")
     if not cfg.telegram.chat_ids:
-        missing.append("`telegram.chat_ids` in koi.yaml")
+        missing.append(f"`telegram.chat_ids` in {cfg.config_path}")
     return [Check("telegram", False, "not configured (optional)", "set " + " and ".join(missing), required=False)]
 
 

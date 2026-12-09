@@ -22,7 +22,7 @@ def _quote(value: str) -> str:
 
 
 def render_unit(python: str | None = None, path: str | None = None, koi_home: str | None = None) -> str:
-    """Unit text. Only PATH and KOI_HOME are written; secrets stay in the project's .env."""
+    """Unit text. Only PATH and KOI_HOME are written; secrets stay in ~/.koi/config/*.env."""
     python = python or sys.executable
     path = os.environ.get("PATH", "") if path is None else path
     koi_home = os.environ.get("KOI_HOME") if koi_home is None else koi_home

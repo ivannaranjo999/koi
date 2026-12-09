@@ -1,6 +1,6 @@
 """koi manages its own install: `koi update` and `koi uninstall`.
 
-install.sh records how koi was installed in `~/.koi/install.json`:
+install.sh records how koi was installed in `~/.koi/state/install.json`:
 `{"method": "uv"|"pipx"|"venv", "source": "<git url>", "version": "...", "bin": "<koi path>", "installed": "<iso>"}`.
 No file means a developer (editable) install: koi then leaves updating to you.
 
@@ -24,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from koi import config as config_mod
+from koi import config as config_mod, paths
 
 DEFAULT_REPO = "https://github.com/ivannaranjo999/koi"
 PACKAGE_NAME = "koi-factory"
@@ -37,7 +37,7 @@ _SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
 
 # ------------------------------------------------------------ install.json
 def install_path(home: Path | None = None) -> Path:
-    return (home or config_mod.koi_home()) / "install.json"
+    return paths.install_json(home)
 
 
 def read_install(home: Path | None = None) -> dict | None:
@@ -94,7 +94,7 @@ def update_command(method: str, url: str, ref: str, home: Path | None = None) ->
     if method == "pipx":
         return ["pipx", "install", "--force", spec]
     if method == "venv":
-        return [str((home or config_mod.koi_home()) / "venv" / "bin" / "pip"), "install", "--upgrade", spec]
+        return [str(paths.venv_dir(home) / "bin" / "pip"), "install", "--upgrade", spec]
     raise ValueError(f"unknown install method {method!r}")
 
 
@@ -116,9 +116,9 @@ def docker_ok(run=subprocess.run) -> bool:
 def agent_images() -> list[str]:
     """Agent image tags in use: the default plus every project's runner image."""
     tags = {f"{AGENT_IMAGE_REPO}:latest"}
-    for path in config_mod.projects():
+    for name in config_mod.projects():
         try:
-            tags.add(config_mod.load(path).runner.image)
+            tags.add(config_mod.load(name).runner.image)
         except Exception:
             continue
     return sorted(tags)
@@ -251,7 +251,7 @@ def _inside(path: Path, root: Path) -> bool:
 
 
 def safe_target(path: Path, home: Path, bin_path: str | None) -> bool:
-    """A deletion target must lie inside koi_home, be the recorded bin, or be a symlink into koi_home."""
+    """A deletion target must lie inside the koi home, be the recorded bin, or be a symlink into it."""
     if _inside(path, home):
         return True
     if bin_path and os.path.abspath(path) == os.path.abspath(bin_path):
@@ -269,11 +269,11 @@ def _remove_path(path: Path, home: Path, bin_path: str | None) -> None:
 
 
 def what_is_lost(home: Path) -> list[str]:
-    """Human summary of the data inside koi_home (for --purge and the prompt)."""
-    tickets = sum(1 for _ in home.glob("*/board/*.md"))
-    dbs = sorted(home.glob("*/koi.db"))
-    envs = sorted(home.glob("*/.env")) + ([home / ".env"] if (home / ".env").exists() else [])
-    lines = [f"{tickets} ticket(s) in {len(list(home.glob('*/board')))} project board(s)",
+    """Human summary of the data inside the koi home (for --purge and the prompt)."""
+    tickets = sum(1 for _ in home.glob("projects/*/board/*.md"))
+    dbs = sorted(home.glob("state/projects/*/koi.db"))
+    envs = sorted(home.glob("config/*.env")) + sorted(home.glob("config/projects/*.env"))
+    lines = [f"{tickets} ticket(s) in {len(list(home.glob('projects/*/board')))} project board(s)",
              f"run history in {len(dbs)} project database(s)"]
     lines.append(f"{len(envs)} .env file(s) with tokens: " + ", ".join(str(e) for e in envs) if envs
                  else "no .env files")
@@ -344,9 +344,9 @@ def discover(run=subprocess.run) -> dict:
     from koi import service
 
     repos = []
-    for path in config_mod.projects():
+    for name in config_mod.projects():
         try:
-            repos.append(config_mod.load(path).repo)
+            repos.append(config_mod.load(name).repo)
         except Exception:
             continue
     return {

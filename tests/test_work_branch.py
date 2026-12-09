@@ -10,17 +10,17 @@ from test_engine import happy_agent, make_engine, run_until_quiet
 
 def test_legacy_base_branch_means_one_branch(tmp_path):
     (tmp_path / "koi.yaml").write_text("project: {name: x, repo: /tmp/x}\ngit: {base_branch: trunk}\n")
-    g = config_mod.load(tmp_path).git
+    g = config_mod.load(tmp_path / "koi.yaml").git
     assert g.work_branch == g.release_branch == "trunk"
     (tmp_path / "koi.yaml").write_text("project: {name: x, repo: /tmp/x}\ngit: {work_branch: dev}\n")
-    g = config_mod.load(tmp_path).git
+    g = config_mod.load(tmp_path / "koi.yaml").git
     assert (g.work_branch, g.release_branch) == ("dev", "main")
 
 
 def test_release_mode_validated(tmp_path):
     (tmp_path / "koi.yaml").write_text("project: {name: x, repo: /tmp/x}\ngit: {release: sometimes}\n")
     with pytest.raises(ValueError):
-        config_mod.load(tmp_path)
+        config_mod.load(tmp_path / "koi.yaml")
 
 
 def test_ensure_noop_when_same(repo):

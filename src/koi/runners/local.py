@@ -3,7 +3,7 @@
 Less isolated than Docker: the agent's Bash runs as you. Tool allowlists still apply.
 Like Docker, the agent gets an empty HOME (the run's home/ dir), so your own ~/.claude (CLAUDE.md,
 agents, skills, hooks, MCP) never applies. Credentials come from CLAUDE_CODE_OAUTH_TOKEN or
-ANTHROPIC_API_KEY in the project's .env (spec.secret_env).
+ANTHROPIC_API_KEY from the secrets files (spec.secret_env).
 """
 
 from __future__ import annotations

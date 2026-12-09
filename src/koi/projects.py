@@ -6,7 +6,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from koi import config as config_mod
+from koi import config as config_mod, paths
 from koi.board import Board
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -63,57 +63,34 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
     if not (repo / ".git").exists():
         raise ProjectError(f"{repo} is not a git repository")
     name = check_name(name or repo.name)
-    pdir = config_mod.koi_home() / name
-    if (pdir / "koi.yaml").exists():
-        raise ProjectError(f"project {name!r} already exists at {pdir}")
-    pdir.mkdir(parents=True, exist_ok=True)
-    (pdir / "koi.yaml").write_text(config_mod.TEMPLATE.format(
+    cfg_path = paths.project_config(name)
+    if cfg_path.exists():
+        raise ProjectError(f"project {name!r} already exists at {cfg_path}")
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_path.write_text(config_mod.TEMPLATE.format(
         name=name, repo=repo, billing=billing, runner=runner, release_branch=base_branch,
         work_branch=work_branch or base_branch,
         auto_merge="true" if auto_merge else "false", verify=f'"{verify}"' if verify else "null"))
-    env = pdir / ".env"
-    if not env.exists():
-        env.write_text(
-            "# Secrets for koi. Only the ones you need.\n"
-            "# Subscription + docker runner: run `claude setup-token` and paste the token here.\n"
-            "CLAUDE_CODE_OAUTH_TOKEN=\n"
-            "# API mode:\nANTHROPIC_API_KEY=\n"
-            "# Optional: open pull requests (fine-grained token, this repo only, Contents + Pull requests).\n"
-            "GITHUB_TOKEN=\n"
-            "# Optional: Telegram notifications and commands.\nTELEGRAM_BOT_TOKEN=\n")
-    env.chmod(0o600)
-    _share_credentials(env)
+    paths.ensure_secret_file(paths.project_env(name), PROJECT_ENV)
+    paths.ensure_secret_file(paths.secrets_env(), SHARED_ENV)
+    pdir = paths.project_dir(name)
     Board(pdir / "board").ensure()
     ensure_union_changelog(repo)
     return pdir
 
 
-def _share_credentials(env: Path) -> None:
-    """A new project reuses the Claude/Telegram credentials of another project on this machine (same owner)."""
-    shared = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN")
-    mine = _read_env(env)
-    if any(mine.get(k) for k in shared[:2]):
-        return
-    for other in config_mod.projects():
-        values = {k: v for k, v in _read_env(other / ".env").items() if k in shared and v}
-        if other / ".env" != env and values:
-            lines = []
-            for line in env.read_text().splitlines():
-                key = line.split("=", 1)[0] if "=" in line and not line.startswith("#") else None
-                lines.append(f"{key}={values[key]}" if key in values and not mine.get(key) else line)
-            env.write_text("\n".join(lines) + "\n")
-            return
+SHARED_ENV = (
+    "# Secrets shared by every koi project on this machine. Keep this file private (mode 600).\n"
+    "# A project's own config/projects/<name>.env overrides these; the real environment overrides both.\n"
+    "# Subscription + docker runner: run `claude setup-token` and paste the token here.\n"
+    "CLAUDE_CODE_OAUTH_TOKEN=\n"
+    "# API mode:\nANTHROPIC_API_KEY=\n"
+    "# Optional: Telegram notifications and commands.\nTELEGRAM_BOT_TOKEN=\n")
 
-
-def _read_env(path: Path) -> dict[str, str]:
-    if not path.exists():
-        return {}
-    out = {}
-    for line in path.read_text().splitlines():
-        if "=" in line and not line.lstrip().startswith("#"):
-            k, v = line.split("=", 1)
-            out[k.strip()] = v.strip().strip('"').strip("'")
-    return out
+PROJECT_ENV = (
+    "# Secrets for this project only. They override ../secrets.env (the shared file).\n"
+    "# Optional: open pull requests (fine-grained token, this repo only, Contents + Pull requests).\n"
+    "# GITHUB_TOKEN=\n")
 
 
 def new_project(name: str, idea: str | None = None, root: Path | None = None, **kwargs) -> Path:

@@ -222,9 +222,10 @@ def test_plan_per_method(home, method, tool):
 
 def test_plan_purge_and_dry_run_cli(home, monkeypatch, capsys):
     install(home, method="venv")
-    (home / "proj" / "board").mkdir(parents=True)
-    (home / "proj" / "board" / "T-1.md").write_text("x")
-    (home / "proj" / ".env").write_text("TOKEN=secret-value\n")
+    (home / "projects" / "proj" / "board").mkdir(parents=True)
+    (home / "projects" / "proj" / "board" / "T-1.md").write_text("x")
+    (home / "config" / "projects").mkdir(parents=True)
+    (home / "config" / "projects" / "proj.env").write_text("TOKEN=secret-value\n")
     monkeypatch.setattr(lifecycle, "discover", lambda run=None: dict(
         containers=[], images=[], dashboard_image="koi-dash:latest", unit=home / "none.service",
         local_bin=home.parent / "lbin" / "koi", project_repos=[]))
@@ -236,7 +237,7 @@ def test_plan_purge_and_dry_run_cli(home, monkeypatch, capsys):
 
     assert cli.main(["uninstall", "--purge", "--dry-run"]) == 0
     out = capsys.readouterr().out
-    assert "1 ticket(s)" in out and str(home / "proj" / ".env") in out and "secret-value" not in out
+    assert "1 ticket(s)" in out and str(home / "config" / "projects" / "proj.env") in out and "secret-value" not in out
     assert f"delete {home} (tickets" in out
     assert home.exists()  # dry run deletes nothing
 

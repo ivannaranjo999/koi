@@ -1,0 +1,126 @@
+"""Every path koi uses on this machine. The only module that reads KOI_HOME or builds paths from ~/.koi.
+
+Layout (KOI_HOME, default ~/.koi):
+
+    config/koi.yaml               machine-wide settings
+    config/secrets.env            shared secrets (mode 600)
+    config/projects/<n>.yaml      per-project settings
+    config/projects/<n>.env       per-project secrets, override secrets.env (mode 600)
+    projects/<n>/board/           tickets, project-summary.md, handoffs/ (human-readable)
+    projects/<n>/brain/           project brain (reserved)
+    state/koi.db, state.json, koi.pid, install.json, requests/, logs/koi.log
+    state/projects/<n>/koi.db, runs/
+
+Standard library only.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+DB_NAME = "koi.db"
+PID_NAME = "koi.pid"
+
+
+def home() -> Path:
+    """KOI_HOME, else ~/.koi."""
+    return Path(os.environ.get("KOI_HOME") or (Path.home() / ".koi")).expanduser()
+
+
+# ------------------------------------------------------------------ config/
+def config_dir() -> Path:
+    return home() / "config"
+
+
+def global_config() -> Path:
+    return config_dir() / "koi.yaml"
+
+
+def secrets_env() -> Path:
+    return config_dir() / "secrets.env"
+
+
+def projects_config_dir() -> Path:
+    return config_dir() / "projects"
+
+
+def project_config(name: str) -> Path:
+    return projects_config_dir() / f"{name}.yaml"
+
+
+def project_env(name: str) -> Path:
+    return projects_config_dir() / f"{name}.env"
+
+
+# ---------------------------------------------------------------- projects/
+def projects_dir() -> Path:
+    return home() / "projects"
+
+
+def project_dir(name: str) -> Path:
+    """The human work dir of a project (board, brain, role overrides)."""
+    return projects_dir() / name
+
+
+def board_dir(name: str) -> Path:
+    return project_dir(name) / "board"
+
+
+# ------------------------------------------------------------------- state/
+def state_dir() -> Path:
+    return home() / "state"
+
+
+def global_db() -> Path:
+    return state_dir() / DB_NAME
+
+
+def state_json() -> Path:
+    return state_dir() / "state.json"
+
+
+def pid_file() -> Path:
+    return state_dir() / PID_NAME
+
+
+def install_json(base: Path | None = None) -> Path:
+    """install.json under `base` (a KOI_HOME) or the current home."""
+    return (base or home()) / "state" / "install.json"
+
+
+def requests_dir() -> Path:
+    return state_dir() / "requests"
+
+
+def log_file() -> Path:
+    return state_dir() / "logs" / "koi.log"
+
+
+def venv_dir(base: Path | None = None) -> Path:
+    """The fallback venv install.sh creates when neither uv nor pipx is available."""
+    return (base or home()) / "venv"
+
+
+def project_state_dir(name: str) -> Path:
+    return state_dir() / "projects" / name
+
+
+def runs_dir(name: str) -> Path:
+    return project_state_dir(name) / "runs"
+
+
+def project_db(name: str) -> Path:
+    return project_state_dir(name) / DB_NAME
+
+
+# ------------------------------------------------------------------ helpers
+def ensure_secret_file(path: Path, text: str = "") -> Path:
+    """Create `path` with `text` if missing (parents too) and make it mode 600 either way."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+    path.chmod(0o600)
+    return path

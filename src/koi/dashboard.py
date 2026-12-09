@@ -1,4 +1,4 @@
-"""Run the dashboard in Docker: `koi dash` (also started by `koi up` when enabled in ~/.koi/config.yaml)."""
+"""Run the dashboard in Docker: `koi dash` (also started by `koi up` when enabled in ~/.koi/config/koi.yaml)."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from koi import config as config_mod
+from koi import config as config_mod, paths
 
 CONTAINER = "koi-dash"
 PACKAGE = Path(__file__).resolve().parent
@@ -70,7 +70,7 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None) -> str:
         return url
     if image_code(gcfg.dashboard_image) != code:
         build(gcfg.dashboard_image)
-    home = str(config_mod.koi_home())
+    home = str(paths.home())
     _docker("rm", "-f", CONTAINER)
     p = _docker("run", "-d", "--name", CONTAINER, "--restart", "unless-stopped",
                 "--user", f"{os.getuid()}:{os.getgid()}",

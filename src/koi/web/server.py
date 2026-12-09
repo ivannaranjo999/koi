@@ -61,10 +61,9 @@ def read_state() -> dict:
 def load_project(name: str) -> config_mod.Config:
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", name or ""):
         raise ApiError(HTTPStatus.NOT_FOUND, "no such project")
-    path = config_mod.koi_home() / name
-    if not (path / "koi.yaml").exists():
+    if not config_mod.exists(name):
         raise ApiError(HTTPStatus.NOT_FOUND, "no such project")
-    return config_mod.load(path)
+    return config_mod.load(name)
 
 
 def _iso_local(value: str | None) -> str | None:
@@ -133,11 +132,11 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
 def overview() -> dict:
     state = read_state()
     projects = []
-    for path in config_mod.projects():
+    for name in config_mod.projects():
         try:
-            projects.append(project_summary(config_mod.load(path), state))
+            projects.append(project_summary(config_mod.load(name), state))
         except Exception as e:  # show broken projects instead of failing the page
-            projects.append({"name": path.name, "state": "error", "detail": str(e), "counts": {}, "active": []})
+            projects.append({"name": name, "state": "error", "detail": str(e), "counts": {}, "active": []})
     done_dir = requests_dir() / "done"
     results = []
     if done_dir.exists():

@@ -9,7 +9,6 @@ from __future__ import annotations
 import datetime as dt
 import fnmatch
 import json
-import os
 import re
 import shutil
 import signal
@@ -21,7 +20,7 @@ from typing import Any
 
 from koi import budget as budget_mod
 from koi import brain as brain_mod
-from koi import gitops, ops, prompts
+from koi import gitops, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, Ticket, parse as parse_ticket
 from koi.config import TIERS, Config
@@ -150,7 +149,7 @@ class Engine:
         self.budget = budget or budget_mod.make(cfg, self.store)
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
         self.stop_event = threading.Event()
-        token = os.environ.get("TELEGRAM_BOT_TOKEN")
+        token = self.cfg.secret("TELEGRAM_BOT_TOKEN")
         if bot is None and token and cfg.telegram.chat_ids:
             bot = TelegramBot(self, cfg.telegram.chat_ids, UrllibTransport(token))
         self.bot = bot
@@ -526,7 +525,8 @@ class Engine:
             self.board.update(tid, log=f"{role}: run {run['id']} could not log in to Claude")
             self.store.set("paused", "1")
             need = "ANTHROPIC_API_KEY" if self.cfg.billing.mode == "api" else "CLAUDE_CODE_OAUTH_TOKEN (run `claude setup-token`)"
-            self.notify(f"Agents can't log in to Claude. koi is paused. Add {need} to {self.cfg.dir / '.env'}, "
+            self.notify(f"Agents can't log in to Claude. koi is paused. Add {need} to {paths.secrets_env()} "
+                        f"(or {self.cfg.env_path} for this project only), "
                         "restart koi and run `koi resume`.", kind="error")
             self._cleanup(run)
             return
@@ -771,7 +771,7 @@ class Engine:
             try:
                 gitops.push(self.cfg.repo, g.remote, branch)
                 slug = gitops.github_slug(self.cfg.repo, g.remote)
-                token = os.environ.get("GITHUB_TOKEN")
+                token = self.cfg.secret("GITHUB_TOKEN")
                 if t.meta.get("pr"):
                     link = str(t.meta["pr"])  # already open: the push updated it
                 elif slug and token and g.open_pr:

@@ -66,7 +66,7 @@ def test_uv_install(env):
     r = run(e)
     assert r.returncode == 0, r.stderr
     assert "uv tool install --force git+https://example.invalid/koi.git@v0.10.0" in calls(log)
-    data = json.loads((home / ".koi" / "install.json").read_text())
+    data = json.loads((home / ".koi" / "state" / "install.json").read_text())
     assert data["method"] == "uv" and data["version"] == "v0.10.0"
     assert data["source"] == "https://example.invalid/koi.git"
     assert data["bin"] == str(home / ".local/bin/koi")
@@ -83,7 +83,7 @@ def test_venv_fallback_symlink_path_warning_and_rerun(env):
     assert link.is_symlink() and os.readlink(link) == str(home / ".koi/venv/bin/koi")
     assert any(c.startswith("pip install --upgrade git+https://example.invalid/koi.git@v0.10.0") for c in calls(log))
     assert 'export PATH="$HOME/.local/bin:$PATH"' in r.stdout
-    assert json.loads((home / ".koi/install.json").read_text())["method"] == "venv"
+    assert json.loads((home / ".koi/state/install.json").read_text())["method"] == "venv"
     assert str(link) in r.stdout  # full path used while PATH lacks it
     r2 = run(e)  # idempotent
     assert r2.returncode == 0, r2.stderr
@@ -95,7 +95,7 @@ def test_no_tags_uses_main_and_no_docker_skips_image(env):
     (bin_ / "docker").unlink()
     r = run(e)
     assert r.returncode == 0, r.stderr
-    assert json.loads((home / ".koi/install.json").read_text())["version"] == "main"
+    assert json.loads((home / ".koi/state/install.json").read_text())["version"] == "main"
     assert "koi image build" not in calls(log)
     assert "docker" in r.stderr
 
@@ -104,7 +104,7 @@ def test_explicit_version_and_koi_home(env, tmp_path):
     e, bin_, home, log = env
     e.update(KOI_VERSION="0.3.0", KOI_HOME=str(tmp_path / "data"))
     assert run(e).returncode == 0
-    assert json.loads((tmp_path / "data/install.json").read_text())["version"] == "v0.3.0"
+    assert json.loads((tmp_path / "data/state/install.json").read_text())["version"] == "v0.3.0"
 
 
 def test_old_python_rejected(env):
@@ -113,7 +113,7 @@ def test_old_python_rejected(env):
     r = run(e)
     assert r.returncode != 0
     assert "3.11" in r.stderr
-    assert not (home / ".koi/install.json").exists()
+    assert not (home / ".koi/state/install.json").exists()
 
 
 def test_git_required(env):

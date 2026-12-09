@@ -1,10 +1,10 @@
 """The supervisor: one `koi up` process that runs every project on this machine.
 
-- One shared agent limit (`max_parallel` in ~/.koi/config.yaml) across projects.
+- One shared agent limit (`max_parallel` in ~/.koi/config/koi.yaml) across projects.
 - One shared SubscriptionBudget: Claude usage limits are per account, not per project.
 - Picks up new or re-enabled projects while running.
-- Handles requests from the dashboard (~/.koi/requests/*.json) that need the host: new projects, stopping runs.
-- Writes ~/.koi/state.json every tick for the dashboard.
+- Handles requests from the dashboard (~/.koi/state/requests/*.json) that need the host: new projects, stopping runs.
+- Writes ~/.koi/state/state.json every tick for the dashboard.
 - After koi merges a change to its own code (git.self_update), runs `koi update` when install.sh installed koi,
   checks the new code imports and restarts itself.
 """
@@ -21,7 +21,7 @@ import threading
 import traceback
 from pathlib import Path
 
-from koi import __version__, budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod
+from koi import __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
 from koi.engine import Engine
 from koi.store import Store
 
@@ -29,15 +29,15 @@ RESTART_EXIT = 75
 
 
 def requests_dir() -> Path:
-    return config_mod.koi_home() / "requests"
+    return paths.requests_dir()
 
 
 def state_path() -> Path:
-    return config_mod.koi_home() / "state.json"
+    return paths.state_json()
 
 
 def pid_path() -> Path:
-    return config_mod.koi_home() / "koi.pid"
+    return paths.pid_file()
 
 
 def submit_request(kind: str, **payload) -> Path:
@@ -70,14 +70,13 @@ class Supervisor:
 
     # ---------------------------------------------------------------- projects
     def refresh_projects(self) -> None:
-        for path in config_mod.projects():
-            name = path.name
+        for name in config_mod.projects():
             if self.only and name not in self.only:
                 continue
             if name in self.engines:
                 continue
             try:
-                cfg = config_mod.load(path)
+                cfg = config_mod.load(name)
             except Exception as e:  # a broken koi.yaml must not stop the other projects
                 if name not in self._known_projects:
                     print(f"[koi] {name}: config error: {e}", file=sys.stderr)
@@ -89,7 +88,7 @@ class Supervisor:
             budget = None
             if cfg.billing.mode == "subscription":
                 if self.sub_budget is None:
-                    store = Store(config_mod.koi_home() / "global.db")
+                    store = Store(paths.global_db())
                     kwargs = {"fetch": self.usage_fetch} if self.usage_fetch else {}
                     self.sub_budget = budget_mod.SubscriptionBudget(cfg, store, **kwargs)
                 budget = self.sub_budget
@@ -100,6 +99,7 @@ class Supervisor:
     def run_forever(self) -> int:
         signal.signal(signal.SIGTERM, lambda *_: self.stop_event.set())
         signal.signal(signal.SIGINT, lambda *_: self.stop_event.set())
+        pid_path().parent.mkdir(parents=True, exist_ok=True)
         pid_path().write_text(str(os.getpid()))
         try:
             while not self.stop_event.is_set():
@@ -271,6 +271,7 @@ class Supervisor:
             "projects": {name: dict(zip(("state", "detail"), e.project_state())) for name, e in self.engines.items()},
         }
         path = state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(data, indent=1))
         tmp.replace(path)

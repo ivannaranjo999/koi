@@ -21,8 +21,8 @@ from test_engine import happy_agent
 def home(tmp_path, monkeypatch):
     h = tmp_path / "koihome"
     monkeypatch.setenv("KOI_HOME", str(h))
-    h.mkdir()
-    (h / "config.yaml").write_text(f"max_parallel: 2\nprojects_root: {tmp_path / 'code'}\ndashboard: false\n")
+    (h / "config").mkdir(parents=True)
+    (h / "config" / "koi.yaml").write_text(f"max_parallel: 2\nprojects_root: {tmp_path / 'code'}\ndashboard: false\n")
     return h
 
 
@@ -60,7 +60,7 @@ def supervisor(usage_text=LOW, agent=happy_agent):
 def test_projects_share_one_agent_limit_and_one_usage_check(home, tmp_path):
     for name in ("alpha", "beta", "gamma"):
         pdir = projects.init_project(make_repo(tmp_path, name), name)
-        board = config_mod.load(pdir)
+        board = config_mod.load(pdir.name)
         from koi.board import Board
         Board(board.board_dir).create(f"{name} idea")
 
@@ -103,7 +103,7 @@ def test_full_pipeline_through_supervisor_and_state_file(home, tmp_path):
     for _ in range(12):
         sup.tick()
     assert Board(pdir / "board").get(t.id).status == "ready_to_merge"
-    state = json.loads((home / "state.json").read_text())
+    state = json.loads((home / "state" / "state.json").read_text())
     assert state["projects"]["solo"]["state"] == "working"
     assert state["usage"]["windows"][0]["pct"] == 10
 
@@ -112,28 +112,33 @@ def test_requests_create_projects_and_stop_runs(home, tmp_path):
     sup, _ = supervisor()
     submit_request("new_project", name="Habit Tracker", idea="Track daily habits with streaks")
     sup.tick()
-    pdir = home / "habit-tracker"
-    assert (pdir / "koi.yaml").exists()
-    cfg = config_mod.load(pdir)
+    assert (home / "config" / "projects" / "habit-tracker.yaml").exists()
+    cfg = config_mod.load("habit-tracker")
     assert cfg.git.auto_merge and (cfg.repo / ".git").exists()
     from koi.board import Board
     assert Board(cfg.board_dir).tickets()[0].status in ("backlog", "in_progress", "planned")
     assert "habit-tracker" in sup.engines
-    done = list((home / "requests" / "done").glob("*.json"))
+    done = list((home / "state" / "requests" / "done").glob("*.json"))
     assert json.loads(done[0].read_text())["ok"]
     submit_request("bogus")
     sup.tick()
-    results = [json.loads(p.read_text()) for p in sorted((home / "requests" / "done").glob("*.json"))]
+    results = [json.loads(p.read_text()) for p in sorted((home / "state" / "requests" / "done").glob("*.json"))]
     assert results[-1]["ok"] is False
 
 
-def test_new_project_shares_credentials(home, tmp_path):
-    first = projects.init_project(make_repo(tmp_path, "one"), "one")
-    (first / ".env").write_text("CLAUDE_CODE_OAUTH_TOKEN=sk-test\nGITHUB_TOKEN=gh\n")
-    second = projects.new_project("two", "an idea")
-    env = (second / ".env").read_text()
-    assert "CLAUDE_CODE_OAUTH_TOKEN=sk-test" in env
-    assert "GITHUB_TOKEN=gh" not in env  # repo-specific tokens are not copied
+def test_new_project_uses_shared_secrets(home, tmp_path, monkeypatch):
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    projects.init_project(make_repo(tmp_path, "one"), "one")
+    shared = home / "config" / "secrets.env"
+    shared.write_text("CLAUDE_CODE_OAUTH_TOKEN=sk-test\n")
+    (home / "config" / "projects" / "one.env").write_text("GITHUB_TOKEN=gh\n")
+    projects.new_project("two", "an idea")
+    assert shared.read_text() == "CLAUDE_CODE_OAUTH_TOKEN=sk-test\n"  # not overwritten by the second project
+    two = config_mod.load("two")
+    assert two.secret("CLAUDE_CODE_OAUTH_TOKEN") == "sk-test"
+    assert two.secret("GITHUB_TOKEN") is None  # repo-specific tokens stay with their project
+    assert config_mod.load("one").secret("GITHUB_TOKEN") == "gh"
 
 
 def test_bad_project_names_rejected(home):
@@ -216,12 +221,12 @@ def test_unknown_project_and_path_traversal(web):
 def test_new_project_request_is_queued(web, home):
     status, _ = call(web + "/api/projects", {"mode": "new", "name": "fresh", "idea": "x"})
     assert status == 200
-    queued = list((home / "requests").glob("*.json"))
+    queued = list((home / "state" / "requests").glob("*.json"))
     assert json.loads(queued[0].read_text())["type"] == "new_project"
 
 
 def test_transcript_endpoint(web, home):
-    cfg = config_mod.load(home / "webby")
+    cfg = config_mod.load("webby")
     store = Store(cfg.db_path)
     rid = store.add_run("T-001", "programmer", "haiku")
     wd = cfg.runs_dir / f"{rid:05d}-T-001-programmer"
@@ -239,6 +244,7 @@ def test_restart_does_not_see_itself_as_already_running(home, monkeypatch):
     from koi import cli
     from koi.supervisor import pid_path
 
+    pid_path().parent.mkdir(parents=True, exist_ok=True)
     pid_path().write_text(str(os.getpid()))
     assert cli._pid_alive() is None
 
@@ -302,7 +308,7 @@ def test_board_fits_the_window_and_long_columns_scroll_inside(web):
 
 
 def test_release_endpoint_and_info(web, home):
-    cfg = config_mod.load(home / "webby")
+    cfg = config_mod.load("webby")
     from koi.board import Board
     b = Board(cfg.board_dir)
     t = b.create("Shipped thing")
@@ -315,7 +321,7 @@ def test_release_endpoint_and_info(web, home):
     assert call(web + "/api/projects/webby/release", {}, token="bad")[0] == 403
     assert call(web + "/api/projects/nope/release", {})[0] == 404
     assert call(web + "/api/projects/webby/release", {"version": "1.2.3"})[0] == 200
-    req = json.loads(next((home / "requests").glob("*.json")).read_text())
+    req = json.loads(next((home / "state" / "requests").glob("*.json")).read_text())
     assert req["type"] == "release" and req["project"] == "webby" and req["version"] == "1.2.3"
 
 
@@ -325,5 +331,5 @@ def test_supervisor_release_request_reports_errors(home, tmp_path):
     sup.tick()
     submit_request("release", project="rel")
     sup.tick()
-    last = json.loads(sorted((home / "requests" / "done").glob("*.json"))[-1].read_text())
+    last = json.loads(sorted((home / "state" / "requests" / "done").glob("*.json"))[-1].read_text())
     assert last["ok"] is False and "release failed" in last["message"]

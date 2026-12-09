@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from koi import __version__, config as config_mod, ops, prompt
+from koi import __version__, config as config_mod, ops, paths, prompt
 from koi.board import STATUSES, Board, normalize_id
 
 _SUBS: dict = {}  # subcommand name -> its parser (so a missing argument gives today's usage error)
@@ -94,7 +94,8 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
         return None
-    print(f"\nCreated koi project {pdir.name!r}\n  config: {pdir / 'koi.yaml'}\n  secrets: {pdir / '.env'}\n"
+    print(f"\nCreated koi project {pdir.name!r}\n  config: {paths.project_config(pdir.name)}\n"
+          f"  secrets: {paths.secrets_env()} (shared), {paths.project_env(pdir.name)} (this project)\n"
           f"  board: {pdir / 'board'}")
     wizard.report(pdir, bool(_pid_alive()))
     return pdir
@@ -114,7 +115,8 @@ def cmd_up(args) -> int:
     gcfg = config_mod.load_global()
     only = [args.project] if args.project else None
     if args.detach:
-        log = config_mod.koi_home() / "koi.log"
+        log = paths.log_file()
+        log.parent.mkdir(parents=True, exist_ok=True)
         cmd = [sys.executable, "-m", "koi"] + (["-p", args.project] if args.project else []) + ["up"]
         with open(log, "ab") as fh:
             proc = subprocess.Popen(cmd, stdout=fh, stderr=fh, stdin=subprocess.DEVNULL, start_new_session=True)
@@ -207,14 +209,14 @@ def cmd_project(args) -> int:
         rows = config_mod.projects()
         if not rows:
             print("no projects yet: `koi project new NAME --idea \"...\"` or `koi init` in a repo")
-        for path in rows:
+        for name in rows:
             try:
-                cfg = config_mod.load(path)
+                cfg = config_mod.load(name)
                 st = states.get(cfg.name, {})
                 print(f"  {cfg.name:<20} {st.get('state', 'stopped' if not _pid_alive() else '?'):<9} "
                       f"{'auto-merge' if cfg.git.auto_merge else 'you merge':<10} {cfg.repo}")
             except Exception as e:
-                print(f"  {path.name:<20} error: {e}")
+                print(f"  {name:<20} error: {e}")
         return 0
     try:
         if args.action == "new":
@@ -231,7 +233,7 @@ def cmd_project(args) -> int:
                 if args.idea is None:
                     args.idea = prompt.ask_multiline("First idea for the planner (empty = none)") or None
             pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge)
-            print(f"created {pdir.name}: repo {config_mod.load(pdir).repo}"
+            print(f"created {pdir.name}: repo {config_mod.load(pdir.name).repo}"
                   + (" · idea queued for the planner" if args.idea else ""))
             from koi import wizard
 
@@ -258,8 +260,8 @@ def cmd_status(args) -> int:
         try:
             config_mod.find_project(None)  # inside a project's repo: show just that one
         except SystemExit:
-            for path in config_mod.projects():
-                cfg = config_mod.load(path)
+            for name in config_mod.projects():
+                cfg = config_mod.load(name)
                 store, board = _stores(cfg)
                 print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all) + "\n")
             return 0
@@ -491,7 +493,7 @@ def cmd_update(args) -> int:
 def cmd_uninstall(args) -> int:
     from koi import lifecycle
 
-    home = config_mod.koi_home()
+    home = paths.home()
     install = lifecycle.read_install()
     found = lifecycle.discover()
     if install is None:
@@ -505,7 +507,7 @@ def cmd_uninstall(args) -> int:
             for line in lifecycle.what_is_lost(home):
                 print(f"  - {line}")
         elif not args.dry_run and prompt.interactive(args):
-            delete_home = prompt.confirm(f"Delete {home}? tickets, history and tokens in .env will be lost", False)
+            delete_home = prompt.confirm(f"Delete {home}? tickets, history and tokens in config/*.env will be lost", False)
     steps = lifecycle.plan_uninstall(install, home, delete_home=delete_home, pid=_pid_alive(), **found)
     if args.dry_run:
         print("koi uninstall would:")
@@ -655,13 +657,13 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("update", help="update koi (installed by install.sh) to the latest release or --version",
                        description="Install the latest release tag (or --version X, or main when there are no "
                                    "tags) with the method install.sh used, rebuild changed images, restart koi "
-                                   "if it was running. Reads ~/.koi/install.json.")
+                                   "if it was running. Reads ~/.koi/state/install.json.")
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="install this version (tag vX.Y.Z)")
     s.set_defaults(fn=cmd_update)
 
     s = sub.add_parser("uninstall", help="remove koi: containers, images, service, the tool; ~/.koi on request",
                        description="Stop koi, remove koi-* containers, koi-agent and dashboard images, the login "
-                                   "service and the tool install. ~/.koi (tickets, history, .env tokens) is kept "
+                                   "service and the tool install. ~/.koi (tickets, history, .env tokens under config/) is kept "
                                    "unless you confirm in a terminal or pass --purge. Project repositories are "
                                    "never touched.")
     s.add_argument("--purge", action="store_true", help="also delete ~/.koi without asking")
