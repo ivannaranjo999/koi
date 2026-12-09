@@ -7,7 +7,7 @@ import stat
 import subprocess
 from dataclasses import dataclass
 
-from koi import gitops, paths, usage
+from koi import gitops, migrate, paths, usage
 from koi.config import Config
 
 
@@ -127,9 +127,17 @@ def check_telegram(cfg: Config) -> list[Check]:
     return [Check("telegram", False, "not configured (optional)", "set " + " and ".join(missing), required=False)]
 
 
+def check_layout(cfg: Config) -> list[Check]:
+    left = migrate.leftovers()
+    if not left:
+        return []
+    return [Check("old ~/.koi layout", False, "leftovers: " + ", ".join(left),
+                  "start koi (`koi up`) to migrate", required=False)]
+
+
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram):
+    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram, check_layout):
         checks.extend(fn(cfg))
     return checks
 

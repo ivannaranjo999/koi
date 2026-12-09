@@ -650,3 +650,6 @@ The goal is that the human only brings ideas.
 | Requests | The dashboard may run in a container, so host-side actions (create or add a project, stop runs) are written to `~/.koi/state/requests/*.json`. The supervisor executes them and writes results to `requests/done/`. |
 | State | The supervisor writes `~/.koi/state/state.json` every tick: supervisor health, usage windows, gate reason, and per-project state (working, waiting, paused, blocked, idle). Changing to *idle* sends one "no more work, send an idea" notice. |
 | Dashboard | `koi.web.server` (stdlib `http.server`, JSON API) plus one static page. It runs in a `python:3.12-slim` container labelled with a hash of the code, rebuilt when the code changes. `~/.koi` is mounted at the same path. Published on `127.0.0.1` only, it rejects non-localhost `Host` headers (DNS rebinding), and every POST needs the per-start token embedded in the page. |
+
+## 19. Layout migration (2026-12-09)
+The move from the flat `~/.koi/<project>/` layout to `config/ projects/ state/` is done by `koi/migrate.py`, called from `cli.main` before any command reads config. It checks first (live `koi.pid`, running runs, existing targets) and only then moves, so a refusal leaves the old tree untouched. Config files are backed up to `state/backup-*.tar.gz` first.

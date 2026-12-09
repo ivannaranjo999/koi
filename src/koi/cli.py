@@ -672,6 +672,10 @@ def main(argv: list[str] | None = None) -> int:
 
     _SUBS.update(sub.choices)
     args = p.parse_args(argv)
+    from koi import migrate
+
+    if migrate.run_once(lambda m: print(f"koi: {m}", file=sys.stderr)):
+        return 1
     try:
         return int(args.fn(args) or 0)
     except KeyError as e:

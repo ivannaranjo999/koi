@@ -148,6 +148,6 @@ def test_dashboard_mounts_whole_koi_home(home, monkeypatch):
 def test_no_module_builds_koi_paths_outside_paths_py():
     src = Path(paths.__file__).parent
     pattern = re.compile(r'koi_home\(|"koi\.db"|"state\.json"|"koi\.pid"|"requests"\s*\)|/ "requests"|"koi\.log"|global\.db')
-    hits = [f"{p.relative_to(src)}:{i}" for p in src.rglob("*.py") if p.name != "paths.py"
+    hits = [f"{p.relative_to(src)}:{i}" for p in src.rglob("*.py") if p.name not in ("paths.py", "migrate.py")
             for i, line in enumerate(p.read_text().splitlines(), 1) if pattern.search(line)]
     assert hits == []
