@@ -13,7 +13,7 @@ import urllib.parse
 import urllib.request
 from typing import Any, Protocol
 
-from koi import ops
+from koi import coauthor, ops
 
 BACKOFF_S = 60
 MAX_AGE_S = 600
@@ -120,7 +120,7 @@ class TelegramBot:
         if cmd == "status":
             return ops.status_text(e.cfg, e.store, e.board, running=True)
         if cmd == "goal":
-            return ops.create_goal(e.board, rest) if rest else "usage: /goal <what you want built>"
+            return ops.create_goal(e.board, rest, requested_by=coauthor.local_identity(e.cfg.repo)) if rest else "usage: /goal <what you want built>"
         if cmd == "show":
             return ops.show_text(e.cfg, e.board, e.store, args[0]) if args else "usage: /show T-3"
         if cmd == "retry":

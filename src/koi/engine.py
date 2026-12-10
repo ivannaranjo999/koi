@@ -979,6 +979,8 @@ class Engine:
             if areas:
                 extra["brain_areas"] = areas
             kind = normalize_kind(meta.get("kind")) or parent.kind  # a part without its own kind inherits the parent's
+            if parent.requested_by:
+                extra["requested_by"] = parent.requested_by
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=int(meta.get("priority") or parent.priority), parent=parent.id,

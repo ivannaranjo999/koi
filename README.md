@@ -156,6 +156,12 @@ git:
 
 On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release from the dashboard, `koi release` or Telegram `/release`. koi's own checkout should stay on `main`. koi never edits this file for you.
 
+## Commit credit
+
+Every ticket records who asked for it as `requested_by: "Name <email>"` in its front matter. koi takes it from git's `user.name` / `user.email` in the project repo when you run `koi idea`/`goal`, use the dashboard or Telegram, or start a new project; children made from a plan inherit it. If git has no identity, nothing is stored (koi never invents an email). Tickets without the key still load. The helper `koi.coauthor` turns it into a valid `Co-authored-by: Name <email>` trailer (skipping koi's own `koi@localhost`, deduplicated by email).
+
+`git.co_author` overrides the credit, machine-wide (`koi config set git.co_author "Ada <ada@example.com>"`) or per project (`-p NAME`). Use a GitHub noreply address such as `12345+user@users.noreply.github.com` to keep your real email out of commits; `off` adds no credit; unset (`null`) uses the requester. Invalid values are rejected. Commits do not carry the trailer yet.
+
 ## CI parity check
 
 `python3 scripts/ci_check.py` reproduces the GitHub CI job locally: it clones the committed branch (uncommitted or untracked files fail the check), builds a fresh venv for each Python found (current, 3.11, 3.13), installs `.[dev]` and runs the pytest command from `.github/workflows/` with a scrubbed environment. Exit 0 = pass, 1 = failure, 3 = install failed (parity not verified). The tester agent runs it.
@@ -310,6 +316,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `git.open_pr` | bool | `true` |  | no | open a PR when GITHUB_TOKEN is set (only when auto_merge is off) |
 | `git.auto_merge` | bool | `false` |  | no | merge by itself once review and tests pass |
 | `git.verify_command` | str | `null` | or null | no | run on the merged code before pushing (null: skip) |
+| `git.co_author` | str | `null` | or null | no | Co-authored-by credit on commits: "Name <email>" (e.g. a GitHub noreply address) instead of the requester's git identity, or off for none (null: the requester) |
 | `git.verify_timeout_min` | int | `20` | ≥ 1 | no | minutes the verify command may run |
 | `git.delete_merged_branch` | bool | `true` |  | no | delete a ticket branch after it is merged |
 | `git.self_update` | bool | `false` |  | no | this project is koi itself: pull and restart after merging |
