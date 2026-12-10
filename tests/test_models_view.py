@@ -29,7 +29,7 @@ def test_models_empty(proj, capsys):
     assert cli.main(["models"]) == 0
     assert "no data yet" in capsys.readouterr().out
     assert cli.main(["models", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"rows": [], "picks": [], "learning": True}
+    assert json.loads(capsys.readouterr().out) == {"rows": [], "picks": [], "learning": True, "min_samples": 5}
 
 
 def test_models_populated_text_and_json(proj, capsys):
