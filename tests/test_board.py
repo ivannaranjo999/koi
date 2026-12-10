@@ -102,3 +102,14 @@ def test_odd_titles_round_trip(tmp_path):
         b.update(t.id, status="planned")
         assert b.get(t.id).title == title
     assert b.broken() == []
+
+
+def test_custom_workflow_stage_is_a_valid_status(tmp_path):
+    b = Board(tmp_path / "board", stages=["backlog", "design", "done"])
+    b.ensure()
+    t = b.create("x", "## Goal\nx\n", status="backlog")
+    assert b.update(t.id, status="design").status == "design"
+    with pytest.raises(ValueError):
+        b.update(t.id, status="nope")
+    with pytest.raises(ValueError):
+        Board(tmp_path / "board").update(t.id, status="design")  # default board: unknown

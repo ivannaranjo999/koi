@@ -36,3 +36,18 @@ def test_switcher_hides_the_board_pane_when_another_tab_is_chosen():
 
 def test_release_tab_shows_the_last_release_decision():
     assert "relDecision" in HTML and "rl.decision.reason" in HTML
+
+
+def test_custom_stage_gets_own_column_and_count(cfg):
+    from koi.board import Board
+    from koi.web import server
+    from koi.workflow import Stage
+
+    cfg.workflow.stages.insert(1, Stage(id="design", title="Design", kind="agent", roles=["planner"], on_pass="planned"))
+    board = Board.for_config(cfg)
+    board.ensure()
+    t = board.create("x", "## Goal\nx\n", status="backlog")
+    board.update(t.id, status="design")
+    cols = [c["id"] for c in server.board_columns(cfg)]
+    assert cols[:3] == ["backlog", "design", "planned"] and cols[-3:] == ["needs_human", "paused", "done"]
+    assert server.project_summary(cfg, {})["counts"]["design"] == 1

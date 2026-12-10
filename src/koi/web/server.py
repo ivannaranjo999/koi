@@ -25,7 +25,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from koi import __version__, config as config_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
-from koi.board import STATUSES, Board, BrokenTicketError, normalize_id
+from koi.board import Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
 from koi.transcript import render
@@ -141,11 +141,24 @@ def _waiting_ids(cfg, tickets, active) -> set:
     return {t.id for t in ops.plan_queue(tickets, set(active), cfg.limits.plan_ahead)[1]}
 
 
+COLUMN_LABELS = {"backlog": "Ideas", "planned": "Planned", "in_progress": "Building", "review": "Review",
+                 "testing": "Testing", "ready_to_merge": "Merging", "needs_human": "Needs you",
+                 "paused": "Paused", "done": "Done"}
+
+
+def board_columns(cfg) -> list[dict]:
+    """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done."""
+    ids = [s for s in cfg.workflow.ids if s != "done"]
+    ids += [s for s in ("needs_human", "paused", "done") if s not in ids]
+    titles = {s.id: s.title for s in cfg.workflow.stages}
+    return [{"id": i, "title": COLUMN_LABELS.get(i) or titles.get(i) or i} for i in ids]
+
+
 def project_summary(cfg: config_mod.Config, state: dict) -> dict:
     store = Store(cfg.db_path)
-    board = Board(cfg.board_dir)
+    board = Board.for_config(cfg)
     tickets = board.tickets()
-    counts = {s: 0 for s in STATUSES}
+    counts = {s: 0 for s in board.statuses}
     for t in tickets:
         counts[t.status] = counts.get(t.status, 0) + 1
     now = _now()
@@ -227,7 +240,7 @@ def broken_row(b) -> dict:
 
 def project_detail(name: str) -> dict:
     cfg = load_project(name)
-    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    store, board = Store(cfg.db_path), Board.for_config(cfg)
     active = {r["ticket_id"]: r for r in store.active_runs()}
     events = [{"ts": _iso_local(e["ts"]), "ticket": e["ticket_id"], "kind": e["kind"], "message": e["message"]}
               for e in store.events(40)]
@@ -236,7 +249,7 @@ def project_detail(name: str) -> dict:
     rows = [ticket_row(t, store, active, waiting) for t in tickets]
     return {"name": name, "release": release_info(cfg, store, board),
             "broken": [broken_row(b) for b in board.broken()],
-            "tickets": rows, "deps": depgraph.analyze(rows),
+            "columns": board_columns(cfg), "tickets": rows, "deps": depgraph.analyze(rows),
             "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
             "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
 
@@ -264,7 +277,7 @@ def blocked_info(t) -> dict | None:
 
 def ticket_detail(name: str, tid: str) -> dict:
     cfg = load_project(name)
-    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    store, board = Store(cfg.db_path), Board.for_config(cfg)
     try:
         t = board.get(tid)
     except KeyError:
@@ -382,13 +395,13 @@ def post_action(path: str, body: dict) -> dict:
         text = _text(body, "text")
         title, _, rest = text.partition("\n")
         details = "\n".join(x for x in (rest.strip(), _text(body, "details", required=False)) if x) or None
-        msg = ops.create_goal(Board(cfg.board_dir), title[:120], details or (text if len(title) > 120 else None),
+        msg = ops.create_goal(Board.for_config(cfg), title[:120], details or (text if len(title) > 120 else None),
                               _priority(body))
         return {"ok": True, "message": msg}
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/priority", path)
     if m:
         cfg = load_project(m.group(1))
-        board = Board(cfg.board_dir)
+        board = Board.for_config(cfg)
         try:
             t = board.get(normalize_id(m.group(2)))
         except KeyError:
@@ -400,14 +413,14 @@ def post_action(path: str, body: dict) -> dict:
     m = re.fullmatch(r"/api/projects/([^/]+)/(pause|resume)", path)
     if m:
         cfg = load_project(m.group(1))
-        store, board = Store(cfg.db_path), Board(cfg.board_dir)
+        store, board = Store(cfg.db_path), Board.for_config(cfg)
         if m.group(2) == "pause":
             return {"ok": True, "message": ops.pause(store, board)}
         return {"ok": True, "message": ops.resume(store, board, force=bool(body.get("force")))}
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/(retry|pause|resume|done)", path)
     if m:
         cfg = load_project(m.group(1))
-        store, board = Store(cfg.db_path), Board(cfg.board_dir)
+        store, board = Store(cfg.db_path), Board.for_config(cfg)
         tid, action = normalize_id(m.group(2)), m.group(3)
         try:
             if action == "retry":

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Board statuses, `koi move`, the `koi status` icons and the dashboard columns/counts follow the project's workflow: a ticket whose status is one of its custom stage ids loads and gets its own column; unknown statuses are still rejected; the default workflow looks the same (T-089).
 - Per-project agent role prompts: `projects/<n>/roles/NAME.md` overrides a built-in role or adds a custom one (several roles can be combined into one system prompt); `koi role list|edit|diff|reset` manages them; new built-in `security` reviewer prompt (not scheduled by the engine yet) (T-088).
 
 ## v0.1.0 (2026-12-10)

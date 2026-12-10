@@ -149,10 +149,17 @@ class Ticket:
 
 
 class Board:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, stages: Any = None):
         self.root = root
+        # Valid statuses: the defaults plus every stage id of the project's workflow.
+        self.statuses = tuple(STATUSES) + tuple(s for s in (stages or ()) if s not in STATUSES)
         self.handoffs_dir = root / "handoffs"
         self.summary_path = root / "project-summary.md"
+
+    @classmethod
+    def for_config(cls, cfg: Any) -> "Board":
+        """The board of a project; its workflow's stage ids are valid statuses."""
+        return cls(cfg.board_dir, stages=cfg.workflow.ids)
 
     def ensure(self) -> None:
         self.root.mkdir(parents=True, exist_ok=True)
@@ -257,7 +264,7 @@ class Board:
         """Re-read the ticket from disk (a human may have edited it), apply changes, save."""
         t = self.get(tid)
         for key, value in changes.items():
-            if key == "status" and value not in STATUSES:
+            if key == "status" and value not in self.statuses:
                 raise ValueError(f"unknown status {value!r}")
             t.meta[key] = value
         t.meta["updated"] = now_str()
