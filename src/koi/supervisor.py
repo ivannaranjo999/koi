@@ -1,6 +1,7 @@
 """The supervisor: one `koi up` process that runs every project on this machine.
 
-- One shared agent limit (`max_parallel` in ~/.koi/config/koi.yaml) across projects.
+- Optional total agent cap across projects (`max_agents_total` in ~/.koi/config/koi.yaml; unset = none);
+  each project's own `billing.max_parallel` still applies.
 - One shared SubscriptionBudget: Claude usage limits are per account, not per project.
 - Picks up new or re-enabled projects while running.
 - Handles requests from the dashboard (~/.koi/state/requests/*.json) that need the host: new projects, stopping runs.
@@ -184,7 +185,8 @@ class Supervisor:
         pending.sort(key=lambda p: p[:3])
 
         active = {name: len(e.store.active_runs()) for name, e in self.engines.items()}
-        free = self.gcfg.max_parallel - sum(active.values())
+        total = self.gcfg.max_agents_total
+        free = float("inf") if total is None else total - sum(active.values())
         if free <= 0:
             return
 
@@ -316,7 +318,8 @@ class Supervisor:
             "version": __version__,
             "supervisor": {"running": running, "pid": os.getpid(), "started": self.started.isoformat(),
                            "updated": dt.datetime.now(dt.timezone.utc).isoformat(),
-                           "max_parallel": self.gcfg.max_parallel},
+                           "max_agents_total": self.gcfg.max_agents_total,
+                           "max_parallel": self.gcfg.max_agents_total},
             "gate": self.last_gate,
             "usage": None if not usage else {
                 "summary": usage.summary(),

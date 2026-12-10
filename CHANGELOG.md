@@ -12,6 +12,8 @@
 - Bug tickets (`kind: bug`) are scheduled before features of any priority and trigger an automatic release right after they merge, even with other tickets open; a bug whose `ships_with` partner is unmerged still waits (T-130).
 - Ticket **kind** (`feature | bug | chore`) in front matter: `koi idea --bug` (and `goal`), the dashboard's "bug / hotfix" checkbox and **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`), and the planner's classification (`kind` in result.json and in new tickets); missing kind reads as feature, a human's bug is never downgraded (T-129). The "bug / hotfix" checkbox also applies when the idea creates a new project.
 
+- Layered config: `defaults:` in `config/koi.yaml` (same shape as a project yaml) sits under each project's values (project > machine default > built-in); the old top-level `max_parallel` now only means the default `billing.max_parallel` per project, and the new optional `max_agents_total` is the cap across projects (none by default) (T-133).
+
 ## v0.1.1 (2026-12-10)
 
 - Release the work branch at once when the project has no open tickets (also when only `needs_human` tickets older than the new `git.release_idle_blocked_hours` remain); no model call, ignores `release_every` and open parents (T-128).
