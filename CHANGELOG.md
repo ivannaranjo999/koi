@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard "Add an existing repository" shows what koi detected for the path (`POST /api/detect`) and lets you edit name, branches, test command and runner before adding (T-078).
 - New `koi models [--role R] [--json]` and a dashboard Models tab (`/api/projects/<n>/models`): learned model scores, what koi would pick now and why; each run shows its model reason in `koi show` and the dashboard (T-076).
 - Show merge conflict resolutions and their cost: `koi cost` section "Merge conflicts" by kind (none/auto/resolver/programmer), resolutions and a totals line in `koi status`, and a "Merge conflicts" list in the dashboard ticket drawer; clean merges record a `merge` event (T-070).
 - Reviewer marks blocking findings `blocking_kind: code|docs` (missing = code); docs-only bounces are stored as `docs_bounces` and never escalate the programmer above medium (T-081).

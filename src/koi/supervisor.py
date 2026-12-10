@@ -257,8 +257,9 @@ class Supervisor:
             pdir = projects_mod.new_project(req["name"], req.get("idea"), auto_merge=req.get("auto_merge", True))
             return f"created project {pdir.name}"
         if kind == "add_project":
+            extra = {k: req[k] for k in ("verify", "base_branch", "work_branch", "runner") if req.get(k)}
             pdir = projects_mod.init_project(Path(req["repo"]), req.get("name"),
-                                             auto_merge=bool(req.get("auto_merge", False)))
+                                             auto_merge=bool(req.get("auto_merge", False)), **extra)
             return f"added project {pdir.name}"
         if kind == "stop_runs":
             names = [req["project"]] if req.get("project") else list(self.engines)

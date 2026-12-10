@@ -630,3 +630,37 @@ def test_broken_unreleased_ticket_does_not_break_project_detail(web, home):
     t.path.write_text(f"---\nid: {t.id}\ntitle: a: b\nstatus: done\n---\n")
     status, body = call(web + "/api/projects/webby")
     assert status == 200 and json.loads(body)["release"]["unreleased"] == []
+
+
+def test_api_detect_fixture_repo_and_non_repo(web, tmp_path):
+    repo = make_repo(tmp_path, "det")
+    (repo / "Makefile").write_text("test:\n\tpytest -q\n")
+    status, text = call(web + "/api/detect", {"repo": str(repo)})
+    d = json.loads(text)
+    assert status == 200 and "error" not in d and d["base_branch"] == "main" and "verify_command" in d
+    plain = tmp_path / "plain"
+    plain.mkdir()
+    assert "error" in json.loads(call(web + "/api/detect", {"repo": str(plain)})[1])
+    assert "error" in json.loads(call(web + "/api/detect", {"repo": str(tmp_path / "missing")})[1])
+    assert call(web + "/api/detect", {"repo": str(repo)}, token="bad")[0] == 403
+
+
+def test_add_request_carries_edited_values_and_rejects_bad_runner(web, home, tmp_path):
+    repo = make_repo(tmp_path, "edited")
+    body = {"mode": "add", "repo": str(repo), "verify": "make check", "base_branch": "main",
+            "work_branch": "dev", "runner": "local"}
+    assert call(web + "/api/projects", {**body, "runner": "podman"})[0] == 400
+    assert call(web + "/api/projects", body)[0] == 200
+    req = json.loads(next((home / "state" / "requests").glob("*.json")).read_text())
+    assert (req["verify"], req["work_branch"], req["runner"]) == ("make check", "dev", "local")
+
+
+def test_handle_add_project_with_and_without_extra_keys(home, tmp_path):
+    sup, _ = supervisor()
+    a, b = make_repo(tmp_path, "plainadd"), make_repo(tmp_path, "richadd")
+    sup.handle_request({"type": "add_project", "repo": str(a)})
+    sup.handle_request({"type": "add_project", "repo": str(b), "verify": 'make "x"', "base_branch": "main",
+                        "work_branch": "dev", "runner": "local"})
+    plain, rich = config_mod.load("plainadd"), config_mod.load("richadd")
+    assert plain.git.work_branch == "koi/dev" and plain.runner.kind == "docker"
+    assert rich.git.work_branch == "dev" and rich.runner.kind == "local" and rich.git.verify_command == 'make "x"'
