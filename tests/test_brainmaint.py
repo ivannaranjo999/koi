@@ -27,9 +27,9 @@ def _fixture(tmp_path, git=True):
 
 def test_check_flags(tmp_path):
     b, repo = _fixture(tmp_path)
-    (b / "Big.md").write_text("[[Map]]\n" + "x\n" * 20)
+    (b / "Big.md").write_text("[[Map]]\n" + "x\n" * 30)
     (b / "Map.md").write_text((b / "Map.md").read_text() + "[[Nope]]\n")
-    r = bm.check(b, repo, 12)
+    r = bm.check(b, repo, 15)
     assert r.missing_paths == ["Map - Core: src/koi/gone.py"]
     assert r.broken_links == ["Map: [[Nope]]"]
     assert [o.split(":")[0] for o in r.oversize] == ["Big"]
