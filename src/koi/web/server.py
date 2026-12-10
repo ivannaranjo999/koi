@@ -128,9 +128,20 @@ def run_row(r) -> dict:
     }
 
 
-def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset(), split_summary: str | None = None) -> dict:
+def role_tag(t, run, wf: Workflow | None = None) -> str | None:
+    """The one role tag of a board card: `role · model` of the running run, else the role the column runs next
+    (the engine's status→role mapping), else None (done, needs you, merging by a person...)."""
+    if run:
+        return f"{run['role']} · {run['model']}"
+    from koi.engine import role_for
+    return role_for(t, wf)
+
+
+def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset(), split_summary: str | None = None,
+               wf: Workflow | None = None) -> dict:
     run = active.get(t.id)
     return {
+        "role_tag": role_tag(t, run, wf),
         "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority, "kind": t.kind,
         "complexity": t.meta.get("complexity"), "risk": t.meta.get("risk"), "depends_on": t.depends_on, "branch": t.meta.get("branch"),
         "pr": t.meta.get("pr"), "updated": t.meta.get("updated"), "attempts": t.meta.get("attempts") or 0,
@@ -251,7 +262,7 @@ def project_detail(name: str) -> dict:
               for e in store.events(40)]
     tickets = board.tickets()
     waiting = _waiting_ids(cfg, tickets, active)
-    rows = [ticket_row(t, store, active, waiting, board.split_summary(t, tickets)) for t in tickets]
+    rows = [ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow) for t in tickets]
     return {"name": name, "release": release_info(cfg, store, board),
             "broken": [broken_row(b) for b in board.broken()],
             "columns": board_columns(cfg), "tickets": rows, "deps": depgraph.analyze(rows),
@@ -294,7 +305,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     waiting = _waiting_ids(cfg, tickets, active)
     warnings: list[str] = []
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
-    return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets)), "text": t.text(), "blocked": blocked_info(t),
+    return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow), "text": t.text(), "blocked": blocked_info(t),
             "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
             "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),
