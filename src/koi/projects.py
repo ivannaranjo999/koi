@@ -58,7 +58,7 @@ def ensure_union_changelog(repo: Path) -> bool:
 
 def init_project(repo: Path, name: str | None = None, billing: str = "subscription", runner: str = "docker",
                  auto_merge: bool = False, verify: str | None = None, base_branch: str = "main",
-                 work_branch: str | None = "dev") -> Path:
+                 work_branch: str | None = "koi/dev") -> Path:
     repo = repo.expanduser().resolve()
     if not (repo / ".git").exists():
         raise ProjectError(f"{repo} is not a git repository")

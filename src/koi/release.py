@@ -90,6 +90,15 @@ def roll_changelog(text: str, version: str, date: str) -> str:
     return text[:m.start()] + f"## Unreleased\n\n## v{version} ({date})" + text[m.end():]
 
 
+def section_text(text: str, version: str) -> str:
+    """The body of `## vX.Y.Z (...)` (the release notes), stripped; empty when the section is missing."""
+    m = re.search(rf"^##[ \t]+v{re.escape(version)}\b.*$", text, re.M)
+    if not m:
+        return ""
+    nxt = re.compile(r"^##\s", re.M).search(text, m.end())
+    return text[m.end():nxt.start() if nxt else len(text)].strip()
+
+
 def _set_toml_version(text: str, table: str, version: str) -> str | None:
     """Replace `version = "..."` inside [table]; None if there is none."""
     head = re.search(rf"^\[{re.escape(table)}\]\s*$", text, re.M)
