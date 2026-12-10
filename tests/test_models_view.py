@@ -73,6 +73,7 @@ def test_web_models_endpoint(web, home):  # noqa: F811
     seed(Store(cfg.db_path), good=6)
     d = json.loads(call(web + "/api/projects/webby/models")[1])
     assert d["rows"][0]["judged"] == 6 and d["picks"]
+    assert d["min_samples"] == config_mod.load("webby").models.learning.min_samples
     assert call(web + "/api/projects/nope/models")[0] == 404
 
 
