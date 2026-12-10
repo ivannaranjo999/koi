@@ -26,6 +26,14 @@ def parse_version(text: str | None) -> tuple[int, int, int] | None:
     return (int(m[1]), int(m[2]), int(m[3])) if m else None
 
 
+def next_patch(tag: str) -> str:
+    """The next patch tag: v1.4.2 -> v1.4.3, v1.4 -> v1.4.1, 1.4.2 -> 1.4.3 (the `v` prefix is kept as given)."""
+    m = re.match(r"^\s*(v?)(\d+)(?:\.(\d+))?(?:\.(\d+))?\s*$", tag or "")
+    if not m:
+        raise ReleaseError(f"not a version: {tag!r}")
+    return f"{m[1]}{int(m[2])}.{int(m[3] or 0)}.{int(m[4] or 0) + 1}"
+
+
 def latest_tag(tags: list[str]) -> str | None:
     """The highest `vX.Y.Z` tag in the list (other tags are ignored)."""
     versions = [(parse_version(t), t) for t in tags if t.startswith("v") and parse_version(t)]
