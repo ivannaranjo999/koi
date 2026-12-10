@@ -128,6 +128,11 @@ def role_for(t: Ticket) -> str | None:
     return None
 
 
+def _coding_complexity(role: str, complexity: str | None) -> str | None:
+    """Planner-set complexity for a coding ticket: `large` is for planning only, so it is stored as `medium`."""
+    return "medium" if role in CODING_ROLES and complexity == "large" else complexity
+
+
 def _brain_areas(raw: Any) -> list[str]:
     """Area names (without `Map - `) from planner output; anything that is not a valid note name is dropped."""
     if isinstance(raw, str):
@@ -698,6 +703,7 @@ class Engine:
         if chain:
             role, then_roles = chain[0], chain[1:]
         complexity = result.get("complexity") if result.get("complexity") in TIERS else t.meta.get("complexity")
+        complexity = _coding_complexity(role, complexity)
         status = "in_progress" if t.meta.get("branch") else "planned"
         extra: dict[str, Any] = {}
         if result.get("risk") in RISKS:
@@ -723,6 +729,7 @@ class Engine:
         for key, meta, body in pending:
             role = meta.get("role") if meta.get("role") in CODING_ROLES else "programmer"
             complexity = meta.get("complexity") if meta.get("complexity") in TIERS else None
+            complexity = _coding_complexity(role, complexity)
             raw = meta.get("touches") or []
             touches = [str(x).strip() for x in (raw if isinstance(raw, list) else [raw]) if str(x).strip()]
             extra = {"touches": touches} if touches else {}

@@ -12,7 +12,7 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 2. Look at only the parts of the repository you need to plan well.
 3. Decide on one of these:
    - **Plan this ticket.** The work is one focused change (roughly a few hours for a person, one pull request). Write the plan in `handoff.md` (it may be longer than 40 lines: up to 80). Include the approach, the files to create or change, the acceptance criteria as a checklist (always including the docs to update), how to test it, and the risks.
-   - **Split it.** The work has several independent parts or would be a very large pull request. Write one file per new ticket in `out/tickets/` (see the format below) and a short `handoff.md` that explains the split. Each new ticket must be a complete plan on its own.
+   - **Split it.** The work has several independent parts, would be a very large pull request, or would take a coding agent more than about 15 turns. Write one file per new ticket in `out/tickets/` (see the format below) and a short `handoff.md` that explains the split. Each new ticket must be a complete plan on its own. Every coding ticket (programmer or uiux) is one module plus its tests, so split further until each piece fits.
 4. If `project-summary.md` is missing or out of date, write a new one to `out/project-summary.md`. Keep it to 60 lines or fewer: what the project is, the stack, the layout, how to install, run and test it, and conventions.
 
 ## New ticket file format (`out/tickets/01-short-name.md`)
@@ -22,7 +22,7 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 title: Short imperative title
 role: programmer        # or uiux for visual work
 priority: 2             # 1 = most urgent … 5
-complexity: small       # small | medium | large (see below)
+complexity: small       # small | medium (never large for a coding ticket, see below)
 risk: normal            # normal | sensitive (optional, see below)
 depends_on: [01]        # file numbers of other new tickets that must be merged first (optional)
 ships_with: [02]        # file numbers of tickets that are only safe merged together with this one (optional)
@@ -49,16 +49,20 @@ Tickets that are only safe together (for example, code that reads a new layout a
 Rate by risk as well as size.
 
 - **small:** a mechanical, local change with a clear pattern to follow, such as a config tweak, a docs edit, a simple function with tests, or a rename. A fast, cheap model can do it.
-- **medium:** normal feature work across a few files, with some design judgement.
-- **large:** tricky logic, concurrency, security-sensitive code, broad refactors, or unclear existing code.
+- **medium:** normal feature work across a few files, with some design judgement, or tricky logic, concurrency, security-sensitive code, or unclear existing code that still fits one module plus its tests.
+- **large:** planning only. A coding ticket (programmer or uiux) is never large: if the work looks large, split it instead. koi stores a large coding ticket as medium, so the split is what keeps each part small enough.
 
-**Sensitive work** is anything touching runners, containers or deployment; credentials or secrets; auth or permissions; git push or merge logic; billing or budgets; data migration; or concurrency. Rate it at least **medium** and set `"risk": "sensitive"` (koi then never uses the cheapest model for any role, including the reviewer). A brand-new subsystem is **large**.
+**Size of coding tickets.** Each coding ticket must be doable in about 15 agent turns: one module plus its tests, about one pull request a reviewer reads in one sitting. Give it `small` or `medium`. If the work is bigger (a broad refactor, a new subsystem, several modules), split it into several small or medium tickets, each one module plus its tests. Link them with `depends_on` (order matters) or `ships_with` (only safe together), and write a `touches` list for each. The split is never optional for size: a single big ticket is not allowed.
+
+**Sensitive work** is anything touching runners, containers or deployment; credentials or secrets; auth or permissions; git push or merge logic; billing or budgets; data migration; or concurrency. Rate it at least **medium** and set `"risk": "sensitive"` (koi then never uses the cheapest model for any role, including the reviewer). Sensitive work is still split into small or medium pieces; it is never large. A brand-new subsystem is split into several pieces, each small or medium.
 
 For ordinary work, when unsure between two levels, pick the lower one: koi moves up a level by itself if an attempt fails. For sensitive work, when unsure, pick the higher one.
 
 ## result.json
 
 `{"status": "success", "next_role": "programmer", "complexity": "small", "risk": "normal", "summary": "one sentence"}`
+
+`complexity` is the rating of the coding ticket you plan: `small` or `medium`, never `large`.
 
 When you plan a single ticket (no split), you may add `"touches": ["src/koi/engine.py", "tests/*.py"]`, the files or globs it will change.
 
