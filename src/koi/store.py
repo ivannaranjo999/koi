@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -150,6 +151,48 @@ class Store:
             " GROUP BY role, COALESCE(brain, 0) ORDER BY role, brain",
             (since_iso,),
         ).fetchall()
+
+    def resolutions(self, since_iso: str | None = None, ticket_id: str | None = None) -> list[dict]:
+        """Merge outcomes by conflict kind, from `conflict` events (auto | resolver | programmer; failed
+        resolver tries are skipped) and `merge` events (kind=none, clean merges). Each: ts, ticket, kind,
+        files, cost. Each resolver run (successful or failed try) is counted once, on the ticket's first
+        resolver/programmer outcome at or after the run's start; programmer cost adds the ticket's non-resolver runs
+        after the handoff, up to its next conflict/merge event."""
+        q, args = "SELECT * FROM events WHERE kind IN ('conflict', 'merge')", []
+        if since_iso:
+            q += " AND ts >= ?"
+            args.append(since_iso)
+        if ticket_id:
+            q += " AND ticket_id = ?"
+            args.append(ticket_id)
+        rows = self.db.execute(q + " ORDER BY id", args).fetchall()
+        out: list[dict] = []
+        for i, e in enumerate(rows):
+            m = re.match(r"(?:resolution|kind)=(\w+)(?: files=(\S*))?", e["message"])
+            if not m or m[1] not in ("none", "auto", "resolver", "programmer") or "failed:" in e["message"]:
+                continue
+            out.append({"ts": e["ts"], "ticket": e["ticket_id"], "kind": m[1], "files": m[2] or "", "cost": 0.0,
+                        "end": next((x["ts"] for x in rows[i + 1:] if x["ticket_id"] == e["ticket_id"]), None)})
+        # Each resolver run is counted once: on the ticket's first resolver/programmer outcome at or after its start.
+        takers: dict[str, list[dict]] = {}
+        for r in out:
+            if r["kind"] in ("resolver", "programmer"):
+                takers.setdefault(r["ticket"], []).append(r)
+        for tid, rs in takers.items():
+            for run in self.db.execute("SELECT started_at, cost_usd FROM runs WHERE ticket_id = ? AND role = 'resolver'",
+                                       (tid,)).fetchall():
+                r = next((x for x in rs if run["started_at"] and x["ts"] >= run["started_at"]), None)
+                if r is not None:
+                    r["cost"] += float(run["cost_usd"] or 0)
+        for r in out:
+            if r["kind"] == "programmer":
+                r["cost"] += float(self.db.execute(
+                    "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE ticket_id = ? AND role != 'resolver' "
+                    "AND started_at >= ? AND (? IS NULL OR started_at < ?)",
+                    (r["ticket"], r["ts"], r["end"], r["end"])).fetchone()[0])
+        for r in out:
+            r.pop("end")
+        return out
 
     # events -------------------------------------------------------------
     def event(self, kind: str, message: str, ticket_id: str | None = None) -> None:

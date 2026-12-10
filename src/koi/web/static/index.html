@@ -515,6 +515,8 @@ async function openTicket(project, id){
     el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
     ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text))),
+    ...((t.resolutions||[]).length ? [el("h2",{style:"margin-top:18px"},"Merge conflicts"),
+      el("ul",{}, ...t.resolutions.map(r=>el("li",{}, r.text)))] : []),
     el("h2",{style:"margin-top:18px"},"Runs"), runs);
   $("#drawer").classList.add("open"); $("#dClose").focus();
 }
