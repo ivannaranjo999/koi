@@ -18,7 +18,7 @@ from koi.store import Store
 
 STATUS_ICON = {
     "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
-    "ready_to_merge": "⇡", "done": "✔", "needs_human": "!", "paused": "‖",
+    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖",
 }
 
 CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
@@ -102,6 +102,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     tickets = board.tickets()
     _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead)
     waiting_ids = {t.id for t in waiting}
+    all_t = tickets
     if not all_tickets:
         tickets = [t for t in tickets if t.status != "done"]
     if not tickets:
@@ -116,6 +117,9 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         rating = t.meta.get("complexity") or "?"
         if t.meta.get("risk") == "sensitive":
             rating += ", sensitive"
+        summary = board.split_summary(t, all_t)
+        if summary:
+            extra += f"  {summary}"
         lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{workflow_mod.lane_label(t.status, cfg.workflow)}] {t.title} ({rating}){cost_s}{extra}")
         for r in store.resolutions(ticket_id=t.id):
             if r["kind"] != "none":
@@ -143,12 +147,14 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     return "\n".join(lines)
 
 
-def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3) -> str:
+def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3, kind: str = "feature") -> str:
     title = text.strip()
     body = f"## Goal\n{title}\n"
     if details:
         body += f"\n## Details\n{details}\n"
-    t = board.create(title, body, status="backlog", priority=priority)
+    t = board.create(title, body, status="backlog", priority=priority, kind=kind)
+    if t.kind == "bug":
+        return f"{t.id} created as a bug → the planner will pick it up"
     return f"{t.id} created → the planner will pick it up"
 
 
@@ -196,6 +202,12 @@ def set_priority(board: Board, tid: str, priority: int) -> str:
     t = board.get(tid)
     board.update(t.id, priority=priority, log=f"human: priority -> {priority}")
     return f"{t.id} priority → {priority} ({PRIORITIES.get(priority, '')})"
+
+
+def set_kind(board: Board, tid: str, kind: str) -> str:
+    t = board.get(tid)
+    board.update(t.id, kind=kind, log=f"human: kind -> {kind}")
+    return f"{t.id} marked as {kind}"
 
 
 def _brain_warnings(cfg, store: Store, tid: str) -> None:

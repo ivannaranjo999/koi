@@ -24,7 +24,7 @@ from koi import modelstats
 from koi import brain as brain_mod
 from koi import conflicts, executors, gitops, human_actions, ops, paths, prompts
 from koi import runners as runners_mod
-from koi.board import Board, BrokenTicketError, Ticket, parse as parse_ticket
+from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
 from koi.executors import Usage, parse_stream_json
 from koi.config import TIERS, Config, RoleConfig
@@ -271,7 +271,7 @@ class Engine:
         if self.store.get("paused") == "1":
             return "paused", "paused by you"
         tickets = self.board.tickets()
-        open_ = [t for t in tickets if t.status != "done"]
+        open_ = [t for t in tickets if t.status not in ("done", "split")]
         until = self.paused_until()
         if until and until > dt.datetime.now(dt.timezone.utc) and any(t.status in self.active for t in open_):
             return "waiting", f"waiting for usage/budget until {until.astimezone():%a %H:%M}"
@@ -386,7 +386,8 @@ class Engine:
         # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
         remaining = [t for t in tickets if t.id not in busy and self.ready(t, tickets)]
         while remaining:
-            t = min(remaining, key=lambda t: (t.priority, overlap_count(t) > 0, t.number))
+            # bug fixes go before features of any priority
+            t = min(remaining, key=lambda t: (t.kind != "bug", t.priority, overlap_count(t) > 0, t.number))
             remaining.remove(t)
             role = self.role_for(t)
             if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
@@ -440,6 +441,7 @@ class Engine:
 
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
+        self._close_split_parents()
         candidates = self.candidates()
         if not candidates:
             return
@@ -465,6 +467,21 @@ class Engine:
                 break
             if self.try_start(t, role):
                 slots -= 1
+
+    def _close_split_parents(self) -> None:
+        """A split parent becomes done once every child is done or dropped (once: it leaves `split`)."""
+        tickets = self.board.tickets()
+        for t in tickets:
+            if t.status != "split":
+                continue
+            kids = [c for c in tickets if str(c.meta.get("parent") or "") == t.id]
+            # A split parent with no children at all has nothing to wait for, so it closes too.
+            if any(c.status not in ("done", "dropped") for c in kids):
+                continue
+            why = self._blocking_why(t.id)
+            self.board.update(t.id, status="done", log=f"all {len(kids)} parts done: {t.id} is done")
+            if why:
+                self._needs_human(self.board.get(t.id), why, return_to="done")
 
     def ready(self, t: Ticket, tickets: list[Ticket]) -> bool:
         if t.status not in self.active:
@@ -898,11 +915,8 @@ class Engine:
         new_files = sorted((out / "tickets").glob("*.md"))
         if new_files:
             created = self._import_tickets(t, new_files)
-            why = self._blocking_why(t.id)
-            self.board.update(t.id, status="done", attempts=0,
+            self.board.update(t.id, status="split", attempts=0,
                               log=f"planner: split into {', '.join(created)}")
-            if why:
-                self._needs_human(self.board.get(t.id), why, return_to="done")
             self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
             return
         next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
@@ -923,6 +937,9 @@ class Engine:
         areas = _brain_areas(result.get("brain_areas"))
         if areas:
             extra["brain_areas"] = areas
+        kind = normalize_kind(result.get("kind"))
+        if kind and self.board.get(t.id).kind != "bug":  # a human's `bug` is never downgraded
+            extra["kind"] = kind
         then_note = f" then {', '.join(then_roles)}" if then_roles else ""
         self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
                           complexity=complexity, **extra,
@@ -960,10 +977,11 @@ class Engine:
             areas = _brain_areas(meta.get("brain_areas"))
             if areas:
                 extra["brain_areas"] = areas
+            kind = normalize_kind(meta.get("kind")) or parent.kind  # a part without its own kind inherits the parent's
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=int(meta.get("priority") or parent.priority), parent=parent.id,
-                depends_on=list(parent.depends_on), complexity=complexity, **extra,
+                depends_on=list(parent.depends_on), complexity=complexity, kind=kind, **extra,
             )
             mapping[key] = nt.id
         for key, meta, _ in pending:
@@ -1863,8 +1881,32 @@ class Engine:
         finally:
             gitops.git("update-ref", "-d", "refs/koi/release", cwd=repo, check=False)
 
-    def _release_inputs(self) -> tuple[list, list[str], dict[str, list[str]], int, str]:
-        """(tickets, unreleased changelog lines, open children by parent, commits, work-branch sha)."""
+    def _release_idle(self, everything: list) -> tuple[bool, bool]:
+        """(idle, blocked_long): no ticket in an open status; only needs_human ones left and the newest is old."""
+        open_status = {"backlog", "planned", "in_progress", "review", "testing", "merging"}
+        if any(t.status in open_status for t in everything):
+            return False, False
+        hours = self.cfg.git.release_idle_blocked_hours
+        stuck = [t for t in everything if t.status == "needs_human"]
+        if not stuck:
+            return True, False
+        if not hours:
+            return False, False
+        newest = None
+        for t in stuck:
+            raw = t.meta.get("updated")
+            try:
+                when = raw if isinstance(raw, dt.datetime) else dt.datetime.fromisoformat(str(raw))
+            except ValueError:
+                continue
+            newest = when if newest is None or when > newest else newest
+        if newest is None:
+            return False, False
+        return False, dt.datetime.now(newest.tzinfo) - newest >= dt.timedelta(hours=hours)
+
+    def _release_inputs(self) -> tuple[list, list[str], dict[str, list[str]], int, str, bool, bool]:
+        """(tickets, unreleased changelog lines, open children by parent, commits, work-branch sha, idle,
+        blocked_long)."""
         from koi import release as release_mod
 
         g, repo = self.cfg.git, self.cfg.repo
@@ -1880,7 +1922,7 @@ class Engine:
         for t in pending:
             pend = [p for p in t.ships_with if p in by_id and by_id[p].status != "done"]
             parent = t.meta.get("parent")
-            tickets.append(release_mod.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend))
+            tickets.append(release_mod.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend, t.kind))
         ref = f"refs/heads/{g.work_branch}"
         sha = gitops.git("rev-parse", "--verify", "-q", ref, cwd=repo, check=False)
         lines: list[str] = []
@@ -1892,7 +1934,8 @@ class Engine:
                      else (f"refs/tags/{self._last_tag()}" if self._last_tag() else None))
             if since and gitops.ref_exists(repo, since):
                 commits = len(gitops.unreleased_commits(repo, ref, since))
-        return tickets, lines, open_children, commits, sha
+        idle, blocked_long = self._release_idle(everything)
+        return tickets, lines, open_children, commits, sha, idle, blocked_long
 
     def _last_tag(self) -> str | None:
         try:
@@ -1921,14 +1964,15 @@ class Engine:
         from koi import release as release_mod
 
         g = self.cfg.git
-        tickets, lines, open_children, commits, sha = self._release_inputs()
-        key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent] for t in tickets], default=str).encode()
+        tickets, lines, open_children, commits, sha, idle, blocked_long = self._release_inputs()
+        key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent, t.kind] for t in tickets], default=str).encode()
                            + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
-                                         g.release_ask_model], sort_keys=True).encode()).hexdigest()
+                                         g.release_ask_model, idle, blocked_long], sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
         if key == self.store.get("release_decision_key") and last:
             return release_mod.Decision(last["action"], last["reason"]), False
-        d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits)
+        d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
+                               idle, blocked_long)
         if d.action == "unsure":
             if g.release == "auto" and g.release_ask_model:
                 yes, why = self._ask_release_model(tickets, lines)

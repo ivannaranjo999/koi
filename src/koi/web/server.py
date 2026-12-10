@@ -27,7 +27,7 @@ from urllib.parse import unquote, urlparse
 
 from koi.workflow import Workflow
 from koi import __version__, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
-from koi.board import Board, BrokenTicketError, normalize_id
+from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
 from koi.transcript import render
@@ -128,16 +128,16 @@ def run_row(r) -> dict:
     }
 
 
-def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset()) -> dict:
+def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset(), split_summary: str | None = None) -> dict:
     run = active.get(t.id)
     return {
-        "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority,
+        "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority, "kind": t.kind,
         "complexity": t.meta.get("complexity"), "risk": t.meta.get("risk"), "depends_on": t.depends_on, "branch": t.meta.get("branch"),
         "pr": t.meta.get("pr"), "updated": t.meta.get("updated"), "attempts": t.meta.get("attempts") or 0,
         "bounces": t.meta.get("bounces") or 0, "replans": t.meta.get("replans") or 0,
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
         "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
-        "human_actions": t.human_actions,
+        "human_actions": t.human_actions, "split_summary": split_summary,
     }
 
 
@@ -151,7 +151,7 @@ COLUMN_LABELS = {k: v[0] for k, v in workflow_mod.LANES.items()}  # single sourc
 def board_columns(cfg) -> list[dict]:
     """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done."""
     ids = [s for s in cfg.workflow.ids if s != "done"]
-    ids += [s for s in ("needs_human", "paused", "done") if s not in ids]
+    ids += [s for s in ("split", "needs_human", "paused", "done") if s not in ids]
     return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow)} for i in ids]
 
 
@@ -247,7 +247,7 @@ def project_detail(name: str) -> dict:
               for e in store.events(40)]
     tickets = board.tickets()
     waiting = _waiting_ids(cfg, tickets, active)
-    rows = [ticket_row(t, store, active, waiting) for t in tickets]
+    rows = [ticket_row(t, store, active, waiting, board.split_summary(t, tickets)) for t in tickets]
     return {"name": name, "release": release_info(cfg, store, board),
             "broken": [broken_row(b) for b in board.broken()],
             "columns": board_columns(cfg), "tickets": rows, "deps": depgraph.analyze(rows),
@@ -290,7 +290,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     waiting = _waiting_ids(cfg, tickets, active)
     warnings: list[str] = []
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
-    return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
+    return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets)), "text": t.text(), "blocked": blocked_info(t),
             "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
             "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),
@@ -422,6 +422,16 @@ def _text(body: dict, key: str, limit: int = 4000, required: bool = True) -> str
     return str(value).strip()[:limit]
 
 
+def _kind(body: dict, required: bool = False) -> str:
+    """`kind` is feature, bug or chore (default feature when absent)."""
+    if "kind" not in body and not required:
+        return "feature"
+    kind = normalize_kind(body.get("kind")) if isinstance(body.get("kind"), str) else None
+    if kind is None:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "kind must be feature, bug or chore")
+    return kind
+
+
 def _priority(body: dict, required: bool = False) -> int:
     """`priority` must be an integer 1-5; without it the legacy `urgent` flag means 1, else 3."""
     value = body.get("priority")
@@ -444,8 +454,17 @@ def post_action(path: str, body: dict) -> dict:
         title, _, rest = text.partition("\n")
         details = "\n".join(x for x in (rest.strip(), _text(body, "details", required=False)) if x) or None
         msg = ops.create_goal(Board.for_config(cfg), title[:120], details or (text if len(title) > 120 else None),
-                              _priority(body))
+                              _priority(body), kind=_kind(body))
         return {"ok": True, "message": msg}
+    m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/kind", path)
+    if m:
+        cfg = load_project(m.group(1))
+        board = Board.for_config(cfg)
+        try:
+            t = board.get(normalize_id(m.group(2)))
+        except KeyError:
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
+        return {"ok": True, "message": ops.set_kind(board, t.id, _kind(body, required=True))}
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/priority", path)
     if m:
         cfg = load_project(m.group(1))
@@ -521,7 +540,7 @@ def post_action(path: str, body: dict) -> dict:
         if mode == "new":
             name = _text(body, "name", 64)
             submit_request("new_project", name=name, idea=_text(body, "idea", required=False),
-                           auto_merge=bool(body.get("auto_merge", True)))
+                           auto_merge=bool(body.get("auto_merge", True)), ticket_kind=_kind(body))
             return {"ok": True, "message": f"creating {name}… it appears here in a few seconds"}
         if mode == "add":
             extra = {k: _text(body, k, n, False) for k, n in

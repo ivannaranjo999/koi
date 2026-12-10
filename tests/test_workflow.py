@@ -17,7 +17,7 @@ def _ok():
 
 def test_default_ids_match_board_statuses():
     ids = w.default_workflow().ids
-    assert ids == [s for s in board.STATUSES if s not in ("needs_human", "paused")]
+    assert ids == [s for s in board.STATUSES if s not in ("needs_human", "paused", "split")]
 
 
 @pytest.mark.parametrize("name", w.PRESETS)

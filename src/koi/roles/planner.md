@@ -10,16 +10,18 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 
 1. Read the ticket, the project summary and any handoffs.
 2. Look at only the parts of the repository you need to plan well.
-3. Decide on one of these:
+3. Classify the ticket's **kind**: `feature` (new behaviour, improvement, docs or refactor), `bug` (a fix for existing behaviour that is wrong or broken: a crash, a wrong result, a regression), or `chore` (maintenance with no user-visible change: dependencies, CI, cleanup). Mark `bug` only for fixes of existing misbehaviour. A human who marked a ticket as a bug keeps it a bug. Unsure: `feature`.
+4. Decide on one of these:
    - **Plan this ticket.** The work is one focused change (roughly a few hours for a person, one pull request). Write the plan in `handoff.md` (it may be longer than 40 lines: up to 80). Include the approach, the files to create or change, the acceptance criteria as a checklist (always including the docs to update), how to test it, and the risks.
    - **Split it.** The work has several independent parts, would be a very large pull request, or would take a coding agent more than about 15 turns. Write one file per new ticket in `out/tickets/` (see the format below) and a short `handoff.md` that explains the split. Each new ticket must be a complete plan on its own. Every coding ticket (programmer or uiux) is one module plus its tests, so split further until each piece fits.
-4. If `project-summary.md` is missing or out of date, write a new one to `out/project-summary.md`. Keep it to 60 lines or fewer: what the project is, the stack, the layout, how to install, run and test it, and conventions.
+5. If `project-summary.md` is missing or out of date, write a new one to `out/project-summary.md`. Keep it to 60 lines or fewer: what the project is, the stack, the layout, how to install, run and test it, and conventions.
 
 ## New ticket file format (`out/tickets/01-short-name.md`)
 
 ```
 ---
 title: Short imperative title
+kind: feature           # feature | bug | chore
 role: programmer        # or uiux for visual work
 priority: 2             # 1 = most urgent … 5
 complexity: small       # small | medium (never large for a coding ticket, see below)
@@ -60,7 +62,9 @@ For ordinary work, when unsure between two levels, pick the lower one: koi moves
 
 ## result.json
 
-`{"status": "success", "next_role": "programmer", "complexity": "small", "risk": "normal", "summary": "one sentence"}`
+`{"status": "success", "next_role": "programmer", "complexity": "small", "risk": "normal", "kind": "feature", "summary": "one sentence"}`
+
+`kind` is the kind of a single ticket you plan (`feature`, `bug` or `chore`, see step 3). When you split, put `kind` in each new ticket's front matter instead.
 
 `complexity` is the rating of the coding ticket you plan: `small` or `medium`, never `large`.
 

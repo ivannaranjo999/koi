@@ -109,7 +109,8 @@ def test_planner_split_creates_dependent_tickets(cfg):
     goal = e.board.create("Big goal")
     e.tick()  # start planner
     e.tick()  # collect result
-    assert e.board.get(goal.id).status == "done"
+    assert e.board.get(goal.id).status == "split"
+    assert e.board.split_summary(e.board.get(goal.id)) == "split → T-002, T-003 (0 of 2 done)"
     a, b = e.board.get("T-002"), e.board.get("T-003")
     assert a.status in ("planned", "in_progress") and (a.role, b.role) == ("programmer", "uiux")
     assert b.status == "planned"  # waits for T-002
@@ -274,6 +275,15 @@ def test_equal_priority_prefers_non_overlapping_but_priority_wins(cfg):
     assert [t.id for t, _ in e.candidates() if t.id != h.id][0] == b.id
     e.board.update(a.id, priority=1)
     assert [t.id for t, _ in e.candidates() if t.id != h.id][0] == a.id
+
+
+def test_bug_ticket_scheduled_before_priority_1_feature(cfg):
+    _parallel_cfg(cfg)
+    cfg.billing.max_parallel = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(1))
+    feat = e.board.create("Feat", status="planned", role="programmer", priority=1)
+    bug = e.board.create("Bug", status="planned", role="programmer", priority=3, kind="bug")
+    assert [t.id for t, _ in e.candidates()][0] == bug.id
 
 
 def test_union_file_touches_never_overlap(cfg):
@@ -719,7 +729,7 @@ def test_split_children_large_is_clamped_small_and_medium_kept(cfg):
     goal = e.board.create("Big goal")
     e.tick()
     e.tick()
-    assert e.board.get(goal.id).status == "done"
+    assert e.board.get(goal.id).status == "split"
     got = {x.title: x.meta["complexity"] for x in e.board.tickets() if x.meta.get("parent") == goal.id}
     assert got == {"Huge": "medium", "Screen": "medium", "Tiny": "small"}
 
@@ -1131,3 +1141,72 @@ def test_unknown_tool_at_run_time_sends_ticket_to_needs_human(cfg):
     assert t.status == "needs_human"
     assert e.runner.started == [] and e.store.runs(t.id) == []  # no run record for a run that never started
     assert any("nope" in ev["message"] for ev in e.store.events(limit=50))
+
+
+def _planner_kind(kind_out):
+    def agent(role, spec):
+        if role == "planner":
+            result = {"status": "success", "summary": "plan"}
+            if kind_out is not None:
+                result["kind"] = kind_out
+            write_result(spec, result, "plan\n")
+    return agent
+
+
+@pytest.mark.parametrize("human, planned, expected", [
+    ("feature", "bug", "bug"),        # the planner classifies a plain idea as a bug
+    ("bug", "feature", "bug"),        # a human's bug is never downgraded
+    ("feature", "chore", "chore"),
+    ("feature", "epic", "feature"),   # unknown values are ignored
+    ("feature", None, "feature"),     # no kind in the result: the ticket keeps its kind
+])
+def test_planner_kind_is_stored_unless_human_marked_bug(cfg, human, planned, expected):
+    e = make_engine(cfg, _planner_kind(planned))
+    e.board.create("Thing", kind=human)
+    e.tick(); e.tick()  # planner runs and its result is collected
+    assert e.board.get("T-001").kind == expected
+    assert e.board.get("T-001").status != "backlog"
+
+
+def test_split_parts_take_their_own_kind_or_the_parents(cfg):
+    def splitter(role, spec):
+        if role == "planner":
+            d = spec.workdir / "out" / "tickets"
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "01-fix.md").write_text("---\ntitle: Fix\nkind: bug\n---\n## Goal\nx\n")
+            (d / "02-tidy.md").write_text("---\ntitle: Tidy\nkind: nonsense\n---\n## Goal\ny\n")
+            write_result(spec, {"status": "success", "summary": "split", "kind": "bug"})
+
+    e = make_engine(cfg, splitter)
+    e.board.create("Chore goal", kind="chore")
+    e.tick(); e.tick()
+    assert e.board.get("T-002").kind == "bug"
+    assert e.board.get("T-003").kind == "chore"  # unknown part kind: inherits the parent's
+    assert e.board.get("T-001").kind == "chore"  # a split parent keeps its kind (the planner's kind is for one ticket)
+
+
+def test_split_parent_becomes_done_when_all_children_are(cfg):
+    e = make_engine(cfg, lambda role, spec: None)
+    parent = e.board.create("Big", status="split")
+    a = e.board.create("A", status="done", parent=parent.id)
+    b = e.board.create("B", status="needs_human", parent=parent.id)
+    e.schedule()
+    assert e.board.get(parent.id).status == "split"  # a child in needs_human keeps it open
+    assert e.project_state()[0] != "idle"
+    e.board.update(b.id, status="done")
+    e.schedule()
+    assert e.board.get(parent.id).status == "done"
+    n = e.board.get(parent.id).text().count("is done")
+    e.schedule()
+    assert e.board.get(parent.id).text().count("is done") == n  # once
+
+
+def test_old_done_split_parent_untouched_and_split_never_scheduled(cfg):
+    e = make_engine(cfg, lambda role, spec: None)
+    old = e.board.create("Old parent", status="done")
+    e.board.create("Kid", status="done", parent=old.id)
+    sp = e.board.create("Split", status="split")
+    e.board.create("Kid2", status="needs_human", parent=sp.id)
+    e.schedule()
+    assert e.board.get(old.id).status == "done"
+    assert [t for _, t in e.runner.started if t == sp.id] == []
