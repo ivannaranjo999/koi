@@ -26,6 +26,7 @@ LANES: dict[str, tuple[str, str]] = {
     "review": ("Review", "the reviewer checks the change"),
     "testing": ("Testing", "the tester runs the checks"),
     "ready_to_merge": ("Merging", "the change is merged into the work branch"),
+    "split": ("Split", "split into smaller tickets; done when they all are"),
     "done": ("Done", "merged"),
     "needs_human": ("Needs you", "a person must decide"),
     "paused": ("Paused", "set aside, koi ignores it"),

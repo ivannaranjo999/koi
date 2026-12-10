@@ -18,7 +18,7 @@ from koi.store import Store
 
 STATUS_ICON = {
     "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
-    "ready_to_merge": "⇡", "done": "✔", "needs_human": "!", "paused": "‖",
+    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖",
 }
 
 CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
@@ -102,6 +102,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     tickets = board.tickets()
     _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead)
     waiting_ids = {t.id for t in waiting}
+    all_t = tickets
     if not all_tickets:
         tickets = [t for t in tickets if t.status != "done"]
     if not tickets:
@@ -116,6 +117,9 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         rating = t.meta.get("complexity") or "?"
         if t.meta.get("risk") == "sensitive":
             rating += ", sensitive"
+        summary = board.split_summary(t, all_t)
+        if summary:
+            extra += f"  {summary}"
         lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{workflow_mod.lane_label(t.status, cfg.workflow)}] {t.title} ({rating}){cost_s}{extra}")
         for r in store.resolutions(ticket_id=t.id):
             if r["kind"] != "none":

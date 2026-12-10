@@ -20,6 +20,7 @@ STATUSES = (
     "review",  # reviewer
     "testing",  # tester
     "ready_to_merge",  # human merges the branch
+    "split",  # split into children; done when they all are (never scheduled)
     "done",
     "needs_human",
     "paused",
@@ -219,6 +220,22 @@ class Board:
             except (ValueError, yaml.YAMLError):
                 continue  # a half-saved or broken file; ignore until it parses
         return sorted(out, key=lambda t: t.number)
+
+    def children(self, parent_id: str, tickets: list[Ticket] | None = None) -> list[Ticket]:
+        """Tickets whose `parent` is `parent_id`, in id order."""
+        pid = normalize_id(parent_id)
+        return [c for c in (tickets if tickets is not None else self.tickets())
+                if str(c.meta.get("parent") or "") == pid]
+
+    def split_summary(self, t: Ticket, tickets: list[Ticket] | None = None) -> str | None:
+        """`split → T-122, T-123 (1 of 2 done)` for a ticket in status `split`, else None."""
+        if t.status != "split":
+            return None
+        kids = self.children(t.id, tickets)
+        if not kids:
+            return "split → (no parts found)"
+        done = sum(1 for c in kids if c.status in ("done", "dropped"))
+        return f"split → {', '.join(c.id for c in kids)} ({done} of {len(kids)} done)"
 
     def get(self, tid: str) -> Ticket:
         tid = normalize_id(tid)
