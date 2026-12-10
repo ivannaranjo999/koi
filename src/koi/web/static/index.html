@@ -313,8 +313,20 @@ async function api(path, body){
 }
 function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
 async function act(path, body, okMsg){ try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }catch(e){ toast(e.message, true); } }
-function ago(iso){ if(!iso) return ""; const s=(Date.now()-new Date(iso))/1000; if(s<60) return Math.floor(s)+"s"; if(s<3600) return Math.floor(s/60)+"m"; if(s<86400) return Math.floor(s/3600)+"h"; return Math.floor(s/86400)+"d"; }
-function hm(iso){ return iso? new Date(iso).toLocaleString([], {weekday:"short",hour:"2-digit",minute:"2-digit"}) : ""; }
+// One time format for the whole dashboard: the browser locale and time zone (a Spanish browser shows 24h, an English one 12h).
+// fmtTime = absolute date and time; relTime = "5 min. ago" (Intl, so it follows the same locale).
+const DT_ABS = new Intl.DateTimeFormat(undefined, {dateStyle:"medium", timeStyle:"short"});
+const DT_REL = new Intl.RelativeTimeFormat(undefined, {numeric:"auto", style:"short"});
+function parseTs(ts){ if(!ts) return null; const d=new Date(ts); return isNaN(d) ? null : d; }
+function fmtTime(ts){ const d=parseTs(ts); return d ? DT_ABS.format(d) : ""; }
+function relTime(ts){
+  const d=parseTs(ts); if(!d) return "";
+  const s=(d.getTime()-Date.now())/1000;
+  for (const [unit,secs] of [["day",86400],["hour",3600],["minute",60]]) if (Math.abs(s)>=secs) return DT_REL.format(Math.trunc(s/secs), unit);
+  return DT_REL.format(Math.trunc(s), "second");
+}
+// Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
+function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
 function money(v){ return "$"+(v||0).toFixed(2); }
 // Priority 1 (most urgent) sorts first; a missing or bad value counts as 3 (normal). Ties: by ticket number.
 function prioOf(t){ return Number(t.priority)||3; }
@@ -335,7 +347,7 @@ function renderHeader(o){
     for (const w of o.usage.windows){
       const bar = el("div",{class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage"});
       bar.append(el("i",{style:`width:${Math.min(w.pct,100)}%`}), el("b",{style:`left:${stop}%`,title:"koi stops here (your reserve)"}));
-      m.append(el("div",{class:"meter"}, el("div",{class:"lbl"}, el("span",{}, w.name), el("span",{}, `${Math.round(w.pct)}%`+(w.resets?` · resets ${hm(w.resets)}`:""))), bar));
+      m.append(el("div",{class:"meter"}, el("div",{class:"lbl"}, el("span",{}, w.name), el("span",{}, `${Math.round(w.pct)}%`+(w.resets?` · resets ${fmtTime(w.resets)}`:""))), bar));
     }
   } else m.append(el("span",{class:"muted small"}, o.gate || "usage: n/a"));
   if (o.gate) m.title = o.gate;
@@ -386,7 +398,7 @@ function renderAgents(o){
     const div = el("div",{class:"agent"},
       el("div",{class:"top"},
         el("div",{}, koiIcon("fish"), el("strong",{}, r.role), " · ", r.project, " ", el("span",{class:"muted"}, r.ticket)),
-        el("span",{class:"tag live"}, `${r.model} · ${ago(r.started)}`)),
+        el("span",{class:"tag live"}, `${r.model} · `, relEl(r.started))),
       el("div",{class:"row",style:"margin-top:8px"}, el("button",{class:"fit",onclick:()=>{ state.openRun = open?null:`${r.project}/${r.id}`; refresh(); }}, open?"Hide transcript":"Watch live"),
         el("button",{class:"fit ghost",onclick:()=>openTicket(r.project, r.ticket)}, "Ticket")));
     if (open){ const pre=el("pre",{id:"live-"+r.id},"loading…"); div.append(pre); loadTranscript(r.project, r.id, pre, true); }
@@ -486,7 +498,7 @@ async function renderProject(){
   const tb = el("tbody");
   for (const r of d.runs) tb.append(el("tr",{},
     el("td",{}, r.id), el("td",{}, r.ticket), el("td",{}, r.role), el("td",{title:r.model_reason||""}, r.model), el("td",{}, r.outcome||r.status),
-    el("td",{}, money(r.cost)), el("td",{}, r.turns), el("td",{}, ago(r.started)),
+    el("td",{}, money(r.cost)), el("td",{}, r.turns), el("td",{}, relEl(r.started)),
     el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(name,r)},"transcript"))));
   runs.append(el("table",{}, el("thead",{}, el("tr",{}, ...["run","ticket","role","model","outcome","cost","turns","age",""].map(h=>el("th",{},h)))), tb));
   // release
@@ -499,7 +511,7 @@ async function renderProject(){
       el("div",{class:"muted small"}, `Last release: ${rl.last_tag||"none yet"} · ${rl.work_branch} → ${rl.release_branch}${rl.mode==="auto"?" · releases automatically":""}`),
       el("button",{id:"releaseBtn",class:"fit",disabled:none,title:none?"Nothing to release":"",onclick:()=>{ if (confirm(`Release ${name}? This tags and pushes ${rl.release_branch}.`)) act(`/api/projects/${name}/release`); }}, "Release")),
     el("div",{id:"relDecision",class:"muted small"}, rl.decision
-      ? `Last release check (${new Date(rl.decision.at).toLocaleString()}): ${rl.decision.action} — ${rl.decision.reason}` + (rl.rules ? ` · rules: ${rl.rules.mode}, release_every ${rl.rules.release_every}` : "")
+      ? `Last release check (${fmtTime(rl.decision.at)}): ${rl.decision.action} — ${rl.decision.reason}` + (rl.rules ? ` · rules: ${rl.rules.mode}, release_every ${rl.rules.release_every}` : "")
       : "No release check yet."),
     rl.failed ? el("div",{class:"idlebox",role:"alert"}, "Last automatic release attempt: "+rl.failed) : null,
     none ? el("div",{class:"empty"},"Nothing merged since the last release.")
@@ -508,7 +520,7 @@ async function renderProject(){
   $("#tab-summary").replaceChildren(d.summary ? el("pre",{style:"max-height:none"}, d.summary) : el("div",{class:"empty"},"The planner writes this the first time it plans."));
   // events
   const ev = $("#events"); ev.replaceChildren();
-  for (const e of d.events) ev.append(el("div",{class:"ev "+e.kind}, el("div",{class:"k"}, `${hm(e.ts)} · ${e.kind}${e.ticket?" · "+e.ticket:""}`), el("div",{}, e.message.split("\n")[0])));
+  for (const e of d.events) ev.append(el("div",{class:"ev "+e.kind}, el("div",{class:"k"}, relEl(e.ts), ` · ${e.kind}${e.ticket?" · "+e.ticket:""}`), el("div",{}, e.message.split("\n")[0])));
   if (!d.events.length) ev.append(el("div",{class:"empty"},"Nothing yet."));
 }
 
@@ -580,7 +592,7 @@ async function renderHistory(name){
   if (state.seenFor!==name){ state.seenFor=name; state.seenCommits=null; }
   const first = state.seenCommits==null; const seenSet = state.seenCommits || new Set();
   const info = el("div",{class:"tags",style:"margin-bottom:8px"},
-    el("span",{class:"tag"}, h.source==="git" ? "live" : (h.updated ? `updated ${ago(h.updated)} ago` : "no snapshot")),
+    el("span",{class:"tag"}, h.source==="git" ? "live" : (h.updated ? el("span",{}, "updated ", relEl(h.updated)) : "no snapshot")),
     ...(h.work&&h.work.ahead!=null ? [el("span",{class:"tag"}, `${h.work.branch}: ${h.work.ahead} ahead / ${h.work.behind} behind ${h.work.release}`)] : []),
     ...(h.inflight||[]).map(b=>el("span",{class:"tag"}, `${b.name} @ ${b.sha.slice(0,7)}`)),
     ...(h.tags||[]).slice(-8).map(t=>el("span",{class:"tag"}, `🏷 ${t.name}`)));
@@ -591,7 +603,7 @@ async function renderHistory(name){
     const fresh = !first && !seenSet.has(c.sha); seenSet.add(c.sha);
     tb.append(el("tr",{class:fresh?"fresh":"",tabindex:0,role:"button",onclick:()=>openCommit(name,c.sha),onkeydown:e=>{if(e.key==="Enter")openCommit(name,c.sha);}},
       el("td",{}, c.short), el("td",{}, c.subject, ...c.refs.map(r=>el("span",{class:"tag",style:"margin-left:6px"}, r))),
-      el("td",{}, c.author), el("td",{}, ago(c.ts))));
+      el("td",{}, c.author), el("td",{}, relEl(c.ts))));
   }
   state.seenCommits = seenSet;
   box.replaceChildren(info, ...(warn?[warn]:[]), el("table",{}, el("thead",{}, el("tr",{}, ...["commit","message","author","age"].map(x=>el("th",{},x)))), tb));
@@ -599,7 +611,7 @@ async function renderHistory(name){
 async function openCommit(project, sha){
   let c; try{ c = await api(`/api/projects/${project}/commits/${sha}`); }catch(e){ toast(e.message,true); return; }
   $("#dTitle").textContent = `${c.short} · ${c.message.split("\n")[0]}`;
-  $("#dBody").replaceChildren(el("div",{class:"tags"}, el("span",{class:"tag"}, c.author), el("span",{class:"tag"}, c.ts||""), ...c.refs.map(r=>el("span",{class:"tag"}, r))),
+  $("#dBody").replaceChildren(el("div",{class:"tags"}, el("span",{class:"tag"}, c.author), el("span",{class:"tag"}, fmtTime(c.ts)), ...c.refs.map(r=>el("span",{class:"tag"}, r))),
     el("pre",{style:"max-height:none"}, c.message), el("h2",{style:"margin-top:18px"},"Changed files"), el("pre",{style:"max-height:none"}, c.stat));
   state.drawer = null; $("#drawer").classList.add("open"); $("#dClose").focus();
 }
