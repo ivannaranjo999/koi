@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import json
 import subprocess
 from pathlib import Path
 
@@ -70,7 +71,7 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
     cfg_path.write_text(config_mod.TEMPLATE.format(
         name=name, repo=repo, billing=billing, runner=runner, release_branch=base_branch,
         work_branch=work_branch or base_branch,
-        auto_merge="true" if auto_merge else "false", verify=f'"{verify}"' if verify else "null"))
+        auto_merge="true" if auto_merge else "false", verify=json.dumps(verify) if verify else "null"))
     paths.ensure_secret_file(paths.project_env(name), PROJECT_ENV)
     paths.ensure_secret_file(paths.secrets_env(), SHARED_ENV)
     pdir = paths.project_dir(name)

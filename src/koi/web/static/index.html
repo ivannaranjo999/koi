@@ -213,6 +213,7 @@ details.fam{margin:6px 0 10px}
       <h2>Add an existing repository</h2>
       <div class="idea">
         <input id="addRepo" placeholder="/home/you/Code/github.com/you/project" aria-label="Repository path">
+        <div id="addDetect" class="small muted" style="margin:6px 0"></div>
         <div class="row"><label class="fit small muted"><input type="checkbox" id="addMerge" style="width:auto" checked> koi merges by itself</label><button id="addBtn">Add</button></div>
       </div>
     </div>
@@ -718,7 +719,31 @@ $("#ideaSend").addEventListener("click", async ()=>{
   if (r){ $("#ideaText").value=""; $("#newName").value=""; $("#ideaPriority").value="3"; }
 });
 $("#ideaText").addEventListener("keydown", e=>{ if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) $("#ideaSend").click(); });
-$("#addBtn").addEventListener("click", ()=>{ const repo=$("#addRepo").value.trim(); if(!repo) return toast("Path to a git repository, please.", true); act("/api/projects",{mode:"add", repo, auto_merge:$("#addMerge").checked}).then(r=>{ if(r) $("#addRepo").value=""; }); });
+// "Add": detect the setup for the path (what koi found, editable), then add with the chosen values.
+let addDet = null;
+const ADD_FIELDS = [["name","Name",""],["base_branch","Release branch","branch"],["work_branch","Work branch","branch"],["verify","Test command","verify"]];
+function addVal(id){ const e=$("#"+id); return e ? e.value.trim() : ""; }
+async function detectRepo(){
+  const repo=$("#addRepo").value.trim(), box=$("#addDetect"); addDet=null; box.replaceChildren();
+  if(!repo) return;
+  let d; try{ d = await api("/api/detect",{repo}); }catch(e){ d={error:e.message}; }
+  if($("#addRepo").value.trim()!==repo) return;
+  if(d.error){ box.textContent = d.error+" - Add still works with defaults."; return; }
+  addDet = d;
+  const src = d.verify_source ? `detected from ${d.verify_source}` : "nothing detected";
+  const row = (id,label,val,hint)=>el("label",{class:"small"},label+" ",el("input",{id,value:val||"",placeholder:hint||""}),hint?el("span",{class:"muted"}," "+hint):"");
+  const sel = el("select",{id:"addRunner"},...["docker","local"].map(r=>el("option",{value:r,selected:r===d.runner},r)));
+  box.append(row("addName","Name",repo.replace(/\/+$/,"").split("/").pop(),""),
+    row("addBase","Release branch",d.base_branch,"detected"), row("addWork","Work branch",d.work_branch||"","dev/develop if present"),
+    row("addVerify","Test command",d.verify_command,src),
+    el("label",{class:"small"},"Runner ",sel,el("span",{class:"muted"},d.docker?" Docker found":" Docker not found")),
+    el("div",{},`Host: ${d.git_host}. Rules files: ${d.rules_files.join(", ")||"none"}. AI CLIs: ${d.ai_clis.join(", ")||"none"}.`));
+}
+$("#addRepo").addEventListener("change", detectRepo);
+$("#addBtn").addEventListener("click", ()=>{ const repo=$("#addRepo").value.trim(); if(!repo) return toast("Path to a git repository, please.", true);
+  const body={mode:"add", repo, auto_merge:$("#addMerge").checked};
+  if(addDet){ const v={name:addVal("addName"),base_branch:addVal("addBase"),work_branch:addVal("addWork"),verify:addVal("addVerify"),runner:addVal("addRunner")}; for(const k in v) if(v[k]) body[k]=v[k]; }
+  act("/api/projects",body).then(r=>{ if(r){ $("#addRepo").value=""; $("#addDetect").replaceChildren(); addDet=null; } }); });
 $("#stopall").addEventListener("click", ()=>{ if (confirm("Stop every running agent and pause all projects? Work is kept.")) act("/api/stop"); });
 $("#projPause").addEventListener("click", ()=>{ const p = state.overview.projects.find(x=>x.name===state.selected); act(`/api/projects/${state.selected}/${p.paused?"resume":"pause"}`, p.paused?{force:true}:{}); });
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });

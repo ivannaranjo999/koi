@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from koi import __version__, config as config_mod, depgraph, gitops, modelstats, ops, paths, settings as settings_mod
+from koi import __version__, config as config_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
 from koi.board import STATUSES, Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -442,6 +442,8 @@ def post_action(path: str, body: dict) -> dict:
     if path == "/api/stop":
         submit_request("stop_runs")
         return {"ok": True, "message": "stopping all runs…"}
+    if path == "/api/detect":
+        return detect_repo(_text(body, "repo", 500))
     if path == "/api/projects":
         mode = body.get("mode")
         if mode == "new":
@@ -450,11 +452,31 @@ def post_action(path: str, body: dict) -> dict:
                            auto_merge=bool(body.get("auto_merge", True)))
             return {"ok": True, "message": f"creating {name}… it appears here in a few seconds"}
         if mode == "add":
+            extra = {k: _text(body, k, n, False) for k, n in
+                     (("verify", 500), ("base_branch", 100), ("work_branch", 100), ("runner", 10))}
+            if extra["runner"] not in (None, "docker", "local"):
+                raise ApiError(HTTPStatus.BAD_REQUEST, "runner must be 'docker' or 'local'")
+            for k in ("base_branch", "work_branch"):
+                v = extra[k]
+                if v and (not re.fullmatch(r"[A-Za-z0-9._/-]+", v) or v.startswith("-") or ".." in v):
+                    raise ApiError(HTTPStatus.BAD_REQUEST, f"{k} is not a valid git branch name")
             submit_request("add_project", repo=_text(body, "repo", 500), name=_text(body, "name", 64, False),
-                           auto_merge=bool(body.get("auto_merge", False)))
+                           auto_merge=bool(body.get("auto_merge", False)),
+                           **{k: v for k, v in extra.items() if v})
             return {"ok": True, "message": "adding the project…"}
         raise ApiError(HTTPStatus.BAD_REQUEST, "mode must be 'new' or 'add'")
     raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")
+
+
+def detect_repo(repo: str) -> dict:
+    """What koi detects for a repo path; `{"error": ...}` when it is not a readable git repo (the UI then adds plainly)."""
+    try:
+        path = Path(repo).expanduser()
+        if not (path / ".git").exists():
+            return {"error": f"{path} is not a git repository (or not visible to the dashboard)"}
+        return detect_mod.detect(path).to_dict()
+    except OSError as e:
+        return {"error": f"cannot read {repo}: {e.strerror or e}"}
 
 
 # --------------------------------------------------------------------- settings
