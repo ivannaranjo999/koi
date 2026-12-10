@@ -31,7 +31,7 @@ from typing import Any
 
 import yaml
 
-from koi import config as config_mod, executors, paths, yamledit
+from koi import coauthor, config as config_mod, executors, paths, yamledit
 
 SCOPES = ("global", "project", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -169,6 +169,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
         "auto_merge": ("bool", "git", "merge by itself once review and tests pass", {}),
         "verify_command": ("str", "git", "run on the merged code before pushing (null: skip)", {"nullable": True}),
+        "co_author": ("str", "git", "Co-authored-by credit on commits: \"Name <email>\" (e.g. a GitHub noreply address) "
+                      "instead of the requester's git identity, or off for none (null: the requester)",
+                      {"nullable": True}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),
@@ -385,6 +388,8 @@ def validate(setting: Setting, value: Any) -> Any:
     if s.type in ("str", "path"):
         if not isinstance(value, str) or not value.strip() or "\n" in value:
             raise ValueError(f"{s.key}: expected non-empty text on one line{_what(s, value)}")
+        if s.key == "git.co_author" and not coauthor.valid_setting(value):
+            raise ValueError(f"{s.key}: expected Name <email> or off{_what(s, value)}")
         return value
     if s.type in ("list_int", "list_str"):
         item = int if s.type == "list_int" else str

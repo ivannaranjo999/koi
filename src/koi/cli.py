@@ -11,7 +11,7 @@ import textwrap
 import time
 from pathlib import Path
 
-from koi import __version__, config as config_mod, human_actions, ops, paths, prompt
+from koi import __version__, coauthor, config as config_mod, human_actions, ops, paths, prompt
 from koi import workflow as w
 from koi.board import STATUSES, Board, normalize_id
 
@@ -325,7 +325,8 @@ def cmd_goal(args) -> int:
     if args.text:
         cfg = _cfg(args)
         print(ops.create_goal(Board(cfg.board_dir), " ".join(args.text), args.details, args.priority,
-                              kind="bug" if args.bug else "feature"))
+                              kind="bug" if args.bug else "feature",
+                              requested_by=coauthor.local_identity(cfg.repo)))
         return 0
     if not prompt.interactive(args):
         _missing(args.cmd, "text")
@@ -335,7 +336,8 @@ def cmd_goal(args) -> int:
         print("nothing created")
         return 1
     title, details, priority = made
-    print(ops.create_goal(Board(cfg.board_dir), title, details, priority, kind="bug" if args.bug else "feature"))
+    print(ops.create_goal(Board(cfg.board_dir), title, details, priority, kind="bug" if args.bug else "feature",
+                          requested_by=coauthor.local_identity(cfg.repo)))
     return 0
 
 
