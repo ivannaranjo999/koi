@@ -15,7 +15,7 @@ import shutil
 import signal
 import threading
 import traceback
-from dataclasses import dataclass
+from dataclasses import dataclass, fields as dc_fields
 from pathlib import Path
 from typing import Any
 
@@ -25,6 +25,7 @@ from koi import brain as brain_mod
 from koi import conflicts, gitops, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, parse as parse_ticket
+from koi import config as config_mod
 from koi.config import TIERS, Config
 from koi.notify import Notifier
 from koi.runners import RunSpec
@@ -168,6 +169,7 @@ class Engine:
         self._last_gate_reason: str | None = None
         self._work_branch_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
+        self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
     # ------------------------------------------------------------------ loop
@@ -203,7 +205,43 @@ class Engine:
         except gitops.GitError as e:
             self.notify(f"could not prepare work branch {g.work_branch}: {e}", kind="error")
 
+    def _cfg_stamp(self) -> int | None:
+        try:
+            return self.cfg.config_path.stat().st_mtime_ns
+        except OSError:
+            return None
+
+    # Fixed while koi runs: identity, paths and secrets (the runner kind is kept too, see reload_config).
+    _CFG_KEEP = ("name", "repo", "dir", "state_dir", "secrets")
+
+    def reload_config(self) -> bool:
+        """Re-read the project yaml when its mtime changed; keep the old config (and say so once) if it is broken.
+
+        The Config object is updated in place so the budget, runner and bot, which share it, see the new values.
+        """
+        stamp = self._cfg_stamp()
+        if stamp is None or stamp == self._cfg_mtime:
+            return False
+        self._cfg_mtime = stamp  # one attempt per mtime: a broken file is reported once, not every tick
+        try:
+            new = config_mod.load(self.cfg.name, with_secrets=False)
+        except Exception as e:
+            self.notify(f"{self.cfg.name}: koi.yaml changed but is invalid ({describe_error(e)}); "
+                        "keeping the previous settings", kind="error")
+            return False
+        kind = self.cfg.runner.kind
+        for f in dc_fields(self.cfg):
+            if f.name not in self._CFG_KEEP:
+                setattr(self.cfg, f.name, getattr(new, f.name))
+        if self.cfg.runner.kind != kind:
+            self.cfg.runner.kind = kind
+            self.notify(f"{self.cfg.name}: runner.kind changes need a restart (`koi down && koi up`)", push=False)
+        self.store.event("config_reload", self.cfg.name)
+        self.notify(f"{self.cfg.name}: settings reloaded from koi.yaml", push=False)
+        return True
+
     def tick(self) -> None:
+        self.reload_config()
         self.ensure_work_branch()
         self._poll_bot()
         self.check_runs()
