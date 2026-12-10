@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import fnmatch
 import json
+import random
 import re
 import shutil
 import signal
@@ -19,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from koi import budget as budget_mod
+from koi import modelstats
 from koi import brain as brain_mod
 from koi import conflicts, gitops, ops, paths, prompts
 from koi import runners as runners_mod
@@ -399,23 +401,32 @@ class Engine:
         self.notify(f"Pausing: {reason}. Resuming at {local}.", kind="pause")
 
     # ------------------------------------------------------------------- runs
-    def _tier_index(self, t: Ticket, role: str, extra: int = 0) -> int:
-        """Tier for a role: routing by complexity -> risk floor -> one up per `escalate_after` failures -> kept (min_tier) floor.
+    def _failures(self, t: Ticket, role: str) -> int:
+        failures = int(t.meta.get("attempts") or 0)
+        if role in CODING_ROLES:
+            failures += int(t.meta.get("bounces") or 0)
+        if role == "planner":
+            failures += int(t.meta.get("replans") or 0)
+        return failures
 
-        `extra` counts failures the ticket does not record (the resolver's failed tries)."""
+    def _complexity(self, t: Ticket) -> str:
         m = self.cfg.models
         complexity = str(t.meta.get("complexity") or m.default_complexity)
-        if complexity not in TIERS:
-            complexity = m.default_complexity
-        tier = TIERS.index(m.routing.get(role, {}).get(complexity, "medium"))
+        return complexity if complexity in TIERS else m.default_complexity
+
+    def _tier_index(self, t: Ticket, role: str, extra: int = 0, base: int | None = None) -> int:
+        """Tier for a role: routing by complexity -> risk floor -> one up per `escalate_after` failures -> kept (min_tier) floor.
+
+        `extra` counts failures the ticket does not record (the resolver's failed tries). `base` replaces the
+        routing tier (a learned choice, see choose_model)."""
+        m = self.cfg.models
+        if base is None:
+            base = TIERS.index(m.routing.get(role, {}).get(self._complexity(t), "medium"))
+        tier = base
         if t.meta.get("risk") == "sensitive":
             tier = max(tier, TIERS.index("medium"))
         if m.escalate:
-            failures = int(t.meta.get("attempts") or 0)
-            if role in CODING_ROLES:
-                failures += int(t.meta.get("bounces") or 0)
-            if role == "planner":
-                failures += int(t.meta.get("replans") or 0)
+            failures = self._failures(t, role)
             # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
             tier = min(tier + failures // max(1, m.escalate_after) + extra, len(TIERS) - 1)
         kept = t.meta.get("min_tier")
@@ -423,18 +434,51 @@ class Engine:
             tier = max(tier, TIERS.index(kept))
         return tier
 
-    def model_for(self, t: Ticket, role: str) -> str:
-        """Pick the lightest model that fits (see _tier_index). A fixed ticket or role model wins."""
+    def choose_model(self, t: Ticket, role: str) -> tuple[str, str]:
+        """(model, reason). A fixed ticket or role model wins; else default routing, refined by what the
+        run history says is good enough (modelstats). Escalation and `min_tier` still act as a floor."""
         fixed = str(t.meta.get("model") or "auto")
         if fixed != "auto":
-            return fixed
+            return fixed, "fixed by ticket"
         if self.cfg.roles[role].model != "auto":
-            return self.cfg.roles[role].model
-        return self.cfg.models.model(TIERS[self._tier_index(t, role)])
+            return self.cfg.roles[role].model, f"fixed by {role} config"
+        m = self.cfg.models
+        complexity = self._complexity(t)
+        risk = str(t.meta.get("risk") or "normal")
+        default = self._tier_index(t, role)
+        default_model = m.model(TIERS[default])
+        reason = f"default routing: {role} {complexity}/{risk} → {default_model}"
+        lc = m.learning
+        if not lc.enabled:
+            return default_model, reason
+        try:
+            table = modelstats.scores(self.store, half_life_days=lc.half_life_days)
+            failures = self._failures(t, role)
+            choice = modelstats.choose(table, "claude", role, complexity, risk, [m.model(x) for x in TIERS],
+                                       default, lc, self._explore_roll(), failures)
+        except Exception as e:  # learning must never stop a run from starting
+            self.store.event("learning_error", f"model learning failed: {e}", t.id)
+            return default_model, reason
+        if choice is None:
+            return default_model, reason
+        tier = self._tier_index(t, role, base=choice.tier)
+        if failures or risk == "sensitive":
+            tier = max(tier, default)
+        if choice.kind == "explore" and tier != choice.tier:
+            return default_model, reason
+        return m.model(TIERS[tier]), choice.reason
+
+    def model_for(self, t: Ticket, role: str) -> str:
+        """Pick the lightest model that fits (see _tier_index, choose_model)."""
+        return self.choose_model(t, role)[0]
+
+    def _explore_roll(self) -> float:
+        return random.random()
 
     def start_run(self, t: Ticket, role: str) -> int:
-        model = self.model_for(t, role)
-        run_id = self.store.add_run(t.id, role, model)
+        model, why_model = self.choose_model(t, role)
+        run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
+                                    risk=str(t.meta.get("risk") or "normal"), model_reason=why_model)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
         try:
             for sub in ("ctx/handoffs", "out/tickets", "out/brain", "home"):
@@ -807,9 +851,26 @@ class Engine:
             else:
                 self.publish(self.board.get(t.id))
         else:
+            self._judge(t.id, "reviewer", 0)  # the reviewer approved what the tester then rejected
             self._bounce(t, "tests failed")
 
+    def _judge(self, tid: str, role: str | tuple[str, ...], q: int) -> None:
+        """Record whether the latest run of `role` on a ticket was good (1) or bad (0). Never raises."""
+        try:
+            run = self.store.last_run(tid, role)
+            if run is not None and run["status"] != "interrupted":
+                self.store.set_quality(run["id"], q)
+        except Exception as e:
+            self.store.event("learning_error", f"could not record run quality: {e}", tid)
+
+    def _judge_merged(self, tid: str) -> None:
+        try:
+            self.store.mark_good(tid)
+        except Exception as e:
+            self.store.event("learning_error", f"could not record run quality: {e}", tid)
+
     def _bounce(self, t: Ticket, why: str) -> None:
+        self._judge(t.id, CODING_ROLES, 0)
         bounces = int(t.meta.get("bounces") or 0) + 1
         if bounces >= self.cfg.limits.max_bounces:
             self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)")
@@ -829,6 +890,7 @@ class Engine:
                               log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'} to rebase")
 
     def _fail(self, t: Ticket, role: str, reason: str) -> None:
+        self._judge(t.id, role, 0)
         t = self.board.get(t.id)
         attempts = int(t.meta.get("attempts") or 0) + 1
         if attempts >= self.cfg.limits.max_attempts:
@@ -842,6 +904,7 @@ class Engine:
 
     def _replan(self, t: Ticket, why: str) -> None:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
+        self._judge(t.id, "planner", 0)
         replans = int(t.meta.get("replans") or 0)
         if replans >= self.cfg.limits.max_replans:
             self._needs_human(t, f"{why} (already re-planned {replans}x)", return_to=t.status)
@@ -1026,6 +1089,8 @@ class Engine:
                 group_note = (f"\nThe merged code held {', '.join(m.id for m in members)} together "
                               "(they ship together); any of them may cause it.\n") if grouped else ""
                 for m in members:
+                    self._judge(m.id, "reviewer", 0)  # approved code that fails once merged
+                    self._judge(m.id, CODING_ROLES, 0)
                     self.board.add_handoff(m.id, "coordinator", (
                         f"# {m.id} · coordinator\n## Checks failed after merging with the latest "
                         f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n{group_note}\n"
@@ -1039,6 +1104,7 @@ class Engine:
             self.store.set(f"resolver:{m.id}", None)
             together = f", together with {', '.join(i for i in ids if i != m.id)}" if grouped else ""
             extra = {"conflict_with_base": False} if self.board.get(m.id).meta.get("conflict_with_base") else {}
+            self._judge_merged(m.id)
             self.board.update(m.id, status="done", merged=info[:12], **extra,
                               log=f"merged into {g.work_branch} ({info[:12]}{together})")
         if grouped:
@@ -1382,6 +1448,7 @@ class Engine:
                     continue
                 branch = t.meta["branch"]
                 if gitops.is_merged(self.cfg.repo, branch, base, t.id):
+                    self._judge_merged(t.id)
                     self.board.update(t.id, status="done", log="merged")
                     self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
                     self._note_unreleased(t.id)
