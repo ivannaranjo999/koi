@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Per-project agent role prompts: `projects/<n>/roles/NAME.md` overrides a built-in role or adds a custom one (several roles can be combined into one system prompt); `koi role list|edit|diff|reset` manages them; new built-in `security` reviewer prompt (not scheduled by the engine yet) (T-088).
 
 ## v0.1.0 (2026-12-10)
 - New `src/koi/workflow.py` and a `workflow:` project config key: the pipeline as validated data with presets `standard`, `solo`, `strict`, `docs-only`; parsed only, the engine behaves as before (T-087).
