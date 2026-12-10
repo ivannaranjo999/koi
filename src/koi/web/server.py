@@ -136,6 +136,7 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "bounces": t.meta.get("bounces") or 0, "replans": t.meta.get("replans") or 0,
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
         "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
+        "human_actions": t.human_actions,
     }
 
 
@@ -295,6 +296,19 @@ def ticket_detail(name: str, tid: str) -> dict:
             "resolutions": [{"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
                              "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
                             for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"]}
+
+
+def actions_view() -> dict:
+    """Open human actions across all projects (read-only)."""
+    out = []
+    for name in config_mod.projects():
+        try:
+            board = Board.for_config(load_project(name))
+            for t, a in ops.open_human_actions(board):
+                out.append({"project": name, "ticket": t.id, "title": t.title, **a})
+        except Exception:
+            continue
+    return {"actions": out}
 
 
 def models_view(name: str) -> dict:
@@ -732,6 +746,7 @@ def role_diff(project: str, role: str) -> dict:
 
 # --------------------------------------------------------------------- HTTP
 GETS = [
+    (re.compile(r"/api/actions"), lambda m: actions_view()),
     (re.compile(r"/api/projects/([^/]+)/workflow"), lambda m: workflow_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/roles"), lambda m: roles_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/roles/([^/]+)/diff"), lambda m: role_diff(m.group(1), unquote(m.group(2)))),

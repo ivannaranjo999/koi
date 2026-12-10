@@ -22,7 +22,7 @@ from typing import Any
 from koi import budget as budget_mod
 from koi import modelstats
 from koi import brain as brain_mod
-from koi import conflicts, executors, gitops, ops, paths, prompts
+from koi import conflicts, executors, gitops, human_actions, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, parse as parse_ticket
 from koi import config as config_mod
@@ -756,6 +756,7 @@ class Engine:
         self.store.update_run(run["id"], status="finished" if ok else "failed", outcome=outcome)
         self.store.event("run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid)
 
+        self._record_human_actions(t, role, result)
         if result.get("status") == "needs_human":
             qs = result.get("questions") or []
             why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
@@ -779,6 +780,34 @@ class Engine:
             else:
                 self._after_custom(t, result, stage)
         self._cleanup(run)
+
+    def _record_human_actions(self, t: Ticket, role: str, result: dict) -> None:
+        """Store the run's `human_actions`, log and notify each new one. Never fails the run."""
+        try:
+            new = human_actions.normalize(result.get("human_actions"), role)
+            if not new:
+                return
+            allv, added = human_actions.merge(self.board.get(t.id), new)
+            if not added:
+                return
+            self.board.update(t.id, human_actions=allv,
+                              log=f"{role}: needs you: " + "; ".join(human_actions.describe(a) for a in added))
+            for a in added:
+                self.store.event("human_action", f"{a['id']} {a['what']}", t.id)
+                text = f"{t.id} “{t.title}”: {role} needs you to do something{' (blocks done)' if a['blocking'] else ''}: {a['what']}"
+                for label in ("why", "how"):
+                    if a.get(label):
+                        text += f"\n{label.capitalize()}: {a[label]}"
+                self.notify(text, t.id, kind="human_action")
+        except Exception as e:
+            self.store.event("human_action_error", f"could not record human_actions: {e}", t.id)
+
+    def _blocking_why(self, tid: str) -> str | None:
+        try:
+            b = human_actions.blocking_open(self.board.get(tid))
+        except (KeyError, BrokenTicketError):
+            return None
+        return f"blocking human action open: {b[0].get('what', '')}" if b else None
 
     def _integrate_pending(self, tid: str) -> None:
         """A merge skipped this ticket while its agent ran: update its branch now. Never fails the run."""
@@ -827,8 +856,11 @@ class Engine:
         new_files = sorted((out / "tickets").glob("*.md"))
         if new_files:
             created = self._import_tickets(t, new_files)
+            why = self._blocking_why(t.id)
             self.board.update(t.id, status="done", attempts=0,
                               log=f"planner: split into {', '.join(created)}")
+            if why:
+                self._needs_human(self.board.get(t.id), why, return_to="done")
             self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
             return
         next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
@@ -1271,6 +1303,8 @@ class Engine:
                 self.store.event("merge", "kind=none", m.id)  # clean merge (conflicts counted when they happen)
             self.board.update(m.id, status="done", merged=info[:12], **extra,
                               log=f"merged into {g.work_branch} ({info[:12]}{together})")
+            if (why := self._blocking_why(m.id)):
+                self._needs_human(self.board.get(m.id), why, return_to="done")
         if grouped:
             self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
         else:
@@ -1614,6 +1648,8 @@ class Engine:
                 if gitops.is_merged(self.cfg.repo, branch, base, t.id):
                     self._judge_merged(t.id)
                     self.board.update(t.id, status="done", log="merged")
+                    if (why := self._blocking_why(t.id)):
+                        self._needs_human(self.board.get(t.id), why, return_to="done")
                     self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
                     self._note_unreleased(t.id)
                     self.apply_brain(t)
