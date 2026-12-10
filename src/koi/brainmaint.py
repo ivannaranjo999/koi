@@ -1,0 +1,195 @@
+"""Brain maintenance without AI: check the notes against the repo and apply the one safe fix.
+
+Pure stdlib. `check` reports; `fix` only appends rows for unlisted files to an
+`## Unlisted files` section (never deletes or rewrites human-written lines);
+`attention` and `write_attention` turn what is left into a file for a human.
+"""
+from __future__ import annotations
+
+import re
+import subprocess
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+
+from . import brain
+
+SECTION = "## Unlisted files"
+PLACEHOLDER = "(new file, describe me)"
+SOURCE_EXT = {".py", ".sh", ".js", ".ts", ".html", ".css", ".md"}
+_SOURCE_DIRS = ("src/", "scripts/")  # tracked files here count as source; tests/docs are named in area notes by hand
+_BACKTICK = re.compile(r"`([^`\n]+)`")
+_PATHLIKE = re.compile(r"^[\w.\-]+(?:/[\w.\-]+)*/?$")
+
+
+@dataclass
+class Report:
+    missing_paths: list[str] = field(default_factory=list)
+    broken_links: list[str] = field(default_factory=list)
+    oversize: list[str] = field(default_factory=list)
+    unlisted: list[str] = field(default_factory=list)
+
+    def clean(self) -> bool:
+        return not (self.missing_paths or self.broken_links or self.oversize or self.unlisted)
+
+
+def _map_notes(brain_dir: Path) -> list[Path]:
+    if not brain_dir.is_dir():
+        return []
+    return [p for p in sorted(brain_dir.glob("Map*.md")) if p.name == "Map.md" or brain._AREA.match(p.name)]
+
+
+def _read(p: Path) -> str:
+    try:
+        return p.read_text()
+    except (OSError, UnicodeDecodeError):
+        return ""
+
+
+def _is_repo_path(tok: str) -> bool:
+    if any(c in tok for c in "*?[]{}<>") or "://" in tok or tok.startswith(("~", "/")):
+        return False
+    if not _PATHLIKE.match(tok):
+        return False
+    return "/" in tok or PurePosixPath(tok).suffix in SOURCE_EXT | {".yaml", ".yml", ".json", ".toml"}
+
+
+def _row_paths(text: str) -> list[str]:
+    """Backticked repo paths in the first cell of each markdown table row."""
+    out: list[str] = []
+    for line in text.splitlines():
+        s = line.strip()
+        if not s.startswith("|"):
+            continue
+        cells = s.split("|")
+        if len(cells) < 3:
+            continue
+        out += [t.strip() for t in _BACKTICK.findall(cells[1]) if _is_repo_path(t.strip())]
+    return out
+
+
+def _named(text: str) -> set[str]:
+    return {t.strip() for t in _BACKTICK.findall(text) if _is_repo_path(t.strip())}
+
+
+def _tracked(repo: Path) -> list[str] | None:
+    try:
+        r = subprocess.run(["git", "-C", str(repo), "ls-files"], capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0:
+        return None
+    return [ln for ln in r.stdout.splitlines() if ln]
+
+
+def _is_source(path: str) -> bool:
+    return path.startswith(_SOURCE_DIRS) and PurePosixPath(path).suffix in SOURCE_EXT \
+        and "__pycache__" not in path and PurePosixPath(path).name != "__init__.py"
+
+
+def _covered(path: str, named: set[str]) -> bool:
+    if path in named:
+        return True
+    return any(n.endswith("/") and path.startswith(n) for n in named)
+
+
+def check(brain_dir: Path, repo: Path, max_lines: int) -> Report:
+    brain_dir, repo = Path(brain_dir), Path(repo)
+    rep = Report()
+    named: set[str] = set()
+    for note in _map_notes(brain_dir):
+        text = _read(note)
+        named |= _named(text)
+        for p in _row_paths(text):
+            if not (repo / p).exists():
+                rep.missing_paths.append(f"{note.stem}: {p}")
+    rep.broken_links = brain.broken_links(brain_dir)
+    if brain_dir.is_dir():
+        for f in sorted(brain_dir.glob("*.md")):
+            n = len(_read(f).splitlines())
+            if n > max_lines:
+                rep.oversize.append(f"{f.stem}: {n} lines (limit {max_lines})")
+    tracked = _tracked(repo)
+    if tracked is not None:
+        rep.unlisted = [p for p in tracked if _is_source(p) and not _covered(p, named)]
+    return rep
+
+
+def _common(a: str, b: str) -> int:
+    n = 0
+    for x, y in zip(PurePosixPath(a).parts[:-1], PurePosixPath(b).parts[:-1]):
+        if x != y:
+            break
+        n += 1
+    return n
+
+
+def _best_note(brain_dir: Path, path: str) -> Path:
+    best, score = brain_dir / "Map.md", 0
+    for note in _map_notes(brain_dir):
+        if note.name == "Map.md":
+            continue
+        s = max((_common(path, p) for p in _row_paths(_read(note))), default=0)
+        if s > score:
+            best, score = note, s
+    return best
+
+
+def _add_rows(text: str, rows: list[str]) -> str:
+    lines = text.rstrip("\n").split("\n") if text else []
+    if SECTION in lines:
+        i = lines.index(SECTION) + 1
+        end = i
+        while i < len(lines) and not lines[i].startswith("## "):
+            if lines[i].strip():
+                end = i + 1
+            i += 1
+        lines[end:end] = rows
+    else:
+        lines += ["", SECTION, "| path | purpose |", "| --- | --- |"] + rows
+    return "\n".join(lines) + "\n"
+
+
+def fix(brain_dir: Path, repo: Path, day: str) -> list[str]:
+    """Append rows for unlisted files; returns one line per change. A second run changes nothing."""
+    brain_dir = Path(brain_dir)
+    rep = check(brain_dir, repo, 10**9)
+    by_note: dict[Path, list[str]] = {}
+    for path in rep.unlisted:
+        by_note.setdefault(_best_note(brain_dir, path), []).append(path)
+    changes: list[str] = []
+    for note, paths in by_note.items():
+        text = _read(note)
+        if not note.is_file():
+            continue
+        new = _add_rows(text, [f"| `{p}` | {PLACEHOLDER} |" for p in paths])
+        front, body = brain._split_frontmatter(new)
+        if front:
+            new = brain._with_updated(front, day) + body
+        brain._write_atomic(note, new)
+        changes += [f"{note.stem}: added {p}" for p in paths]
+    return changes
+
+
+def attention(report: Report, brain_dir: Path | None = None) -> list[str]:
+    """Readable lines for everything a human still has to look at."""
+    lines = [f"missing path: {m}" for m in report.missing_paths]
+    lines += [f"broken link: {b}" for b in report.broken_links]
+    lines += [f"oversize note: {o}" for o in report.oversize]
+    lines += [f"unlisted file: {u}" for u in report.unlisted]
+    if brain_dir is not None:
+        for note in _map_notes(Path(brain_dir)):
+            for line in _read(note).splitlines():
+                if PLACEHOLDER in line:
+                    paths = _row_paths(line)
+                    if paths:
+                        lines.append(f"undescribed file: {note.stem}: {paths[0]}")
+    return lines
+
+
+def write_attention(path: Path, lines: list[str]) -> None:
+    path = Path(path)
+    if not lines:
+        path.unlink(missing_ok=True)
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    brain._write_atomic(path, "# Brain needs attention\n\n" + "\n".join(f"- {ln}" for ln in lines) + "\n")
