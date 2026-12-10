@@ -27,7 +27,7 @@ from urllib.parse import unquote, urlparse
 
 from koi.workflow import Workflow
 from koi import __version__, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
-from koi.board import Board, BrokenTicketError, normalize_id
+from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
 from koi.transcript import render
@@ -131,7 +131,7 @@ def run_row(r) -> dict:
 def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset()) -> dict:
     run = active.get(t.id)
     return {
-        "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority,
+        "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority, "kind": t.kind,
         "complexity": t.meta.get("complexity"), "risk": t.meta.get("risk"), "depends_on": t.depends_on, "branch": t.meta.get("branch"),
         "pr": t.meta.get("pr"), "updated": t.meta.get("updated"), "attempts": t.meta.get("attempts") or 0,
         "bounces": t.meta.get("bounces") or 0, "replans": t.meta.get("replans") or 0,
@@ -422,6 +422,16 @@ def _text(body: dict, key: str, limit: int = 4000, required: bool = True) -> str
     return str(value).strip()[:limit]
 
 
+def _kind(body: dict, required: bool = False) -> str:
+    """`kind` is feature, bug or chore (default feature when absent)."""
+    if "kind" not in body and not required:
+        return "feature"
+    kind = normalize_kind(body.get("kind")) if isinstance(body.get("kind"), str) else None
+    if kind is None:
+        raise ApiError(HTTPStatus.BAD_REQUEST, "kind must be feature, bug or chore")
+    return kind
+
+
 def _priority(body: dict, required: bool = False) -> int:
     """`priority` must be an integer 1-5; without it the legacy `urgent` flag means 1, else 3."""
     value = body.get("priority")
@@ -444,8 +454,17 @@ def post_action(path: str, body: dict) -> dict:
         title, _, rest = text.partition("\n")
         details = "\n".join(x for x in (rest.strip(), _text(body, "details", required=False)) if x) or None
         msg = ops.create_goal(Board.for_config(cfg), title[:120], details or (text if len(title) > 120 else None),
-                              _priority(body))
+                              _priority(body), kind=_kind(body))
         return {"ok": True, "message": msg}
+    m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/kind", path)
+    if m:
+        cfg = load_project(m.group(1))
+        board = Board.for_config(cfg)
+        try:
+            t = board.get(normalize_id(m.group(2)))
+        except KeyError:
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
+        return {"ok": True, "message": ops.set_kind(board, t.id, _kind(body, required=True))}
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/priority", path)
     if m:
         cfg = load_project(m.group(1))
@@ -521,7 +540,7 @@ def post_action(path: str, body: dict) -> dict:
         if mode == "new":
             name = _text(body, "name", 64)
             submit_request("new_project", name=name, idea=_text(body, "idea", required=False),
-                           auto_merge=bool(body.get("auto_merge", True)))
+                           auto_merge=bool(body.get("auto_merge", True)), ticket_kind=_kind(body))
             return {"ok": True, "message": f"creating {name}… it appears here in a few seconds"}
         if mode == "add":
             extra = {k: _text(body, k, n, False) for k, n in

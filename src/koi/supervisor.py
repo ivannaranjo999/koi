@@ -262,7 +262,8 @@ class Supervisor:
     def handle_request(self, req: dict) -> str:
         kind = req.get("type")
         if kind == "new_project":
-            pdir = projects_mod.new_project(req["name"], req.get("idea"), auto_merge=req.get("auto_merge", True))
+            pdir = projects_mod.new_project(req["name"], req.get("idea"), auto_merge=req.get("auto_merge", True),
+                                           kind=req.get("ticket_kind") or "feature")
             return f"created project {pdir.name}"
         if kind == "add_project":
             extra = {k: req[k] for k in ("verify", "base_branch", "work_branch", "runner") if req.get(k)}

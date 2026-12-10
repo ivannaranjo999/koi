@@ -24,7 +24,7 @@ from koi import modelstats
 from koi import brain as brain_mod
 from koi import conflicts, executors, gitops, human_actions, ops, paths, prompts
 from koi import runners as runners_mod
-from koi.board import Board, BrokenTicketError, Ticket, parse as parse_ticket
+from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
 from koi.executors import Usage, parse_stream_json
 from koi.config import TIERS, Config, RoleConfig
@@ -923,6 +923,9 @@ class Engine:
         areas = _brain_areas(result.get("brain_areas"))
         if areas:
             extra["brain_areas"] = areas
+        kind = normalize_kind(result.get("kind"))
+        if kind and self.board.get(t.id).kind != "bug":  # a human's `bug` is never downgraded
+            extra["kind"] = kind
         then_note = f" then {', '.join(then_roles)}" if then_roles else ""
         self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
                           complexity=complexity, **extra,
@@ -960,10 +963,11 @@ class Engine:
             areas = _brain_areas(meta.get("brain_areas"))
             if areas:
                 extra["brain_areas"] = areas
+            kind = normalize_kind(meta.get("kind")) or parent.kind  # a part without its own kind inherits the parent's
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=int(meta.get("priority") or parent.priority), parent=parent.id,
-                depends_on=list(parent.depends_on), complexity=complexity, **extra,
+                depends_on=list(parent.depends_on), complexity=complexity, kind=kind, **extra,
             )
             mapping[key] = nt.id
         for key, meta, _ in pending:

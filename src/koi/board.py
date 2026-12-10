@@ -24,6 +24,7 @@ STATUSES = (
     "needs_human",
     "paused",
 )
+KINDS = ("feature", "bug", "chore")  # `kind:` in front matter; missing or unknown reads as feature
 OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated",
          "integrated", "conflict_with_base")
 
@@ -46,6 +47,12 @@ def _plain(value: Any) -> Any:
     return value
 
 
+def normalize_kind(raw: Any) -> str | None:
+    """A valid ticket kind (case and spaces ignored), else None."""
+    k = str(raw).strip().lower() if raw is not None else ""
+    return k if k in KINDS else None
+
+
 def _as_list(raw: Any) -> list[str]:
     """A front-matter list of ids (a bare value counts as a one-item list), blanks dropped."""
     return [x for x in (str(v).strip() for v in (raw if isinstance(raw, list) else [raw])) if x]
@@ -64,6 +71,13 @@ def parse(text: str) -> tuple[dict[str, Any], str]:
 def render(meta: dict[str, Any], body: str) -> str:
     head = yaml.safe_dump(meta, sort_keys=False, allow_unicode=True, width=1000).strip()
     return f"---\n{head}\n---\n{body if body.startswith(chr(10)) else chr(10) + body}"
+
+
+def _kind_arg(value: Any) -> str:
+    kind = normalize_kind(value)
+    if kind is None:
+        raise ValueError(f"kind must be one of {', '.join(KINDS)}, not {value!r}")
+    return kind
 
 
 class BrokenTicketError(ValueError):
@@ -111,6 +125,11 @@ class Ticket:
     @property
     def status(self) -> str:
         return str(self.meta.get("status", "backlog"))
+
+    @property
+    def kind(self) -> str:
+        """feature | bug | chore; a missing or unknown value (old boards) reads as feature."""
+        return normalize_kind(self.meta.get("kind")) or "feature"
 
     @property
     def role(self) -> str:
@@ -247,6 +266,7 @@ class Board:
             "status": meta.pop("status", "backlog"),
             "role": meta.pop("role", "auto"),
             "priority": meta.pop("priority", 3),
+            "kind": _kind_arg(meta.pop("kind", "feature")),
             "depends_on": meta.pop("depends_on", []),
             **({"ships_with": _as_list(meta.pop("ships_with"))} if meta.get("ships_with") else {}),
             "model": meta.pop("model", "auto"),
@@ -272,6 +292,8 @@ class Board:
         for key, value in changes.items():
             if key == "status" and value not in self.statuses:
                 raise ValueError(f"unknown status {value!r}")
+            if key == "kind":
+                value = _kind_arg(value)
             t.meta[key] = value
         t.meta["updated"] = now_str()
         if log:

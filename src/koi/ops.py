@@ -143,12 +143,14 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     return "\n".join(lines)
 
 
-def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3) -> str:
+def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3, kind: str = "feature") -> str:
     title = text.strip()
     body = f"## Goal\n{title}\n"
     if details:
         body += f"\n## Details\n{details}\n"
-    t = board.create(title, body, status="backlog", priority=priority)
+    t = board.create(title, body, status="backlog", priority=priority, kind=kind)
+    if t.kind == "bug":
+        return f"{t.id} created as a bug → the planner will pick it up"
     return f"{t.id} created → the planner will pick it up"
 
 
@@ -196,6 +198,12 @@ def set_priority(board: Board, tid: str, priority: int) -> str:
     t = board.get(tid)
     board.update(t.id, priority=priority, log=f"human: priority -> {priority}")
     return f"{t.id} priority → {priority} ({PRIORITIES.get(priority, '')})"
+
+
+def set_kind(board: Board, tid: str, kind: str) -> str:
+    t = board.get(tid)
+    board.update(t.id, kind=kind, log=f"human: kind -> {kind}")
+    return f"{t.id} marked as {kind}"
 
 
 def _brain_warnings(cfg, store: Store, tid: str) -> None:
