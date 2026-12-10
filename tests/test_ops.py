@@ -52,6 +52,14 @@ def test_retry_resets_and_picks_target(env):
     assert ops.retry(board, t.id).endswith("planned")
 
 
+def test_retry_resets_docs_bounces(env):
+    _, _, board = env
+    t = board.create("x", status="needs_human")
+    board.update(t.id, bounces=3, docs_bounces=3, return_to="review")
+    ops.retry(board, t.id)
+    assert not board.get(t.id).meta.get("docs_bounces")
+
+
 def test_pause_resume_global(env):
     _, store, board = env
     assert "paused" in ops.pause(store, board)
