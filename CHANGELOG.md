@@ -2,6 +2,11 @@
 
 ## Unreleased
 - Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
+
+## v0.1.2 (2026-12-10)
+- The scheduler starts tickets further along the workflow first (review before in_progress, testing before review, and so on), then by priority; backlog and planned tickets stay priority-ordered, bugs still go first (T-132).
+
+## v0.1.2 (2026-12-10)
 - A split ticket gets the new status `split` instead of `done` and becomes `done` only when all its children are done or dropped; `koi status`, the board and the drawer show `split → T-1, T-2 (1 of 2 done)` (`split_summary` in the ticket JSON) (T-131).
 - Bug tickets (`kind: bug`) are scheduled before features of any priority and trigger an automatic release right after they merge, even with other tickets open; a bug whose `ships_with` partner is unmerged still waits (T-130).
 - Ticket **kind** (`feature | bug | chore`) in front matter: `koi idea --bug` (and `goal`), the dashboard's "bug / hotfix" checkbox and **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`), and the planner's classification (`kind` in result.json and in new tickets); missing kind reads as feature, a human's bug is never downgraded (T-129). The "bug / hotfix" checkbox also applies when the idea creates a new project.
