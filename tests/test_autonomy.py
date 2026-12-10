@@ -12,11 +12,14 @@ def test_routing_by_complexity_and_escalation(cfg):
     assert e.model_for(t, "reviewer") == "haiku"
     assert e.model_for(t, "planner") == "sonnet"
     t = e.board.update(t.id, attempts=1)
-    assert e.model_for(t, "programmer") == "sonnet"  # one failure: one tier up
+    assert e.model_for(t, "programmer") == "haiku"  # escalate_after 2: one failure is not enough
+    t = e.board.update(t.id, attempts=2)
+    assert e.model_for(t, "programmer") == "sonnet"
     t = e.board.update(t.id, attempts=1, bounces=3)
     assert e.model_for(t, "programmer") == "opus"  # capped at the top tier
     big = e.board.create("Big feature", complexity="large")
-    assert e.model_for(big, "programmer") == "opus"
+    assert e.model_for(big, "programmer") == "sonnet"  # cheap default: large -> medium
+    assert e.model_for(big, "planner") == "opus"
     assert e.model_for(big, "tester") == "sonnet"
 
 
@@ -182,3 +185,32 @@ def test_blocked_state_when_only_human_tickets_remain(cfg):
     e = make_engine(cfg, happy_agent)
     e.board.create("Q", status="needs_human")
     assert e.project_state()[0] == "blocked"
+
+
+def _tiers(e, t, role, n=5):
+    out = []
+    for f in range(n):
+        t = e.board.update(t.id, attempts=f)
+        out.append(e.model_for(t, role))
+    return out
+
+
+def test_escalate_after_defaults_and_overrides(cfg):
+    assert cfg.models.escalate_after == 2
+    e = make_engine(cfg, happy_agent)
+    big = e.board.create("Big", complexity="large")
+    assert _tiers(e, big, "programmer") == ["sonnet", "sonnet", "opus", "opus", "opus"]
+    small = e.board.create("Small", complexity="small")
+    assert _tiers(e, small, "uiux") == ["haiku", "haiku", "sonnet", "sonnet", "opus"]
+    cfg.models.escalate_after = 1
+    assert _tiers(e, small, "programmer") == ["haiku", "sonnet", "opus", "opus", "opus"]
+    cfg.models.escalate = False
+    assert _tiers(e, small, "programmer") == ["haiku"] * 5
+
+
+def test_sensitive_floor_and_min_tier_with_slow_escalation(cfg):
+    e = make_engine(cfg, happy_agent)
+    s = e.board.create("Sens", complexity="small", risk="sensitive")
+    assert _tiers(e, s, "programmer", 4) == ["sonnet", "sonnet", "opus", "opus"]
+    k = e.board.create("Kept", complexity="small", min_tier="large")
+    assert _tiers(e, k, "programmer", 2) == ["opus", "opus"]

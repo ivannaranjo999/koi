@@ -395,7 +395,7 @@ class Engine:
 
     # ------------------------------------------------------------------- runs
     def _tier_index(self, t: Ticket, role: str, extra: int = 0) -> int:
-        """Tier for a role: routing by complexity -> risk floor -> one up per failure -> kept (min_tier) floor.
+        """Tier for a role: routing by complexity -> risk floor -> one up per `escalate_after` failures -> kept (min_tier) floor.
 
         `extra` counts failures the ticket does not record (the resolver's failed tries)."""
         m = self.cfg.models
@@ -406,12 +406,13 @@ class Engine:
         if t.meta.get("risk") == "sensitive":
             tier = max(tier, TIERS.index("medium"))
         if m.escalate:
-            failures = int(t.meta.get("attempts") or 0) + extra
+            failures = int(t.meta.get("attempts") or 0)
             if role in CODING_ROLES:
                 failures += int(t.meta.get("bounces") or 0)
             if role == "planner":
                 failures += int(t.meta.get("replans") or 0)
-            tier = min(tier + failures, len(TIERS) - 1)
+            # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
+            tier = min(tier + failures // max(1, m.escalate_after) + extra, len(TIERS) - 1)
         kept = t.meta.get("min_tier")
         if kept in TIERS:
             tier = max(tier, TIERS.index(kept))

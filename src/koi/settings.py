@@ -163,7 +163,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "large": ("str", "models", "model of the large tier", {}),
         "default_complexity": ("enum", "models", "complexity of tickets the planner has not rated",
                                {"choices": config_mod.TIERS}),
-        "escalate": ("bool", "models", "each failed attempt moves the next run one tier up", {}),
+        "escalate": ("bool", "models", "failed attempts or rejections move the next run up a tier", {}),
+        "escalate_after": ("int", "models", "failures per tier step (1: one tier up per failure)", {"min": 1}),
     }),
     "brain": (config_mod.BrainConfig, {
         "enabled": ("bool", "brain", "give agents the project brain and update it after merges", {}),

@@ -178,3 +178,12 @@ def test_ticket_files_check(cfg):
     (cfg.board_dir / "T-009-bad.md").write_text("---\nid: T-009\ntitle: a: b\n---\n")
     [c] = doctor.check_tickets(cfg)
     assert not c.ok and c.required and "T-009-bad.md, line 3" in c.detail
+
+
+def test_redundant_routing_override_is_informational(cfg):
+    cfg.config_path.parent.mkdir(parents=True, exist_ok=True)
+    text = "models:\n  routing:\n    programmer: {large: medium, small: medium}\n"
+    cfg.config_path.write_text(text)
+    out = doctor.check_routing(cfg)
+    assert len(out) == 1 and not out[0].required and "programmer.large" in out[0].detail
+    assert "programmer.small" not in out[0].detail

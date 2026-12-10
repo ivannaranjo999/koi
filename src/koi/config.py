@@ -32,10 +32,10 @@ class RoleConfig:
 
 DEFAULT_ROLES: dict[str, RoleConfig] = {
     "planner": RoleConfig("auto", 1, 40, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]),
-    "programmer": RoleConfig("auto", 2, 80, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "uiux": RoleConfig("auto", 1, 80, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "reviewer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)"]),
-    "tester": RoleConfig("auto", 1, 50, ["Read", "Glob", "Grep", "Write", "Bash"]),
+    "programmer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
+    "uiux": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
+    "reviewer": RoleConfig("auto", 2, 15, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)"]),
+    "tester": RoleConfig("auto", 1, 15, ["Read", "Glob", "Grep", "Write", "Bash"]),
     # resolves merge conflicts in koi's merge workspace (auto-merge); see conflicts.py
     "resolver": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
 }
@@ -45,11 +45,12 @@ TIERS = ("small", "medium", "large")
 
 
 def _default_routing() -> dict[str, dict[str, str]]:
-    # role -> ticket complexity -> model tier. Failures step up one tier at a time.
+    # role -> ticket complexity -> model tier. Cheap by default: coding roles use medium even for large tickets;
+    # failures step up (see ModelsConfig.escalate_after).
     return {
         "planner": {"small": "medium", "medium": "medium", "large": "large"},
-        "programmer": {"small": "small", "medium": "medium", "large": "large"},
-        "uiux": {"small": "small", "medium": "medium", "large": "large"},
+        "programmer": {"small": "small", "medium": "medium", "large": "medium"},
+        "uiux": {"small": "small", "medium": "medium", "large": "medium"},
         "reviewer": {"small": "small", "medium": "medium", "large": "medium"},
         "tester": {"small": "small", "medium": "small", "large": "medium"},
         "resolver": {"small": "small", "medium": "small", "large": "small"},
@@ -62,7 +63,8 @@ class ModelsConfig:
     medium: str = "sonnet"
     large: str = "opus"
     default_complexity: str = "medium"  # for tickets the planner has not rated
-    escalate: bool = True  # each failed attempt or rejection moves the next run one tier up
+    escalate: bool = True  # failed attempts or rejections move the next run up a tier
+    escalate_after: int = 2  # failures per tier step (1 = one tier up per failure)
     routing: dict[str, dict[str, str]] = field(default_factory=_default_routing)
 
     def model(self, tier: str) -> str:
@@ -238,6 +240,8 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
         for complexity, tier in table.items():
             if complexity not in TIERS or tier not in TIERS:
                 raise ValueError(f"models.routing.{role}: use tiers {', '.join(TIERS)}")
+    if not isinstance(m.escalate_after, int) or isinstance(m.escalate_after, bool) or m.escalate_after < 1:
+        raise ValueError("models.escalate_after must be an integer >= 1")
     if m.default_complexity not in TIERS:
         raise ValueError(f"models.default_complexity must be one of {', '.join(TIERS)}")
     return m
@@ -443,9 +447,12 @@ git:
   #   - {{ glob: "docs/api/*.md", command: "make api-docs" }}
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
-  small: haiku               # and steps up a tier when an attempt fails
+  small: haiku               # programmer/uiux use sonnet even for large tickets (cheap by default)
   medium: sonnet
   large: opus
+  escalate_after: 2          # failures before a run moves up a tier; 1 = faster, costlier escalation
+  # routing:                 # for speed, e.g. programmer large tickets on opus straight away:
+  #   programmer: {{ large: large }}
 
 brain:                       # project brain: short markdown notes agents read first (Obsidian-friendly)
   enabled: true
