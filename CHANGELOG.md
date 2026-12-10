@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+
+## v0.1.1 (2026-12-10)
+
+- Release the work branch at once when the project has no open tickets (also when only `needs_human` tickets older than the new `git.release_idle_blocked_hours` remain); no model call, ignores `release_every` and open parents (T-128).
 - Ticket detail no longer fails with a 500 when the dashboard cannot see the project's repo (Docker mounts only `~/.koi`): the ticket still loads, shared-file hints fall back to plain string overlap, and any part that cannot be read is listed in a new `warnings` field and shown in the drawer; every other GET endpoint is checked to work without the repo (T-122).
 - One column-name system: `workflow.LANES` (Ideas, Ready, Building, Review, Testing, Merging, Done; side lanes Needs you, Paused) names stages in the board API, workflow API, `koi status`, `koi workflow show` (new LABEL column) and default stage titles; stage ids are unchanged. `GET /api/projects/{p}/workflow` now returns per-stage `label`/`description`, shows Merging as automatic or human from `git.auto_merge`, drops model/roles from automatic/human stages, and adds `side_lanes`, `legend` and `release` (display only; saving never stores the derived kind) (T-110).
 - Dashboard shows one time format from the browser locale (`Intl`: 24h for es-ES, 12h for en-US): absolute times everywhere, and feeds (events, agents, runs, history) use relative times such as "5 min. ago" with the absolute time on hover (T-113).

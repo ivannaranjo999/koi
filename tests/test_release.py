@@ -413,3 +413,14 @@ def test_release_without_self_update_never_flags(cfg, tmp_path):
     e = make_engine(cfg, happy_agent)
     assert e.release_text() == "released v0.1.0"
     assert not e.self_updated
+
+
+def test_idle_release_ignores_release_every_and_open_parent(cfg, tmp_path):
+    remote = _auto_setup(cfg, tmp_path)
+    cfg.git.release_every = 5
+    cfg.git.release_ask_model = False
+    e = make_engine(cfg, changelog_agent)
+    t = e.board.create("Ship it")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "done"
+    assert git("tag", "--list", cwd=remote) == "v0.1.0"  # idle: no model, no count needed
