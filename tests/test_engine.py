@@ -1051,3 +1051,42 @@ def test_max_turns_without_commits_is_a_failed_attempt(cfg):
     e.tick()
     e.tick()
     assert int(e.board.get(t.id).meta.get("attempts") or 0) == 1
+
+
+def _write_cfg(cfg, text):
+    p = cfg.config_path
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(text)
+    return p
+
+
+def test_config_reloads_when_file_changes_and_only_then(cfg, monkeypatch):
+    import os
+    from koi import config as config_mod
+    p = _write_cfg(cfg, f"project:\n  name: test\n  repo: {cfg.repo}\nbilling:\n  pace: even\n")
+    eng = Engine(cfg, runner=FakeRunner(lambda r, s: None), budget=FixedBudget())
+    loads = []
+    real = config_mod.load
+    monkeypatch.setattr(config_mod, "load", lambda *a, **k: (loads.append(a), real(*a, **k))[1])
+    assert eng.reload_config() is False and not loads  # unchanged mtime: no load
+    p.write_text(f"project:\n  name: test\n  repo: /elsewhere\nbilling:\n  pace: burst\n")
+    st = p.stat()
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000))
+    assert eng.reload_config() is True
+    assert cfg.billing.pace == "burst" and cfg.repo != __import__("pathlib").Path("/elsewhere")
+    assert eng.reload_config() is False and len(loads) == 1
+
+
+def test_invalid_config_keeps_old_and_notifies_once(cfg):
+    import os
+    p = _write_cfg(cfg, f"project:\n  name: test\n  repo: {cfg.repo}\n")
+    msgs = []
+    eng = Engine(cfg, runner=FakeRunner(lambda r, s: None), budget=FixedBudget(),
+                 notifier=lambda m, **k: msgs.append(m))
+    p.write_text("project: [unclosed\n")
+    st = p.stat()
+    os.utime(p, ns=(st.st_atime_ns, st.st_mtime_ns + 5_000_000))
+    for _ in range(3):
+        eng.tick()
+    assert len([m for m in msgs if "invalid" in m]) == 1
+    assert cfg.billing.pace == "even"

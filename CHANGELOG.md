@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- A running `koi up` reloads a project's `koi.yaml` when its file changes (models, routing, billing, limits, roles apply to the next run); an invalid file keeps the old settings and notifies once; repo, secrets and `runner.kind` still need a restart (T-084).
 - Dashboard "Add an existing repository" shows what koi detected for the path (`POST /api/detect`) and lets you edit name, branches, test command and runner before adding (T-078).
 - New `koi models [--role R] [--json]` and a dashboard Models tab (`/api/projects/<n>/models`): learned model scores, what koi would pick now and why; each run shows its model reason in `koi show` and the dashboard (T-076).
 - Show merge conflict resolutions and their cost: `koi cost` section "Merge conflicts" by kind (none/auto/resolver/programmer), resolutions and a totals line in `koi status`, and a "Merge conflicts" list in the dashboard ticket drawer; clean merges record a `merge` event (T-070).

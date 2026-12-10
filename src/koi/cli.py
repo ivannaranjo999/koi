@@ -605,13 +605,20 @@ def _setting_scope(args, s) -> tuple[str, str | None]:
     return "project", _project_name(args)
 
 
-def _changed(path) -> None:
+def _changed(path, s=None, scope: str = "project") -> None:
+    """`s`: the Setting changed (None: a whole file, e.g. `koi config edit` of `scope`)."""
     if path is None:
         print("unchanged (already that value)")
         return
     print(f"saved {path} (backup in {paths.config_backups_dir()})")
     if _pid_alive():
-        print("koi is running: restart koi to apply (`koi down`, then `koi up`)")
+        if s is not None and not s.restart:
+            print("koi is running: applies live (picked up within a tick)")
+        elif s is None and scope == "project":
+            print("koi is running: project settings apply live; changes to repo, secrets or runner.kind "
+                  "need a restart (`koi down`, then `koi up`)")
+        else:
+            print("koi is running: restart koi to apply (`koi down`, then `koi up`)")
     else:
         print("applies the next time koi starts")
 
@@ -703,7 +710,7 @@ def _config_edit(args) -> int:
                     continue
                 print("nothing was changed", file=sys.stderr)
                 return 1
-        _changed(settings.write_file(scope, name, text))
+        _changed(settings.write_file(scope, name, text), None, scope)
         return 0
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
@@ -748,14 +755,14 @@ def _config_menu(args) -> int:
                     except (EOFError, KeyboardInterrupt):
                         prompt._cancel()
                     if value:
-                        _changed(settings.set_value(scope, name, s.key, value))
+                        _changed(settings.set_value(scope, name, s.key, value), s)
                 else:
                     current = "" if info["value"] is None else settings.show(info["value"])
                     text = prompt.ask("New value", current)
                     if text != current:
-                        _changed(settings.set_value(scope, name, s.key, text))
+                        _changed(settings.set_value(scope, name, s.key, text), s)
             elif action == 1:
-                _changed(settings.reset_to_default(scope, name, s.key))
+                _changed(settings.reset_to_default(scope, name, s.key), s)
         except ValueError as e:
             print(f"koi: {e}", file=sys.stderr)
         if not prompt.confirm("Change another setting?", False):
@@ -799,7 +806,7 @@ def cmd_config(args) -> int:
             print(("set" if info["set"] else "not set") if s.secret else settings.show(info["value"]))
             return 0
         if action == "unset":
-            _changed(settings.reset_to_default(scope, name, s.key))
+            _changed(settings.reset_to_default(scope, name, s.key), s)
             return 0
         # set
         value = args.value
@@ -815,7 +822,7 @@ def cmd_config(args) -> int:
             value = prompt.ask(f"{s.key}", settings.show(settings.get(scope, name, s.key)["value"]))
         if value is None:
             _missing("config", "VALUE")
-        _changed(settings.set_value(scope, name, s.key, value))
+        _changed(settings.set_value(scope, name, s.key, value), s)
         return 0
     except ValueError as e:
         print(f"koi: {e}", file=sys.stderr)

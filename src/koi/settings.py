@@ -10,8 +10,9 @@ Scopes and files (all under KOI_HOME, see paths.py):
 Defaults are read from the dataclasses in config.py, never repeated here. Secret values are never returned
 and never appear in error messages.
 
-koi loads its config once when it starts (Supervisor/Engine keep the Config objects), so every setting is
-`restart=True`: a change applies the next time koi starts.
+A running koi re-reads a project's file when it changes (Engine.reload_config), so project settings apply
+live (`restart=False`). Machine-wide settings, secrets, `project.repo` and `runner.kind` are fixed at start
+(`restart=True`): a change applies the next time koi starts.
 
 `python3 -m koi.settings --markdown` prints the settings table that README.md embeds.
 """
@@ -24,7 +25,7 @@ import re
 import sys
 import tempfile
 import textwrap
-from dataclasses import MISSING, dataclass, fields
+from dataclasses import MISSING, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -67,7 +68,7 @@ class Setting:
     min: float | None = None
     max: float | None = None
     secret: bool = False
-    restart: bool = True  # koi reads its config once at start
+    restart: bool = True  # False: a running koi picks the change up live (project settings)
     nullable: bool = False
     family: str = ""  # generated keys share one row in the docs, e.g. roles.<role>.model
 
@@ -207,6 +208,15 @@ _SECRETS = {
 }
 
 
+RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
+
+
+def _live(s: Setting) -> Setting:
+    if s.scope == "project" and s.key not in RESTART_KEYS:
+        return replace(s, restart=False)
+    return s
+
+
 def _build_registry() -> dict[str, Setting]:
     out: list[Setting] = []
 
@@ -240,7 +250,7 @@ def _build_registry() -> dict[str, Setting]:
         group, help_ = _SECRETS.get(name, ("general", "secret"))
         scope = "secret_project" if name in config_mod.PROJECT_ONLY_SECRETS else "secret_shared"
         out.append(Setting(name, scope, "str", None, help_, group, secret=True))
-    return {s.key: s for s in out}
+    return {s.key: _live(s) for s in out}
 
 
 REGISTRY: dict[str, Setting] = _build_registry()
