@@ -169,6 +169,7 @@ def test_read_failures_count_real_reads_and_reset_on_success(cfg, tmp_path):
 def test_cached_unknown_usage_is_not_a_new_failure(cfg, tmp_path):
     calls = []
     b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), max_age_s=600, fetch=lambda: calls.append(1))
+    b.usage(fresh=True)
     for _ in range(5):
         b.gate()
-    assert len(calls) == 1 and b.read_failures == 1
+    assert calls == [1] and b.read_failures == 1
