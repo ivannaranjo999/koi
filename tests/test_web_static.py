@@ -51,3 +51,23 @@ def test_custom_stage_gets_own_column_and_count(cfg):
     cols = [c["id"] for c in server.board_columns(cfg)]
     assert cols[:3] == ["backlog", "design", "planned"] and cols[-3:] == ["needs_human", "paused", "done"]
     assert server.project_summary(cfg, {})["counts"]["design"] == 1
+
+
+def test_no_pick_up_wording_on_the_served_page():
+    # T-111: the pipeline's build-start stage is called Ready / Building, never "Pick up"
+    assert "pick up" not in HTML.lower()
+
+
+def test_fallback_board_labels_match_the_one_name_set():
+    # COLS is only the fallback when the API sends no columns; it must show the same names as workflow.LANES
+    from koi import workflow as workflow_mod
+
+    body = re.search(r"const COLS = (\[.*?\]);", HTML).group(1)
+    cols = dict(re.findall(r'\["(\w+)","([^"]+)"\]', body))
+    assert cols == {k: v[0] for k, v in workflow_mod.LANES.items()}
+
+
+def test_workflow_page_has_legend_side_lanes_and_released_step():
+    for text in ("wflegend", "Side lanes", "Released step", "set by git.auto_merge in Settings",
+                 "wfkindhint", "kind===\"agent\"", "isEnd"):
+        assert text in HTML, text
