@@ -386,8 +386,9 @@ class Engine:
         # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
         remaining = [t for t in tickets if t.id not in busy and self.ready(t, tickets)]
         while remaining:
-            # bug fixes go before features of any priority
-            t = min(remaining, key=lambda t: (t.kind != "bug", t.priority, overlap_count(t) > 0, t.number))
+            # bug fixes go first; then tickets further along the workflow (closer to done); then priority
+            t = min(remaining, key=lambda t: (t.kind != "bug", -self.cfg.workflow.depth(t.status),
+                                              t.priority, overlap_count(t) > 0, t.number))
             remaining.remove(t)
             role = self.role_for(t)
             if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
