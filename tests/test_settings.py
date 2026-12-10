@@ -30,6 +30,8 @@ def demo(home, repo):
     projects.init_project(repo, "demo")
     return "demo"
 
+GLOBAL_FILE_ONLY = {"defaults", "max_agents_total"}  # edited in config/koi.yaml, not through `koi config`
+
 
 # ------------------------------------------------------------------ schema
 def test_every_dataclass_field_has_a_setting():
@@ -41,6 +43,8 @@ def test_every_dataclass_field_has_a_setting():
             if f"{section}.{f.name}" not in settings.REGISTRY:
                 missing.append(f"{section}.{f.name}")
     for f in dataclasses.fields(config_mod.GlobalConfig):
+        if f.name in GLOBAL_FILE_ONLY:
+            continue
         if f.name not in settings.REGISTRY:
             missing.append(f.name)
     for f in dataclasses.fields(config_mod.RoleConfig):
@@ -68,6 +72,8 @@ def test_defaults_come_from_the_dataclasses():
                 assert settings.REGISTRY[key].default == getattr(inst, f.name), key
     g = config_mod.GlobalConfig()
     for f in dataclasses.fields(g):
+        if f.name in GLOBAL_FILE_ONLY:
+            continue
         assert settings.REGISTRY[f.name].default == getattr(g, f.name)
     assert settings.REGISTRY["roles.programmer.max_turns"].default == config_mod.DEFAULT_ROLES["programmer"].max_turns
     assert settings.REGISTRY["models.routing.tester.large"].default == config_mod._default_routing()["tester"]["large"]
