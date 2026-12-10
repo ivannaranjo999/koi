@@ -6,6 +6,7 @@ Everything that varies (ticket, paths) goes in the user prompt.
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
@@ -48,7 +49,7 @@ def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command:
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
                 branch: str | None, has_diff: bool, has_brain: bool = False,
                 brain_missing: bool = False, has_staged_brain: bool = False,
-                rules_files: list[str] | None = None) -> str:
+                rules_files: list[str] | None = None, max_turns: int | None = None) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -82,6 +83,11 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         f"- {root}/out/handoff.md",
         f"- {root}/out/result.json",
     ]
+    if max_turns:
+        stop = math.ceil(0.8 * max_turns)
+        lines += ["", f"You have {max_turns} turns. At turn {stop} stop new work: commit what works, write "
+                      "handoff.md (Done / Not done / next step) and result.json. If you run out of turns, a "
+                      "fresh run continues from your handoff and commits."]
     if role == "planner":
         lines.append(f"- {root}/out/tickets/*.md (only if you split the work)")
         lines.append(f"- {root}/out/project-summary.md (only if it is missing or out of date)")
