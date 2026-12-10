@@ -151,3 +151,24 @@ def test_pace_default_and_old_config(tmp_path):
     f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: fast\n")
     with pytest.raises(ValueError):
         config_mod.load(f, with_secrets=False)
+
+
+def test_read_failures_count_real_reads_and_reset_on_success(cfg, tmp_path):
+    results = [None, None, None, "ok"]
+    text = "using your subscription\nCurrent session: 10% used · resets 3:10pm (Europe/Madrid)\n"
+    b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), max_age_s=0,
+                           fetch=lambda: usage.parse(text, NOW) if results.pop(0) == "ok" else None)
+    assert b.read_failures == 0
+    for expected in (1, 2, 3):
+        assert b.gate().reason.startswith("usage unknown")
+        assert b.read_failures == expected
+    assert b.gate().reason.startswith("usage session")  # readable again: normal gate
+    assert b.read_failures == 0
+
+
+def test_cached_unknown_usage_is_not_a_new_failure(cfg, tmp_path):
+    calls = []
+    b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), max_age_s=600, fetch=lambda: calls.append(1))
+    for _ in range(5):
+        b.gate()
+    assert len(calls) == 1 and b.read_failures == 1

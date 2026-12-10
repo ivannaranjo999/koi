@@ -1262,3 +1262,60 @@ def test_agent_workspace_carries_requester_trailer(cfg):
     cfg.git.co_author = "off"
     assert e._trailers([t]) == []
     assert e._trailers([e.board.create("none", "")]) == []
+
+
+class UnreadableBudget:
+    """Subscription-like budget whose /usage reads fail `misses` times, then succeed."""
+
+    def __init__(self):
+        self.read_failures = 0
+        self.readable = False
+
+    def gate(self, fresh=False):
+        if self.readable:
+            return Gate(2, "usage 10% used")
+        return Gate(1, "usage unknown: running 1 agent at a time to be safe")
+
+    def ticket_over_budget(self, tid):
+        return False
+
+    def run_budget_usd(self, tid):
+        return None
+
+
+def test_usage_warning_only_after_three_failed_reads_then_resolved(cfg):
+    sent = []
+    budget = UnreadableBudget()
+    e = Engine(cfg, runner=FakeRunner(lambda r, s: None), budget=budget,
+               notifier=lambda msg, *a, **k: sent.append((msg, k.get("kind"))))
+
+    def tick_with_failures(n):
+        budget.read_failures += n
+        e.note_gate(budget.gate())
+
+    tick_with_failures(1)
+    tick_with_failures(1)
+    assert not [m for m, _ in sent if "Can't read" in m]  # 1-2 failures: no warning
+    tick_with_failures(1)
+    warnings = [m for m, _ in sent if "Can't read" in m]
+    assert len(warnings) == 1  # 3: warning, once
+    tick_with_failures(2)
+    assert len([m for m, _ in sent if "Can't read" in m]) == 1  # still one warning, not repeated
+
+    budget.readable, budget.read_failures = True, 0
+    e.note_gate(budget.gate())
+    assert any("readable again" in m for m, _ in sent)
+    assert sum("readable again" in m for m, _ in sent) == 1
+    assert sum("Can't read" in m for m, _ in sent) == 1
+
+
+def test_two_failures_then_success_never_warns(cfg):
+    sent = []
+    budget = UnreadableBudget()
+    e = Engine(cfg, runner=FakeRunner(lambda r, s: None), budget=budget,
+               notifier=lambda msg, *a, **k: sent.append((msg, k.get("kind"))))
+    budget.read_failures = 2
+    e.note_gate(budget.gate())
+    budget.readable, budget.read_failures = True, 0
+    e.note_gate(budget.gate())
+    assert not [m for m, _ in sent if "Can't read" in m or "readable again" in m]
