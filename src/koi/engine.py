@@ -1430,7 +1430,7 @@ class Engine:
 
     def release(self, version: str | None = None) -> str:
         """Release the work branch: merge back release-branch hotfixes, bump versions, roll the changelog,
-        commit `Release vX.Y.Z`, verify, fast-forward the release branch, tag and push. Never forces.
+        with a work branch: one `--no-ff` merge commit `Release vX.Y.Z` on the release branch, verify, tag, push both branches. Never forces.
 
         Everything happens in a fresh workspace; nothing is published unless every step succeeded.
         Returns the version. Raises release_mod.ReleaseError or gitops.GitError.
@@ -1480,15 +1480,24 @@ class Engine:
             changelog.write_text(release_mod.roll_changelog(text, new_version, dt.date.today().isoformat()))
             release_mod.bump_files(ws, new_version)
             gitops.git("add", "-A", cwd=ws)
-            gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
+            split = work != rel
+            gitops.git("commit", "-q", "-m", f"Release prep {tag}" if split else f"Release {tag}", cwd=ws)
+            work_tip = gitops.git("rev-parse", "HEAD", cwd=ws)
+            notes = release_mod.section_text(changelog.read_text(), new_version)
+            if split:  # ONE merge commit on the release branch: first-parent history = list of releases
+                if not gitops.is_ancestor(ws, rel_sha, "HEAD"):
+                    raise release_mod.ReleaseError(f"release branch {rel} is not an ancestor of {work}")
+                gitops.git("checkout", "-q", "--detach", "refs/koi/release", cwd=ws)
+                message = f"Release {tag}\n\n{notes}" if notes else f"Release {tag}"
+                ok, info = gitops.merge_into_workspace(ws, work_tip, message)
+                if not ok:
+                    raise release_mod.ReleaseError(f"could not merge {work} into {rel} for the release: {info}")
             if g.verify_command:
                 code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
                 if code != 0:
                     raise release_mod.ReleaseError(f"`{g.verify_command}` failed on the release (exit {code}); "
                                                    f"nothing was published.\n{output[-1500:]}")
-            if work != rel and not gitops.is_ancestor(ws, rel_sha, "HEAD"):
-                raise release_mod.ReleaseError(f"release branch {rel} is not an ancestor of {work}")
-            gitops.git("tag", "-a", tag, "-m", f"Release {tag}", cwd=ws)
+            gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
             sha = gitops.git("rev-parse", "HEAD", cwd=ws)
             self._publish_release(ws, sha, tag, remote, [work] if work == rel else [rel, work])
         finally:
@@ -1497,7 +1506,7 @@ class Engine:
         self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
         self.store.set("release_failed_at", None)
         self.store.set("release_failed_msg", None)
-        where = f"{rel} fast-forwarded to {work}" if work != rel else f"tagged on {rel}"
+        where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
         self.notify(f"{self.cfg.name} released {tag} ({where})"
                     + (f": {', '.join(ids)}" if ids else ""), kind="release")
         if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
