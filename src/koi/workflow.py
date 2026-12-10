@@ -1,7 +1,7 @@
 """The pipeline as data: stages, presets, parsing and validation. Pure: no engine, no I/O.
 
 Stage ids reuse the board status names, so existing ticket files stay valid.
-Nothing in the engine reads this yet (the default workflow mirrors today's behaviour).
+The engine drives dispatch and transitions from it (engine.py: active_statuses, role_for, _pass, _reject).
 """
 from __future__ import annotations
 

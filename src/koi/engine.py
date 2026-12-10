@@ -26,17 +26,36 @@ from koi import conflicts, gitops, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, parse as parse_ticket
 from koi import config as config_mod
-from koi.config import TIERS, Config
+from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
 from koi.runners import RunSpec
 from koi.store import Store
+from koi.workflow import END, NEEDS_HUMAN, Stage, Workflow, default_workflow
 from koi.telegram import TelegramBot, UrllibTransport, describe_error
 
-ACTIVE_STATUSES = ("backlog", "planned", "in_progress", "review", "testing")
 CODING_ROLES = ("programmer", "uiux")
-HOLDING_STATUSES = ("in_progress", "review", "testing")
-# tickets whose branch koi brings up to date after each merge (integrate early); status never changes
-INTEGRATE_STATUSES = ("in_progress", "review", "testing", "ready_to_merge", "needs_human", "paused")
+
+
+def active_statuses(wf: Workflow) -> tuple[str, ...]:
+    """Stages koi dispatches work for: agent stages and roleless automatic pick-up stages (not the end stage)."""
+    return tuple(s.id for s in wf.stages
+                 if s.id != END and (s.kind == "agent" or (s.kind == "automatic" and not s.roles)))
+
+
+def holding_statuses(wf: Workflow) -> tuple[str, ...]:
+    """Active stages whose ticket holds a branch in flight (everything except planning and pick-up)."""
+    return tuple(s.id for s in wf.stages if s.id != END and s.kind == "agent" and "planner" not in s.roles)
+
+
+def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
+    """Tickets whose branch koi brings up to date after each merge (integrate early); status never changes."""
+    return holding_statuses(wf) + tuple(s.id for s in wf.stages if s.kind == "human") + ("needs_human", "paused")
+
+
+# the default workflow's tuples (tests pin them to the historical values)
+ACTIVE_STATUSES = active_statuses(default_workflow())
+HOLDING_STATUSES = holding_statuses(default_workflow())
+INTEGRATE_STATUSES = integrate_statuses(default_workflow())
 RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the programmer rebases
 
 
@@ -120,16 +139,18 @@ def _coding_roles(raw: Any) -> list[str]:
     return list(dict.fromkeys(r for r in (str(x).strip() for x in items) if r in CODING_ROLES))
 
 
-def role_for(t: Ticket) -> str | None:
-    if t.status == "backlog":
-        return "planner"
-    if t.status in ("planned", "in_progress"):
-        return t.role if t.role in CODING_ROLES else "programmer"
-    if t.status == "review":
-        return "reviewer"
-    if t.status == "testing":
-        return "tester"
-    return None
+def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
+    """The role whose run a ticket needs next, from its stage: the stage's first role (a coding role is the
+    ticket's own `role`); a roleless pick-up stage runs the ticket's coding role."""
+    stage = (wf or default_workflow()).get(t.status)
+    if stage is None or stage.id == END or stage.kind == "human":
+        return None
+    if stage.kind == "agent":
+        first = stage.roles[0] if stage.roles else None
+        if first in CODING_ROLES:
+            return t.role if t.role in CODING_ROLES else first
+        return first
+    return t.role if t.role in CODING_ROLES else "programmer"
 
 
 def _coding_complexity(role: str, complexity: str | None) -> str | None:
@@ -155,7 +176,7 @@ class Engine:
                  bot=None):
         self.cfg = cfg
         self.store = store or Store(cfg.db_path)
-        self.board = Board(cfg.board_dir)
+        self.board = Board.for_config(cfg)
         self.board.ensure()
         self.runner = runner or runners_mod.make(cfg)
         self.budget = budget or budget_mod.make(cfg, self.store)
@@ -236,6 +257,7 @@ class Engine:
         if self.cfg.runner.kind != kind:
             self.cfg.runner.kind = kind
             self.notify(f"{self.cfg.name}: runner.kind changes need a restart (`koi down && koi up`)", push=False)
+        self.board.statuses = Board.for_config(self.cfg).statuses  # the workflow may have changed
         self.store.event("config_reload", self.cfg.name)
         self.notify(f"{self.cfg.name}: settings reloaded from koi.yaml", push=False)
         return True
@@ -281,11 +303,11 @@ class Engine:
         tickets = self.board.tickets()
         open_ = [t for t in tickets if t.status != "done"]
         until = self.paused_until()
-        if until and until > dt.datetime.now(dt.timezone.utc) and any(t.status in ACTIVE_STATUSES for t in open_):
+        if until and until > dt.datetime.now(dt.timezone.utc) and any(t.status in self.active for t in open_):
             return "waiting", f"waiting for usage/budget until {until.astimezone():%a %H:%M}"
         if not open_:
             return "idle", "no more work: send me an idea"
-        if any(t.status in ACTIVE_STATUSES + ("ready_to_merge",) for t in open_):
+        if any(t.status in self.active + self.human_stages for t in open_):
             return "working", "work queued"
         return "blocked", f"{len(open_)} ticket(s) need you"
 
@@ -331,6 +353,32 @@ class Engine:
             self.notify("Resuming after the pause.", kind="resume")
         return False
 
+    # ---------------------------------------------------------- workflow
+    @property
+    def active(self) -> tuple[str, ...]:
+        return active_statuses(self.cfg.workflow)
+
+    @property
+    def human_stages(self) -> tuple[str, ...]:
+        return tuple(s.id for s in self.cfg.workflow.stages if s.kind == "human")
+
+    def role_for(self, t: Ticket) -> str | None:
+        return role_for(t, self.cfg.workflow)
+
+    def _stage(self, t: Ticket, role: str | None = None) -> Stage:
+        """The workflow stage a ticket is in (a made-up agent stage if the status is not in the workflow).
+
+        With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
+        workflow's stage for it stands in, so built-in result handling still has somewhere to go."""
+        stage = self.cfg.workflow.get(t.status)
+        if role and (stage is None or (role not in stage.roles and not (role in CODING_ROLES and stage.kind != "human"))):
+            stage = next((s for s in default_workflow().stages if role in s.roles), stage)
+        return stage or Stage(id=t.status)
+
+    def _role_cfg(self, role: str) -> RoleConfig:
+        """Settings of a role; a custom role without a `roles:` entry gets the defaults."""
+        return self.cfg.roles.setdefault(role, RoleConfig())
+
     def candidates(self) -> list[tuple[Ticket, str]]:
         """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets."""
         if self.is_paused():
@@ -346,11 +394,11 @@ class Engine:
         waiting_ids = {t.id for t in waiting}
         cap = max(1, int(self.cfg.limits.max_same_file))
         holders = [(t.id, ops.effective_touches(self.cfg.repo, t)) for t in tickets
-                   if t.status in HOLDING_STATUSES and t.meta.get("branch") and t.touches]
+                   if t.status in holding_statuses(self.cfg.workflow) and t.meta.get("branch") and t.touches]
         holders = [(hid, ht) for hid, ht in holders if ht]
 
         def is_fresh(t: Ticket) -> bool:
-            return role_for(t) in CODING_ROLES and not t.meta.get("branch") and bool(t.touches)
+            return self.role_for(t) in CODING_ROLES and not t.meta.get("branch") and bool(t.touches)
 
         def overlap_count(t: Ticket) -> int:
             if not is_fresh(t):
@@ -370,8 +418,8 @@ class Engine:
         while remaining:
             t = min(remaining, key=lambda t: (t.priority, overlap_count(t) > 0, t.number))
             remaining.remove(t)
-            role = role_for(t)
-            if role is None or per_role.get(role, 0) >= self.cfg.roles[role].max_parallel:
+            role = self.role_for(t)
+            if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
@@ -429,7 +477,7 @@ class Engine:
                 slots -= 1
 
     def ready(self, t: Ticket, tickets: list[Ticket]) -> bool:
-        if t.status not in ACTIVE_STATUSES:
+        if t.status not in self.active:
             return False
         status = {x.id: x.status for x in tickets}
         return all(status.get(dep) == "done" for dep in t.depends_on)
@@ -521,7 +569,11 @@ class Engine:
         return random.random()
 
     def start_run(self, t: Ticket, role: str) -> int:
+        self._role_cfg(role)
+        stage = self._stage(t)
         model, why_model = self.choose_model(t, role)
+        if stage.model != "auto" and stage.model in TIERS:
+            model, why_model = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}"
         run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
                                     risk=str(t.meta.get("risk") or "normal"), model_reason=why_model)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
@@ -575,7 +627,8 @@ class Engine:
 
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
-                tools=self.cfg.roles[role].tools, max_turns=self.cfg.roles[role].max_turns,
+                tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
+                max_turns=stage.max_turns or self.cfg.roles[role].max_turns,
                 max_budget_usd=self.budget.run_budget_usd(t.id),
                 secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
                 env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
@@ -583,7 +636,8 @@ class Engine:
                      "KOI_TICKET": t.id, "KOI_ROLE": role},
             )
             root = self.runner.agent_root(spec)
-            (ctx / "system.md").write_text(prompts.system_prompt(role, self.cfg.roles_dir))
+            (ctx / "system.md").write_text(prompts.system_prompt(
+                stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
             (ctx / "prompt.md").write_text(
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
@@ -597,8 +651,8 @@ class Engine:
             raise
         self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
         changes: dict[str, Any] = {}
-        if t.status == "planned":
-            changes["status"] = "in_progress"
+        if stage.kind == "automatic" and stage.id != END:  # pick-up stage: the work starts, the ticket moves on
+            changes["status"] = stage.on_pass
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
         self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)
@@ -744,7 +798,17 @@ class Engine:
             self._fail(t, role, reason)
         else:
             self.stage_brain(tid, out / "brain", role)
-            getattr(self, f"_after_{'coding' if role in CODING_ROLES else role}")(t, result, workdir)
+            stage = self._stage(t)
+            if role in CODING_ROLES:
+                self._after_coding(t, result, workdir)
+            elif role == "planner":
+                self._after_planner(t, result, workdir)
+            elif role == "reviewer":
+                self._after_reviewer(t, result, workdir)
+            elif role == "tester":
+                self._after_tester(t, result, workdir)
+            else:
+                self._after_custom(t, result, stage)
         self._cleanup(run)
 
     def _integrate_pending(self, tid: str) -> None:
@@ -806,7 +870,7 @@ class Engine:
             role, then_roles = chain[0], chain[1:]
         complexity = result.get("complexity") if result.get("complexity") in TIERS else t.meta.get("complexity")
         complexity = _coding_complexity(role, complexity)
-        status = "in_progress" if t.meta.get("branch") else "planned"
+        status = self._after_plan_status(t)
         extra: dict[str, Any] = {}
         if result.get("risk") in RISKS:
             extra["risk"] = result["risk"]
@@ -820,6 +884,15 @@ class Engine:
         self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
                           complexity=complexity, **extra,
                           log=f"planner: plan ready for {role}{then_note} ({complexity or 'unrated'})")
+
+    def _after_plan_status(self, t: Ticket) -> str:
+        """Where a planned ticket goes: the planner stage's on_pass; a ticket with a branch skips the pick-up stage."""
+        wf = self.cfg.workflow
+        target = self._stage(t, "planner").on_pass
+        nxt = wf.get(target)
+        if t.meta.get("branch") and nxt is not None and nxt.kind == "automatic" and not nxt.roles and nxt.id != END:
+            target = nxt.on_pass
+        return target
 
     def _import_tickets(self, parent: Ticket, files: list[Path]) -> list[str]:
         mapping: dict[str, str] = {}
@@ -895,33 +968,79 @@ class Engine:
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]
-            self.board.update(t.id, status="in_progress", role=nxt, then_roles=rest[1:], attempts=0,
+            self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{t.role}: {count} commit(s) on {branch}, {nxt} continues")
             return
-        self.board.update(t.id, status="review", attempts=0, log=f"{t.role}: {count} commit(s) on {branch}, to review")
+        self._pass(t, t.role, f"{t.role}: {count} commit(s) on {branch}", to_label="to review")
 
     def _after_reviewer(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "approve":
-            self.board.update(t.id, status="testing", attempts=0, log="reviewer: approved")
+            self._pass(t, "reviewer", "reviewer: approved")
         else:
             kind = "docs" if result.get("blocking_kind") == "docs" else "code"  # absent/invalid = code
-            self._bounce(t, "reviewer requested changes", kind=kind)
+            self._reject(t, "reviewer", "reviewer requested changes", kind=kind)
 
     def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "pass":
-            self.board.update(t.id, status="ready_to_merge", attempts=0, log="tester: passed")
-            _, waiting = self.ship_state(self.board.get(t.id))
-            if waiting:  # merged (or published) together when the last partner passes
-                self.notify(f"{t.id} “{t.title}” passed and waits for {', '.join(waiting)}: they ship together",
-                            t.id, kind="waiting", push=False)
-                return
-            if self.cfg.git.auto_merge:
-                self.merge(self.board.get(t.id))
-            else:
-                self.publish(self.board.get(t.id))
+            self._pass(t, "tester", "tester: passed")
         else:
             self._judge(t.id, "reviewer", 0)  # the reviewer approved what the tester then rejected
-            self._bounce(t, "tests failed")
+            self._reject(t, "tester", "tests failed")
+
+    def _after_custom(self, t: Ticket, result: dict, stage: Stage) -> None:
+        """A run of a role without built-in result handling: `verdict` approve/pass (or none) passes, else fails."""
+        verdict = str(result.get("verdict") or "pass").lower()
+        who = stage.roles[0] if stage.roles else stage.id
+        if verdict in ("approve", "pass"):
+            self._pass(t, who, f"{who}: done")
+        else:
+            self._reject(t, who, f"{who} sent it back ({verdict})")
+
+    def _pass(self, t: Ticket, role: str, log: str, to_label: str = "") -> None:
+        """Move a ticket to its stage's `on_pass`. The end stage (with a branch) goes through the merge flow."""
+        stage = self._stage(t, role)
+        target = stage.on_pass
+        extra: dict[str, Any] = {}
+        if t.meta.get("loops"):
+            extra["loops"] = {k: v for k, v in dict(t.meta["loops"]).items() if k != stage.id}
+        if target == END and not t.meta.get("branch"):
+            self.board.update(t.id, status=END, attempts=0, log=f"{log}, done", **extra)
+            return
+        ship = target == END or target == "ready_to_merge"
+        target = "ready_to_merge" if ship else target
+        self.board.update(t.id, status=target, attempts=0, log=f"{log}, {to_label}" if to_label and not ship else log, **extra)
+        if not ship:
+            return
+        _, waiting = self.ship_state(self.board.get(t.id))
+        if waiting:  # merged (or published) together when the last partner passes
+            self.notify(f"{t.id} “{t.title}” passed and waits for {', '.join(waiting)}: they ship together",
+                        t.id, kind="waiting", push=False)
+            return
+        if self.cfg.git.auto_merge:
+            self.merge(self.board.get(t.id))
+        else:
+            self.publish(self.board.get(t.id))
+
+    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code") -> None:
+        """A stage failed its check: follow `on_fail`. Back to a coding stage is a bounce (limit: limits.max_bounces,
+        then re-plan); any other loop counts against the stage's `max_loops` (then needs_human)."""
+        stage = self._stage(t, role)
+        target = stage.on_fail
+        if target == NEEDS_HUMAN:
+            self._needs_human(t, why)
+            return
+        tstage = self.cfg.workflow.get(target)
+        if tstage is not None and tstage.kind == "agent" and tstage.roles and tstage.roles[0] in CODING_ROLES:
+            self._bounce(t, why, kind=kind, target=target)
+            return
+        loops = dict(t.meta.get("loops") or {})
+        n = int(loops.get(stage.id) or 0) + 1
+        loops[stage.id] = n
+        if stage.max_loops and n > stage.max_loops:
+            self.board.update(t.id, loops=loops, log=f"{why} ({n}x)")
+            self._needs_human(self.board.get(t.id), f"{why}; looped {stage.max_loops}x through {stage.id}")
+            return
+        self.board.update(t.id, status=target, loops=loops, attempts=0, log=f"{why}, back to {target} ({n}/{stage.max_loops or 'unlimited'})")
 
     def _judge(self, tid: str, role: str | tuple[str, ...], q: int) -> None:
         """Record whether the latest run of `role` on a ticket was good (1) or bad (0). Never raises."""
@@ -938,7 +1057,7 @@ class Engine:
         except Exception as e:
             self.store.event("learning_error", f"could not record run quality: {e}", tid)
 
-    def _bounce(self, t: Ticket, why: str, kind: str = "code") -> None:
+    def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress") -> None:
         self._judge(t.id, CODING_ROLES, 0)
         bounces = int(t.meta.get("bounces") or 0) + 1
         extra: dict = {}
@@ -949,7 +1068,7 @@ class Engine:
             self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)", **extra)
             self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row")
         else:
-            self.board.update(t.id, status="in_progress", bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
+            self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
 
     def _conflict(self, t: Ticket, why: str) -> None:
         """A merge conflict is not the programmer's fault: count it apart from bounces."""
@@ -1449,7 +1568,7 @@ class Engine:
         results: dict[str, str] = {}
         for t in self.board.tickets():
             branch = t.meta.get("branch")
-            if (t.id in skip or (only is not None and t.id not in only) or t.status not in INTEGRATE_STATUSES
+            if (t.id in skip or (only is not None and t.id not in only) or t.status not in integrate_statuses(self.cfg.workflow)
                     or not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}")):
                 if only is not None and t.id in only:
                     pending.discard(t.id)
@@ -1823,7 +1942,7 @@ class Engine:
 
     # --------------------------------------------------------- human actions
     def retry(self, tid: str) -> Ticket:
-        ops.retry(self.board, tid)
+        ops.retry(self.board, tid, workflow=self.cfg.workflow)
         return self.board.get(tid)
 
 

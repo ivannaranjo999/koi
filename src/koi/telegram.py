@@ -127,7 +127,7 @@ class TelegramBot:
             if not args:
                 return "usage: /retry T-3 [note]"
             note = rest.split(None, 1)[1] if len(rest.split(None, 1)) > 1 else None
-            return ops.retry(e.board, args[0], note=note)
+            return ops.retry(e.board, args[0], note=note, workflow=e.cfg.workflow)
         if cmd == "done":
             return ops.mark_done(e.cfg, e.store, e.board, args[0], "marked done (telegram)") if args else "usage: /done T-3"
         if cmd == "pause":

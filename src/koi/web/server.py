@@ -287,7 +287,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     active = {r["ticket_id"]: r for r in store.active_runs()}
     waiting = _waiting_ids(cfg, board.tickets(), active)
     return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
-            "shares_with": ops.shares_with(cfg.repo, board.tickets(), t),
+            "shares_with": ops.shares_with(cfg.repo, board.tickets(), t, cfg.workflow),
             "handoffs": [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)],
             "runs": [run_row(r) for r in store.runs(t.id, 50)],
             "resolutions": [{"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
@@ -424,7 +424,7 @@ def post_action(path: str, body: dict) -> dict:
         tid, action = normalize_id(m.group(2)), m.group(3)
         try:
             if action == "retry":
-                msg = ops.retry(board, tid, note=_text(body, "note", required=False))
+                msg = ops.retry(board, tid, note=_text(body, "note", required=False), workflow=cfg.workflow)
             elif action == "pause":
                 msg = ops.pause(store, board, tid)
             elif action == "resume":

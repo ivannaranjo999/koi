@@ -391,7 +391,7 @@ def cmd_retry(args) -> int:
     tid = _pick_ticket(args, board, "retry", first=("needs_human",))
     if tid is None:
         return 1
-    print(ops.retry(board, tid, args.note, args.to))
+    print(ops.retry(board, tid, args.note, args.to, workflow=_cfg(args).workflow))
     return 0
 
 
