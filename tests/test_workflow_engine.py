@@ -1,0 +1,128 @@
+"""The engine runs tickets through cfg.workflow (T-090)."""
+
+from koi.engine import (ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES, active_statuses, holding_statuses,
+                        integrate_statuses, role_for)
+from koi.workflow import Stage, Workflow, default_workflow, parse_workflow, preset, validate
+
+from conftest import git, write_result
+from test_engine import happy_agent, make_engine, run_until_quiet
+
+
+def test_default_workflow_tuples_equal_the_historical_constants():
+    wf = default_workflow()
+    assert active_statuses(wf) == ("backlog", "planned", "in_progress", "review", "testing")
+    assert holding_statuses(wf) == ("in_progress", "review", "testing")
+    assert integrate_statuses(wf) == ("in_progress", "review", "testing", "ready_to_merge", "needs_human", "paused")
+    assert (ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES) == (
+        active_statuses(wf), holding_statuses(wf), integrate_statuses(wf))
+
+
+def test_role_for_follows_the_stage(cfg):
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("x", status="backlog")
+    assert role_for(t) == "planner"
+    cfg.workflow = preset("strict")
+    t.meta["status"] = "security"
+    assert role_for(t, cfg.workflow) == "security"
+    assert active_statuses(cfg.workflow) == ("backlog", "planned", "in_progress", "review", "security", "testing")
+
+
+def _custom_roles(cfg, *names):
+    cfg.roles_dir.mkdir(parents=True, exist_ok=True)
+    for n in names:
+        (cfg.roles_dir / f"{n}.md").write_text(f"# {n}\nDo the {n} job.\n")
+
+
+def _three_stage():
+    wf = parse_workflow([
+        {"id": "plan", "roles": ["planner"]},
+        {"id": "build", "roles": ["programmer"]},
+        {"id": "done", "kind": "automatic"},
+    ])
+    assert validate(wf) == []
+    return wf
+
+
+def test_custom_three_stage_workflow_runs_to_the_end(cfg):
+    cfg.workflow = _three_stage()
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature", status="plan")
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert [r for r, _ in e.runner.started] == ["planner", "programmer"]  # no reviewer, no tester
+    assert t.status in ("done", "ready_to_merge")
+    assert t.meta["branch"]
+
+
+def _writer_workflow(max_loops):
+    wf = parse_workflow([
+        {"id": "draft", "roles": ["writer"], "model": "small", "max_turns": 7},
+        {"id": "check", "roles": ["checker"], "on_fail": "draft", "max_loops": max_loops},
+        {"id": "done", "kind": "automatic"},
+    ])
+    assert validate(wf) == []
+    return wf
+
+
+def test_custom_roles_run_and_stage_settings_apply(cfg):
+    cfg.workflow = _writer_workflow(2)
+    _custom_roles(cfg, "writer", "checker")
+    seen = []
+
+    def script(role, spec):
+        seen.append((role, spec.max_turns, spec.model))
+        write_result(spec, {"status": "success", "verdict": "pass"})
+
+    e = make_engine(cfg, script)
+    t = e.board.create("Write docs", status="draft")
+    run_until_quiet(e, 6)
+    assert e.board.get(t.id).status in ("done", "ready_to_merge")  # the run had a branch: it goes to the merge flow
+    assert [r for r, *_ in seen] == ["writer", "checker"]
+    assert seen[0][0] == "writer" and seen[0][1] == 7 and seen[0][2] == cfg.models.model("small")
+
+
+def test_loop_limit_gives_needs_human(cfg):
+    cfg.workflow = _writer_workflow(2)
+    _custom_roles(cfg, "writer", "checker")
+
+    def script(role, spec):
+        write_result(spec, {"status": "success", "verdict": "pass" if role == "writer" else "reject"})
+
+    e = make_engine(cfg, script)
+    t = e.board.create("Write docs", status="draft")
+    run_until_quiet(e, 20)
+    t = e.board.get(t.id)
+    assert t.status == "needs_human"
+    assert [r for r, _ in e.runner.started].count("checker") == 3  # 2 allowed loops, the third rejection stops
+    assert "looped 2x" in t.body
+
+
+def test_human_stage_waits_for_the_user(cfg):
+    _custom_roles(cfg, "writer")
+    cfg.workflow = parse_workflow([
+        {"id": "draft", "roles": ["writer"]},
+        {"id": "signoff", "kind": "human"},
+        {"id": "done", "kind": "automatic"},
+    ])
+    e = make_engine(cfg, lambda role, spec: write_result(spec, {"status": "success"}))
+    t = e.board.create("Write docs", status="draft")
+    run_until_quiet(e, 6)
+    assert e.board.get(t.id).status == "signoff"
+    assert [r for r, _ in e.runner.started] == ["writer"]
+
+
+def test_multi_role_stage_gets_the_combined_prompt(cfg):
+    cfg.workflow = parse_workflow([
+        {"id": "review", "roles": ["reviewer", "tester"]},
+        {"id": "done", "kind": "automatic"},
+    ])
+    prompts = []
+
+    def script(role, spec):
+        prompts.append((spec.workdir / "ctx" / "system.md").read_text())
+        write_result(spec, {"status": "success", "verdict": "approve"})
+
+    e = make_engine(cfg, script)
+    e.board.create("x", status="review")
+    run_until_quiet(e, 3)
+    assert "reviewer" in prompts[0].lower() and "tester" in prompts[0].lower()

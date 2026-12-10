@@ -56,14 +56,16 @@ def effective_touches(repo, t) -> list[str]:
     return out
 
 
-def shares_with(repo, tickets: list, t) -> dict[str, list[str]]:
+def shares_with(repo, tickets: list, t, workflow=None) -> dict[str, list[str]]:
     """In-flight tickets (branch, in progress/review/testing) whose touches overlap `t`'s: {id: [files]}."""
-    from koi.engine import HOLDING_STATUSES, _norm_path, touches_overlap  # lazy: engine imports ops
+    from koi.engine import HOLDING_STATUSES, _norm_path, holding_statuses, touches_overlap  # lazy: engine imports ops
+
+    holding = holding_statuses(workflow) if workflow is not None else HOLDING_STATUSES
 
     mine = effective_touches(repo, t)
     out: dict[str, list[str]] = {}
     for o in tickets:
-        if o.id == t.id or o.status not in HOLDING_STATUSES or not o.meta.get("branch"):
+        if o.id == t.id or o.status not in holding or not o.meta.get("branch"):
             continue
         theirs = effective_touches(repo, o)
         files = [_norm_path(p) for p in mine if touches_overlap([p], theirs)]
@@ -72,8 +74,9 @@ def shares_with(repo, tickets: list, t) -> dict[str, list[str]]:
     return out
 
 
-def shares_lines(repo, tickets: list, t) -> list[str]:
-    return [f"shares {', '.join(files)} with {oid} (will merge)" for oid, files in shares_with(repo, tickets, t).items()]
+def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
+    return [f"shares {', '.join(files)} with {oid} (will merge)"
+            for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
 def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False) -> str:
@@ -135,7 +138,7 @@ def create_goal(board: Board, text: str, details: str | None = None, priority: i
 def show_text(cfg, board: Board, store: Store, tid: str) -> str:
     t = board.get(tid)
     lines = [t.text()]
-    lines += shares_lines(cfg.repo, board.tickets(), t)
+    lines += shares_lines(cfg.repo, board.tickets(), t, cfg.workflow)
     hs = board.handoffs(t.id)
     if hs:
         lines += [f"--- latest handoff: {hs[-1].name} ---", hs[-1].read_text()]
@@ -150,12 +153,14 @@ def show_text(cfg, board: Board, store: Store, tid: str) -> str:
     return "\n".join(lines)
 
 
-def retry(board: Board, tid: str, note: str | None = None, to: str | None = None) -> str:
-    from koi.engine import ACTIVE_STATUSES  # lazy: engine imports ops
+def retry(board: Board, tid: str, note: str | None = None, to: str | None = None, workflow=None) -> str:
+    from koi.engine import ACTIVE_STATUSES, active_statuses  # lazy: engine imports ops
+
+    active = active_statuses(workflow) if workflow is not None else ACTIVE_STATUSES
 
     t = board.get(tid)
     target = to or t.meta.get("return_to") or "planned"
-    if target not in ACTIVE_STATUSES:
+    if target not in active:
         target = "in_progress" if t.meta.get("branch") else "planned"
     if note:
         board.update(t.id, log=f"human note: {note}")

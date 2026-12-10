@@ -179,7 +179,7 @@ class Config:
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
-    workflow: Workflow = field(default_factory=default_workflow)  # the pipeline (not used by the engine yet)
+    workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
