@@ -55,9 +55,11 @@ def test_set_errors_write_nothing(proj, capsys):
     assert paths.project_config("demo").read_text() == before
 
 
-def test_restart_hint_when_running(proj, capsys, monkeypatch):
+def test_live_hint_when_running(proj, capsys, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 1234)
     out = run(capsys, "-p", "demo", "config", "set", "git.push", "false")[1]
+    assert "applies live" in out
+    out = run(capsys, "-p", "demo", "config", "set", "runner.kind", "local")[1]
     assert "restart koi to apply" in out
 
 

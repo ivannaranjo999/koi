@@ -79,7 +79,8 @@ def test_registry_is_well_formed():
     for s in settings.REGISTRY.values():
         assert s.scope in settings.SCOPES and s.type in settings.TYPES and s.group in settings.GROUPS, s
         assert s.help
-        assert s.restart  # koi loads its config once at start: nothing applies live
+        # project settings apply live, except repo and runner.kind; global settings and secrets need a restart
+        assert s.restart == (s.scope != "project" or s.key in settings.RESTART_KEYS), s.key
         if s.type == "enum":
             assert s.choices and (s.default in s.choices)
     with pytest.raises(dataclasses.FrozenInstanceError):
@@ -128,7 +129,7 @@ def test_unknown_key_suggests():
 def test_get_set_reset_project(demo):
     info = settings.get("project", demo, "billing.max_parallel")
     assert info == {"key": "billing.max_parallel", "value": 2, "default": 2, "is_default": True, "set": True,
-                    "restart": True}
+                    "restart": False}
     assert settings.get("project", demo, "billing.slow_band")["set"] is False
     path = settings.set_value("project", demo, "billing.max_parallel", "4")
     assert path == paths.project_config(demo)
