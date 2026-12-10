@@ -204,9 +204,8 @@ class Supervisor:
                 self._pause_subscription(sub_engines, gate)
                 pending = [p for p in pending if p[3] not in sub_engines]
             else:
-                if gate.reason != self.last_gate:
-                    sub_engines[0].note_gate(gate)
-                    self.last_gate = gate.reason
+                sub_engines[0].note_gate(gate)  # every tick: the usage-read warning counts reads
+                self.last_gate = gate.reason
                 sub_free = gate.allowed - sum(active[e.cfg.name] for e in sub_engines)
 
         api_free = {}
