@@ -133,3 +133,41 @@ def test_status_shows_complexity_and_risk(env):
     board.create("Scary", complexity="medium", risk="sensitive")
     text = ops.status_text(cfg, store, board, running=True)
     assert "Plain (small)" in text and "Scary (medium, sensitive)" in text
+
+
+def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
+    import sqlite3
+
+    cfg, store, board = env
+    store.event("merge", "kind=none", "T-001")
+    store.event("conflict", "resolution=auto files=CHANGELOG.md union", "T-002")
+    rid = store.add_run("T-003", "resolver", "haiku")
+    store.update_run(rid, cost_usd=0.10)
+    store.event("conflict", "resolution=resolver files=a.py,b.py run=1 cost=$0.10", "T-003")
+    store.event("conflict", "resolution=resolver files=a.py failed: markers left", "T-004")  # a failed try
+    store.event("conflict", "resolution=programmer files=c.py resolver_tries=0", "T-005")
+    rid = store.add_run("T-005", "programmer", "sonnet")  # after the handoff
+    store.update_run(rid, cost_usd=0.50)
+    tot = ops.conflict_totals(store)
+    assert {k: v["count"] for k, v in tot.items()} == {"none": 1, "auto": 1, "resolver": 1, "programmer": 1}
+    assert tot["resolver"]["cost"] == pytest.approx(0.10) and tot["programmer"]["cost"] == pytest.approx(0.50)
+    assert tot["none"]["cost"] == 0 and tot["auto"]["cost"] == 0
+    text = ops.cost_text(cfg, store, board, "month")
+    assert "Merge conflicts" in text and "resolver" in text and "$   0.50" in text
+    assert "resolved by resolver, $0.10 in a.py, b.py" in ops.resolution_text(store.resolutions(ticket_id="T-003")[0])
+    board.create("x")
+    status = ops.status_text(cfg, store, board, running=True)
+    assert "merges: none 1, auto 1, resolver 1 ($0.10), programmer 1 ($0.50)" in status
+    # a database from before this change (no new columns were needed) still opens
+    old = tmp_path / "old.db"
+    c = sqlite3.connect(old)
+    c.executescript("CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL,"
+                    " ticket_id TEXT, kind TEXT NOT NULL, message TEXT NOT NULL);")
+    c.commit()
+    c.close()
+    assert Store(old).resolutions() == []
+
+
+def test_cost_text_without_merges_has_no_conflict_section(env):
+    cfg, store, board = env
+    assert "Merge conflicts" not in ops.cost_text(cfg, store, board, "month")

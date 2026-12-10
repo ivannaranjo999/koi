@@ -275,7 +275,10 @@ def ticket_detail(name: str, tid: str) -> dict:
     return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
             "shares_with": ops.shares_with(cfg.repo, board.tickets(), t),
             "handoffs": [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)],
-            "runs": [run_row(r) for r in store.runs(t.id, 50)]}
+            "runs": [run_row(r) for r in store.runs(t.id, 50)],
+            "resolutions": [{"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
+                             "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
+                            for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"]}
 
 
 def transcript(name: str, run_id: int) -> dict:

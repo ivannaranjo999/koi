@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import re
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -150,6 +151,38 @@ class Store:
             " GROUP BY role, COALESCE(brain, 0) ORDER BY role, brain",
             (since_iso,),
         ).fetchall()
+
+    def resolutions(self, since_iso: str | None = None, ticket_id: str | None = None) -> list[dict]:
+        """Merge outcomes by conflict kind, from `conflict` events (auto | resolver | programmer; failed
+        resolver tries are skipped) and `merge` events (kind=none, clean merges). Each: ts, ticket, kind,
+        files, cost. Resolver cost = the ticket's resolver runs (all tries); programmer cost = the ticket's
+        coding runs after the handoff, plus its resolver runs when no resolver succeeded."""
+        q, args = "SELECT * FROM events WHERE kind IN ('conflict', 'merge')", []
+        if since_iso:
+            q += " AND ts >= ?"
+            args.append(since_iso)
+        if ticket_id:
+            q += " AND ticket_id = ?"
+            args.append(ticket_id)
+        rows = self.db.execute(q + " ORDER BY id", args).fetchall()
+        out: list[dict] = []
+        for e in rows:
+            m = re.match(r"(?:resolution|kind)=(\w+)(?: files=(\S*))?", e["message"])
+            if not m or m[1] not in ("none", "auto", "resolver", "programmer") or "failed:" in e["message"]:
+                continue
+            out.append({"ts": e["ts"], "ticket": e["ticket_id"], "kind": m[1], "files": m[2] or "", "cost": 0.0})
+        resolver_ok = {r["ticket"] for r in out if r["kind"] == "resolver"}
+        for r in out:
+            if r["kind"] == "resolver":
+                r["cost"] = float(self.db.execute(
+                    "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE ticket_id = ? AND role = 'resolver'",
+                    (r["ticket"],)).fetchone()[0])
+            elif r["kind"] == "programmer":
+                r["cost"] = float(self.db.execute(
+                    "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE ticket_id = ? AND ((role != 'resolver' "
+                    "AND started_at >= ?) OR (role = 'resolver' AND ? = 0))",
+                    (r["ticket"], r["ts"], int(r["ticket"] in resolver_ok))).fetchone()[0])
+        return out
 
     # events -------------------------------------------------------------
     def event(self, kind: str, message: str, ticket_id: str | None = None) -> None:

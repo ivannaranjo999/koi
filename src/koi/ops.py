@@ -101,6 +101,13 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         if t.meta.get("risk") == "sensitive":
             rating += ", sensitive"
         lines.append(f"  {STATUS_ICON.get(t.status, '?')} {t.id} [{t.status}] {t.title} ({rating}){cost_s}{extra}")
+        for r in store.resolutions(ticket_id=t.id):
+            if r["kind"] != "none":
+                lines.append(f"      conflict: {resolution_text(r)}")
+    tot = conflict_totals(store)
+    if any(tot[k]["count"] for k in CONFLICT_KINDS[1:]):
+        lines.append("merges: " + ", ".join(f"{k} {v['count']}" + (f" (${v['cost']:.2f})" if v["cost"] else "")
+                                            for k, v in tot.items()))
     broken = board.broken()
     if broken:
         lines.append("broken tickets (koi skips them; " + broken[0].HINT + "):")
@@ -255,7 +262,36 @@ def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
     if done:
         per = [store.cost_for_ticket(t.id) for t in done]
         lines.append(f"Average per finished ticket: ${sum(per) / len(per):.2f} over {len(done)} ticket(s)")
+    lines += conflict_lines(store, since.isoformat())
     return "\n".join(lines)
+
+
+def resolution_text(r: dict) -> str:
+    """One line for a ticket's conflict resolution: kind, cost, files."""
+    cost = f", ${r['cost']:.2f}" if r["cost"] else ""
+    files = f" in {r['files'].replace(',', ', ')}" if r["files"] else ""
+    return f"resolved by {r['kind']}{cost}{files}"
+
+
+CONFLICT_KINDS = ("none", "auto", "resolver", "programmer")
+
+
+def conflict_totals(store: Store, since_iso: str | None = None) -> dict[str, dict]:
+    """{kind: {"count": n, "cost": usd}} for every conflict kind (zeros included)."""
+    tot = {k: {"count": 0, "cost": 0.0} for k in CONFLICT_KINDS}
+    for r in store.resolutions(since_iso):
+        tot[r["kind"]]["count"] += 1
+        tot[r["kind"]]["cost"] += r["cost"]
+    return tot
+
+
+def conflict_lines(store: Store, since_iso: str) -> list[str]:
+    """The "Merge conflicts" section of `koi cost`; empty when there was no merge in the period."""
+    tot = conflict_totals(store, since_iso)
+    if not any(v["count"] for v in tot.values()):
+        return []
+    return ["Merge conflicts (by how the merge was resolved):"] + [
+        f"  {k:<10} merges={v['count']:<4} ${v['cost']:7.2f}" for k, v in tot.items()]
 
 
 def usage_text(u: usage_mod.Usage | None, full: bool = False) -> str:

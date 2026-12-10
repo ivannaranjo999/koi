@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Show merge conflict resolutions and their cost: `koi cost` section "Merge conflicts" by kind (none/auto/resolver/programmer), resolutions and a totals line in `koi status`, and a "Merge conflicts" list in the dashboard ticket drawer; clean merges record a `merge` event (T-070).
 - Reviewer marks blocking findings `blocking_kind: code|docs` (missing = code); docs-only bounces are stored as `docs_bounces` and never escalate the programmer above medium (T-081).
 - Learn model quality per (role, complexity, risk) from run history and pick the cheapest good-enough model (`models.learning`); runs record `model_reason` and a quality judgement (T-075).
 - Automatic releases decide after each merge with rules (half-done ideas and docs-only sets wait, `git.release_every` default 5, finished ideas release), ask the small model when unsure (`git.release_ask_model`), record each decision as a `release_check` event and show it in the dashboard Release tab (T-074).

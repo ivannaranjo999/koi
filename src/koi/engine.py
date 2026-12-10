@@ -1116,6 +1116,8 @@ class Engine:
             together = f", together with {', '.join(i for i in ids if i != m.id)}" if grouped else ""
             extra = {"conflict_with_base": False} if self.board.get(m.id).meta.get("conflict_with_base") else {}
             self._judge_merged(m.id)
+            if m.id not in resolved and not int(self.board.get(m.id).meta.get("conflicts") or 0):
+                self.store.event("merge", "kind=none", m.id)  # clean merge (conflicts counted when they happen)
             self.board.update(m.id, status="done", merged=info[:12], **extra,
                               log=f"merged into {g.work_branch} ({info[:12]}{together})")
         if grouped:

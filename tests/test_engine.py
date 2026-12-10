@@ -526,6 +526,7 @@ def test_brain_notes_are_staged_and_applied_only_after_merge(cfg):
 
     assert e.merge(t)
     assert e.board.get(t.id).status == "done"
+    assert [r["kind"] for r in e.store.resolutions(ticket_id=t.id)] == ["none"]  # clean merge recorded (T-070)
     assert (brain_dir / "Brief.md").read_text() == BRIEF
     assert not (cfg.brain_pending_dir / t.id).exists()
     log = (brain_dir / "Log.md").read_text()
