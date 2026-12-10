@@ -135,6 +135,23 @@ class Store:
         ).fetchone()
         return float(row[0])
 
+    def cost_by_ticket(self, since_iso: str) -> list[sqlite3.Row]:
+        """Per ticket with runs since `since_iso`: run count and cost, most expensive first."""
+        return self.db.execute(
+            "SELECT ticket_id, COUNT(*) AS runs, COALESCE(SUM(cost_usd), 0) AS cost FROM runs"
+            " WHERE started_at >= ? GROUP BY ticket_id ORDER BY cost DESC, ticket_id",
+            (since_iso,),
+        ).fetchall()
+
+    def top_runs(self, since_iso: str, limit: int = 5) -> list[sqlite3.Row]:
+        """The most expensive runs since `since_iso` (runs with no cost are left out)."""
+        return self.db.execute(
+            "SELECT id, ticket_id, role, model, COALESCE(num_turns, 0) AS turns,"
+            " COALESCE(cache_read_tokens, 0) AS cache_read, COALESCE(cost_usd, 0) AS cost FROM runs"
+            " WHERE started_at >= ? AND COALESCE(cost_usd, 0) > 0 ORDER BY cost DESC, id DESC LIMIT ?",
+            (since_iso, limit),
+        ).fetchall()
+
     def cost_by_role(self, since_iso: str) -> list[sqlite3.Row]:
         return self.db.execute(
             "SELECT role, COUNT(*) AS runs, SUM(cost_usd) AS cost, SUM(input_tokens + cache_read_tokens) AS input,"
