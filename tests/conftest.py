@@ -109,7 +109,8 @@ class FakeTool:
         return None
 
     def parse_usage(self, workdir):
-        return None  # no usage: the run costs nothing
+        from koi import executors
+        return executors.Usage(is_error=False, subtype="success")  # a clean run that costs nothing
 
 
 @pytest.fixture

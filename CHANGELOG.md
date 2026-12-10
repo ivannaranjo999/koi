@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `tool:` project key (default `claude`) and a stage `tool:` in `workflow:` pick the executor per stage; unknown names fail the config load or the stage check, and a run that cannot start with its tool sends the ticket to needs_human (T-094).
 - Executor interface (`src/koi/executors/`): the command inside `ctx/run.sh` and the usage parsing now live behind an `Executor` (`RunSpec.tool`, `runs.tool`); only `claude` exists and `run.sh` is byte-identical (T-093).
 - `koi workflow show|edit|preset NAME` manage the project pipeline; an invalid workflow is never written, and removing a stage that holds tickets needs `--move-to STAGE` (tickets are moved, never deleted; refused while the engine runs one) (T-091).
 - The engine runs tickets through the configured `workflow:` (dispatch statuses, roles, `on_pass`/`on_fail`, human stages, `max_loops` giving needs_human); the default workflow behaves exactly as before (T-090).

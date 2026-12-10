@@ -23,7 +23,7 @@ def test_default_ids_match_board_statuses():
 @pytest.mark.parametrize("name", w.PRESETS)
 def test_presets_validate(name):
     assert w.validate(w.preset(name)) == []
-    assert w.w.parse_workflow(name).ids == w.preset(name).ids
+    assert w.parse_workflow(name).ids == w.preset(name).ids
 
 
 def test_preset_shapes():
@@ -36,17 +36,17 @@ def test_preset_shapes():
 
 
 def test_absent_is_default():
-    assert w.w.parse_workflow(None).ids == w.default_workflow().ids
+    assert w.parse_workflow(None).ids == w.default_workflow().ids
 
 
 def test_parse_list_defaults():
-    wf = w.w.parse_workflow([{"id": "a", "roles": ["planner"]}, {"id": "done", "kind": "automatic"}])
+    wf = w.parse_workflow([{"id": "a", "roles": ["planner"]}, {"id": "done", "kind": "automatic"}])
     assert wf.get("a").on_pass == "done" and wf.get("a").on_fail == "needs_human"
-    assert w.w.validate(wf) == []
+    assert w.validate(wf) == []
     with pytest.raises(ValueError):
-        w.w.parse_workflow([{"id": "a", "bogus": 1}])
+        w.parse_workflow([{"id": "a", "bogus": 1}])
     with pytest.raises(ValueError):
-        w.w.parse_workflow(5)
+        w.parse_workflow(5)
 
 
 def test_valid_minimal():
