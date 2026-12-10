@@ -133,6 +133,7 @@ class GitConfig:
     auto_merge: bool = False  # merge into the base branch by itself once review and tests pass
     verify_command: str | None = None  # run on the merged result before pushing, e.g. "python3 -m pytest -q"
     verify_timeout_min: int = 20
+    co_author: str | None = None  # "Name <email>" replaces the ticket requester in Co-authored-by trailers; "off" = none
     delete_merged_branch: bool = True
     self_update: bool = False  # this project is koi itself: pull and restart after merging
     integrate_early: bool = True  # after each merge, merge the work branch into the other in-flight branches

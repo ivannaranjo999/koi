@@ -424,3 +424,23 @@ def test_idle_release_ignores_release_every_and_open_parent(cfg, tmp_path):
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
     assert git("tag", "--list", cwd=remote) == "v0.1.0"  # idle: no model, no count needed
+
+
+def test_release_commits_credit_every_requester_once(cfg, tmp_path):
+    remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
+    ids = []
+    for who in ("Ada <ada@example.com>", "Bo <bo@example.com>", "Ada <ada@example.com>", None):
+        meta = {"requested_by": who} if who else {}
+        ids.append(_ticket_id(cfg, meta))
+    e = make_engine(cfg, happy_agent)
+    e.store.set("unreleased_tickets", json.dumps(ids))
+    assert e.release_text() == "released v0.1.0"
+    msg = git("log", "-1", "--format=%B", "main", cwd=remote)
+    assert msg.rstrip().endswith("\n\nCo-authored-by: Ada <ada@example.com>\nCo-authored-by: Bo <bo@example.com>")
+    assert msg.count("Co-authored-by: Ada") == 1
+    assert "Co-authored-by" not in git("tag", "-l", "--format=%(contents)", "v0.1.0", cwd=remote)
+
+
+def _ticket_id(cfg, meta):
+    from koi.board import Board
+    return Board(cfg.board_dir).create("t", "", status="done", **meta).id

@@ -869,6 +869,44 @@ def test_split_children_inherit_or_set_risk(cfg, tmp_path):
     assert e.board.get(ids[1]).meta["risk"] == "normal"
 
 
+def test_split_children_inherit_parent_priority_by_default(cfg, tmp_path):
+    e = make_engine(cfg, lambda r, s: None)
+    parent = e.board.create("P", priority=3)
+    d = tmp_path / "tk"; d.mkdir()
+    (d / "01-a.md").write_text("---\ntitle: A\npriority: 1\n---\nbody\n")  # planner value without a reason: ignored
+    (d / "02-b.md").write_text("---\ntitle: B\n---\nbody\n")
+    ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
+    assert [e.board.get(i).priority for i in ids] == [3, 3]
+    assert "priority" not in e.board.get(ids[0]).body
+
+
+def test_split_child_keeps_planner_priority_with_reason_and_logs_it(cfg, tmp_path):
+    e = make_engine(cfg, lambda r, s: None)
+    parent = e.board.create("P", priority=3)
+    d = tmp_path / "tk"; d.mkdir()
+    (d / "01-a.md").write_text("---\ntitle: A\npriority: 1\npriority_reason: other parts need it\n---\nbody\n")
+    (d / "02-b.md").write_text("---\ntitle: B\npriority: 5\npriority_reason: \"  \"\n---\nbody\n")  # blank reason
+    (d / "03-c.md").write_text("---\ntitle: C\npriority: 9\npriority_reason: nonsense\n---\nbody\n")  # out of range
+    ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
+    a, b, c = (e.board.get(i) for i in ids)
+    assert a.priority == 1
+    assert "planner: priority 1 (parent P3): other parts need it" in a.body
+    assert b.priority == 3 and "planner:" not in b.body
+    assert c.priority == 3
+
+
+def test_split_child_priority_helper_edge_cases():
+    from koi.engine import _child_priority
+    from pathlib import Path
+    from koi.board import Ticket
+    parent = Ticket(path=Path("T-001.md"), meta={"id": "T-001", "priority": 2}, body="")
+    assert _child_priority({}, parent) == (2, None)
+    assert _child_priority({"priority": "4", "priority_reason": "x"}, parent)[0] == 4
+    assert _child_priority({"priority": "junk", "priority_reason": "x"}, parent) == (2, None)
+    assert _child_priority({"priority": 0, "priority_reason": "x"}, parent) == (2, None)
+    assert _child_priority({"priority": 5, "priority_reason": "  x  "}, parent)[0] == 5
+
+
 def test_commits_are_authored_by_plain_koi_for_every_role(cfg):
     specs = []
 
@@ -1210,3 +1248,55 @@ def test_old_done_split_parent_untouched_and_split_never_scheduled(cfg):
     e.schedule()
     assert e.board.get(old.id).status == "done"
     assert [t for _, t in e.runner.started if t == sp.id] == []
+
+
+def test_later_stage_first_whatever_the_priority(cfg):
+    _parallel_cfg(cfg)
+    cfg.billing.max_parallel = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(1))
+    e.board.create("Idea", status="backlog", role="planner", priority=1)
+    e.board.create("Planned", status="planned", role="programmer", priority=1)
+    e.board.create("Building", status="in_progress", role="programmer", priority=5)
+    assert [t.title for t, _ in e.candidates()][0] == "Building"
+
+
+def test_review_testing_in_progress_order_by_stage(cfg):
+    _parallel_cfg(cfg)
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
+    early = e.board.create("Early", status="in_progress", role="programmer", priority=1, branch="koi/e")
+    mid = e.board.create("Mid", status="review", role="reviewer", priority=5, branch="koi/m")
+    late = e.board.create("Late", status="testing", role="tester", priority=5, branch="koi/l")
+    order = [t.id for t, _ in e.candidates()]
+    assert order.index(late.id) < order.index(mid.id) < order.index(early.id)
+
+
+def test_backlog_and_planned_stay_priority_ordered(cfg):
+    _parallel_cfg(cfg)
+    cfg.roles["planner"].max_parallel = 4
+    cfg.limits.plan_ahead = 5  # the planned ticket must not keep the priority-3 idea waiting
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
+    p3 = e.board.create("P3", status="backlog", role="planner", priority=3)
+    p1 = e.board.create("P1", status="backlog", role="planner", priority=1)
+    planned = e.board.create("Planned", status="planned", role="programmer", priority=2)
+    order = [t.id for t, _ in e.candidates()]
+    # planned has no advantage over backlog: pure priority order (p1, planned p2, p3)
+    assert order == [p1.id, planned.id, p3.id]
+
+
+def test_candidates_do_not_crash_on_unknown_status(cfg):
+    _parallel_cfg(cfg)
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
+    e.board.create("Odd", status="needs_human", role="programmer", priority=1)
+    plain = e.board.create("Plain", status="planned", role="programmer", priority=2)
+    assert plain.id in [t.id for t, _ in e.candidates()]
+
+
+def test_agent_workspace_carries_requester_trailer(cfg):
+    from koi import coauthor  # noqa: F401
+    cfg.git.co_author = None
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("credit", "", status="planned", requested_by="Ada <ada@example.com>")
+    assert e._trailers([t]) == ["Co-authored-by: Ada <ada@example.com>"]
+    cfg.git.co_author = "off"
+    assert e._trailers([t]) == []
+    assert e._trailers([e.board.create("none", "")]) == []

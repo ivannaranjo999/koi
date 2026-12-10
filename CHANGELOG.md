@@ -2,15 +2,27 @@
 
 ## Unreleased
 
+## v0.1.3 (2026-12-10)
+- A usage/budget pause (`paused_until`) now stops only AI stages: `tool: command` stages, merges, `verify_command`, releases and issue sync keep running; a human pause (`paused`) still stops all new runs (T-164).
+- Split tickets inherit the parent's priority; a child's own `priority` is used only with a `priority_reason` in its file (the reason is logged on the ticket) (T-118).
+- Every commit koi makes for a ticket (agent, leftovers, merge, conflict resolution, release) gets a `Co-authored-by` trailer for the requester (or `git.co_author`); koi stays author and committer (T-141).
+- Tickets record `requested_by: "Name <email>"` (from git `user.name`/`user.email` when created via CLI, dashboard, Telegram or new project; children inherit it) and the new `git.co_author` setting (`Name <email>` or `off`) with a `koi.coauthor` trailer helper; commits do not use it yet (T-140).
+
+## v0.1.2 (2026-12-10)
+- The scheduler starts tickets further along the workflow first (review before in_progress, testing before review, and so on), then by priority; backlog and planned tickets stay priority-ordered, bugs still go first (T-132).
+
 ## v0.1.2 (2026-12-10)
 - A split ticket gets the new status `split` instead of `done` and becomes `done` only when all its children are done or dropped; `koi status`, the board and the drawer show `split → T-1, T-2 (1 of 2 done)` (`split_summary` in the ticket JSON) (T-131).
 - Bug tickets (`kind: bug`) are scheduled before features of any priority and trigger an automatic release right after they merge, even with other tickets open; a bug whose `ships_with` partner is unmerged still waits (T-130).
 - Ticket **kind** (`feature | bug | chore`) in front matter: `koi idea --bug` (and `goal`), the dashboard's "bug / hotfix" checkbox and **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`), and the planner's classification (`kind` in result.json and in new tickets); missing kind reads as feature, a human's bug is never downgraded (T-129). The "bug / hotfix" checkbox also applies when the idea creates a new project.
 
+- Dashboard shows one time format from the browser locale (`Intl`: 24h for es-ES, 12h for en-US): absolute times everywhere, and feeds (events, agents, runs, history) use relative times such as "5 min. ago" with the absolute time on hover (T-113).
+
 ## v0.1.1 (2026-12-10)
 
 - Release the work branch at once when the project has no open tickets (also when only `needs_human` tickets older than the new `git.release_idle_blocked_hours` remain); no model call, ignores `release_every` and open parents (T-128).
 - Ticket detail no longer fails with a 500 when the dashboard cannot see the project's repo (Docker mounts only `~/.koi`): the ticket still loads, shared-file hints fall back to plain string overlap, and any part that cannot be read is listed in a new `warnings` field and shown in the drawer; every other GET endpoint is checked to work without the repo (T-122).
+- Workflow tab: a kind legend, per-kind fields (Model and roles only for agent stages, no routing fields on Done), the merge stage's kind read-only with the hint "set by git.auto_merge in Settings", side lanes Needs you and Paused with counts and explanations, and a read-only Released step after Done when work and release branches differ. The board's fallback labels match `workflow.LANES` (Ready, not Planned) and "Pick up" wording is gone (T-111).
 - One column-name system: `workflow.LANES` (Ideas, Ready, Building, Review, Testing, Merging, Done; side lanes Needs you, Paused) names stages in the board API, workflow API, `koi status`, `koi workflow show` (new LABEL column) and default stage titles; stage ids are unchanged. `GET /api/projects/{p}/workflow` now returns per-stage `label`/`description`, shows Merging as automatic or human from `git.auto_merge`, drops model/roles from automatic/human stages, and adds `side_lanes`, `legend` and `release` (display only; saving never stores the derived kind) (T-110).
 - **Apply** for settings-type human actions: an action with a `setting` {scope, name, key, value} can be written through the settings layer with one click (dashboard button "Apply key = value", `POST /api/actions/<ticket>/<id>/apply`) or `koi actions apply T-012 A1` (asks first, `--yes` skips) and is then resolved; unknown keys, invalid values, wrong scope, unknown project and secrets are refused and the action stays open; agents and the coordinator never apply (T-106).
 - Dashboard **Needs you** panel at the top of the main page lists open human actions (blocking first, hidden when none): ticket link, what, why, how (monospace, copyable) and **Mark done**, which calls the new `POST /api/actions/<ticket>/<id>/resolve` (body `project`); agent text is shown as plain text (T-105).

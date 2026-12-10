@@ -26,7 +26,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
+from koi import __version__, coauthor, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -454,7 +454,7 @@ def post_action(path: str, body: dict) -> dict:
         title, _, rest = text.partition("\n")
         details = "\n".join(x for x in (rest.strip(), _text(body, "details", required=False)) if x) or None
         msg = ops.create_goal(Board.for_config(cfg), title[:120], details or (text if len(title) > 120 else None),
-                              _priority(body), kind=_kind(body))
+                              _priority(body), kind=_kind(body), requested_by=coauthor.local_identity(cfg.repo))
         return {"ok": True, "message": msg}
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/kind", path)
     if m:
@@ -671,8 +671,7 @@ def _workflow_state(name: str) -> tuple[bool, object]:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
 
 
-LEGEND = {"agent": "an AI agent does the work", "automatic": "koi does it by itself, no AI",
-          "human": "waiting for you"}
+LEGEND = {"agent": "an AI works on it", "automatic": "koi does it without AI", "human": "waits for you"}
 _AGENT_ONLY = ("roles", "model", "tools", "max_turns")  # `tool`/`command` stay: `planned` carries the build executor (T-094)
 
 
@@ -733,7 +732,7 @@ def _release_block(cfg, name: str) -> dict:
         unreleased = []
     mins = cfg.limits.remote_sync_minutes
     return {"enabled": enabled, "work_branch": g.work_branch, "release_branch": g.release_branch,
-            "unreleased": unreleased, "next_check": f"checked every {mins} min while koi runs"}
+            "unreleased": unreleased, "next_check": f"every {mins} min while koi runs"}
 
 
 def save_workflow(name: str, body: dict) -> dict:
