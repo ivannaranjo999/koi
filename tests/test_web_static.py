@@ -32,3 +32,7 @@ def test_switcher_hides_the_board_pane_when_another_tab_is_chosen():
     # the pane hidden for non-board tabs is the same element that holds the kanban
     assert 'id="tab-board" class="board"' in HTML
     assert '$("#tab-"+t).hidden = (t!==b.dataset.tab)' in HTML
+
+
+def test_release_tab_shows_the_last_release_decision():
+    assert "relDecision" in HTML and "rl.decision.reason" in HTML

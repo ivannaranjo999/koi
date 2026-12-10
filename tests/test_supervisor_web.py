@@ -340,6 +340,11 @@ def test_release_endpoint_and_info(web, home):
     info = json.loads(call(web + "/api/projects/webby")[1])["release"]
     assert info["unreleased"] == [{"id": t.id, "title": "Shipped thing"}]
     assert info["last_tag"] is None and info["release_branch"] == cfg.git.release_branch
+    assert info["decision"] is None and info["rules"]["release_every"] == cfg.git.release_every
+    Store(cfg.db_path).set("release_last_decision", json.dumps({"at": "2026-12-10T10:00:00+00:00", "action": "wait",
+                                                                "reason": "only docs"}))
+    info = json.loads(call(web + "/api/projects/webby")[1])["release"]
+    assert info["decision"]["reason"] == "only docs" and info["rules"]["mode"] == cfg.git.release
     assert call(web + "/api/projects/webby/release", {"version": "nope"})[0] == 400
     assert call(web + "/api/projects/webby/release", {}, token="bad")[0] == 403
     assert call(web + "/api/projects/nope/release", {})[0] == 404

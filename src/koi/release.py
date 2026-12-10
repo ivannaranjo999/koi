@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import subprocess
+from dataclasses import dataclass, field
 from pathlib import Path
 
 SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
@@ -151,3 +152,89 @@ def bump_files(root: Path, version: str) -> list[str]:
             if (root / "package-lock.json").is_file() and _npm_lock(root):
                 changed.append("package-lock.json")
     return changed
+
+
+# ------------------------------------------------------------------ when to release (pure rules + model answer)
+LOW_VALUE = re.compile(r"^(docs?|documentation|chore|ci|tests?|refactor|style|typo|build)\b", re.I)
+DOC_PATHS = re.compile(r"(^|/)(docs?|tests?)/|\.(md|rst|txt)$|(^|/)(readme|changelog)|(^|/)test_[^/]*$", re.I)
+
+
+@dataclass
+class ReleaseTicket:
+    id: str
+    title: str = ""
+    parent: str | None = None
+    touches: list[str] = field(default_factory=list)
+    ships_pending: list[str] = field(default_factory=list)  # ships_with partners not done+merged yet
+
+
+@dataclass
+class ReleaseRules:
+    release_every: int = 5  # tickets that are enough on their own; 0 = off
+
+
+@dataclass
+class Decision:
+    action: str  # release | wait | unsure
+    reason: str
+
+
+def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: ReleaseRules,
+           open_children: dict[str, list[str]], commits: int = 0) -> Decision:
+    """Should the work branch be released now? Rules in order; no git, no AI.
+
+    `open_children` maps a parent ticket id to its children that are not done/dropped.
+    `commits` counts commits on the work branch not in the last release (0 when unknown).
+    """
+    if not unreleased and not commits:
+        return Decision("wait", "nothing unreleased")
+    ids = {t.id for t in unreleased}
+    for t in unreleased:
+        if t.ships_pending:
+            return Decision("wait", f"{t.id} ships with {', '.join(t.ships_pending)}, which is not merged yet")
+        if t.parent and open_children.get(t.parent):
+            return Decision("wait", f"{t.parent} still has open work: {', '.join(open_children[t.parent])}")
+    entries = [_entry(line) for line in changelog_lines]
+    if unreleased and (
+            (entries and all(LOW_VALUE.match(e) for e in entries))
+            or all(t.touches and all(DOC_PATHS.search(p) for p in t.touches) for t in unreleased)):
+        return Decision("wait", "only docs, tests or chores so far")
+    if rules.release_every > 0 and len(unreleased) >= rules.release_every:
+        return Decision("release", f"{len(unreleased)} tickets are waiting (release_every {rules.release_every})")
+    done_ideas = sorted({t.parent for t in unreleased if t.parent and t.parent not in open_children})
+    if done_ideas:
+        return Decision("release", f"{done_ideas[0]} is finished: all its tickets are merged")
+    return Decision("unsure", f"{len(unreleased)} ticket(s) merged, no clear signal")
+
+
+def release_prompt(titles: list[str], lines: list[str]) -> str:
+    return ("You decide for a software project whether to cut a release now. Release when the merged work forms "
+            "a useful, complete set for users; wait when it is a minor or half-finished fragment.\n"
+            "Merged tickets:\n" + "\n".join(f"- {t}" for t in titles[:30]) +
+            "\nUnreleased changelog:\n" + "\n".join(lines[:40]) +
+            "\nAnswer with exactly one line: `YES: <short reason>` or `NO: <short reason>`.")
+
+
+def parse_answer(text: str | None) -> tuple[bool, str] | None:
+    m = re.match(r"\W*(yes|no)\b[\s:.\-]*(.*)", (text or "").strip(), re.I | re.S)
+    if not m:
+        return None
+    return m[1].lower() == "yes", (m[2].strip().splitlines() or [""])[0][:200]
+
+
+def ask_model(prompt: str, model: str, timeout: int = 90, claude_bin: str = "claude") -> str:
+    """One short headless `claude -p` call with the small model; returns its text. Raises on any failure."""
+    import os
+    import tempfile
+
+    from koi.usage import usage_env
+
+    with tempfile.TemporaryDirectory(prefix="koi-release-") as tmp:
+        proc = subprocess.run(
+            [claude_bin, "-p", prompt, "--model", model, "--output-format", "json", "--no-session-persistence",
+             "--max-turns", "1"],
+            capture_output=True, text=True, timeout=timeout, cwd=tmp, env=usage_env(dict(os.environ)))
+    data = json.loads(proc.stdout)
+    if data.get("is_error"):
+        raise ReleaseError("model call failed")
+    return str(data.get("result", ""))

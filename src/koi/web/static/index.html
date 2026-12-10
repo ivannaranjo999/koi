@@ -450,6 +450,9 @@ async function renderProject(){
     el("div",{class:"relhead"},
       el("div",{class:"muted small"}, `Last release: ${rl.last_tag||"none yet"} · ${rl.work_branch} → ${rl.release_branch}${rl.mode==="auto"?" · releases automatically":""}`),
       el("button",{id:"releaseBtn",class:"fit",disabled:none,title:none?"Nothing to release":"",onclick:()=>{ if (confirm(`Release ${name}? This tags and pushes ${rl.release_branch}.`)) act(`/api/projects/${name}/release`); }}, "Release")),
+    el("div",{id:"relDecision",class:"muted small"}, rl.decision
+      ? `Last release check (${new Date(rl.decision.at).toLocaleString()}): ${rl.decision.action} — ${rl.decision.reason}` + (rl.rules ? ` · rules: ${rl.rules.mode}, release_every ${rl.rules.release_every}` : "")
+      : "No release check yet."),
     rl.failed ? el("div",{class:"idlebox",role:"alert"}, "Last automatic release attempt: "+rl.failed) : null,
     none ? el("div",{class:"empty"},"Nothing merged since the last release.")
          : el("ul",{id:"unreleased","aria-label":"Unreleased tickets"}, ...rl.unreleased.map(t=>el("li",{}, el("b",{},t.id), t.title))));

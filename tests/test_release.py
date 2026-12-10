@@ -325,6 +325,7 @@ def _auto_setup(cfg, tmp_path):
 def test_auto_release_when_idle(cfg, tmp_path):
     remote = _auto_setup(cfg, tmp_path)
     e = make_engine(cfg, changelog_agent)
+    e.release_model_fn = lambda prompt, model: "YES: a complete fix"  # one ticket: unclear, so the model decides
     t = e.board.create("Ship it")
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
@@ -348,12 +349,14 @@ def test_manual_release_mode_never_releases(cfg, tmp_path):
 
 def test_auto_release_every_n_while_not_idle(cfg, tmp_path):
     remote = _auto_setup(cfg, tmp_path)
+    cfg.git.release_every = 5
+    cfg.git.release_ask_model = False
     e = make_engine(cfg, changelog_agent)
     e.board.create("Waiting for you", status="needs_human")  # project never becomes idle
     t = e.board.create("Ship it")
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
-    assert git("tag", "--list", cwd=remote) == ""  # blocked, release_every off
+    assert git("tag", "--list", cwd=remote) == ""  # one ticket: unclear, no model, waits
     cfg.git.release_every = 1
     e.tick()
     assert git("tag", "--list", cwd=remote) == "v0.1.0"
@@ -364,9 +367,11 @@ def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
     cfg.git.verify_command = "pytest"
     cfg.git.release = "manual"
     e = make_engine(cfg, changelog_agent)
+    e.release_model_fn = lambda prompt, model: "YES: ship"
     e.board.create("Ship it")
     run_until_quiet(e)
     cfg.git.release = "auto"
+    e.store.set("release_decision_key", None)
     e.runner.verify_result = (1, "boom")
     n = len(e.runner.verified)
     for _ in range(5):
