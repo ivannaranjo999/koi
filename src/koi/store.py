@@ -156,7 +156,7 @@ class Store:
         """Merge outcomes by conflict kind, from `conflict` events (auto | resolver | programmer; failed
         resolver tries are skipped) and `merge` events (kind=none, clean merges). Each: ts, ticket, kind,
         files, cost. Resolver cost = the ticket's resolver runs (all tries); programmer cost = the ticket's
-        coding runs after the handoff, plus its resolver runs when no resolver succeeded."""
+        non-resolver runs after the handoff, up to its next conflict/merge event, plus its resolver runs when no resolver succeeded."""
         q, args = "SELECT * FROM events WHERE kind IN ('conflict', 'merge')", []
         if since_iso:
             q += " AND ts >= ?"
@@ -166,11 +166,12 @@ class Store:
             args.append(ticket_id)
         rows = self.db.execute(q + " ORDER BY id", args).fetchall()
         out: list[dict] = []
-        for e in rows:
+        for i, e in enumerate(rows):
             m = re.match(r"(?:resolution|kind)=(\w+)(?: files=(\S*))?", e["message"])
             if not m or m[1] not in ("none", "auto", "resolver", "programmer") or "failed:" in e["message"]:
                 continue
-            out.append({"ts": e["ts"], "ticket": e["ticket_id"], "kind": m[1], "files": m[2] or "", "cost": 0.0})
+            out.append({"ts": e["ts"], "ticket": e["ticket_id"], "kind": m[1], "files": m[2] or "", "cost": 0.0,
+                        "end": next((x["ts"] for x in rows[i + 1:] if x["ticket_id"] == e["ticket_id"]), None)})
         resolver_ok = {r["ticket"] for r in out if r["kind"] == "resolver"}
         for r in out:
             if r["kind"] == "resolver":
@@ -180,8 +181,10 @@ class Store:
             elif r["kind"] == "programmer":
                 r["cost"] = float(self.db.execute(
                     "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE ticket_id = ? AND ((role != 'resolver' "
-                    "AND started_at >= ?) OR (role = 'resolver' AND ? = 0))",
-                    (r["ticket"], r["ts"], int(r["ticket"] in resolver_ok))).fetchone()[0])
+                    "AND started_at >= ? AND (? IS NULL OR started_at < ?)) OR (role = 'resolver' AND ? = 0))",
+                    (r["ticket"], r["ts"], r["end"], r["end"], int(r["ticket"] in resolver_ok))).fetchone()[0])
+        for r in out:
+            r.pop("end")
         return out
 
     # events -------------------------------------------------------------

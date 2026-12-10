@@ -135,6 +135,27 @@ def test_status_shows_complexity_and_risk(env):
     assert "Plain (small)" in text and "Scary (medium, sensitive)" in text
 
 
+def test_two_programmer_conflicts_do_not_double_count(env):
+    _, store, _ = env
+
+    def run(role, cost, at):
+        rid = store.add_run("T-A", role, "m")
+        store.update_run(rid, cost_usd=cost)
+        store.db.execute("UPDATE runs SET started_at = ? WHERE id = ?", (at, rid))
+
+    def ev(ts):
+        store.event("conflict", "resolution=programmer files=a.py resolver_tries=0", "T-A")
+        store.db.execute("UPDATE events SET ts = ? WHERE id = (SELECT MAX(id) FROM events)", (ts,))
+
+    run("programmer", 1.0, "2026-01-01T00:00:00Z")
+    ev("2026-01-01T00:01:00Z")
+    run("reviewer", 0.5, "2026-01-01T00:02:00Z")
+    ev("2026-01-01T00:03:00Z")
+    run("programmer", 2.0, "2026-01-01T00:04:00Z")
+    store.db.commit()
+    assert [r["cost"] for r in store.resolutions()] == [pytest.approx(0.5), pytest.approx(2.0)]
+
+
 def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
     import sqlite3
 
