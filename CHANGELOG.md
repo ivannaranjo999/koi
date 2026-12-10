@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard **Workflow** tab: add/remove/reorder stages, pick roles, load presets, and edit role prompts with markdown preview, diff against the built-in and reset (`/api/projects/{p}/workflow`, `/roles`; POST or PUT with the page token). `workflow:` blocks are now written with indented lists so later edits keep working.
 - Executor interface (`src/koi/executors/`): the command inside `ctx/run.sh` and the usage parsing now live behind an `Executor` (`RunSpec.tool`, `runs.tool`); only `claude` exists and `run.sh` is byte-identical (T-093).
 - `koi workflow show|edit|preset NAME` manage the project pipeline; an invalid workflow is never written, and removing a stage that holds tickets needs `--move-to STAGE` (tickets are moved, never deleted; refused while the engine runs one) (T-091).
 - The engine runs tickets through the configured `workflow:` (dispatch statuses, roles, `on_pass`/`on_fail`, human stages, `max_loops` giving needs_human); the default workflow behaves exactly as before (T-090).

@@ -944,35 +944,15 @@ def cmd_workflow_show(args) -> int:
 
 
 def _workflow_removal(args, name: str, old_raw, wf_new: w.Workflow) -> tuple[list[str], list]:
-    """(removed stage ids, tickets to move). Refuses (SystemExit, nothing changed) when tickets sit in a removed
-    stage and --move-to does not name a surviving stage, or when the engine is running one of those tickets."""
-    from koi.store import Store
-
+    """(removed stage ids, tickets to move); a refusal (nothing changed) exits with the message of ops.workflow_removal."""
     old_wf, errors = _workflow_problems(old_raw)
     if old_wf is None or errors:
         raise SystemExit("koi: the current workflow is invalid, so removed stages cannot be checked: "
                          "fix it first (`koi workflow show`, `koi config edit`)")
-    removed = w.removed_stages(old_wf, wf_new)
-    if not removed:
-        return [], []
-    board = Board(paths.board_dir(name), stages=wf_new.ids)
-    occupied = [t for t in board.tickets() if t.status in removed or t.meta.get("return_to") in removed]
-    if not occupied:
-        return removed, []
-    where = ", ".join(f"{t.id} ({t.status})" if t.status in removed else f"{t.id} (paused, back to {t.meta.get('return_to')})"
-                      for t in occupied)
-    if not args.move_to:
-        raise SystemExit(f"koi: stage(s) {', '.join(removed)} would be removed while tickets are in them: {where}\n"
-                         "nothing was changed. Name a stage that stays with --move-to STAGE to move them.")
-    if args.move_to not in wf_new.ids:
-        raise SystemExit(f"koi: --move-to {args.move_to!r} is not a stage of the new workflow "
-                         f"({', '.join(wf_new.ids)}); nothing was changed")
-    busy = {r["ticket_id"] for r in Store(paths.project_db(name)).active_runs()}
-    running = [t.id for t in occupied if t.id in busy]
-    if running:
-        raise SystemExit(f"koi: the engine is running {', '.join(running)} in a stage that would be removed; "
-                         "wait for the run to end (`koi status`), then try again. Nothing was changed.")
-    return removed, occupied
+    try:
+        return ops.workflow_removal(name, old_wf, wf_new, args.move_to, "--move-to STAGE")
+    except ValueError as e:
+        raise SystemExit(f"koi: {e}")
 
 
 def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow) -> int:
@@ -988,16 +968,8 @@ def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow) -> int:
         return 0
     settings.check_text("project", name, text)
     removed, moving = _workflow_removal(args, name, old_raw if present else None, wf_new)
-    board = Board(paths.board_dir(name), stages=wf_new.ids)
-    for t in moving:
-        changes = {}
-        gone = t.status if t.status in removed else t.meta.get("return_to")
-        if t.status in removed:
-            changes["status"] = args.move_to
-        if t.meta.get("return_to") in removed:
-            changes["return_to"] = args.move_to
-        board.update(t.id, log=f"workflow change: {gone} removed, moved to {args.move_to}", **changes)
-        print(f"moved {t.id} to {args.move_to}")
+    for tid in ops.workflow_move(name, wf_new, removed, moving, args.move_to):
+        print(f"moved {tid} to {args.move_to}")
     _changed(settings.write_file("project", name, text), None, "project")
     return 0
 
