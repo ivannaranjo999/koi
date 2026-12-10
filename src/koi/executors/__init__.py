@@ -1,0 +1,104 @@
+"""Executors: the tool a run uses (Claude Code today). The runner only knows how to start `ctx/run.sh`;
+the executor builds the command inside it and reads the run's usage afterwards."""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from koi.runners import RunSpec
+
+DEFAULT = "claude"
+
+
+@dataclass(frozen=True)
+class Needs:
+    binary: str
+    env: tuple[str, ...] = ()
+    billing: str = "subscription"  # subscription | api | none
+
+
+@dataclass
+class Usage:
+    """What a run cost, read from its output after it exited."""
+    cost_usd: float = 0.0
+    input_tokens: int = 0
+    output_tokens: int = 0
+    cache_read_tokens: int = 0
+    num_turns: int = 0
+    session_id: str | None = None
+    is_error: bool = True
+    subtype: str = "no_result"
+    text: str = ""
+    api_error: str | None = None
+
+
+class Executor(Protocol):
+    name: str
+    needs: Needs
+
+    def script(self, spec: RunSpec, root: str) -> str:
+        """The command line of `ctx/run.sh`: reads ctx/prompt.md, writes out/stream.jsonl and out/stderr.log."""
+        ...
+
+    def finish(self, spec: RunSpec) -> None:
+        """Optional hook the engine calls after the run exited."""
+        ...
+
+    def parse_usage(self, workdir: Path) -> Usage | None: ...
+
+
+_REGISTRY: dict[str, Executor] = {}
+
+
+def register(executor: Executor) -> None:
+    _REGISTRY[executor.name] = executor
+
+
+def _load_builtin() -> None:
+    from koi.executors import claude  # noqa: F401  (registers itself)
+
+
+def names() -> list[str]:
+    _load_builtin()
+    return sorted(_REGISTRY)
+
+
+def get(name: str | None) -> Executor:
+    _load_builtin()
+    key = name or DEFAULT  # NULL in the database means claude
+    try:
+        return _REGISTRY[key]
+    except KeyError:
+        raise ValueError(f"unknown executor {key!r}; known executors: {', '.join(sorted(_REGISTRY))}") from None
+
+
+def parse_stream_json(path: Path) -> Usage:
+    """Fold a Claude Code stream-json file into Usage (no_result/is_error when there is no result event)."""
+    usage = Usage()
+    if not path.exists():
+        return usage
+    for line in path.read_text(errors="replace").splitlines():
+        try:
+            event = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(event, dict):
+            continue
+        if event.get("session_id"):
+            usage.session_id = event["session_id"]
+        if event.get("type") == "result":
+            u = event.get("usage") or {}
+            usage.cost_usd = float(event.get("total_cost_usd") or 0)
+            usage.input_tokens = int(u.get("input_tokens") or 0) + int(u.get("cache_creation_input_tokens") or 0)
+            usage.output_tokens = int(u.get("output_tokens") or 0)
+            usage.cache_read_tokens = int(u.get("cache_read_input_tokens") or 0)
+            usage.num_turns = int(event.get("num_turns") or 0)
+            usage.is_error = bool(event.get("is_error"))
+            usage.subtype = str(event.get("subtype") or "")
+            usage.text = str(event.get("result") or "")
+            usage.api_error = event.get("api_error")
+    return usage
