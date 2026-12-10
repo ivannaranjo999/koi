@@ -328,8 +328,11 @@ class Engine:
         return dt.datetime.fromisoformat(value) if value else None
 
     def is_paused(self) -> bool:
-        if self.store.get("paused") == "1":
-            return True
+        """Human pause or usage pause (both stop AI stages; only the human pause stops command stages too)."""
+        return self.store.get("paused") == "1" or self.usage_paused()
+
+    def usage_paused(self) -> bool:
+        """True while `paused_until` is in the future (waiting for tokens); an expired pause is cleared here."""
         until = self.paused_until()
         if until and dt.datetime.now(dt.timezone.utc) < until:
             return True
@@ -366,8 +369,9 @@ class Engine:
 
     def candidates(self) -> list[tuple[Ticket, str]]:
         """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets."""
-        if self.is_paused():
+        if self.store.get("paused") == "1":
             return []
+        only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
         tickets = self.board.tickets()
         active = self.store.active_runs()
         busy = {r["ticket_id"] for r in active}
@@ -407,6 +411,8 @@ class Engine:
             remaining.remove(t)
             role = self.role_for(t)
             if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
+                continue
+            if only_commands and not self.is_command_role(role):
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
