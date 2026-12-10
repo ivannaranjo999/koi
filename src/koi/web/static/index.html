@@ -120,6 +120,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:#061a20;border:1px sol
 .ev.done .k,.ev.ready_to_merge .k{color:var(--ok)}
 .ev.idle .k{color:var(--idle)}
 .drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
+.shots{display:flex;flex-wrap:wrap;gap:8px}
+.shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
+.shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.shots img{display:block;width:100%;max-width:160px;height:auto}
 .drawer.open{transform:none}
 .drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
 .drawer .bd{padding:16px 18px;overflow:auto;flex:1}
@@ -629,6 +633,15 @@ async function openRun(project, r){
   $("#drawer").classList.add("open");
   state.drawer = null;
   loadTranscript(project, r.id, pre, false);
+  loadShots(project, r.id);
+}
+async function loadShots(project, id){
+  let d; try{ d = await api(`/api/projects/${project}/runs/${id}/shots`); }catch(e){ return; }
+  if (!d.files || !d.files.length || $("#dTitle").textContent.indexOf(`Run ${id} `)!==0) return;
+  const url = f=>`/api/projects/${encodeURIComponent(project)}/runs/${id}/shots/${encodeURIComponent(f)}`;
+  $("#dBody").append(el("h2",{style:"margin-top:14px"},"Screenshots"),
+    el("div",{class:"shots"}, ...d.files.map(f=>el("a",{href:url(f),target:"_blank",rel:"noopener",title:f},
+      el("img",{src:url(f),alt:f,loading:"lazy"})))));
 }
 
 // ---- Models tab: learned scores from /api/projects/<n>/models (read only).
