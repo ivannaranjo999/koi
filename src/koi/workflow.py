@@ -26,6 +26,7 @@ class Stage:
     model: str = "auto"  # auto | small | medium | large
     tools: list[str] | None = None  # allowed tools (None = the role's default)
     tool: str | None = None  # executor for this stage (None = the project's `tool`, see config.py)
+    command: str | None = None  # shell command of a `tool: command` stage (no AI): exit 0 = pass, else fail
     max_turns: int | None = None
     on_pass: str = END  # stage id | done
     on_fail: str = NEEDS_HUMAN  # stage id | needs_human
@@ -122,6 +123,8 @@ def parse_workflow(raw: Any) -> Workflow:
             raise ValueError(f"workflow stage {d['id']}: tools must be a list")
         if d.get("tool") is not None and not isinstance(d["tool"], str):
             raise ValueError(f"workflow stage {d['id']}: tool must be a name such as claude")
+        if d.get("command") is not None and not isinstance(d["command"], str):
+            raise ValueError(f"workflow stage {d['id']}: command must be a string")
         for key in ("max_turns", "max_loops"):
             v = d.get(key)
             if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
@@ -156,10 +159,17 @@ def validate(wf: Workflow) -> list[str]:
             errs.append(f"stage {s.id!r}: unknown kind {s.kind!r} (use {', '.join(KINDS)})")
         if s.model not in MODELS:
             errs.append(f"stage {s.id!r}: unknown model {s.model!r} (use {', '.join(MODELS)})")
-        if s.kind == "agent" and not s.roles:
+        if s.kind == "agent" and not s.roles and s.tool != "command":
             errs.append(f"stage {s.id!r}: an agent stage needs at least one role")
         if s.tool is not None and s.tool not in executors.names():
             errs.append(f"stage {s.id!r}: unknown tool {s.tool!r} (use {', '.join(executors.names())})")
+        if s.tool == "command":
+            if s.kind != "agent":
+                errs.append(f"stage {s.id!r}: tool 'command' needs kind agent")
+            if not (s.command or "").strip():
+                errs.append(f"stage {s.id!r}: tool 'command' needs a command")
+        elif s.command is not None:
+            errs.append(f"stage {s.id!r}: command is only used with tool 'command'")
         if s.max_turns is not None and s.max_turns < 1:
             errs.append(f"stage {s.id!r}: max_turns must be 1 or more")
         if s.max_loops < 0:

@@ -115,6 +115,8 @@ def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
         return None
     if stage.kind == "agent":
         first = stage.roles[0] if stage.roles else None
+        if first is None and stage.tool == "command":
+            return "command"  # a shell-command stage has no role prompt
         if first in CODING_ROLES:
             return t.role if t.role in CODING_ROLES else first
         return first
@@ -403,6 +405,11 @@ class Engine:
             out.append((t, role))
         return out
 
+    @staticmethod
+    def is_command_role(role: str) -> bool:
+        """The role `role_for` gives a ticket in a `tool: command` stage (it has no prompt and no cost)."""
+        return role == "command"
+
     def try_start(self, t: Ticket, role: str) -> bool:
         try:
             self.start_run(t, role)
@@ -434,6 +441,17 @@ class Engine:
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
         candidates = self.candidates()
+        if not candidates:
+            return
+        # shell-command stages cost nothing: no budget gate, only the parallel limit
+        cmds = [c for c in candidates if self.is_command_role(c[1])]
+        candidates = [c for c in candidates if c not in cmds]
+        free = self.cfg.billing.max_parallel - len(self.store.active_runs())
+        for t, role in cmds:
+            if free <= 0:
+                break
+            if self.try_start(t, role):
+                free -= 1
         if not candidates:
             return
         gate = self.budget.gate()
@@ -612,16 +630,19 @@ class Engine:
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
                 max_turns=stage.max_turns or self.cfg.roles[role].max_turns, tool=tool,
-                max_budget_usd=self.budget.run_budget_usd(t.id),
-                secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
+                command=stage.command if tool == "command" else None,
+                max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
+                secret_env=[] if tool == "command" else
+                ["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
                 env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
                      "GIT_AUTHOR_EMAIL": "koi@localhost", "GIT_COMMITTER_EMAIL": "koi@localhost",
                      "KOI_TICKET": t.id, "KOI_ROLE": role},
             )
             root = self.runner.agent_root(spec)
-            (ctx / "system.md").write_text(prompts.system_prompt(
-                stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
-            (ctx / "prompt.md").write_text(
+            if tool != "command":
+                (ctx / "system.md").write_text(prompts.system_prompt(
+                    stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
+            (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
                                     max_turns=spec.max_turns,
@@ -674,6 +695,12 @@ class Engine:
         workdir = Path(run["workdir"])
         out, role, tid = workdir / "out", run["role"], run["ticket_id"]
         executor = executors.get(run["tool"])
+        if not timed_out and not interrupted:
+            try:  # the executor's own wrap-up (the command executor writes handoff.md and result.json)
+                executor.finish(RunSpec(run_id=run["id"], ticket_id=tid, role=role, model=run["model"], workdir=workdir,
+                                        tools=[], max_turns=0, tool=executor.name))
+            except Exception as e:
+                self.store.event("executor_error", f"{executor.name} finish failed: {e}", tid)
         stats = executor.parse_usage(workdir) or Usage()
         result = read_result(out)
         self.store.update_run(
@@ -1007,6 +1034,8 @@ class Engine:
         """A run of a role without built-in result handling: `verdict` approve/pass (or none) passes, else fails."""
         verdict = str(result.get("verdict") or "pass").lower()
         who = stage.roles[0] if stage.roles else stage.id
+        if stage.tool == "command":
+            who = stage.id
         if verdict in ("approve", "pass"):
             self._pass(t, who, f"{who}: done")
         else:

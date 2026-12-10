@@ -383,8 +383,8 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         base = vars(roles.get(role, RoleConfig()))
         roles[role] = _build(RoleConfig, {**base, **(overrides or {})})
     tool = raw.get("tool") or executors.DEFAULT  # a missing key (old files) means claude
-    if not isinstance(tool, str) or tool not in executors.names():
-        raise ValueError(f"tool must be one of {', '.join(executors.names())} (got {tool!r})")
+    if not isinstance(tool, str) or tool not in executors.project_names():
+        raise ValueError(f"tool must be one of {', '.join(executors.project_names())} (got {tool!r})")
     cfg = Config(
         name=name,
         repo=Path(proj["repo"]).expanduser(),

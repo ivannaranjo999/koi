@@ -187,6 +187,14 @@ class Supervisor:
         if free <= 0:
             return
 
+        for p in [p for p in pending if p[3].is_command_role(p[5])]:  # shell commands: no budget gate
+            pending.remove(p)
+            if free > 0 and active[p[3].cfg.name] < p[3].cfg.billing.max_parallel and p[3].try_start(p[4], p[5]):
+                free -= 1
+                active[p[3].cfg.name] += 1
+        if not pending:
+            return
+
         sub_free = None
         sub_engines = [e for e in self.engines.values() if e.budget is self.sub_budget and self.sub_budget]
         if self.sub_budget and any(p[3] in sub_engines for p in pending):
