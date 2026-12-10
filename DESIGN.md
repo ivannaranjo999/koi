@@ -199,7 +199,8 @@ on event:
                     budget.allowed_parallel(),
                     runner.capacity())
         candidates = tickets ready for an agent (deps done, not paused),
-                     sorted by priority, then age
+                     sorted by bug first, then later workflow stage
+                     first, then priority, then number (see "Scheduling order")
         respect per-role limits (e.g. max 1 uiux at a time)
         start runs for the top candidates until slots are full
     notify about anything a human should see
