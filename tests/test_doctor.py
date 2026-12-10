@@ -181,7 +181,8 @@ def test_ticket_files_check(cfg):
 
 
 def test_redundant_routing_override_is_informational(cfg):
-    text = cfg.config_path.read_text() + "\nmodels:\n  routing:\n    programmer: {large: medium, small: medium}\n"
+    cfg.config_path.parent.mkdir(parents=True, exist_ok=True)
+    text = "models:\n  routing:\n    programmer: {large: medium, small: medium}\n"
     cfg.config_path.write_text(text)
     out = doctor.check_routing(cfg)
     assert len(out) == 1 and not out[0].required and "programmer.large" in out[0].detail
