@@ -149,7 +149,7 @@ def test_view_carries_legend_side_lanes_and_release_only_when_branches_differ(we
     settings_mod.set_value("project", "webby", "git.work_branch", "dev")
     rel = get(web, W)[1]["release"]
     assert rel["enabled"] is True and rel["work_branch"] == "dev" and rel["unreleased"] == []
-    assert "every" in rel["next_check"]
+    assert rel["next_check"].startswith("every ") and rel["next_check"].endswith("while koi runs")
 
 
 def test_served_page_has_no_pick_up_and_saving_still_works_with_view_fields(web):

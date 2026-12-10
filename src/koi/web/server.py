@@ -732,7 +732,7 @@ def _release_block(cfg, name: str) -> dict:
         unreleased = []
     mins = cfg.limits.remote_sync_minutes
     return {"enabled": enabled, "work_branch": g.work_branch, "release_branch": g.release_branch,
-            "unreleased": unreleased, "next_check": f"checked every {mins} min while koi runs"}
+            "unreleased": unreleased, "next_check": f"every {mins} min while koi runs"}
 
 
 def save_workflow(name: str, body: dict) -> dict:

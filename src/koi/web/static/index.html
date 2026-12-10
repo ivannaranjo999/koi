@@ -809,7 +809,7 @@ function wfLegend(){
     el("dt",{}, el("span",{class:"tag"}, kind)), el("dd",{}, text)]));
 }
 // Side lanes: where a ticket waits outside the pipeline. Counts come from the API; text explains how a ticket gets there.
-const WF_SIDE_WHY = {needs_human:"a stage fails into it, or an agent asks for a decision. Open the ticket to answer.",
+const WF_SIDE_WHY = {needs_human:"A stage fails into it, or an agent asks for a decision. Open the ticket to answer.",
   paused:"set aside by you; koi ignores it until you move it back."};
 function wfSideLanes(lanes){
   return el("section",{class:"wfside","aria-label":"Side lanes"}, el("h2",{},"Side lanes"),
@@ -822,7 +822,7 @@ function wfReleased(r){
   const list = (r.unreleased||[]).length ? `Done but not released: ${r.unreleased.join(", ")}.` : "Nothing done is waiting for a release.";
   return el("section",{class:"wfrel","aria-label":"Released step"}, el("h2",{},"Released"),
     el("p",{class:"small muted"}, `Read-only. Done tickets reach ${r.release_branch} from ${r.work_branch} through a release, not through a stage.`),
-    el("p",{}, list), el("p",{class:"small muted"}, `Release check: ${r.next_check}.`));
+    el("p",{}, list), el("p",{class:"small muted"}, `Next release check: ${r.next_check}.`));
 }
 function renderWorkflow(focusId){
   const pane = $("#tab-workflow"); const d = WF.data; const kids = [];
