@@ -9,7 +9,7 @@ Layout (KOI_HOME, default ~/.koi):
     projects/<n>/board/           tickets, project-summary.md, handoffs/ (human-readable)
     projects/<n>/brain/           project brain (reserved)
     projects/<n>/roles/          role prompt overrides and custom roles (`koi role`)
-    state/koi.db, state.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
+    state/koi.db, state.json, devices.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
     state/projects/<n>/koi.db, runs/
 
 Standard library only.
@@ -80,6 +80,11 @@ def state_dir() -> Path:
 
 def global_db() -> Path:
     return state_dir() / DB_NAME
+
+
+def devices_file() -> Path:
+    """Paired web devices (hashed tokens, mode 600). Only devices.py reads or writes it."""
+    return state_dir() / "devices.json"
 
 
 def state_json() -> Path:
