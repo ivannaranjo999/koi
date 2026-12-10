@@ -299,7 +299,7 @@ def ticket_detail(name: str, tid: str) -> dict:
 
 
 def actions_view() -> dict:
-    """Open human actions across all projects (read-only)."""
+    """Open human actions across all projects, blocking first (stable: projects, then ticket order)."""
     out = []
     for name in config_mod.projects():
         try:
@@ -308,7 +308,19 @@ def actions_view() -> dict:
                 out.append({"project": name, "ticket": t.id, "title": t.title, **a})
         except Exception:
             continue
+    out.sort(key=lambda a: not a.get("blocking"))
     return {"actions": out}
+
+
+def resolve_action(ticket: str, action: str, body: dict) -> dict:
+    """Mark one open human action done. `project` is needed: ticket ids repeat across projects."""
+    cfg = load_project(_text(body, "project"))
+    board = Board.for_config(cfg)
+    try:
+        msg = ops.resolve_human_action(board, normalize_id(ticket), action)
+    except KeyError as e:
+        raise ApiError(HTTPStatus.NOT_FOUND, str(e.args[0]) if e.args else "no such ticket or action")
+    return {"ok": True, "message": msg}
 
 
 def models_view(name: str) -> dict:
@@ -433,6 +445,9 @@ def post_action(path: str, body: dict) -> dict:
         if m.group(2) == "pause":
             return {"ok": True, "message": ops.pause(store, board)}
         return {"ok": True, "message": ops.resume(store, board, force=bool(body.get("force")))}
+    m = re.fullmatch(r"/api/actions/([^/]+)/([^/]+)/resolve", path)
+    if m:
+        return resolve_action(unquote(m.group(1)), unquote(m.group(2)), body)
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/(retry|pause|resume|done)", path)
     if m:
         cfg = load_project(m.group(1))
