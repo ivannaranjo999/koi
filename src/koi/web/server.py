@@ -288,14 +288,28 @@ def ticket_detail(name: str, tid: str) -> dict:
     except BrokenTicketError as e:
         raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{e}. Fix the header (quote titles that contain ': ').")
     active = {r["ticket_id"]: r for r in store.active_runs()}
-    waiting = _waiting_ids(cfg, board.tickets(), active)
+    tickets = board.tickets()
+    waiting = _waiting_ids(cfg, tickets, active)
+    warnings: list[str] = []
+    # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
     return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
-            "shares_with": ops.shares_with(cfg.repo, board.tickets(), t, cfg.workflow),
-            "handoffs": [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)],
-            "runs": [run_row(r) for r in store.runs(t.id, 50)],
-            "resolutions": [{"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
-                             "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
-                            for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"]}
+            "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
+            "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
+            "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),
+            "resolutions": _part(warnings, "merge conflicts", lambda: [
+                {"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
+                 "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
+                for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"], []),
+            "warnings": warnings}
+
+
+def _part(warnings: list[str], label: str, fn, default):
+    """Run one part of a ticket's detail. On failure: `default`, plus a message in `warnings`, never a 500."""
+    try:
+        return fn()
+    except Exception as e:
+        warnings.append(f"{label} unavailable: {type(e).__name__}: {e}"[:300])
+        return default
 
 
 def actions_view() -> dict:
@@ -357,12 +371,16 @@ def history(name: str) -> dict:
     """Commits for the History tab: straight from git when the repo is visible (local dashboard),
     otherwise from the supervisor's snapshot (the Docker dashboard mounts only ~/.koi)."""
     cfg = load_project(name)
+    h = None
     if Path(cfg.repo).is_dir():
         g = cfg.git
-        h = gitops.snapshot(Path(cfg.repo), g.work_branch, g.release_branch)
-        h.pop("details", None)
-        h.update(source="git", updated=None, stale=False, note=None)
-    else:
+        try:
+            h = gitops.snapshot(Path(cfg.repo), g.work_branch, g.release_branch)
+            h.pop("details", None)
+            h.update(source="git", updated=None, stale=False, note=None)
+        except (OSError, gitops.GitError):  # a directory that is not a readable git repo: use the snapshot
+            h = None
+    if h is None:
         h = _read_snapshot(name)
         if h is None:
             return {"head": None, "commits": [], "source": "none", "stale": True, "note": "Start koi to see live history."}

@@ -48,11 +48,20 @@ def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahea
     return sorted(idle[:free] + urgent, key=lambda t: (t.priority, t.number)), [t for t in idle[free:] if t.priority > 2]
 
 
+def _is_union(repo, path: str) -> bool:
+    """`is_union_file`, but False when the repo cannot be read (the dashboard container mounts only ~/.koi).
+    CHANGELOG.md is still recognised without git; other union files are then treated as ordinary files."""
+    try:
+        return gitops.is_union_file(repo, path)
+    except (OSError, gitops.GitError):
+        return path == "CHANGELOG.md"
+
+
 def effective_touches(repo, t) -> list[str]:
     """A ticket's `touches` without literal union-merge files (CHANGELOG.md): those never conflict."""
     out = []
     for p in t.touches:
-        if any(c in p for c in "*?[") or not gitops.is_union_file(repo, p.strip().lstrip("./") or p):
+        if any(c in p for c in "*?[") or not _is_union(repo, p.strip().lstrip("./") or p):
             out.append(p)
     return out
 
