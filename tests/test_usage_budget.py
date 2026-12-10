@@ -86,3 +86,68 @@ def test_usage_env_drops_credentials():
 def test_token_mode_output_is_not_mistaken_for_usage():
     text = "Estimated cost:        $0.0000\nUsage:                 0 input, 0 output, 0 cache read, 0 cache write\n"
     assert usage.parse(text, NOW) is None
+
+
+# --- billing.pace ---------------------------------------------------------------------------------
+import pytest
+
+from koi.budget import SESSION_SECONDS
+
+_END = dt.datetime(2026, 12, 8, 15, 0, tzinfo=MADRID)  # session reset time used below
+
+
+def _paced(cfg, tmp_path, pct, elapsed_pct, pace="even", resets=_END, week=10):
+    now = _END - dt.timedelta(seconds=SESSION_SECONDS * (1 - elapsed_pct / 100))
+    u = usage.Usage(session=usage.Window(pct, resets), weeks=[usage.Window(week, None)], subscription=True)
+    cfg.billing.max_parallel = 3
+    cfg.billing.pace = pace
+    return SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: u, clock=lambda: now)
+
+
+@pytest.mark.parametrize("pct,elapsed,pace,allowed", [
+    (5, 10, "even", 3),     # behind pace
+    (20, 10, "even", 3),    # exactly at elapsed + margin
+    (25, 10, "even", 1),    # slightly ahead
+    (40, 10, "even", 1),    # edge of the slow band
+    (41, 10, "even", 0),    # far ahead: wait
+    (35, 0, "even", 0),
+    (45, 10, "even", 0),
+    (45, 10, "burst", 3),   # burst = old behaviour
+    (35, 0, "burst", 3),
+])
+def test_pace_table(cfg, tmp_path, pct, elapsed, pace, allowed):
+    assert _paced(cfg, tmp_path, pct, elapsed, pace).gate().allowed == allowed
+
+
+def test_pace_wait_has_reason_and_capped_resume(cfg, tmp_path):
+    g = _paced(cfg, tmp_path, 41, 10).gate()
+    assert g.allowed == 0 and "pacing" in g.reason
+    # resumes when elapsed reaches 11% (41 - 30), i.e. 1% of 5 h from now
+    now = _END - dt.timedelta(seconds=SESSION_SECONDS * 0.9)
+    assert g.resume_at == _END - dt.timedelta(seconds=SESSION_SECONDS * 0.89)
+    assert now < g.resume_at <= _END
+
+
+def test_pace_unknown_timing_never_blocks(cfg, tmp_path):
+    assert _paced(cfg, tmp_path, 35, 0, resets=None).gate().allowed == 3
+    b = _paced(cfg, tmp_path, 35, 0)
+    b.clock = lambda: _END + dt.timedelta(hours=1)  # reset already passed
+    assert b.gate().allowed == 3
+    b.clock = lambda: _END - dt.timedelta(hours=9)  # implausible: more than a window away
+    assert b.gate().allowed == 3
+
+
+def test_pace_stop_line_still_applies(cfg, tmp_path):
+    g = _paced(cfg, tmp_path, 75, 90).gate()  # on pace but over the reserve line
+    assert g.allowed == 0 and "line" in g.reason
+
+
+def test_pace_default_and_old_config(tmp_path):
+    from koi import config as config_mod
+    assert config_mod.BillingConfig().pace == "even"
+    f = tmp_path / "p.yaml"
+    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  mode: subscription\n")
+    assert config_mod.load(f, with_secrets=False).billing.pace == "even"
+    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: fast\n")
+    with pytest.raises(ValueError):
+        config_mod.load(f, with_secrets=False)

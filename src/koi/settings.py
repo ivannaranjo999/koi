@@ -121,6 +121,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_parallel": ("int", "billing", "agents at once for this project", {"min": 1}),
         "reserve_for_me": ("float", "billing", "subscription: share of each usage window kept for you",
                            {"min": 0, "max": 1}),
+        "pace": ("enum", "billing", "subscription: even spreads the 5-hour session window, burst uses it as fast as possible",
+                 {"choices": ("even", "burst")}),
         "slow_band": ("float", "billing", "subscription: drop to 1 agent this far below the stop line",
                       {"min": 0, "max": 1}),
         "per_ticket_usd": ("float", "billing", "api mode: spending cap per ticket (USD)", {"min": 0}),

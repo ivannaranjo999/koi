@@ -16,6 +16,11 @@ from koi.config import Config
 from koi.store import Store
 
 
+SESSION_SECONDS = 5 * 3600  # length of the subscription session window
+PACE_MARGIN = 0.1  # `even` pacing: usage may run this far ahead of the elapsed share of the window
+PACE_SLOW_BAND = 0.2  # ...and this much further ahead still gets 1 agent
+
+
 @dataclass
 class Gate:
     allowed: int  # max agents that may be running at once right now
@@ -25,8 +30,9 @@ class Gate:
 
 class SubscriptionBudget:
     def __init__(self, cfg: Config, store: Store, fetch: Callable[[], usage_mod.Usage | None] = usage_mod.fetch,
-                 max_age_s: int = 60):
+                 max_age_s: int = 60, clock: Callable[[], dt.datetime] | None = None):
         self.cfg, self.store, self.fetch, self.max_age_s = cfg, store, fetch, max_age_s
+        self.clock = clock or (lambda: dt.datetime.now(dt.timezone.utc))
         self._cache: usage_mod.Usage | None = None
         self._cached_at = 0.0
 
@@ -48,9 +54,36 @@ class SubscriptionBudget:
             resets = [w.resets for w in over if w.resets]
             resume = max(resets) if resets else None
             return Gate(0, f"usage {u.summary()} reached the {stop_at:.0f}% line", resume)
+        paced = self._pace_gate(u) if b.pace == "even" else None
+        if paced and paced.allowed == 0:
+            return paced
         if u.peak >= slow_at:
             return Gate(1, f"usage {u.summary()}: slowing to 1 agent")
+        if paced:
+            return paced
         return Gate(b.max_parallel, f"usage {u.summary()}")
+
+    def _pace_gate(self, u: usage_mod.Usage) -> Gate | None:
+        """`even` pacing on the 5-hour session window; None = on pace or timing unknown (act like burst)."""
+        w = u.session
+        if w is None or w.resets is None:
+            return None
+        now = self.clock()
+        left = (w.resets - now).total_seconds()
+        if left <= 0 or left > SESSION_SECONDS:
+            return None
+        elapsed = (1 - left / SESSION_SECONDS) * 100
+        allowed = elapsed + PACE_MARGIN * 100
+        if w.pct <= allowed:
+            return None
+        text = f"session {w.pct:.0f}% used but {elapsed:.0f}% of the window has passed"
+        if w.pct <= allowed + PACE_SLOW_BAND * 100:
+            return Gate(1, f"{text}: pacing to 1 agent")
+        # wait until elapsed catches up enough to be only "slightly ahead" again (never past the reset)
+        need = w.pct - (PACE_MARGIN + PACE_SLOW_BAND) * 100
+        resume = w.resets - dt.timedelta(seconds=SESSION_SECONDS * (1 - min(need, 100) / 100))
+        resume = min(max(resume, now + dt.timedelta(minutes=1)), w.resets)
+        return Gate(0, f"{text}: pacing, waiting for the window to catch up", resume)
 
     def ticket_over_budget(self, ticket_id: str) -> bool:
         return False

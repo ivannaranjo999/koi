@@ -3,6 +3,8 @@
 ## Unreleased
 - Show merge conflict resolutions and their cost: `koi cost` section "Merge conflicts" by kind (none/auto/resolver/programmer), resolutions and a totals line in `koi status`, and a "Merge conflicts" list in the dashboard ticket drawer; clean merges record a `merge` event (T-070).
 - Reviewer marks blocking findings `blocking_kind: code|docs` (missing = code); docs-only bounces are stored as `docs_bounces` and never escalate the programmer above medium (T-081).
+- New `billing.pace` (`even` default | `burst`): on a subscription, usage is spread over the 5-hour session window (full speed when behind, 1 agent when slightly ahead, wait when far ahead); `burst` keeps the old behaviour (T-083).
+- Shorter agent runs: the user prompt states the turn budget and an 80% commit-and-hand-off rule, role prompts add lean reading rules, and a coding run that hits `max_turns` with commits and a handoff is continued in a fresh run (max 2 per stage, not a failed attempt) (T-082).
 - Learn model quality per (role, complexity, risk) from run history and pick the cheapest good-enough model (`models.learning`); runs record `model_reason` and a quality judgement (T-075).
 - Automatic releases decide after each merge with rules (half-done ideas and docs-only sets wait, `git.release_every` default 5, finished ideas release), ask the small model when unsure (`git.release_ask_model`), record each decision as a `release_check` event and show it in the dashboard Release tab (T-074).
 - Dashboard **Settings** tab: edit machine-wide and per-project settings (grouped, with help, validation errors per field, reset to default, write-only secrets, restart banner) via new `/api/settings` and `/api/projects/<n>/settings`, using the `koi config` writer (T-072).
