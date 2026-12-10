@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New `koi.devices` store for web device pairing: one-time pairing codes, hashed device tokens (mode 600 `state/devices.json`), revoke, and a pairing rate limiter; no HTTP yet (T-160).
 - Every commit koi makes for a ticket (agent, leftovers, merge, conflict resolution, release) gets a `Co-authored-by` trailer for the requester (or `git.co_author`); koi stays author and committer (T-141).
 - Tickets record `requested_by: "Name <email>"` (from git `user.name`/`user.email` when created via CLI, dashboard, Telegram or new project; children inherit it) and the new `git.co_author` setting (`Name <email>` or `off`) with a `koi.coauthor` trailer helper; commits do not use it yet (T-140).
 
