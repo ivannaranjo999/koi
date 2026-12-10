@@ -353,3 +353,49 @@ def smoke_probe() -> dict[str, str]:
         except Exception as e:  # report every project, not only the first broken one
             out[name] = f"{type(e).__name__}: {e}"[:300]
     return out
+
+
+def workflow_removal(name: str, old_wf, wf_new, move_to: str | None, flag: str = "move_to") -> tuple[list[str], list]:
+    """(removed stage ids, tickets to move) when a project's workflow changes from old_wf to wf_new.
+
+    Raises ValueError (nothing changed) when tickets sit in a removed stage and `move_to` is not a surviving
+    stage, or when the engine is running one of them. `flag` only names the option in the messages.
+    """
+    from koi import paths, workflow as w
+
+    removed = w.removed_stages(old_wf, wf_new)
+    if not removed:
+        return [], []
+    board = Board(paths.board_dir(name), stages=wf_new.ids)
+    occupied = [t for t in board.tickets() if t.status in removed or t.meta.get("return_to") in removed]
+    if not occupied:
+        return removed, []
+    where = ", ".join(f"{t.id} ({t.status})" if t.status in removed else f"{t.id} (paused, back to {t.meta.get('return_to')})"
+                      for t in occupied)
+    if not move_to:
+        raise ValueError(f"stage(s) {', '.join(removed)} would be removed while tickets are in them: {where}\n"
+                         f"nothing was changed. Name a stage that stays with {flag} to move them.")
+    if move_to not in wf_new.ids:
+        raise ValueError(f"{move_to!r} is not a stage of the new workflow ({', '.join(wf_new.ids)}); nothing was changed")
+    busy = {r["ticket_id"] for r in Store(paths.project_db(name)).active_runs()}
+    running = [t.id for t in occupied if t.id in busy]
+    if running:
+        raise ValueError(f"the engine is running {', '.join(running)} in a stage that would be removed; "
+                         "wait for the run to end, then try again. Nothing was changed.")
+    return removed, occupied
+
+
+def workflow_move(name: str, wf_new, removed: list[str], moving: list, move_to: str) -> list[str]:
+    """Move the tickets found by workflow_removal to `move_to` (one log line each); returns their ids."""
+    from koi import paths
+
+    board = Board(paths.board_dir(name), stages=wf_new.ids)
+    for t in moving:
+        changes = {}
+        gone = t.status if t.status in removed else t.meta.get("return_to")
+        if t.status in removed:
+            changes["status"] = move_to
+        if t.meta.get("return_to") in removed:
+            changes["return_to"] = move_to
+        board.update(t.id, log=f"workflow change: {gone} removed, moved to {move_to}", **changes)
+    return [t.id for t in moving]

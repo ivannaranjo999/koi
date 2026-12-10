@@ -528,6 +528,13 @@ def read_path(scope: str, name: str | None, path: list[str]) -> tuple[bool, Any]
     return _lookup(data, path)
 
 
+class _IndentedDumper(yaml.SafeDumper):
+    """Lists indented under their key (`workflow:` then `  - id: x`), which koi's line-by-line YAML editor can re-read."""
+
+    def increase_indent(self, flow=False, indentless=False):
+        return super().increase_indent(flow, False)
+
+
 def block_text(scope: str, name: str | None, key: str, value: Any) -> str:
     """The file's text with the top-level `key` set to `value`. Nothing is written. A string stays one line;
     anything else (a list of stage mappings) is written as a YAML block, so comments inside the old block go."""
@@ -538,7 +545,7 @@ def block_text(scope: str, name: str | None, key: str, value: Any) -> str:
     else:
         if new and not new.endswith("\n"):
             new += "\n"
-        new += yaml.safe_dump({key: value}, default_flow_style=False, sort_keys=False, allow_unicode=True)
+        new += yaml.dump({key: value}, Dumper=_IndentedDumper, default_flow_style=False, sort_keys=False, allow_unicode=True)
     if yaml.safe_load(new).get(key) != value:  # the editor's own check, repeated for block values
         raise ValueError(f"could not write {key} to {file_for(scope, name)}")
     return new
