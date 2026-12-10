@@ -247,6 +247,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `billing.mode` | enum | `subscription` | subscription \| api | yes | subscription (your Claude plan) or api (ANTHROPIC_API_KEY) |
 | `billing.max_parallel` | int | `2` | ≥ 1 | yes | agents at once for this project |
 | `billing.reserve_for_me` | float | `0.3` | 0–1 | yes | subscription: share of each usage window kept for you |
+| `billing.pace` | enum | `even` | even \| burst | yes | subscription: even spreads the 5-hour session window, burst uses it as fast as possible |
 | `billing.slow_band` | float | `0.2` | 0–1 | yes | subscription: drop to 1 agent this far below the stop line |
 | `billing.per_ticket_usd` | float | `5.0` | ≥ 0 | yes | api mode: spending cap per ticket (USD) |
 | `billing.per_day_usd` | float | `30.0` | ≥ 0 | yes | api mode: spending cap per day (USD) |
@@ -337,7 +338,7 @@ Secrets precedence, per project: the real environment wins, then `config/project
 
 ## Billing, honestly
 
-- **Solo developers:** sign in with **your own** Claude subscription. koi runs the official, unmodified `claude` CLI and reads your limits with `claude -p "/usage"`, which costs nothing. It slows down as you get near your limits, stops at `reserve_for_me` (30% kept for you by default), and resumes on its own at the reset time. Anthropic's usage limits assume ordinary individual use, so keep `max_parallel` modest.
+- **Solo developers:** sign in with **your own** Claude subscription. koi runs the official, unmodified `claude` CLI and reads your limits with `claude -p "/usage"`, which costs nothing. With `billing.pace: even` (default) it spreads the 5-hour session window: usage may run 10% ahead of the elapsed share of the window, up to 30% ahead it runs 1 agent, further ahead it waits (with a reason and a resume time); `pace: burst` uses the window as fast as possible, and unknown window timing behaves like burst. It slows down as you get near your limits, stops at `reserve_for_me` (30% kept for you by default), and resumes on its own at the reset time. Anthropic's usage limits assume ordinary individual use, so keep `max_parallel` modest.
 - **Companies, or offering koi to others:** use an Anthropic API key, with caps per ticket, per day and per month.
 - koi never collects, shares or routes anyone else's Claude login. See §7 of the design.
 
