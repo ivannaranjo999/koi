@@ -123,6 +123,21 @@ def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
     return t.role if t.role in CODING_ROLES else "programmer"
 
 
+def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
+    """Priority of a split child: the parent's, unless the planner gives a `priority_reason` (then its 1-5 value).
+
+    Returns (priority, log line or None). Without a valid reason the planner's `priority` is ignored.
+    """
+    reason = str(meta.get("priority_reason") or "").strip()
+    try:
+        value = int(meta.get("priority"))
+    except (TypeError, ValueError):
+        value = 0
+    if reason and 1 <= value <= 5:
+        return value, f"planner: priority {value} (parent P{parent.priority}): {reason}"
+    return parent.priority, None
+
+
 def _coding_complexity(role: str, complexity: str | None) -> str | None:
     """Planner-set complexity for a coding ticket: `large` is for planning only, so it is stored as `medium`."""
     return "medium" if role in CODING_ROLES and complexity == "large" else complexity
@@ -982,11 +997,14 @@ class Engine:
             kind = normalize_kind(meta.get("kind")) or parent.kind  # a part without its own kind inherits the parent's
             if parent.requested_by:
                 extra["requested_by"] = parent.requested_by
+            prio, note = _child_priority(meta, parent)
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
-                priority=int(meta.get("priority") or parent.priority), parent=parent.id,
+                priority=prio, parent=parent.id,
                 depends_on=list(parent.depends_on), complexity=complexity, kind=kind, **extra,
             )
+            if note:
+                self.board.update(nt.id, log=note)
             mapping[key] = nt.id
         for key, meta, _ in pending:
             deps = meta.get("depends_on") or []
