@@ -11,6 +11,7 @@ from typing import Any
 
 from koi import brain as brain_mod
 from koi import gitops, human_actions
+from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.board import Board, Ticket
 from koi.store import Store
@@ -115,7 +116,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         rating = t.meta.get("complexity") or "?"
         if t.meta.get("risk") == "sensitive":
             rating += ", sensitive"
-        lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{t.status}] {t.title} ({rating}){cost_s}{extra}")
+        lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{workflow_mod.lane_label(t.status, cfg.workflow)}] {t.title} ({rating}){cost_s}{extra}")
         for r in store.resolutions(ticket_id=t.id):
             if r["kind"] != "none":
                 lines.append(f"      conflict: {resolution_text(r)}")

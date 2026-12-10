@@ -17,6 +17,29 @@ NEEDS_HUMAN = "needs_human"
 PRESETS = ("standard", "solo", "strict", "docs-only")
 
 
+# The one set of names for where a ticket IS: id -> (label, one-line description). Used by the board API,
+# the workflow API, `koi status`, `koi workflow show`, notifications and docs. Ids never change.
+LANES: dict[str, tuple[str, str]] = {
+    "backlog": ("Ideas", "waiting for the planner"),
+    "planned": ("Ready", "planned, waiting for a free agent slot"),
+    "in_progress": ("Building", "the programmer is working on it"),
+    "review": ("Review", "the reviewer checks the change"),
+    "testing": ("Testing", "the tester runs the checks"),
+    "ready_to_merge": ("Merging", "the change is merged into the work branch"),
+    "done": ("Done", "merged"),
+    "needs_human": ("Needs you", "a person must decide"),
+    "paused": ("Paused", "set aside, koi ignores it"),
+}
+
+
+def lane_label(stage_id: str, wf: "Workflow | None" = None) -> str:
+    """The display name of a stage: the LANES label, else the workflow stage's own title, else the id."""
+    if stage_id in LANES:
+        return LANES[stage_id][0]
+    st = wf.get(stage_id) if wf else None
+    return (st.title if st and st.title else None) or stage_id
+
+
 @dataclass
 class Stage:
     id: str
@@ -52,12 +75,12 @@ def _s(id: str, title: str, kind: str, roles: list[str], on_pass: str, on_fail: 
 def default_workflow() -> Workflow:
     """Today's pipeline: backlog → planned → in_progress → review → testing → ready_to_merge → done."""
     return Workflow([
-        _s("backlog", "Plan", "agent", ["planner"], "planned"),
-        _s("planned", "Pick up", "automatic", [], "in_progress"),
-        _s("in_progress", "Build", "agent", ["programmer"], "review"),
+        _s("backlog", "Ideas", "agent", ["planner"], "planned"),
+        _s("planned", "Ready", "automatic", [], "in_progress"),
+        _s("in_progress", "Building", "agent", ["programmer"], "review"),
         _s("review", "Review", "agent", ["reviewer"], "testing", "in_progress"),
-        _s("testing", "Test", "agent", ["tester"], "ready_to_merge", "in_progress"),
-        _s("ready_to_merge", "Merge", "human", [], END, "in_progress"),
+        _s("testing", "Testing", "agent", ["tester"], "ready_to_merge", "in_progress"),
+        _s("ready_to_merge", "Merging", "human", [], END, "in_progress"),
         _s(END, "Done", "automatic", [], END),
     ])
 
@@ -67,8 +90,8 @@ def preset(name: str) -> Workflow:
         return default_workflow()
     if name == "solo":
         return Workflow([
-            _s("backlog", "Plan", "agent", ["planner"], "in_progress"),
-            _s("in_progress", "Build", "agent", ["programmer"], END),
+            _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
+            _s("in_progress", "Building", "agent", ["programmer"], END),
             _s(END, "Done", "automatic", [], END),
         ])
     if name == "strict":
@@ -79,8 +102,8 @@ def preset(name: str) -> Workflow:
         return wf
     if name == "docs-only":
         return Workflow([
-            _s("backlog", "Plan", "agent", ["planner"], "in_progress"),
-            _s("in_progress", "Write", "agent", ["programmer"], "review"),
+            _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
+            _s("in_progress", "Building", "agent", ["programmer"], "review"),
             _s("review", "Review", "agent", ["reviewer"], END, "in_progress"),
             _s(END, "Done", "automatic", [], END),
         ])
