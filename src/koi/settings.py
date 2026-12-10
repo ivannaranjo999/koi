@@ -233,7 +233,7 @@ def _build_registry() -> dict[str, Setting]:
                        "general"))
     out.append(Setting("tool", "project", "enum", _default(config_mod.Config, "tool"),
                        "agent tool that runs the roles; a workflow stage can override it", "general",
-                       choices=tuple(executors.names())))
+                       choices=tuple(executors.project_names())))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
             add(f"{section}.{name}", "project", spec, _default(cls, name))

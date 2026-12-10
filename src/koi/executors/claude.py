@@ -16,6 +16,7 @@ NO_ATTRIBUTION_SETTINGS = json.dumps(
 
 class ClaudeExecutor:
     name = "claude"
+    stage_only = False
     needs = Needs(binary="claude", env=("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"), billing="subscription")
 
     def script(self, spec, root: str) -> str:
