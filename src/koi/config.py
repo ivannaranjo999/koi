@@ -5,6 +5,7 @@ Secrets precedence: the real environment, then config/projects/<n>.env, then con
 
 from __future__ import annotations
 
+import copy
 import os
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -297,7 +298,9 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
 class GlobalConfig:
     """config/koi.yaml: settings shared by every project on this machine."""
 
-    max_parallel: int = 2  # agents at once across all projects
+    max_parallel: int = 2  # legacy key: now only the machine-wide default for billing.max_parallel (per project)
+    max_agents_total: int | None = None  # agents at once across all projects; None = no total cap
+    defaults: dict = field(default_factory=dict)  # machine-wide defaults, same shape as a project yaml
     projects_root: str = "~/Code/koi-projects"  # where `koi project new` creates repositories
     dashboard: bool = True  # start the dashboard container with `koi up`
     dashboard_port: int = 7777
@@ -313,7 +316,39 @@ def load_global(path: Path | None = None) -> GlobalConfig:
     """config/koi.yaml (or `path`, e.g. a candidate copy being validated before it is written)."""
     path = path or paths.global_config()
     raw = yaml.safe_load(path.read_text()) if path.exists() else None
-    return _build(GlobalConfig, raw)
+    g = _build(GlobalConfig, raw)
+    if not isinstance(g.defaults, dict):
+        raise ValueError("defaults must be a mapping")
+    if g.max_agents_total is not None and (not isinstance(g.max_agents_total, int) or g.max_agents_total < 1):
+        raise ValueError("max_agents_total must be an integer >= 1")
+    g.defaults = _global_defaults(raw)
+    return g
+
+
+def _global_defaults(raw: Any) -> dict:
+    """`defaults:` of config/koi.yaml; an old top-level `max_parallel` is the default `billing.max_parallel`."""
+    raw = raw if isinstance(raw, dict) else {}
+    d = raw.get("defaults")
+    d = d if isinstance(d, dict) else {}
+    mp = raw.get("max_parallel")
+    return deep_merge({"billing": {"max_parallel": mp}}, d) if isinstance(mp, int) else copy.deepcopy(d)
+
+
+def deep_merge(base: dict, over: dict) -> dict:
+    """`over` on top of `base`: dicts merge recursively, anything else (scalars, lists) is replaced. Inputs are not changed."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else copy.deepcopy(v)
+    return out
+
+
+def layers(project: str | Path) -> tuple[dict, dict]:
+    """(machine-wide defaults, the project's own raw yaml): later code can tell where a value comes from."""
+    path = project if isinstance(project, Path) else paths.project_config(project)
+    raw = yaml.safe_load(path.read_text()) or {}
+    gpath = paths.global_config()
+    graw = yaml.safe_load(gpath.read_text()) if gpath.exists() else None  # lenient: project loads don't need the rest
+    return _global_defaults(graw), raw
 
 
 # Values koi itself put into os.environ from .env files, so they are not mistaken for the real environment.
@@ -378,14 +413,12 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
 
     with_secrets=False skips reading the .env files (no os.environ changes): used to validate a candidate file.
     """
+    defaults, own = layers(project)
     if isinstance(project, Path):
-        path = project
-        raw = yaml.safe_load(path.read_text()) or {}
-        name = (raw.get("project") or {}).get("name", path.stem)
+        name = (own.get("project") or {}).get("name", project.stem)
     else:
-        path = paths.project_config(project)
-        raw = yaml.safe_load(path.read_text()) or {}
         name = project
+    raw = deep_merge({k: v for k, v in defaults.items() if k != "project"}, own)
     proj = raw.get("project") or {}
     roles = {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()}
     for role, overrides in (raw.get("roles") or {}).items():

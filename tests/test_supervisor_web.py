@@ -69,6 +69,8 @@ def test_projects_share_one_agent_limit_and_one_usage_check(home, tmp_path):
         Board(board.board_dir).create(f"{name} idea")
 
     started = []
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text("max_agents_total: 2\n")
 
     def slow_agent(role, spec):  # runs never finish in this test
         started.append(spec.ticket_id)
@@ -79,7 +81,7 @@ def test_projects_share_one_agent_limit_and_one_usage_check(home, tmp_path):
         e.runner.poll = lambda handle, wd: __import__("koi.runners", fromlist=["RunState"]).RunState(True)
     sup.tick()
     sup.tick()
-    assert len(started) == 2  # global max_parallel, across 3 projects
+    assert len(started) == 2  # max_agents_total, across 3 projects
     assert len(sup.engines) == 3
     assert all(e.budget is sup.sub_budget for e in sup.engines.values())  # one usage check for the account
 
@@ -676,3 +678,24 @@ def test_ticket_detail_has_split_summary(web):
     assert _detail(web, tid)["split_summary"].endswith("(1 of 2 done)")
     rows = json.loads(call(web + "/api/projects/webby")[1])["tickets"]
     assert [r["split_summary"] for r in rows if r["id"] == tid][0].startswith("split → ")
+
+
+@pytest.mark.parametrize("total,expected", [(None, 6), (4, 4)])
+def test_max_agents_total_caps_all_projects(home, tmp_path, total, expected):
+    from koi.board import Board
+    paths.global_config().write_text("defaults:\n  billing: {max_parallel: 3}\n  roles: {programmer: {max_parallel: 3}}\n"
+                                     + ("" if total is None else f"max_agents_total: {total}\n"))
+    for name in ("alpha", "beta"):
+        pdir = projects.init_project(make_repo(tmp_path, name), name, billing="api")  # no shared usage gate
+        yml = paths.project_config(name)  # init writes max_parallel explicitly; drop it so the machine default applies
+        yml.write_text("".join(l for l in yml.read_text().splitlines(True) if not l.startswith("  max_parallel:")))
+        for i in range(3):
+            Board(pdir / "board").create(f"{name} idea {i}", status="planned", role="programmer", touches=[f"f{i}.py"])
+    started = []
+    sup, _ = supervisor(agent=lambda role, spec: started.append(spec.ticket_id))
+    sup.refresh_projects()
+    for e in sup.engines.values():
+        e.runner.poll = lambda handle, wd: __import__("koi.runners", fromlist=["RunState"]).RunState(True)
+    for _ in range(8):
+        sup.tick()
+    assert len(started) == expected
