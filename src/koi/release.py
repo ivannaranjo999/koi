@@ -188,18 +188,23 @@ class Decision:
 
 
 def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: ReleaseRules,
-           open_children: dict[str, list[str]], commits: int = 0) -> Decision:
+           open_children: dict[str, list[str]], commits: int = 0, idle: bool = False,
+           blocked_long: bool = False) -> Decision:
     """Should the work branch be released now? Rules in order; no git, no AI.
 
     `open_children` maps a parent ticket id to its children that are not done/dropped.
     `commits` counts commits on the work branch not in the last release (0 when unknown).
+    `idle`: no open tickets at all; `blocked_long`: no open tickets and only needs_human ones that are old.
+    Both release at once (before the docs-only, parent and `release_every` rules), unless a ships_with group waits.
     """
     if not unreleased and not commits:
         return Decision("wait", "nothing unreleased")
-    ids = {t.id for t in unreleased}
     for t in unreleased:
         if t.ships_pending:
             return Decision("wait", f"{t.id} ships with {', '.join(t.ships_pending)}, which is not merged yet")
+    if idle or blocked_long:
+        return Decision("release", "no open tickets left")
+    for t in unreleased:
         if t.parent and open_children.get(t.parent):
             return Decision("wait", f"{t.parent} still has open work: {', '.join(open_children[t.parent])}")
     entries = [_entry(line) for line in changelog_lines]

@@ -94,7 +94,7 @@ PROJECT_ENV = (
     "# GITHUB_TOKEN=\n")
 
 
-def new_project(name: str, idea: str | None = None, root: Path | None = None, **kwargs) -> Path:
+def new_project(name: str, idea: str | None = None, root: Path | None = None, kind: str = "feature", **kwargs) -> Path:
     """Create an empty git repository for a brand-new idea and register it with koi."""
     name = check_name(name)
     root = (root or config_mod.load_global().projects_path).expanduser()
@@ -117,5 +117,5 @@ def new_project(name: str, idea: str | None = None, root: Path | None = None, **
     pdir = init_project(repo, name, **kwargs)
     if idea:
         Board(pdir / "board").create(idea.strip().splitlines()[0][:100], f"## Goal\n{idea.strip()}\n",
-                                     status="backlog", priority=2)
+                                     status="backlog", priority=2, kind=kind)
     return pdir
