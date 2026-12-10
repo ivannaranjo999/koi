@@ -805,7 +805,7 @@ def test_status_marks_tickets_waiting_to_be_planned(cfg):
     run_until_quiet(e, 3)
     text = ops.status_text(cfg, e.store, e.board, True)
     assert text.count("waiting to be planned") == 2
-    assert "T-001" in text and "T-001 [planned]" in text
+    assert "T-001" in text and "T-001 [Ready]" in text
 
 
 def test_sensitive_risk_floors_every_role_at_medium(cfg):

@@ -950,9 +950,9 @@ def _workflow_problems(raw) -> tuple[w.Workflow | None, list[str]]:
 
 
 def _workflow_table(wf: w.Workflow) -> str:
-    rows = [("STAGE", "TITLE", "KIND", "ROLES", "ON PASS", "ON FAIL", "MODEL")]
+    rows = [("STAGE", "LABEL", "TITLE", "KIND", "ROLES", "ON PASS", "ON FAIL", "MODEL")]
     for s in wf.stages:
-        rows.append((s.id, s.title, s.kind, ",".join(s.roles) or "-", s.on_pass, s.on_fail, s.model))
+        rows.append((s.id, w.lane_label(s.id, wf), s.title, s.kind, ",".join(s.roles) or "-", s.on_pass, s.on_fail, s.model))
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     return "\n".join("  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip() for r in rows)
 
