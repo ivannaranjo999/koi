@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Apply** for settings-type human actions: an action with a `setting` {scope, name, key, value} can be written through the settings layer with one click (dashboard button "Apply key = value", `POST /api/actions/<ticket>/<id>/apply`) or `koi actions apply T-012 A1` (asks first, `--yes` skips) and is then resolved; unknown keys, invalid values, wrong scope, unknown project and secrets are refused and the action stays open; agents and the coordinator never apply (T-106).
 - Dashboard **Needs you** panel at the top of the main page lists open human actions (blocking first, hidden when none): ticket link, what, why, how (monospace, copyable) and **Mark done**, which calls the new `POST /api/actions/<ticket>/<id>/resolve` (body `project`); agent text is shown as plain text (T-105).
 - Workflow stages can run a shell command with no AI (`tool: command`, `command: "..."`): exit 0 passes, else `on_fail`; zero cost, no budget gate (T-095).
 - `tool:` project key (default `claude`) and a stage `tool:` in `workflow:` pick the executor per stage; unknown names fail the config load or the stage check, and a run that cannot start with its tool sends the ticket to needs_human (T-094).

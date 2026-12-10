@@ -25,7 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from koi import __version__, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
+from koi import __version__, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -305,19 +305,23 @@ def actions_view() -> dict:
         try:
             board = Board.for_config(load_project(name))
             for t, a in ops.open_human_actions(board):
-                out.append({"project": name, "ticket": t.id, "title": t.title, **a})
+                out.append({"project": name, "ticket": t.id, "title": t.title, **a,
+                            **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})})
         except Exception:
             continue
     out.sort(key=lambda a: not a.get("blocking"))
     return {"actions": out}
 
 
-def resolve_action(ticket: str, action: str, body: dict) -> dict:
-    """Mark one open human action done. `project` is needed: ticket ids repeat across projects."""
+def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) -> dict:
+    """Mark one open human action done (`apply`: write its setting first). `project` is needed: ticket ids
+    repeat across projects."""
     cfg = load_project(_text(body, "project"))
     board = Board.for_config(cfg)
     try:
-        msg = ops.resolve_human_action(board, normalize_id(ticket), action)
+        msg = ops.resolve_human_action(board, normalize_id(ticket), action, apply=apply)
+    except ValueError as e:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
     except KeyError as e:
         raise ApiError(HTTPStatus.NOT_FOUND, str(e.args[0]) if e.args else "no such ticket or action")
     return {"ok": True, "message": msg}
@@ -445,9 +449,9 @@ def post_action(path: str, body: dict) -> dict:
         if m.group(2) == "pause":
             return {"ok": True, "message": ops.pause(store, board)}
         return {"ok": True, "message": ops.resume(store, board, force=bool(body.get("force")))}
-    m = re.fullmatch(r"/api/actions/([^/]+)/([^/]+)/resolve", path)
+    m = re.fullmatch(r"/api/actions/([^/]+)/([^/]+)/(resolve|apply)", path)
     if m:
-        return resolve_action(unquote(m.group(1)), unquote(m.group(2)), body)
+        return resolve_action(unquote(m.group(1)), unquote(m.group(2)), body, apply=m.group(3) == "apply")
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/(retry|pause|resume|done)", path)
     if m:
         cfg = load_project(m.group(1))

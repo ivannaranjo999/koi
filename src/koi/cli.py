@@ -11,7 +11,7 @@ import textwrap
 import time
 from pathlib import Path
 
-from koi import __version__, config as config_mod, ops, paths, prompt
+from koi import __version__, config as config_mod, human_actions, ops, paths, prompt
 from koi import workflow as w
 from koi.board import STATUSES, Board, normalize_id
 
@@ -389,13 +389,28 @@ def cmd_set_status(args, status: str, note: str) -> int:
 
 def cmd_actions(args) -> int:
     board = Board.for_config(_cfg(args))
-    if args.action == "resolve":
+    if args.action in ("resolve", "apply"):
+        apply = args.action == "apply"
         if not args.id or not args.action_id:
-            _missing("actions resolve", "ticket, action id")
+            _missing(f"actions {args.action}", "ticket, action id")
         try:
-            print(ops.resolve_human_action(board, args.id, args.action_id))
+            if apply:
+                t = board.get(args.id)
+                a = next((x for x in human_actions.actions(t) if str(x["id"]).upper() == args.action_id.upper()), None)
+                if a is None:
+                    raise KeyError(f"no action {args.action_id!r} on {t.id}")
+                scope, value = human_actions.check_setting(a)
+                st = a["setting"]
+                where = scope + (f" {st['name']}" if st.get("name") else "")
+                if not args.yes and not prompt.confirm(f"Set {st['key']} = {value!r} ({where}) and resolve {a['id']}?", False):
+                    print("nothing changed")
+                    return 1
+            print(ops.resolve_human_action(board, args.id, args.action_id, apply=apply))
         except KeyError as e:
             print(f"koi: {e.args[0]}", file=sys.stderr)
+            return 1
+        except ValueError as e:
+            print(f"koi: {e}; nothing changed", file=sys.stderr)
             return 1
         return 0
     rows = ops.open_human_actions(board)
@@ -1075,7 +1090,8 @@ def cmd_workflow(args) -> int:
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "actions": {"action": {"list": "show open human actions (default)",
-                           "resolve": "mark one done: koi actions resolve T-012 A1"}},
+                           "resolve": "mark one done: koi actions resolve T-012 A1",
+                           "apply": "write the action's setting, then resolve: koi actions apply T-012 A1"}},
     "service": {"action": {
         "install": "start koi at login (systemd user unit) and start it now",
         "uninstall": "stop and remove the login service",
@@ -1276,9 +1292,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_show)
 
     s = sub.add_parser("actions", help="list or resolve what agents asked you to do (human_actions)")
-    s.add_argument("action", choices=["list", "resolve"], nargs="?", default="list")
-    s.add_argument("id", nargs="?", help="ticket id (resolve)")
-    s.add_argument("action_id", nargs="?", help="action id such as A1 (resolve)")
+    s.add_argument("action", choices=["list", "resolve", "apply"], nargs="?", default="list")
+    s.add_argument("id", nargs="?", help="ticket id (resolve, apply)")
+    s.add_argument("action_id", nargs="?", help="action id such as A1 (resolve, apply)")
+    s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
     s.set_defaults(fn=cmd_actions)
 
     s = sub.add_parser("retry", help="send a ticket back to work (after needs_human)", epilog=HINT)
