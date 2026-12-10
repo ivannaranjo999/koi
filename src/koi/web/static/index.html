@@ -960,7 +960,7 @@ $("#ideaSend").addEventListener("click", async ()=>{
   if (proj==="__new__"){
     const name = $("#newName").value.trim();
     if (!name) return toast("Name the new project.", true);
-    r = await act("/api/projects",{mode:"new", name, idea:text, auto_merge:true});
+    r = await act("/api/projects",{mode:"new", name, idea:text, auto_merge:true, kind});
     if (r) state.selected = name.toLowerCase().replace(/\s+/g,"-");
   } else r = await act(`/api/projects/${proj}/ideas`,{text, priority, kind});
   if (r){ $("#ideaText").value=""; $("#newName").value=""; $("#ideaPriority").value="3"; $("#ideaBug").checked=false; }

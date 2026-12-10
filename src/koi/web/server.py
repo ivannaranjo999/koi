@@ -540,7 +540,7 @@ def post_action(path: str, body: dict) -> dict:
         if mode == "new":
             name = _text(body, "name", 64)
             submit_request("new_project", name=name, idea=_text(body, "idea", required=False),
-                           auto_merge=bool(body.get("auto_merge", True)))
+                           auto_merge=bool(body.get("auto_merge", True)), ticket_kind=_kind(body))
             return {"ok": True, "message": f"creating {name}… it appears here in a few seconds"}
         if mode == "add":
             extra = {k: _text(body, k, n, False) for k, n in

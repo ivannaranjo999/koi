@@ -48,3 +48,17 @@ def test_page_has_bug_checkbox_and_mark_button(web):
     html = call(web + "/")[1]
     assert 'id="ideaBug"' in html and "bug / hotfix" in html
     assert "Mark as bug" in html and "/kind`" in html
+
+
+def test_new_project_request_carries_kind(web, home):
+    assert call(web + "/api/projects", {"mode": "new", "name": "fresh", "idea": "x", "kind": "bug"})[0] == 200
+    assert call(web + "/api/projects", {"mode": "new", "name": "f2", "idea": "x", "kind": "epic"})[0] == 400
+    queued = list((home / "state" / "requests").glob("*.json"))
+    assert [json.loads(q.read_text())["ticket_kind"] for q in queued] == ["bug"]
+
+
+def test_new_project_first_ticket_kind(home):
+    from koi import projects
+    from koi.board import Board
+    pdir = projects.new_project("bugp", "Crash on start", kind="bug")
+    assert [t.kind for t in Board(pdir / "board").tickets()] == ["bug"]
