@@ -1,5 +1,6 @@
 """End-to-end pipeline tests with a fake runner standing in for Claude Code."""
 
+import json
 import shutil
 import pytest
 
@@ -990,3 +991,64 @@ def test_ticket_broken_while_agent_runs_fails_the_run(cfg):
     runs = e.store.runs(t.id)
     assert runs[0]["outcome"] == "ticket_broken" and runs[0]["status"] == "failed"
     assert not e.store.active_runs() and len(e.runner.started) == 1
+
+
+def _max_turns_script(commit=True, handoff=True):
+    def script(role, spec):
+        repo = spec.workdir / "repo"
+        if commit:
+            (repo / f"w{spec.run_id}.py").write_text("x = 1\n")
+            git("add", ".", cwd=repo)
+            git("commit", "-q", "-m", "wip", cwd=repo)
+        out = spec.workdir / "out"
+        if handoff:
+            (out / "handoff.md").write_text("# h\n## Done\npart\n## Not done / next step\nrest\n")
+        (out / "exit_code").write_text("1")
+        (out / "stream.jsonl").write_text(json.dumps(
+            {"type": "result", "subtype": "error_max_turns", "is_error": True, "num_turns": 31,
+             "total_cost_usd": 0.1}) + "\n")
+    return script
+
+
+def test_max_turns_with_handoff_and_commits_continues_without_attempt(cfg):
+    e = make_engine(cfg, _max_turns_script())
+    t = _planned(e)
+    e.tick()
+    e.tick()
+    t = e.board.get(t.id)
+    assert int(t.meta.get("attempts") or 0) == 0
+    assert t.meta["continuations"] == 1
+    assert t.status == "in_progress"
+    assert e.store.runs(t.id)[-1]["outcome"] == "max_turns_continue"
+    assert any("handoff" in h.read_text() or "Done" in h.read_text() for h in e.board.handoffs(t.id))
+
+
+def test_max_turns_continuations_are_capped(cfg):
+    e = make_engine(cfg, _max_turns_script())
+    t = _planned(e)
+    for _ in range(6):
+        e.tick()
+    t = e.board.get(t.id)
+    assert t.meta["continuations"] == 2
+    outcomes = [r["outcome"] for r in reversed(e.store.runs(t.id))]
+    assert outcomes[:2] == ["max_turns_continue"] * 2
+    assert outcomes[2] == "no_result"
+    assert int(t.meta.get("attempts") or 0) >= 1
+
+
+def test_max_turns_without_handoff_is_a_failed_attempt(cfg):
+    e = make_engine(cfg, _max_turns_script(handoff=False))
+    t = _planned(e)
+    e.tick()
+    e.tick()
+    t = e.board.get(t.id)
+    assert int(t.meta.get("attempts") or 0) == 1
+    assert not t.meta.get("continuations")
+
+
+def test_max_turns_without_commits_is_a_failed_attempt(cfg):
+    e = make_engine(cfg, _max_turns_script(commit=False))
+    t = _planned(e)
+    e.tick()
+    e.tick()
+    assert int(e.board.get(t.id).meta.get("attempts") or 0) == 1

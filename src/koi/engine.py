@@ -101,6 +101,7 @@ def parse_stream(path: Path) -> StreamStats:
     return stats
 
 
+MAX_CONTINUATIONS = 2  # runs per stage that hit max_turns but left a handoff and commits: continued, not failed
 MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
 
 
@@ -543,6 +544,7 @@ class Engine:
             (ctx / "prompt.md").write_text(
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
+                                    max_turns=spec.max_turns,
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
@@ -667,6 +669,18 @@ class Engine:
             return
 
         ok = not stats.is_error and result.get("status") == "success"
+        if (not ok and not timed_out and role in CODING_ROLES and stats.subtype == "error_max_turns"
+                and handoff.exists() and handoff.read_text().strip() and repo.exists()
+                and self._has_commits(repo, t)):
+            n = int(t.meta.get("continuations") or 0)
+            if n < MAX_CONTINUATIONS:  # ran out of turns but left commits and a handoff: carry on, no failed attempt
+                self.store.update_run(run["id"], status="finished", outcome="max_turns_continue")
+                self.store.event("run_finished", f"{role} run {run['id']}: max_turns_continue (${stats.cost_usd:.2f})", tid)
+                self.board.update(tid, continuations=n + 1,
+                                  log=f"{role}: run {run['id']} used all its turns; continuing from its handoff "
+                                      f"({n + 1}/{MAX_CONTINUATIONS})")
+                self._cleanup(run)
+                return
         if timed_out:
             outcome, reason = "timeout", f"timed out after {self.cfg.limits.run_timeout_min} min"
         elif not result:
@@ -815,7 +829,17 @@ class Engine:
             self.board.update(tid, ships_with=sorted(set(partners)), depends_on=deps)
         return list(mapping.values())
 
+    def _has_commits(self, repo: Path, t: Ticket) -> bool:
+        try:
+            base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.work_branch)
+            branch = t.meta.get("branch")  # harvested into the host repo just before
+            return int(gitops.git("rev-list", "--count", f"{base}..refs/heads/{branch}", cwd=self.cfg.repo) or 0) > 0
+        except gitops.GitError:
+            return False
+
     def _after_coding(self, t: Ticket, result: dict, workdir: Path) -> None:
+        if t.meta.get("continuations"):
+            self.board.update(t.id, continuations=0)
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}"):
             self._fail(t, t.role, "no branch with commits was produced")
@@ -920,7 +944,7 @@ class Engine:
             "branch is kept; say what to keep or undo.\n"))
         role = t.role if t.role in self.cfg.roles else "programmer"
         kept = TIERS[self._tier_index(t, role)]  # keep the escalated tier across the replan
-        self.board.update(t.id, status="backlog", attempts=0, bounces=0, conflicts=0, replans=replans + 1,
+        self.board.update(t.id, status="backlog", attempts=0, bounces=0, conflicts=0, continuations=0, replans=replans + 1,
                           min_tier=kept,
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)
