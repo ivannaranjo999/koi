@@ -918,12 +918,18 @@ function renderNeeds(list, error){
       const ok = await act(`/api/actions/${encodeURIComponent(a.ticket)}/${encodeURIComponent(a.id)}/resolve`, {project:a.project}, `${a.ticket} ${a.id} marked done`);
       if (!ok) b.disabled = false;
     }}, "Mark done");
+    const st = a.setting;
+    const apply = st && a.can_apply ? el("button",{class:"primary", "aria-label":`Apply ${st.key} = ${st.value} for ${a.ticket} ${a.id}`, title:`Writes ${st.key} (${st.scope}${st.name?" "+st.name:""}) and marks this done`, onclick:async e=>{
+      const b = e.currentTarget; b.disabled = true;
+      const ok = await act(`/api/actions/${encodeURIComponent(a.ticket)}/${encodeURIComponent(a.id)}/apply`, {project:a.project}, `${a.ticket} ${a.id} applied`);
+      if (!ok) b.disabled = false;
+    }}, `Apply ${st.key} = ${st.value}`) : null;
     const head = el("div",{class:"head"},
       el("a",{href:"#", onclick:e=>{ e.preventDefault(); openTicket(a.project, a.ticket); }, title:a.title||""}, a.ticket),
       el("span",{class:"muted small"}, a.project),
       a.blocking ? el("span",{class:"tag blk", title:"the ticket cannot be done until this is resolved"}, "blocking") : null,
       el("span",{class:"what"}, a.id+" · "+(a.what||"")),
-      btn);
+      apply, btn);
     const item = el("div",{class:"na"}, head);
     if (a.why) item.append(el("p",{class:"why"}, a.why));
     if (a.how){

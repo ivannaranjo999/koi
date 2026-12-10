@@ -228,12 +228,13 @@ def open_human_actions(board: Board) -> list[tuple[Any, dict]]:
     return [(t, a) for t in board.tickets() for a in human_actions.open_actions(t)]
 
 
-def resolve_human_action(board: Board, tid: str, action_id: str) -> str:
-    """Mark an action done. Resolving the last blocking one lets a ticket held back from `done` finish."""
+def resolve_human_action(board: Board, tid: str, action_id: str, apply: bool = False) -> str:
+    """Mark an action done. Resolving the last blocking one lets a ticket held back from `done` finish.
+    `apply=True` (explicit human calls only) first writes the action's `setting`; ValueError leaves it open."""
     t = board.get(tid)
-    acts = human_actions.resolve(t, action_id)
+    acts = human_actions.apply(t, action_id) if apply else human_actions.resolve(t, action_id)
     changes: dict = {"human_actions": acts}
-    msg = f"{t.id}: action {action_id.upper()} resolved"
+    msg = f"{t.id}: action {action_id.upper()} " + ("applied and resolved" if apply else "resolved")
     t2 = Ticket(t.path, {**t.meta, "human_actions": acts}, t.body)
     if t.status == "needs_human" and t.meta.get("return_to") == "done" and not human_actions.blocking_open(t2):
         changes.update(status="done", return_to=None)
