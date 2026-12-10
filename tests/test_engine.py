@@ -276,6 +276,15 @@ def test_equal_priority_prefers_non_overlapping_but_priority_wins(cfg):
     assert [t.id for t, _ in e.candidates() if t.id != h.id][0] == a.id
 
 
+def test_bug_ticket_scheduled_before_priority_1_feature(cfg):
+    _parallel_cfg(cfg)
+    cfg.billing.max_parallel = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(1))
+    feat = e.board.create("Feat", status="planned", role="programmer", priority=1)
+    bug = e.board.create("Bug", status="planned", role="programmer", priority=3, kind="bug")
+    assert [t.id for t, _ in e.candidates()][0] == bug.id
+
+
 def test_union_file_touches_never_overlap(cfg):
     _parallel_cfg(cfg)
     cfg.limits.max_same_file = 1

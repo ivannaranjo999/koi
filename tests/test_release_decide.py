@@ -176,3 +176,25 @@ def test_idle_config_validation():
     assert GitConfig().release_idle_blocked_hours == 24
     with pytest.raises(ValueError):
         GitConfig(release_idle_blocked_hours=-1)
+
+
+def test_bug_fix_releases_at_once_but_waits_for_ships_with():
+    bug = RT("T-9", kind="bug")
+    d = decide([bug], FIX, R5, {}, commits=1)
+    assert d == Decision("release", "T-9 is a bug fix")
+    # open parent and docs-only do not hold a bug back
+    assert decide([RT("T-9", parent="T-1", touches=["README.md"], kind="bug")], FIX, R5, {"T-1": ["T-2"]}).action == "release"
+    assert decide([RT("T-9", kind="bug", ships_pending=["T-8"])], FIX, R5, {}).action == "wait"
+    assert decide([RT("T-9")], FIX, R5, {}).action == "unsure"
+
+
+def test_engine_bug_ticket_releases_right_after_merge(cfg, tmp_path):
+    remote = _auto_setup(cfg, tmp_path)
+    cfg.git.release_every = 5
+    e = make_engine(cfg, changelog_agent)
+    e.board.create("Waiting for you", status="needs_human")
+    e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
+    bug = e.board.create("Fix crash", kind="bug")
+    run_until_quiet(e)
+    assert git("tag", "--list", cwd=remote) == "v0.1.0"
+    assert any(m == f"release: {bug.id} is a bug fix" for m in _checks(e))
