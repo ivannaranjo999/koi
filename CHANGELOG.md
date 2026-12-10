@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
 
 ## v0.1.1 (2026-12-10)
 - Ticket detail no longer fails with a 500 when the dashboard cannot see the project's repo (Docker mounts only `~/.koi`): the ticket still loads, shared-file hints fall back to plain string overlap, and any part that cannot be read is listed in a new `warnings` field and shown in the drawer; every other GET endpoint is checked to work without the repo (T-122).

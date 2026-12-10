@@ -117,6 +117,30 @@ def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: st
     return merge_into_workspace(ws, branch, message)
 
 
+def branch_base(git_cfg, hotfix: bool = False) -> str:
+    """Branch a ticket starts from: the release branch for a hotfix, else the work branch (`git_cfg` = `cfg.git`)."""
+    return git_cfg.release_branch if hotfix else git_cfg.work_branch
+
+
+def merge_hotfix(host: Path, ws: Path, release_branch: str, branch: str, message: str) -> tuple[bool, str]:
+    """Merge a hotfix branch into the release branch in ws. (True, sha) or (False, conflicting files)."""
+    return merge_in_workspace(host, ws, f"refs/heads/{release_branch}", branch, message)
+
+
+def merge_back(host: Path, ws: Path, release_branch: str, dev_branch: str, message: str | None = None) -> tuple[bool, str]:
+    """Merge the release branch into the work branch in ws so a hotfix reaches dev.
+
+    (True, sha) or (False, conflict message); a conflict is aborted, never left half-merged. Nothing is
+    published or pushed; the caller advances the branch."""
+    message = message or f"Merge {release_branch} back into {dev_branch}"
+    prepare_workspace(host, ws, f"refs/heads/{dev_branch}", None)
+    git("fetch", "-q", str(host), f"+refs/heads/{release_branch}:refs/heads/{release_branch}", cwd=ws)
+    ok, info = merge_into_workspace(ws, release_branch, message)
+    if not ok:
+        return False, f"merging {release_branch} into {dev_branch} conflicts: {info}"
+    return True, info
+
+
 def merge_many_in_workspace(host: Path, ws: Path, base: str,
                             branches: list[tuple[str, str]]) -> tuple[bool, str, int]:
     """Merge several (branch, message) pairs in order onto `base` in one fresh ws, one merge commit each.
