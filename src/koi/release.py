@@ -178,6 +178,7 @@ class ReleaseRules:
 class Decision:
     action: str  # release | wait | unsure
     reason: str
+    blocked: bool = False  # waiting only because a parent idea still has open work (max-wait clock runs)
 
 
 def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: ReleaseRules,
@@ -205,7 +206,7 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
             return Decision("release", f"{t.id} is a bug fix")
     for t in unreleased:
         if t.parent and open_children.get(t.parent):
-            return Decision("wait", f"{t.parent} still has open work: {', '.join(open_children[t.parent])}")
+            return Decision("wait", f"{t.parent} still has open work: {', '.join(open_children[t.parent])}", True)
     entries = [_entry(line) for line in changelog_lines]
     if unreleased and (
             (entries and all(LOW_VALUE.match(e) for e in entries))
