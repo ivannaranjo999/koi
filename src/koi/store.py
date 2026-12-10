@@ -26,7 +26,12 @@ CREATE TABLE IF NOT EXISTS runs (
     session_id TEXT,
     outcome TEXT,
     summary TEXT,
-    brain INTEGER DEFAULT 0  -- 1 when Brief.md was in the run's ctx/brain
+    brain INTEGER DEFAULT 0,  -- 1 when Brief.md was in the run's ctx/brain
+    quality INTEGER,          -- 1 good, 0 bad, NULL unjudged
+    complexity TEXT,
+    risk TEXT,
+    tool TEXT DEFAULT 'claude',
+    model_reason TEXT         -- why this model was chosen
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,15 +66,41 @@ class Store:
         if "brain" not in cols:
             # Runs recorded before the brain existed had no brain in context, so 0 is accurate.
             self.db.execute("ALTER TABLE runs ADD COLUMN brain INTEGER DEFAULT 0")
+        # Model learning (T-075). NULL = unknown: older runs are never judged.
+        for name, decl in (("quality", "INTEGER"), ("complexity", "TEXT"), ("risk", "TEXT"),
+                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT")):
+            if name not in cols:
+                self.db.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
 
     # runs ---------------------------------------------------------------
-    def add_run(self, ticket_id: str, role: str, model: str) -> int:
+    def add_run(self, ticket_id: str, role: str, model: str, *, complexity: str | None = None,
+                risk: str | None = None, tool: str = "claude", model_reason: str | None = None) -> int:
         cur = self.db.execute(
-            "INSERT INTO runs (ticket_id, role, model, started_at) VALUES (?, ?, ?, ?)",
-            (ticket_id, role, model, utcnow()),
+            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason),
         )
         self.db.commit()
         return int(cur.lastrowid)
+
+    def last_run(self, ticket_id: str, role: str | tuple[str, ...]) -> sqlite3.Row | None:
+        roles = (role,) if isinstance(role, str) else tuple(role)
+        marks = ",".join("?" * len(roles))
+        return self.db.execute(
+            f"SELECT * FROM runs WHERE ticket_id = ? AND role IN ({marks}) ORDER BY id DESC LIMIT 1",
+            (ticket_id, *roles)).fetchone()
+
+    def set_quality(self, run_id: int, q: int) -> None:
+        """Set only when unjudged, or when downgrading 1 -> 0."""
+        self.db.execute("UPDATE runs SET quality = ? WHERE id = ? AND (quality IS NULL OR (quality = 1 AND ? = 0))",
+                        (q, run_id, q))
+        self.db.commit()
+
+    def mark_good(self, ticket_id: str) -> None:
+        """The ticket merged: every finished, still unjudged run of it counts as good."""
+        self.db.execute("UPDATE runs SET quality = 1 WHERE ticket_id = ? AND quality IS NULL"
+                        " AND status = 'finished' AND role != 'resolver'", (ticket_id,))
+        self.db.commit()
 
     def update_run(self, run_id: int, **fields: Any) -> None:
         if not fields:

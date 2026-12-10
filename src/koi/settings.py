@@ -50,6 +50,7 @@ GROUPS = {
 NOT_SETTINGS = {
     ("RoleConfig", "tools"): "tool allow-lists: edit with `koi config edit`",
     ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
+    ("ModelsConfig", "learning"): "generated keys models.learning.<name> (see _LEARNING)",
     ("GitConfig", "conflict_rules"): "list of {glob, command} mappings: edit with `koi config edit`",
 }
 
@@ -101,6 +102,16 @@ _GLOBAL = {
     "dashboard_port": ("int", "general", "port of the web dashboard", {"min": 1, "max": 65535}),
     "dashboard_image": ("str", "general", "Docker image of the dashboard", {}),
     "tick_seconds": ("int", "limits", "seconds between supervisor ticks", {"min": 1}),
+}
+
+_LEARNING: dict[str, tuple] = {
+    "enabled": ("bool", "models", "learn from past runs which model is good enough per kind of work", {}),
+    "max_worse": ("float", "models", "a cheaper model may score this far below the best one (success rate)",
+                  {"min": 0, "max": 1}),
+    "min_samples": ("int", "models", "judged runs a model needs before the history counts", {"min": 1}),
+    "explore_rate": ("float", "models", "chance to try one tier below the default (never on sensitive tickets)",
+                     {"min": 0, "max": 1}),
+    "half_life_days": ("float", "models", "older runs count half as much every this many days", {"min": 0.1}),
 }
 
 _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
@@ -210,6 +221,8 @@ def _build_registry() -> dict[str, Setting]:
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
             add(f"{section}.{name}", "project", spec, _default(cls, name))
+    for name, spec in _LEARNING.items():
+        add(f"models.learning.{name}", "project", spec, _default(config_mod.LearningConfig, name))
     routing = config_mod._default_routing()
     for role in config_mod.ROLES:
         for complexity in config_mod.TIERS:

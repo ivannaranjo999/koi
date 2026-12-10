@@ -58,6 +58,16 @@ def _default_routing() -> dict[str, dict[str, str]]:
 
 
 @dataclass
+class LearningConfig:
+    """Pick the cheapest good-enough model from the `runs` history (see modelstats.py)."""
+    enabled: bool = True
+    max_worse: float = 0.10  # a cheaper model may score this far below the best one
+    min_samples: int = 5  # judged runs a model needs before it counts
+    explore_rate: float = 0.1  # chance to try one tier below the default (never on sensitive tickets)
+    half_life_days: float = 30  # older runs weigh less
+
+
+@dataclass
 class ModelsConfig:
     small: str = "haiku"
     medium: str = "sonnet"
@@ -66,6 +76,7 @@ class ModelsConfig:
     escalate: bool = True  # failed attempts or rejections move the next run up a tier
     escalate_after: int = 2  # failures per tier step (1 = one tier up per failure)
     routing: dict[str, dict[str, str]] = field(default_factory=_default_routing)
+    learning: LearningConfig = field(default_factory=LearningConfig)
 
     def model(self, tier: str) -> str:
         return getattr(self, tier)
@@ -234,8 +245,21 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
     routing = _default_routing()
     for role, table in (data.pop("routing", None) or {}).items():
         routing.setdefault(role, {}).update(table or {})
+    learning = _build(LearningConfig, dict(data.pop("learning", None) or {}))
     m = _build(ModelsConfig, data)
     m.routing = routing
+    m.learning = learning
+    for name in ("max_worse", "explore_rate"):
+        v = getattr(learning, name)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1:
+            raise ValueError(f"models.learning.{name} must be a number between 0 and 1")
+    if isinstance(learning.min_samples, bool) or not isinstance(learning.min_samples, int) or learning.min_samples < 1:
+        raise ValueError("models.learning.min_samples must be an integer >= 1")
+    if isinstance(learning.half_life_days, bool) or not isinstance(learning.half_life_days, (int, float)) \
+            or learning.half_life_days <= 0:
+        raise ValueError("models.learning.half_life_days must be a number > 0")
+    if not isinstance(learning.enabled, bool):
+        raise ValueError("models.learning.enabled must be true or false")
     for role, table in routing.items():
         for complexity, tier in table.items():
             if complexity not in TIERS or tier not in TIERS:
@@ -453,6 +477,12 @@ models:                      # koi picks per ticket: small → haiku, medium →
   escalate_after: 2          # failures before a run moves up a tier; 1 = faster, costlier escalation
   # routing:                 # for speed, e.g. programmer large tickets on opus straight away:
   #   programmer: {{ large: large }}
+  # learning:                # koi learns from its own run history which model is good enough (all optional)
+  #   enabled: true          # false = always use the routing above
+  #   max_worse: 0.10        # a cheaper model may score this far below the best one (success rate)
+  #   min_samples: 5         # judged runs a model needs per (role, complexity, risk) before it counts
+  #   explore_rate: 0.1      # chance to try one tier below the default (never on sensitive tickets)
+  #   half_life_days: 30     # older runs count half as much every N days
 
 brain:                       # project brain: short markdown notes agents read first (Obsidian-friendly)
   enabled: true
