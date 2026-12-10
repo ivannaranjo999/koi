@@ -30,6 +30,7 @@ class RunSpec:
     secret_env: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
     tool: str = "claude"  # executor name, see koi.executors
+    command: str | None = None  # the shell command of a `tool: command` stage
 
 
 @dataclass

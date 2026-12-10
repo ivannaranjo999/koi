@@ -603,7 +603,7 @@ def save_settings(project: str | None, body: dict) -> dict:
 
 
 # --------------------------------------------------------------------- workflow and roles (T-092)
-STAGE_KEYS = ("id", "title", "kind", "roles", "model", "tools", "tool", "max_turns", "on_pass", "on_fail", "max_loops")
+STAGE_KEYS = ("id", "title", "kind", "roles", "model", "tools", "tool", "command", "max_turns", "on_pass", "on_fail", "max_loops")
 
 
 def _stage_dict(st) -> dict:

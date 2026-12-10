@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Workflow stages can run a shell command with no AI (`tool: command`, `command: "..."`): exit 0 passes, else `on_fail`; zero cost, no budget gate (T-095).
 - `tool:` project key (default `claude`) and a stage `tool:` in `workflow:` pick the executor per stage; unknown names fail the config load or the stage check, and a run that cannot start with its tool sends the ticket to needs_human (T-094).
 - `human_actions` in an agent's `result.json` (`what`, `why`, `how`, `blocking`, optional `setting`) are stored on the ticket, notified once and listed under "Needs you" in `koi status`, in `GET /api/actions` and in each ticket's JSON; an open blocking one sends the ticket to `needs_human` instead of `done` until `koi actions resolve <ticket> <id>` (T-104).
 - Dashboard **Workflow** tab: add/remove/reorder stages, pick roles, load presets, and edit role prompts with markdown preview, diff against the built-in and reset (`/api/projects/{p}/workflow`, `/roles`; POST or PUT with the page token). `workflow:` blocks are now written with indented lists so later edits keep working.
