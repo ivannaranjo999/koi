@@ -1026,14 +1026,12 @@ def test_max_turns_with_handoff_and_commits_continues_without_attempt(cfg):
 def test_max_turns_continuations_are_capped(cfg):
     e = make_engine(cfg, _max_turns_script())
     t = _planned(e)
-    for _ in range(6):
+    for _ in range(4):
         e.tick()
-    t = e.board.get(t.id)
-    assert t.meta["continuations"] == 2
     outcomes = [r["outcome"] for r in reversed(e.store.runs(t.id))]
-    assert outcomes[:2] == ["max_turns_continue"] * 2
-    assert outcomes[2] == "no_result"
-    assert int(t.meta.get("attempts") or 0) >= 1
+    assert outcomes[:3] == ["max_turns_continue"] * 2 + ["no_result"]  # the third is a normal failure
+    assert e.board.get(t.id).meta["continuations"] == 2
+    assert int(e.board.get(t.id).meta.get("attempts") or 0) == 1
 
 
 def test_max_turns_without_handoff_is_a_failed_attempt(cfg):
