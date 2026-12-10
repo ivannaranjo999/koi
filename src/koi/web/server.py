@@ -456,6 +456,10 @@ def post_action(path: str, body: dict) -> dict:
                      (("verify", 500), ("base_branch", 100), ("work_branch", 100), ("runner", 10))}
             if extra["runner"] not in (None, "docker", "local"):
                 raise ApiError(HTTPStatus.BAD_REQUEST, "runner must be 'docker' or 'local'")
+            for k in ("base_branch", "work_branch"):
+                v = extra[k]
+                if v and (not re.fullmatch(r"[A-Za-z0-9._/-]+", v) or v.startswith("-") or ".." in v):
+                    raise ApiError(HTTPStatus.BAD_REQUEST, f"{k} is not a valid git branch name")
             submit_request("add_project", repo=_text(body, "repo", 500), name=_text(body, "name", 64, False),
                            auto_merge=bool(body.get("auto_merge", False)),
                            **{k: v for k, v in extra.items() if v})

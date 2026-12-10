@@ -650,6 +650,9 @@ def test_add_request_carries_edited_values_and_rejects_bad_runner(web, home, tmp
     body = {"mode": "add", "repo": str(repo), "verify": "make check", "base_branch": "main",
             "work_branch": "dev", "runner": "local"}
     assert call(web + "/api/projects", {**body, "runner": "podman"})[0] == 400
+    for bad in ("a: b", "x\nverify_command: rm", "dev # note", "-x", "a..b"):
+        assert call(web + "/api/projects", {**body, "work_branch": bad})[0] == 400
+        assert call(web + "/api/projects", {**body, "base_branch": bad})[0] == 400
     assert call(web + "/api/projects", body)[0] == 200
     req = json.loads(next((home / "state" / "requests").glob("*.json")).read_text())
     assert (req["verify"], req["work_branch"], req["runner"]) == ("make check", "dev", "local")
