@@ -22,7 +22,7 @@ from typing import Any
 from koi import budget as budget_mod
 from koi import modelstats
 from koi import brain as brain_mod
-from koi import conflicts, executors, gitops, human_actions, ops, paths, prompts
+from koi import coauthor, conflicts, executors, gitops, human_actions, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
@@ -605,10 +605,11 @@ class Engine:
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.work_branch)
             existing = t.meta.get("branch")
+            tr = self._trailers([t])
             if role == "planner" and existing and gitops.ref_exists(self.cfg.repo, f"refs/heads/{existing}"):
-                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing)  # re-plan: see work so far
+                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing, tr)  # re-plan: see work so far
             else:
-                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch)
+                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr)
 
             ctx = workdir / "ctx"
             shutil.copy(t.path, ctx / "ticket.md")
@@ -1257,6 +1258,10 @@ class Engine:
         together = f" (merge together with {', '.join(partners)}: they ship together)" if partners else ""
         self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge")
 
+    def _trailers(self, tickets) -> list[str]:
+        """`Co-authored-by` lines crediting the tickets' requesters (see `coauthor`); [] when off or unknown."""
+        return coauthor.trailers_for(tickets, self.cfg.git.co_author)
+
     def merge(self, t: Ticket) -> bool:
         """Merge a ticket branch into the base: fresh base, merge commit, verify, push. Never forces.
 
@@ -1306,6 +1311,7 @@ class Engine:
             m = members[i]
             mb = m.meta["branch"]
             gitops.git("fetch", "-q", str(repo), f"+refs/heads/{mb}:refs/heads/{mb}", cwd=ws)
+            gitops.set_trailers(ws, self._trailers([m]))  # the hook also covers conclude_merge for this member
             ok, res = gitops.merge_keep_conflict(ws, mb, f"{m.id}: {m.title} (merged by koi)")
             if ok:
                 info = str(res)
@@ -1748,6 +1754,12 @@ class Engine:
         if tid not in ids:
             self.store.set("unreleased_tickets", json.dumps(ids + [tid]))
 
+    def _ticket_or_none(self, tid: str):
+        try:
+            return self.board.get(tid)
+        except (KeyError, BrokenTicketError):
+            return None
+
     def _unreleased_ids(self) -> list[str]:
         try:
             ids = json.loads(self.store.get("unreleased_tickets") or "[]")
@@ -1787,7 +1799,8 @@ class Engine:
                 gitops.fetch_remote(repo, remote)
             gitops.ensure_work_branch(repo, remote, work, rel)
             work_ref = gitops.base_ref(repo, g.remote, work)
-            gitops.prepare_workspace(repo, ws, work_ref, None)
+            tr = self._trailers(self._ticket_or_none(i) for i in included)
+            gitops.prepare_workspace(repo, ws, work_ref, None, tr)
             rel_sha = gitops.git("rev-parse", "HEAD", cwd=ws)
             if work != rel:
                 rel_ref = gitops.base_ref(repo, g.remote, rel)
