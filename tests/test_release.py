@@ -124,7 +124,11 @@ def test_release_fast_forwards_main_tags_and_pushes(cfg, tmp_path):
     assert 'version = "0.1.0"' in git("show", "main:pyproject.toml", cwd=remote)
     log = git("show", "main:CHANGELOG.md", cwd=remote)
     assert f"## Unreleased\n\n## v0.1.0 ({dt.date.today().isoformat()})\n\n- Add f.py" in log
-    assert git("rev-list", "--merges", "--count", "main", cwd=remote) == "0"  # no hotfix: no merge commit
+    parents = git("log", "-1", "--format=%P", "main", cwd=remote).split()
+    assert len(parents) == 2  # ONE --no-ff merge commit
+    assert git("log", "-1", "--format=%b", "main", cwd=remote).strip() == "- Add f.py"
+    assert "- Add f.py" in git("tag", "-l", "--format=%(contents)", "v0.1.0", cwd=remote)
+    assert git("log", "--first-parent", "--format=%s", "main", cwd=remote).splitlines() == ["Release v0.1.0", "base", "init"]
     assert e.store.get("unreleased_tickets") == "[]"
     # nothing new on dev: nothing to release, nothing pushed
     assert e.release_text().startswith("release failed: nothing to release")
@@ -159,6 +163,8 @@ def test_hotfix_on_main_is_merged_into_dev_first(cfg, tmp_path):
     subjects = git("log", "--format=%s", "main", cwd=remote).splitlines()
     assert subjects[0] == "Release v0.2.0"
     assert "Merge main (v0.1.0) into dev" in subjects
+    assert git("log", "--first-parent", "--format=%s", "main", cwd=remote).splitlines() == [
+        "Release v0.2.0", "hotfix", "Release v0.1.0", "base", "init"]
     files = git("ls-tree", "--name-only", "v0.2.0", cwd=remote).split()
     assert "hotfix.py" in files and "g.py" in files
     assert git("rev-parse", "main", cwd=remote) == git("rev-parse", "dev", cwd=remote)
@@ -232,6 +238,62 @@ def test_advance_local_branch_refuses_non_ff(repo):
         gitops.advance_local_branch(repo, "main", side)
     gitops.advance_local_branch(repo, "new", base)
     assert git("rev-parse", "new", cwd=repo) == base
+
+
+def test_two_releases_one_first_parent_commit_each_no_conflict(cfg, tmp_path):
+    remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
+    e = make_engine(cfg, happy_agent)
+    assert e.release_text() == "released v0.1.0"
+    for n in (1, 2):
+        if n == 2:  # hotfix touching the same file straight on main
+            hot = tmp_path / "hot"
+            git("clone", "-q", "-b", "main", str(remote), str(hot), cwd=tmp_path)
+            for k, v in (("user.name", "t"), ("user.email", "t@t")):
+                git("config", k, v, cwd=hot)
+            _commit(hot, {"f.py": "x = 'hot'\n"}, "hotfix")
+            git("push", "-q", "origin", "main", cwd=hot)
+        git("fetch", "-q", "origin", cwd=cfg.repo)
+        git("checkout", "-q", "-B", "dev", "origin/dev", cwd=cfg.repo)
+        text = (cfg.repo / "CHANGELOG.md").read_text().replace("## Unreleased\n", f"## Unreleased\n\n- Add g{n}\n", 1)
+        _commit(cfg.repo, {"CHANGELOG.md": text, f"g{n}.py": "g = 1\n"}, f"T-{n}: g")
+        git("push", "-q", "origin", "dev", cwd=cfg.repo)
+        assert e.release_text() == f"released v0.{n + 1}.0"
+        assert git("rev-parse", "main", cwd=remote) == git("rev-parse", "dev", cwd=remote)
+        assert git("rev-parse", "origin/main", cwd=cfg.repo) == git("rev-parse", "origin/dev", cwd=cfg.repo)
+    firsts = git("log", "--first-parent", "--format=%s", "main", cwd=remote).splitlines()
+    # one new first-parent commit per release (the hotfix pushed straight to main is the only extra)
+    assert firsts[:4] == ["Release v0.3.0", "hotfix", "Release v0.2.0", "Release v0.1.0"]
+
+
+def test_release_local_only_makes_merge_commit(cfg):
+    _commit(cfg.repo, {"CHANGELOG.md": "# Changelog\n\n## Unreleased\n"}, "base")
+    cfg.git.work_branch = "dev"
+    git("checkout", "-q", "-b", "dev", cwd=cfg.repo)
+    _commit(cfg.repo, {"CHANGELOG.md": "# Changelog\n\n## Unreleased\n\n- Fix x\n"}, "T-1: x")
+    e = make_engine(cfg, happy_agent)
+    assert e.release_text() == "released v0.1.0"
+    assert git("rev-parse", "main", cwd=cfg.repo) == git("rev-parse", "dev", cwd=cfg.repo)
+    assert len(git("log", "-1", "--format=%P", "main", cwd=cfg.repo).split()) == 2
+    assert git("rev-parse", "v0.1.0^{commit}", cwd=cfg.repo) == git("rev-parse", "main", cwd=cfg.repo)
+
+
+def test_section_text():
+    text = "# C\n\n## Unreleased\n\n## v1.0.0 (2026-01-01)\n\n- a\n- b\n\n## v0.9.0 (x)\n\n- old\n"
+    assert rel.section_text(text, "1.0.0") == "- a\n- b"
+    assert rel.section_text(text, "2.0.0") == ""
+
+
+def test_koi_dev_work_branch_cannot_clash_with_ticket_branches(repo):
+    # ticket branches are koi/T-<n>-<slug>; none can be `koi` itself or `koi/dev`
+    git("branch", "koi/T-001-thing", cwd=repo)
+    git("branch", "koi/dev", cwd=repo)
+    assert "koi/dev" in git("branch", "--list", "koi/dev", cwd=repo)
+
+
+def test_new_projects_default_to_koi_dev():
+    import inspect
+    from koi import projects
+    assert inspect.signature(projects.init_project).parameters["work_branch"].default == "koi/dev"
 
 
 def test_single_branch_local_repo_tags_main(cfg):

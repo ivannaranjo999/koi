@@ -73,7 +73,7 @@ def test_init_yes(repo, capsys):
     out = capsys.readouterr().out
     assert "NEXT STEPS" in out and "koi up -d" in out
     text = paths.project_config(config_mod.projects()[0]).read_text()
-    assert "release_branch: trunk" in text and "work_branch: dev" in text and "go test" in text
+    assert "release_branch: trunk" in text and "work_branch: koi/dev" in text and "go test" in text
 
 
 def test_init_interactive(repo, monkeypatch, capsys):
