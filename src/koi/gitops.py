@@ -252,6 +252,12 @@ def last_tag(repo: Path, ref: str | None = None) -> str | None:
     return latest_tag(git(*args, cwd=repo, check=False).split())
 
 
+def tag_date(repo: Path, tag: str) -> str | None:
+    """ISO date (committer date of the tagged commit), or None."""
+    out = git("log", "-1", "--format=%cI", f"refs/tags/{tag}^{{commit}}", cwd=repo, check=False).strip()
+    return out or None
+
+
 def unreleased_commits(repo: Path, work: str, release: str) -> list[str]:
     """Subjects of the commits on `work` that `release` (a branch ref or tag) lacks, newest first."""
     out = git("log", "--format=%s", f"{release}..{work}", cwd=repo, check=False)
