@@ -2,6 +2,7 @@
 
 ## Unreleased
 - `koi.brainmaint`: AI-free brain checks (missing paths, broken links, oversize notes, unlisted source files) and an idempotent fix that appends unlisted files to an `## Unlisted files` section; `attention` lines for the rest (T-170).
+- Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
 
 ## v0.1.3 (2026-12-10)
 - Release tab shows the real last tag with its date (newest `v*` tag reachable from the work branch; never `null`), since when a release is blocked by an idea's open tickets (`blocked_since`), and the new `git.release_max_wait_days` (default 3, 0 = never) releases the finished work after that wait (T-112).
