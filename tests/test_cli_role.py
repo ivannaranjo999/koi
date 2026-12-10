@@ -1,0 +1,157 @@
+"""`koi role list|edit|reset|diff` (T-088): per project, no real editor, traversal rejected."""
+import subprocess
+
+import pytest
+
+from koi import cli, config as config_mod, paths, projects, prompts
+
+
+@pytest.fixture
+def proj(repo, monkeypatch):
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    pdir = projects.init_project(repo, "demo")
+    monkeypatch.chdir(repo)
+    return config_mod.load(pdir.name)
+
+
+@pytest.fixture
+def editor(monkeypatch):
+    """A fake $EDITOR: appends a line to the file it is given and records the call."""
+    calls = []
+
+    def fake_call(cmd, *a, **kw):
+        calls.append(cmd)
+        with open(cmd[-1], "a") as f:
+            f.write("EDITED\n")
+        return 0
+
+    monkeypatch.setenv("EDITOR", "fake-editor --flag")
+    monkeypatch.delenv("VISUAL", raising=False)
+    monkeypatch.setattr(subprocess, "call", fake_call)
+    return calls
+
+
+def run(*argv) -> int:
+    return cli.main(["-p", "demo", "--no-input", "role", *argv])
+
+
+def rdir():
+    return paths.project_roles_dir("demo")
+
+
+def test_roles_dir_is_built_by_paths_and_used_by_config(proj):
+    assert proj.roles_dir == paths.project_dir("demo") / "roles"
+
+
+def test_list_shows_built_in_override_and_custom(proj, capsys):
+    rdir().mkdir(parents=True)
+    (rdir() / "reviewer.md").write_text("mine\n")
+    (rdir() / "docs.md").write_text("docs\n")
+    assert run("list") == 0
+    lines = capsys.readouterr().out.splitlines()
+    rows = {ln.split()[0]: ln.split()[1] for ln in lines[1:]}
+    assert rows["reviewer"] == "override" and rows["docs"] == "custom"
+    assert rows["security"] == "built-in" and rows["planner"] == "built-in"
+    assert lines[0].split() == ["ROLE", "SOURCE"]
+
+
+def test_edit_copies_builtin_then_opens_editor(proj, editor, capsys):
+    assert run("edit", "security") == 0
+    target = rdir() / "security.md"
+    assert target.read_text() == (prompts.PACKAGE_ROLES / "security.md").read_text() + "EDITED\n"
+    assert editor == [["fake-editor", "--flag", str(target)]]
+    assert "copied the built-in" in capsys.readouterr().out
+
+
+def test_edit_existing_override_does_not_recopy(proj, editor):
+    rdir().mkdir(parents=True)
+    (rdir() / "tester.md").write_text("mine\n")
+    assert run("edit", "tester") == 0
+    assert (rdir() / "tester.md").read_text() == "mine\nEDITED\n"
+
+
+def test_edit_new_name_makes_a_custom_role(proj, editor, capsys):
+    assert run("edit", "auditor") == 0
+    assert (rdir() / "auditor.md").read_text() == "EDITED\n"
+    assert "new custom role auditor" in capsys.readouterr().out
+    assert prompts.role_kind("auditor", rdir()) == "custom"
+
+
+def test_edit_warns_when_the_result_is_empty(proj, monkeypatch, capsys):
+    monkeypatch.setenv("EDITOR", "true")
+    monkeypatch.setattr(subprocess, "call", lambda cmd, *a, **kw: 0)
+    assert run("edit", "empty-one") == 0
+    assert "is empty" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("bad", ["../evil", "a/b", "..", "_common", "x.y"])
+def test_path_like_names_are_rejected_before_any_file_is_touched(proj, editor, bad, capsys):
+    with pytest.raises(SystemExit) as e:
+        run("edit", bad)
+    assert e.value.code and "bad role name" in str(e.value)
+    assert editor == []
+    assert not any(p.name.startswith("evil") for p in rdir().parent.rglob("*.md"))
+
+
+def test_reset_deletes_override_and_builtin_is_used_again(proj, capsys):
+    rdir().mkdir(parents=True)
+    (rdir() / "uiux.md").write_text("mine\n")
+    assert run("reset", "uiux") == 0
+    assert not (rdir() / "uiux.md").exists()
+    assert "built-in is used again" in capsys.readouterr().out
+    assert run("reset", "uiux") == 0  # nothing to reset
+    assert "uses the built-in prompt" in capsys.readouterr().out
+
+
+def test_reset_custom_role_needs_yes(proj, capsys):
+    rdir().mkdir(parents=True)
+    (rdir() / "mine.md").write_text("x\n")
+    assert run("reset", "mine") == 1
+    assert (rdir() / "mine.md").exists()
+    assert "add --yes" in capsys.readouterr().err
+    assert cli.main(["-p", "demo", "--no-input", "role", "reset", "mine", "--yes"]) == 0
+    assert not (rdir() / "mine.md").exists()
+
+
+def test_reset_unknown_role_is_an_error(proj, capsys):
+    assert run("reset", "ghost") == 1
+    assert "no role 'ghost'" in capsys.readouterr().err
+
+
+def test_diff_shows_changes_against_builtin(proj, capsys):
+    rdir().mkdir(parents=True)
+    builtin = prompts.builtin_text("tester")
+    (rdir() / "tester.md").write_text(builtin.replace("Read", "Skim", 1))
+    assert run("diff", "tester") == 0
+    out = capsys.readouterr().out
+    assert "-" in out and "+" in out and "Skim" in out
+    assert "built-in/tester.md" in out
+
+
+def test_diff_identical_and_no_override(proj, capsys):
+    assert run("diff", "tester") == 0
+    assert "no override" in capsys.readouterr().out
+    rdir().mkdir(parents=True)
+    (rdir() / "tester.md").write_text(prompts.builtin_text("tester"))
+    assert run("diff", "tester") == 0
+    assert "same as the built-in" in capsys.readouterr().out
+
+
+def test_diff_custom_role_shows_whole_file_as_added(proj, capsys):
+    rdir().mkdir(parents=True)
+    (rdir() / "mine.md").write_text("line one\n")
+    assert run("diff", "mine") == 0
+    assert "+line one" in capsys.readouterr().out
+
+
+def test_missing_name_is_a_usage_error(proj, capsys):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["-p", "demo", "--no-input", "role", "diff"])
+    assert e.value.code == 2
+    assert "NAME" in capsys.readouterr().err
+
+
+def test_override_is_used_by_system_prompt_of_a_run(proj):
+    rdir().mkdir(parents=True)
+    (rdir() / "reviewer.md").write_text("# my reviewer\n")
+    assert prompts.system_prompt("reviewer", proj.roles_dir).endswith("# my reviewer\n")

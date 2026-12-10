@@ -769,6 +769,72 @@ def _config_menu(args) -> int:
             return 0
 
 
+def _role_file(args) -> tuple[str, Path]:
+    """The checked role name and its file in this project's roles directory (a bad name is a usage error)."""
+    from koi import prompts
+
+    name = _project_name(args)
+    if not args.name:
+        _missing("role", "NAME")
+    try:
+        role = prompts.check_role_name(args.name)
+    except ValueError as e:
+        raise SystemExit(f"koi: {e}")
+    return role, paths.project_roles_dir(name) / f"{role}.md"
+
+
+def cmd_role(args) -> int:
+    import difflib
+    import shlex
+
+    from koi import prompts
+
+    if args.action == "list":
+        rows = prompts.list_roles(paths.project_roles_dir(_project_name(args)))
+        width = max(len(n) for n, _ in rows)
+        print(f"{'ROLE':<{width}}  SOURCE")
+        for name, kind in rows:
+            print(f"{name:<{width}}  {kind}")
+        return 0
+
+    role, path = _role_file(args)
+    builtin = prompts.builtin_text(role)
+    if args.action == "edit":
+        if not path.exists():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(builtin or "")
+            print(f"{'copied the built-in' if builtin is not None else 'new custom role'} {role} to {path}")
+        editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
+        rc = subprocess.call([*editor, str(path)])
+        if rc != 0:
+            print(f"koi: the editor exited with {rc}", file=sys.stderr)
+            return rc
+        if not path.read_text().strip():
+            print(f"koi: {role} is empty: agents of this role get no instructions (edit it again or `koi role reset {role}`)",
+                  file=sys.stderr)
+        return 0
+    if not path.exists():
+        if builtin is None:
+            print(f"koi: no role {role!r} in this project (see `koi role list`)", file=sys.stderr)
+            return 1
+        print(f"{role} uses the built-in prompt (no override)")
+        return 0
+    if args.action == "reset":
+        if builtin is None and not args.yes:
+            print(f"koi: {role} is a custom role with no built-in: resetting deletes it; add --yes to do it",
+                  file=sys.stderr)
+            return 1
+        path.unlink()
+        print(f"reset {role}: {path} deleted, " + ("the built-in is used again" if builtin is not None else "the role is gone"))
+        return 0
+    # diff: the built-in (or nothing, for a custom role) against the project's file
+    before = (builtin or "").splitlines(keepends=True)
+    after = path.read_text().splitlines(keepends=True)
+    text = "".join(difflib.unified_diff(before, after, fromfile=f"built-in/{role}.md", tofile=str(path)))
+    print(text or f"{role}: the override is the same as the built-in")
+    return 0
+
+
 def cmd_config(args) -> int:
     from koi import settings
 
@@ -851,6 +917,12 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "path": "where the config files are (or the file of one KEY)",
     }},
     "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name)"}},
+    "role": {"action": {
+        "list": "every role with its source: built-in, override (a project copy of a built-in), or custom",
+        "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
+        "reset": "delete the project's file so the built-in is used again (a custom role needs --yes)",
+        "diff": "show how the project's file differs from the built-in",
+    }},
     "move": {"status": {
         "backlog": "needs a plan (the planner picks it up)",
         "planned": "plan ready, waiting for a programmer",
@@ -1056,6 +1128,14 @@ def _build_parser() -> argparse.ArgumentParser:
     # hidden (no help=): used by the supervisor before it restarts on new code
     sub.add_parser("smoke", description="Read-only: print JSON saying whether every project loads with this "
                                         "code (used before a self-update restart).").set_defaults(fn=cmd_smoke)
+
+    s = sub.add_parser("role", help="list and override agent role prompts for this project",
+                       epilog="Overrides live in ~/.koi/projects/<n>/roles/NAME.md; a new NAME makes a custom role. "
+                              "Agents of a role read the file on their next run.")
+    s.add_argument("action", choices=["list", "edit", "reset", "diff"])
+    s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for list): letters, digits, - and _")
+    s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
+    s.set_defaults(fn=cmd_role)
 
     s = sub.add_parser("image", help="agent image")
     s.add_argument("action", choices=["build"])

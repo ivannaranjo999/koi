@@ -8,6 +8,7 @@ Layout (KOI_HOME, default ~/.koi):
     config/projects/<n>.env       per-project secrets, override secrets.env (mode 600)
     projects/<n>/board/           tickets, project-summary.md, handoffs/ (human-readable)
     projects/<n>/brain/           project brain (reserved)
+    projects/<n>/roles/          role prompt overrides and custom roles (`koi role`)
     state/koi.db, state.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
     state/projects/<n>/koi.db, runs/
 
@@ -65,6 +66,11 @@ def project_dir(name: str) -> Path:
 
 def board_dir(name: str) -> Path:
     return project_dir(name) / "board"
+
+
+def project_roles_dir(name: str) -> Path:
+    """Per-project role prompt overrides and custom roles: projects/<n>/roles/<role>.md."""
+    return project_dir(name) / "roles"
 
 
 # ------------------------------------------------------------------- state/

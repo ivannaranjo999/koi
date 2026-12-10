@@ -231,8 +231,8 @@ class Config:
 
     @property
     def roles_dir(self) -> Path:
-        """Optional per-project role prompt overrides."""
-        return self.dir / "roles"
+        """Optional per-project role prompt overrides (built by paths.project_roles_dir)."""
+        return paths.project_roles_dir(self.name)
 
 
 def _build_workflow(raw: Any) -> Workflow:

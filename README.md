@@ -59,6 +59,17 @@ In the dashboard, **Add an existing repository** does the same on one screen: af
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
 
+## Agent roles: override and custom
+
+Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`planner`, `programmer`, `uiux`, `reviewer`, `tester`, and `security`, a security reviewer that the engine does not schedule yet). `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
+
+- `koi role list`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
+- `koi role edit NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi role diff NAME` shows that gap.
+- `koi role diff NAME`: how the project's file differs from the built-in.
+- `koi role reset NAME`: deletes the project's file so the built-in is used again. A custom role needs `--yes`.
+
+Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
+
 ## Bring your own setup
 
 `koi init` and `koi project add` look at your repository and machine (no network, no AI) and print a `Detected:` block. Interactive questions use these as defaults; `--yes` or a non-terminal uses them without asking. Explicit flags (`--verify`, `--branch`, `--runner`, `--name`) always win.
@@ -168,6 +179,7 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause a project or one ticket |
 | `koi release [--version X.Y.Z]` | Release the work branch: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push (see Releases above) |
 | `koi config` · `koi config get\|set\|unset KEY [VALUE]` · `list [--group G]` · `edit [FILE]` · `path` | Show and change settings safely (interactive menu without arguments; see Configuration) |
+| `koi role list` · `edit NAME` · `diff NAME` · `reset NAME [--yes]` | Per-project role prompts: list built-in, override and custom roles, edit one in `$EDITOR` (copies the built-in first), show its diff, or reset it (see Agent roles above) |
 | `koi models [--role R] [--json]` | Learned model scores per role (judged/total runs, success rate, average cost and tokens) and which model koi would pick now, with the reason (free, no AI); the dashboard has the same under the Models tab and shows each run's model reason (`koi show`, runs list) |
 | `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role, cost per ticket (highest first, with run count), the 5 most expensive runs (run id, ticket, role, model, turns, cached tokens, cost; `-` when not recorded), merge conflicts by kind with their cost, and average tokens per run with and without the brain, setup check (also validates every ticket file's header) |
 

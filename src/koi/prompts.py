@@ -7,25 +7,85 @@ Everything that varies (ticket, paths) goes in the user prompt.
 from __future__ import annotations
 
 import math
+import re
+from collections.abc import Sequence
 from pathlib import Path
 
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
 
-
-def _role_file(name: str, override_dir: Path | None) -> str:
-    if override_dir and (override_dir / f"{name}.md").exists():
-        return (override_dir / f"{name}.md").read_text()
-    return (PACKAGE_ROLES / f"{name}.md").read_text()
-
-
 # Roles whose file is the whole system prompt (no `_common.md`: no tickets, documentation or brain duties).
 STANDALONE_ROLES = ("resolver",)
+# Between the role files of a multi-role system prompt (fixed text, so the prompt stays byte-stable).
+ROLE_SEPARATOR = "\n\n---\n\n"
+_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
-def system_prompt(role: str, override_dir: Path | None = None) -> str:
-    if role in STANDALONE_ROLES:
-        return _role_file(role, override_dir)
-    return _role_file("_common", override_dir).rstrip() + "\n\n" + _role_file(role, override_dir)
+def check_role_name(name: str) -> str:
+    """A role name is a plain file stem: no `/`, `..` or leading `_` (that is reserved for `_common`)."""
+    if not isinstance(name, str) or not _NAME.fullmatch(name):
+        raise ValueError(f"bad role name {name!r}: use letters, digits, '-' or '_' (no '/', '.' or '..')")
+    return name
+
+
+def builtin_roles() -> list[str]:
+    return sorted(p.stem for p in PACKAGE_ROLES.glob("*.md") if not p.stem.startswith("_"))
+
+
+def builtin_text(name: str) -> str | None:
+    """The built-in prompt of a file stem (None if there is none). Callers check user-given names first."""
+    path = PACKAGE_ROLES / f"{name}.md"
+    return path.read_text() if path.is_file() else None
+
+
+def role_kind(name: str, project_dir: Path | None) -> str | None:
+    """'built-in', 'override' (a project file of a built-in role), 'custom' (project file only) or None."""
+    has_file = bool(project_dir) and (project_dir / f"{name}.md").is_file()
+    if builtin_text(name) is not None:
+        return "override" if has_file else "built-in"
+    return "custom" if has_file else None
+
+
+def list_roles(project_dir: Path | None) -> list[tuple[str, str]]:
+    """(name, kind) for every built-in role and every custom role file in the project, sorted by name."""
+    names = set(builtin_roles())
+    if project_dir and project_dir.is_dir():
+        names |= {p.stem for p in project_dir.glob("*.md") if _NAME.fullmatch(p.stem)}
+    return [(n, role_kind(n, project_dir)) for n in sorted(names)]
+
+
+def _text(name: str, override_dir: Path | None) -> str:
+    """Project file if present, else the built-in. No name check: internal callers pass fixed names."""
+    if override_dir and (override_dir / f"{name}.md").is_file():
+        return (override_dir / f"{name}.md").read_text()
+    builtin = builtin_text(name)
+    if builtin is None:
+        raise ValueError(f"unknown role {name!r}: built-in roles are {', '.join(builtin_roles())}; "
+                         f"a custom role is a file {name}.md in the project's roles directory")
+    return builtin
+
+
+def role_text(name: str, project_dir: Path | None = None) -> str:
+    """The prompt of one role: the project's override or custom file, else the built-in."""
+    return _text(check_role_name(name), project_dir)
+
+
+def system_prompt(role: str | Sequence[str], override_dir: Path | None = None) -> str:
+    """The system prompt of one role, or of several roles concatenated in order (after one shared `_common.md`).
+
+    A single role gives exactly the bytes it always gave; the same inputs always give the same bytes.
+    """
+    if isinstance(role, str):
+        if role in STANDALONE_ROLES:
+            return role_text(role, override_dir)
+        return _text("_common", override_dir).rstrip() + "\n\n" + role_text(role, override_dir)
+    names = list(role)
+    if not names:
+        raise ValueError("system_prompt needs at least one role")
+    standalone = [n for n in names if n in STANDALONE_ROLES]
+    if standalone:
+        raise ValueError(f"{standalone[0]} cannot be combined with other roles: it has its own system prompt")
+    bodies = [role_text(n, override_dir).rstrip() for n in names]
+    return _text("_common", override_dir).rstrip() + "\n\n" + ROLE_SEPARATOR.join(bodies) + "\n"
 
 
 def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None) -> str:
