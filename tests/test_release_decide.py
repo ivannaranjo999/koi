@@ -198,3 +198,46 @@ def test_engine_bug_ticket_releases_right_after_merge(cfg, tmp_path):
     run_until_quiet(e)
     assert git("tag", "--list", cwd=remote) == "v0.1.0"
     assert any(m == f"release: {bug.id} is a bug fix" for m in _checks(e))
+
+
+def test_blocked_decision_flag():
+    d = decide([RT("T-2", parent="T-1")], FIX, R5, {"T-1": ["T-3"]})
+    assert d.action == "wait" and d.blocked
+    assert not decide([RT("T-2")], FIX, R5, {}).blocked
+
+
+def test_max_wait_config_default_and_validation():
+    from koi.config import GitConfig
+    assert GitConfig().release_max_wait_days == 3  # old koi.yaml without the key
+    GitConfig(release_max_wait_days=0)
+    with pytest.raises(ValueError):
+        GitConfig(release_max_wait_days=-1)
+
+
+def test_max_wait_forces_release_of_finished_work(cfg):
+    import datetime as dt
+    e = make_engine(cfg, changelog_agent)
+    blocked = rel.Decision("wait", "T-1 still has open work: T-3", True)
+    assert e._apply_max_wait(blocked).action == "wait"
+    since = e.store.get("release_blocked_since")
+    assert since  # clock started
+    assert e._apply_max_wait(blocked).action == "wait" and e.store.get("release_blocked_since") == since
+    old = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=4)).isoformat()
+    e.store.set("release_blocked_since", old)
+    assert e._apply_max_wait(blocked).action == "release"
+    cfg.git.release_max_wait_days = 0  # never force
+    assert e._apply_max_wait(blocked).action == "wait"
+    assert e._apply_max_wait(rel.Decision("wait", "x")).action == "wait"
+    assert not e.store.get("release_blocked_since")  # unblocked: cleared
+
+
+def test_release_info_real_last_tag_and_no_null(cfg, tmp_path):
+    from koi.web.server import release_info
+    _auto_setup(cfg, tmp_path)
+    git("tag", "v0.1.0", cwd=cfg.repo)
+    e = make_engine(cfg, changelog_agent)
+    e.store.set("release_blocked_since", "2026-12-01T10:00:00+00:00")
+    info = release_info(cfg, e.store, e.board)
+    assert info["last_tag"] == "v0.1.0" and info["last_date"]
+    assert info["blocked_since"] == "2026-12-01T10:00:00+00:00" and info["max_wait_days"] == 3
+    assert info["work_branch"] and info["release_branch"]

@@ -220,14 +220,18 @@ def release_info(cfg, store: Store, board: Board) -> dict:
         if t.status == "done":
             unreleased.append({"id": t.id, "title": t.title})
     try:
-        last = gitops.last_tag(cfg.repo)
+        ref = f"refs/heads/{cfg.git.work_branch}"
+        last = gitops.last_tag(cfg.repo, ref) or gitops.last_tag(cfg.repo)
+        last_date = gitops.tag_date(cfg.repo, last) if last else None
     except Exception:  # no git here (dashboard container) or repo missing
-        last = None
+        last, last_date = None, None
     try:
         decision = json.loads(store.get("release_last_decision") or "null")
     except json.JSONDecodeError:
         decision = None
-    return {"unreleased": unreleased, "last_tag": last, "work_branch": cfg.git.work_branch,
+    return {"unreleased": unreleased, "last_tag": last, "last_date": last_date,
+            "blocked_since": store.get("release_blocked_since") or None,
+            "max_wait_days": cfg.git.release_max_wait_days, "work_branch": cfg.git.work_branch,
             "release_branch": cfg.git.release_branch, "mode": cfg.git.release,
             "failed": store.get("release_failed_msg"),
             "decision": decision if isinstance(decision, dict) else None,
