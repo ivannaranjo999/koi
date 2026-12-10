@@ -687,6 +687,8 @@ def test_max_agents_total_caps_all_projects(home, tmp_path, total, expected):
                                      + ("" if total is None else f"max_agents_total: {total}\n"))
     for name in ("alpha", "beta"):
         pdir = projects.init_project(make_repo(tmp_path, name), name, billing="api")  # no shared usage gate
+        yml = paths.project_config(name)  # init writes max_parallel explicitly; drop it so the machine default applies
+        yml.write_text("".join(l for l in yml.read_text().splitlines(True) if not l.startswith("  max_parallel:")))
         for i in range(3):
             Board(pdir / "board").create(f"{name} idea {i}", status="planned", role="programmer", touches=[f"f{i}.py"])
     started = []
