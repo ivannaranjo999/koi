@@ -211,6 +211,7 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 
 - `~/.koi/config/koi.yaml` holds machine-wide settings: `max_parallel` (agents at once across **all** projects), `projects_root`, `dashboard`, `dashboard_port`.
 - `~/.koi/config/projects/<project>.yaml` holds per-project settings: billing, runner, limits, `git.auto_merge`, `git.verify_command`, `git.work_branch`/`git.release_branch`, `git.release` (`auto`\|`manual`), `git.release_every`, `git.integrate_early`, `git.conflict_rules`, `limits.conflict_resolver`, `models`, `roles` (including the merge-conflict `resolver`), `brain` and `telegram`.
+- `workflow:` (per project, optional) defines the pipeline as data: a preset name (`standard`, `solo`, `strict`, `docs-only`) or a list of stages (`id`, `title`, `kind` agent\|human\|automatic, `roles`, `model`, `tools`, `max_turns`, `on_pass`, `on_fail`, `max_loops`). Without the key you get `standard`, today's pipeline. An invalid workflow (duplicate ids, unknown kind or target, unreachable stage, no `done` stage, a loop without `max_loops`) fails the config load with every error listed. The engine does not use it yet; for now it is only parsed and validated.
 - `~/.koi/config/secrets.env` holds secrets shared by all projects (Claude token or API key, Telegram bot token); `~/.koi/config/projects/<project>.env` holds this project's own secrets (e.g. `GITHUB_TOKEN`) and overrides the shared file.
 - `~/.koi/projects/<project>/board/` holds the tickets as markdown. Open it in Obsidian if you like.
 

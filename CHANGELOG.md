@@ -3,6 +3,9 @@
 ## Unreleased
 
 ## v0.1.0 (2026-12-10)
+- New `src/koi/workflow.py` and a `workflow:` project config key: the pipeline as validated data with presets `standard`, `solo`, `strict`, `docs-only`; parsed only, the engine behaves as before (T-087).
+
+## v0.1.0 (2026-12-10)
 - `koi cost` adds a cost-per-ticket table (highest first, with run counts) and the 5 most expensive runs with run id, ticket, role, model, turns and cached tokens; older runs without turns or cache show `-` (T-085).
 - A running `koi up` reloads a project's `koi.yaml` when its file changes (models, routing, billing, limits, roles apply to the next run); an invalid file keeps the old settings and notifies once; repo, secrets and `runner.kind` still need a restart (T-084).
 - Dashboard "Add an existing repository" shows what koi detected for the path (`POST /api/detect`) and lets you edit name, branches, test command and runner before adding (T-078).

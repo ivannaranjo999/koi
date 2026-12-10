@@ -14,3 +14,29 @@ def test_cheap_defaults_and_overrides():
     import pytest
     with pytest.raises(ValueError):
         c._build_models({"escalate_after": 0})
+
+
+def _load_yaml(tmp_path, extra=""):
+    from koi import config as c
+    p = tmp_path / "p.yaml"
+    p.write_text(f"project:\n  name: wf\n  repo: {tmp_path}\n{extra}")
+    return c.load(p, with_secrets=False)
+
+
+def test_workflow_key_absent_gives_default(tmp_path):
+    from koi.workflow import default_workflow
+    assert _load_yaml(tmp_path).workflow.ids == default_workflow().ids
+
+
+def test_workflow_preset_and_list(tmp_path):
+    assert _load_yaml(tmp_path, "workflow: solo\n").workflow.ids == ["backlog", "in_progress", "done"]
+    cfg = _load_yaml(tmp_path, "workflow:\n  - {id: a, roles: [planner]}\n  - {id: done, kind: automatic}\n")
+    assert cfg.workflow.ids == ["a", "done"]
+
+
+def test_invalid_workflow_lists_errors(tmp_path):
+    import pytest
+    with pytest.raises(ValueError, match="invalid workflow.*no end stage|invalid workflow.*end stage"):
+        _load_yaml(tmp_path, "workflow:\n  - {id: a, roles: [planner], on_pass: a}\n")
+    with pytest.raises(ValueError, match="unknown workflow preset"):
+        _load_yaml(tmp_path, "workflow: nope\n")
