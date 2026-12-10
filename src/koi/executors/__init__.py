@@ -14,6 +14,10 @@ if TYPE_CHECKING:
 DEFAULT = "claude"
 
 
+class UnknownExecutorError(ValueError):
+    """A tool name no executor is registered under (a stage or project `tool:` the engine cannot run)."""
+
+
 @dataclass(frozen=True)
 class Needs:
     binary: str
@@ -73,7 +77,8 @@ def get(name: str | None) -> Executor:
     try:
         return _REGISTRY[key]
     except KeyError:
-        raise ValueError(f"unknown executor {key!r}; known executors: {', '.join(sorted(_REGISTRY))}") from None
+        raise UnknownExecutorError(
+            f"unknown executor {key!r}; known executors: {', '.join(sorted(_REGISTRY))}") from None
 
 
 def parse_stream_json(path: Path) -> Usage:

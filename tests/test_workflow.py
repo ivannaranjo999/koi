@@ -23,7 +23,7 @@ def test_default_ids_match_board_statuses():
 @pytest.mark.parametrize("name", w.PRESETS)
 def test_presets_validate(name):
     assert w.validate(w.preset(name)) == []
-    assert w.parse_workflow(name).ids == w.preset(name).ids
+    assert w.w.parse_workflow(name).ids == w.preset(name).ids
 
 
 def test_preset_shapes():
@@ -36,17 +36,17 @@ def test_preset_shapes():
 
 
 def test_absent_is_default():
-    assert w.parse_workflow(None).ids == w.default_workflow().ids
+    assert w.w.parse_workflow(None).ids == w.default_workflow().ids
 
 
 def test_parse_list_defaults():
-    wf = w.parse_workflow([{"id": "a", "roles": ["planner"]}, {"id": "done", "kind": "automatic"}])
+    wf = w.w.parse_workflow([{"id": "a", "roles": ["planner"]}, {"id": "done", "kind": "automatic"}])
     assert wf.get("a").on_pass == "done" and wf.get("a").on_fail == "needs_human"
-    assert w.validate(wf) == []
+    assert w.w.validate(wf) == []
     with pytest.raises(ValueError):
-        w.parse_workflow([{"id": "a", "bogus": 1}])
+        w.w.parse_workflow([{"id": "a", "bogus": 1}])
     with pytest.raises(ValueError):
-        w.parse_workflow(5)
+        w.w.parse_workflow(5)
 
 
 def test_valid_minimal():
@@ -94,3 +94,24 @@ def test_unbounded_cycle():
     assert any("max_loops" in e for e in w.validate(_stages(*specs)))
     specs[1]["max_loops"] = 2  # one bounded stage in the cycle is enough
     assert w.validate(_stages(*specs)) == []
+
+
+def test_stage_tool_is_optional_and_parsed():
+    wf = w.parse_workflow([{"id": "a", "roles": ["planner"]}, {"id": "b", "roles": ["programmer"], "tool": "claude"},
+                         {"id": "done", "kind": "automatic"}])
+    assert [s.tool for s in wf.stages] == [None, "claude", None]
+    assert w.validate(wf) == []
+
+
+def test_unknown_stage_tool_is_rejected_by_validate(fake_tool):
+    wf = w.parse_workflow([{"id": "a", "roles": ["planner"], "tool": "nope"},
+                         {"id": "done", "kind": "automatic"}])
+    errs = w.validate(wf)
+    assert any("unknown tool 'nope'" in e and "claude" in e for e in errs), errs
+    wf.stages[0].tool = "fake"  # a registered executor is fine
+    assert w.validate(wf) == []
+
+
+def test_stage_tool_must_be_a_name():
+    with pytest.raises(ValueError, match="tool must be a name"):
+        w.parse_workflow([{"id": "a", "roles": ["planner"], "tool": ["claude"]}, {"id": "done", "kind": "automatic"}])

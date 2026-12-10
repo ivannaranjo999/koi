@@ -96,6 +96,32 @@ def cfg(tmp_path, repo) -> Config:
     return c
 
 
+class FakeTool:
+    """A second executor (not Claude) for tests: registered under `name` while a test runs."""
+
+    name = "fake"
+    needs = None  # set in the fixture (executors.Needs)
+
+    def script(self, spec, root):
+        return "true\n"
+
+    def finish(self, spec):
+        return None
+
+    def parse_usage(self, workdir):
+        return None  # no usage: the run costs nothing
+
+
+@pytest.fixture
+def fake_tool():
+    from koi import executors
+    tool = FakeTool()
+    tool.needs = executors.Needs(binary="fake")
+    executors.register(tool)
+    yield tool
+    executors._REGISTRY.pop(tool.name, None)
+
+
 class FakeRunner:
     """Plays an agent: `script(role, spec)` writes outputs/commits in the run workdir synchronously."""
 
