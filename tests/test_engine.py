@@ -688,6 +688,53 @@ def test_planner_prompt_flags_missing_brain_only(cfg):
     assert "no brain yet" not in prompts_seen["planner"]
 
 
+def test_planner_large_coding_ticket_is_stored_as_medium(cfg):
+    def agent(role, spec):
+        if role == "planner":
+            write_result(spec, {"status": "success", "next_role": "programmer", "complexity": "large",
+                                "summary": "plan"}, "# plan\n")
+        else:
+            happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Big idea")
+    e.tick()  # start planner
+    e.tick()  # collect result
+    assert e.board.get(t.id).meta["complexity"] == "medium"
+
+
+def test_split_children_large_is_clamped_small_and_medium_kept(cfg):
+    def splitter(role, spec):
+        if role == "planner":
+            d = spec.workdir / "out" / "tickets"
+            (d / "01-big.md").write_text("---\ntitle: Huge\nrole: programmer\ncomplexity: large\n---\n## Plan\nx\n")
+            (d / "02-ui.md").write_text("---\ntitle: Screen\nrole: uiux\ncomplexity: medium\n---\n## Plan\ny\n")
+            (d / "03-tiny.md").write_text("---\ntitle: Tiny\nrole: programmer\ncomplexity: small\n---\n## Plan\nz\n")
+            write_result(spec, {"status": "success", "summary": "split"})
+
+    e = make_engine(cfg, splitter)
+    goal = e.board.create("Big goal")
+    e.tick()
+    e.tick()
+    assert e.board.get(goal.id).status == "done"
+    got = {x.title: x.meta["complexity"] for x in e.board.tickets() if x.meta.get("parent") == goal.id}
+    assert got == {"Huge": "medium", "Screen": "medium", "Tiny": "small"}
+
+
+def test_planner_ticket_inherited_large_is_clamped(cfg):
+    def agent(role, spec):
+        if role == "planner":
+            write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan"}, "# plan\n")
+        else:
+            happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Rated large by a human", complexity="large")
+    e.tick()
+    e.tick()
+    assert e.board.get(t.id).meta["complexity"] == "medium"
+
+
 def test_every_role_prompt_mentions_the_brain():
     from koi import prompts
     for role in ("planner", "programmer", "uiux", "reviewer", "tester"):
