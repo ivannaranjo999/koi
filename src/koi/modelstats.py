@@ -87,3 +87,69 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
                           f"explore: {models[default_tier - 1]} instead of {models[default_tier]} "
                           f"({_pct(d.rate)}, n={d.samples}) to gather data")
     return None
+
+
+def report(store, cfg, now: dt.datetime | None = None) -> dict:
+    """What has been learned, for `koi models` and the dashboard: `rows` (one per tool/role/complexity/risk/model
+    with judged/total runs) and `picks` (what `choose` would pick now per role/complexity/risk). No explore roll."""
+    from koi.config import TIERS
+
+    m = cfg.models
+    lc = m.learning
+    table = scores(store, now, lc.half_life_days)
+    totals = {(r["tool"], r["role"], r["complexity"], r["risk"], r["model"]): r["n"] for r in store.db.execute(
+        "SELECT COALESCE(tool, 'claude') AS tool, role, COALESCE(complexity, '') AS complexity,"
+        " COALESCE(risk, '') AS risk, model, COUNT(*) AS n FROM runs WHERE model IS NOT NULL GROUP BY 1, 2, 3, 4, 5")}
+    keys = sorted(set(table) | set(totals))
+    rows = []
+    for k in keys:
+        s = table.get(k)
+        rows.append({"tool": k[0], "role": k[1], "complexity": k[2], "risk": k[3], "model": k[4],
+                     "judged": s.samples if s else 0, "total": totals.get(k, 0),
+                     "success_rate": round(s.rate, 4) if s else None,
+                     "avg_cost": round(s.avg_cost, 4) if s else None,
+                     "avg_tokens": round(s.avg_tokens) if s else None})
+    models = [m.model(x) for x in TIERS]
+    picks = []
+    for tool, role, complexity, risk in sorted({k[:4] for k in table}):
+        if role not in cfg.roles:
+            continue
+        cx = complexity if complexity in TIERS else m.default_complexity
+        rk = risk or "normal"
+        base = TIERS.index(m.routing.get(role, {}).get(cx, "medium"))
+        default = max(base, TIERS.index("medium")) if rk == "sensitive" else base
+        if cfg.roles[role].model != "auto":
+            model, reason = cfg.roles[role].model, f"fixed by {role} config"
+        else:
+            model, reason = models[default], f"default routing: too few samples → {models[default]}"
+            if not lc.enabled:
+                reason = f"default routing: learning is off → {models[default]}"
+            else:
+                c = choose(table, tool, role, complexity, rk if risk else risk, models, default, lc)
+                if c is not None:
+                    model, reason = models[max(c.tier, default) if rk == "sensitive" else c.tier], c.reason
+        picks.append({"tool": tool, "role": role, "complexity": complexity, "risk": risk,
+                      "model": model, "reason": reason})
+    return {"rows": rows, "picks": picks, "learning": lc.enabled}
+
+
+def report_text(rep: dict, role: str | None = None) -> str:
+    rows = [r for r in rep["rows"] if not role or r["role"] == role]
+    picks = [p for p in rep["picks"] if not role or p["role"] == role]
+    if not rows:
+        return "no data yet: model scores appear once agent runs have been judged" + (f" for role {role}" if role else "")
+    out = []
+    for ro in sorted({r["role"] for r in rows}):
+        out.append(f"{ro}")
+        out.append(f"  {'tool':<7} {'model':<10} {'cmplx':<7} {'risk':<10} {'runs':>7} {'success':>8} {'avg $':>7} {'avg tok':>9}")
+        for r in (x for x in rows if x["role"] == ro):
+            runs = f"{r['judged']}/{r['total']}"
+            rate = "-" if r["success_rate"] is None else _pct(r["success_rate"])
+            cost = "-" if r["avg_cost"] is None else f"{r['avg_cost']:.2f}"
+            tok = "-" if r["avg_tokens"] is None else str(r["avg_tokens"])
+            out.append(f"  {r['tool']:<7} {r['model']:<10} {r['complexity'] or '-':<7} {r['risk'] or '-':<10} "
+                       f"{runs:>7} {rate:>8} {cost:>7} {tok:>9}")
+        for p in (x for x in picks if x["role"] == ro):
+            out.append(f"  would pick now: {p['complexity'] or '-'}/{p['risk'] or '-'} → {p['model']} ({p['reason']})")
+        out.append("")
+    return "\n".join(out).rstrip()

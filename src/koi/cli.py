@@ -441,6 +441,21 @@ def cmd_cost(args) -> int:
     return 0
 
 
+def cmd_models(args) -> int:
+    import json as _json
+
+    from koi import modelstats
+
+    cfg = _cfg(args)
+    store, _ = _stores(cfg)
+    rep = modelstats.report(store, cfg)
+    if args.role:
+        rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
+               "picks": [p for p in rep["picks"] if p["role"] == args.role]}
+    print(_json.dumps(rep, indent=2) if args.json else modelstats.report_text(rep, args.role))
+    return 0
+
+
 def cmd_release(args) -> int:
     from koi.engine import Engine
     from koi.notify import Notifier
@@ -1013,6 +1028,11 @@ def _build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("cost", help="spend per role")
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
     s.set_defaults(fn=cmd_cost)
+
+    s = sub.add_parser("models", help="learned model scores per role and what koi would pick now (free)")
+    s.add_argument("--role", help="only this role (planner, programmer, ...)")
+    s.add_argument("--json", action="store_true", help="machine-readable output")
+    s.set_defaults(fn=cmd_models)
 
     s = sub.add_parser("release", help="release the work branch: version bump, changelog, tag, push",
                        description="Merge release-branch hotfixes back, bump the version (from CHANGELOG.md "

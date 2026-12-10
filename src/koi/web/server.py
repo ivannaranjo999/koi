@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from koi import __version__, config as config_mod, depgraph, gitops, ops, paths, settings as settings_mod
+from koi import __version__, config as config_mod, depgraph, gitops, modelstats, ops, paths, settings as settings_mod
 from koi.board import STATUSES, Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -120,6 +120,7 @@ def run_row(r) -> dict:
         "id": r["id"], "ticket": r["ticket_id"], "role": r["role"], "model": r["model"], "status": r["status"],
         "outcome": r["outcome"], "started": _iso_local(r["started_at"]), "ended": _iso_local(r["ended_at"]),
         "cost": round(r["cost_usd"] or 0, 4), "turns": r["num_turns"], "summary": r["summary"],
+        "model_reason": r["model_reason"],
         "input_tokens": (r["input_tokens"] or 0) + (r["cache_read_tokens"] or 0), "output_tokens": r["output_tokens"],
     }
 
@@ -279,6 +280,11 @@ def ticket_detail(name: str, tid: str) -> dict:
             "resolutions": [{"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
                              "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
                             for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"]}
+
+
+def models_view(name: str) -> dict:
+    cfg = load_project(name)
+    return modelstats.report(Store(cfg.db_path), cfg)
 
 
 def transcript(name: str, run_id: int) -> dict:
@@ -542,6 +548,7 @@ GETS = [
     (re.compile(r"/api/settings"), lambda m: settings_view(None)),
     (re.compile(r"/api/projects/([^/]+)/settings"), lambda m: settings_view(m.group(1))),
     (re.compile(r"/api/overview"), lambda m: overview()),
+    (re.compile(r"/api/projects/([^/]+)/models"), lambda m: models_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/history"), lambda m: history(m.group(1))),

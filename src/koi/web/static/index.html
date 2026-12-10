@@ -183,6 +183,7 @@ details.fam{margin:6px 0 10px}
         <button class="on" data-tab="board" role="tab">Board</button>
         <button data-tab="deps" role="tab">Dependencies</button>
         <button data-tab="runs" role="tab">Runs</button>
+        <button data-tab="models" role="tab">Models</button>
         <button data-tab="release" role="tab" id="relTab">Release</button>
         <button data-tab="history" role="tab">History</button>
         <button data-tab="summary" role="tab">Project summary</button>
@@ -191,6 +192,7 @@ details.fam{margin:6px 0 10px}
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
       <div id="tab-runs" hidden></div>
+      <div id="tab-models" hidden></div>
       <div id="tab-release" hidden></div>
       <div id="tab-history" hidden></div>
       <div id="tab-summary" hidden></div>
@@ -437,7 +439,7 @@ async function renderProject(){
   const runs = $("#tab-runs"); runs.replaceChildren();
   const tb = el("tbody");
   for (const r of d.runs) tb.append(el("tr",{},
-    el("td",{}, r.id), el("td",{}, r.ticket), el("td",{}, r.role), el("td",{}, r.model), el("td",{}, r.outcome||r.status),
+    el("td",{}, r.id), el("td",{}, r.ticket), el("td",{}, r.role), el("td",{title:r.model_reason||""}, r.model), el("td",{}, r.outcome||r.status),
     el("td",{}, money(r.cost)), el("td",{}, r.turns), el("td",{}, ago(r.started)),
     el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(name,r)},"transcript"))));
   runs.append(el("table",{}, el("thead",{}, el("tr",{}, ...["run","ticket","role","model","outcome","cost","turns","age",""].map(h=>el("th",{},h)))), tb));
@@ -507,7 +509,7 @@ async function openTicket(project, id){
     const sel = prioSelect("Ticket priority", t.priority);
     prio = el("div",{class:"row"}, sel, el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/priority`,{priority:Number(sel.value)})},"Set priority"));
   }
-  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
+  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model, r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   $("#dBody").replaceChildren(
     el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
     blocked, actions, prio,
@@ -556,6 +558,21 @@ async function openRun(project, r){
   $("#drawer").classList.add("open");
   state.drawer = null;
   loadTranscript(project, r.id, pre, false);
+}
+
+// ---- Models tab: learned scores from /api/projects/<n>/models (read only).
+async function loadModels(){
+  const pane = $("#tab-models"); if (!state.selected) return;
+  let d; try{ d = await api(`/api/projects/${state.selected}/models`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load model scores: "+e.message)); return; }
+  if (!d.rows.length){ pane.replaceChildren(el("div",{class:"empty"},"No data yet: scores appear once agent runs have been judged.")); return; }
+  const pct = x=> x==null ? "-" : Math.round(x*100)+"%";
+  const th = a=>el("thead",{}, el("tr",{}, ...a.map(h=>el("th",{},h))));
+  const scores = el("table",{}, th(["role","tool","model","complexity","risk","runs (judged/total)","success","avg cost","avg tokens"]),
+    el("tbody",{}, ...d.rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.tool), el("td",{},r.model), el("td",{},r.complexity||"-"), el("td",{},r.risk||"-"),
+      el("td",{},`${r.judged}/${r.total}`), el("td",{},pct(r.success_rate)), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens)))));
+  const picks = el("table",{}, th(["role","complexity","risk","would pick now","why"]),
+    el("tbody",{}, ...d.picks.map(p=>el("tr",{}, el("td",{},p.role), el("td",{},p.complexity||"-"), el("td",{},p.risk||"-"), el("td",{},p.model), el("td",{},p.reason)))));
+  pane.replaceChildren(el("h2",{},"Scores"), scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
@@ -707,8 +724,8 @@ $("#projPause").addEventListener("click", ()=>{ const p = state.overview.project
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
-  for (const t of ["board","deps","runs","release","history","summary","settings"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
-  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings();
+  for (const t of ["board","deps","runs","models","release","history","summary","settings"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
+  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="models") loadModels();
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
