@@ -57,6 +57,7 @@ def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
 ACTIVE_STATUSES = active_statuses(default_workflow())
 HOLDING_STATUSES = holding_statuses(default_workflow())
 INTEGRATE_STATUSES = integrate_statuses(default_workflow())
+USAGE_WARN_AFTER = 3  # consecutive failed reads of /usage before koi says it can't read your usage (T-119)
 RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the programmer rebases
 
 
@@ -173,6 +174,7 @@ class Engine:
         self.bot = bot
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._last_gate_reason: str | None = None
+        self._usage_warned = False  # the "can't read your usage" warning is out and not yet resolved
         self._work_branch_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
@@ -447,13 +449,23 @@ class Engine:
             return False
 
     def note_gate(self, gate) -> None:
+        """Record a budget gate evaluation: events on reason changes, and the usage-read warning.
+
+        A single failed `/usage` read is normal (e.g. right after a reboot), so the warning waits for
+        USAGE_WARN_AFTER consecutive failed reads; the first readable result clears it.
+        """
+        unknown = "usage unknown" in gate.reason
+        misses = getattr(self.budget, "read_failures", 0)
+        if unknown and misses >= USAGE_WARN_AFTER and not self._usage_warned:
+            self._usage_warned = True
+            self.notify("Can't read your Claude usage (`koi usage` to check). Running 1 agent at a time "
+                        "without the reserve. Log in with `claude` on this machine so koi can see your limits.",
+                        kind="budget")
+        elif not unknown and self._usage_warned:
+            self._usage_warned = False
+            self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
         if gate.reason != self._last_gate_reason:
-            if "usage unknown" in gate.reason and "usage unknown" not in (self._last_gate_reason or ""):
-                self.notify("Can't read your Claude usage (`koi usage` to check). Running 1 agent at a time "
-                            "without the reserve. Log in with `claude` on this machine so koi can see your limits.",
-                            kind="budget")
-            else:
-                self.store.event("budget", gate.reason)
+            self.store.event("budget", gate.reason)
             self._last_gate_reason = gate.reason
         for warning in getattr(self.budget, "warnings", lambda: [])():
             key = f"warned:{dt.date.today()}:{warning.split()[0]}"

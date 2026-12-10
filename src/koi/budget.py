@@ -35,11 +35,13 @@ class SubscriptionBudget:
         self.clock = clock or (lambda: dt.datetime.now(dt.timezone.utc))
         self._cache: usage_mod.Usage | None = None
         self._cached_at = 0.0
+        self.read_failures = 0  # consecutive real reads of /usage that returned nothing usable
 
     def usage(self, fresh: bool = False) -> usage_mod.Usage | None:
         if fresh or time.monotonic() - self._cached_at > self.max_age_s:
             self._cache = self.fetch()
             self._cached_at = time.monotonic()
+            self.read_failures = 0 if self._cache is not None else self.read_failures + 1
         return self._cache
 
     def gate(self, fresh: bool = False) -> Gate:
