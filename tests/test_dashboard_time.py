@@ -52,6 +52,8 @@ console.log(JSON.stringify({{abs, rel: relTime({json.dumps(stamp)}), now: relTim
     out = subprocess.run(["node", "-e", script], env=env, capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr[-500:]
     got = json.loads(out.stdout)
+    # Node 20+ (ICU 72+) puts U+202F or U+00A0 before AM/PM; compare with plain spaces.
+    got["abs"] = got["abs"].replace("\u202f", " ").replace("\u00a0", " ")
     assert expect["rel"] == got["rel"]
     assert expect["hour"] in got["abs"]
     assert got["now"] in ("now", "ahora", "ahora mismo")

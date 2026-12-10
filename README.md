@@ -87,9 +87,9 @@ With nothing found, defaults apply: current branch, no test command, runner dock
 
 ## The dashboard
 
-`koi up` starts it in Docker on **http://localhost:7777**. `koi dash` restarts it; `koi dash --local` runs it without Docker. It shows:
-
 Times use the browser's language and clock, so one format everywhere (a Spanish browser shows 24h, an English one 12h). Feeds (events, agents, runs, history) show a relative time such as "5 min. ago"; hover it for the absolute date and time.
+
+`koi up` starts it in Docker on **http://localhost:7777**. `koi dash` restarts it; `koi dash --local` runs it without Docker. It shows:
 
 - **Ideas:** send an idea to any project, or create a new project from an idea. A priority selector (1 urgent, 2 high, 3 normal (default), 4 low, 5 someday) matches the CLI. The API takes `priority` 1-5 (anything else is a 400); the old `urgent: true` flag still means priority 1.
 - **Projects:** each one's state. *working*, *waiting* (for usage or budget), *blocked* (something needs you), or *idle* ("no more work, send an idea").
