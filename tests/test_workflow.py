@@ -1,0 +1,96 @@
+import pytest
+
+from koi import board, workflow as w
+
+
+def _stages(*specs):
+    return w.Workflow([w.Stage(**s) for s in specs])
+
+
+def _ok():
+    return [
+        dict(id="a", roles=["planner"], on_pass="b"),
+        dict(id="b", roles=["programmer"], on_pass="done"),
+        dict(id="done", kind="automatic"),
+    ]
+
+
+def test_default_ids_match_board_statuses():
+    ids = w.default_workflow().ids
+    assert ids == [s for s in board.STATUSES if s not in ("needs_human", "paused")]
+
+
+@pytest.mark.parametrize("name", w.PRESETS)
+def test_presets_validate(name):
+    assert w.validate(w.preset(name)) == []
+    assert w.parse_workflow(name).ids == w.preset(name).ids
+
+
+def test_preset_shapes():
+    assert w.preset("solo").ids == ["backlog", "in_progress", "done"]
+    assert w.preset("docs-only").ids == ["backlog", "in_progress", "review", "done"]
+    s = w.preset("strict")
+    assert s.ids[s.ids.index("review") + 1] == "security" and s.get("review").on_pass == "security"
+    with pytest.raises(ValueError):
+        w.preset("nope")
+
+
+def test_absent_is_default():
+    assert w.parse_workflow(None).ids == w.default_workflow().ids
+
+
+def test_parse_list_defaults():
+    wf = w.parse_workflow([{"id": "a", "roles": ["planner"]}, {"id": "done", "kind": "automatic"}])
+    assert wf.get("a").on_pass == "done" and wf.get("a").on_fail == "needs_human"
+    assert w.validate(wf) == []
+    with pytest.raises(ValueError):
+        w.parse_workflow([{"id": "a", "bogus": 1}])
+    with pytest.raises(ValueError):
+        w.parse_workflow(5)
+
+
+def test_valid_minimal():
+    assert w.validate(_stages(*_ok())) == []
+
+
+def test_empty():
+    assert "no stages" in w.validate(w.Workflow([]))[0]
+
+
+def test_duplicate_ids():
+    specs = _ok() + [dict(id="a", roles=["x"])]
+    assert any("duplicate stage id 'a'" in e for e in w.validate(_stages(*specs)))
+
+
+def test_unknown_kind():
+    specs = _ok()
+    specs[0]["kind"] = "robot"
+    assert any("unknown kind 'robot'" in e for e in w.validate(_stages(*specs)))
+
+
+def test_unknown_target():
+    specs = _ok()
+    specs[0]["on_pass"] = "zzz"
+    specs[1]["on_fail"] = "yyy"
+    errs = w.validate(_stages(*specs))
+    assert any("on_pass target 'zzz'" in e for e in errs) and any("on_fail target 'yyy'" in e for e in errs)
+
+
+def test_unreachable():
+    specs = _ok() + [dict(id="orphan", roles=["x"])]
+    assert any("'orphan' is not reachable" in e for e in w.validate(_stages(*specs)))
+
+
+def test_missing_end_stage():
+    errs = w.validate(_stages(dict(id="a", roles=["planner"], on_pass="a")))
+    assert any("end stage" in e for e in errs)
+
+
+def test_unbounded_cycle():
+    specs = _ok()
+    specs[1]["on_fail"] = "a"
+    specs[0]["max_loops"] = 0
+    specs[1]["max_loops"] = 0
+    assert any("max_loops" in e for e in w.validate(_stages(*specs)))
+    specs[1]["max_loops"] = 2  # one bounded stage in the cycle is enough
+    assert w.validate(_stages(*specs)) == []

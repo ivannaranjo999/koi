@@ -1,0 +1,190 @@
+"""The pipeline as data: stages, presets, parsing and validation. Pure: no engine, no I/O.
+
+Stage ids reuse the board status names, so existing ticket files stay valid.
+Nothing in the engine reads this yet (the default workflow mirrors today's behaviour).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field, fields
+from typing import Any
+
+KINDS = ("agent", "human", "automatic")
+MODELS = ("auto", "small", "medium", "large")
+END = "done"
+NEEDS_HUMAN = "needs_human"
+PRESETS = ("standard", "solo", "strict", "docs-only")
+
+
+@dataclass
+class Stage:
+    id: str
+    title: str = ""
+    kind: str = "agent"  # agent | human | automatic
+    roles: list[str] = field(default_factory=list)  # prompt files, concatenated in order
+    model: str = "auto"  # auto | small | medium | large
+    tools: list[str] | None = None  # allowed tools (None = the role's default)
+    max_turns: int | None = None
+    on_pass: str = END  # stage id | done
+    on_fail: str = NEEDS_HUMAN  # stage id | needs_human
+    max_loops: int = 3  # how often a loop through this stage may repeat; 0 = unlimited
+
+
+@dataclass
+class Workflow:
+    stages: list[Stage] = field(default_factory=list)
+
+    @property
+    def ids(self) -> list[str]:
+        return [s.id for s in self.stages]
+
+    def get(self, stage_id: str) -> Stage | None:
+        return next((s for s in self.stages if s.id == stage_id), None)
+
+
+def _s(id: str, title: str, kind: str, roles: list[str], on_pass: str, on_fail: str = NEEDS_HUMAN, **kw) -> Stage:
+    return Stage(id=id, title=title, kind=kind, roles=roles, on_pass=on_pass, on_fail=on_fail, **kw)
+
+
+def default_workflow() -> Workflow:
+    """Today's pipeline: backlog → planned → in_progress → review → testing → ready_to_merge → done."""
+    return Workflow([
+        _s("backlog", "Plan", "agent", ["planner"], "planned"),
+        _s("planned", "Pick up", "automatic", [], "in_progress"),
+        _s("in_progress", "Build", "agent", ["programmer"], "review"),
+        _s("review", "Review", "agent", ["reviewer"], "testing", "in_progress"),
+        _s("testing", "Test", "agent", ["tester"], "ready_to_merge", "in_progress"),
+        _s("ready_to_merge", "Merge", "human", [], END, "in_progress"),
+        _s(END, "Done", "automatic", [], END),
+    ])
+
+
+def preset(name: str) -> Workflow:
+    if name == "standard":
+        return default_workflow()
+    if name == "solo":
+        return Workflow([
+            _s("backlog", "Plan", "agent", ["planner"], "in_progress"),
+            _s("in_progress", "Build", "agent", ["programmer"], END),
+            _s(END, "Done", "automatic", [], END),
+        ])
+    if name == "strict":
+        wf = default_workflow()
+        i = wf.ids.index("review")
+        wf.stages[i].on_pass = "security"
+        wf.stages.insert(i + 1, _s("security", "Security review", "agent", ["security"], "testing", "in_progress"))
+        return wf
+    if name == "docs-only":
+        return Workflow([
+            _s("backlog", "Plan", "agent", ["planner"], "in_progress"),
+            _s("in_progress", "Write", "agent", ["programmer"], "review"),
+            _s("review", "Review", "agent", ["reviewer"], END, "in_progress"),
+            _s(END, "Done", "automatic", [], END),
+        ])
+    raise ValueError(f"unknown workflow preset {name!r} (use {', '.join(PRESETS)})")
+
+
+def parse_workflow(raw: Any) -> Workflow:
+    """Config value → Workflow. None → default; a string → preset; a list → stage dicts.
+
+    In a list, a missing `on_pass` points to the next stage (the last one: done), a missing `on_fail`
+    to needs_human, `kind` defaults to agent. Raises ValueError for a wrongly shaped value;
+    call validate() for the structural checks.
+    """
+    if raw is None:
+        return default_workflow()
+    if isinstance(raw, str):
+        return preset(raw)
+    if not isinstance(raw, list):
+        raise ValueError("workflow must be a preset name or a list of stages")
+    known = {f.name for f in fields(Stage)}
+    stages: list[Stage] = []
+    for n, item in enumerate(raw, 1):
+        if not isinstance(item, dict):
+            raise ValueError(f"workflow stage {n} must be a mapping")
+        unknown = set(item) - known
+        if unknown:
+            raise ValueError(f"workflow stage {n}: unknown keys {', '.join(sorted(map(str, unknown)))}")
+        if not item.get("id"):
+            raise ValueError(f"workflow stage {n}: id is required")
+        d = dict(item)
+        d["id"] = str(d["id"])
+        d.setdefault("title", d["id"])
+        roles = d.get("roles", [])
+        if isinstance(roles, str):
+            roles = [roles]
+        if not isinstance(roles, list):
+            raise ValueError(f"workflow stage {d['id']}: roles must be a list")
+        d["roles"] = [str(r) for r in roles]
+        if d.get("tools") is not None and not isinstance(d["tools"], list):
+            raise ValueError(f"workflow stage {d['id']}: tools must be a list")
+        for key in ("max_turns", "max_loops"):
+            v = d.get(key)
+            if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
+                raise ValueError(f"workflow stage {d['id']}: {key} must be an integer")
+        if "max_loops" in d and d["max_loops"] is None:
+            del d["max_loops"]
+        if "on_pass" not in d:
+            d["on_pass"] = str(raw[n]["id"]) if n < len(raw) and isinstance(raw[n], dict) and raw[n].get("id") else END
+        stages.append(Stage(**d))
+    return Workflow(stages)
+
+
+def validate(wf: Workflow) -> list[str]:
+    """Structural errors, as readable strings (empty list = valid)."""
+    errs: list[str] = []
+    if not wf.stages:
+        return ["workflow has no stages"]
+    seen: set[str] = set()
+    for s in wf.stages:
+        if s.id in seen:
+            errs.append(f"duplicate stage id {s.id!r}")
+        seen.add(s.id)
+    ids = set(seen)
+    for s in wf.stages:
+        if s.kind not in KINDS:
+            errs.append(f"stage {s.id!r}: unknown kind {s.kind!r} (use {', '.join(KINDS)})")
+        if s.model not in MODELS:
+            errs.append(f"stage {s.id!r}: unknown model {s.model!r} (use {', '.join(MODELS)})")
+        if s.kind == "agent" and not s.roles:
+            errs.append(f"stage {s.id!r}: an agent stage needs at least one role")
+        if s.max_turns is not None and s.max_turns < 1:
+            errs.append(f"stage {s.id!r}: max_turns must be 1 or more")
+        if s.max_loops < 0:
+            errs.append(f"stage {s.id!r}: max_loops must be 0 or more")
+        if s.id == END:
+            continue
+        if s.on_pass not in ids:
+            errs.append(f"stage {s.id!r}: unknown on_pass target {s.on_pass!r}")
+        if s.on_fail not in ids and s.on_fail != NEEDS_HUMAN:
+            errs.append(f"stage {s.id!r}: unknown on_fail target {s.on_fail!r}")
+    ends = [s for s in wf.stages if s.id == END]
+    if not ends:
+        errs.append(f"workflow needs exactly one end stage with id {END!r}")
+    # reachability from the first stage
+    nxt = {s.id: [t for t in (s.on_pass, s.on_fail) if t in ids] if s.id != END else [] for s in wf.stages}
+    reach, todo = set(), [wf.stages[0].id]
+    while todo:
+        cur = todo.pop()
+        if cur not in reach:
+            reach.add(cur)
+            todo.extend(nxt.get(cur, []))
+    for s in wf.stages:
+        if s.id not in reach:
+            errs.append(f"stage {s.id!r} is not reachable from the first stage {wf.stages[0].id!r}")
+    # every cycle must pass a stage with max_loops > 0: without those stages the graph must be acyclic
+    bounded = {s.id for s in wf.stages if s.max_loops > 0}
+    state: dict[str, int] = {}
+
+    def cyclic(node: str) -> bool:
+        state[node] = 1
+        for t in nxt.get(node, []):
+            if t in bounded:
+                continue
+            if state.get(t) == 1 or (t not in state and cyclic(t)):
+                return True
+        state[node] = 2
+        return False
+
+    if any(s.id not in bounded and s.id not in state and cyclic(s.id) for s in wf.stages):
+        errs.append("a loop has no stage with max_loops > 0 (it could repeat forever)")
+    return errs

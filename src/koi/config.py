@@ -13,6 +13,7 @@ from typing import Any
 import yaml
 
 from koi import paths
+from koi.workflow import Workflow, default_workflow, parse_workflow, validate
 
 ROLES = ("planner", "programmer", "uiux", "reviewer", "tester", "resolver")
 
@@ -178,6 +179,7 @@ class Config:
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    workflow: Workflow = field(default_factory=default_workflow)  # the pipeline (not used by the engine yet)
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -231,6 +233,14 @@ class Config:
     def roles_dir(self) -> Path:
         """Optional per-project role prompt overrides."""
         return self.dir / "roles"
+
+
+def _build_workflow(raw: Any) -> Workflow:
+    wf = parse_workflow(raw)
+    errors = validate(wf)
+    if errors:
+        raise ValueError("invalid workflow: " + "; ".join(errors))
+    return wf
 
 
 def _build(cls, data: dict[str, Any] | None):
@@ -383,6 +393,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
+        workflow=_build_workflow(raw.get("workflow")),
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
