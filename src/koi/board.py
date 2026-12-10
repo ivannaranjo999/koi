@@ -129,6 +129,12 @@ class Ticket:
         return [str(d) for d in (deps if isinstance(deps, list) else [deps])]
 
     @property
+    def human_actions(self) -> list[dict]:
+        """What agents asked a human to do (see `koi.human_actions`); empty for old tickets."""
+        raw = self.meta.get("human_actions")
+        return [a for a in raw if isinstance(a, dict)] if isinstance(raw, list) else []
+
+    @property
     def ships_with(self) -> list[str]:
         """Tickets that must merge together with this one, as one group (never alone)."""
         return [normalize_id(x) for x in _as_list(self.meta.get("ships_with") or [])]
