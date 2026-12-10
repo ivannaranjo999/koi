@@ -2,7 +2,7 @@
 
 import json
 
-from koi import paths, prompts
+from koi import paths, prompts, settings as settings_mod
 from koi.board import Board
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
@@ -42,6 +42,20 @@ def test_save_valid_stages_and_preset(web):
     assert status == 200, d
     assert d["workflow"]["preset"] == "solo"
     assert post(web, W, {"preset": "solo"})[1]["changed"] is False
+
+
+def test_stage_tool_survives_dashboard_save(web):
+    """A stage's `tool:` override must round-trip: saving another stage's title keeps it (T-094)."""
+    st = stages(web)
+    st[1]["tool"] = "claude"  # planned: pin the build's executor
+    assert post(web, W, {"stages": st})[0] == 200
+    assert next(s for s in stages(web) if s["id"] == "planned")["tool"] == "claude"
+    st = stages(web)
+    st[2]["title"] = "Build"  # edit a different stage, as the Workflow page does
+    status, d = post(web, W, {"stages": st})
+    assert status == 200, d
+    assert next(s for s in stages(web) if s["id"] == "planned")["tool"] == "claude"
+    assert "tool: claude" in settings_mod.file_for("project", "webby").read_text()
 
 
 def test_invalid_rejected_and_nothing_written(web):

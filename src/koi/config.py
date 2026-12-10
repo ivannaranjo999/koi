@@ -12,7 +12,7 @@ from typing import Any
 
 import yaml
 
-from koi import paths
+from koi import executors, paths
 from koi.workflow import Workflow, default_workflow, parse_workflow, validate
 
 ROLES = ("planner", "programmer", "uiux", "reviewer", "tester", "resolver")
@@ -180,6 +180,7 @@ class Config:
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
+    tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -381,6 +382,9 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     for role, overrides in (raw.get("roles") or {}).items():
         base = vars(roles.get(role, RoleConfig()))
         roles[role] = _build(RoleConfig, {**base, **(overrides or {})})
+    tool = raw.get("tool") or executors.DEFAULT  # a missing key (old files) means claude
+    if not isinstance(tool, str) or tool not in executors.names():
+        raise ValueError(f"tool must be one of {', '.join(executors.names())} (got {tool!r})")
     cfg = Config(
         name=name,
         repo=Path(proj["repo"]).expanduser(),
@@ -394,6 +398,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
         workflow=_build_workflow(raw.get("workflow")),
+        tool=tool,
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
@@ -446,6 +451,8 @@ TEMPLATE = """\
 project:
   name: {name}
   repo: {repo}
+
+tool: claude                 # the agent tool that runs the roles (claude = Claude Code); a stage's tool: overrides it
 
 billing:
   mode: {billing}            # subscription (your own Claude plan) | api (ANTHROPIC_API_KEY)

@@ -265,3 +265,14 @@ def test_validation_does_not_touch_environ(demo):
     settings.set_value("project", demo, "git.push", False)
     assert "TELEGRAM_BOT_TOKEN" not in os.environ
     assert yaml.safe_load(paths.project_config(demo).read_text())["git"]["push"] is False
+
+
+def test_tool_setting_is_validated_and_saved(demo):
+    assert settings.find("tool").choices == ("claude",)
+    with pytest.raises(ValueError, match="tool: expected one of claude"):
+        settings.validate(settings.find("tool"), "nope")
+    settings.set_value("project", demo, "tool", "claude")
+    assert config_mod.load(demo).tool == "claude"
+    with pytest.raises(ValueError, match="tool"):
+        settings.set_value("project", demo, "tool", "nope")
+    assert config_mod.load(demo).tool == "claude"  # the bad value was not written

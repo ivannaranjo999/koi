@@ -407,6 +407,10 @@ class Engine:
         try:
             self.start_run(t, role)
             return True
+        except executors.UnknownExecutorError as e:  # a tool this koi cannot run: a human picks another one
+            self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
+            self._needs_human(t, str(e))
+            return False
         except Exception as e:
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
             self._fail(t, role, f"could not start: {e}")
@@ -536,14 +540,25 @@ class Engine:
     def _explore_roll(self) -> float:
         return random.random()
 
+    def _tool(self, stage: Stage) -> str:
+        """The executor a stage's runs use: the stage's `tool`, else the project's. Unknown names raise
+        UnknownExecutorError before any run record is written (try_start sends the ticket to needs_human)."""
+        tool = stage.tool or self.cfg.tool
+        try:
+            executors.get(tool)
+        except executors.UnknownExecutorError as e:
+            raise executors.UnknownExecutorError(f"cannot run stage {stage.id}: {e}") from None
+        return tool
+
     def start_run(self, t: Ticket, role: str) -> int:
         self._role_cfg(role)
         stage = self._stage(t)
+        tool = self._tool(stage)
         model, why_model = self.choose_model(t, role)
         if stage.model != "auto" and stage.model in TIERS:
             model, why_model = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}"
         run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
-                                    risk=str(t.meta.get("risk") or "normal"), model_reason=why_model)
+                                    risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
         try:
             for sub in ("ctx/handoffs", "out/tickets", "out/brain", "home"):
@@ -596,7 +611,7 @@ class Engine:
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
-                max_turns=stage.max_turns or self.cfg.roles[role].max_turns, tool="claude",
+                max_turns=stage.max_turns or self.cfg.roles[role].max_turns, tool=tool,
                 max_budget_usd=self.budget.run_budget_usd(t.id),
                 secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
                 env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
@@ -1363,7 +1378,7 @@ class Engine:
         if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
             return "later"
         model = self._resolver_model(m, tries)
-        run_id = self.store.add_run(m.id, "resolver", model)
+        run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
         try:
             for sub in ("ctx", "out", "home"):
@@ -1377,7 +1392,7 @@ class Engine:
             shutil.move(str(ws), str(workdir / "repo"))
             spec = RunSpec(
                 run_id=run_id, ticket_id=m.id, role="resolver", model=model, workdir=workdir,
-                tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool="claude",
+                tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool=self.cfg.tool,
                 max_budget_usd=self.budget.run_budget_usd(m.id),
                 secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
                 env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",

@@ -31,7 +31,7 @@ from typing import Any
 
 import yaml
 
-from koi import config as config_mod, paths, yamledit
+from koi import config as config_mod, executors, paths, yamledit
 
 SCOPES = ("global", "project", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -231,6 +231,9 @@ def _build_registry() -> dict[str, Setting]:
                        "koi works on this project (false: it is skipped)", "general"))
     out.append(Setting("project.repo", "project", "path", None, "the project's git repository (required)",
                        "general"))
+    out.append(Setting("tool", "project", "enum", _default(config_mod.Config, "tool"),
+                       "agent tool that runs the roles; a workflow stage can override it", "general",
+                       choices=tuple(executors.names())))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
             add(f"{section}.{name}", "project", spec, _default(cls, name))

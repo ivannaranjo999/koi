@@ -1,3 +1,5 @@
+import pytest
+
 
 
 def test_cheap_defaults_and_overrides():
@@ -40,3 +42,28 @@ def test_invalid_workflow_lists_errors(tmp_path):
         _load_yaml(tmp_path, "workflow:\n  - {id: a, roles: [planner], on_pass: a}\n")
     with pytest.raises(ValueError, match="unknown workflow preset"):
         _load_yaml(tmp_path, "workflow: nope\n")
+
+
+def test_tool_defaults_to_claude_and_old_files_still_load(tmp_path):
+    assert _load_yaml(tmp_path).tool == "claude"
+    assert _load_yaml(tmp_path, "tool: null\n").tool == "claude"
+
+
+def test_project_tool_is_read_when_registered(tmp_path, fake_tool):
+    assert _load_yaml(tmp_path, "tool: fake\n").tool == "fake"
+
+
+def test_unknown_project_tool_fails_the_load(tmp_path):
+    with pytest.raises(ValueError, match="tool must be one of claude"):
+        _load_yaml(tmp_path, "tool: nope\n")
+    with pytest.raises(ValueError, match="tool must be one of"):
+        _load_yaml(tmp_path, "tool: [claude]\n")
+
+
+def test_template_has_the_tool_key(tmp_path):
+    from koi import config as c
+    text = c.TEMPLATE.format(name="p", repo=tmp_path, billing="subscription", runner="docker", release_branch="main",
+                             work_branch="main", auto_merge="false", verify="null")
+    p = tmp_path / "p.yaml"
+    p.write_text(text)
+    assert c.load(p, with_secrets=False).tool == "claude"
