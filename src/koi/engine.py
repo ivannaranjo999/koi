@@ -428,8 +428,13 @@ class Engine:
             tier = max(tier, TIERS.index("medium"))
         if m.escalate:
             failures = self._failures(t, role)
+            docs = min(int(t.meta.get("docs_bounces") or 0), failures) if role in CODING_ROLES else 0
+            step = max(1, m.escalate_after)
             # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
-            tier = min(tier + failures // max(1, m.escalate_after) + extra, len(TIERS) - 1)
+            code_tier = tier + (failures - docs) // step
+            # docs-only bounces count too, but never lift the tier above medium
+            docs_tier = min(tier + failures // step, max(tier, TIERS.index("medium")))
+            tier = min(max(code_tier, docs_tier) + extra, len(TIERS) - 1)
         kept = t.meta.get("min_tier")
         if kept in TIERS:
             tier = max(tier, TIERS.index(kept))
@@ -760,7 +765,7 @@ class Engine:
         if areas:
             extra["brain_areas"] = areas
         then_note = f" then {', '.join(then_roles)}" if then_roles else ""
-        self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, conflicts=0,
+        self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
                           complexity=complexity, **extra,
                           log=f"planner: plan ready for {role}{then_note} ({complexity or 'unrated'})")
 
@@ -837,7 +842,8 @@ class Engine:
         if result.get("verdict") == "approve":
             self.board.update(t.id, status="testing", attempts=0, log="reviewer: approved")
         else:
-            self._bounce(t, "reviewer requested changes")
+            kind = "docs" if result.get("blocking_kind") == "docs" else "code"  # absent/invalid = code
+            self._bounce(t, "reviewer requested changes", kind=kind)
 
     def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "pass":
@@ -870,14 +876,18 @@ class Engine:
         except Exception as e:
             self.store.event("learning_error", f"could not record run quality: {e}", tid)
 
-    def _bounce(self, t: Ticket, why: str) -> None:
+    def _bounce(self, t: Ticket, why: str, kind: str = "code") -> None:
         self._judge(t.id, CODING_ROLES, 0)
         bounces = int(t.meta.get("bounces") or 0) + 1
+        extra: dict = {}
+        if kind == "docs":  # still a bounce, but it does not escalate the tier past medium
+            extra["docs_bounces"] = int(t.meta.get("docs_bounces") or 0) + 1
+            why = f"{why} (docs only)"
         if bounces >= self.cfg.limits.max_bounces:
-            self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)")
+            self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)", **extra)
             self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row")
         else:
-            self.board.update(t.id, status="in_progress", bounces=bounces, attempts=0, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
+            self.board.update(t.id, status="in_progress", bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
 
     def _conflict(self, t: Ticket, why: str) -> None:
         """A merge conflict is not the programmer's fault: count it apart from bounces."""
@@ -920,7 +930,7 @@ class Engine:
             "branch is kept; say what to keep or undo.\n"))
         role = t.role if t.role in self.cfg.roles else "programmer"
         kept = TIERS[self._tier_index(t, role)]  # keep the escalated tier across the replan
-        self.board.update(t.id, status="backlog", attempts=0, bounces=0, conflicts=0, replans=replans + 1,
+        self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, replans=replans + 1,
                           min_tier=kept,
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)

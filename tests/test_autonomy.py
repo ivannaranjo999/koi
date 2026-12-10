@@ -214,3 +214,45 @@ def test_sensitive_floor_and_min_tier_with_slow_escalation(cfg):
     assert _tiers(e, s, "programmer", 4) == ["sonnet", "sonnet", "opus", "opus"]
     k = e.board.create("Kept", complexity="small", min_tier="large")
     assert _tiers(e, k, "programmer", 2) == ["opus", "opus"]
+
+
+# ------------------------------------------------- reviewer blocking_kind (T-081)
+def _review_bounce(e, tid, **result):
+    e._after_reviewer(e.board.get(tid), {"verdict": "changes_requested", **result}, None)
+    return e.board.get(tid)
+
+
+def test_docs_bounces_never_escalate_above_medium(cfg):
+    cfg.limits.max_bounces = 20
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Small fix", complexity="small")
+    for _ in range(6):
+        t = _review_bounce(e, t.id, blocking_kind="docs")
+    assert t.meta["bounces"] == 6 and t.meta["docs_bounces"] == 6
+    assert e.model_for(t, "programmer") == "sonnet"
+
+
+def test_code_bounces_escalate_and_missing_or_invalid_kind_is_code(cfg):
+    cfg.limits.max_bounces = 20
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Small fix", complexity="small")
+    t = _review_bounce(e, t.id)  # field missing
+    assert e.model_for(t, "programmer") == "haiku"
+    t = _review_bounce(e, t.id, blocking_kind="weird")
+    assert "docs_bounces" not in t.meta or not t.meta["docs_bounces"]
+    assert e.model_for(t, "programmer") == "sonnet"  # two code bounces: one tier
+    t = _review_bounce(e, t.id, blocking_kind="code")
+    t = _review_bounce(e, t.id, blocking_kind="code")
+    assert e.model_for(t, "programmer") == "opus"
+
+
+def test_docs_bounces_do_not_hide_code_bounces(cfg):
+    cfg.limits.max_bounces = 20
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Small fix", complexity="small")
+    for kind in ("docs", "docs", "code", "code"):
+        t = _review_bounce(e, t.id, blocking_kind=kind)
+    assert e.model_for(t, "programmer") == "sonnet"
+    for _ in range(2):
+        t = _review_bounce(e, t.id, blocking_kind="code")
+    assert e.model_for(t, "programmer") == "opus"

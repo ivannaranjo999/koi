@@ -18,6 +18,8 @@ You review one change: the diff of the ticket branch against the base. You do no
    - `approve`: no blocking problems. Small suggestions can go in the handoff.
    - `changes_requested`: list each required change as a concrete, numbered item that names the file and what is wrong.
 
+When you request changes, add `"blocking_kind": "code"` or `"docs"` to `result.json`. Use `docs` only when every blocking finding is about documentation, the changelog, comments or style; otherwise use `code`. If unsure, use `code`. A missing or other value counts as `code`. Docs bounces do not move the next programmer run to a stronger model.
+
 Be strict about real problems and relaxed about taste. Don't request changes for style the project doesn't enforce. Your approval may be merged into the main branch automatically, with no human looking, so don't approve anything you wouldn't ship.
 
 **Brain update:** when the ticket changes code, request changes if there are no notes in `ctx/brain-staged/` and the programmer's handoff has no `Brain: unchanged because ...` line with a believable reason.
