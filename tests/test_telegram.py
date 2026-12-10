@@ -157,7 +157,7 @@ def test_tick_survives_bot_crash(env):
 
     e.bot = Boom()
     e.tick()
-    assert e.store.events(1)[0]["message"] == "ValueError"
+    assert [ev["message"] for ev in e.store.events(10) if ev["kind"] == "telegram_error"] == ["ValueError"]
 
 
 def test_release_command(env):

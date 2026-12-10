@@ -164,6 +164,7 @@ class Engine:
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._last_gate_reason: str | None = None
         self._work_branch_checked = False
+        self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
     # ------------------------------------------------------------------ loop
@@ -1552,20 +1553,106 @@ class Engine:
         finally:
             gitops.git("update-ref", "-d", "refs/koi/release", cwd=repo, check=False)
 
-    def auto_release(self) -> None:
-        """`git.release: auto`: release merged tickets when the project is idle or `release_every` is reached.
-        A failure is retried after `remote_sync_minutes` and notified once per distinct error."""
-        g = self.cfg.git
-        if g.release != "auto" or self.store.active_runs():
-            return
+    def _release_inputs(self) -> tuple[list, list[str], dict[str, list[str]], int, str]:
+        """(tickets, unreleased changelog lines, open children by parent, commits, work-branch sha)."""
+        from koi import release as release_mod
+
+        g, repo = self.cfg.git, self.cfg.repo
         pending = self.unreleased_tickets()
-        if not pending:
+        everything = self.board.tickets()
+        by_id = {t.id: t for t in everything}
+        open_children: dict[str, list[str]] = {}
+        for t in everything:
+            parent = t.meta.get("parent")
+            if parent and t.status != "done":
+                open_children.setdefault(str(parent), []).append(t.id)
+        tickets = []
+        for t in pending:
+            pend = [p for p in t.ships_with if p in by_id and by_id[p].status != "done"]
+            parent = t.meta.get("parent")
+            tickets.append(release_mod.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend))
+        ref = f"refs/heads/{g.work_branch}"
+        sha = gitops.git("rev-parse", "--verify", "-q", ref, cwd=repo, check=False)
+        lines: list[str] = []
+        commits = 0
+        if sha:
+            text = gitops.git("show", f"{ref}:CHANGELOG.md", cwd=repo, check=False)
+            lines = release_mod.unreleased_lines(text)
+            since = (f"refs/heads/{g.release_branch}" if g.work_branch != g.release_branch
+                     else (f"refs/tags/{self._last_tag()}" if self._last_tag() else None))
+            if since and gitops.ref_exists(repo, since):
+                commits = len(gitops.unreleased_commits(repo, ref, since))
+        return tickets, lines, open_children, commits, sha
+
+    def _last_tag(self) -> str | None:
+        try:
+            return gitops.last_tag(self.cfg.repo)
+        except Exception:
+            return None
+
+    def _ask_release_model(self, tickets: list, lines: list[str]) -> tuple[bool, str]:
+        """Ask the small model (injectable: `self.release_model_fn(prompt, model) -> text`). Any failure: no."""
+        from koi import release as release_mod
+
+        prompt = release_mod.release_prompt([f"{t.id} {t.title}" for t in tickets], lines)
+        try:
+            fn = self.release_model_fn or release_mod.ask_model
+            answer = release_mod.parse_answer(fn(prompt, self.cfg.models.small))
+        except Exception as e:  # timeouts, missing CLI, bad JSON: never release on an error
+            return False, f"model call failed ({type(e).__name__}); waiting"
+        if answer is None:
+            return False, "model answer not understood; waiting"
+        return answer
+
+    def _decide_release(self) -> tuple[Any, bool]:
+        """(decision, changed): the rules (and the model when unsure); `changed` = the inputs differ from last time."""
+        import hashlib
+
+        from koi import release as release_mod
+
+        g = self.cfg.git
+        tickets, lines, open_children, commits, sha = self._release_inputs()
+        key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent] for t in tickets], default=str).encode()
+                           + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
+                                         g.release_ask_model], sort_keys=True).encode()).hexdigest()
+        last = self._last_release_decision()
+        if key == self.store.get("release_decision_key") and last:
+            return release_mod.Decision(last["action"], last["reason"]), False
+        d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits)
+        if d.action == "unsure":
+            if g.release == "auto" and g.release_ask_model:
+                yes, why = self._ask_release_model(tickets, lines)
+                d = release_mod.Decision("release" if yes else "wait", f"small model: {'yes' if yes else 'no'}, {why}")
+            else:
+                d = release_mod.Decision("wait", d.reason + " (not asking the model)")
+        self.store.set("release_decision_key", key)
+        self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason}))
+        self.store.event("release_check", f"{d.action}: {d.reason}")
+        return d, True
+
+    def _last_release_decision(self) -> dict | None:
+        try:
+            d = json.loads(self.store.get("release_last_decision") or "null")
+        except json.JSONDecodeError:
+            return None
+        return d if isinstance(d, dict) and "action" in d and "reason" in d else None
+
+    def auto_release(self) -> None:
+        """Decide after the work branch or the set of merged tickets changed whether to release (see
+        `release.decide`); `git.release: manual` records the decision but never acts. Releasing uses a scratch
+        checkout, so it may happen while agents run. A failure is retried after `remote_sync_minutes` and notified
+        once per distinct error."""
+        g = self.cfg.git
+        try:
+            d, changed = self._decide_release()
+        except (gitops.GitError, OSError) as e:
+            self.store.event("release_check_error", str(e)[:300])
+            return
+        if g.release != "auto" or d.action != "release":
             return
         failed = self.store.get("release_failed_at")
         now = dt.datetime.now(dt.timezone.utc)
         if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
-            return
-        if not (self.project_state()[0] == "idle" or (g.release_every > 0 and len(pending) >= g.release_every)):
             return
         from koi.release import ReleaseError
 

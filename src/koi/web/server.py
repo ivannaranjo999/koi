@@ -208,9 +208,16 @@ def release_info(cfg, store: Store, board: Board) -> dict:
         last = gitops.last_tag(cfg.repo)
     except Exception:  # no git here (dashboard container) or repo missing
         last = None
+    try:
+        decision = json.loads(store.get("release_last_decision") or "null")
+    except json.JSONDecodeError:
+        decision = None
     return {"unreleased": unreleased, "last_tag": last, "work_branch": cfg.git.work_branch,
             "release_branch": cfg.git.release_branch, "mode": cfg.git.release,
-            "failed": store.get("release_failed_msg")}
+            "failed": store.get("release_failed_msg"),
+            "decision": decision if isinstance(decision, dict) else None,
+            "rules": {"mode": cfg.git.release, "release_every": cfg.git.release_every,
+                      "ask_model": cfg.git.release_ask_model}}
 
 
 def broken_row(b) -> dict:

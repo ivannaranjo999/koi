@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Automatic releases decide after each merge with rules (half-done ideas and docs-only sets wait, `git.release_every` default 5, finished ideas release), ask the small model when unsure (`git.release_ask_model`), record each decision as a `release_check` event and show it in the dashboard Release tab (T-074).
 - Dashboard **Settings** tab: edit machine-wide and per-project settings (grouped, with help, validation errors per field, reset to default, write-only secrets, restart banner) via new `/api/settings` and `/api/projects/<n>/settings`, using the `koi config` writer (T-072).
 - Releases (with a separate work branch) are one `--no-ff` merge commit `Release vX.Y.Z` on the release branch with the changelog notes as message, tagged, and the work branch is moved to the same commit so consecutive releases never conflict; new projects default to `work_branch: koi/dev` (existing configs unchanged) (T-073).
 - Cheap model defaults: programmer/uiux large tickets start on the medium model, new `models.escalate_after` (default 2) sets failures per tier step, default `max_turns` lowered (programmer/uiux 30, reviewer/tester 15); `koi doctor` flags redundant routing overrides (T-080).

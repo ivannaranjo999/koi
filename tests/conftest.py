@@ -40,6 +40,17 @@ def hermetic_env(tmp_path_factory, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_release_model(monkeypatch):
+    """The release check may ask the small model; tests never call the real `claude` (they inject a fake)."""
+    from koi import release
+
+    def refuse(*a, **k):
+        raise RuntimeError("no real claude in tests")
+
+    monkeypatch.setattr(release, "ask_model", refuse)
+
+
+@pytest.fixture(autouse=True)
 def machine_free_detection(monkeypatch):
     """`koi init` detection must not depend on this machine: no AI CLIs, no Docker, never run `docker`.
 

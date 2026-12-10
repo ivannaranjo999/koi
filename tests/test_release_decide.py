@@ -1,0 +1,132 @@
+"""When to release: the pure `decide()` rules and the engine's release check (rules, model, manual mode)."""
+
+import json
+
+import pytest
+
+from conftest import git
+from koi import release as rel
+from koi.release import Decision, ReleaseRules, ReleaseTicket as RT, decide
+from test_release import _auto_setup, changelog_agent, make_engine, run_until_quiet
+
+R5 = ReleaseRules(release_every=5)
+FIX = ["- Fix a crash"]
+
+
+def test_nothing_unreleased_waits():
+    assert decide([], [], R5, {}) == Decision("wait", "nothing unreleased")
+    assert decide([], FIX, R5, {}, commits=2).action == "unsure"  # hand commits only
+
+
+def test_docs_only_waits():
+    d = decide([RT("T-1")], ["- docs: explain x", "- chore: bump"], R5, {})
+    assert d.action == "wait" and "docs" in d.reason
+    assert decide([RT("T-1", touches=["README.md", "docs/a.md"])], FIX, R5, {}).action == "wait"
+    assert decide([RT("T-1", touches=["src/a.py"])], FIX, R5, {}).action == "unsure"
+    many = [RT(f"T-{i}") for i in range(6)]
+    assert decide(many, ["- docs: x"], R5, {}).action == "wait"  # docs-only beats the count
+
+
+def test_n_tickets_release():
+    d = decide([RT(f"T-{i}") for i in range(5)], FIX, R5, {})
+    assert d.action == "release" and "5 tickets" in d.reason
+    assert decide([RT(f"T-{i}") for i in range(4)], FIX, R5, {}).action == "unsure"
+    assert decide([RT(f"T-{i}") for i in range(9)], FIX, ReleaseRules(0), {}).action == "unsure"  # 0 = off
+
+
+def test_finished_idea_releases_and_open_child_waits():
+    assert decide([RT("T-2", parent="T-1")], FIX, R5, {}).action == "release"
+    d = decide([RT("T-2", parent="T-1")], FIX, R5, {"T-1": ["T-3"]})
+    assert d.action == "wait" and "T-3" in d.reason
+
+
+def test_incomplete_ships_with_group_waits():
+    d = decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, {})
+    assert d.action == "wait" and "T-3" in d.reason
+
+
+def test_ambiguous_is_unsure():
+    assert decide([RT("T-1")], FIX, R5, {}).action == "unsure"
+
+
+def test_parse_answer():
+    assert rel.parse_answer("YES: complete set") == (True, "complete set")
+    assert rel.parse_answer("no - too small\nmore") == (False, "too small")
+    assert rel.parse_answer("maybe") is None and rel.parse_answer(None) is None
+
+
+def _checks(e):
+    return [ev["message"] for ev in e.store.events(200) if ev["kind"] == "release_check"]
+
+
+def _merged_engine(cfg, tmp_path, mode="manual"):
+    remote = _auto_setup(cfg, tmp_path)
+    cfg.git.release = mode
+    e = make_engine(cfg, changelog_agent)
+    e.board.create("Ship it")
+    run_until_quiet(e)
+    return remote, e
+
+
+def test_unsure_model_yes_releases(cfg, tmp_path):
+    remote, e = _merged_engine(cfg, tmp_path)
+    calls = []
+    e.release_model_fn = lambda p, m: calls.append((p, m)) or "YES: useful fix"
+    cfg.git.release = "auto"
+    e.tick(); e.tick()
+    assert git("tag", "--list", cwd=remote) == "v0.1.0"
+    assert len(calls) == 1 and calls[0][1] == cfg.models.small and "Ship it" in calls[0][0]
+    assert any("small model: yes, useful fix" in m for m in _checks(e))
+
+
+@pytest.mark.parametrize("answer", ["NO: too small", "garbage", RuntimeError("down")])
+def test_unsure_model_no_or_error_waits_and_is_cached(cfg, tmp_path, answer):
+    remote, e = _merged_engine(cfg, tmp_path)
+    calls = []
+
+    def fn(p, m):
+        calls.append(1)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    e.release_model_fn = fn
+    cfg.git.release = "auto"
+    for _ in range(3):
+        e.tick()
+    assert git("tag", "--list", cwd=remote) == ""
+    assert len(calls) == 1  # asked once for this set of merged tickets
+    last = json.loads(e.store.get("release_last_decision"))
+    assert last["action"] == "wait" and last["reason"]
+    assert len([m for m in _checks(e) if m.startswith("wait: small model")]) == 1
+
+
+def test_clear_rules_do_not_call_the_model(cfg, tmp_path):
+    remote = _auto_setup(cfg, tmp_path)
+    cfg.git.release_every = 1
+    e = make_engine(cfg, changelog_agent)
+    e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
+    e.board.create("Ship it")
+    run_until_quiet(e)
+    assert git("tag", "--list", cwd=remote) == "v0.1.0"
+    assert any(m.startswith("release: 1 tickets are waiting") for m in _checks(e))
+
+
+def test_manual_mode_records_but_never_releases(cfg, tmp_path):
+    remote, e = _merged_engine(cfg, tmp_path, "manual")
+    e.release_model_fn = lambda p, m: pytest.fail("manual mode does not ask the model")
+    e.tick()
+    assert git("tag", "--list", cwd=remote) == ""
+    d = json.loads(e.store.get("release_last_decision"))
+    assert d["action"] == "wait" and d["at"]
+    assert e.release_text() == "released v0.1.0"  # the manual command still works
+
+
+def test_merge_into_work_branch_alone_does_not_self_update(cfg, tmp_path):
+    _auto_setup(cfg, tmp_path)
+    cfg.git.self_update = True
+    cfg.git.release = "manual"
+    e = make_engine(cfg, changelog_agent)
+    e.board.create("Ship it")
+    run_until_quiet(e)
+    assert not e.self_updated
