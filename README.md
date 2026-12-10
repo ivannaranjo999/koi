@@ -61,10 +61,10 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 
 ## Agent roles: override and custom
 
-Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`planner`, `programmer`, `uiux`, `reviewer`, `tester`, `resolver`, and `security`, a security reviewer that the engine does not schedule yet). To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
+Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`planner`, `programmer`, `uiux`, `reviewer`, `tester`, and `security`, a security reviewer that the engine does not schedule yet). `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
 
 - `koi role list`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
-- `koi role edit NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role.
+- `koi role edit NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi role diff NAME` shows that gap.
 - `koi role diff NAME`: how the project's file differs from the built-in.
 - `koi role reset NAME`: deletes the project's file so the built-in is used again. A custom role needs `--yes`.
 
