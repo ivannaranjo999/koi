@@ -2,6 +2,7 @@
 
 ## Unreleased
 - `koi.brainmaint`: AI-free brain checks (missing paths, broken links, oversize notes, unlisted source files) and an idempotent fix that appends unlisted files to an `## Unlisted files` section; `attention` lines for the rest (T-170).
+- New `koi.devices` store for web device pairing: one-time pairing codes, hashed device tokens (mode 600 `state/devices.json`), revoke, and a pairing rate limiter; no HTTP yet (T-160).
 - Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
 
 ## v0.1.3 (2026-12-10)
