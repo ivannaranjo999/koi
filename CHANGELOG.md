@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Settings tab: human labels with the key in small text, billing-mode-aware fields (other mode's fields hidden, "Show all" toggle) and a read-only Machine-wide section on project pages; the settings API adds `label`, `applies_to`, `billing_mode`, `machine` (T-116).
 - Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
 
 ## v0.1.3 (2026-12-10)
