@@ -199,7 +199,8 @@ on event:
                     budget.allowed_parallel(),
                     runner.capacity())
         candidates = tickets ready for an agent (deps done, not paused),
-                     sorted by priority, then age
+                     sorted by bug first, then later workflow stage
+                     first, then priority, then number (see "Scheduling order")
         respect per-role limits (e.g. max 1 uiux at a time)
         start runs for the top candidates until slots are full
     notify about anything a human should see
@@ -652,6 +653,7 @@ The goal is that the human only brings ideas.
 | Install lifecycle | `koi update` / `koi uninstall` (`koi/lifecycle.py`): pure planning (source selection, install argv, ordered uninstall `Step`s) plus executors with an injectable `run`, so tests need no Docker, network or pip. Uninstall deletes only paths inside `~/.koi` or the recorded `koi` path and keeps `~/.koi` unless asked. |
 | Models | `models.small/medium/large` (default haiku/sonnet/opus). The planner writes `complexity` and `risk` (`normal|sensitive`) per ticket. A sensitive ticket gets at least the medium tier for every role (so its reviewer is never on the cheapest model); a replan stores the tier reached so far as `min_tier`, which the ticket never drops below afterwards. `models.routing[role][complexity]` gives a tier. Each failed attempt, rejection or replan for that stage adds one tier, up to the top. Roles can still pin a model. Learning (T-075, `models.learning`, `src/koi/modelstats.py`): the engine judges runs (`runs.quality` 1/0/NULL: bounce, replan, failure, merge-time failure → 0; merged without trouble → 1; interrupted runs are never judged) and `Engine.choose_model` picks the cheapest tier whose recency-weighted success rate is within `max_worse` of the best (≥ `min_samples` each), with a small `explore_rate` of trying one tier down. Sensitive tickets never go below the default; escalation and `min_tier` are floors; the reason is stored in `runs.model_reason`. |
 | Docs | All coding roles must update the README, `docs/` and help text, plus `CHANGELOG.md` (`## Unreleased`). The reviewer requests changes if they're missing. The planner's acceptance criteria always list docs. |
+| Scheduling order | `Engine.candidates()` sorts by: bug first (T-130), then `Workflow.depth(status)` descending (stage index counted from `planned`; backlog, planned and unknown statuses are 0, so planning stays priority-ordered), then priority, then the `touches` preference, then number (T-132). Only the order changes; per-role and budget limits are unchanged. |
 | Many projects | `Supervisor` owns one `Engine` per project. `max_parallel` in `~/.koi/config/koi.yaml` caps agents across all projects. Subscription projects share **one** `SubscriptionBudget` (usage limits are per account) and pause together, with one notice. API projects keep their own caps. Projects at equal priority are interleaved fairly. |
 | Requests | The dashboard may run in a container, so host-side actions (create or add a project, stop runs) are written to `~/.koi/state/requests/*.json`. The supervisor executes them and writes results to `requests/done/`. |
 | State | The supervisor writes `~/.koi/state/state.json` every tick: supervisor health, usage windows, gate reason, and per-project state (working, waiting, paused, blocked, idle). Changing to *idle* sends one "no more work, send an idea" notice. |

@@ -1210,3 +1210,44 @@ def test_old_done_split_parent_untouched_and_split_never_scheduled(cfg):
     e.schedule()
     assert e.board.get(old.id).status == "done"
     assert [t for _, t in e.runner.started if t == sp.id] == []
+
+
+def test_later_stage_first_whatever_the_priority(cfg):
+    _parallel_cfg(cfg)
+    cfg.billing.max_parallel = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(1))
+    e.board.create("Idea", status="backlog", role="planner", priority=1)
+    e.board.create("Planned", status="planned", role="programmer", priority=1)
+    e.board.create("Building", status="in_progress", role="programmer", priority=5)
+    assert [t.title for t, _ in e.candidates()][0] == "Building"
+
+
+def test_review_testing_in_progress_order_by_stage(cfg):
+    _parallel_cfg(cfg)
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
+    early = e.board.create("Early", status="in_progress", role="programmer", priority=1, branch="koi/e")
+    mid = e.board.create("Mid", status="review", role="reviewer", priority=5, branch="koi/m")
+    late = e.board.create("Late", status="testing", role="tester", priority=5, branch="koi/l")
+    order = [t.id for t, _ in e.candidates()]
+    assert order.index(late.id) < order.index(mid.id) < order.index(early.id)
+
+
+def test_backlog_and_planned_stay_priority_ordered(cfg):
+    _parallel_cfg(cfg)
+    cfg.roles["planner"].max_parallel = 4
+    cfg.limits.plan_ahead = 5  # the planned ticket must not keep the priority-3 idea waiting
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
+    p3 = e.board.create("P3", status="backlog", role="planner", priority=3)
+    p1 = e.board.create("P1", status="backlog", role="planner", priority=1)
+    planned = e.board.create("Planned", status="planned", role="programmer", priority=2)
+    order = [t.id for t, _ in e.candidates()]
+    # planned has no advantage over backlog: pure priority order (p1, planned p2, p3)
+    assert order == [p1.id, planned.id, p3.id]
+
+
+def test_candidates_do_not_crash_on_unknown_status(cfg):
+    _parallel_cfg(cfg)
+    e = make_engine(cfg, happy_agent, FixedBudget(4))
+    e.board.create("Odd", status="needs_human", role="programmer", priority=1)
+    plain = e.board.create("Plain", status="planned", role="programmer", priority=2)
+    assert plain.id in [t.id for t, _ in e.candidates()]
