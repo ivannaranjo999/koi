@@ -268,7 +268,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 <script>
 "use strict";
 let TOKEN = "__KOI_TOKEN__";
-const COLS = [["backlog","Ideas"],["planned","Planned"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]];
+const COLS = [["backlog","Ideas"],["planned","Planned"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["split","Split"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]];
 const $ = s => document.querySelector(s);
 let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
 
@@ -448,7 +448,7 @@ async function renderProject(){
   const lists = {};
   for (const {id:st,title:label} of (d.columns||COLS.map(([id,title])=>({id,title})))){
     let ts = d.tickets.filter(t=>t.status===st);
-    if (!ts.length && (st==="paused"||st==="needs_human")) continue;
+    if (!ts.length && (st==="paused"||st==="needs_human"||st==="split")) continue;
     if (st==="done") ts = ts.slice(-12).reverse();
     else ts = [...ts].sort(byPriority);
     const cards = el("div",{class:"cards", "data-st":st});
@@ -458,6 +458,7 @@ async function renderProject(){
       cards.append(el("div",{class:"tk",tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
         el("div",{class:"id"}, t.id),
         el("div",{class:"t"}, t.title),
+        t.split_summary ? el("div",{class:"muted small"}, t.split_summary) : null,
         el("div",{class:"tags"},
           prioTag(t),
           t.status==="needs_human" ? el("span",{class:"tag warn"}, "waiting for you") : null,
@@ -556,6 +557,7 @@ async function openTicket(project, id){
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model, r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   $("#dBody").replaceChildren(
     el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
+    t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null,
     blocked, actions, prio, kindRow,
     ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
     ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w)),

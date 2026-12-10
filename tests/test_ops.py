@@ -247,3 +247,12 @@ def test_set_kind_marks_bug_and_logs(env):
     assert ops.set_kind(board, t.id, "bug") == "T-001 marked as bug"
     got = board.get(t.id)
     assert got.kind == "bug" and "human: kind -> bug" in got.body
+
+
+def test_status_shows_split_summary(env):
+    cfg, store, board = env
+    p = board.create("Big goal", status="split")
+    board.create("Part one", status="done", parent=p.id)
+    board.create("Part two", parent=p.id)
+    text = ops.status_text(cfg, store, board, running=True)
+    assert "split → " in text and "(1 of 2 done)" in text

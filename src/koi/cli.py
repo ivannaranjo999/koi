@@ -1138,6 +1138,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "review": "waiting for the reviewer",
         "testing": "waiting for the tester",
         "ready_to_merge": "reviewed and tested; you merge the branch",
+        "split": "split into children; becomes done when they all are (set by koi)",
         "done": "finished",
         "needs_human": "an agent needs your answer (`koi show T-3`, then `koi retry T-3`)",
         "paused": "set aside until `koi resume T-3` puts it back",
