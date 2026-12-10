@@ -869,6 +869,44 @@ def test_split_children_inherit_or_set_risk(cfg, tmp_path):
     assert e.board.get(ids[1]).meta["risk"] == "normal"
 
 
+def test_split_children_inherit_parent_priority_by_default(cfg, tmp_path):
+    e = make_engine(cfg, lambda r, s: None)
+    parent = e.board.create("P", priority=3)
+    d = tmp_path / "tk"; d.mkdir()
+    (d / "01-a.md").write_text("---\ntitle: A\npriority: 1\n---\nbody\n")  # planner value without a reason: ignored
+    (d / "02-b.md").write_text("---\ntitle: B\n---\nbody\n")
+    ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
+    assert [e.board.get(i).priority for i in ids] == [3, 3]
+    assert "priority" not in e.board.get(ids[0]).body
+
+
+def test_split_child_keeps_planner_priority_with_reason_and_logs_it(cfg, tmp_path):
+    e = make_engine(cfg, lambda r, s: None)
+    parent = e.board.create("P", priority=3)
+    d = tmp_path / "tk"; d.mkdir()
+    (d / "01-a.md").write_text("---\ntitle: A\npriority: 1\npriority_reason: other parts need it\n---\nbody\n")
+    (d / "02-b.md").write_text("---\ntitle: B\npriority: 5\npriority_reason: \"  \"\n---\nbody\n")  # blank reason
+    (d / "03-c.md").write_text("---\ntitle: C\npriority: 9\npriority_reason: nonsense\n---\nbody\n")  # out of range
+    ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
+    a, b, c = (e.board.get(i) for i in ids)
+    assert a.priority == 1
+    assert "planner: priority 1 (parent P3): other parts need it" in a.body
+    assert b.priority == 3 and "planner:" not in b.body
+    assert c.priority == 3
+
+
+def test_split_child_priority_helper_edge_cases():
+    from koi.engine import _child_priority
+    from pathlib import Path
+    from koi.board import Ticket
+    parent = Ticket(path=Path("T-001.md"), meta={"id": "T-001", "priority": 2}, body="")
+    assert _child_priority({}, parent) == (2, None)
+    assert _child_priority({"priority": "4", "priority_reason": "x"}, parent)[0] == 4
+    assert _child_priority({"priority": "junk", "priority_reason": "x"}, parent) == (2, None)
+    assert _child_priority({"priority": 0, "priority_reason": "x"}, parent) == (2, None)
+    assert _child_priority({"priority": 5, "priority_reason": "  x  "}, parent)[0] == 5
+
+
 def test_commits_are_authored_by_plain_koi_for_every_role(cfg):
     specs = []
 
