@@ -65,5 +65,10 @@ def test_planner_prompt_plans_outside_repo_steps_as_human_actions():
     assert "not a programmer ticket" in text
 
 
-def test_role_prompts_are_byte_stable():
-    assert prompts.system_prompt("planner") == prompts.system_prompt("planner")
+def test_role_prompts_carry_no_variable_data():
+    # System prompts are cached: no dates or timestamps may appear in them
+    # (example ticket ids such as T-012 are fixed text and are allowed).
+    import re
+    pattern = re.compile(r"\d{4}-\d{2}-\d{2}")
+    for role in prompts.builtin_roles():
+        assert not pattern.search(prompts.system_prompt(role)), role
