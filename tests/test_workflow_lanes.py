@@ -62,6 +62,16 @@ def test_saving_does_not_persist_derived_kind(web, home):
     assert next(s for s in raw if s["id"] == "ready_to_merge")["kind"] == "human"
 
 
+def test_saving_without_stored_kind_keeps_stored_kind(web, home):
+    settings_mod.set_value("project", "webby", "git.auto_merge", True)
+    d = get(web, W)[1]
+    stages = [{k: v for k, v in s.items() if k not in ("stored_kind", "label", "description")} for s in d["stages"]]
+    status, text = call(web + W, {"stages": stages})
+    assert status == 200, text
+    _, raw = settings_mod.read_path("project", "webby", ["workflow"])
+    assert next(s for s in raw if s["id"] == "ready_to_merge")["kind"] == "human"
+
+
 def test_release_block(web, home):
     settings_mod.set_value("project", "webby", "git.work_branch", "main")
     settings_mod.set_value("project", "webby", "git.release_branch", "main")

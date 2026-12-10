@@ -718,8 +718,12 @@ def save_workflow(name: str, body: dict) -> dict:
                 if isinstance(st, dict):  # derived display fields are never stored
                     st.pop("label", None), st.pop("description", None)
                     sk = st.pop("stored_kind", None)
-                    if sk and st.get("id") == "ready_to_merge":
-                        st["kind"] = sk
+                    if st.get("id") == "ready_to_merge":
+                        old_st = next((s for s in old_wf.stages if s.id == "ready_to_merge"), None)
+                        if old_st is not None:
+                            sk = old_st.kind  # always the stored kind, even if the client did not echo it
+                        if sk:
+                            st["kind"] = sk
             wf_new = workflow_mod.parse_workflow(raw_new)
         else:
             raise ValueError("send {stages: [...]} or {preset: NAME}")
