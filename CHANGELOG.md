@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Ticket **kind** (`feature | bug | chore`) in front matter: `koi idea --bug` (and `goal`), the dashboard's "bug / hotfix" checkbox and **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`), and the planner's classification (`kind` in result.json and in new tickets); missing kind reads as feature, a human's bug is never downgraded (T-129). The "bug / hotfix" checkbox also applies when the idea creates a new project.
 
 - Dashboard shows one time format from the browser locale (`Intl`: 24h for es-ES, 12h for en-US): absolute times everywhere, and feeds (events, agents, runs, history) use relative times such as "5 min. ago" with the absolute time on hover (T-113).
 

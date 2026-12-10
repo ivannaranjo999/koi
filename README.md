@@ -176,7 +176,7 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one). Stopping keeps the work. |
 | `koi service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
 | `koi update [--version X.Y.Z]` · `koi uninstall [--purge] [--dry-run]` | Update koi (install.sh installs), or remove it (see Update and Uninstall above) |
-| `koi idea "…"` | Give a project an idea (`-p NAME`, or run it inside the project's repo) |
+| `koi idea "…"` | Give a project an idea (`-p NAME`, or run it inside the project's repo); `--bug` marks it as a bug or hotfix |
 | `koi project list` · `new NAME --idea "…"` · `add PATH` (same questions and flags as `init`) | Projects. `new` creates a git repo under `projects_root`. |
 | `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for an existing repo: asks short questions, checks the setup, prints NEXT STEPS |
 | `koi dash [--local\|--stop]` | Dashboard |
@@ -196,7 +196,8 @@ A wrong or missing argument prints the usage line, koi's error, then what can be
 
 Run a command in a terminal **without** its required arguments and koi asks for them, with defaults in brackets:
 
-- `koi idea` (or `goal`): project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), urgent? (= priority 1), then a summary to confirm.
+- `koi idea` (or `goal`): project (if there are several and none is implied), title, details (end with an empty line), priority 1-5 (default 3), urgent? (= priority 1), then a summary to confirm. `--bug` (also on `koi goal`) creates the ticket with `kind: bug`; the default is `feature`.
+- **Ticket kind:** every ticket has `kind: feature | bug | chore` in its front matter (missing or unknown values, as in older boards, read as `feature`). A human sets `bug` with `koi idea --bug`, the dashboard's "bug / hotfix" checkbox or its drawer's **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`, body `{"kind": "bug"}`). The planner classifies each new ticket (`bug` only for fixes of existing misbehaviour) and stores it; a human's `bug` is never downgraded. Split parts without their own kind inherit the parent's kind.
 - `koi show`, `retry`, `done`, `move`: pick a ticket from a numbered list (`move` then asks for the status; `retry` lists needs_human tickets first).
 - `koi logs`: pick one of the recent runs.
 - `koi project new`: name and first idea. `koi project add`: path (default: the current folder if it is a git repo). Without a terminal, with `--no-input` or with `--yes`, `koi project add` uses the current folder without asking, as before.

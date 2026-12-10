@@ -113,3 +113,40 @@ def test_custom_workflow_stage_is_a_valid_status(tmp_path):
         b.update(t.id, status="nope")
     with pytest.raises(ValueError):
         Board(tmp_path / "board").update(t.id, status="design")  # default board: unknown
+
+
+def test_kind_defaults_to_feature_and_is_written_on_create(tmp_path):
+    b = Board(tmp_path / "board")
+    t = b.create("Plain idea")
+    assert t.kind == "feature" and t.meta["kind"] == "feature"
+    assert "kind: feature" in t.path.read_text()
+    bug = b.create("Crash on save", kind="bug")
+    assert bug.kind == "bug" and b.get(bug.id).kind == "bug"
+
+
+def test_create_rejects_unknown_kind(tmp_path):
+    with pytest.raises(ValueError, match="kind must be"):
+        Board(tmp_path / "board").create("x", kind="epic")
+
+
+def test_missing_or_unknown_kind_reads_as_feature(tmp_path):
+    b = Board(tmp_path / "board")
+    old = b.create("Old ticket")
+    text = old.path.read_text().replace("kind: feature\n", "")  # a board from before the kind field
+    old.path.write_text(text)
+    assert "kind:" not in text and b.get(old.id).kind == "feature"
+    old.path.write_text(text.replace("---\n", "---\nkind: epic\n", 1))
+    assert b.get(old.id).kind == "feature"
+    assert [t.kind for t in b.tickets()] == ["feature"]
+
+
+def test_normalize_kind_and_update_validation(tmp_path):
+    from koi.board import KINDS, normalize_kind
+    assert KINDS == ("feature", "bug", "chore")
+    assert normalize_kind(" Bug ") == "bug" and normalize_kind("nope") is None and normalize_kind(None) is None
+    b = Board(tmp_path / "board")
+    t = b.create("Tidy up")
+    assert b.update(t.id, kind="chore").kind == "chore"
+    with pytest.raises(ValueError):
+        b.update(t.id, kind="urgent")
+    assert b.get(t.id).kind == "chore"
