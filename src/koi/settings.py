@@ -97,7 +97,7 @@ def _default(cls, name: str) -> Any:
 
 # key -> (type, group, help, extra) for every plain dataclass field; defaults come from the dataclass
 _GLOBAL = {
-    "max_parallel": ("int", "limits", "agents at once across all projects", {"min": 1}),
+    "max_parallel": ("int", "limits", "default billing.max_parallel per project (legacy; not a total, see max_agents_total)", {"min": 1}),
     "projects_root": ("path", "general", "where `koi project new` creates repositories", {}),
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
     "dashboard_port": ("int", "general", "port of the web dashboard", {"min": 1, "max": 65535}),
