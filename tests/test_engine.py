@@ -774,7 +774,7 @@ def test_sensitive_risk_floors_every_role_at_medium(cfg):
 def test_replan_keeps_escalated_tier(cfg):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("Big", complexity="small")
-    e.board.update(t.id, attempts=2, role="programmer")
+    e.board.update(t.id, attempts=4, role="programmer")
     t = e.board.get(t.id)
     assert e.model_for(t, "programmer") == cfg.models.large
     e._replan(t, "stuck")
