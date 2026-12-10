@@ -59,10 +59,12 @@ def _checks(e):
     return [ev["message"] for ev in e.store.events(200) if ev["kind"] == "release_check"]
 
 
-def _merged_engine(cfg, tmp_path, mode="manual"):
+def _merged_engine(cfg, tmp_path, mode="manual", busy=True):
     remote = _auto_setup(cfg, tmp_path)
     cfg.git.release = mode
     e = make_engine(cfg, changelog_agent)
+    if busy:  # a fresh needs_human ticket: not idle, so the normal rules apply
+        e.board.create("Waiting for you", status="needs_human")
     e.board.create("Ship it")
     run_until_quiet(e)
     return remote, e
@@ -105,6 +107,7 @@ def test_clear_rules_do_not_call_the_model(cfg, tmp_path):
     remote = _auto_setup(cfg, tmp_path)
     cfg.git.release_every = 1
     e = make_engine(cfg, changelog_agent)
+    e.board.create("Waiting for you", status="needs_human")
     e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
     e.board.create("Ship it")
     run_until_quiet(e)
@@ -122,6 +125,14 @@ def test_manual_mode_records_but_never_releases(cfg, tmp_path):
     assert e.release_text() == "released v0.1.0"  # the manual command still works
 
 
+def test_manual_mode_idle_records_release_but_does_not_act(cfg, tmp_path):
+    remote, e = _merged_engine(cfg, tmp_path, "manual", busy=False)
+    e.tick()
+    assert git("tag", "--list", cwd=remote) == ""
+    d = json.loads(e.store.get("release_last_decision"))
+    assert d["action"] == "release" and d["reason"] == "no open tickets left"
+
+
 def test_merge_into_work_branch_alone_does_not_self_update(cfg, tmp_path):
     _auto_setup(cfg, tmp_path)
     cfg.git.self_update = True
@@ -130,3 +141,38 @@ def test_merge_into_work_branch_alone_does_not_self_update(cfg, tmp_path):
     e.board.create("Ship it")
     run_until_quiet(e)
     assert not e.self_updated
+
+
+def test_idle_releases_at_once():
+    docs = [RT("T-1", touches=["README.md"])]
+    assert decide(docs, ["- docs: x"], R5, {}, idle=True) == Decision("release", "no open tickets left")
+    assert decide([RT("T-2", parent="T-1")], FIX, R5, {"T-1": ["T-3"]}, idle=True).action == "release"
+    assert decide([RT("T-2")], FIX, ReleaseRules(0), {}, blocked_long=True).action == "release"
+    assert decide([RT("T-2")], FIX, R5, {}).action == "unsure"  # defaults keep the old rules
+    assert decide([], [], R5, {}, idle=True).action == "wait"  # nothing unreleased
+    half = decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, {}, idle=True)
+    assert half.action == "wait" and "T-3" in half.reason
+
+
+def test_engine_idle_inputs(cfg):
+    e = make_engine(cfg, changelog_agent)
+    assert e._release_idle([]) == (True, False)
+    for status in ("backlog", "planned", "in_progress", "review", "testing", "merging"):
+        t = e.board.create("x", status=status)
+        assert e._release_idle([e.board.get(t.id)]) == (False, False)
+    stuck = e.board.create("y", status="needs_human")
+    tk = e.board.get(stuck.id)
+    assert e._release_idle([tk]) == (False, False)  # fresh
+    tk.meta["updated"] = "2020-01-01 00:00"
+    assert e._release_idle([tk]) == (False, True)
+    cfg.git.release_idle_blocked_hours = 0
+    assert e._release_idle([tk]) == (False, False)
+    done = e.board.create("z", status="done")
+    assert e._release_idle([e.board.get(done.id)]) == (True, False)
+
+
+def test_idle_config_validation():
+    from koi.config import GitConfig
+    assert GitConfig().release_idle_blocked_hours == 24
+    with pytest.raises(ValueError):
+        GitConfig(release_idle_blocked_hours=-1)

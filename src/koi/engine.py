@@ -1863,8 +1863,32 @@ class Engine:
         finally:
             gitops.git("update-ref", "-d", "refs/koi/release", cwd=repo, check=False)
 
-    def _release_inputs(self) -> tuple[list, list[str], dict[str, list[str]], int, str]:
-        """(tickets, unreleased changelog lines, open children by parent, commits, work-branch sha)."""
+    def _release_idle(self, everything: list) -> tuple[bool, bool]:
+        """(idle, blocked_long): no ticket in an open status; only needs_human ones left and the newest is old."""
+        open_status = {"backlog", "planned", "in_progress", "review", "testing", "merging"}
+        if any(t.status in open_status for t in everything):
+            return False, False
+        hours = self.cfg.git.release_idle_blocked_hours
+        stuck = [t for t in everything if t.status == "needs_human"]
+        if not stuck:
+            return True, False
+        if not hours:
+            return False, False
+        newest = None
+        for t in stuck:
+            raw = t.meta.get("updated")
+            try:
+                when = raw if isinstance(raw, dt.datetime) else dt.datetime.fromisoformat(str(raw))
+            except ValueError:
+                continue
+            newest = when if newest is None or when > newest else newest
+        if newest is None:
+            return False, False
+        return False, dt.datetime.now(newest.tzinfo) - newest >= dt.timedelta(hours=hours)
+
+    def _release_inputs(self) -> tuple[list, list[str], dict[str, list[str]], int, str, bool, bool]:
+        """(tickets, unreleased changelog lines, open children by parent, commits, work-branch sha, idle,
+        blocked_long)."""
         from koi import release as release_mod
 
         g, repo = self.cfg.git, self.cfg.repo
@@ -1892,7 +1916,8 @@ class Engine:
                      else (f"refs/tags/{self._last_tag()}" if self._last_tag() else None))
             if since and gitops.ref_exists(repo, since):
                 commits = len(gitops.unreleased_commits(repo, ref, since))
-        return tickets, lines, open_children, commits, sha
+        idle, blocked_long = self._release_idle(everything)
+        return tickets, lines, open_children, commits, sha, idle, blocked_long
 
     def _last_tag(self) -> str | None:
         try:
@@ -1921,14 +1946,15 @@ class Engine:
         from koi import release as release_mod
 
         g = self.cfg.git
-        tickets, lines, open_children, commits, sha = self._release_inputs()
+        tickets, lines, open_children, commits, sha, idle, blocked_long = self._release_inputs()
         key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent] for t in tickets], default=str).encode()
                            + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
-                                         g.release_ask_model], sort_keys=True).encode()).hexdigest()
+                                         g.release_ask_model, idle, blocked_long], sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
         if key == self.store.get("release_decision_key") and last:
             return release_mod.Decision(last["action"], last["reason"]), False
-        d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits)
+        d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
+                               idle, blocked_long)
         if d.action == "unsure":
             if g.release == "auto" and g.release_ask_model:
                 yes, why = self._ask_release_model(tickets, lines)
