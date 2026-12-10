@@ -166,6 +166,7 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause a project or one ticket |
 | `koi release [--version X.Y.Z]` | Release the work branch: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push (see Releases above) |
 | `koi config` · `koi config get\|set\|unset KEY [VALUE]` · `list [--group G]` · `edit [FILE]` · `path` | Show and change settings safely (interactive menu without arguments; see Configuration) |
+| `koi models [--role R] [--json]` | Learned model scores per role (judged/total runs, success rate, average cost and tokens) and which model koi would pick now, with the reason (free, no AI); the dashboard has the same under the Models tab and shows each run's model reason (`koi show`, runs list) |
 | `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role, merge conflicts by kind with their cost, and average tokens per run with and without the brain, setup check (also validates every ticket file's header) |
 
 A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi service` explains `install`, `uninstall` and `status`), or the list of commands for an unknown command, and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes are unchanged (2 for usage errors, 1 for other errors).

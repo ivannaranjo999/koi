@@ -143,6 +143,8 @@ def show_text(cfg, board: Board, store: Store, tid: str) -> str:
         for r in runs:
             lines.append(f"  run {r['id']} {r['role']:<10} {r['status']:<11} {r['outcome'] or '':<14} "
                          f"${r['cost_usd'] or 0:.2f} turns={r['num_turns']} {r['workdir']}")
+            if r["model_reason"]:
+                lines.append(f"      model {r['model']}: {r['model_reason']}")
     return "\n".join(lines)
 
 
