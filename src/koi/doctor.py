@@ -151,9 +151,26 @@ def check_tickets(cfg: Config) -> list[Check]:
                   f"edit the file(s) in {cfg.board_dir}: {bad[0].HINT}")]
 
 
+def check_routing(cfg: Config) -> list[Check]:
+    """Informational: a `models.routing` override that only repeats the built-in default."""
+    import yaml
+    from koi.config import _default_routing
+    try:
+        raw = (yaml.safe_load(cfg.config_path.read_text()) or {}).get("models") or {}
+    except (OSError, yaml.YAMLError):
+        return []
+    defaults = _default_routing()
+    same = [f"{role}.{cx}" for role, table in (raw.get("routing") or {}).items() if isinstance(table, dict)
+            for cx, tier in table.items() if defaults.get(role, {}).get(cx) == tier]
+    if not same:
+        return []
+    return [Check("models.routing", True, "redundant overrides equal the default: " + ", ".join(same),
+                  "optional: remove them from models.routing", required=False)]
+
+
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram, check_layout, check_tickets):
+    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram, check_layout, check_tickets, check_routing):
         checks.extend(fn(cfg))
     return checks
 
