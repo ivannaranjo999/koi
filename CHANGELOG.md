@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi cost` adds a cost-per-ticket table (highest first, with run counts) and the 5 most expensive runs with run id, ticket, role, model, turns and cached tokens; older runs without turns or cache show `-` (T-085).
 - A running `koi up` reloads a project's `koi.yaml` when its file changes (models, routing, billing, limits, roles apply to the next run); an invalid file keeps the old settings and notifies once; repo, secrets and `runner.kind` still need a restart (T-084).
 - Dashboard "Add an existing repository" shows what koi detected for the path (`POST /api/detect`) and lets you edit name, branches, test command and runner before adding (T-078).
 - New `koi models [--role R] [--json]` and a dashboard Models tab (`/api/projects/<n>/models`): learned model scores, what koi would pick now and why; each run shows its model reason in `koi show` and the dashboard (T-076).

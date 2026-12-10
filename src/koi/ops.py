@@ -245,6 +245,31 @@ def brain_token_lines(store: Store, since_iso: str) -> list[str]:
     return ["Tokens per run (avg, input + cache read + output), with brain / without brain:"] + rows
 
 
+def _usd(v: float) -> str:
+    return f"${v:.2f}"
+
+
+def ticket_cost_lines(store: Store, since_iso: str) -> list[str]:
+    """`koi cost` tables: cost per ticket (highest first) and the 5 most expensive runs.
+    Turns and cached tokens are `-` when not recorded (runs from before they were stored, or zero)."""
+    tickets = store.cost_by_ticket(since_iso)
+    if not tickets:
+        return []
+    lines = [f"Cost per ticket ({len(tickets)} ticket(s), highest first):",
+             f"  {'ticket':<10} {'runs':>5} {'cost':>9}"]
+    lines += [f"  {r['ticket_id']:<10} {r['runs']:>5} {_usd(r['cost']):>9}" for r in tickets]
+    runs = store.top_runs(since_iso, 5)
+    if runs:
+        lines += ["", f"Most expensive runs (top {len(runs)}):",
+                  f"  {'run':>5} {'ticket':<10} {'role':<10} {'model':<8} {'turns':>6} {'cached tokens':>14} {'cost':>9}"]
+        for r in runs:
+            turns = str(r["turns"]) if r["turns"] else "-"
+            cached = f"{r['cache_read']:,}" if r["cache_read"] else "-"
+            lines.append(f"  {r['id']:>5} {r['ticket_id']:<10} {r['role']:<10} {r['model'] or '-':<8} "
+                         f"{turns:>6} {cached:>14} {_usd(r['cost']):>9}")
+    return [""] + lines
+
+
 def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
     now = dt.datetime.now(dt.timezone.utc)
     starts = {"today": now.replace(hour=0, minute=0, second=0, microsecond=0),
@@ -260,6 +285,7 @@ def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
         lines.append(f"  {r['role']:<10} runs={r['runs']:<4} ${r['cost'] or 0:7.2f}  "
                      f"in={r['input'] or 0:>9} out={r['output'] or 0:>8}")
     lines += brain_token_lines(store, since.isoformat())
+    lines += ticket_cost_lines(store, since.isoformat())
     done = [t for t in board.tickets() if t.status == "done"]
     if done:
         per = [store.cost_for_ticket(t.id) for t in done]

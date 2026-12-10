@@ -1032,7 +1032,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--full", action="store_true")
     s.set_defaults(fn=cmd_usage)
 
-    s = sub.add_parser("cost", help="spend per role")
+    s = sub.add_parser("cost", help="spend per role, per ticket and the 5 most expensive runs")
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
     s.set_defaults(fn=cmd_cost)
 
