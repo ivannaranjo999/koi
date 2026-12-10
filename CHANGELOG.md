@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Split tickets inherit the parent's priority; a child's own `priority` is used only with a `priority_reason` in its file (the reason is logged on the ticket) (T-118).
 - Tickets record `requested_by: "Name <email>"` (from git `user.name`/`user.email` when created via CLI, dashboard, Telegram or new project; children inherit it) and the new `git.co_author` setting (`Name <email>` or `off`) with a `koi.coauthor` trailer helper; commits do not use it yet (T-140).
 
 ## v0.1.2 (2026-12-10)

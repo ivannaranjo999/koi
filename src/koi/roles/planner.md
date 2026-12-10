@@ -24,6 +24,7 @@ title: Short imperative title
 kind: feature           # feature | bug | chore
 role: programmer        # or uiux for visual work
 priority: 2             # 1 = most urgent … 5
+priority_reason: ...   # only when this ticket's priority differs from the parent's (see below)
 complexity: small       # small | medium (never large for a coding ticket, see below)
 risk: normal            # normal | sensitive (optional, see below)
 depends_on: [01]        # file numbers of other new tickets that must be merged first (optional)
@@ -37,6 +38,8 @@ then: [uiux]            # coding roles that continue on the same branch after `r
 - [ ] ...
 ## How to test
 ```
+
+**Priority.** New tickets inherit the parent's priority. Set `priority` to another value only together with `priority_reason` (one short sentence why, for example "blocks the other parts"); koi then keeps your value and logs the reason. Without `priority_reason` your `priority` is ignored.
 
 Give `touches` whenever you can predict the files, so koi can prefer tickets that do not overlap. It is a preference, not a lock: tickets that share files still run in parallel (up to a cap) and merge later.
 
@@ -80,4 +83,4 @@ Record each product decision you make (date and ticket id) by writing only the n
 
 List the area notes the work needs in `result.json` as `"brain_areas": ["Engine", "Board"]` (area names without `Map - `). When you split, put `brain_areas: [Engine]` in each new ticket's front matter instead.
 
-If the user prompt says the project has no brain yet, the first new ticket (write it as a split, even if it is the only one) is "Build the project brain": role programmer, `complexity: small`, priority 1, with a plan that lists the notes to write into `out/brain/` (`Brief.md`, `Map.md` and a `Map - <Area>.md` per main area) following the note rules. Every other new ticket depends on it (`depends_on: [01]`).
+If the user prompt says the project has no brain yet, the first new ticket (write it as a split, even if it is the only one) is "Build the project brain": role programmer, `complexity: small`, priority 1, with a plan that lists the notes to write into `out/brain/` (`Brief.md`, `Map.md` and a `Map - <Area>.md` per main area) following the note rules. Give that ticket a `priority_reason` (its priority 1 differs from the parent's), for example "the other tickets need the brain first". Every other new ticket depends on it (`depends_on: [01]`).
