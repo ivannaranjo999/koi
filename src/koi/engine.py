@@ -22,10 +22,11 @@ from typing import Any
 from koi import budget as budget_mod
 from koi import modelstats
 from koi import brain as brain_mod
-from koi import conflicts, gitops, ops, paths, prompts
+from koi import conflicts, executors, gitops, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, parse as parse_ticket
 from koi import config as config_mod
+from koi.executors import Usage, parse_stream_json
 from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
 from koi.runners import RunSpec
@@ -80,45 +81,12 @@ IDLE_STATES = ("idle", "blocked")
 LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|out of (?:extra )?usage|credit", re.I)
 
 
-@dataclass
-class StreamStats:
-    cost_usd: float = 0.0
-    input_tokens: int = 0
-    output_tokens: int = 0
-    cache_read_tokens: int = 0
-    num_turns: int = 0
-    session_id: str | None = None
-    is_error: bool = True
-    subtype: str = "no_result"
-    text: str = ""
-    api_error: str | None = None
+StreamStats = Usage  # kept for older callers
 
 
 def parse_stream(path: Path) -> StreamStats:
-    stats = StreamStats()
-    if not path.exists():
-        return stats
-    for line in path.read_text(errors="replace").splitlines():
-        try:
-            event = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if not isinstance(event, dict):
-            continue
-        if event.get("session_id"):
-            stats.session_id = event["session_id"]
-        if event.get("type") == "result":
-            usage = event.get("usage") or {}
-            stats.cost_usd = float(event.get("total_cost_usd") or 0)
-            stats.input_tokens = int(usage.get("input_tokens") or 0) + int(usage.get("cache_creation_input_tokens") or 0)
-            stats.output_tokens = int(usage.get("output_tokens") or 0)
-            stats.cache_read_tokens = int(usage.get("cache_read_input_tokens") or 0)
-            stats.num_turns = int(event.get("num_turns") or 0)
-            stats.is_error = bool(event.get("is_error"))
-            stats.subtype = str(event.get("subtype") or "")
-            stats.text = str(event.get("result") or "")
-            stats.api_error = event.get("api_error")
-    return stats
+    """Claude Code stream-json -> usage (thin wrapper over the claude executor)."""
+    return parse_stream_json(path)
 
 
 MAX_CONTINUATIONS = 2  # runs per stage that hit max_turns but left a handoff and commits: continued, not failed
@@ -628,7 +596,7 @@ class Engine:
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
-                max_turns=stage.max_turns or self.cfg.roles[role].max_turns,
+                max_turns=stage.max_turns or self.cfg.roles[role].max_turns, tool="claude",
                 max_budget_usd=self.budget.run_budget_usd(t.id),
                 secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
                 env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
@@ -690,7 +658,8 @@ class Engine:
     def finish_run(self, run, interrupted: bool = False, timed_out: bool = False, lost: bool = False) -> None:
         workdir = Path(run["workdir"])
         out, role, tid = workdir / "out", run["role"], run["ticket_id"]
-        stats = parse_stream(out / "stream.jsonl")
+        executor = executors.get(run["tool"])
+        stats = executor.parse_usage(workdir) or Usage()
         result = read_result(out)
         self.store.update_run(
             run["id"], ended_at=_now(), cost_usd=stats.cost_usd, input_tokens=stats.input_tokens,
@@ -1374,7 +1343,7 @@ class Engine:
             shutil.move(str(ws), str(workdir / "repo"))
             spec = RunSpec(
                 run_id=run_id, ticket_id=m.id, role="resolver", model=model, workdir=workdir,
-                tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns,
+                tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool="claude",
                 max_budget_usd=self.budget.run_budget_usd(m.id),
                 secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
                 env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
