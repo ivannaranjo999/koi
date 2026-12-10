@@ -150,3 +150,14 @@ def test_normalize_kind_and_update_validation(tmp_path):
     with pytest.raises(ValueError):
         b.update(t.id, kind="urgent")
     assert b.get(t.id).kind == "chore"
+
+
+def test_split_summary_and_children(tmp_path):
+    b = Board(tmp_path / "t")
+    b.ensure()
+    p = b.create("Big", status="split")
+    b.create("A", status="done", parent=p.id)
+    b.create("B", status="planned", parent=p.id)
+    assert [c.id for c in b.children(p.id)] == ["T-002", "T-003"]
+    assert b.split_summary(b.get(p.id)) == "split → T-002, T-003 (1 of 2 done)"
+    assert b.split_summary(b.get("T-002")) is None

@@ -271,7 +271,7 @@ class Engine:
         if self.store.get("paused") == "1":
             return "paused", "paused by you"
         tickets = self.board.tickets()
-        open_ = [t for t in tickets if t.status != "done"]
+        open_ = [t for t in tickets if t.status not in ("done", "split")]
         until = self.paused_until()
         if until and until > dt.datetime.now(dt.timezone.utc) and any(t.status in self.active for t in open_):
             return "waiting", f"waiting for usage/budget until {until.astimezone():%a %H:%M}"
@@ -441,6 +441,7 @@ class Engine:
 
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
+        self._close_split_parents()
         candidates = self.candidates()
         if not candidates:
             return
@@ -466,6 +467,20 @@ class Engine:
                 break
             if self.try_start(t, role):
                 slots -= 1
+
+    def _close_split_parents(self) -> None:
+        """A split parent becomes done once every child is done or dropped (once: it leaves `split`)."""
+        tickets = self.board.tickets()
+        for t in tickets:
+            if t.status != "split":
+                continue
+            kids = [c for c in tickets if str(c.meta.get("parent") or "") == t.id]
+            if any(c.status not in ("done", "dropped") for c in kids):
+                continue
+            why = self._blocking_why(t.id)
+            self.board.update(t.id, status="done", log=f"all {len(kids)} parts done: {t.id} is done")
+            if why:
+                self._needs_human(self.board.get(t.id), why, return_to="done")
 
     def ready(self, t: Ticket, tickets: list[Ticket]) -> bool:
         if t.status not in self.active:
@@ -899,11 +914,8 @@ class Engine:
         new_files = sorted((out / "tickets").glob("*.md"))
         if new_files:
             created = self._import_tickets(t, new_files)
-            why = self._blocking_why(t.id)
-            self.board.update(t.id, status="done", attempts=0,
+            self.board.update(t.id, status="split", attempts=0,
                               log=f"planner: split into {', '.join(created)}")
-            if why:
-                self._needs_human(self.board.get(t.id), why, return_to="done")
             self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
             return
         next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"

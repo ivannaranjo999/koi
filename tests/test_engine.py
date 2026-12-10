@@ -109,7 +109,8 @@ def test_planner_split_creates_dependent_tickets(cfg):
     goal = e.board.create("Big goal")
     e.tick()  # start planner
     e.tick()  # collect result
-    assert e.board.get(goal.id).status == "done"
+    assert e.board.get(goal.id).status == "split"
+    assert e.board.split_summary(e.board.get(goal.id)) == "split → T-002, T-003 (0 of 2 done)"
     a, b = e.board.get("T-002"), e.board.get("T-003")
     assert a.status in ("planned", "in_progress") and (a.role, b.role) == ("programmer", "uiux")
     assert b.status == "planned"  # waits for T-002
@@ -728,7 +729,7 @@ def test_split_children_large_is_clamped_small_and_medium_kept(cfg):
     goal = e.board.create("Big goal")
     e.tick()
     e.tick()
-    assert e.board.get(goal.id).status == "done"
+    assert e.board.get(goal.id).status == "split"
     got = {x.title: x.meta["complexity"] for x in e.board.tickets() if x.meta.get("parent") == goal.id}
     assert got == {"Huge": "medium", "Screen": "medium", "Tiny": "small"}
 
@@ -1182,3 +1183,30 @@ def test_split_parts_take_their_own_kind_or_the_parents(cfg):
     assert e.board.get("T-002").kind == "bug"
     assert e.board.get("T-003").kind == "chore"  # unknown part kind: inherits the parent's
     assert e.board.get("T-001").kind == "chore"  # a split parent keeps its kind (the planner's kind is for one ticket)
+
+
+def test_split_parent_becomes_done_when_all_children_are(cfg):
+    e = make_engine(cfg, lambda role, spec: None)
+    parent = e.board.create("Big", status="split")
+    a = e.board.create("A", status="done", parent=parent.id)
+    b = e.board.create("B", status="needs_human", parent=parent.id)
+    e.schedule()
+    assert e.board.get(parent.id).status == "split"  # a child in needs_human keeps it open
+    assert e.project_state()[0] != "idle"
+    e.board.update(b.id, status="done")
+    e.schedule()
+    assert e.board.get(parent.id).status == "done"
+    n = e.board.get(parent.id).text().count("is done")
+    e.schedule()
+    assert e.board.get(parent.id).text().count("is done") == n  # once
+
+
+def test_old_done_split_parent_untouched_and_split_never_scheduled(cfg):
+    e = make_engine(cfg, lambda role, spec: None)
+    old = e.board.create("Old parent", status="done")
+    e.board.create("Kid", status="done", parent=old.id)
+    sp = e.board.create("Split", status="split")
+    e.board.create("Kid2", status="needs_human", parent=sp.id)
+    e.schedule()
+    assert e.board.get(old.id).status == "done"
+    assert [t for _, t in e.runner.started if t == sp.id] == []
