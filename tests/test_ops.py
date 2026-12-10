@@ -156,6 +156,44 @@ def test_two_programmer_conflicts_do_not_double_count(env):
     assert [r["cost"] for r in store.resolutions()] == [pytest.approx(0.5), pytest.approx(2.0)]
 
 
+def _run_ev(store):
+    def run(role, cost, at):
+        rid = store.add_run("T-A", role, "m")
+        store.update_run(rid, cost_usd=cost)
+        store.db.execute("UPDATE runs SET started_at = ? WHERE id = ?", (at, rid))
+
+    def ev(msg, ts):
+        store.event("conflict", msg, "T-A")
+        store.db.execute("UPDATE events SET ts = ? WHERE id = (SELECT MAX(id) FROM events)", (ts,))
+    return run, ev
+
+
+def test_failed_resolver_cost_counted_once_across_programmer_conflicts(env):
+    _, store, _ = env
+    run, ev = _run_ev(store)
+    run("resolver", 0.3, "2026-01-01T00:00:00Z")
+    ev("resolution=resolver files=a.py failed: markers left", "2026-01-01T00:00:30Z")
+    ev("resolution=programmer files=a.py resolver_tries=1", "2026-01-01T00:01:00Z")
+    run("programmer", 1.0, "2026-01-01T00:02:00Z")
+    ev("resolution=programmer files=a.py resolver_tries=0", "2026-01-01T00:03:00Z")
+    run("programmer", 2.0, "2026-01-01T00:04:00Z")
+    store.db.commit()
+    costs = [r["cost"] for r in store.resolutions()]
+    assert costs == [pytest.approx(1.3), pytest.approx(2.0)]
+    assert sum(costs) == pytest.approx(3.3)
+
+
+def test_two_resolver_resolutions_split_resolver_cost(env):
+    _, store, _ = env
+    run, ev = _run_ev(store)
+    run("resolver", 0.1, "2026-01-01T00:00:00Z")
+    ev("resolution=resolver files=a.py run=1", "2026-01-01T00:01:00Z")
+    run("resolver", 0.2, "2026-01-01T00:02:00Z")
+    ev("resolution=resolver files=b.py run=2", "2026-01-01T00:03:00Z")
+    store.db.commit()
+    assert [r["cost"] for r in store.resolutions()] == [pytest.approx(0.1), pytest.approx(0.2)]
+
+
 def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
     import sqlite3
 
