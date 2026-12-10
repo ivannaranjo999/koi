@@ -35,3 +35,35 @@ def test_user_prompt_states_turn_budget():
     assert "You have 30 turns. At turn 24 stop new work" in text
     assert "handoff.md (Done / Not done / next step) and result.json" in text
     assert "turns." not in prompts.user_prompt(**kw)
+
+
+def test_every_builtin_role_mentions_human_actions():
+    roles = prompts.builtin_roles()
+    assert {"planner", "programmer", "uiux", "reviewer", "tester", "security", "resolver"} <= set(roles)
+    for role in roles:
+        assert "human_actions" in prompts.system_prompt(role), role
+
+
+def test_human_actions_prompt_documents_the_fields_koi_reads():
+    from koi import human_actions
+    text = prompts.system_prompt("programmer")
+    for field in ("what", "why", "how", "blocking", "setting"):
+        assert f'"{field}"' in text
+    item = {"what": "x", "why": "y", "how": "z", "blocking": True,
+            "setting": {"scope": "global", "key": "k", "value": "v"}}
+    out = human_actions.normalize([item], "programmer")[0]
+    assert out["setting"] == {"scope": "global", "key": "k", "value": "v"}
+    assert out["blocking"] is True
+
+
+def test_planner_prompt_plans_outside_repo_steps_as_human_actions():
+    text = prompts.system_prompt("planner")
+    assert "Outside-the-repo steps" in text
+    assert "- [ ] Human: ..." in text
+    assert "`human_actions`" in text
+    assert "`setting` action on `work_branch`" in text
+    assert "not a programmer ticket" in text
+
+
+def test_role_prompts_are_byte_stable():
+    assert prompts.system_prompt("planner") == prompts.system_prompt("planner")
