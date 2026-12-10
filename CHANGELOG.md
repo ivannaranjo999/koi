@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
+- Bug tickets (`kind: bug`) are scheduled before features of any priority and trigger an automatic release right after they merge, even with other tickets open; a bug whose `ships_with` partner is unmerged still waits (T-130).
 - Ticket **kind** (`feature | bug | chore`) in front matter: `koi idea --bug` (and `goal`), the dashboard's "bug / hotfix" checkbox and **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`), and the planner's classification (`kind` in result.json and in new tickets); missing kind reads as feature, a human's bug is never downgraded (T-129). The "bug / hotfix" checkbox also applies when the idea creates a new project.
 
 ## v0.1.1 (2026-12-10)

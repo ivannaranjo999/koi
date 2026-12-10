@@ -386,7 +386,8 @@ class Engine:
         # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
         remaining = [t for t in tickets if t.id not in busy and self.ready(t, tickets)]
         while remaining:
-            t = min(remaining, key=lambda t: (t.priority, overlap_count(t) > 0, t.number))
+            # bug fixes go before features of any priority
+            t = min(remaining, key=lambda t: (t.kind != "bug", t.priority, overlap_count(t) > 0, t.number))
             remaining.remove(t)
             role = self.role_for(t)
             if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
@@ -1908,7 +1909,7 @@ class Engine:
         for t in pending:
             pend = [p for p in t.ships_with if p in by_id and by_id[p].status != "done"]
             parent = t.meta.get("parent")
-            tickets.append(release_mod.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend))
+            tickets.append(release_mod.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend, t.kind))
         ref = f"refs/heads/{g.work_branch}"
         sha = gitops.git("rev-parse", "--verify", "-q", ref, cwd=repo, check=False)
         lines: list[str] = []
@@ -1951,7 +1952,7 @@ class Engine:
 
         g = self.cfg.git
         tickets, lines, open_children, commits, sha, idle, blocked_long = self._release_inputs()
-        key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent] for t in tickets], default=str).encode()
+        key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent, t.kind] for t in tickets], default=str).encode()
                            + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
                                          g.release_ask_model, idle, blocked_long], sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
