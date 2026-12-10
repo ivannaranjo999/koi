@@ -94,3 +94,24 @@ def test_unbounded_cycle():
     assert any("max_loops" in e for e in w.validate(_stages(*specs)))
     specs[1]["max_loops"] = 2  # one bounded stage in the cycle is enough
     assert w.validate(_stages(*specs)) == []
+
+
+def test_stage_tool_is_optional_and_parsed():
+    wf = w.parse_workflow([{"id": "a", "roles": ["planner"]}, {"id": "b", "roles": ["programmer"], "tool": "claude"},
+                         {"id": "done", "kind": "automatic"}])
+    assert [s.tool for s in wf.stages] == [None, "claude", None]
+    assert w.validate(wf) == []
+
+
+def test_unknown_stage_tool_is_rejected_by_validate(fake_tool):
+    wf = w.parse_workflow([{"id": "a", "roles": ["planner"], "tool": "nope"},
+                         {"id": "done", "kind": "automatic"}])
+    errs = w.validate(wf)
+    assert any("unknown tool 'nope'" in e and "claude" in e for e in errs), errs
+    wf.stages[0].tool = "fake"  # a registered executor is fine
+    assert w.validate(wf) == []
+
+
+def test_stage_tool_must_be_a_name():
+    with pytest.raises(ValueError, match="tool must be a name"):
+        w.parse_workflow([{"id": "a", "roles": ["planner"], "tool": ["claude"]}, {"id": "done", "kind": "automatic"}])

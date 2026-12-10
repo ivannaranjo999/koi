@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard **Needs you** panel at the top of the main page lists open human actions (blocking first, hidden when none): ticket link, what, why, how (monospace, copyable) and **Mark done**, which calls the new `POST /api/actions/<ticket>/<id>/resolve` (body `project`); agent text is shown as plain text (T-105).
+- `tool:` project key (default `claude`) and a stage `tool:` in `workflow:` pick the executor per stage; unknown names fail the config load or the stage check, and a run that cannot start with its tool sends the ticket to needs_human (T-094).
 - `human_actions` in an agent's `result.json` (`what`, `why`, `how`, `blocking`, optional `setting`) are stored on the ticket, notified once and listed under "Needs you" in `koi status`, in `GET /api/actions` and in each ticket's JSON; an open blocking one sends the ticket to `needs_human` instead of `done` until `koi actions resolve <ticket> <id>` (T-104).
 - Dashboard **Workflow** tab: add/remove/reorder stages, pick roles, load presets, and edit role prompts with markdown preview, diff against the built-in and reset (`/api/projects/{p}/workflow`, `/roles`; POST or PUT with the page token). `workflow:` blocks are now written with indented lists so later edits keep working.
 - Executor interface (`src/koi/executors/`): the command inside `ctx/run.sh` and the usage parsing now live behind an `Executor` (`RunSpec.tool`, `runs.tool`); only `claude` exists and `run.sh` is byte-identical (T-093).
