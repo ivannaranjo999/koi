@@ -387,6 +387,28 @@ def cmd_set_status(args, status: str, note: str) -> int:
     return 0
 
 
+def cmd_actions(args) -> int:
+    board = Board.for_config(_cfg(args))
+    if args.action == "resolve":
+        if not args.id or not args.action_id:
+            _missing("actions resolve", "ticket, action id")
+        try:
+            print(ops.resolve_human_action(board, args.id, args.action_id))
+        except KeyError as e:
+            print(f"koi: {e.args[0]}", file=sys.stderr)
+            return 1
+        return 0
+    rows = ops.open_human_actions(board)
+    if not rows:
+        print("no open human actions")
+    for t, a in rows:
+        print(f"{t.id} {a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}")
+        for k in ("why", "how"):
+            if a.get(k):
+                print(f"    {k}: {a[k]}")
+    return 0
+
+
 def cmd_retry(args) -> int:
     board = Board.for_config(_cfg(args))
     tid = _pick_ticket(args, board, "retry", first=("needs_human",))
@@ -1052,6 +1074,8 @@ def cmd_workflow(args) -> int:
 # What each choice of a positional argument means, shown after a usage error. Keyed by command, then
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
+    "actions": {"action": {"list": "show open human actions (default)",
+                           "resolve": "mark one done: koi actions resolve T-012 A1"}},
     "service": {"action": {
         "install": "start koi at login (systemd user unit) and start it now",
         "uninstall": "stop and remove the login service",
@@ -1250,6 +1274,12 @@ def _build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("show", help="show a ticket, its latest handoff and runs", epilog=HINT)
     s.add_argument("id", nargs="?")
     s.set_defaults(fn=cmd_show)
+
+    s = sub.add_parser("actions", help="list or resolve what agents asked you to do (human_actions)")
+    s.add_argument("action", choices=["list", "resolve"], nargs="?", default="list")
+    s.add_argument("id", nargs="?", help="ticket id (resolve)")
+    s.add_argument("action_id", nargs="?", help="action id such as A1 (resolve)")
+    s.set_defaults(fn=cmd_actions)
 
     s = sub.add_parser("retry", help="send a ticket back to work (after needs_human)", epilog=HINT)
     s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")

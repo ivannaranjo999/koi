@@ -7,11 +7,12 @@ Every function returns plain text and never prints. Unknown ticket ids raise Key
 from __future__ import annotations
 
 import datetime as dt
+from typing import Any
 
 from koi import brain as brain_mod
-from koi import gitops
+from koi import gitops, human_actions
 from koi import usage as usage_mod
-from koi.board import Board
+from koi.board import Board, Ticket
 from koi.store import Store
 
 STATUS_ICON = {
@@ -113,6 +114,12 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     if any(tot[k]["count"] for k in CONFLICT_KINDS[1:]):
         lines.append("merges: " + ", ".join(f"{k} {v['count']}" + (f" (${v['cost']:.2f})" if v["cost"] else "")
                                             for k, v in tot.items()))
+    mine = open_human_actions(board)
+    if mine:
+        lines.append("Needs you:")
+        for t, a in mine:
+            lines.append(f"  {t.id} {a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}"
+                         f"  (koi actions resolve {t.id} {a['id']})")
     broken = board.broken()
     if broken:
         lines.append("broken tickets (koi skips them; " + broken[0].HINT + "):")
@@ -213,6 +220,25 @@ def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
     msg = set_status(board, t.id, "done", note)
     if t.status != "done":
         apply_brain(cfg, store, board.get(t.id))
+    return msg
+
+
+def open_human_actions(board: Board) -> list[tuple[Any, dict]]:
+    """(ticket, action) for every open human action of every ticket that is not done-and-clean."""
+    return [(t, a) for t in board.tickets() for a in human_actions.open_actions(t)]
+
+
+def resolve_human_action(board: Board, tid: str, action_id: str) -> str:
+    """Mark an action done. Resolving the last blocking one lets a ticket held back from `done` finish."""
+    t = board.get(tid)
+    acts = human_actions.resolve(t, action_id)
+    changes: dict = {"human_actions": acts}
+    msg = f"{t.id}: action {action_id.upper()} resolved"
+    t2 = Ticket(t.path, {**t.meta, "human_actions": acts}, t.body)
+    if t.status == "needs_human" and t.meta.get("return_to") == "done" and not human_actions.blocking_open(t2):
+        changes.update(status="done", return_to=None)
+        msg += "; no blocking actions left, the ticket is done"
+    board.update(t.id, log=f"human action {action_id.upper()} resolved", **changes)
     return msg
 
 

@@ -40,3 +40,7 @@ If the map was wrong, or a file moved or changed role, fix the note and write th
 - Every note except `Log*` and `Decisions` must contain at least one `[[wikilink]]` to a related note (notes without one are dropped).
 
 `Decisions.md` and `Log.md` are append-only: write only your new lines to `out/brain/Decisions.md` (no frontmatter needed), never the whole log; koi appends them after merge and skips duplicates. The last 20 lines of the log are in `ctx/brain/Decisions (tail).md`. To remove a note staged earlier by this ticket, write an empty `out/brain/<Note>.md` or an empty `out/brain/<Note>.md.delete`.
+
+## Things only a human can do
+
+If something needs a person (create an account, set a secret, approve a risky step), add `"human_actions": [{"what": "...", "why": "...", "how": "...", "blocking": false}]` to `result.json`. Set `"blocking": true` only if the ticket must not be called done until it is done. koi shows these in `koi status` and the dashboard and notifies the owner once. Never put secret values in it.
