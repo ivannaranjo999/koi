@@ -143,6 +143,11 @@ class Ticket:
         return str(self.meta.get("role") or "auto")
 
     @property
+    def hotfix(self) -> bool:
+        """True for a hotfix-lane ticket (branches from the release branch). Absent = False."""
+        return bool(self.meta.get("hotfix"))
+
+    @property
     def priority(self) -> int:
         try:
             return int(self.meta.get("priority", 3))
@@ -299,6 +304,7 @@ class Board:
             "pr": None,
             "created": today,
             "updated": now_str(),
+            **({"hotfix": True} if meta.pop("hotfix", False) else {}),
             **meta,
         }
         if not body.strip():
