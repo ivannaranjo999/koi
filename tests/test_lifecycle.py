@@ -310,3 +310,21 @@ def test_help_lists_commands(capsys):
         cli.main(["--help"])
     out = capsys.readouterr().out
     assert "update" in out and "uninstall" in out
+
+
+def test_supervisor_tick_closes_split_parents(home):
+    """The real loop (Supervisor.tick) must close split parents, not only Engine.schedule."""
+    calls = []
+
+    class E:
+        self_updated = False
+
+        def __getattr__(self, name):
+            return lambda *a, **k: calls.append(name)
+
+    sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), smoke_fn=SMOKE_OK)
+    sup.engines = {"koi": E()}
+    sup.process_requests = sup.refresh_projects = sup.schedule = sup.write_state = lambda *a, **k: None
+    sup.write_history = lambda e: None
+    sup.tick()
+    assert "_close_split_parents" in calls

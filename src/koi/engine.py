@@ -475,6 +475,7 @@ class Engine:
             if t.status != "split":
                 continue
             kids = [c for c in tickets if str(c.meta.get("parent") or "") == t.id]
+            # A split parent with no children at all has nothing to wait for, so it closes too.
             if any(c.status not in ("done", "dropped") for c in kids):
                 continue
             why = self._blocking_why(t.id)
