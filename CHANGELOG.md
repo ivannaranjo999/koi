@@ -2,6 +2,9 @@
 
 ## Unreleased
 - New pure `koi.sweep` module (run a test command, rerun failures to split failing from flaky, `fingerprint` for dedupe) and a `sweeps` table in the store with `add_sweep`/`recent_sweeps`; not wired into the engine yet (T-167).
+
+## v0.1.3 (2026-12-10)
+- Release tab shows the real last tag with its date (newest `v*` tag reachable from the work branch; never `null`), since when a release is blocked by an idea's open tickets (`blocked_since`), and the new `git.release_max_wait_days` (default 3, 0 = never) releases the finished work after that wait (T-112).
 - A usage/budget pause (`paused_until`) now stops only AI stages: `tool: command` stages, merges, `verify_command`, releases and issue sync keep running; a human pause (`paused`) still stops all new runs (T-164).
 - Split tickets inherit the parent's priority; a child's own `priority` is used only with a `priority_reason` in its file (the reason is logged on the ticket) (T-118).
 - Every commit koi makes for a ticket (agent, leftovers, merge, conflict resolution, release) gets a `Co-authored-by` trailer for the requester (or `git.co_author`); koi stays author and committer (T-141).
