@@ -137,3 +137,26 @@ def test_workflow_view_offers_presets_and_page_has_tab(web):
     assert [s["id"] for s in d["preset_stages"]["solo"]] == ["backlog", "in_progress", "done"]
     html = call(web + "/")[1]
     assert 'data-tab="workflow"' in html and 'id="tab-workflow"' in html
+
+
+def test_view_carries_legend_side_lanes_and_release_only_when_branches_differ(web):
+    d = get(web, W)[1]
+    assert d["legend"]["agent"] == "an AI works on it" and set(d["legend"]) == {"agent", "automatic", "human"}
+    assert [s["id"] for s in d["side_lanes"]] == ["needs_human", "paused"]
+    assert [s["label"] for s in d["side_lanes"]] == ["Needs you", "Paused"]
+    settings_mod.set_value("project", "webby", "git.work_branch", "main")  # same as release_branch
+    assert get(web, W)[1]["release"]["enabled"] is False
+    settings_mod.set_value("project", "webby", "git.work_branch", "dev")
+    rel = get(web, W)[1]["release"]
+    assert rel["enabled"] is True and rel["work_branch"] == "dev" and rel["unreleased"] == []
+    assert rel["next_check"].startswith("every ") and rel["next_check"].endswith("while koi runs")
+
+
+def test_served_page_has_no_pick_up_and_saving_still_works_with_view_fields(web):
+    html = call(web + "/")[1]
+    assert "pick up" not in html.lower()
+    st = stages(web)
+    assert "label" in st[0] and "description" in st[0]  # view-only fields ride along in the editor
+    assert post(web, W, {"stages": st})[0] == 200  # first save writes the workflow block
+    status, d = post(web, W, {"stages": stages(web)})
+    assert status == 200 and d["changed"] is False

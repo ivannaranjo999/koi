@@ -164,6 +164,11 @@ details.fam{margin:6px 0 10px}
 .wfroles label{display:inline-flex;gap:5px;align-items:center;margin:0 12px 2px 0;color:var(--fg,inherit);font-size:12.5px}
 .wfroles input{width:auto;accent-color:var(--koi)}
 .wferr{color:var(--bad);font-size:12.5px;margin:4px 0}
+.wflegend{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:baseline;margin:0 0 12px;font-size:12.5px}
+.wflegend dt{white-space:nowrap}.wflegend dd{margin:0;color:var(--muted)}
+.wfside,.wfrel{border:1px dashed var(--line);border-radius:12px;padding:10px 12px;margin:12px 0 0}
+.wfside h2,.wfrel h2{margin-top:0}.wfside ul{margin:0;padding-left:18px}.wfside li{margin-bottom:6px}
+.wfrel{border-style:solid}.wfkindhint{font-size:11.5px;color:var(--muted);margin-top:2px}
 ul.wferrs{margin:0 0 12px;padding-left:20px}
 .roled{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:800px){.roled{grid-template-columns:1fr}}
@@ -268,7 +273,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 <script>
 "use strict";
 let TOKEN = "__KOI_TOKEN__";
-const COLS = [["backlog","Ideas"],["planned","Planned"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["split","Split"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]];
+const COLS = [["backlog","Ideas"],["planned","Ready"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["split","Split"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]]; // fallback only: same labels as workflow.LANES (test_web_static)
 const $ = s => document.querySelector(s);
 let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
 
@@ -766,35 +771,71 @@ function wfSel(label, id, value, options, onchange){
   return el("div",{}, el("label",{for:id},label), sel);
 }
 function wfMove(i, d){ const j=i+d; if (j<0||j>=WF.stages.length) return; [WF.stages[i],WF.stages[j]]=[WF.stages[j],WF.stages[i]]; renderWorkflow(`wf-${WF.stages[j].id}-${d<0?"up":"down"}`); }
+// Per-kind fields: Model and Roles only for agent stages; the end stage (done) has no routing fields.
+// ready_to_merge's kind follows git.auto_merge (shown read-only, set by the server).
+const WF_STD_KINDS = {agent:"an AI works on it", automatic:"koi does it without AI", human:"waits for you"};
 function wfStage(st, i){
   const k = "wf-"+st.id; const n = WF.stages.length;
   const targets = WF.stages.map(x=>x.id);
+  const derived = st.id==="ready_to_merge";
+  const kind = st.kind||"agent";
+  const isEnd = st.id==="done";
   const hd = el("div",{class:"hd"}, el("span",{class:"num","aria-hidden":"true"},i+1));
   if (st._new) hd.append(el("input",{id:k+"-id",class:"grow","aria-label":"Stage id (becomes the ticket status)",value:st.id,placeholder:"stage id, e.g. security",
     onchange:e=>{ st.id = e.target.value.trim().replace(/\s+/g,"_"); renderWorkflow(); }}));
-  else hd.append(el("strong",{class:"grow"}, st.id));
-  hd.append(el("input",{id:k+"-title","aria-label":`Title of stage ${st.id}`,value:st.title||"",placeholder:"title",style:"max-width:200px",oninput:e=>st.title=e.target.value}));
+  else hd.append(el("strong",{class:"grow"}, st.label || st.title || st.id), el("code",{class:"small"}, st.id));
+  hd.append(el("input",{id:k+"-title","aria-label":`Title of stage ${st.id} (used for custom stage ids)`,value:st.title||"",placeholder:"title",style:"max-width:200px",oninput:e=>st.title=e.target.value}));
   const cnt = (WF.data.counts||{})[st.id]; if (cnt && !st._new) hd.append(el("span",{class:"tag"},`${cnt} ticket${cnt>1?"s":""}`));
   hd.append(
     el("button",{type:"button",id:k+"-up",class:"ghost","aria-label":`Move ${st.id} up`,disabled:i===0,onclick:()=>wfMove(i,-1)},"↑"),
     el("button",{type:"button",id:k+"-down",class:"ghost","aria-label":`Move ${st.id} down`,disabled:i===n-1,onclick:()=>wfMove(i,1)},"↓"),
     el("button",{type:"button",class:"danger","aria-label":`Remove stage ${st.id}`,onclick:()=>{ WF.stages.splice(i,1); renderWorkflow("wfAdd"); }},"Remove"));
-  const grid = el("div",{class:"wfgrid"},
-    wfSel("Kind",k+"-kind",st.kind,WF.data.kinds,v=>st.kind=v),
-    wfSel("Model",k+"-model",st.model||"auto",WF.data.models,v=>st.model=v),
+  const shown = [];
+  if (st.description) shown.push(el("div",{class:"small muted"}, st.description));
+  const kindCtl = derived
+    ? el("div",{}, el("label",{for:k+"-kind"},"Kind"), el("span",{class:"tag",id:k+"-kind"}, kind), el("div",{class:"wfkindhint"}, "set by git.auto_merge in Settings"))
+    : wfSel("Kind",k+"-kind",kind,WF.data.kinds,v=>{ st.kind=v;
+        if (v!=="agent"){ st.roles=[]; st.model="auto"; st.tools=null; st.max_turns=null; }   // agent-only fields go with the kind
+        renderWorkflow(k+"-kind"); });
+  const fields = [kindCtl];
+  if (kind==="agent") fields.push(wfSel("Model",k+"-model",st.model||"auto",WF.data.models,v=>st.model=v));
+  if (!isEnd) fields.push(
     wfSel("On pass → ",k+"-pass",st.on_pass,[...targets,"done"].filter((x,j,a)=>a.indexOf(x)===j),v=>st.on_pass=v),
     wfSel("On fail → ",k+"-fail",st.on_fail,[...targets,"needs_human"].filter((x,j,a)=>a.indexOf(x)===j),v=>st.on_fail=v),
     el("div",{}, el("label",{for:k+"-loops"},"Max loops (0 = unlimited)"),
       el("input",{type:"number",id:k+"-loops",min:0,step:1,value:st.max_loops,onchange:e=>st.max_loops=parseInt(e.target.value,10)||0})));
-  const roles = el("fieldset",{class:"wfroles"}, el("legend",{},"Roles (run in this order; kind “agent” only)"),
+  const grid = el("div",{class:"wfgrid"}, ...fields);
+  const kids = [hd, ...shown, grid];
+  if (kind==="agent") kids.push(el("fieldset",{class:"wfroles"}, el("legend",{},"Roles (run in this order; kind “agent” only)"),
     ...[...new Set([...(st.roles||[]), ...WF.data.roles])].map(r=>{
       const cb = el("input",{type:"checkbox",id:`${k}-r-${r}`,onchange:e=>{ st.roles = e.target.checked ? [...(st.roles||[]),r] : st.roles.filter(x=>x!==r); }});
-      cb.checked = (st.roles||[]).includes(r); return el("label",{for:cb.id},cb,r); }));
-  return el("div",{class:"wfstage",role:"group","aria-label":`Stage ${st.id}`}, hd, grid, roles);
+      cb.checked = (st.roles||[]).includes(r); return el("label",{for:cb.id},cb,r); })));
+  return el("div",{class:"wfstage",role:"group","aria-label":`Stage ${st.id}`}, ...kids);
 }
 function wfRemovedOccupied(){
   const keep = new Set(WF.stages.map(s=>s.id));
   return WF.orig.filter(id=>!keep.has(id) && (WF.data.counts||{})[id]);
+}
+function wfLegend(){
+  const leg = WF.data.legend || WF_STD_KINDS;
+  return el("dl",{class:"wflegend","aria-label":"Legend"}, Object.entries(leg).flatMap(([kind,text])=>[
+    el("dt",{}, el("span",{class:"tag"}, kind)), el("dd",{}, text)]));
+}
+// Side lanes: where a ticket waits outside the pipeline. Counts come from the API; text explains how a ticket gets there.
+const WF_SIDE_WHY = {needs_human:"A stage fails into it, or an agent asks for a decision. Open the ticket to answer.",
+  paused:"set aside by you; koi ignores it until you move it back."};
+function wfSideLanes(lanes){
+  return el("section",{class:"wfside","aria-label":"Side lanes"}, el("h2",{},"Side lanes"),
+    el("p",{class:"small muted"},"Not stages: a ticket is here instead of in the pipeline."),
+    el("ul",{}, lanes.map(s=>el("li",{}, el("strong",{}, s.label), ` (${s.count} ticket${s.count===1?"":"s"}): ${s.description}. `,
+      WF_SIDE_WHY[s.id]||""))));
+}
+// Released: read-only, after Done. Shown only when work_branch and release_branch differ (server decides `enabled`).
+function wfReleased(r){
+  const list = (r.unreleased||[]).length ? `Done but not released: ${r.unreleased.join(", ")}.` : "Nothing done is waiting for a release.";
+  return el("section",{class:"wfrel","aria-label":"Released step"}, el("h2",{},"Released"),
+    el("p",{class:"small muted"}, `Read-only. Done tickets reach ${r.release_branch} from ${r.work_branch} through a release, not through a stage.`),
+    el("p",{}, list), el("p",{class:"small muted"}, `Next release check: ${r.next_check}.`));
 }
 function renderWorkflow(focusId){
   const pane = $("#tab-workflow"); const d = WF.data; const kids = [];
@@ -808,6 +849,7 @@ function renderWorkflow(focusId){
     el("button",{type:"button",id:"wfAdd",onclick:()=>{ let n=1; while (WF.stages.some(s=>s.id==="stage_"+n)) n++;
       WF.stages.push({id:"stage_"+n,title:"",kind:"agent",roles:[],model:"auto",on_pass:"done",on_fail:"needs_human",max_loops:3,_new:true}); renderWorkflow(`wf-stage_${n}-id`); }},"Add stage"),
     el("button",{type:"button",class:"primary",id:"wfSave",onclick:saveWorkflow},"Save workflow")));
+  kids.push(wfLegend());
   if (WF.errors.length) kids.push(el("ul",{class:"wferrs wferr",role:"alert",id:"wfErrors"}, WF.errors.map(x=>el("li",{},x))));
   const gone = wfRemovedOccupied();
   if (gone.length){
@@ -817,6 +859,8 @@ function renderWorkflow(focusId){
         WF.stages.map(s=>{ const o=el("option",{value:s.id},s.id); o.selected=s.id===WF.moveTo; return o; }))));
   }
   WF.stages.forEach((st,i)=>kids.push(wfStage(st,i)));
+  if (d.release && d.release.enabled) kids.push(wfReleased(d.release));
+  kids.push(wfSideLanes(d.side_lanes||[]));
   kids.push(el("h2",{style:"margin-top:22px"},"Role prompts"), roleEditor());
   pane.replaceChildren(...kids);
   if (focusId){ const f = document.getElementById(focusId); if (f && !f.disabled) f.focus(); }
