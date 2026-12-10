@@ -122,6 +122,27 @@ th{color:var(--muted);font-weight:500}
 .tabs{display:flex;gap:6px;margin-bottom:12px}
 .tabs button.on{border-color:var(--koi);color:var(--koi2)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#tab-settings{flex:1;min-height:0;overflow:auto}
+.setbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+.setbar select{width:auto;min-width:200px}
+.setbar .grow{flex:1}
+.restart{border:1px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:rgba(245,197,96,.08)}
+.restart code,.setf code{background:#061a20;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+fieldset.setg{border:1px solid var(--line);border-radius:12px;margin:0 0 14px;padding:10px 14px 4px;background:rgba(8,33,41,.4)}
+fieldset.setg legend{padding:0 8px;color:var(--koi2);font-weight:600;text-transform:capitalize}
+.setf{padding:10px 0;border-bottom:1px solid rgba(29,81,99,.5)}
+.setf:last-child{border-bottom:0}
+.setf label.name{display:block;font-weight:600;margin-bottom:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.setf .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.setf .ctl input:not([type=checkbox]),.setf .ctl select{flex:1;min-width:160px;max-width:420px}
+.setf input[type=checkbox]{width:20px;height:20px;accent-color:var(--koi)}
+.setf .help,.setf .hint{color:var(--muted);font-size:12px;margin-top:4px}
+.setf .err{color:var(--bad);font-size:12.5px;margin-top:4px}
+.setf input[aria-invalid=true],.setf select[aria-invalid=true]{border-color:var(--bad)}
+.setf .badge{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.setf .badge.ok{color:var(--ok);border-color:#2a6b55}
+.setf .badge.warn{color:var(--warn);border-color:#6b5a2a}
+details.fam{margin:6px 0 10px}
 </style>
 </head>
 <body>
@@ -165,6 +186,7 @@ th{color:var(--muted);font-weight:500}
         <button data-tab="release" role="tab" id="relTab">Release</button>
         <button data-tab="history" role="tab">History</button>
         <button data-tab="summary" role="tab">Project summary</button>
+        <button data-tab="settings" role="tab">Settings</button>
       </div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
@@ -172,6 +194,7 @@ th{color:var(--muted);font-weight:500}
       <div id="tab-release" hidden></div>
       <div id="tab-history" hidden></div>
       <div id="tab-summary" hidden></div>
+      <div id="tab-settings" hidden></div>
     </div>
   </section>
 
@@ -238,7 +261,7 @@ async function api(path, body){
   let r = await fetch(path, requestOpts(body));
   if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body));
   const data = await r.json().catch(()=>({error:r.statusText}));
-  if (!r.ok) throw new Error(data.error||r.statusText);
+  if (!r.ok){ const err = new Error(data.error||r.statusText); if (data.errors) err.errors = data.errors; throw err; }
   return data;
 }
 function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
@@ -529,6 +552,114 @@ async function openRun(project, r){
   state.drawer = null;
   loadTranscript(project, r.id, pre, false);
 }
+
+// ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
+const SET = {scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
+const setUrl = scope => scope==="global" ? "/api/settings" : `/api/projects/${scope}/settings`;
+function setScopeNow(){
+  const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
+  if (!SET.scope || (SET.scope!=="global" && !projects.includes(SET.scope))) SET.scope = projects.includes(state.selected)?state.selected:"global";
+  return SET.scope;
+}
+async function loadSettings(keepErrors){
+  const pane = $("#tab-settings"); const scope = setScopeNow();
+  try{ SET.data = await api(setUrl(scope)); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load settings: "+e.message)); return; }
+  if (!keepErrors) SET.errors = {};
+  renderSettings();
+}
+function setText(v){ return v===null||v===undefined ? "" : Array.isArray(v) ? v.join(", ") : String(v); }
+function setField(s){
+  const id = "set-"+s.key.replace(/[^a-z0-9]/gi,"-");
+  const wrap = el("div",{class:"setf","data-key":s.key});
+  const err = SET.errors[s.key];
+  const describe = [id+"-help"].concat(err?[id+"-err"]:[]).join(" ");
+  const ctl = el("div",{class:"ctl"});
+  wrap.append(el("label",{class:"name",for:id},s.key));
+  if (s.secret){
+    const status = el("span",{class:"badge "+(s.set?"ok":"warn"),id:id+"-state"}, s.set?"set":"not set");
+    const input = el("input",{type:"password",id,autocomplete:"new-password","data-secret":s.key,"aria-describedby":describe,
+      placeholder:s.set?"type a new value to replace it":"paste the value",value:""});
+    ctl.append(status,input);
+    if (s.set) ctl.append(el("button",{type:"button",class:"danger",onclick:()=>saveSettings({[s.key]:""}, [], `${s.key} cleared`)},"Clear"));
+  } else {
+    let input;
+    if (s.type==="bool"){ input = el("input",{type:"checkbox",id,"aria-describedby":describe}); input.checked = !!s.value; }
+    else if (s.type==="enum"){ input = el("select",{id,"aria-describedby":describe}, s.choices.map(c=>{ const o=el("option",{value:c},c); o.selected = c===s.value; return o; })); }
+    else if (s.type==="int"||s.type==="float"){ input = el("input",{type:"number",id,step:s.type==="int"?"1":"any",min:s.min,max:s.max,value:setText(s.value),"aria-describedby":describe}); }
+    else { input = el("input",{type:"text",id,value:setText(s.value),"aria-describedby":describe,autocomplete:"off",spellcheck:"false"}); }
+    input.dataset.key = s.key; input.dataset.orig = s.type==="bool" ? String(!!s.value) : setText(s.value); input.dataset.type = s.type;
+    if (err) input.setAttribute("aria-invalid","true");
+    ctl.append(input);
+    if (!s.is_default) ctl.append(el("button",{type:"button",class:"ghost",title:"Remove the value from the file so koi uses the default",
+      onclick:()=>saveSettings({}, [s.key], `${s.key} reset to default`)},"Reset to default"));
+  }
+  wrap.append(ctl);
+  if (s.help) wrap.append(el("div",{class:"help",id:id+"-help"}, s.help+(s.restart?" (applies after a restart)":"")));
+  else wrap.append(el("div",{class:"help",id:id+"-help"}, s.restart?"Applies after a restart.":""));
+  if (!s.secret){
+    const bits = [s.is_default?"default":"default: "+(setText(s.default)||"none")];
+    if (s.min!==null&&s.min!==undefined) bits.push("min "+s.min);
+    if (s.max!==null&&s.max!==undefined) bits.push("max "+s.max);
+    if (s.type.startsWith("list")) bits.push("comma-separated");
+    wrap.append(el("div",{class:"hint"},bits.join(" · ")));
+  }
+  if (err) wrap.append(el("div",{class:"err",id:id+"-err",role:"alert"},err));
+  return wrap;
+}
+function renderSettings(){
+  const pane = $("#tab-settings"); const d = SET.data; const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
+  const sw = el("select",{id:"setScope","aria-label":"Settings scope",onchange:e=>{ SET.scope=e.target.value; SET.errors={}; loadSettings(); }},
+    [["global","Machine-wide"]].concat(projects.map(n=>[n,"Project: "+n])).map(([v,t])=>{ const o=el("option",{value:v},t); o.selected=v===SET.scope; return o; }));
+  const bar = el("div",{class:"setbar"}, el("label",{for:"setScope",class:"sr"},"Settings scope"), sw,
+    el("span",{class:"grow muted small"}, SET.scope==="global" ? "Applies to every project on this machine." : `Only for ${SET.scope}. Machine-wide values are not shown here.`),
+    el("button",{type:"button",class:"primary",id:"setSave",onclick:()=>saveSettings()},"Save changes"));
+  const kids = [bar];
+  if (SET.restart.size){
+    kids.push(el("div",{class:"restart",role:"status"},
+      el("b",{},"Restart koi to apply. "), `Changed: ${[...SET.restart].join(", ")}. Run `, el("code",{},d.restart_command||SET.cmd), " in a terminal. koi never restarts by itself."));
+  }
+  if (SET.errors._) kids.push(el("div",{class:"err",role:"alert"},SET.errors._));
+  const errCount = Object.keys(SET.errors).filter(k=>k!=="_").length;
+  if (errCount) kids.push(el("div",{class:"err",role:"alert"},`${errCount} setting${errCount>1?"s were":" was"} not saved. Fix the marked fields.`));
+  for (const g of d.groups){
+    const items = d.settings.filter(s=>s.group===g.id); if (!items.length) continue;
+    const fs = el("fieldset",{class:"setg"}, el("legend",{},g.id), el("div",{class:"muted small",style:"margin-bottom:4px"},g.help));
+    const fams = new Map();
+    for (const s of items){
+      if (s.family){ if(!fams.has(s.family)) fams.set(s.family,[]); fams.get(s.family).push(s); } else fs.append(setField(s));
+    }
+    for (const [fam, list] of fams){
+      const open = list.some(s=>SET.errors[s.key]||!s.is_default);
+      const det = el("details",{class:"fam"}, el("summary",{},`${fam} (${list.length})`), list.map(setField)); if (open) det.open = true;
+      fs.append(det);
+    }
+    kids.push(fs);
+  }
+  pane.replaceChildren(...kids);
+}
+async function saveSettings(extraChanges, reset, okMsg){
+  const changes = Object.assign({}, extraChanges||{});
+  if (!extraChanges && !reset){
+    document.querySelectorAll("#tab-settings [data-key]").forEach(i=>{
+      if (!(i instanceof HTMLInputElement || i instanceof HTMLSelectElement)) return;
+      const now = i.type==="checkbox" ? String(i.checked) : i.value;
+      if (now!==i.dataset.orig) changes[i.dataset.key] = i.type==="checkbox" ? i.checked : i.value;
+    });
+    document.querySelectorAll("#tab-settings [data-secret]").forEach(i=>{ if (i.value!=="") changes[i.dataset.secret] = i.value; });
+    if (!Object.keys(changes).length) return toast("Nothing changed.");
+  }
+  try{
+    const r = await api(setUrl(setScopeNow()), {changes, reset:reset||[]});
+    SET.errors = {}; for (const k of r.restart_needed||[]) SET.restart.add(k);
+    SET.data = r.settings; if (r.restart_command) SET.cmd = r.restart_command;
+    toast(r.changed ? (okMsg||"Saved. Restart koi to apply.") : "No change.");
+    renderSettings();
+  }catch(e){
+    if (e.errors){ SET.errors = e.errors; toast(e.message, true); renderSettings();
+      const bad = document.querySelector('#tab-settings [aria-invalid="true"]'); if (bad) bad.focus(); }
+    else toast(e.message, true);
+  }
+}
 function closeDrawer(){ $("#drawer").classList.remove("open"); state.drawer=null; }
 
 function selectProject(name){
@@ -571,8 +702,8 @@ $("#projPause").addEventListener("click", ()=>{ const p = state.overview.project
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
-  for (const t of ["board","deps","runs","release","history","summary"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
-  state.tab = b.dataset.tab; if (state.tab==="history") refresh();
+  for (const t of ["board","deps","runs","release","history","summary","settings"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
+  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings();
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
