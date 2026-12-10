@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Tickets record `requested_by: "Name <email>"` (from git `user.name`/`user.email` when created via CLI, dashboard, Telegram or new project; children inherit it) and the new `git.co_author` setting (`Name <email>` or `off`) with a `koi.coauthor` trailer helper; commits do not use it yet (T-140).
 
 ## v0.1.2 (2026-12-10)
 - The scheduler starts tickets further along the workflow first (review before in_progress, testing before review, and so on), then by priority; backlog and planned tickets stay priority-ordered, bugs still go first (T-132).

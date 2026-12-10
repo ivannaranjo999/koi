@@ -133,6 +133,12 @@ class Ticket:
         return normalize_kind(self.meta.get("kind")) or "feature"
 
     @property
+    def requested_by(self) -> str | None:
+        """`Name <email>` of whoever asked for the ticket; None on old tickets or when unknown."""
+        v = self.meta.get("requested_by")
+        return v.strip() if isinstance(v, str) and v.strip() else None
+
+    @property
     def role(self) -> str:
         return str(self.meta.get("role") or "auto")
 

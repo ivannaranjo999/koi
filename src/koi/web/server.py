@@ -26,7 +26,7 @@ from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
+from koi import __version__, coauthor, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -454,7 +454,7 @@ def post_action(path: str, body: dict) -> dict:
         title, _, rest = text.partition("\n")
         details = "\n".join(x for x in (rest.strip(), _text(body, "details", required=False)) if x) or None
         msg = ops.create_goal(Board.for_config(cfg), title[:120], details or (text if len(title) > 120 else None),
-                              _priority(body), kind=_kind(body))
+                              _priority(body), kind=_kind(body), requested_by=coauthor.local_identity(cfg.repo))
         return {"ok": True, "message": msg}
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/kind", path)
     if m:
