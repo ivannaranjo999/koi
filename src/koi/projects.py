@@ -7,7 +7,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from koi import config as config_mod, paths
+from koi import coauthor, config as config_mod, paths
 from koi.board import Board
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -117,5 +117,6 @@ def new_project(name: str, idea: str | None = None, root: Path | None = None, ki
     pdir = init_project(repo, name, **kwargs)
     if idea:
         Board(pdir / "board").create(idea.strip().splitlines()[0][:100], f"## Goal\n{idea.strip()}\n",
-                                     status="backlog", priority=2, kind=kind)
+                                     status="backlog", priority=2, kind=kind,
+                                     **({"requested_by": who} if (who := coauthor.local_identity(repo)) else {}))
     return pdir

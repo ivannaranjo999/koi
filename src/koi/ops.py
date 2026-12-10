@@ -147,12 +147,14 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     return "\n".join(lines)
 
 
-def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3, kind: str = "feature") -> str:
+def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3, kind: str = "feature",
+                requested_by: str | None = None) -> str:
     title = text.strip()
     body = f"## Goal\n{title}\n"
     if details:
         body += f"\n## Details\n{details}\n"
-    t = board.create(title, body, status="backlog", priority=priority, kind=kind)
+    t = board.create(title, body, status="backlog", priority=priority, kind=kind,
+                     **({"requested_by": requested_by} if requested_by else {}))
     if t.kind == "bug":
         return f"{t.id} created as a bug → the planner will pick it up"
     return f"{t.id} created → the planner will pick it up"
