@@ -24,7 +24,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
-from koi import __version__, config as config_mod, depgraph, gitops, ops, paths
+from koi import __version__, config as config_mod, depgraph, gitops, ops, paths, settings as settings_mod
 from koi.board import STATUSES, Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -418,6 +418,11 @@ def post_action(path: str, body: dict) -> dict:
         load_project(m.group(1))
         submit_request("stop_runs", project=m.group(1))
         return {"ok": True, "message": "stopping runs… (the supervisor does this within a few seconds)"}
+    if path == "/api/settings":
+        return save_settings(None, body)
+    m = re.fullmatch(r"/api/projects/([^/]+)/settings", path)
+    if m:
+        return save_settings(m.group(1), body)
     if path == "/api/stop":
         submit_request("stop_runs")
         return {"ok": True, "message": "stopping all runs…"}
@@ -436,8 +441,96 @@ def post_action(path: str, body: dict) -> dict:
     raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")
 
 
+# --------------------------------------------------------------------- settings
+RESTART_COMMAND = "koi down && koi up"
+
+
+class SettingsError(Exception):
+    def __init__(self, errors: dict[str, str]):
+        super().__init__("; ".join(errors.values()))
+        self.errors = errors
+
+
+def _settings_target(project: str | None) -> tuple[str, str | None, str]:
+    """(scope, project name, secret scope). Raises ApiError 404 for an unknown project."""
+    if project is None:
+        return "global", None, "secret_shared"
+    load_project(project)
+    return "project", project, "secret_project"
+
+
+def _settings_for(project: str | None) -> list[settings_mod.Setting]:
+    scope, _, secret_scope = _settings_target(project)
+    return [s for s in settings_mod.all_settings() if (s.scope == secret_scope if s.secret else s.scope == scope)]
+
+
+def settings_view(project: str | None) -> dict:
+    """The settings schema of one scope with current values. Secrets: only {secret, set}, never a value."""
+    scope, name, secret_scope = _settings_target(project)
+    items = []
+    for s in _settings_for(project):
+        cur = settings_mod.get(secret_scope if s.secret else scope, name, s.key)
+        item = {"key": s.key, "type": s.type, "group": s.group, "help": s.help, "restart": s.restart,
+                "secret": s.secret, "choices": list(s.choices), "min": s.min, "max": s.max,
+                "nullable": s.nullable, "family": s.family}
+        if s.secret:
+            item["set"] = bool(cur["set"])
+        else:
+            item.update(default=s.default, value=cur["value"], is_default=cur["is_default"], set=cur["set"])
+        items.append(item)
+    return {"scope": scope, "project": name, "restart_command": RESTART_COMMAND,
+            "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items}
+
+
+def save_settings(project: str | None, body: dict) -> dict:
+    """POST body {changes: {key: value}, reset: [keys]}. 400 {errors: {key: message}} when any value is bad."""
+    scope, name, secret_scope = _settings_target(project)
+    changes, reset = body.get("changes", {}), body.get("reset", [])
+    if not isinstance(changes, dict) or not isinstance(reset, list) or not all(isinstance(k, str) for k in reset):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "changes must be an object and reset a list of keys")
+    known = {s.key: s for s in _settings_for(project)}
+    plan: dict = {}
+    errors: dict[str, str] = {}
+    for key in reset:
+        if key in known:
+            plan[key] = settings_mod.RESET
+        else:
+            errors[key] = f"{key}: not a setting of this scope"
+    for key, raw in changes.items():
+        s = known.get(key)
+        if s is None:
+            errors[key] = f"{key}: not a setting of this scope"
+        elif key in plan:
+            errors[key] = f"{key}: cannot be changed and reset at once"
+        elif s.secret and raw == "":
+            plan[key] = settings_mod.RESET  # an empty secret clears it
+        else:
+            try:
+                settings_mod.validate(s, settings_mod.parse(s, raw))
+                plan[key] = raw
+            except ValueError as e:
+                msg = str(e)
+                errors[key] = f"{key}: invalid secret" if s.secret and isinstance(raw, str) and raw in msg else msg
+    if errors:
+        raise SettingsError(errors)
+    by_scope: dict[str, dict] = {}
+    for key, value in plan.items():
+        by_scope.setdefault(secret_scope if known[key].secret else scope, {})[key] = value
+    written = False
+    try:
+        for sc, ch in by_scope.items():
+            written = bool(settings_mod.apply_changes(sc, name, ch)) or written
+    except ValueError as e:  # the whole file would not load (apply_changes writes nothing then)
+        raise SettingsError({"_": str(e)})
+    restart = [k for k in plan if known[k].restart] if written else []
+    return {"ok": True, "changed": written, "restart_needed": restart, "restart_command": RESTART_COMMAND,
+            "settings": settings_view(project)}
+
+
 # --------------------------------------------------------------------- HTTP
 GETS = [
+    (re.compile(r"/api/settings"), lambda m: settings_view(None)),
+    (re.compile(r"/api/projects/([^/]+)/settings"), lambda m: settings_view(m.group(1))),
     (re.compile(r"/api/overview"), lambda m: overview()),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
@@ -515,6 +608,8 @@ def make_handler(token: str):
                 self._json(200, post_action(path, body))
             except ApiError as e:
                 self._json(e.status, {"error": str(e)})
+            except SettingsError as e:
+                self._json(400, {"error": "some settings were not saved", "errors": e.errors})
             except (ValueError, KeyError) as e:
                 self._json(400, {"error": str(e)})
             except Exception as e:

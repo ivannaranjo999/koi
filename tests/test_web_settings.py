@@ -1,0 +1,117 @@
+"""Dashboard Settings API and page (T-072)."""
+
+import json
+
+import pytest
+
+from koi import paths
+from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
+
+SECRET = "sk-ant-SUPERSECRET-12345"
+
+
+def post(web, path, body, **kw):
+    status, text = call(web + path, body, **kw)
+    return status, json.loads(text)
+
+
+def test_get_global_and_project_schema_grouped(web):
+    status, text = call(web + "/api/settings")
+    assert status == 200
+    d = json.loads(text)
+    keys = {s["key"]: s for s in d["settings"]}
+    assert keys["max_parallel"]["type"] == "int" and keys["max_parallel"]["min"] == 1
+    assert keys["max_parallel"]["help"] and keys["max_parallel"]["group"] == "limits"
+    assert "restart" in keys["max_parallel"] and d["restart_command"] == "koi down && koi up"
+    assert {g["id"] for g in d["groups"]} >= {"billing", "git", "models", "notifications", "runner", "brain"}
+    assert "git.push" not in keys  # project scope only
+    p = json.loads(call(web + "/api/projects/webby/settings")[1])
+    pk = {s["key"] for s in p["settings"]}
+    assert "git.push" in pk and "max_parallel" not in pk
+    assert call(web + "/api/projects/nope/settings")[0] == 404
+
+
+def test_secrets_never_in_get_or_post_responses(web):
+    status, body = post(web, "/api/settings", {"changes": {"ANTHROPIC_API_KEY": SECRET}})
+    assert status == 200 and body["changed"]
+    assert SECRET not in json.dumps(body)
+    assert SECRET in paths.secrets_env().read_text()
+    text = call(web + "/api/settings")[1]
+    assert SECRET not in text
+    s = next(x for x in json.loads(text)["settings"] if x["key"] == "ANTHROPIC_API_KEY")
+    assert s == {**s, "secret": True, "set": True} and "value" not in s and "default" not in s
+    # empty string clears it
+    status, body = post(web, "/api/settings", {"changes": {"ANTHROPIC_API_KEY": ""}})
+    assert status == 200
+    assert SECRET not in paths.secrets_env().read_text()
+    s = next(x for x in body["settings"]["settings"] if x["key"] == "ANTHROPIC_API_KEY")
+    assert s["set"] is False
+
+
+def test_bad_secret_error_does_not_echo_value(web):
+    status, body = post(web, "/api/settings", {"changes": {"ANTHROPIC_API_KEY": "a\nb" + SECRET}})
+    assert status == 400 and SECRET not in json.dumps(body)
+
+
+def test_post_writes_file_keeps_comments_and_backs_up(web, home):
+    f = home / "config" / "koi.yaml"
+    f.write_text("# my comment\nmax_parallel: 2\ndashboard: false\n")
+    status, body = post(web, "/api/settings", {"changes": {"max_parallel": 3}})
+    assert status == 200, body
+    assert body["restart_needed"] == ["max_parallel"]
+    text = f.read_text()
+    assert "# my comment" in text and "max_parallel: 3" in text
+    backups = list(paths.config_backups_dir().glob("*koi.yaml"))
+    assert backups, "the writer made a backup"
+    # string numbers from form inputs parse too, and reset removes the key
+    status, body = post(web, "/api/settings", {"changes": {"max_parallel": "4"}})
+    assert status == 200 and "max_parallel: 4" in f.read_text()
+    status, body = post(web, "/api/settings", {"reset": ["max_parallel"]})
+    assert status == 200 and "max_parallel" not in f.read_text()
+    mp = next(s for s in body["settings"]["settings"] if s["key"] == "max_parallel")
+    assert mp["is_default"] is True
+
+
+def test_validation_errors_are_per_field_and_write_nothing(web, home):
+    f = home / "config" / "koi.yaml"
+    before = f.read_text()
+    status, body = post(web, "/api/settings", {"changes": {"max_parallel": 0, "dashboard": "maybe", "nope": 1}})
+    assert status == 400
+    assert set(body["errors"]) == {"max_parallel", "dashboard", "nope"}
+    assert f.read_text() == before
+
+
+def test_project_settings_roundtrip(web, home):
+    status, body = post(web, "/api/projects/webby/settings", {"changes": {"git.push": True}})
+    assert status == 200, body
+    assert "push: true" in paths.project_config("webby").read_text()
+    d = json.loads(call(web + "/api/projects/webby/settings")[1])
+    push = next(s for s in d["settings"] if s["key"] == "git.push")
+    assert push["value"] is True and push["set"] is True
+    # a global key is rejected in a project scope
+    status, body = post(web, "/api/projects/webby/settings", {"changes": {"max_parallel": 2}})
+    assert status == 400 and "max_parallel" in body["errors"]
+    assert post(web, "/api/projects/nope/settings", {"changes": {}})[0] == 404
+
+
+def test_settings_post_needs_token_and_local_host(web, home):
+    f = home / "config" / "koi.yaml"
+    before = f.read_text()
+    body = {"changes": {"max_parallel": 5}}
+    assert call(web + "/api/settings", body, token=None)[0] == 403
+    assert call(web + "/api/settings", body, token="wrong")[0] == 403
+    assert call(web + "/api/settings", body, host="evil.example:7777")[0] == 403
+    assert call(web + "/api/settings", host="evil.example:7777")[0] == 403
+    assert f.read_text() == before
+
+
+def test_settings_post_body_must_be_well_formed(web):
+    assert post(web, "/api/settings", {"changes": [1]})[0] == 400
+    assert post(web, "/api/settings", {"reset": "max_parallel"})[0] == 400
+
+
+def test_page_has_settings_tab():
+    from koi.web import server
+    html = (server.STATIC / "index.html").read_text()
+    assert 'data-tab="settings"' in html and 'id="tab-settings"' in html
+    assert 'type:"password"' in html and "Reset to default" in html and "Restart koi to apply" in html
