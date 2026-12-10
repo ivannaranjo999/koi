@@ -324,7 +324,8 @@ def _idea_flow(args) -> tuple[str, str | None, int] | None:
 def cmd_goal(args) -> int:
     if args.text:
         cfg = _cfg(args)
-        print(ops.create_goal(Board(cfg.board_dir), " ".join(args.text), args.details, args.priority))
+        print(ops.create_goal(Board(cfg.board_dir), " ".join(args.text), args.details, args.priority,
+                              kind="bug" if args.bug else "feature"))
         return 0
     if not prompt.interactive(args):
         _missing(args.cmd, "text")
@@ -334,7 +335,7 @@ def cmd_goal(args) -> int:
         print("nothing created")
         return 1
     title, details, priority = made
-    print(ops.create_goal(Board(cfg.board_dir), title, details, priority))
+    print(ops.create_goal(Board(cfg.board_dir), title, details, priority, kind="bug" if args.bug else "feature"))
     return 0
 
 
@@ -1276,6 +1277,7 @@ def _build_parser() -> argparse.ArgumentParser:
         s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
         s.add_argument("--details")
         s.add_argument("--priority", type=int, default=3)
+        s.add_argument("--bug", action="store_true", help="a bug or hotfix (kind: bug) instead of a feature")
         s.set_defaults(fn=cmd_goal)
 
     s = sub.add_parser("new", help="add a ticket")

@@ -201,6 +201,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
       <textarea id="ideaText" placeholder="Describe what you want. One line is fine: “Add dark mode”. The planner decides the details and splits big ideas into tickets."></textarea>
       <div class="row">
         <select id="ideaPriority" class="fit" aria-label="Priority"></select>
+        <label class="small"><input type="checkbox" id="ideaBug"> bug / hotfix</label>
         <span class="muted small" id="ideaHint"></span>
         <button class="primary" id="ideaSend">Send idea</button>
       </div>
@@ -543,6 +544,10 @@ async function openTicket(project, id){
         el("button",{class:"fit",onclick:send},"Send answer & continue"),
         el("button",{class:"fit ghost",onclick:async()=>{ if (confirm("Mark this ticket done without answering?") && await act(`${base}/done`)) closeDrawer(); }},"Mark done")));
   }
+  let kindRow = null;
+  if ((t.kind||"feature")!=="bug"){
+    kindRow = el("div",{class:"row"}, el("button",{class:"fit ghost",onclick:()=>act(`/api/projects/${project}/tickets/${id}/kind`,{kind:"bug"})},"Mark as bug"));
+  }
   let prio = null;
   if (t.status==="backlog" || t.status==="planned"){
     const sel = prioSelect("Ticket priority", t.priority);
@@ -550,8 +555,8 @@ async function openTicket(project, id){
   }
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model, r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   $("#dBody").replaceChildren(
-    el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
-    blocked, actions, prio,
+    el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
+    blocked, actions, prio, kindRow,
     ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
     el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
@@ -949,14 +954,15 @@ $("#ideaSend").addEventListener("click", async ()=>{
   const text = $("#ideaText").value.trim(); const proj = $("#ideaProject").value;
   if (!text) return toast("Write the idea first.", true);
   const priority = Number($("#ideaPriority").value);
+  const kind = $("#ideaBug").checked ? "bug" : "feature";
   let r;
   if (proj==="__new__"){
     const name = $("#newName").value.trim();
     if (!name) return toast("Name the new project.", true);
     r = await act("/api/projects",{mode:"new", name, idea:text, auto_merge:true});
     if (r) state.selected = name.toLowerCase().replace(/\s+/g,"-");
-  } else r = await act(`/api/projects/${proj}/ideas`,{text, priority});
-  if (r){ $("#ideaText").value=""; $("#newName").value=""; $("#ideaPriority").value="3"; }
+  } else r = await act(`/api/projects/${proj}/ideas`,{text, priority, kind});
+  if (r){ $("#ideaText").value=""; $("#newName").value=""; $("#ideaPriority").value="3"; $("#ideaBug").checked=false; }
 });
 $("#ideaText").addEventListener("keydown", e=>{ if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) $("#ideaSend").click(); });
 // "Add": detect the setup for the path (what koi found, editable), then add with the chosen values.

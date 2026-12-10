@@ -1131,3 +1131,45 @@ def test_unknown_tool_at_run_time_sends_ticket_to_needs_human(cfg):
     assert t.status == "needs_human"
     assert e.runner.started == [] and e.store.runs(t.id) == []  # no run record for a run that never started
     assert any("nope" in ev["message"] for ev in e.store.events(limit=50))
+
+
+def _planner_kind(kind_out):
+    def agent(role, spec):
+        if role == "planner":
+            result = {"status": "success", "summary": "plan"}
+            if kind_out is not None:
+                result["kind"] = kind_out
+            write_result(spec, result, "plan\n")
+    return agent
+
+
+@pytest.mark.parametrize("human, planned, expected", [
+    ("feature", "bug", "bug"),        # the planner classifies a plain idea as a bug
+    ("bug", "feature", "bug"),        # a human's bug is never downgraded
+    ("feature", "chore", "chore"),
+    ("feature", "epic", "feature"),   # unknown values are ignored
+    ("feature", None, "feature"),     # no kind in the result: the ticket keeps its kind
+])
+def test_planner_kind_is_stored_unless_human_marked_bug(cfg, human, planned, expected):
+    e = make_engine(cfg, _planner_kind(planned))
+    e.board.create("Thing", kind=human)
+    e.tick(); e.tick()  # planner runs and its result is collected
+    assert e.board.get("T-001").kind == expected
+    assert e.board.get("T-001").status != "backlog"
+
+
+def test_split_parts_take_their_own_kind_or_the_parents(cfg):
+    def splitter(role, spec):
+        if role == "planner":
+            d = spec.workdir / "out" / "tickets"
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "01-fix.md").write_text("---\ntitle: Fix\nkind: bug\n---\n## Goal\nx\n")
+            (d / "02-tidy.md").write_text("---\ntitle: Tidy\nkind: nonsense\n---\n## Goal\ny\n")
+            write_result(spec, {"status": "success", "summary": "split", "kind": "bug"})
+
+    e = make_engine(cfg, splitter)
+    e.board.create("Chore goal", kind="chore")
+    e.tick(); e.tick()
+    assert e.board.get("T-002").kind == "bug"
+    assert e.board.get("T-003").kind == "chore"  # unknown part kind: inherits the parent's
+    assert e.board.get("T-001").kind == "chore"  # a split parent keeps its kind (the planner's kind is for one ticket)

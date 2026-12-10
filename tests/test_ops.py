@@ -230,3 +230,20 @@ def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
 def test_cost_text_without_merges_has_no_conflict_section(env):
     cfg, store, board = env
     assert "Merge conflicts" not in ops.cost_text(cfg, store, board, "month")
+
+
+def test_create_goal_kind_bug_and_default_feature(env):
+    _, _, board = env
+    msg = ops.create_goal(board, "Crash on save", kind="bug")
+    assert msg == "T-001 created as a bug → the planner will pick it up"
+    ops.create_goal(board, "Nicer export")
+    kinds = {t.title: t.kind for t in board.tickets()}
+    assert kinds == {"Crash on save": "bug", "Nicer export": "feature"}
+
+
+def test_set_kind_marks_bug_and_logs(env):
+    _, _, board = env
+    t = board.create("Login fails")
+    assert ops.set_kind(board, t.id, "bug") == "T-001 marked as bug"
+    got = board.get(t.id)
+    assert got.kind == "bug" and "human: kind -> bug" in got.body
