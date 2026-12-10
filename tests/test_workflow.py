@@ -115,3 +115,27 @@ def test_unknown_stage_tool_is_rejected_by_validate(fake_tool):
 def test_stage_tool_must_be_a_name():
     with pytest.raises(ValueError, match="tool must be a name"):
         w.parse_workflow([{"id": "a", "roles": ["planner"], "tool": ["claude"]}, {"id": "done", "kind": "automatic"}])
+
+
+def test_depth_counts_from_planned_on():
+    wf = w.default_workflow()
+    assert [wf.depth(i) for i in ["backlog", "planned", "in_progress", "review", "testing", "ready_to_merge"]] \
+        == [0, 0, 1, 2, 3, 4]
+    assert wf.depth("needs_human") == 0  # not a workflow status
+    assert wf.depth("unknown") == 0
+
+
+def test_depth_without_planned_stage_counts_first_stage_as_zero():
+    wf = w.preset("solo")
+    assert [wf.depth(i) for i in ["backlog", "in_progress", w.END]] == [0, 1, 2]
+
+
+def test_depth_with_custom_stage_order():
+    wf = w.Workflow([
+        w.Stage(id="backlog", title="B", kind="agent", roles=["planner"], on_pass="planned"),
+        w.Stage(id="planned", title="P", kind="automatic", roles=[], on_pass="review"),
+        w.Stage(id="review", title="R", kind="agent", roles=["reviewer"], on_pass=w.END),
+        w.Stage(id=w.END, title="D", kind="automatic", roles=[], on_pass=w.END),
+    ])
+    assert wf.depth("review") == 1
+    assert wf.depth("backlog") == 0

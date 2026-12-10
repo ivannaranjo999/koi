@@ -68,6 +68,17 @@ class Workflow:
     def get(self, stage_id: str) -> Stage | None:
         return next((s for s in self.stages if s.id == stage_id), None)
 
+    def depth(self, stage_id: str) -> int:
+        """How far along the pipeline a stage is, for scheduling (further right = higher).
+
+        Depth 0 is the planning end: everything up to and including `planned` (or only the first
+        stage when there is no `planned`), and any status the workflow does not have."""
+        ids = self.ids
+        if stage_id not in ids:
+            return 0
+        base = ids.index("planned") if "planned" in ids else 0
+        return max(0, ids.index(stage_id) - base)
+
 
 def _s(id: str, title: str, kind: str, roles: list[str], on_pass: str, on_fail: str = NEEDS_HUMAN, **kw) -> Stage:
     return Stage(id=id, title=title, kind=kind, roles=roles, on_pass=on_pass, on_fail=on_fail, **kw)
