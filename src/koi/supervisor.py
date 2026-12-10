@@ -149,6 +149,7 @@ class Supervisor:
             self._guard(e, e.ensure_work_branch)
             self._guard(e, e.check_runs)
             self._guard(e, e.sync_remote)
+            self._guard(e, e._close_split_parents)
         self.schedule()
         for e in self.engines.values():
             self._guard(e, e.auto_release)

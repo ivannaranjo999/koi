@@ -128,7 +128,7 @@ def run_row(r) -> dict:
     }
 
 
-def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset()) -> dict:
+def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset(), split_summary: str | None = None) -> dict:
     run = active.get(t.id)
     return {
         "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority, "kind": t.kind,
@@ -137,7 +137,7 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "bounces": t.meta.get("bounces") or 0, "replans": t.meta.get("replans") or 0,
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
         "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
-        "human_actions": t.human_actions,
+        "human_actions": t.human_actions, "split_summary": split_summary,
     }
 
 
@@ -151,7 +151,7 @@ COLUMN_LABELS = {k: v[0] for k, v in workflow_mod.LANES.items()}  # single sourc
 def board_columns(cfg) -> list[dict]:
     """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done."""
     ids = [s for s in cfg.workflow.ids if s != "done"]
-    ids += [s for s in ("needs_human", "paused", "done") if s not in ids]
+    ids += [s for s in ("split", "needs_human", "paused", "done") if s not in ids]
     return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow)} for i in ids]
 
 
@@ -247,7 +247,7 @@ def project_detail(name: str) -> dict:
               for e in store.events(40)]
     tickets = board.tickets()
     waiting = _waiting_ids(cfg, tickets, active)
-    rows = [ticket_row(t, store, active, waiting) for t in tickets]
+    rows = [ticket_row(t, store, active, waiting, board.split_summary(t, tickets)) for t in tickets]
     return {"name": name, "release": release_info(cfg, store, board),
             "broken": [broken_row(b) for b in board.broken()],
             "columns": board_columns(cfg), "tickets": rows, "deps": depgraph.analyze(rows),
@@ -290,7 +290,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     waiting = _waiting_ids(cfg, tickets, active)
     warnings: list[str] = []
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
-    return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
+    return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets)), "text": t.text(), "blocked": blocked_info(t),
             "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
             "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),
