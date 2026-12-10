@@ -160,7 +160,9 @@ On the next start koi creates `koi/dev` from `main` (and pushes it when there is
 
 Every ticket records who asked for it as `requested_by: "Name <email>"` in its front matter. koi takes it from git's `user.name` / `user.email` in the project repo when you run `koi idea`/`goal`, use the dashboard or Telegram, or start a new project; children made from a plan inherit it. If git has no identity, nothing is stored (koi never invents an email). Tickets without the key still load. The helper `koi.coauthor` turns it into a valid `Co-authored-by: Name <email>` trailer (skipping koi's own `koi@localhost`, deduplicated by email).
 
-`git.co_author` overrides the credit, machine-wide (`koi config set git.co_author "Ada <ada@example.com>"`) or per project (`-p NAME`). Use a GitHub noreply address such as `12345+user@users.noreply.github.com` to keep your real email out of commits; `off` adds no credit; unset (`null`) uses the requester. Invalid values are rejected. Commits do not carry the trailer yet.
+`git.co_author` overrides the credit, machine-wide (`koi config set git.co_author "Ada <ada@example.com>"`) or per project (`-p NAME`). Use a GitHub noreply address such as `12345+user@users.noreply.github.com` to keep your real email out of commits; `off` adds no credit; unset (`null`) uses the requester. Invalid values are rejected. 
+
+Every commit koi makes for a ticket (agent commits, leftovers, merge commits, conflict resolutions) ends with a blank line and `Co-authored-by: Name <email>`; a release commit lists every requester of the released tickets once. koi stays author and committer (`koi <koi@localhost>`). It works through a `prepare-commit-msg` hook in each scratch workspace using `git interpret-trailers`; a failure there never blocks a commit, and an agent that commits with `--no-verify` skips it (koi's own commits still carry it).
 
 ## CI parity check
 

@@ -1251,3 +1251,14 @@ def test_candidates_do_not_crash_on_unknown_status(cfg):
     e.board.create("Odd", status="needs_human", role="programmer", priority=1)
     plain = e.board.create("Plain", status="planned", role="programmer", priority=2)
     assert plain.id in [t.id for t, _ in e.candidates()]
+
+
+def test_agent_workspace_carries_requester_trailer(cfg):
+    from koi import coauthor  # noqa: F401
+    cfg.git.co_author = None
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("credit", "", status="planned", requested_by="Ada <ada@example.com>")
+    assert e._trailers([t]) == ["Co-authored-by: Ada <ada@example.com>"]
+    cfg.git.co_author = "off"
+    assert e._trailers([t]) == []
+    assert e._trailers([e.board.create("none", "")]) == []

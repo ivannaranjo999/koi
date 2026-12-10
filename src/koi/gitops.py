@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import subprocess
 import urllib.error
 import urllib.request
@@ -63,7 +64,29 @@ def ensure_work_branch(host: Path, remote: str | None, work: str, release: str) 
         git("fetch", "-q", remote, cwd=host)
 
 
-def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None) -> str:
+def set_trailers(ws: Path, lines: list[str] | None) -> None:
+    """Make every commit made in ws (commit, merge, conclude) end with these trailer lines.
+
+    Installs a `prepare-commit-msg` hook that runs `git interpret-trailers --if-exists addIfDifferent` per line
+    and always exits 0, so a failure never blocks a commit. No lines: the hook is removed. Lines with a
+    newline are rejected (ValueError)."""
+    hook = ws / ".git" / "hooks" / "prepare-commit-msg"
+    lines = [str(l).strip() for l in lines or [] if str(l).strip()]
+    if not lines:
+        hook.unlink(missing_ok=True)
+        return
+    if any("\n" in l or "\r" in l for l in lines):
+        raise ValueError("trailer lines must be single lines")
+    body = ('[ -n "$(tail -c1 "$1")" ] && printf \'\\n\' >> "$1"\n'  # git merge -m leaves no final newline
+            + "".join(f'git interpret-trailers --in-place --if-exists addIfDifferent --trailer {shlex.quote(l)} "$1" '
+                   ">/dev/null 2>&1 || true\n" for l in lines))
+    hook.parent.mkdir(parents=True, exist_ok=True)
+    hook.write_text("#!/bin/sh\n# written by koi: credit the requester\n" + body + "exit 0\n")
+    hook.chmod(0o755)
+
+
+def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None,
+                      trailers: list[str] | None = None) -> str:
     """Create ws as a fresh repo holding the ticket branch (or the base, detached, when branch is None).
 
     Also stores the base as origin/main inside ws so agents can diff against it. That name is internal and
@@ -73,6 +96,7 @@ def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None) -> st
     git("init", "-q", cwd=ws)
     for key, value in AGENT_IDENTITY.items():
         git("config", key, value, cwd=ws)
+    set_trailers(ws, trailers)
     git("fetch", "-q", str(host), f"+{base}:refs/remotes/origin/main", cwd=ws)
     base_sha = git("rev-parse", "refs/remotes/origin/main", cwd=ws)
     if branch and ref_exists(host, f"refs/heads/{branch}"):
@@ -107,29 +131,31 @@ def harvest(host: Path, ws: Path, branch: str) -> str:
     return git("rev-parse", f"refs/heads/{branch}", cwd=host)
 
 
-def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: str) -> tuple[bool, str]:
+def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: str,
+                       trailers: list[str] | None = None) -> tuple[bool, str]:
     """Check out `base` in a fresh ws and merge the branch with a merge commit.
 
     Returns (True, merged sha) or (False, conflicting file list). The host repo is not touched.
     """
-    prepare_workspace(host, ws, base, None)
+    prepare_workspace(host, ws, base, None, trailers)
     git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
     return merge_into_workspace(ws, branch, message)
 
 
 def merge_many_in_workspace(host: Path, ws: Path, base: str,
-                            branches: list[tuple[str, str]]) -> tuple[bool, str, int]:
-    """Merge several (branch, message) pairs in order onto `base` in one fresh ws, one merge commit each.
+                            branches: list[tuple]) -> tuple[bool, str, int]:
+    """Merge several (branch, message[, trailers]) tuples in order onto `base` in one fresh ws, one merge commit each.
 
     Returns (True, final sha, len(branches)) or (False, conflicting files, index of the branch that conflicted).
     The host repo is not touched."""
     if not branches:
         raise GitError("nothing to merge")
-    branch, message = branches[0]
-    ok, info = merge_in_workspace(host, ws, base, branch, message)
+    branch, message, *rest = branches[0]
+    ok, info = merge_in_workspace(host, ws, base, branch, message, rest[0] if rest else None)
     if not ok:
         return False, info, 0
-    for i, (branch, message) in enumerate(branches[1:], start=1):
+    for i, (branch, message, *rest) in enumerate(branches[1:], start=1):
+        set_trailers(ws, rest[0] if rest else None)
         git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
         ok, info = merge_into_workspace(ws, branch, message)
         if not ok:
@@ -222,7 +248,7 @@ def merge_into_workspace(ws: Path, ref: str, message: str) -> tuple[bool, str]:
         return True, git("rev-parse", "HEAD", cwd=ws)
     files = git("diff", "--name-only", "--diff-filter=U", cwd=ws, check=False)
     if files and _resolve_union(ws, files.splitlines()):
-        git("-c", "core.editor=true", "commit", "--no-edit", "-q", cwd=ws)
+        git("-c", "core.editor=true", "commit", "--no-edit", "--cleanup=strip", "-q", cwd=ws)
         return True, git("rev-parse", "HEAD", cwd=ws)
     git("merge", "--abort", cwd=ws, check=False)
     return False, files or proc.stdout.strip() or proc.stderr.strip()
@@ -261,7 +287,7 @@ def abort_merge(ws: Path) -> None:
 
 def conclude_merge(ws: Path) -> str:
     """Commit a merge whose conflicts are all resolved and staged. Returns the merge sha."""
-    git("-c", "core.editor=true", "commit", "--no-edit", "-q", cwd=ws)
+    git("-c", "core.editor=true", "commit", "--no-edit", "--cleanup=strip", "-q", cwd=ws)
     return git("rev-parse", "HEAD", cwd=ws)
 
 
