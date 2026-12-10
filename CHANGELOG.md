@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Release tab shows the real last tag with its date (newest `v*` tag reachable from the work branch; never `null`), since when a release is blocked by an idea's open tickets (`blocked_since`), and the new `git.release_max_wait_days` (default 3, 0 = never) releases the finished work after that wait (T-112).
 - Every commit koi makes for a ticket (agent, leftovers, merge, conflict resolution, release) gets a `Co-authored-by` trailer for the requester (or `git.co_author`); koi stays author and committer (T-141).
 - Tickets record `requested_by: "Name <email>"` (from git `user.name`/`user.email` when created via CLI, dashboard, Telegram or new project; children inherit it) and the new `git.co_author` setting (`Name <email>` or `off`) with a `koi.coauthor` trailer helper; commits do not use it yet (T-140).
 

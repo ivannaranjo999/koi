@@ -1858,6 +1858,7 @@ class Engine:
         self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
         self.store.set("release_failed_at", None)
         self.store.set("release_failed_msg", None)
+        self.store.set("release_blocked_since", None)
         where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
         self.notify(f"{self.cfg.name} released {tag} ({where})"
                     + (f": {', '.join(ids)}" if ids else ""), kind="release")
@@ -1986,7 +1987,8 @@ class Engine:
                                          g.release_ask_model, idle, blocked_long], sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
         if key == self.store.get("release_decision_key") and last:
-            return release_mod.Decision(last["action"], last["reason"]), False
+            d = release_mod.Decision(last["action"], last["reason"], bool(last.get("blocked")))
+            return self._apply_max_wait(d), False
         d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
                                idle, blocked_long)
         if d.action == "unsure":
@@ -1996,9 +1998,35 @@ class Engine:
             else:
                 d = release_mod.Decision("wait", d.reason + " (not asking the model)")
         self.store.set("release_decision_key", key)
-        self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason}))
+        self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason,
+                                                            "blocked": d.blocked}))
         self.store.event("release_check", f"{d.action}: {d.reason}")
-        return d, True
+        return self._apply_max_wait(d), True
+
+    def _apply_max_wait(self, d: Any) -> Any:
+        """Track since when a release is blocked by open work (`release_blocked_since`); after
+        `git.release_max_wait_days` turn the wait into a release of everything that is complete (the open-work
+        tickets are not merged, so they stay out). Cleared when not blocked (and after a release)."""
+        from koi import release as release_mod
+
+        if not d.blocked:
+            if self.store.get("release_blocked_since"):
+                self.store.set("release_blocked_since", None)
+            return d
+        since = self.store.get("release_blocked_since")
+        if not since:
+            since = _now()
+            self.store.set("release_blocked_since", since)
+        days = self.cfg.git.release_max_wait_days
+        try:
+            waited = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(since)
+        except ValueError:
+            return d
+        if days and waited >= dt.timedelta(days=days):
+            self.store.event("release_check", f"release: blocked since {since} (max wait {days:g} days)")
+            return release_mod.Decision("release", f"{d.reason}; blocked since {since}, over the {days:g} day max wait: "
+                                        "releasing the finished work")
+        return d
 
     def _last_release_decision(self) -> dict | None:
         try:
