@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 
 from koi import __version__, config as config_mod, ops, paths, prompt
+from koi import workflow as w
 from koi.board import STATUSES, Board, normalize_id
 
 _SUBS: dict = {}  # subcommand name -> its parser (so a missing argument gives today's usage error)
@@ -901,6 +902,181 @@ def cmd_config(args) -> int:
         return 1
 
 
+def _workflow_problems(raw) -> tuple[w.Workflow | None, list[str]]:
+    """(workflow, errors) for a project file's `workflow:` value (None = absent = standard)."""
+    try:
+        wf = w.parse_workflow(raw)
+    except ValueError as e:
+        return None, [str(e)]
+    return wf, w.validate(wf)
+
+
+def _workflow_table(wf: w.Workflow) -> str:
+    rows = [("STAGE", "TITLE", "KIND", "ROLES", "ON PASS", "ON FAIL", "MODEL")]
+    for s in wf.stages:
+        rows.append((s.id, s.title, s.kind, ",".join(s.roles) or "-", s.on_pass, s.on_fail, s.model))
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    return "\n".join("  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip() for r in rows)
+
+
+def cmd_workflow_show(args) -> int:
+    from koi import settings
+
+    name = _project_name(args)
+    present, raw = settings.read_path("project", name, ["workflow"])
+    if not present or raw is None:
+        source = "the default (standard; the file has no workflow: key)"
+    elif isinstance(raw, str):
+        source = f"the preset {raw}"
+    else:
+        source = "a list of stages in the project file"
+    wf, errors = _workflow_problems(raw if present else None)
+    print(f"project {name}: workflow is {source}")
+    if wf is not None:
+        print(_workflow_table(wf))
+    if errors:
+        print("validation: invalid", file=sys.stderr)
+        for e in errors:
+            print(f"  - {e}", file=sys.stderr)
+        return 1
+    print("validation: ok")
+    return 0
+
+
+def _workflow_removal(args, name: str, old_raw, wf_new: w.Workflow) -> tuple[list[str], list]:
+    """(removed stage ids, tickets to move). Refuses (SystemExit, nothing changed) when tickets sit in a removed
+    stage and --move-to does not name a surviving stage, or when the engine is running one of those tickets."""
+    from koi.store import Store
+
+    old_wf, errors = _workflow_problems(old_raw)
+    if old_wf is None or errors:
+        raise SystemExit("koi: the current workflow is invalid, so removed stages cannot be checked: "
+                         "fix it first (`koi workflow show`, `koi config edit`)")
+    removed = w.removed_stages(old_wf, wf_new)
+    if not removed:
+        return [], []
+    board = Board(paths.board_dir(name), stages=wf_new.ids)
+    occupied = [t for t in board.tickets() if t.status in removed or t.meta.get("return_to") in removed]
+    if not occupied:
+        return removed, []
+    where = ", ".join(f"{t.id} ({t.status})" if t.status in removed else f"{t.id} (paused, back to {t.meta.get('return_to')})"
+                      for t in occupied)
+    if not args.move_to:
+        raise SystemExit(f"koi: stage(s) {', '.join(removed)} would be removed while tickets are in them: {where}\n"
+                         "nothing was changed. Name a stage that stays with --move-to STAGE to move them.")
+    if args.move_to not in wf_new.ids:
+        raise SystemExit(f"koi: --move-to {args.move_to!r} is not a stage of the new workflow "
+                         f"({', '.join(wf_new.ids)}); nothing was changed")
+    busy = {r["ticket_id"] for r in Store(paths.project_db(name)).active_runs()}
+    running = [t.id for t in occupied if t.id in busy]
+    if running:
+        raise SystemExit(f"koi: the engine is running {', '.join(running)} in a stage that would be removed; "
+                         "wait for the run to end (`koi status`), then try again. Nothing was changed.")
+    return removed, occupied
+
+
+def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow) -> int:
+    """Write a new `workflow:` value. Order: check the text (the whole project file must load), check removed
+    stages, move the tickets (one log line each), write the file. A failed check writes nothing."""
+    from koi import settings
+
+    present, old_raw = settings.read_path("project", name, ["workflow"])
+    text = settings.block_text("project", name, "workflow", raw_new)
+    target = settings.file_for("project", name)
+    if text == (target.read_text() if target.exists() else ""):
+        print("unchanged (already that workflow)")
+        return 0
+    settings.check_text("project", name, text)
+    removed, moving = _workflow_removal(args, name, old_raw if present else None, wf_new)
+    board = Board(paths.board_dir(name), stages=wf_new.ids)
+    for t in moving:
+        changes = {}
+        gone = t.status if t.status in removed else t.meta.get("return_to")
+        if t.status in removed:
+            changes["status"] = args.move_to
+        if t.meta.get("return_to") in removed:
+            changes["return_to"] = args.move_to
+        board.update(t.id, log=f"workflow change: {gone} removed, moved to {args.move_to}", **changes)
+        print(f"moved {t.id} to {args.move_to}")
+    _changed(settings.write_file("project", name, text), None, "project")
+    return 0
+
+
+def cmd_workflow_preset(args) -> int:
+    if args.arg not in w.PRESETS:
+        _missing("workflow", f"NAME (one of {', '.join(w.PRESETS)})")
+    return _workflow_apply(args, _project_name(args), args.arg, w.preset(args.arg))
+
+
+def cmd_workflow_edit(args) -> int:
+    import shlex
+    import shutil
+    import tempfile
+
+    import yaml
+
+    from koi import settings
+
+    name = _project_name(args)
+    present, raw = settings.read_path("project", name, ["workflow"])
+    if not present or raw is None:
+        raw = "standard"
+    body = raw + "\n" if isinstance(raw, str) else yaml.safe_dump(raw, default_flow_style=False,
+                                                                 sort_keys=False, allow_unicode=True)
+    header = ("# koi workflow: a preset name (standard, solo, strict, docs-only) or a list of stages.\n"
+              "# Saved only when it is valid. Tickets in a stage you remove need --move-to STAGE.\n")
+    original = header + body
+    editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
+    tmpdir = tempfile.mkdtemp(prefix="koi-workflow-")  # the editor gets a private copy, removed afterwards
+    tmp = Path(tmpdir) / f"{name}-workflow.yaml"
+    try:
+        tmp.write_text(original)
+        while True:
+            rc = subprocess.call([*editor, str(tmp)])
+            text = tmp.read_text()
+            if rc != 0:
+                print(f"koi: the editor exited with {rc}; nothing was changed", file=sys.stderr)
+                return 1
+            if text == original:
+                print("no changes")
+                return 0
+            try:
+                value = yaml.safe_load(text)
+                if value is None:
+                    raise ValueError("the workflow is empty: write a preset name or a list of stages")
+                wf, errors = _workflow_problems(value)
+                if errors:
+                    raise ValueError("invalid workflow: " + "; ".join(errors))
+                return _workflow_apply(args, name, value, wf)
+            except yaml.YAMLError as e:
+                problem = f"not valid YAML: {e}"
+            except ValueError as e:
+                problem = str(e)
+            print(f"koi: {problem}", file=sys.stderr)
+            if not (prompt.interactive(args) and prompt.confirm("Edit again?", True)):
+                print("nothing was changed", file=sys.stderr)
+                return 1
+    except ValueError as e:  # the project file itself (read or write)
+        print(f"koi: {e}", file=sys.stderr)
+        return 1
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def cmd_workflow(args) -> int:
+    if args.action is None:
+        _missing("workflow", "action")
+    if args.action == "preset":
+        if not args.arg:
+            _missing("workflow", f"NAME (one of {', '.join(w.PRESETS)})")
+        return cmd_workflow_preset(args)
+    if args.arg:
+        _SUBS["workflow"].error(f"{args.action} takes no NAME")
+    if args.action == "show":
+        return cmd_workflow_show(args)
+    return cmd_workflow_edit(args)
+
+
 # What each choice of a positional argument means, shown after a usage error. Keyed by command, then
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
@@ -929,6 +1105,19 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "reset": "delete the project's file so the built-in is used again (a custom role needs --yes)",
         "diff": "show how the project's file differs from the built-in",
     }},
+    "workflow": {
+        "action": {
+            "show": "print the project's stages and whether the workflow is valid",
+            "edit": "open the workflow in $VISUAL/$EDITOR; saved only when valid (`--move-to STAGE` for removed stages)",
+            "preset": "switch to a preset: `koi workflow preset NAME` (`--move-to STAGE` for removed stages)",
+        },
+        "arg": {
+            "standard": "today's pipeline (the default)",
+            "solo": "plan, then build: no review or test stages",
+            "strict": "standard plus a security review after review",
+            "docs-only": "plan, write, review: no test stage",
+        },
+    },
     "move": {"status": {
         "backlog": "needs a plan (the planner picks it up)",
         "planned": "plan ready, waiting for a programmer",
@@ -1150,6 +1339,18 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for list): letters, digits, - and _")
     s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
     s.set_defaults(fn=cmd_role)
+
+    s = sub.add_parser("workflow", help="show, edit or switch the project's pipeline (stages)",
+                       description="The stages a ticket goes through. `show` prints them and whether they are valid; "
+                                   "`edit` opens the workflow in $VISUAL/$EDITOR and writes it only when valid; "
+                                   "`preset NAME` switches to a preset. Removing a stage that tickets sit in is refused "
+                                   "unless --move-to STAGE names a stage that stays; the tickets then move, with a log line. "
+                                   "Nothing is deleted, and nothing changes while the engine runs one of those tickets.",
+                       epilog="The workflow lives in the project file (`workflow:`); see `koi config path`.")
+    s.add_argument("action", nargs="?", choices=["show", "edit", "preset"])
+    s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
+    s.add_argument("--move-to", metavar="STAGE", help="edit/preset: where tickets in a removed stage go")
+    s.set_defaults(fn=cmd_workflow)
 
     s = sub.add_parser("image", help="agent image")
     s.add_argument("action", choices=["build"])

@@ -518,6 +518,32 @@ def reset_to_default(scope: str, name: str | None, key: str) -> Path | None:
     return apply_changes(scope, name, {key: RESET})
 
 
+def read_path(scope: str, name: str | None, path: list[str]) -> tuple[bool, Any]:
+    """(present, value) of a YAML key that has no Setting of its own, e.g. `workflow`. Not for secrets."""
+    text = _read(scope, name)
+    try:
+        data = yaml.safe_load(text) if text else None
+    except yaml.YAMLError as e:
+        raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
+    return _lookup(data, path)
+
+
+def block_text(scope: str, name: str | None, key: str, value: Any) -> str:
+    """The file's text with the top-level `key` set to `value`. Nothing is written. A string stays one line;
+    anything else (a list of stage mappings) is written as a YAML block, so comments inside the old block go."""
+    old = _read(scope, name)
+    new = yamledit.delete_key(old, [key])  # unchanged when the key is absent
+    if isinstance(value, str) or value is None:
+        new = yamledit.set_value(new, [key], value)
+    else:
+        if new and not new.endswith("\n"):
+            new += "\n"
+        new += yaml.safe_dump({key: value}, default_flow_style=False, sort_keys=False, allow_unicode=True)
+    if yaml.safe_load(new).get(key) != value:  # the editor's own check, repeated for block values
+        raise ValueError(f"could not write {key} to {file_for(scope, name)}")
+    return new
+
+
 # ------------------------------------------------------------------ docs
 def show(value: Any) -> str:
     """A value as YAML text (what `koi config get` prints)."""

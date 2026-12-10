@@ -129,6 +129,12 @@ def parse_workflow(raw: Any) -> Workflow:
     return Workflow(stages)
 
 
+def removed_stages(old: Workflow, new: Workflow) -> list[str]:
+    """Stage ids the old workflow has and the new one does not, in the old order."""
+    keep = set(new.ids)
+    return [i for i in old.ids if i not in keep]
+
+
 def validate(wf: Workflow) -> list[str]:
     """Structural errors, as readable strings (empty list = valid)."""
     errs: list[str] = []
