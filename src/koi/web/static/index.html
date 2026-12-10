@@ -86,6 +86,16 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .tk .t{margin:3px 0 6px;line-height:1.3}
 .tags{display:flex;gap:6px;flex-wrap:wrap}
 .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:#0a2730;color:var(--muted);border:1px solid var(--line)}
+/* "Needs you" (human actions from agents): one row per action, blocking ones marked in red. */
+.needsyou{margin-bottom:20px;border-color:#6b5a2a}
+.needsyou .na{border-top:1px solid var(--line);padding:10px 0}
+.needsyou .na:first-child{border-top:0;padding-top:0}
+.needsyou .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.needsyou .head .what{flex:1;min-width:180px;font-weight:600}
+.needsyou .why{color:var(--muted);font-size:12.5px;margin:4px 0 0}
+.needsyou .how{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:#061a20;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto}
+.needsyou .howrow{display:flex;justify-content:flex-end;margin-top:4px}
+.tag.blk{color:var(--bad);border-color:#6b2b35;font-weight:600}
 .blocked{border:1px solid var(--bad);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--card2)}
 .blocked h2{margin:0 0 6px;color:var(--bad)}
 .blocked textarea{width:100%;min-height:90px;box-sizing:border-box;margin:6px 0}
@@ -177,6 +187,11 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 
 <main>
   <section>
+    <div class="card needsyou" id="needs" aria-labelledby="needs-h" hidden>
+      <h2 id="needs-h">Needs you <span id="needsN" class="pill"></span></h2>
+      <div id="needsList"></div>
+    </div>
+
     <div class="card idea" aria-labelledby="idea-h">
       <h2 id="idea-h">Give the team an idea</h2>
       <div class="row">
@@ -538,6 +553,7 @@ async function openTicket(project, id){
     el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
     blocked, actions, prio,
     ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
+    ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w)),
     el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
     ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text))),
@@ -874,10 +890,60 @@ async function refresh(){
     if (document.activeElement!==$("#ideaProject")) renderIdeaSelect(o);
     for (const r of o.requests||[]) if (!seen.has(r.request)){ seen.add(r.request); if (booted) toast(r.message, !r.ok); }
     booted = true;
+    await loadNeeds();
     await renderProject();
   }catch(e){ $("#sup").textContent = "dashboard can't reach its data: "+e.message; }
 }
 const seen = new Set(); let booted = false;
+
+// "Needs you": open human actions from GET /api/actions (blocking first, hidden when none).
+// Agent text only ever goes in through el() as text nodes, never innerHTML.
+async function loadNeeds(){
+  let list;
+  try{ list = (await api("/api/actions")).actions || []; }
+  catch(e){ renderNeeds(null, e.message); return; }
+  renderNeeds(list.slice().sort((a,b)=>(b.blocking?1:0)-(a.blocking?1:0)));
+}
+function renderNeeds(list, error){
+  const box = $("#needs");
+  if (error){ renderNeeds.last = null; box.hidden=false; $("#needsN").textContent="";$("#needsList").replaceChildren(el("p",{class:"muted small"}, "Can't load open actions: "+error)); return; }
+  const key = JSON.stringify(list);
+  if (key===renderNeeds.last) return;  // the page refreshes every 4 s: keep the buttons (and focus) when nothing changed
+  renderNeeds.last = key;
+  box.hidden = !list.length;
+  $("#needsN").textContent = list.length ? String(list.length) : "";
+  const body = $("#needsList"); body.replaceChildren();
+  for (const a of list){
+    const btn = el("button",{class:"primary", "aria-label":`Mark ${a.ticket} ${a.id} done`, onclick:async e=>{
+      const b = e.currentTarget; b.disabled = true;
+      const ok = await act(`/api/actions/${encodeURIComponent(a.ticket)}/${encodeURIComponent(a.id)}/resolve`, {project:a.project}, `${a.ticket} ${a.id} marked done`);
+      if (!ok) b.disabled = false;
+    }}, "Mark done");
+    const st = a.setting;
+    const apply = st && a.can_apply ? el("button",{class:"primary", "aria-label":`Apply ${st.key} = ${st.value} for ${a.ticket} ${a.id}`, title:`Writes ${st.key} (${st.scope}${st.name?" "+st.name:""}) and marks this done`, onclick:async e=>{
+      const b = e.currentTarget; b.disabled = true;
+      const ok = await act(`/api/actions/${encodeURIComponent(a.ticket)}/${encodeURIComponent(a.id)}/apply`, {project:a.project}, `${a.ticket} ${a.id} applied`);
+      if (!ok) b.disabled = false;
+    }}, `Apply ${st.key} = ${st.value}`) : null;
+    const head = el("div",{class:"head"},
+      el("a",{href:"#", onclick:e=>{ e.preventDefault(); openTicket(a.project, a.ticket); }, title:a.title||""}, a.ticket),
+      el("span",{class:"muted small"}, a.project),
+      a.blocking ? el("span",{class:"tag blk", title:"the ticket cannot be done until this is resolved"}, "blocking") : null,
+      el("span",{class:"what"}, a.id+" · "+(a.what||"")),
+      apply, btn);
+    const item = el("div",{class:"na"}, head);
+    if (a.why) item.append(el("p",{class:"why"}, a.why));
+    if (a.how){
+      item.append(el("pre",{class:"how", tabindex:0, "aria-label":`How to do ${a.id}`}, a.how),
+        el("div",{class:"howrow"}, el("button",{class:"ghost small", onclick:()=>copyText(a.how)}, "Copy")));
+    }
+    body.append(item);
+  }
+}
+function copyText(text){
+  if (!navigator.clipboard) return toast("Copy is not available here: select the text and copy it.", true);
+  navigator.clipboard.writeText(text).then(()=>toast("Copied."), ()=>toast("Copy failed: select the text and copy it.", true));
+}
 
 $("#ideaProject").addEventListener("change", syncIdeaMode);
 $("#ideaSend").addEventListener("click", async ()=>{

@@ -82,3 +82,47 @@ def resolve(ticket, action_id: str) -> list[dict]:
 
 def describe(a: dict) -> str:
     return f"{a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}"
+
+
+def check_setting(a: dict) -> tuple[str, Any]:
+    """Validate an action's `setting` without writing. Returns (scope, typed value); raises ValueError.
+    Secret settings are never applied this way (their values must not travel through tickets)."""
+    from koi import paths, settings
+    st = a.get("setting")
+    if not isinstance(st, dict) or not st.get("key"):
+        raise ValueError(f"action {a.get('id')} has no setting to apply")
+    if "value" not in st:
+        raise ValueError(f"the setting {st['key']} has no value")
+    scope, name = st.get("scope") or "", st.get("name") or None
+    s = settings.find(st["key"])
+    if s.secret:
+        raise ValueError(f"{s.key} is a secret: set it yourself with `koi config set`")
+    settings._check_scope(s, scope)
+    if scope == "project" and not (name and paths.project_config(name).exists()):
+        raise ValueError(f"unknown project {name!r}")
+    return scope, settings.validate(s, settings.parse(s, st["value"]))
+
+
+def can_apply(a: dict) -> bool:
+    try:
+        check_setting(a)
+        return True
+    except Exception:
+        return False
+
+
+def apply(ticket, action_id: str) -> list[dict]:
+    """Write the action's setting through the settings layer and return the ticket's actions with it
+    resolved. Only for explicit human calls (`koi actions apply`, the dashboard button), never agents or the
+    coordinator. ValueError (nothing written, action stays open) or KeyError (no such action)."""
+    from koi import settings
+    want = action_id.strip().upper()
+    a = next((x for x in actions(ticket) if str(x["id"]).upper() == want), None)
+    if a is None:
+        raise KeyError(f"no action {action_id!r} on {ticket.id}")
+    if a.get("status", "open") != "open":
+        raise ValueError(f"action {a['id']} is already resolved")
+    scope, value = check_setting(a)
+    st = a["setting"]
+    settings.set_value(scope, st.get("name") or None, st["key"], value)
+    return resolve(ticket, want)

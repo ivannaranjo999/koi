@@ -8,6 +8,7 @@ from koi import gitops, ops
 from koi.board import Board
 from koi.budget import Gate
 from koi.engine import Engine
+from koi import workflow as w
 from koi.store import Store
 
 from conftest import FakeRunner, git, write_result
@@ -804,7 +805,7 @@ def test_status_marks_tickets_waiting_to_be_planned(cfg):
     run_until_quiet(e, 3)
     text = ops.status_text(cfg, e.store, e.board, True)
     assert text.count("waiting to be planned") == 2
-    assert "T-001" in text and "T-001 [planned]" in text
+    assert "T-001" in text and "T-001 [Ready]" in text
 
 
 def test_sensitive_risk_floors_every_role_at_medium(cfg):
@@ -1090,3 +1091,43 @@ def test_invalid_config_keeps_old_and_notifies_once(cfg):
         eng.tick()
     assert len([m for m in msgs if "invalid" in m]) == 1
     assert cfg.billing.pace == "even"
+
+
+def _tools_by_role(e, tid):
+    return {r["role"]: r["tool"] for r in reversed(e.store.runs(tid))}
+
+
+def test_stage_tool_overrides_the_project_tool(cfg, fake_tool):
+    wf = w.default_workflow()
+    wf.get("planned").tool = "fake"  # the pick-up stage is where the programmer run starts
+    cfg.workflow = wf
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    assert _tools_by_role(e, t.id) == {"planner": "claude", "programmer": "fake", "reviewer": "claude",
+                                       "tester": "claude"}
+
+
+def test_project_tool_applies_and_a_stage_can_pin_claude(cfg, fake_tool):
+    cfg.tool = "fake"
+    wf = w.default_workflow()
+    wf.get("planned").tool = "claude"
+    cfg.workflow = wf
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    assert _tools_by_role(e, t.id) == {"planner": "fake", "programmer": "claude", "reviewer": "fake",
+                                       "tester": "fake"}
+
+
+def test_unknown_tool_at_run_time_sends_ticket_to_needs_human(cfg):
+    cfg.tool = "nope"  # config validation would reject this; a reloaded or hand-built config could still carry it
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e, 3)
+    t = e.board.get(t.id)
+    assert t.status == "needs_human"
+    assert e.runner.started == [] and e.store.runs(t.id) == []  # no run record for a run that never started
+    assert any("nope" in ev["message"] for ev in e.store.events(limit=50))

@@ -25,7 +25,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
-from koi import __version__, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
+from koi.workflow import Workflow
+from koi import __version__, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -144,17 +145,14 @@ def _waiting_ids(cfg, tickets, active) -> set:
     return {t.id for t in ops.plan_queue(tickets, set(active), cfg.limits.plan_ahead)[1]}
 
 
-COLUMN_LABELS = {"backlog": "Ideas", "planned": "Planned", "in_progress": "Building", "review": "Review",
-                 "testing": "Testing", "ready_to_merge": "Merging", "needs_human": "Needs you",
-                 "paused": "Paused", "done": "Done"}
+COLUMN_LABELS = {k: v[0] for k, v in workflow_mod.LANES.items()}  # single source: workflow.LANES
 
 
 def board_columns(cfg) -> list[dict]:
     """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done."""
     ids = [s for s in cfg.workflow.ids if s != "done"]
     ids += [s for s in ("needs_human", "paused", "done") if s not in ids]
-    titles = {s.id: s.title for s in cfg.workflow.stages}
-    return [{"id": i, "title": COLUMN_LABELS.get(i) or titles.get(i) or i} for i in ids]
+    return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow)} for i in ids]
 
 
 def project_summary(cfg: config_mod.Config, state: dict) -> dict:
@@ -288,27 +286,57 @@ def ticket_detail(name: str, tid: str) -> dict:
     except BrokenTicketError as e:
         raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{e}. Fix the header (quote titles that contain ': ').")
     active = {r["ticket_id"]: r for r in store.active_runs()}
-    waiting = _waiting_ids(cfg, board.tickets(), active)
+    tickets = board.tickets()
+    waiting = _waiting_ids(cfg, tickets, active)
+    warnings: list[str] = []
+    # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
     return {**ticket_row(t, store, active, waiting), "text": t.text(), "blocked": blocked_info(t),
-            "shares_with": ops.shares_with(cfg.repo, board.tickets(), t, cfg.workflow),
-            "handoffs": [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)],
-            "runs": [run_row(r) for r in store.runs(t.id, 50)],
-            "resolutions": [{"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
-                             "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
-                            for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"]}
+            "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
+            "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
+            "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),
+            "resolutions": _part(warnings, "merge conflicts", lambda: [
+                {"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
+                 "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
+                for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"], []),
+            "warnings": warnings}
+
+
+def _part(warnings: list[str], label: str, fn, default):
+    """Run one part of a ticket's detail. On failure: `default`, plus a message in `warnings`, never a 500."""
+    try:
+        return fn()
+    except Exception as e:
+        warnings.append(f"{label} unavailable: {type(e).__name__}: {e}"[:300])
+        return default
 
 
 def actions_view() -> dict:
-    """Open human actions across all projects (read-only)."""
+    """Open human actions across all projects, blocking first (stable: projects, then ticket order)."""
     out = []
     for name in config_mod.projects():
         try:
             board = Board.for_config(load_project(name))
             for t, a in ops.open_human_actions(board):
-                out.append({"project": name, "ticket": t.id, "title": t.title, **a})
+                out.append({"project": name, "ticket": t.id, "title": t.title, **a,
+                            **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})})
         except Exception:
             continue
+    out.sort(key=lambda a: not a.get("blocking"))
     return {"actions": out}
+
+
+def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) -> dict:
+    """Mark one open human action done (`apply`: write its setting first). `project` is needed: ticket ids
+    repeat across projects."""
+    cfg = load_project(_text(body, "project"))
+    board = Board.for_config(cfg)
+    try:
+        msg = ops.resolve_human_action(board, normalize_id(ticket), action, apply=apply)
+    except ValueError as e:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
+    except KeyError as e:
+        raise ApiError(HTTPStatus.NOT_FOUND, str(e.args[0]) if e.args else "no such ticket or action")
+    return {"ok": True, "message": msg}
 
 
 def models_view(name: str) -> dict:
@@ -341,12 +369,16 @@ def history(name: str) -> dict:
     """Commits for the History tab: straight from git when the repo is visible (local dashboard),
     otherwise from the supervisor's snapshot (the Docker dashboard mounts only ~/.koi)."""
     cfg = load_project(name)
+    h = None
     if Path(cfg.repo).is_dir():
         g = cfg.git
-        h = gitops.snapshot(Path(cfg.repo), g.work_branch, g.release_branch)
-        h.pop("details", None)
-        h.update(source="git", updated=None, stale=False, note=None)
-    else:
+        try:
+            h = gitops.snapshot(Path(cfg.repo), g.work_branch, g.release_branch)
+            h.pop("details", None)
+            h.update(source="git", updated=None, stale=False, note=None)
+        except (OSError, gitops.GitError):  # a directory that is not a readable git repo: use the snapshot
+            h = None
+    if h is None:
         h = _read_snapshot(name)
         if h is None:
             return {"head": None, "commits": [], "source": "none", "stale": True, "note": "Start koi to see live history."}
@@ -433,6 +465,9 @@ def post_action(path: str, body: dict) -> dict:
         if m.group(2) == "pause":
             return {"ok": True, "message": ops.pause(store, board)}
         return {"ok": True, "message": ops.resume(store, board, force=bool(body.get("force")))}
+    m = re.fullmatch(r"/api/actions/([^/]+)/([^/]+)/(resolve|apply)", path)
+    if m:
+        return resolve_action(unquote(m.group(1)), unquote(m.group(2)), body, apply=m.group(3) == "apply")
     m = re.fullmatch(r"/api/projects/([^/]+)/tickets/([^/]+)/(retry|pause|resume|done)", path)
     if m:
         cfg = load_project(m.group(1))
@@ -603,7 +638,7 @@ def save_settings(project: str | None, body: dict) -> dict:
 
 
 # --------------------------------------------------------------------- workflow and roles (T-092)
-STAGE_KEYS = ("id", "title", "kind", "roles", "model", "tools", "max_turns", "on_pass", "on_fail", "max_loops")
+STAGE_KEYS = ("id", "title", "kind", "roles", "model", "tools", "tool", "command", "max_turns", "on_pass", "on_fail", "max_loops")
 
 
 def _stage_dict(st) -> dict:
@@ -617,6 +652,37 @@ def _workflow_state(name: str) -> tuple[bool, object]:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
 
 
+LEGEND = {"agent": "an AI agent does the work", "automatic": "koi does it by itself, no AI",
+          "human": "waiting for you"}
+_AGENT_ONLY = ("roles", "model", "tools", "max_turns")  # `tool`/`command` stay: `planned` carries the build executor (T-094)
+
+
+def _derived_kind(st, cfg) -> tuple[str, str | None]:
+    """(kind, description) as shown. ready_to_merge follows git.auto_merge; display only, never stored."""
+    if st.id == "ready_to_merge":
+        g = cfg.git
+        if g.auto_merge:
+            return "automatic", f"Merging into {g.work_branch}: rebase/merge, verify_command, push"
+        return "human", "waiting for you to merge the PR"
+    return st.kind, None
+
+
+def _stage_view(st, cfg) -> dict:
+    d = _stage_dict(st)
+    kind, desc = _derived_kind(st, cfg)
+    d["stored_kind"] = st.kind
+    d["kind"] = kind
+    d["label"] = workflow_mod.lane_label(st.id, Workflow([st]))
+    d["description"] = desc or (workflow_mod.LANES[st.id][1] if st.id in workflow_mod.LANES else "")
+    if kind != "agent":
+        for k in _AGENT_ONLY:
+            d.pop(k, None)
+    if st.id == workflow_mod.END:
+        for k in ("on_pass", "on_fail", "max_loops"):
+            d.pop(k, None)
+    return d
+
+
 def workflow_view(name: str) -> dict:
     """The project's workflow as stages, the roles to choose from and how many tickets sit in each stage."""
     cfg = load_project(name)
@@ -627,12 +693,28 @@ def workflow_view(name: str) -> dict:
         counts[t.status] = counts.get(t.status, 0) + 1
     source = "default" if not present else ("preset" if isinstance(raw, str) else "custom")
     return {"project": name, "source": source, "preset": raw if isinstance(raw, str) else None,
-            "stages": [_stage_dict(s) for s in wf.stages], "counts": counts,
+            "stages": [_stage_view(s, cfg) for s in wf.stages], "counts": counts,
+            "side_lanes": [{"id": i, "label": workflow_mod.LANES[i][0], "description": workflow_mod.LANES[i][1],
+                            "count": counts.get(i, 0)} for i in ("needs_human", "paused")],
+            "legend": LEGEND, "release": _release_block(cfg, name),
             "errors": workflow_mod.validate(wf), "presets": list(workflow_mod.PRESETS),
             "preset_stages": {n: [_stage_dict(s) for s in workflow_mod.preset(n).stages] for n in workflow_mod.PRESETS},
             "kinds": list(workflow_mod.KINDS), "models": list(workflow_mod.MODELS),
             "roles": [n for n, _ in prompts.list_roles(paths.project_roles_dir(name))
                       if n not in prompts.STANDALONE_ROLES]}
+
+
+def _release_block(cfg, name: str) -> dict:
+    g = cfg.git
+    enabled = bool(g.work_branch and g.work_branch != g.release_branch)
+    try:
+        info = release_info(cfg, Store(cfg.db_path), Board.for_config(cfg))
+        unreleased = [u["id"] for u in info["unreleased"]]
+    except Exception:
+        unreleased = []
+    mins = cfg.limits.remote_sync_minutes
+    return {"enabled": enabled, "work_branch": g.work_branch, "release_branch": g.release_branch,
+            "unreleased": unreleased, "next_check": f"checked every {mins} min while koi runs"}
 
 
 def save_workflow(name: str, body: dict) -> dict:
@@ -650,6 +732,16 @@ def save_workflow(name: str, body: dict) -> dict:
         elif isinstance(body.get("stages"), list):
             raw_new = [{k: v for k, v in st.items() if v is not None} if isinstance(st, dict) else st
                        for st in body["stages"]]
+            for st in raw_new:  # the derived kind (auto_merge) is display only: keep what is stored
+                if isinstance(st, dict):  # derived display fields are never stored
+                    st.pop("label", None), st.pop("description", None)
+                    sk = st.pop("stored_kind", None)
+                    if st.get("id") == "ready_to_merge":
+                        old_st = next((s for s in old_wf.stages if s.id == "ready_to_merge"), None)
+                        if old_st is not None:
+                            sk = old_st.kind  # always the stored kind, even if the client did not echo it
+                        if sk:
+                            st["kind"] = sk
             wf_new = workflow_mod.parse_workflow(raw_new)
         else:
             raise ValueError("send {stages: [...]} or {preset: NAME}")

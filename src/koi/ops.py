@@ -11,6 +11,7 @@ from typing import Any
 
 from koi import brain as brain_mod
 from koi import gitops, human_actions
+from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.board import Board, Ticket
 from koi.store import Store
@@ -48,11 +49,20 @@ def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahea
     return sorted(idle[:free] + urgent, key=lambda t: (t.priority, t.number)), [t for t in idle[free:] if t.priority > 2]
 
 
+def _is_union(repo, path: str) -> bool:
+    """`is_union_file`, but False when the repo cannot be read (the dashboard container mounts only ~/.koi).
+    CHANGELOG.md is still recognised without git; other union files are then treated as ordinary files."""
+    try:
+        return gitops.is_union_file(repo, path)
+    except (OSError, gitops.GitError):
+        return path == "CHANGELOG.md"
+
+
 def effective_touches(repo, t) -> list[str]:
     """A ticket's `touches` without literal union-merge files (CHANGELOG.md): those never conflict."""
     out = []
     for p in t.touches:
-        if any(c in p for c in "*?[") or not gitops.is_union_file(repo, p.strip().lstrip("./") or p):
+        if any(c in p for c in "*?[") or not _is_union(repo, p.strip().lstrip("./") or p):
             out.append(p)
     return out
 
@@ -106,7 +116,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         rating = t.meta.get("complexity") or "?"
         if t.meta.get("risk") == "sensitive":
             rating += ", sensitive"
-        lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{t.status}] {t.title} ({rating}){cost_s}{extra}")
+        lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{workflow_mod.lane_label(t.status, cfg.workflow)}] {t.title} ({rating}){cost_s}{extra}")
         for r in store.resolutions(ticket_id=t.id):
             if r["kind"] != "none":
                 lines.append(f"      conflict: {resolution_text(r)}")
@@ -228,12 +238,13 @@ def open_human_actions(board: Board) -> list[tuple[Any, dict]]:
     return [(t, a) for t in board.tickets() for a in human_actions.open_actions(t)]
 
 
-def resolve_human_action(board: Board, tid: str, action_id: str) -> str:
-    """Mark an action done. Resolving the last blocking one lets a ticket held back from `done` finish."""
+def resolve_human_action(board: Board, tid: str, action_id: str, apply: bool = False) -> str:
+    """Mark an action done. Resolving the last blocking one lets a ticket held back from `done` finish.
+    `apply=True` (explicit human calls only) first writes the action's `setting`; ValueError leaves it open."""
     t = board.get(tid)
-    acts = human_actions.resolve(t, action_id)
+    acts = human_actions.apply(t, action_id) if apply else human_actions.resolve(t, action_id)
     changes: dict = {"human_actions": acts}
-    msg = f"{t.id}: action {action_id.upper()} resolved"
+    msg = f"{t.id}: action {action_id.upper()} " + ("applied and resolved" if apply else "resolved")
     t2 = Ticket(t.path, {**t.meta, "human_actions": acts}, t.body)
     if t.status == "needs_human" and t.meta.get("return_to") == "done" and not human_actions.blocking_open(t2):
         changes.update(status="done", return_to=None)

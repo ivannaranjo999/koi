@@ -8,11 +8,36 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields
 from typing import Any
 
+from koi import executors
+
 KINDS = ("agent", "human", "automatic")
 MODELS = ("auto", "small", "medium", "large")
 END = "done"
 NEEDS_HUMAN = "needs_human"
 PRESETS = ("standard", "solo", "strict", "docs-only")
+
+
+# The one set of names for where a ticket IS: id -> (label, one-line description). Used by the board API,
+# the workflow API, `koi status`, `koi workflow show`, notifications and docs. Ids never change.
+LANES: dict[str, tuple[str, str]] = {
+    "backlog": ("Ideas", "waiting for the planner"),
+    "planned": ("Ready", "planned, waiting for a free agent slot"),
+    "in_progress": ("Building", "the programmer is working on it"),
+    "review": ("Review", "the reviewer checks the change"),
+    "testing": ("Testing", "the tester runs the checks"),
+    "ready_to_merge": ("Merging", "the change is merged into the work branch"),
+    "done": ("Done", "merged"),
+    "needs_human": ("Needs you", "a person must decide"),
+    "paused": ("Paused", "set aside, koi ignores it"),
+}
+
+
+def lane_label(stage_id: str, wf: "Workflow | None" = None) -> str:
+    """The display name of a stage: the LANES label, else the workflow stage's own title, else the id."""
+    if stage_id in LANES:
+        return LANES[stage_id][0]
+    st = wf.get(stage_id) if wf else None
+    return (st.title if st and st.title else None) or stage_id
 
 
 @dataclass
@@ -23,6 +48,8 @@ class Stage:
     roles: list[str] = field(default_factory=list)  # prompt files, concatenated in order
     model: str = "auto"  # auto | small | medium | large
     tools: list[str] | None = None  # allowed tools (None = the role's default)
+    tool: str | None = None  # executor for this stage (None = the project's `tool`, see config.py)
+    command: str | None = None  # shell command of a `tool: command` stage (no AI): exit 0 = pass, else fail
     max_turns: int | None = None
     on_pass: str = END  # stage id | done
     on_fail: str = NEEDS_HUMAN  # stage id | needs_human
@@ -48,12 +75,12 @@ def _s(id: str, title: str, kind: str, roles: list[str], on_pass: str, on_fail: 
 def default_workflow() -> Workflow:
     """Today's pipeline: backlog → planned → in_progress → review → testing → ready_to_merge → done."""
     return Workflow([
-        _s("backlog", "Plan", "agent", ["planner"], "planned"),
-        _s("planned", "Pick up", "automatic", [], "in_progress"),
-        _s("in_progress", "Build", "agent", ["programmer"], "review"),
+        _s("backlog", "Ideas", "agent", ["planner"], "planned"),
+        _s("planned", "Ready", "automatic", [], "in_progress"),
+        _s("in_progress", "Building", "agent", ["programmer"], "review"),
         _s("review", "Review", "agent", ["reviewer"], "testing", "in_progress"),
-        _s("testing", "Test", "agent", ["tester"], "ready_to_merge", "in_progress"),
-        _s("ready_to_merge", "Merge", "human", [], END, "in_progress"),
+        _s("testing", "Testing", "agent", ["tester"], "ready_to_merge", "in_progress"),
+        _s("ready_to_merge", "Merging", "human", [], END, "in_progress"),
         _s(END, "Done", "automatic", [], END),
     ])
 
@@ -63,8 +90,8 @@ def preset(name: str) -> Workflow:
         return default_workflow()
     if name == "solo":
         return Workflow([
-            _s("backlog", "Plan", "agent", ["planner"], "in_progress"),
-            _s("in_progress", "Build", "agent", ["programmer"], END),
+            _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
+            _s("in_progress", "Building", "agent", ["programmer"], END),
             _s(END, "Done", "automatic", [], END),
         ])
     if name == "strict":
@@ -75,8 +102,8 @@ def preset(name: str) -> Workflow:
         return wf
     if name == "docs-only":
         return Workflow([
-            _s("backlog", "Plan", "agent", ["planner"], "in_progress"),
-            _s("in_progress", "Write", "agent", ["programmer"], "review"),
+            _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
+            _s("in_progress", "Building", "agent", ["programmer"], "review"),
             _s("review", "Review", "agent", ["reviewer"], END, "in_progress"),
             _s(END, "Done", "automatic", [], END),
         ])
@@ -117,6 +144,10 @@ def parse_workflow(raw: Any) -> Workflow:
         d["roles"] = [str(r) for r in roles]
         if d.get("tools") is not None and not isinstance(d["tools"], list):
             raise ValueError(f"workflow stage {d['id']}: tools must be a list")
+        if d.get("tool") is not None and not isinstance(d["tool"], str):
+            raise ValueError(f"workflow stage {d['id']}: tool must be a name such as claude")
+        if d.get("command") is not None and not isinstance(d["command"], str):
+            raise ValueError(f"workflow stage {d['id']}: command must be a string")
         for key in ("max_turns", "max_loops"):
             v = d.get(key)
             if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
@@ -151,8 +182,17 @@ def validate(wf: Workflow) -> list[str]:
             errs.append(f"stage {s.id!r}: unknown kind {s.kind!r} (use {', '.join(KINDS)})")
         if s.model not in MODELS:
             errs.append(f"stage {s.id!r}: unknown model {s.model!r} (use {', '.join(MODELS)})")
-        if s.kind == "agent" and not s.roles:
+        if s.kind == "agent" and not s.roles and s.tool != "command":
             errs.append(f"stage {s.id!r}: an agent stage needs at least one role")
+        if s.tool is not None and s.tool not in executors.names():
+            errs.append(f"stage {s.id!r}: unknown tool {s.tool!r} (use {', '.join(executors.names())})")
+        if s.tool == "command":
+            if s.kind != "agent":
+                errs.append(f"stage {s.id!r}: tool 'command' needs kind agent")
+            if not (s.command or "").strip():
+                errs.append(f"stage {s.id!r}: tool 'command' needs a command")
+        elif s.command is not None:
+            errs.append(f"stage {s.id!r}: command is only used with tool 'command'")
         if s.max_turns is not None and s.max_turns < 1:
             errs.append(f"stage {s.id!r}: max_turns must be 1 or more")
         if s.max_loops < 0:

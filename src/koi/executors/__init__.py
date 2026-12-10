@@ -14,6 +14,10 @@ if TYPE_CHECKING:
 DEFAULT = "claude"
 
 
+class UnknownExecutorError(ValueError):
+    """A tool name no executor is registered under (a stage or project `tool:` the engine cannot run)."""
+
+
 @dataclass(frozen=True)
 class Needs:
     binary: str
@@ -39,6 +43,7 @@ class Usage:
 class Executor(Protocol):
     name: str
     needs: Needs
+    stage_only: bool  # True: only a workflow stage can pick it, not the project `tool`
 
     def script(self, spec: RunSpec, root: str) -> str:
         """The command line of `ctx/run.sh`: reads ctx/prompt.md, writes out/stream.jsonl and out/stderr.log."""
@@ -59,12 +64,18 @@ def register(executor: Executor) -> None:
 
 
 def _load_builtin() -> None:
-    from koi.executors import claude  # noqa: F401  (registers itself)
+    from koi.executors import claude, command  # noqa: F401  (register themselves)
 
 
 def names() -> list[str]:
     _load_builtin()
     return sorted(_REGISTRY)
+
+
+def project_names() -> list[str]:
+    """Names a project's `tool:` may take (executors that run a whole stage, like `command`, are left out)."""
+    _load_builtin()
+    return sorted(n for n, e in _REGISTRY.items() if not getattr(e, "stage_only", False))
 
 
 def get(name: str | None) -> Executor:
@@ -73,7 +84,8 @@ def get(name: str | None) -> Executor:
     try:
         return _REGISTRY[key]
     except KeyError:
-        raise ValueError(f"unknown executor {key!r}; known executors: {', '.join(sorted(_REGISTRY))}") from None
+        raise UnknownExecutorError(
+            f"unknown executor {key!r}; known executors: {', '.join(sorted(_REGISTRY))}") from None
 
 
 def parse_stream_json(path: Path) -> Usage:
