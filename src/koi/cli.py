@@ -263,7 +263,7 @@ def cmd_project(args) -> int:
 def _stores(cfg):
     from koi.store import Store
 
-    return Store(cfg.db_path), Board(cfg.board_dir)
+    return Store(cfg.db_path), Board.for_config(cfg)
 
 
 def cmd_status(args) -> int:
@@ -374,7 +374,7 @@ def cmd_show(args) -> int:
 
 def cmd_set_status(args, status: str, note: str) -> int:
     cfg = _cfg(args)
-    board = Board(cfg.board_dir)
+    board = Board.for_config(cfg)
     tid = _pick_ticket(args, board, args.cmd, skip=("done",))
     if tid is None:
         return 1
@@ -387,7 +387,7 @@ def cmd_set_status(args, status: str, note: str) -> int:
 
 
 def cmd_retry(args) -> int:
-    board = Board(_cfg(args).board_dir)
+    board = Board.for_config(_cfg(args))
     tid = _pick_ticket(args, board, "retry", first=("needs_human",))
     if tid is None:
         return 1
@@ -396,7 +396,8 @@ def cmd_retry(args) -> int:
 
 
 def cmd_move(args) -> int:
-    board = Board(_cfg(args).board_dir)
+    cfg = _cfg(args)
+    board = Board.for_config(cfg)
     if not args.id and not prompt.interactive(args):
         _missing("move", "id, status")
     tid = _pick_ticket(args, board, "move")
@@ -407,9 +408,14 @@ def cmd_move(args) -> int:
         if not prompt.interactive(args):
             _missing("move", "status")
         cur = board.get(tid).status
-        opts = list(STATUSES)
+        opts = list(board.statuses)
         status = opts[prompt.choose(f"Move {tid} to which status?", opts,
                                     default=opts.index(cur) if cur in opts else None)]
+    if status not in board.statuses:
+        titles = {s.id: s.title for s in cfg.workflow.stages}
+        legend = "\n".join(f"  {s:<14} {titles.get(s) or CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
+                           for s in board.statuses)
+        _SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
     print(ops.set_status(board, tid, status, f"moved to {status}"))
     return 0
 
@@ -942,6 +948,14 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
 }
 
 
+class _AnyStatus(tuple):
+    """`koi move` choices: the default statuses are listed in help, but a project's workflow may add stage ids,
+    so argparse accepts any value and `cmd_move` checks it against the project's board."""
+
+    def __contains__(self, item) -> bool:
+        return True
+
+
 class _KoiParser(argparse.ArgumentParser):
     """argparse whose usage errors also say what can be done: the commands, or the choices of an argument."""
 
@@ -1088,7 +1102,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("move", help="set a ticket's status", epilog=HINT)
     s.add_argument("id", nargs="?")
-    s.add_argument("status", nargs="?", choices=STATUSES)
+    s.add_argument("status", nargs="?", choices=_AnyStatus(STATUSES))
     s.set_defaults(fn=cmd_move)
 
     s = sub.add_parser("pause", help="pause koi, or one ticket")

@@ -407,7 +407,7 @@ async function renderProject(){
       el("div",{class:"muted"}, "fix: " + d.broken[0].hint)));
   }
   const lists = {};
-  for (const [st,label] of COLS){
+  for (const {id:st,title:label} of (d.columns||COLS.map(([id,title])=>({id,title})))){
     let ts = d.tickets.filter(t=>t.status===st);
     if (!ts.length && (st==="paused"||st==="needs_human")) continue;
     if (st==="done") ts = ts.slice(-12).reverse();

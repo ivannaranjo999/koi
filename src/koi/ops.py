@@ -19,6 +19,8 @@ STATUS_ICON = {
     "ready_to_merge": "⇡", "done": "✔", "needs_human": "!", "paused": "‖",
 }
 
+CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
+
 PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
 PERIODS = ("today", "week", "month")
@@ -100,7 +102,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         rating = t.meta.get("complexity") or "?"
         if t.meta.get("risk") == "sensitive":
             rating += ", sensitive"
-        lines.append(f"  {STATUS_ICON.get(t.status, '?')} {t.id} [{t.status}] {t.title} ({rating}){cost_s}{extra}")
+        lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{t.status}] {t.title} ({rating}){cost_s}{extra}")
         for r in store.resolutions(ticket_id=t.id):
             if r["kind"] != "none":
                 lines.append(f"      conflict: {resolution_text(r)}")
@@ -341,7 +343,7 @@ def smoke_probe() -> dict[str, str]:
             cfg = config_mod.load(name)
             if not cfg.board_dir.is_dir():
                 raise FileNotFoundError(f"board folder missing: {cfg.board_dir}")
-            Board(cfg.board_dir).tickets()
+            Board.for_config(cfg).tickets()
             out[name] = "ok"
         except Exception as e:  # report every project, not only the first broken one
             out[name] = f"{type(e).__name__}: {e}"[:300]
