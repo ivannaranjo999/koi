@@ -162,6 +162,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi release`",
                     {"choices": ("auto", "manual")}),
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
+        "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only needs_human ones "
+                                      "older than this many hours remain (0 = off)", {"min": 0}),
         "release_ask_model": ("bool", "git", "unclear cases: ask the small model whether to release", {}),
         "push": ("bool", "git", "push branches that pass review and tests", {}),
         "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
