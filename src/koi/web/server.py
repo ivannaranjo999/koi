@@ -183,7 +183,7 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
     elif not pstate:
         pstate = {"state": "disabled" if not cfg.enabled else "starting", "detail": ""}
     return {
-        "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "runner": cfg.runner.kind,
+        "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "billing_mode": cfg.billing.mode, "runner": cfg.runner.kind,
         "auto_merge": cfg.git.auto_merge, "enabled": cfg.enabled,
         "state": pstate.get("state"), "detail": pstate.get("detail"),
         "paused": store.get("paused") == "1", "paused_until": _iso_local(store.get("paused_until")),
@@ -371,6 +371,48 @@ def transcript(name: str, run_id: int) -> dict:
         raise ApiError(HTTPStatus.FORBIDDEN, "run outside the project")
     text = render(path)
     return {"run": run_row(r), "running": r["status"] == "running", "text": text[-60000:]}
+
+
+SHOT_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+MAX_SHOTS = 20
+
+
+def _shots_dir(name: str, run_id: int) -> Path | None:
+    """`out/shots/` of a run, or None when the run, its dir or the containment check fails."""
+    cfg = load_project(name)
+    try:
+        r = Store(cfg.db_path).run(run_id)
+    except Exception:
+        return None
+    if not r or not r["workdir"]:
+        return None
+    d = Path(r["workdir"]) / "out" / "shots"
+    try:
+        if cfg.runs_dir.resolve() not in d.resolve().parents or not d.is_dir():
+            return None
+    except OSError:
+        return None
+    return d
+
+
+def shots(name: str, run_id: int) -> dict:
+    d = _shots_dir(name, run_id)
+    files = []
+    if d:
+        files = sorted(f.name for f in d.iterdir()
+                       if f.suffix.lower() in SHOT_TYPES and f.is_file() and not f.is_symlink())[:MAX_SHOTS]
+    return {"files": files}
+
+
+def shot_file(name: str, run_id: int, file: str) -> tuple[bytes, str]:
+    ext = Path(file).suffix.lower()
+    if not file or file != Path(file).name or file.startswith(".") or "\\" in file or "\0" in file or ext not in SHOT_TYPES:
+        raise ApiError(HTTPStatus.NOT_FOUND, "not found")
+    d = _shots_dir(name, run_id)
+    f = d / file if d else None
+    if not f or f.is_symlink() or not f.is_file() or d.resolve() not in f.resolve().parents:
+        raise ApiError(HTTPStatus.NOT_FOUND, "not found")
+    return f.read_bytes(), SHOT_TYPES[ext]
 
 
 # ------------------------------------------------------------------- actions
@@ -904,7 +946,11 @@ GETS = [
     (re.compile(r"/api/projects/([^/]+)/history"), lambda m: history(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/commits/([^/]+)"), lambda m: commit_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/transcript"), lambda m: transcript(m.group(1), int(m.group(2)))),
+    (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots"), lambda m: shots(m.group(1), int(m.group(2)))),
 ]
+
+
+SHOT_FILE = re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots/([^/]+)")
 
 
 def make_handler(token: str):
@@ -944,6 +990,10 @@ def make_handler(token: str):
                     return self._send(200, html.encode(), "text/html; charset=utf-8")
                 if path == "/favicon.svg":
                     return self._send(200, (STATIC / "favicon.svg").read_bytes(), "image/svg+xml")
+                m = SHOT_FILE.fullmatch(path)
+                if m:
+                    body, ctype = shot_file(m.group(1), int(m.group(2)), unquote(m.group(3)))
+                    return self._send(200, body, ctype)
                 for pattern, fn in GETS:
                     m = pattern.fullmatch(path)
                     if m:

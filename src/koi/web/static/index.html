@@ -120,6 +120,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:#061a20;border:1px sol
 .ev.done .k,.ev.ready_to_merge .k{color:var(--ok)}
 .ev.idle .k{color:var(--idle)}
 .drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
+.shots{display:flex;flex-wrap:wrap;gap:8px}
+.shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
+.shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.shots img{display:block;width:100%;max-width:160px;height:auto}
 .drawer.open{transform:none}
 .drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
 .drawer .bd{padding:16px 18px;overflow:auto;flex:1}
@@ -332,6 +336,7 @@ function relTime(ts){
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
 function money(v){ return "$"+(v||0).toFixed(2); }
+const SUB_COST_LABEL = "API-equivalent (included in your plan)";
 // "Name <email>" -> the name shown, the email as a tooltip (T-142). Text nodes only: the name is never parsed as HTML.
 function requestedBy(v){
   if (!v) return null;
@@ -394,6 +399,7 @@ function renderProjects(o){
         el("span",{}, el("b",{}, c.needs_human||0), " need you"),
         el("span",{}, el("b",{}, money(p.cost_today)), " today"),
         el("span",{}, el("b",{}, money(p.cost_month)), " month")),
+      p.billing_mode==="subscription" ? el("div",{class:"muted small",style:"margin-top:4px"}, "Costs are "+SUB_COST_LABEL) : null,
       p.state==="idle" ? el("div",{class:"idlebox"},"🌙 No more work here. Send an idea and the team starts again.") : null,
       p.paused ? el("div",{class:"idlebox",style:"border-color:var(--line);color:var(--muted);background:none"},"Paused by you.") : null);
     box.append(card);
@@ -463,7 +469,7 @@ async function renderProject(){
   state.project = d;
   const p = state.overview.projects.find(x=>x.name===name);
   $("#projTitle").textContent = name;
-  $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}`;
+  $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}${p.billing_mode==="subscription"?" · costs are "+SUB_COST_LABEL:""}`;
   $("#projPause").textContent = p.paused ? "Resume" : "Pause";
   // board
   const board = $("#tab-board");
@@ -643,6 +649,15 @@ async function openRun(project, r){
   $("#drawer").classList.add("open");
   state.drawer = null;
   loadTranscript(project, r.id, pre, false);
+  loadShots(project, r.id);
+}
+async function loadShots(project, id){
+  let d; try{ d = await api(`/api/projects/${project}/runs/${id}/shots`); }catch(e){ return; }
+  if (!d.files || !d.files.length || $("#dTitle").textContent.indexOf(`Run ${id} `)!==0) return;
+  const url = f=>`/api/projects/${encodeURIComponent(project)}/runs/${id}/shots/${encodeURIComponent(f)}`;
+  $("#dBody").append(el("h2",{style:"margin-top:14px"},"Screenshots"),
+    el("div",{class:"shots"}, ...d.files.map(f=>el("a",{href:url(f),target:"_blank",rel:"noopener",title:f},
+      el("img",{src:url(f),alt:f,loading:"lazy"})))));
 }
 
 // ---- Models tab: learned scores from /api/projects/<n>/models (read only).
