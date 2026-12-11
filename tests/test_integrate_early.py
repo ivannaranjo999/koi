@@ -1,6 +1,6 @@
 """T-068: after each merge, koi merges the work branch into the other in-flight ticket branches."""
 
-from conftest import git
+from conftest import git, settle
 from test_engine import happy_agent, make_engine
 
 from koi import gitops
@@ -52,6 +52,7 @@ def test_clean_update_merges_work_branch_into_in_flight_branch_and_pushes(cfg, t
     a, b, b_head = _tickets(e, cfg, {19: "B changed"})
     git("push", "-q", "origin", "koi/b", cwd=cfg.repo)  # B was already published
     assert e.merge(e.board.get(a.id))
+    settle(e)
     new = git("rev-parse", "koi/b", cwd=cfg.repo)
     assert new != b_head and gitops.is_ancestor(cfg.repo, b_head, new)  # merge, not rebase
     assert gitops.is_ancestor(cfg.repo, "refs/remotes/origin/main", "koi/b")
@@ -70,6 +71,7 @@ def test_unpublished_branch_is_updated_but_not_pushed(cfg, tmp_path):
     e = make_engine(cfg, happy_agent)
     a, b, b_head = _tickets(e, cfg, {19: "B changed"}, b_status="in_progress")
     assert e.merge(e.board.get(a.id))
+    settle(e)
     assert git("rev-parse", "koi/b", cwd=cfg.repo) != b_head
     assert "koi/b" not in git("ls-remote", "--heads", str(bare), cwd=cfg.repo)
 
@@ -79,6 +81,7 @@ def test_conflicting_branch_is_left_unchanged_and_flagged(cfg, tmp_path):
     e = make_engine(cfg, happy_agent)
     a, b, b_head = _tickets(e, cfg, {2: "B changed the same line"})
     assert e.merge(e.board.get(a.id))  # the conflict never stops the triggering merge
+    settle(e)
     assert git("rev-parse", "koi/b", cwd=cfg.repo) == b_head
     t = e.board.get(b.id)
     assert t.meta["conflict_with_base"] is True and t.status == "review"
@@ -90,6 +93,7 @@ def test_conflicting_branch_is_left_unchanged_and_flagged(cfg, tmp_path):
     git("checkout", "-q", "main", cwd=cfg.repo)
     e.board.update(b.id, status="ready_to_merge")
     assert e.merge(e.board.get(b.id))
+    settle(e)
     assert e.board.get(b.id).meta["conflict_with_base"] is False
 
 
@@ -98,6 +102,7 @@ def test_changelog_union_conflict_resolves(cfg, tmp_path):
     e = make_engine(cfg, happy_agent)
     a, b, b_head = _tickets(e, cfg, {19: "B changed"}, a_changelog="A line", b_changelog="B line")
     assert e.merge(e.board.get(a.id))
+    settle(e)
     log = git("show", "koi/b:CHANGELOG.md", cwd=cfg.repo)
     assert "- A line" in log and "- B line" in log
     assert not e.board.get(b.id).meta.get("conflict_with_base")
@@ -110,10 +115,12 @@ def test_branch_with_running_agent_is_never_touched_then_updated_after_the_run(c
     run_id = e.store.add_run(b.id, "programmer", "sonnet")
     e.store.update_run(run_id, status="running")
     assert e.merge(e.board.get(a.id))
+    settle(e)
     assert git("rev-parse", "koi/b", cwd=cfg.repo) == b_head
     assert b.id in e.store.get("integrate_pending")
     e.store.update_run(run_id, status="finished")
     e._integrate_pending(b.id)
+    settle(e)
     assert git("rev-parse", "koi/b", cwd=cfg.repo) != b_head
     assert e.store.get("integrate_pending") is None
 
@@ -124,6 +131,7 @@ def test_disabled_by_config(cfg, tmp_path):
     e = make_engine(cfg, happy_agent)
     a, b, b_head = _tickets(e, cfg, {19: "B changed"})
     assert e.merge(e.board.get(a.id))
+    settle(e)
     assert git("rev-parse", "koi/b", cwd=cfg.repo) == b_head
 
 
@@ -143,6 +151,7 @@ def test_push_failure_is_logged_not_fatal(cfg, tmp_path):
     git("push", "-q", "origin", "koi/b", cwd=other)
     remote_head = git("rev-parse", "HEAD", cwd=other)
     assert e.merge(e.board.get(a.id))
+    settle(e)
     assert git("rev-parse", "refs/heads/koi/b", cwd=bare) == remote_head  # not overwritten
     assert any(r["kind"] == "integrate_error" and "push" in r["message"] for r in e.store.events(50))
 
