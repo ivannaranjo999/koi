@@ -1378,7 +1378,7 @@ def test_identity_off_adds_nothing(cfg, real_ident):
     assert first.startswith("koi|koi@localhost|koi|") and "Co-authored-by" not in first
 
 
-def test_release_merge_author_is_project_human_with_requesters(cfg, real_ident):
+def _release_msg(cfg, no_human=False):
     def agent(role, spec, verdicts=None):
         if role == "programmer":
             (spec.workdir / "repo" / "CHANGELOG.md").write_text("# Changelog\n\n## Unreleased\n- feature\n")
@@ -1388,6 +1388,9 @@ def test_release_merge_author_is_project_human_with_requesters(cfg, real_ident):
         else:
             happy_agent(role, spec, verdicts)
     cfg.git.co_author = None
+    if no_human:
+        git("config", "--unset", "user.name", cwd=cfg.repo)
+        git("config", "--unset", "user.email", cwd=cfg.repo)
     cfg.git.commit_identity = "human-author"
     cfg.git.work_branch = "dev"
     e = make_engine(cfg, agent)
@@ -1395,10 +1398,20 @@ def test_release_merge_author_is_project_human_with_requesters(cfg, real_ident):
     run_until_quiet(e)
     assert e.merge(e.board.get(t.id))
     e.release()
-    msg = _log(cfg.repo, "main")
+    return _log(cfg.repo, "main")
+
+
+def test_release_merge_author_is_project_human_with_requesters(cfg, real_ident):
+    msg = _release_msg(cfg)
     assert msg.startswith("t|t@t|koi|Release v")
     assert "Co-authored-by: koi <koi@localhost>" in msg and "Co-authored-by: Ada <ada@example.com>" in msg
     assert msg.count("Co-authored-by: Ada") == 1
+
+
+def test_release_without_project_human_stays_koi_authored(cfg, real_ident):
+    msg = _release_msg(cfg, no_human=True)
+    assert msg.startswith("koi|koi@localhost|koi|Release v")
+    assert "Co-authored-by: Ada <ada@example.com>" in msg
 
 
 class UnreadableBudget:

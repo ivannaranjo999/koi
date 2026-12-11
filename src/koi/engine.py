@@ -1610,7 +1610,7 @@ class Engine:
         g = self.cfg.git
         return gitops.base_ref(self.cfg.repo, g.remote, gitops.branch_base(g, self._hotfix_lane(t)))
 
-    def _identity(self, tickets, lead: str | None = None) -> tuple[str | None, list[str]]:
+    def _identity(self, tickets, lead: str | None = None, release: bool = False) -> tuple[str | None, list[str]]:
         """(author "Name <email>" or None, `Co-authored-by` lines) for commits made for these tickets, per
         `git.commit_identity` (see `coauthor.commit_identity`). `lead` (the project human, for releases)
         authors instead of the first requester."""
@@ -1618,7 +1618,12 @@ class Engine:
         g = self.cfg.git
         if lead and g.commit_identity == "human-author":
             humans.insert(0, lead)
-        return coauthor.commit_identity(g.commit_identity, humans, self.cfg.repo, g.co_author)
+        author, tr = coauthor.commit_identity(g.commit_identity, humans, self.cfg.repo, g.co_author)
+        if release and not lead and author and g.commit_identity == "human-author":
+            # no project human: koi stays the author of the release commit, requesters are co-authors
+            tr.insert(1, f"Co-authored-by: {author}")
+            author = None
+        return author, tr
 
     def _agent_env(self, ticket_id: str, role: str, author: str | None) -> dict[str, str]:
         """Git identity env for an agent container: koi commits, but the human is the author in human-author mode."""
@@ -1783,8 +1788,8 @@ class Engine:
         if not gitops.ref_exists(repo, rel_ref):
             self._needs_human(t, f"hotfix: release branch {rel} does not exist")
             return False
-        ok, res = gitops.merge_in_workspace(repo, ws, rel_ref, branch, f"{t.id}: {t.title} (merged by koi)",
-                                            *reversed(self._identity([t])))
+        author, tr = self._identity([t])
+        ok, res = gitops.merge_in_workspace(repo, ws, rel_ref, branch, f"{t.id}: {t.title} (merged by koi)", tr, author)
         if not ok:
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "
@@ -2308,7 +2313,7 @@ class Engine:
             gitops.ensure_work_branch(repo, remote, work, rel)
             work_ref = gitops.base_ref(repo, g.remote, work)
             author, tr = self._identity([self._ticket_or_none(i) for i in included],
-                                        lead=coauthor.project_human(repo, g.co_author))
+                                        lead=coauthor.project_human(repo, g.co_author), release=True)
             gitops.prepare_workspace(repo, ws, work_ref, None, tr, author)
             rel_sha = gitops.git("rev-parse", "HEAD", cwd=ws)
             if work != rel:
