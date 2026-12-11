@@ -2,6 +2,7 @@
 
 ## Unreleased
 - A workflow stage with `tool: human` is shorthand for `kind: human`: no run starts, the ticket waits in its column until a person moves it; `koi workflow show` lists it as human (T-096).
+- Brain housekeeping without AI while paused and after merges (fix map rows, refresh `skeleton/`, write `brain-attention.md`; throttled, never raises); runs get `ctx/skeleton/` for the ticket's `brain_areas`; new `brain.skeleton` setting and `koi brain maintain` (T-172).
 - `koi dash --lan` / `--no-lan`, `koi dash pair|devices|revoke`: opt-in dashboard on private LAN addresses (plain HTTP, device pairing), `koi.lan` container label recreates the container on change, `koi doctor` warns while on, README "Use koi from your phone" (T-162).
 - `koi config get --show-origin`, `set/unset --global | --project NAME`, ORIGIN column in `koi config list`; README "How settings are resolved" (T-135).
 - `koi digest [--mark]` and `koi.digest`: AI-free plain-text digest of merges, cost, open human actions, resume time, next tickets and week-usage forecast (T-173).

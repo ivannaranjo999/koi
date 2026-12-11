@@ -609,6 +609,28 @@ def cmd_release(args) -> int:
     return 0 if text.startswith("released") else 1
 
 
+def cmd_brain(args) -> int:
+    from koi.engine import Engine
+    from koi.notify import Notifier
+    from koi.store import Store
+
+    cfg = _cfg(args)
+    store = Store(cfg.db_path)
+    e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
+    if not cfg.brain.enabled:
+        print("the brain is disabled (brain.enabled: false)")
+        return 1
+    res = e.brain_housekeeping(force=True)
+    if res is None:
+        print("brain maintenance failed; see `koi logs` (brain_error)")
+        return 1
+    print(f"fixed {len(res['fixed'])}, skeleton areas rewritten {len(res['skeleton'])}, "
+          f"needs attention {len(res['attention'])}")
+    for ln in res["attention"]:
+        print(f"  - {ln}")
+    return 0
+
+
 def cmd_logs(args) -> int:
     from koi.store import Store
 
@@ -1213,6 +1235,7 @@ def cmd_workflow(args) -> int:
 # What each choice of a positional argument means, shown after a usage error. Keyed by command, then
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
+    "brain": {"action": {"maintain": "fix map notes, refresh code outlines, list what needs attention (no AI)"}},
     "actions": {"action": {"list": "show open human actions (default)",
                            "resolve": "mark one done: koi actions resolve T-012 A1",
                            "apply": "write the action's setting, then resolve: koi actions apply T-012 A1"}},
@@ -1473,6 +1496,13 @@ def _build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("usage", help="show your Claude subscription usage (free)")
     s.add_argument("--full", action="store_true")
     s.set_defaults(fn=cmd_usage)
+
+    s = sub.add_parser("brain", help="brain upkeep without AI: `koi brain maintain`",
+                       description="`maintain` adds unlisted files to the map notes, refreshes the code skeleton "
+                                   "(brain.skeleton) and lists what still needs a human. koi also does this "
+                                   "on its own while paused and after merges.")
+    s.add_argument("action", choices=["maintain"])
+    s.set_defaults(fn=cmd_brain)
 
     s = sub.add_parser("cost", help="spend per role, per ticket and the 5 most expensive runs")
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
