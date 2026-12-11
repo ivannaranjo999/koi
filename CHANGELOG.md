@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.5 (2026-12-11)
 - `pace: even` with a session % but no reset time now runs 1 agent instead of bursting, and koi logs one `usage_timing` event (also for timing that contradicts the window span); `pace: burst` unchanged ([T-217]).
 
 ## v0.3.4 (2026-12-11)
