@@ -151,6 +151,7 @@ class Supervisor:
             self._guard(e, e.check_runs)
             self._guard(e, e.sync_remote)
             self._guard(e, e._close_split_parents)
+            self._guard(e, e._settle_brain_pending)
         self.schedule()
         for e in self.engines.values():
             self._guard(e, e.run_idle_jobs)

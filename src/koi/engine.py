@@ -688,6 +688,7 @@ class Engine:
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
         self._close_split_parents()
+        self._settle_brain_pending()
         candidates = self.candidates()
         if not candidates:
             return
@@ -732,6 +733,15 @@ class Engine:
             self.board.update(t.id, status="done", log=f"all {len(kids)} parts done: {t.id} is done")
             if why:
                 self._needs_human(self.board.get(t.id), why, return_to="done")
+            else:  # held back (needs_human): its folder is settled once a human sets it done
+                ops.settle_brain(self.cfg, self.store, self.board.get(t.id))
+
+    def _settle_brain_pending(self) -> None:
+        """Settle brain notes still pending for done or dropped tickets (older runs, `koi done`, drops)."""
+        if not self.cfg.brain.enabled:
+            return
+        for t in ops.settled_pending(self.cfg, self.board):
+            ops.settle_brain(self.cfg, self.store, t)
 
     def ready(self, t: Ticket, tickets: list[Ticket]) -> bool:
         if t.status not in self.active:
