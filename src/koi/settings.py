@@ -241,6 +241,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "co_author": ("str", "git", "Co-authored-by credit on commits: \"Name <email>\" (e.g. a GitHub noreply address) "
                       "instead of the requester's git identity, or off for none (null: the requester)",
                       {"nullable": True}),
+        "commit_identity": ("enum", "git", "who authors commits: human-author (the requester or git.co_author authors, "
+                            "koi is co-author), koi-author (koi authors, requester co-authors), off (no credit); "
+                            "no effect until the engine wiring lands: commits stay koi-authored until then",
+                            {"choices": ("human-author", "koi-author", "off")}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),

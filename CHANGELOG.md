@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Add the background pool for non-AI commands (`koi.background.BackgroundPool`, runner `stop_command`, `limits.max_background`, default 2); not used by the engine yet ([T-212]).
+- T-207: `git.commit_identity` setting (`human-author`/`koi-author`/`off`), `coauthor.commit_identity` helpers and an `author` option in `gitops.prepare_workspace`/merge helpers; engine wiring follows.
 
 ## v0.3.1 (2026-12-11)
 - Dashboard no longer says "not running" while koi is busy in a long step (merge verify, updating branches): the supervisor refreshes `state.json` every 15 s from a heartbeat thread and records what it is doing (`supervisor.activity`); a stale file with a live pid shows `running · busy: <activity>` (T-187).
