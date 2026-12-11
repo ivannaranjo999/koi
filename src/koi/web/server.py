@@ -21,12 +21,13 @@ import sys
 import threading
 import time
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, coauthor, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
+from koi import __version__, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -940,6 +941,8 @@ GETS = [
     (re.compile(r"/api/settings"), lambda m: settings_view(None)),
     (re.compile(r"/api/projects/([^/]+)/settings"), lambda m: settings_view(m.group(1))),
     (re.compile(r"/api/overview"), lambda m: overview()),
+    (re.compile(r"/api/lan"), lambda m: lan_mod.lan_status(config_mod.load_global())),
+    (re.compile(r"/api/devices"), lambda m: {"devices": devices.list_devices()}),
     (re.compile(r"/api/projects/([^/]+)/models"), lambda m: models_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
@@ -950,10 +953,56 @@ GETS = [
 ]
 
 
+def device_action(path: str) -> dict:
+    """Local-port device endpoints (the LAN port refuses them before getting here)."""
+    if path == "/api/devices/pair-code":
+        return {"code": devices.new_pairing_code(300), "expires_in": 300}
+    if path == "/api/devices/revoke-all":
+        return {"ok": True, "revoked": devices.revoke_all()}
+    m = re.fullmatch(r"/api/devices/([0-9a-f]+)/revoke", path)
+    if m:
+        if not devices.revoke(m.group(1)):
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such device")
+        return {"ok": True}
+    raise ApiError(HTTPStatus.NOT_FOUND, "not found")
+
+
 SHOT_FILE = re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots/([^/]+)")
 
 
-def make_handler(token: str):
+COOKIE = "koi_device"
+PAIR_PAGE = """<!doctype html><meta charset="utf-8"><title>koi: pair this device</title>
+<body style="font:16px system-ui;max-width:24em;margin:3em auto"><h1>Pair this device</h1>
+<p>Ask for a pairing code on the computer running koi, then enter it here.</p>
+<form id="f"><input id="c" autocomplete="off" placeholder="ABCD-2345" autofocus>
+<button>Pair</button></form><p id="m"></p>
+<script>f.onsubmit=async e=>{e.preventDefault();
+const r=await fetch("/api/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:c.value})});
+if(r.ok)location="/";else m.textContent=r.status==429?"Too many tries, wait a few minutes.":"That code did not work."}</script>"""
+
+
+class LanConfig:
+    """Settings of the LAN listener: exact allowed Host values, cookie lifetime, `secure` cookie flag."""
+
+    def __init__(self, port: int, hosts, host: str = "0.0.0.0", ttl_days: float = 30, secure: bool = False,
+                 limiter: "devices.RateLimiter | None" = None):
+        self.port, self.host, self.ttl_days, self.secure = port, host, ttl_days, secure
+        self.hosts = {h.strip().lower() for h in hosts if h and h.strip()}
+        self.limiter = limiter or devices.RateLimiter()
+
+    @classmethod
+    def from_env(cls) -> "LanConfig | None":
+        raw = os.environ.get("KOI_LAN_PORT", "").strip()
+        if not raw.isdigit() or int(raw) == 0:
+            return None
+        return cls(int(raw), os.environ.get("KOI_LAN_HOSTS", "").split(","))
+
+
+def make_handler(token: str, lan: "LanConfig | None" = None):
+    # Two listeners share this handler. The LOCAL port (7777, published on 127.0.0.1 only) needs no login but
+    # insists on a localhost Host header. The LAN port (7778, published on LAN addresses only) ALWAYS needs a
+    # device cookie: Docker hides peer IPs and a LAN attacker can forge `Host: localhost`, so neither can
+    # be trusted to tell "local" from "LAN". Which port took the request is the only trustworthy signal.
     class Handler(BaseHTTPRequestHandler):
         server_version = f"koi/{__version__}"
 
@@ -967,6 +1016,8 @@ def make_handler(token: str):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            if self._cookie:
+                self.send_header("Set-Cookie", self._cookie)
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';"
                              " img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
@@ -980,10 +1031,75 @@ def make_handler(token: str):
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
             return host in ALLOWED_HOSTS
 
+        def _device(self):
+            c = SimpleCookie()
+            try:
+                c.load(self.headers.get("Cookie") or "")
+            except Exception:
+                return None
+            return devices.check(c[COOKIE].value) if COOKIE in c else None
+
+        def _lan_host(self) -> bool:
+            return (self.headers.get("Host") or "").strip().lower() in lan.hosts
+
+        def _pair(self):
+            ip = self.client_address[0]
+            if lan.limiter.locked(ip):
+                return self._json(429, {"error": "too many attempts, try again later"})
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(length, 4096)) or b"{}") if length else {}
+                code = body.get("code") if isinstance(body, dict) else None
+                label = body.get("label", "") if isinstance(body, dict) else ""
+            except (ValueError, TypeError):
+                code = label = None
+            res = devices.redeem(code, str(label or ""), ttl_days=lan.ttl_days) if isinstance(code, str) else None
+            if res is None:
+                lan.limiter.fail(ip)
+                return self._json(403, {"error": "invalid or expired code"})
+            _id, tok = res
+            attrs = f"{COOKIE}={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={int(lan.ttl_days * 86400)}"
+            if lan.secure:
+                attrs += "; Secure"
+            self._cookie = attrs
+            self._json(200, {"ok": True})
+
+        _cookie = None
+
+        def _gate(self, method: str, path: str) -> bool:
+            """True when the request was answered here (host/login rules); False to carry on."""
+            if lan is None or not getattr(self.server, "koi_lan", False):
+                if not self._local_host():
+                    self._json(403, {"error": "open the dashboard via http://localhost"})
+                    return True
+                return False
+            if not self._lan_host():
+                self._json(403, {"error": "unknown host"})
+                return True
+            if method == "GET" and path == "/pair":
+                self._send(200, PAIR_PAGE.encode(), "text/html; charset=utf-8")
+                return True
+            if method == "POST" and path == "/api/pair":
+                self._pair()
+                return True
+            if self._device() is None:
+                if method == "GET" and path in ("/", "/index.html"):
+                    self.send_response(302)
+                    self.send_header("Location", "/pair")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                else:
+                    self._json(401, {"error": "pair this device first"})
+                return True
+            if path.startswith("/api/devices"):  # managing devices is local-only
+                self._json(403, {"error": "device management is only available on the local port"})
+                return True
+            return False
+
         def do_GET(self):
             path = urlparse(self.path).path
-            if not self._local_host():
-                return self._json(403, {"error": "open the dashboard via http://localhost"})
+            if self._gate("GET", path):
+                return
             try:
                 if path in ("/", "/index.html"):
                     html = (STATIC / "index.html").read_text().replace("__KOI_TOKEN__", token)
@@ -1007,8 +1123,8 @@ def make_handler(token: str):
 
         def do_POST(self):
             path = urlparse(self.path).path
-            if not self._local_host():
-                return self._json(403, {"error": "open the dashboard via http://localhost"})
+            if self._gate("POST", path):
+                return
             try:
                 if not hmac.compare_digest(self.headers.get("X-Koi-Token", ""), token):
                     raise ApiError(HTTPStatus.FORBIDDEN, "missing or wrong token")
@@ -1022,7 +1138,7 @@ def make_handler(token: str):
                     raise ApiError(HTTPStatus.BAD_REQUEST, "invalid JSON")
                 if not isinstance(body, dict):
                     raise ApiError(HTTPStatus.BAD_REQUEST, "expected a JSON object")
-                self._json(200, post_action(path, body))
+                self._json(200, device_action(path) if path.startswith("/api/devices/") else post_action(path, body))
             except ApiError as e:
                 self._json(e.status, {"error": str(e), **({"errors": e.errors} if e.errors else {})})
             except SettingsError as e:
@@ -1037,16 +1153,33 @@ def make_handler(token: str):
     return Handler
 
 
-def make_server(host: str = "127.0.0.1", port: int = 7777, token: str | None = None) -> ThreadingHTTPServer:
+def make_server(host: str = "127.0.0.1", port: int = 7777, token: str | None = None,
+                lan: "LanConfig | None" = None) -> ThreadingHTTPServer:
+    """The local server; with `lan`, `server.lan_server` is a second (not yet started) server on the LAN port."""
     token = token or secrets.token_urlsafe(24)
-    server = ThreadingHTTPServer((host, port), make_handler(token))
+    handler = make_handler(token, lan)
+    server = ThreadingHTTPServer((host, port), handler)
     server.daemon_threads = True
     server.koi_token = token  # type: ignore[attr-defined]
+    server.lan_server = None  # type: ignore[attr-defined]
+    if lan is not None:
+        try:
+            ls = ThreadingHTTPServer((lan.host, lan.port), handler)
+        except OSError:
+            server.server_close()
+            raise
+        ls.daemon_threads = True
+        ls.koi_lan = True  # type: ignore[attr-defined]
+        server.lan_server = ls  # type: ignore[attr-defined]
     return server
 
 
 def serve(host: str = "127.0.0.1", port: int = 7777) -> None:
-    server = make_server(host, port)
+    lan = LanConfig.from_env()
+    server = make_server(host, port, lan=lan)
+    if server.lan_server is not None:
+        threading.Thread(target=server.lan_server.serve_forever, daemon=True).start()
+        print(f"koi dashboard LAN listener on port {lan.port} (device login)", flush=True)
     print(f"koi dashboard on http://{'localhost' if host in ('0.0.0.0', '127.0.0.1') else host}:{port}", flush=True)
     try:
         server.serve_forever()
