@@ -102,12 +102,12 @@ def test_planner_prompt_and_split_children_carry_hotfix(cfg):
             (d / "01-a.md").write_text("---\ntitle: part a\nhotfix: true\nrole: programmer\n---\n## Goal\na\n")
             (d / "02-b.md").write_text("---\ntitle: part b\nrole: programmer\n---\n## Goal\nb\n")
             from conftest import write_result
-            write_result(spec, {"status": "success", "next_role": "programmer", "summary": "split"}, "# split\n")
+            write_result(spec, {"status": "success", "summary": "split"}, "# split\n")
         else:
             happy_agent(role, spec, verdicts)
 
     e = make_engine(cfg, agent)
     e.board.create("Big")
-    e.tick()
+    run_until_quiet(e)
     kids = {t.title: t for t in e.board.tickets() if t.meta.get("parent")}
     assert kids["part a"].hotfix is True and kids["part b"].hotfix is False
