@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard "Test sweeps" panel and `GET /api/sweeps`: latest sweep per branch, flaky tests, duration trend (T-169).
+- Fix: `koi release` run while koi is up now asks the running supervisor to self-update (new `self_update` request): it restarts on the new tag and the dashboard container is rebuilt; prints `koi will restart on vX.Y.Z in a few seconds` (T-137).
 
 ## v0.2.0 (2026-12-11)
 - Fix: review/testing tickets whose branch conflicts are left to the merge-time resolver when it is on; conflicts caused only by the base moving again are not counted toward `max_conflict_retries` (capped at 3x); notes say "rebase onto <work branch>" (T-186).

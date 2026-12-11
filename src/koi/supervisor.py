@@ -312,6 +312,17 @@ class Supervisor:
                 return f"{name}: released v{self.engines[name].release(req.get('version') or None)}"
             except (ReleaseError, GitError) as e:
                 raise ValueError(f"{name}: release failed: {e}") from None
+        if kind == "self_update":  # a release made by `koi release` (another process): restart on it
+            name = req.get("project")
+            if name not in self.engines:
+                raise ValueError(f"no such project: {name}")
+            e, tag = self.engines[name], str(req.get("tag") or "")
+            if not e.cfg.git.self_update:
+                return f"{name}: git.self_update is off; not restarting"
+            if not tag or not e.self_update_ready(tag):
+                return f"{name}: checkout is not on the release branch at {tag or 'the tag'}; not restarting"
+            e.self_updated = True
+            return f"{name}: will restart on {tag}"
         raise ValueError(f"unknown request type {kind!r}")
 
     # ------------------------------------------------------------------ state
