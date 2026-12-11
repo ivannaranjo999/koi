@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Container runtimes for stdio MCP servers: `uvx` in the agent image, `runner.image` validated and documented with an example Dockerfile, `koi doctor` warns when a stdio server's command is missing (docker image or PATH) and notes http/sse network needs (T-196).
 
 ## v0.2.3 (2026-12-11)
 - Dashboard "Test sweeps" panel and `GET /api/sweeps`: latest sweep per branch, flaky tests, duration trend (T-169).
