@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Conflict rule commands and the in-flight branch refresh (`integrate_early`, also once after each start) run on the background pool: the loop no longer freezes on them; `integrate_early(wait=False)`, `refresh:<id>`/`rules:<id>` jobs, stale `integrate-*` dirs removed at start ([T-214]).
 
 ## v0.3.3 (2026-12-11)
 - Merge and hotfix verify (`git.verify_command`) run in the background, one merge at a time: the loop no longer freezes while tests run; `Engine.poll_background()` finishes the merge in a later tick, `state.json` projects get a `background` list, shutdown cancels it and the merge restarts later ([T-213]).
