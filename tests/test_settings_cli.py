@@ -42,8 +42,8 @@ def test_get_set_unset(proj, capsys):
     assert config_mod.load("demo").billing.max_parallel == 5
     assert run(capsys, "-p", "demo", "config", "unset", "billing.max_parallel")[0] == 0
     assert config_mod.load("demo").billing.max_parallel == 2
-    assert run(capsys, "config", "set", "max_parallel", "3")[0] == 0  # global key: no project needed
-    assert config_mod.load_global().max_parallel == 3
+    assert run(capsys, "config", "set", "max_agents_total", "3")[0] == 0  # global key: no project needed
+    assert config_mod.load_global().max_agents_total == 3
 
 
 def test_set_errors_write_nothing(proj, capsys):
@@ -112,7 +112,7 @@ def test_list_and_group(proj, capsys):
 
 def test_list_without_project_shows_global(home_only, capsys):
     out = run(capsys, "config", "list")[1]
-    assert "max_parallel" in out and "billing.mode" not in out and "pass -p NAME" in out
+    assert "max_agents_total" in out and "billing.mode" not in out and "pass -p NAME" in out
 
 
 @pytest.fixture
@@ -125,7 +125,7 @@ def home_only(tmp_path, monkeypatch):
 def test_path(proj, capsys):
     out = run(capsys, "-p", "demo", "config", "path")[1]
     assert str(paths.project_config("demo")) in out and str(paths.config_backups_dir()) in out
-    assert run(capsys, "-p", "demo", "config", "path", "max_parallel")[1].strip() == str(paths.global_config())
+    assert run(capsys, "-p", "demo", "config", "path", "max_agents_total")[1].strip() == str(paths.global_config())
 
 
 def _editor(tmp_path, monkeypatch, script: str):
