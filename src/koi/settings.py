@@ -73,9 +73,58 @@ class Setting:
     family: str = ""  # generated keys share one row in the docs, e.g. roles.<role>.model
 
     @property
+    def label(self) -> str:
+        """Human name for the UI; the key stays the identifier."""
+        return label_for(self.key)
+
+    @property
+    def applies_to(self) -> str:
+        """subscription, api or both: which billing mode makes this setting matter."""
+        return APPLIES_TO.get(self.key, "both")
+
+    @property
     def path(self) -> list[str]:
         """Where the key lives inside its YAML file."""
         return self.key.split(".")
+
+
+# billing-mode relevance (default "both"); LABELS override the generated label (key -> text)
+APPLIES_TO = {
+    "billing.reserve_for_me": "subscription", "billing.pace": "subscription", "billing.slow_band": "subscription",
+    "CLAUDE_CODE_OAUTH_TOKEN": "subscription",
+    "billing.per_ticket_usd": "api", "billing.per_day_usd": "api", "billing.per_month_usd": "api",
+    "billing.warn_at": "api", "ANTHROPIC_API_KEY": "api",
+}
+LABELS = {
+    "max_parallel": "Default agents at once", "projects_root": "Projects folder", "dashboard": "Start dashboard",
+    "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image", "tick_seconds": "Seconds between ticks",
+    "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool",
+    "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
+    "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.slow_band": "Slow-down band",
+    "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
+    "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
+    "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
+    "limits.run_timeout_min": "Run timeout (minutes)", "limits.max_attempts": "Attempts per stage",
+    "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
+    "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
+    "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
+    "git.base_branch": "Base branch", "git.verify_command": "Verify command",
+    "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
+    "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
+    "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled",
+}
+
+
+def label_for(key: str) -> str:
+    if key in LABELS:
+        return LABELS[key]
+    parts = key.split(".")
+    if parts[0] == "roles" and len(parts) == 3:
+        return f"{parts[1].capitalize()}: {parts[2].replace('_', ' ')}"
+    if key.startswith("models.routing.") and len(parts) == 4:
+        return f"{parts[2].capitalize()}, {parts[3]} tickets: model tier"
+    text = " ".join(parts[1:] if len(parts) > 1 else parts).replace("_", " ")
+    return text[:1].upper() + text[1:]
 
 
 class _Reset:

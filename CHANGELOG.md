@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard run drawer shows the run's `out/shots/` screenshots as thumbnails (`GET /api/projects/<n>/runs/<id>/shots` and `/shots/<file>`) (T-184).
+- Settings tab: human labels with the key in small text, billing-mode-aware fields (other mode's fields hidden, "Show all" toggle) and a read-only Machine-wide section on project pages; the settings API adds `label`, `applies_to`, `billing_mode`, `machine` (T-116).
 - Board cards show one role tag (`role · model` while running, else the column's next role, computed in `server.role_tag`); narrower columns, Done collapsed to a "Show latest" link and a scroll shadow so Merging and Done fit at 1280 px (T-114).
 - New `koi.devices` store for web device pairing: one-time pairing codes, hashed device tokens (mode 600 `state/devices.json`), revoke, and a pairing rate limiter; no HTTP yet (T-160).
 - Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
