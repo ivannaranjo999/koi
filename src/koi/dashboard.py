@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from koi import config as config_mod, paths
+from koi import config as config_mod, lan, paths
 
 CONTAINER = "koi-dash"
 PACKAGE = Path(__file__).resolve().parent
@@ -53,32 +53,87 @@ def build(image: str) -> None:
             raise RuntimeError(f"docker build failed: {p.stderr.strip()[-500:]}")
 
 
-def container_code() -> str | None:
-    p = _docker("inspect", "-f", '{{.State.Running}} {{ index .Config.Labels "koi.code" }}', CONTAINER)
+LAN_INNER_PORT = 7778
+
+
+def container_info() -> tuple[str, str] | None:
+    """(koi.code, koi.lan) labels of the running dashboard container, else None."""
+    p = _docker("inspect", "-f",
+                '{{.State.Running}}|{{ index .Config.Labels "koi.code" }}|{{ index .Config.Labels "koi.lan" }}', CONTAINER)
     if p.returncode != 0:
         return None
-    running, _, code = p.stdout.strip().partition(" ")
-    return code if running == "true" else None
+    running, _, rest = p.stdout.strip().partition("|")
+    code, _, lan_label_ = rest.partition("|")
+    return (code, lan_label_) if running == "true" else None
+
+
+def container_code() -> str | None:
+    info = container_info()
+    return info[0] if info else None
+
+
+def lan_addresses(gcfg) -> list[str]:
+    """Private addresses to publish on when the LAN is on; clear error when there are none."""
+    try:
+        addrs = lan.bind_addresses(gcfg)
+    except ValueError as e:
+        raise RuntimeError(str(e)) from e
+    if not addrs:
+        raise RuntimeError("dashboard_lan is on but no private network address was found "
+                           "(set `dashboard_lan_bind` to your 192.168.x.x / 10.x.x.x address, or turn the LAN off "
+                           "with `koi dash --no-lan`)")
+    return addrs
+
+
+def lan_label(gcfg, addrs: list[str] | None) -> str:
+    """Value of the `koi.lan` label: `off`, or the exact LAN configuration (changing it recreates the container)."""
+    if not addrs:
+        return "off"
+    hosts = ",".join(sorted(lan.allowed_hosts(gcfg, addrs, gcfg.dashboard_port)))
+    return f"on;{gcfg.dashboard_port};{','.join(addrs)};{hosts};{gcfg.dashboard_device_days}"
+
+
+def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | None = None, gid: int | None = None) -> list[str]:
+    """`docker run` arguments (pure). The local port is published on 127.0.0.1 only; LAN ports only on the
+    given private addresses, never 0.0.0.0."""
+    uid = os.getuid() if uid is None else uid
+    gid = os.getgid() if gid is None else gid
+    args = ["run", "-d", "--name", CONTAINER, "--restart", "unless-stopped", "--user", f"{uid}:{gid}",
+            "-p", f"127.0.0.1:{gcfg.dashboard_port}:7777"]  # localhost only
+    for a in addrs or []:
+        if not lan.is_private(a):
+            raise ValueError(f"refusing to publish on non-private address {a}")
+        shown = f"[{a}]" if ":" in a else a
+        args += ["-p", f"{shown}:{gcfg.dashboard_port}:{LAN_INNER_PORT}"]
+    if addrs:
+        hosts = ",".join(sorted(lan.allowed_hosts(gcfg, addrs, gcfg.dashboard_port)))
+        args += ["-e", f"KOI_LAN_PORT={LAN_INNER_PORT}", "-e", f"KOI_LAN_HOSTS={hosts}",
+                 "-e", f"KOI_DEVICE_DAYS={gcfg.dashboard_device_days}"]
+    args += ["-v", f"{home}:{home}", "-e", f"KOI_HOME={home}", "--label", f"koi.code={code}",
+             "--label", f"koi.lan={lan_label(gcfg, addrs)}", gcfg.dashboard_image]
+    return args
+
+
+def lan_urls(gcfg, addrs: list[str]) -> list[str]:
+    return [f"http://{lan._hostport(a, gcfg.dashboard_port)}" for a in addrs]
 
 
 def ensure(gcfg: config_mod.GlobalConfig | None = None) -> str:
-    """Make sure the dashboard container runs the current code. Returns its URL."""
+    """Make sure the dashboard container runs the current code and LAN setting. Returns its URL."""
     gcfg = gcfg or config_mod.load_global()
     code = code_hash()
     url = f"http://localhost:{gcfg.dashboard_port}"
-    if container_code() == code:
+    addrs = lan_addresses(gcfg) if gcfg.dashboard_lan else None
+    want = (code, lan_label(gcfg, addrs))
+    if container_info() == want:
         return url
     if image_code(gcfg.dashboard_image) != code:
         build(gcfg.dashboard_image)
     home = str(paths.home())
     _docker("rm", "-f", CONTAINER)
-    p = _docker("run", "-d", "--name", CONTAINER, "--restart", "unless-stopped",
-                "--user", f"{os.getuid()}:{os.getgid()}",
-                "-p", f"127.0.0.1:{gcfg.dashboard_port}:7777",  # localhost only
-                "-v", f"{home}:{home}", "-e", f"KOI_HOME={home}", "--label", f"koi.code={code}",
-                gcfg.dashboard_image)
+    p = _docker(*run_args(gcfg, code, home, addrs))
     if p.returncode != 0:
-        if container_code() == code:  # someone else started the same version at the same moment
+        if container_info() == want:  # someone else started the same version at the same moment
             return url
         raise RuntimeError(f"could not start the dashboard: {p.stderr.strip()[-500:]}")
     return url

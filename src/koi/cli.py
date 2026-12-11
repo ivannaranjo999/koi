@@ -186,10 +186,41 @@ def cmd_down(args) -> int:
     return 1
 
 
-def cmd_dash(args) -> int:
+def _dash_lan_info(gcfg) -> list[str]:
     from koi import dashboard
 
+    return dashboard.lan_urls(gcfg, dashboard.lan_addresses(gcfg))
+
+
+def cmd_dash(args) -> int:
+    from koi import dashboard, devices, settings
+
+    sub = getattr(args, "dash_cmd", None)
     gcfg = config_mod.load_global()
+    if sub == "devices":
+        rows = devices.list_devices()
+        if not rows:
+            print("no paired devices")
+        for d in rows:
+            print(f"{d.get('id')}  {d.get('label') or '(no name)'}  expires {time.strftime('%Y-%m-%d', time.localtime(d.get('expires') or 0))}")
+        return 0
+    if sub == "revoke":
+        if args.all:
+            print(f"revoked {devices.revoke_all()} device(s)")
+            return 0
+        if not args.id:
+            print("koi: give a device ID or --all (see `koi dash devices`)", file=sys.stderr)
+            return 2
+        if devices.revoke(args.id):
+            print(f"revoked {args.id}")
+            return 0
+        print(f"koi: no device {args.id}", file=sys.stderr)
+        return 1
+    if sub == "pair":
+        if not gcfg.dashboard_lan:
+            print("koi: the dashboard is not on the local network. Run `koi dash --lan` first.", file=sys.stderr)
+            return 1
+        return _dash_pair(gcfg)
     if args.stop:
         print("dashboard stopped" if dashboard.stop() else "dashboard was not running")
         return 0
@@ -198,11 +229,40 @@ def cmd_dash(args) -> int:
 
         serve(args.host, args.port or gcfg.dashboard_port)
         return 0
+    if args.lan or args.no_lan:
+        if args.lan and args.no_lan:
+            print("koi: use --lan or --no-lan, not both", file=sys.stderr)
+            return 2
+        try:
+            settings.set_value("global", None, "dashboard_lan", bool(args.lan))
+        except Exception as e:
+            print(f"koi: could not save the setting: {e}", file=sys.stderr)
+            return 1
+        gcfg = config_mod.load_global()
     try:
         print(f"dashboard: {dashboard.ensure(gcfg)}")
     except Exception as e:
         print(f"koi: {e}\nTip: `koi dash --local` runs it without Docker.", file=sys.stderr)
         return 1
+    if args.lan:
+        print("Reachable on your local network over plain HTTP (not encrypted); use a network you trust.")
+        return _dash_pair(gcfg)
+    if args.no_lan:
+        print("dashboard is on this computer only again (paired devices keep their entries; revoke with `koi dash revoke --all`)")
+    return 0
+
+
+def _dash_pair(gcfg) -> int:
+    from koi import devices
+
+    try:
+        urls = _dash_lan_info(gcfg)
+    except RuntimeError as e:
+        print(f"koi: {e}", file=sys.stderr)
+        return 1
+    code = devices.new_pairing_code(300)
+    print("open on your phone: " + "  or  ".join(u + "/pair" for u in urls))
+    print(f"pairing code: {code}  (valid 5 minutes, one use)")
     return 0
 
 
@@ -1263,13 +1323,25 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("down", help="stop koi and its runs (work is kept)").set_defaults(fn=cmd_down)
 
-    s = sub.add_parser("dash", help="start the web dashboard in Docker (http://localhost:7777)")
+    s = sub.add_parser("dash", help="start the web dashboard in Docker (http://localhost:7777)",
+                       description="Start the dashboard. --lan also serves it on this machine's private network "
+                       "(plain HTTP, device pairing needed) and prints a pairing code; --no-lan turns that off.",
+                       epilog="phone use: `koi dash --lan`, `koi dash pair` (new code), `koi dash devices`, "
+                       "`koi dash revoke ID|--all`")
+    s.add_argument("--lan", action="store_true", help="also serve on the local network (sets dashboard_lan on) and pair a phone")
+    s.add_argument("--no-lan", action="store_true", help="serve on this computer only (sets dashboard_lan off)")
     s.add_argument("--local", action="store_true", help="run it here, without Docker")
     s.add_argument("--stop", action="store_true", help="stop the dashboard container")
     s.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     s.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)
     s.add_argument("--port", type=int, default=0)
     s.set_defaults(fn=cmd_dash)
+    ds = s.add_subparsers(dest="dash_cmd")
+    ds.add_parser("pair", help="print a one-time pairing code and the pairing URL")
+    ds.add_parser("devices", help="list paired devices")
+    r = ds.add_parser("revoke", help="sign a paired device out")
+    r.add_argument("id", nargs="?", help="device ID from `koi dash devices`")
+    r.add_argument("--all", action="store_true", help="revoke every device")
 
     s = sub.add_parser("project", help="list projects, create a new one from an idea, or add a repository",
                        epilog="`new` and `add` without a name/path: " + HINT)
