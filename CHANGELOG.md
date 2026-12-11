@@ -4,6 +4,7 @@
 - Per-tool budgets and doctor checks (T-098): the `/usage` gate applies to Claude only; API-billed tools (codex) use API-style caps on their own cost plus optional `tool_limits: {codex: {runs_per_day: N}}`; `koi doctor` checks each non-Claude tool's binary, credential variable (name only) and billing.
 
 ## v0.2.3 (2026-12-11)
+- Dashboard "Test sweeps" panel and `GET /api/sweeps`: latest sweep per branch, flaky tests, duration trend (T-169).
 - T-191: agent runs get exactly the MCP servers their workflow stage allows (`ctx/mcp.json` + `--mcp-config` for Claude, `-c mcp_servers.*` for Codex, secret names only, prompt notice); unsupported tools fail clearly.
 
 ## v0.2.2 (2026-12-11)
