@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-207: `git.commit_identity` setting (`human-author`/`koi-author`/`off`), `coauthor.commit_identity` helpers and an `author` option in `gitops.prepare_workspace`/merge helpers; engine wiring follows.
 
 ## v0.3.0 (2026-12-11)
 - New `docs/executors.md` (how to write an executor adapter, with `codex` as the template) and `tests/test_executor_codex.py` (T-097).

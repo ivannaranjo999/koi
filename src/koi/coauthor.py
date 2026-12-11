@@ -66,3 +66,46 @@ def trailers_for(tickets, setting: str | None = None) -> list[str]:
             seen.add(key)
             out.append(t_line)
     return out
+
+
+# --- commit identity: who authors commits and who is credited -------------------------------------------------
+KOI_IDENTITY = f"koi <{KOI_EMAIL}>"  # the only koi identity; no other email is ever invented
+MODES = ("human-author", "koi-author", "off")
+
+
+def project_human(repo: Path | str, setting: str | None = None) -> str | None:
+    """The project's human: `git.co_author` when it is a valid "Name <email>", else the repo's git user, else None."""
+    if isinstance(setting, str) and (p := parse(setting)):
+        return f"{p[0]} <{p[1]}>"
+    return local_identity(repo)
+
+
+def resolve_human(requested_by: object, repo: Path | str, setting: str | None = None) -> str | None:
+    """The ticket's requester (unless it is koi's own email), else `project_human`."""
+    p = parse(requested_by)
+    if p and p[1].lower() != KOI_EMAIL:
+        return f"{p[0]} <{p[1]}>"
+    return project_human(repo, setting)
+
+
+def commit_identity(mode: str, humans, repo: Path | str, setting: str | None = None) -> tuple[str | None, list[str]]:
+    """(author "Name <email>" or None, trailer lines) for commits.
+
+    `humans`: requested_by strings (or objects with `requested_by`), first = author. `human-author`: the first
+    human authors and koi plus the other humans are co-authors. `koi-author` (and no human resolvable): no author
+    override, requester trailers via `trailers_for`. `off`: nothing."""
+    if mode == OFF:
+        return None, []
+    if mode == "human-author":
+        resolved: list[str] = []
+        seen: set[str] = set()
+        for h in humans:
+            who = resolve_human(getattr(h, "requested_by", h), repo, setting)
+            if who and (key := parse(who)[1].lower()) not in seen:
+                seen.add(key)
+                resolved.append(who)
+        if not resolved and (who := project_human(repo, setting)):
+            resolved.append(who)
+        if resolved:
+            return resolved[0], [f"Co-authored-by: {KOI_IDENTITY}"] + [f"Co-authored-by: {w}" for w in resolved[1:]]
+    return None, trailers_for(humans, setting)
