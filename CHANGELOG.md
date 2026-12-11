@@ -2,6 +2,7 @@
 
 ## Unreleased
 - A workflow stage with `tool: human` is shorthand for `kind: human`: no run starts, the ticket waits in its column until a person moves it; `koi workflow show` lists it as human (T-096).
+- `koi.brainmaint`: AI-free brain checks (missing paths, broken links, oversize notes, unlisted source files) and an idempotent fix that appends unlisted files to an `## Unlisted files` section; `attention` lines for the rest (T-170).
 - Dashboard labels costs of subscription projects "API-equivalent (included in your plan)"; project summaries expose `billing_mode`; API projects unchanged (T-115).
 - T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.
 - Dashboard run drawer shows the run's `out/shots/` screenshots as thumbnails (`GET /api/projects/<n>/runs/<id>/shots` and `/shots/<file>`) (T-184).
