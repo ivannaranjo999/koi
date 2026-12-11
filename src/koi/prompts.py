@@ -109,7 +109,8 @@ def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command:
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
                 branch: str | None, has_diff: bool, has_brain: bool = False,
                 brain_missing: bool = False, has_staged_brain: bool = False,
-                rules_files: list[str] | None = None, max_turns: int | None = None) -> str:
+                rules_files: list[str] | None = None, max_turns: int | None = None,
+                has_skeleton: bool = False, has_attention: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -124,6 +125,11 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if has_staged_brain:
         lines.append("- Brain notes this ticket already changed (staged, applied after merge): "
                      f"{root}/ctx/brain-staged/")
+    if has_skeleton:
+        lines.append(f"- Code outlines of the ticket's areas: read {root}/ctx/skeleton/ before opening source files.")
+    if has_attention:
+        lines.append(f"- Brain items needing attention: {root}/ctx/brain-attention.md; mention the ones you fixed "
+                     "in your handoff.")
     if brain_missing and role == "planner":
         lines.append("- This project has no brain yet (no Brief.md). Make the first new ticket \"Build the project brain\" "
                      "(see your role instructions).")
