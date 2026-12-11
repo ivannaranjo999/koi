@@ -408,7 +408,7 @@ These are built into the design, not left as advice:
 
 ## 9. Runners
 
-**Executors.** A runner only starts `ctx/run.sh`. The tool inside it is an *executor* (`src/koi/executors/`): `script(spec, root)` builds the command, `parse_usage(workdir)` reads cost/tokens afterwards, `needs` declares binary, env vars and billing mode. `RunSpec.tool` names it (`runs.tool` records it; NULL = claude). Only `claude` exists today; `executors.get(name)` raises an error listing known names.
+**Executors.** A runner only starts `ctx/run.sh`. The tool inside it is an *executor* (`src/koi/executors/`): `script(spec, root)` builds the command, `parse_usage(workdir)` reads cost/tokens afterwards, `needs` declares binary, env vars and billing mode. `RunSpec.tool` names it (`runs.tool` records it; NULL = claude). `claude` and `codex` (OpenAI Codex CLI, `codex exec --json`, no koi-managed env, cost 0.0 because Codex reports tokens only; it can drive a local model through the user's Codex provider config) exist, plus the stage-only `command`; `executors.get(name)` raises an error listing known names.
 
 
 ```python
