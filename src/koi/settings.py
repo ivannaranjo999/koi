@@ -102,7 +102,7 @@ LABELS = {
     "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",
     "dashboard_lan": "Dashboard on the LAN", "dashboard_lan_bind": "LAN address", "dashboard_lan_hostname": "LAN host name",
     "dashboard_device_days": "Paired device days", "tick_seconds": "Seconds between ticks",
-    "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool",
+    "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
     "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.slow_band": "Slow-down band",
     "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
@@ -304,6 +304,14 @@ def _build_registry() -> dict[str, Setting]:
     out.append(Setting("tool", "project", "enum", _default(config_mod.Config, "tool"),
                        "agent tool that runs the roles; a workflow stage can override it", "general",
                        choices=tuple(executors.project_names())))
+    out.append(Setting("fallback_tool", "project", "enum", "",
+                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off",
+                       "general", choices=("", *executors.project_names())))
+    out.append(Setting("fallback_stages", "project", "list_str", [],
+                       "workflow stage ids allowed to fall back (empty = none; command stages never do)", "general"))
+    out.append(Setting("fallback_max_complexity", "project", "enum", "small",
+                       "largest ticket complexity that may fall back (sensitive tickets never do)", "general",
+                       choices=config_mod.TIERS))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
             add(f"{section}.{name}", "project", spec, _default(cls, name))

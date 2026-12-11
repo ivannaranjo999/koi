@@ -105,3 +105,16 @@ def test_deep_merge_replaces_scalars_and_lists_and_keeps_inputs():
     base = {"a": {"x": 1, "l": [1]}, "b": 1}
     out = c.deep_merge(base, {"a": {"l": [2], "y": 2}})
     assert out == {"a": {"x": 1, "l": [2], "y": 2}, "b": 1} and base["a"]["l"] == [1]
+
+
+def test_fallback_defaults_and_validation(tmp_path):
+    c = _load_yaml(tmp_path)
+    assert (c.fallback_tool, c.fallback_stages, c.fallback_max_complexity) == ("", [], "small")
+    c = _load_yaml(tmp_path, "fallback_tool: codex\nfallback_stages: [in_progress]\nfallback_max_complexity: medium\n")
+    assert (c.fallback_tool, c.fallback_stages, c.fallback_max_complexity) == ("codex", ["in_progress"], "medium")
+    with pytest.raises(ValueError, match="fallback_tool must be empty or one of claude"):
+        _load_yaml(tmp_path, "fallback_tool: nope\n")
+    with pytest.raises(ValueError, match="fallback_max_complexity"):
+        _load_yaml(tmp_path, "fallback_max_complexity: huge\n")
+    with pytest.raises(ValueError, match="fallback_stages"):
+        _load_yaml(tmp_path, "fallback_stages: x\n")
