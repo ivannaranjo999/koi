@@ -39,7 +39,7 @@ open http://localhost:7777
 
 (`koi image build` builds the agent image again if the installer skipped it because Docker was not running.)
 
-The agent image includes headless Chromium and `koi-shot`, so agents can check a UI they serve inside their container: `koi-shot http://localhost:8000 --size 390x844 --locale es-ES --click "#menu" --wait-for ".ready" --out out/shots/home.png` (add `--text` to print the visible text; `--scale` defaults to 0.5). Only `localhost`, `127.0.0.1`, `[::1]` and `file://` URLs are allowed. `koi image build --no-browser` leaves it out (smaller image); `koi doctor` warns when the image has no browser.
+The agent image includes headless Chromium and `koi-shot`, so agents can check a UI they serve inside their container: `koi-shot http://localhost:8000 --size 390x844 --locale es-ES --click "#menu" --wait-for ".ready" --out out/shots/home.png` (add `--text` to print the visible text; `--scale` defaults to 0.5). Only `localhost`, `127.0.0.1`, `[::1]` and `file://` URLs are allowed. The uiux and tester roles use it to check UI changes at desktop and phone widths and save the PNGs under `out/shots/`. `koi image build --no-browser` leaves it out (smaller image); `koi doctor` warns when the image has no browser.
 
 `koi init` in a terminal asks a few short questions, with the default in brackets (Enter accepts it):
 
