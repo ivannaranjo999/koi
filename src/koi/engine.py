@@ -2247,14 +2247,19 @@ class Engine:
         pairs = [(i, parents.get(i)) for i in included]
         return release_mod.partial_notes(pairs, {k: (v[0], v[1]) for k, v in counts.items()})
 
-    def _self_update_after_release(self, tag: str) -> None:
-        """koi's own checkout follows the release branch: if it is on it (and now at the release), restart."""
+    def self_update_ready(self, tag: str) -> bool:
+        """True when koi's checkout is on the release branch and exactly at `tag` (no notify)."""
         repo, rel = self.cfg.repo, self.cfg.git.release_branch
         head = gitops.git("rev-parse", "HEAD", cwd=repo, check=False)
         tagged = gitops.git("rev-list", "-n1", f"refs/tags/{tag}", cwd=repo, check=False)
-        if gitops.current_branch(repo) == rel and head and head == tagged:
+        return bool(gitops.current_branch(repo) == rel and head and head == tagged)
+
+    def _self_update_after_release(self, tag: str) -> None:
+        """koi's own checkout follows the release branch: if it is on it (and now at the release), restart."""
+        if self.self_update_ready(tag):
             self.self_updated = True
         else:
+            rel = self.cfg.git.release_branch
             self.notify(f"{self.cfg.name}: released {tag}, but koi's checkout is not on {rel} at the release "
                         f"(or has local changes), so koi did not restart; update it by hand.", kind="release_failed")
 
