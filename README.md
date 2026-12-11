@@ -109,7 +109,21 @@ Times use the browser's language and clock, so one format everywhere (a Spanish 
 - **Usage meters** for your Claude session and week, with the reserve line koi won't cross.
 - **Stop all** and per-project pause, resume and stop.
 
-It listens on localhost only and needs the page's token for every action.
+It listens on localhost only (unless you opt in, see below) and needs the page's token for every action.
+
+## Use koi from your phone
+
+The dashboard listens on `127.0.0.1` only unless you opt in:
+
+```sh
+koi dash --lan        # sets dashboard_lan on, restarts the container, prints the URL and a pairing code
+```
+
+Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi dash devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
+
+What is exposed: the same dashboard (board, runs, settings, actions) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request needs the paired-device cookie; the local port is unchanged.
+
+**Risk: plain HTTP on Wi-Fi.** The connection is not encrypted. Anyone on the same network who can watch the traffic can steal the cookie and act as you, including starting work that spends your budget. Use it only on a network you trust (not a café or office guest Wi-Fi), and revoke devices you no longer use. Tailscale or self-signed HTTPS are possible future options. `koi doctor` warns while `dashboard_lan` is on.
 
 ## How koi decides on its own
 
@@ -139,6 +153,7 @@ Each project has a small knowledge base of short markdown notes, readable in Obs
 - **Notes:** `Brief.md` (what the project is), `Map.md` (overall layout), `Map - <Area>.md` (one area in more detail), `Decisions.md`, `Log.md` (one line per merged ticket, newest first) and `Log YYYY-MM.md` (older months, rolled over automatically). Other names are ignored.
 - **Into each run:** koi copies `Brief.md`, `Map.md` and the area maps listed in the ticket's `brain_areas` into the run's `ctx/brain/`, so agents read a few notes instead of exploring the repo. Area maps stop being added past `brain.max_context_bytes` (default 24000).
 - **Out of each run:** agents write new or changed notes to `out/brain/`. Each note needs frontmatter with `updated: YYYY-MM-DD`, at most `brain.max_note_lines` lines (default 60) and no secrets; notes that break a rule are dropped and logged as an event, never failing the run.
+- **Housekeeping and skeleton (no AI):** while koi is paused (usage limit or `koi pause`) and after each merge, it adds unlisted files to the map notes, refreshes code outlines per area in `projects/<n>/skeleton/` (`brain.skeleton`, default on), and writes `brain-attention.md` with what a human still has to look at. At most once per 10 minutes and only when the repo HEAD changed; failures become `brain_error` events. `koi brain maintain` runs it once and prints the counts. Runs get the outlines of the ticket's `brain_areas` in `ctx/skeleton/` (within `brain.max_context_bytes`) and the attention file; the prompt mentions them only when present. Each run that got outlines logs a `skeleton_context` event with the bytes. To see whether they save tokens, compare planner runs before and after enabling `brain.skeleton` with `koi cost` (the brain column).
 - **Append-only notes:** `Decisions.md` and `Log.md` (`brain.append_only`) are never replaced. An agent writes only its new lines to `out/brain/Decisions.md`; on apply koi appends them (above the first entry for `Log.md`), skipping lines already present. Runs also get the last 20 lines of `Decisions.md` in `ctx/brain/Decisions (tail).md`. To drop a note staged earlier, an agent writes an empty `out/brain/<Note>.md` or `<Note>.md.delete`; koi removes it from `brain-pending/<ticket>/` and logs `brain_unstaged`.
 - **Applied after merge:** accepted notes wait in `~/.koi/projects/<project>/brain-pending/<ticket>/` and go into the brain only when the ticket merges (auto-merge, a merge koi detects on the remote, or `koi done` / `/done`). Then `Log.md` gets `- YYYY-MM-DD [[T-nnn]] title`. Until then, every later run of the same ticket (reviewer, tester, re-runs) gets the staged notes in `ctx/brain-staged/`. A brain error never blocks a merge.
 - **Brain updates are required, but only warned about:** programmer and uiux prompts tell the agent to update the affected area notes (file-table row, a dated newest-first gotcha line with `[[T-nnn]]`, `[[wikilinks]]` to related notes) or to write `Brain: unchanged because ...` in the handoff; the reviewer requests changes when neither is there. Every note except `Log*` and `Decisions` must contain a `[[wikilink]]` or it is dropped. The coordinator only logs events and never blocks: `brain_not_updated` (a programmer/uiux run staged nothing) and `brain_warning` (after a merge: wikilinks to missing notes, ticket ids like `T-012` excepted, or notes over 80% of `brain.max_note_lines`).
@@ -367,6 +382,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `brain.max_note_lines` | int | `60` | ≥ 1 | no | project and machine-wide | longer notes are rejected |
 | `brain.max_context_bytes` | int | `24000` | ≥ 0 | no | project and machine-wide | area notes stop being added to a run's context past this size |
 | `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | project and machine-wide | notes agents only add lines to |
+| `brain.skeleton` | bool | `true` |  | no | project and machine-wide | give agents code outlines per ticket area and refresh them while paused |
 | `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
 | `models.learning.enabled` | bool | `true` |  | no | project and machine-wide | learn from past runs which model is good enough per kind of work |
 | `models.learning.max_worse` | float | `0.1` | 0–1 | no | project and machine-wide | a cheaper model may score this far below the best one (success rate) |

@@ -174,6 +174,7 @@ class BrainConfig:
     max_note_lines: int = 60  # longer notes are rejected (split them)
     max_context_bytes: int = 24000  # area notes stop being added to a run's context past this size
     append_only: list[str] = field(default_factory=lambda: ["Decisions.md", "Log.md"])  # notes agents only add lines to
+    skeleton: bool = True  # outline source per area while idle/paused and give agents the matching outlines
 
 
 @dataclass
@@ -574,6 +575,7 @@ brain:                       # project brain: short markdown notes agents read f
   enabled: true
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
+  # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
 
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN

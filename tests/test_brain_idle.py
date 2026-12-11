@@ -1,0 +1,92 @@
+"""Brain housekeeping while paused, and skeleton/attention files in run context."""
+
+from koi import config as config_mod
+from koi import prompts, skeleton
+from koi.engine import Engine
+
+from conftest import FakeRunner, git
+from test_engine import FixedBudget, make_engine
+
+
+def _setup(cfg):
+    (cfg.repo / "src").mkdir(exist_ok=True)
+    (cfg.repo / "src" / "a.py").write_text("def f():\n    pass\n")
+    git("add", ".", cwd=cfg.repo)
+    git("commit", "-q", "-m", "add a", cwd=cfg.repo)
+    (cfg.dir / "brain").mkdir(exist_ok=True)
+    return make_engine(cfg, lambda *a, **k: None)
+
+
+def _events(e, kind):
+    return [r for r in e.store.events(200) if r["kind"] == kind]
+
+
+def test_paused_tick_runs_housekeeping_once_per_head(cfg):
+    e = _setup(cfg)
+    e.store.set("paused", "1")
+    e.tick()
+    assert len(_events(e, "brain_maint")) == 1
+    assert list((cfg.dir / "skeleton").glob("*.md"))
+    e.store.set("brain_maint_at", "2000-01-01T00:00:00+00:00")  # throttle over, HEAD unchanged
+    e.tick()
+    assert len(_events(e, "brain_maint")) == 1
+
+
+def test_not_paused_tick_skips(cfg):
+    e = _setup(cfg)
+    e.tick()
+    assert not _events(e, "brain_maint")
+
+
+def test_failure_never_breaks_tick(cfg, monkeypatch):
+    e = _setup(cfg)
+    e.store.set("paused", "1")
+    monkeypatch.setattr(skeleton, "refresh", lambda *a, **k: 1 / 0)
+    e.tick()
+    assert _events(e, "brain_error")
+
+
+def test_disabled_skips(cfg):
+    e = _setup(cfg)
+    cfg.brain.enabled = False
+    assert e.brain_housekeeping(force=True) is None
+    assert not _events(e, "brain_maint")
+
+
+def test_skeleton_off_skips_outlines(cfg):
+    e = _setup(cfg)
+    cfg.brain.skeleton = False
+    e.brain_housekeeping(force=True)
+    assert not (cfg.dir / "skeleton").exists()
+
+
+def test_skeleton_copied_only_for_ticket_areas(cfg, tmp_path):
+    e = _setup(cfg)
+    sk = cfg.dir / "skeleton"
+    sk.mkdir()
+    (sk / "Engine.md").write_text("engine outline\n")
+    (sk / "Web.md").write_text("web outline\n")
+    (cfg.dir / "brain-attention.md").write_text("- x\n")
+    t = e.board.create("T")
+    e.board.update(t.id, brain_areas=["engine"])
+    ctx = tmp_path / "ctx"
+    ctx.mkdir()
+    assert e._copy_skeleton(e.board.get(t.id), ctx) > 0
+    assert [p.name for p in (ctx / "skeleton").iterdir()] == ["Engine.md"]
+    cfg.brain.skeleton = False
+    ctx2 = tmp_path / "ctx2"
+    ctx2.mkdir()
+    assert e._copy_skeleton(e.board.get(t.id), ctx2) == 0
+
+
+def test_prompt_mentions_only_when_present():
+    base = prompts.user_prompt("planner", "T-1", "/r", [], False, None, False)
+    assert "skeleton" not in base and "attention" not in base
+    full = prompts.user_prompt("planner", "T-1", "/r", [], False, None, False,
+                               has_skeleton=True, has_attention=True)
+    assert "ctx/skeleton/" in full and "brain-attention.md" in full
+
+
+def test_old_config_loads_with_skeleton_default(tmp_path):
+    assert config_mod.BrainConfig().skeleton is True
+    assert config_mod._build(config_mod.BrainConfig, {"enabled": True}).skeleton is True
