@@ -9,6 +9,7 @@ from dataclasses import dataclass, field, fields
 from typing import Any
 
 from koi import executors, mcp as mcp_mod
+from koi.executors import human
 
 KINDS = ("agent", "human", "automatic")
 MODELS = ("auto", "small", "medium", "large")
@@ -161,6 +162,8 @@ def parse_workflow(raw: Any) -> Workflow:
             raise ValueError(f"workflow stage {d['id']}: tool must be a name such as claude")
         if d.get("command") is not None and not isinstance(d["command"], str):
             raise ValueError(f"workflow stage {d['id']}: command must be a string")
+        if d.get("tool") == human.NAME:
+            d = human.normalise_stage(d)  # `tool: human` is `kind: human`; checked before the rest
         for key in ("max_turns", "max_loops"):
             v = d.get(key)
             if v is not None and (isinstance(v, bool) or not isinstance(v, int)):
@@ -201,7 +204,9 @@ def validate(wf: Workflow, servers: dict | None = None) -> list[str]:
             errs.append(f"stage {s.id!r}: unknown model {s.model!r} (use {', '.join(MODELS)})")
         if s.kind == "agent" and not s.roles and s.tool != "command":
             errs.append(f"stage {s.id!r}: an agent stage needs at least one role")
-        if s.tool is not None and s.tool not in executors.names():
+        if s.tool == human.NAME:
+            errs.append(f"stage {s.id!r}: tool 'human' is kind 'human' (set kind: human, no tool)")
+        elif s.tool is not None and s.tool not in executors.names():
             errs.append(f"stage {s.id!r}: unknown tool {s.tool!r} (use {', '.join(executors.names())})")
         if s.tool == "command":
             if s.kind != "agent":
