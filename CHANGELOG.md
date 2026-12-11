@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.
+- Dashboard run drawer shows the run's `out/shots/` screenshots as thumbnails (`GET /api/projects/<n>/runs/<id>/shots` and `/shots/<file>`) (T-184).
 - Idle git upkeep, no AI (for the idle-jobs runner, T-145): new `koi.gitclean` and `Engine.refresh_inflight()` (fetch, then merge the work branch into in-flight ticket branches; conflicts only flagged) and `Engine.git_cleanup()` (delete merged `koi/T-*` branches locally and on the remote, prune remote refs/worktrees, remove stale scratch checkouts, `git gc --auto`); not scheduled yet (T-146).
 
 - Release notes mark partly finished ideas ("part 2 of 3 of T-138") (T-182)
