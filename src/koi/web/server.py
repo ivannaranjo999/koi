@@ -247,6 +247,7 @@ def release_info(cfg, store: Store, board: Board) -> dict:
             "failed": store.get("release_failed_msg"),
             "decision": decision if isinstance(decision, dict) else None,
             "rules": {"mode": cfg.git.release, "release_every": cfg.git.release_every,
+                      "debounce_minutes": cfg.git.release_debounce_minutes,
                       "ask_model": cfg.git.release_ask_model}}
 
 
