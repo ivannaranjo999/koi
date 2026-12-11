@@ -186,3 +186,32 @@ def test_assign_failed_check_records_no_approval(proj, monkeypatch):
     before = paths.project_config("demo").read_text()
     assert run("assign", "in_progress", "dangerous", "-p", "demo", "--approve") == 1
     assert paths.project_config("demo").read_text() == before
+
+
+def test_assign_comments_outside_workflow_survive(proj):
+    """Documented behaviour: assign rewrites the workflow block, so comments inside it are lost; others stay."""
+    run("add", "fs", "--command", "x")
+    run("add", "web", "--url", "https://x.example/mcp")
+    p = paths.project_config("demo")
+    assert run("assign", "in_progress", "fs", "-p", "demo") == 0
+    lines = p.read_text().splitlines(keepends=True)
+    i = next(n for n, line in enumerate(lines) if line.startswith("workflow:"))
+    lines.insert(i + 1, "  # inside workflow\n")
+    p.write_text("# outside workflow\n" + "".join(lines))
+    assert run("assign", "in_progress", "fs", "web", "-p", "demo") == 0
+    text = p.read_text()
+    assert "# outside workflow" in text
+    assert "# inside workflow" not in text
+    stages = {str(s["id"]): s for s in yaml.safe_load(text)["workflow"]}
+    assert stages["in_progress"]["mcp"] == ["fs", "web"]
+    config_mod.load("demo")
+
+
+def test_enable_disable_machine_wide_server_for_one_project(proj):
+    run("add", "fs", "--command", "x")
+    assert run("disable", "fs", "-p", "demo") == 0
+    assert project()["fs"] == {"enabled": False}
+    assert machine()["fs"]["command"] == "x" and "enabled" not in machine()["fs"]
+    assert run("enable", "fs", "-p", "demo") == 0
+    assert project()["fs"] == {"enabled": True}
+    config_mod.load("demo")  # the merged config still validates
