@@ -337,7 +337,6 @@ function relTime(ts){
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
 function money(v){ return "$"+(v||0).toFixed(2); }
 const SUB_COST_LABEL = "API-equivalent (included in your plan)";
-function costNote(mode){ return mode==="subscription" ? SUB_COST_LABEL : ""; }
 // "Name <email>" -> the name shown, the email as a tooltip (T-142). Text nodes only: the name is never parsed as HTML.
 function requestedBy(v){
   if (!v) return null;

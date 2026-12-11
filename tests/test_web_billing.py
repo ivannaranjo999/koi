@@ -7,11 +7,15 @@ from test_supervisor_web import call, home, web, make_repo  # noqa: F401  (fixtu
 from koi.web import server
 
 
-def test_overview_exposes_billing_mode(web, home):
+def test_overview_exposes_billing_mode(web, home, tmp_path):
+    from koi import projects
+
+    projects.init_project(make_repo(tmp_path, "apiproj"), "apiproj", billing="api")
     code, body = call(f"{web}/api/overview")
     assert code == 200
-    projs = json.loads(body)["projects"]
-    assert projs and all(p["billing_mode"] in ("subscription", "api") for p in projs)
+    modes = {p["name"]: p["billing_mode"] for p in json.loads(body)["projects"]}
+    assert modes["apiproj"] == "api"
+    assert modes["webby"] == "subscription"
 
 
 def test_ui_labels_subscription_costs_only():
