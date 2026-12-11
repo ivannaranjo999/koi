@@ -354,10 +354,13 @@ def settle(brain_dir: Path, pending_root: Path, ticket_id: str, title: str, stat
     """Settle the pending notes of a ticket that finished without its own merge (split parent, dropped).
     `done`: append-only notes are appended; whole-file notes are written only if no live note of that
     name exists (a stale note never overwrites a newer one); one Log entry, once. `dropped`: discard
-    the folder and change nothing. The folder is deleted. Returns (applied, skipped) note names."""
+    the folder and change nothing. The folder is deleted. Any other status raises ValueError
+    before anything is touched (a live ticket's notes are never discarded). Returns (applied, skipped) note names."""
     day = day or dt.date.today().isoformat()
     if not ticket_id or ticket_id == "." or "/" in ticket_id or "\\" in ticket_id or ".." in ticket_id:
         raise ValueError(f"bad ticket id {ticket_id!r}")
+    if status not in ("done", "dropped"):
+        raise ValueError(f"bad status {status!r}: only done or dropped tickets are settled")
     pending = pending_root / ticket_id
     files = []
     if pending.is_dir():
@@ -381,7 +384,7 @@ def settle(brain_dir: Path, pending_root: Path, ticket_id: str, title: str, stat
         log = brain_dir / "Log.md"
         if not (log.is_file() and f"[[{ticket_id}]]" in log.read_text()):
             record_merge(brain_dir, ticket_id, f"{title} (done via its parts)", day)
-    else:
+    else:  # dropped
         skipped = [f.name for f in files]
     if pending.is_dir():
         shutil.rmtree(pending, ignore_errors=True)

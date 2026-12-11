@@ -391,6 +391,27 @@ def test_settle_rejects_bad_id(tmp_path):
     assert other.is_dir()
 
 
+def test_settle_rejects_unfinished_status(tmp_path):
+    b = tmp_path / "brain"
+    d = _stage(tmp_path, "T-041", {"Brief.md": note("x")})
+    for bad in ("review", "running", "todo", "Done", ""):
+        with pytest.raises(ValueError):
+            brain.settle(b, tmp_path / "pending", "T-041", "P", bad)
+    assert (d / "Brief.md").is_file() and not b.exists()
+
+
+def test_ops_settle_brain_unfinished_keeps_folder(cfg):
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    board.ensure()
+    t = board.create("Live", status="review")
+    pend = cfg.brain_pending_dir / t.id
+    pend.mkdir(parents=True)
+    (pend / "Brief.md").write_text(note("staged"))
+    ops.settle_brain(cfg, store, board.get(t.id))  # never raises
+    assert (pend / "Brief.md").is_file()
+    assert any(e["kind"] == "brain_error" for e in store.events(limit=50))
+
+
 def test_ops_settle_brain(cfg):
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
     board.ensure()
