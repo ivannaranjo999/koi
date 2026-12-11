@@ -4,6 +4,7 @@
 
 ## v0.2.3 (2026-12-11)
 - Dashboard "Test sweeps" panel and `GET /api/sweeps`: latest sweep per branch, flaky tests, duration trend (T-169).
+- T-194: dashboard MCP API: `GET/POST /api/mcp`, `PUT/DELETE /api/mcp/<name>`, `POST /api/mcp/<name>/enable|disable`, `PUT /api/mcp/assign`; secrets write-only, writes-outside-repo approval gate (`approve: true`).
 - T-191: agent runs get exactly the MCP servers their workflow stage allows (`ctx/mcp.json` + `--mcp-config` for Claude, `-c mcp_servers.*` for Codex, secret names only, prompt notice); unsupported tools fail clearly.
 
 ## v0.2.2 (2026-12-11)
