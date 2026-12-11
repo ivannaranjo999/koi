@@ -30,7 +30,7 @@ def demo(home, repo):
     projects.init_project(repo, "demo")
     return "demo"
 
-GLOBAL_FILE_ONLY = {"defaults", "max_agents_total"}  # edited in config/koi.yaml, not through `koi config`
+GLOBAL_FILE_ONLY = {"defaults", "max_parallel"}  # max_parallel: legacy, migrated to defaults.billing  # edited in config/koi.yaml, not through `koi config`
 
 
 # ------------------------------------------------------------------ schema
@@ -90,7 +90,7 @@ def test_registry_is_well_formed():
         if s.type == "enum":
             assert s.choices and (s.default in s.choices)
     with pytest.raises(dataclasses.FrozenInstanceError):
-        settings.REGISTRY["max_parallel"].default = 3
+        settings.REGISTRY["max_agents_total"].default = 3
 
 
 # ------------------------------------------------------------------ parse / validate
@@ -180,7 +180,7 @@ def test_loader_breakage_is_rejected(demo):
 
 def test_scope_mismatch(demo):
     with pytest.raises(ValueError, match="is a global setting"):
-        settings.get("project", demo, "max_parallel")
+        settings.get("project", demo, "max_agents_total")
     with pytest.raises(ValueError, match="need a project"):
         settings.get("project", None, "billing.mode")
     with pytest.raises(ValueError, match="no project named"):
@@ -188,7 +188,7 @@ def test_scope_mismatch(demo):
 
 
 def test_global_scope_creates_file(home):
-    assert settings.get("global", None, "max_parallel")["value"] == config_mod.GlobalConfig().max_parallel
+    assert settings.get("global", None, "max_agents_total")["value"] is None
     settings.set_value("global", None, "dashboard_port", "8080")
     assert config_mod.load_global().dashboard_port == 8080
     settings.reset_to_default("global", None, "dashboard_port")
@@ -261,7 +261,7 @@ def test_markdown_cli():
     out = io.StringIO()
     with redirect_stdout(out):
         assert settings.main(["--markdown"]) == 0
-    assert out.getvalue().startswith("| key | type | default | allowed | restart | help |")
+    assert out.getvalue().startswith("| key | type | default | allowed | restart | set in | help |")
     assert settings.main([]) == 2
 
 
@@ -282,3 +282,68 @@ def test_tool_setting_is_validated_and_saved(demo):
     with pytest.raises(ValueError, match="tool"):
         settings.set_value("project", demo, "tool", "nope")
     assert config_mod.load(demo).tool == "claude"  # the bad value was not written
+
+
+# ------------------------------------------------------------------ machine-wide scope (T-134)
+def test_global_default_roundtrip_and_origin(demo):
+    assert settings.resolve(demo, "limits.max_replans")["origin"] == "built-in default"
+    settings.set_value("global_default", None, "limits.max_replans", "5")
+    assert "defaults:" in paths.global_config().read_text()
+    assert config_mod.load(demo).limits.max_replans == 5
+    r = settings.resolve(demo, "limits.max_replans")
+    assert (r["origin"], r["value"], r["machine_value"], r["set_in_machine"]) == ("machine-wide", 5, 5, True)
+    settings.set_value("project", demo, "limits.max_replans", 7)
+    r = settings.resolve(demo, "limits.max_replans")
+    assert (r["origin"], r["value"], r["project_value"], r["machine_value"]) == ("project", 7, 7, 5)
+    assert settings.overrides("limits.max_replans") == [demo]
+    settings.reset_to_default("project", demo, "limits.max_replans")
+    assert settings.resolve(demo, "limits.max_replans")["origin"] == "machine-wide"
+    assert settings.overrides("limits.max_replans") == []
+    settings.reset_to_default("global_default", None, "limits.max_replans")
+    assert settings.resolve(demo, "limits.max_replans")["origin"] == "built-in default"
+    assert config_mod.load_global().defaults == {}  # file stays valid, no empty `defaults:`
+    assert "defaults" not in paths.global_config().read_text()
+
+
+def test_project_only_keys_refused_machine_wide(home):
+    for key in ("project.repo", "project.enabled", "runner.kind", "ANTHROPIC_API_KEY", "dashboard_port"):
+        with pytest.raises(ValueError):
+            settings.apply_changes("global_default", None, {key: "x"})
+
+
+def test_legacy_max_parallel(home):
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text("max_parallel: 4\ndashboard_port: 8000\n")
+    with pytest.raises(ValueError, match="billing.max_parallel"):
+        settings.find("max_parallel")
+    settings.set_value("global", None, "dashboard_port", 8001)
+    text = paths.global_config().read_text()
+    assert "\nmax_parallel" not in "\n" + text
+    g = config_mod.load_global()
+    assert g.defaults == {"billing": {"max_parallel": 4}} and g.dashboard_port == 8001
+
+
+def test_legacy_does_not_override_new(home):
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text("max_parallel: 4\ndefaults:\n  billing:\n    max_parallel: 3\n")
+    settings.set_value("global", None, "dashboard_port", 8001)
+    assert config_mod.load_global().defaults == {"billing": {"max_parallel": 3}}
+
+
+def test_max_agents_total(home):
+    settings.set_value("global", None, "max_agents_total", "3")
+    assert config_mod.load_global().max_agents_total == 3
+    with pytest.raises(ValueError):
+        settings.set_value("global", None, "max_agents_total", "0")
+    settings.reset_to_default("global", None, "max_agents_total")
+    assert config_mod.load_global().max_agents_total is None
+
+
+def test_resolve_secrets_never_values(demo):
+    assert settings.resolve(demo, "ANTHROPIC_API_KEY")["origin"] == "not set"
+    settings.set_value("secret_shared", None, "ANTHROPIC_API_KEY", "tok-shared")
+    assert settings.resolve(demo, "ANTHROPIC_API_KEY")["origin"] == "machine-wide"
+    settings.set_value("secret_project", demo, "ANTHROPIC_API_KEY", "tok-proj")
+    r = settings.resolve(demo, "ANTHROPIC_API_KEY")
+    assert r["origin"] == "project" and "tok" not in repr(r)
+    assert settings.overrides("ANTHROPIC_API_KEY") == [demo]

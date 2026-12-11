@@ -241,7 +241,7 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 
 ## Configuration
 
-- `~/.koi/config/koi.yaml` holds machine-wide settings: `defaults:` (same shape as a project yaml; project values win, then these, then built-ins), `max_agents_total` (optional cap on agents across **all** projects; none by default), the legacy `max_parallel` (now just the default `billing.max_parallel` of each project), `projects_root`, `dashboard`, `dashboard_port`.
+- `~/.koi/config/koi.yaml` holds machine-wide settings: `defaults:` (same shape as a project yaml; project values win, then these, then built-ins), `max_agents_total` (optional cap on agents across **all** projects; none by default), `projects_root`, `dashboard`, `dashboard_port`.
 - `~/.koi/config/projects/<project>.yaml` holds per-project settings: billing, runner, limits, `git.auto_merge`, `git.verify_command`, `git.work_branch`/`git.release_branch`, `git.release` (`auto`\|`manual`), `git.release_every`, `git.integrate_early`, `git.conflict_rules`, `limits.conflict_resolver`, `models`, `roles` (including the merge-conflict `resolver`), `brain` and `telegram`.
 - `tool:` (per project, optional, default `claude`) picks the executor (agent tool) that runs the roles; `claude` is Claude Code. A stage's `tool:` in `workflow:` overrides it for the runs that start while a ticket is in that stage, so one pipeline can mix tools. The default pipeline starts the programmer in `planned` (the stage named Ready, where the first build run starts), so put `tool:` on `planned` for that run; `in_progress` covers the build's continuation runs and bounces. An unknown name fails the config load (and `koi config set tool` / `koi workflow` checks); a run that cannot start with its tool sends the ticket to `needs_human` with the reason. Old config files without the key keep running `claude`.
 - `workflow:` (per project, optional) defines the pipeline as data: a preset name (`standard`, `solo`, `strict`, `docs-only`) or a list of stages (`id`, `title`, `kind` agent\|human\|automatic, `roles`, `model`, `tools`, `tool`, `command`, `max_turns`, `on_pass`, `on_fail`, `max_loops`). Without the key you get `standard`, today's pipeline. An invalid workflow (duplicate ids, unknown kind or target, unreachable stage, no `done` stage, a loop without `max_loops`) fails the config load with every error listed. The engine runs tickets through it: a stage's first role picks the run (several roles are combined into one prompt), `model`/`tools`/`max_turns` override the role's, `on_pass`/`on_fail` decide where a ticket goes next, a `human` stage waits for you, and passing into `done` with a branch goes through the normal merge flow. Failing back to a coding stage is a bounce (`limits.max_bounces`, then re-plan); any other loop is limited by the failing stage's `max_loops`, after which the ticket needs you. A custom role's `verdict` in `result.json` (`approve`/`pass`, or anything else to fail) decides pass or fail. `koi workflow` manages it: `show` prints the stages (id, title, kind, roles, `on_pass`/`on_fail`, model) and the validation result (exit 1 when invalid); `preset NAME` writes a preset name; `edit` opens the stages in `$VISUAL`/`$EDITOR` and checks them with the same rules before saving, so an invalid edit changes nothing. Saving a list rewrites the `workflow:` block, so comments inside that block are lost (other keys keep theirs). If a stage that tickets sit in would disappear, the command refuses unless `--move-to STAGE` names a stage that stays; the tickets then move (a paused ticket returning to that stage follows too). It also refuses while the engine runs one of those tickets, so retry after the run ends.
@@ -260,7 +260,7 @@ koi config list [--group git]                # every setting: value, default, wh
 koi -p myproj config get billing.max_parallel
 koi -p myproj config set billing.max_parallel 3
 koi -p myproj config unset billing.max_parallel   # back to the default (removes the key from the file)
-koi config set max_parallel 4                 # keys without a dot are machine-wide (config/koi.yaml)
+koi config set max_agents_total 4            # keys without a dot are machine-wide (config/koi.yaml)
 koi config set TELEGRAM_BOT_TOKEN             # secrets: asked hidden, or `--stdin`; get prints only set/not set
 koi config edit [project|global|secrets|project-secrets]   # $VISUAL/$EDITOR (default vi) on a copy
 koi config path [KEY]                         # where the files are
@@ -270,93 +270,93 @@ koi config path [KEY]                         # where the files are
 - Every change is validated first (type, range, allowed values, and the whole file must still load, e.g. `project.repo` cannot be removed); on any error nothing is written. Several changes at once (dashboard API `settings.apply_changes`) are all checked, then written once.
 - Edits keep your comments, key order and every other line byte-identical; a changed line keeps its `# comment`. A missing key is added at the end of its section, a missing section at the end of the file; unknown keys are kept. A file shape the editor cannot change safely (flow mappings like `billing: {mode: api}`, multi-line values, anchors) is refused with a hint to use `koi config edit`, which validates your edit (re-edit or abort on error).
 - Before each write the old file is copied to `state/config-backups/<UTC time>-<file>` (newest 20 per file; copies of `.env` files are mode 600); files are replaced atomically and `.env` files are mode 600. `koi config unset` of a secret leaves an empty `KEY=` placeholder.
-- A running koi applies project settings live (see Configuration). Machine-wide settings, secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it.
+- A running koi applies project settings live (see Configuration). Machine-wide settings, secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled` and `runner.kind` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
 
 The settings table below is generated from `src/koi/settings.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*` and `models.routing.<role>.<complexity>` exist for each role (planner, programmer, uiux, reviewer, tester) and complexity (small, medium, large). Role tool lists (`roles.<role>.tools`) are only changed with `koi config edit`.
 
 <!-- settings:start -->
-| key | type | default | allowed | restart | help |
-|---|---|---|---|---|---|
-| `max_parallel` | int | `2` | ≥ 1 | yes | default billing.max_parallel per project (legacy; not a total, see max_agents_total) |
-| `projects_root` | path | `~/Code/koi-projects` |  | yes | where `koi project new` creates repositories |
-| `dashboard` | bool | `true` |  | yes | start the dashboard container with `koi up` |
-| `dashboard_port` | int | `7777` | 1–65535 | yes | port of the web dashboard |
-| `dashboard_image` | str | `koi-dash:latest` |  | yes | Docker image of the dashboard |
-| `dashboard_lan` | bool | `false` |  | yes | also serve the dashboard on this machine's private LAN addresses (pairing needed) |
-| `dashboard_lan_bind` | str | `""` |  | yes | private IP to serve on; empty = detect automatically (never 0.0.0.0 or public) |
-| `dashboard_lan_hostname` | str | `""` |  | yes | optional extra name for the LAN dashboard, e.g. mypc.local |
-| `dashboard_device_days` | int | `30` | 1–365 | yes | days a paired device stays signed in |
-| `tick_seconds` | int | `5` | ≥ 1 | yes | seconds between supervisor ticks |
-| `project.enabled` | bool | `true` |  | no | koi works on this project (false: it is skipped) |
-| `project.repo` | path | (required) |  | yes | the project's git repository (required) |
-| `tool` | enum | `claude` | claude | no | agent tool that runs the roles; a workflow stage can override it |
-| `billing.mode` | enum | `subscription` | subscription \| api | no | subscription (your Claude plan) or api (ANTHROPIC_API_KEY) |
-| `billing.max_parallel` | int | `2` | ≥ 1 | no | agents at once for this project |
-| `billing.reserve_for_me` | float | `0.3` | 0–1 | no | subscription: share of each usage window kept for you |
-| `billing.pace` | enum | `even` | even \| burst | no | subscription: even spreads the 5-hour session window, burst uses it as fast as possible |
-| `billing.slow_band` | float | `0.2` | 0–1 | no | subscription: drop to 1 agent this far below the stop line |
-| `billing.per_ticket_usd` | float | `5.0` | ≥ 0 | no | api mode: spending cap per ticket (USD) |
-| `billing.per_day_usd` | float | `30.0` | ≥ 0 | no | api mode: spending cap per day (USD) |
-| `billing.per_month_usd` | float | `400.0` | ≥ 0 | no | api mode: spending cap per month (USD) |
-| `billing.warn_at` | float | `0.8` | 0–1 | no | api mode: warn at this share of a cap |
-| `runner.kind` | enum | `docker` | docker \| local | yes | docker (isolated, recommended) or local (runs on this machine) |
-| `runner.image` | str | `koi-agent:latest` |  | no | agent image (build with `koi image build`) |
-| `runner.cpus` | str | `"2"` |  | no | CPU limit of an agent container (docker --cpus) |
-| `runner.memory` | str | `4g` |  | no | memory limit of an agent container (docker --memory) |
-| `limits.run_timeout_min` | int | `45` | ≥ 1 | no | minutes before a run is stopped |
-| `limits.max_attempts` | int | `2` | ≥ 1 | no | failed runs per stage before a human is asked |
-| `limits.max_bounces` | int | `3` | ≥ 0 | no | review/test rejections before re-planning |
-| `limits.max_conflict_retries` | int | `3` | ≥ 0 | no | merge conflicts sent back for a rebase before a human is asked |
-| `limits.conflict_resolver` | bool | `true` |  | no | on a merge conflict try automatic rules, then a small resolver agent, before the programmer |
-| `limits.max_replans` | int | `1` | ≥ 0 | no | times the planner re-plans a stuck ticket before a human is asked |
-| `limits.plan_ahead` | int | `1` | ≥ 1 | no | planned-but-not-started tickets per project |
-| `limits.max_same_file` | int | `3` | ≥ 1 | no | most in-flight tickets that may touch the same file |
-| `limits.tick_seconds` | int | `5` | ≥ 1 | no | seconds between engine ticks |
-| `limits.remote_sync_minutes` | int | `5` | ≥ 0 | no | minutes between fetches of the remote |
-| `git.remote` | str | `origin` |  | no | git remote koi pushes to |
-| `git.base_branch` | str | `main` |  | no | legacy single-branch key: the default for release_branch |
-| `git.work_branch` | str | `null` | or null | no | agents branch from here and auto-merge lands here (null: release_branch) |
-| `git.release_branch` | str | `null` | or null | no | where releases live (null: base_branch) |
-| `git.release` | enum | `auto` | auto \| manual | no | auto: koi decides after each merge whether to release; manual: only `koi release` |
-| `git.release_every` | int | `5` | ≥ 0 | no | merged tickets that justify a release on their own (0 = off) |
-| `git.release_idle_blocked_hours` | float | `24` | ≥ 0 | no | release when no tickets are open and only needs_human ones older than this many hours remain (0 = off) |
-| `git.release_max_wait_days` | float | `3` | ≥ 0 | no | release finished work anyway after it waited this many days without a clear release signal (docs-only or unclear; 0 = never force) |
-| `git.release_debounce_minutes` | float | `10` | ≥ 0 | no | after a merge wait this many minutes before a finished-feature or release_every release, so a burst of merges ships once (0 = no wait) |
-| `git.release_ask_model` | bool | `true` |  | no | unclear cases: ask the small model whether to release |
-| `git.push` | bool | `true` |  | no | push branches that pass review and tests |
-| `git.open_pr` | bool | `true` |  | no | open a PR when GITHUB_TOKEN is set (only when auto_merge is off) |
-| `git.auto_merge` | bool | `false` |  | no | merge by itself once review and tests pass |
-| `git.verify_command` | str | `null` | or null | no | run on the merged code before pushing (null: skip) |
-| `git.co_author` | str | `null` | or null | no | Co-authored-by credit on commits: "Name <email>" (e.g. a GitHub noreply address) instead of the requester's git identity, or off for none (null: the requester) |
-| `git.verify_timeout_min` | int | `20` | ≥ 1 | no | minutes the verify command may run |
-| `git.delete_merged_branch` | bool | `true` |  | no | delete a ticket branch after it is merged |
-| `git.self_update` | bool | `false` |  | no | this project is koi itself: pull and restart after merging |
-| `git.integrate_early` | bool | `true` |  | no | after each merge, merge the work branch into in-flight branches |
-| `models.small` | str | `haiku` |  | no | model of the small tier |
-| `models.medium` | str | `sonnet` |  | no | model of the medium tier |
-| `models.large` | str | `opus` |  | no | model of the large tier |
-| `models.default_complexity` | enum | `medium` | small \| medium \| large | no | complexity of tickets the planner has not rated |
-| `models.escalate` | bool | `true` |  | no | failed attempts or rejections move the next run up a tier |
-| `models.escalate_after` | int | `2` | ≥ 1 | no | failures per tier step (1: one tier up per failure) |
-| `brain.enabled` | bool | `true` |  | no | give agents the project brain and update it after merges |
-| `brain.path` | path | `null` | or null | no | where the notes live (null: projects/<n>/brain) |
-| `brain.max_note_lines` | int | `60` | ≥ 1 | no | longer notes are rejected |
-| `brain.max_context_bytes` | int | `24000` | ≥ 0 | no | area notes stop being added to a run's context past this size |
-| `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | notes agents only add lines to |
-| `telegram.chat_ids` | list_int | `[]` |  | no | Telegram chats koi answers and notifies |
-| `models.learning.enabled` | bool | `true` |  | no | learn from past runs which model is good enough per kind of work |
-| `models.learning.max_worse` | float | `0.1` | 0–1 | no | a cheaper model may score this far below the best one (success rate) |
-| `models.learning.min_samples` | int | `5` | ≥ 1 | no | judged runs a model needs before the history counts |
-| `models.learning.explore_rate` | float | `0.1` | 0–1 | no | chance to try one tier below the default (never on sensitive tickets) |
-| `models.learning.half_life_days` | float | `30` | ≥ 0.1 | no | older runs count half as much every this many days |
-| `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | no | model tier this role uses for tickets of this complexity |
-| `roles.<role>.model` | str | `auto` |  | no | auto (pick by ticket complexity) or a fixed model for this role, e.g. opus |
-| `roles.<role>.max_parallel` | int | planner `1`, programmer `2`, uiux `1`, reviewer `2`, tester `1`, resolver `1` | ≥ 0 | no | agents of this role at once |
-| `roles.<role>.max_turns` | int | planner `40`, programmer `30`, uiux `30`, reviewer `15`, tester `15`, resolver `30` | ≥ 1 | no | most agent turns per run of this role |
-| `ANTHROPIC_API_KEY` | secret | — | secret | yes | API key for billing.mode api |
-| `CLAUDE_CODE_OAUTH_TOKEN` | secret | — | secret | yes | subscription token from `claude setup-token` |
-| `GITHUB_TOKEN` | secret | — | secret | yes | opens pull requests (fine-grained, this repo only) |
-| `TELEGRAM_BOT_TOKEN` | secret | — | secret | yes | token of your Telegram bot |
+| key | type | default | allowed | restart | set in | help |
+|---|---|---|---|---|---|---|
+| `max_agents_total` | int | `null` | ≥ 1 or null | yes | machine-wide | optional cap on agents at once across ALL projects; unset = no cap |
+| `projects_root` | path | `~/Code/koi-projects` |  | yes | machine-wide | where `koi project new` creates repositories |
+| `dashboard` | bool | `true` |  | yes | machine-wide | start the dashboard container with `koi up` |
+| `dashboard_port` | int | `7777` | 1–65535 | yes | machine-wide | port of the web dashboard |
+| `dashboard_image` | str | `koi-dash:latest` |  | yes | machine-wide | Docker image of the dashboard |
+| `dashboard_lan` | bool | `false` |  | yes | machine-wide | also serve the dashboard on this machine's private LAN addresses (pairing needed) |
+| `dashboard_lan_bind` | str | `""` |  | yes | machine-wide | private IP to serve on; empty = detect automatically (never 0.0.0.0 or public) |
+| `dashboard_lan_hostname` | str | `""` |  | yes | machine-wide | optional extra name for the LAN dashboard, e.g. mypc.local |
+| `dashboard_device_days` | int | `30` | 1–365 | yes | machine-wide | days a paired device stays signed in |
+| `tick_seconds` | int | `5` | ≥ 1 | yes | machine-wide | seconds between supervisor ticks |
+| `project.enabled` | bool | `true` |  | no | project | koi works on this project (false: it is skipped) |
+| `project.repo` | path | (required) |  | yes | project | the project's git repository (required) |
+| `tool` | enum | `claude` | claude | no | project and machine-wide | agent tool that runs the roles; a workflow stage can override it |
+| `billing.mode` | enum | `subscription` | subscription \| api | no | project and machine-wide | subscription (your Claude plan) or api (ANTHROPIC_API_KEY) |
+| `billing.max_parallel` | int | `2` | ≥ 1 | no | project and machine-wide | agents at once for this project |
+| `billing.reserve_for_me` | float | `0.3` | 0–1 | no | project and machine-wide | subscription: share of each usage window kept for you |
+| `billing.pace` | enum | `even` | even \| burst | no | project and machine-wide | subscription: even spreads the 5-hour session window, burst uses it as fast as possible |
+| `billing.slow_band` | float | `0.2` | 0–1 | no | project and machine-wide | subscription: drop to 1 agent this far below the stop line |
+| `billing.per_ticket_usd` | float | `5.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per ticket (USD) |
+| `billing.per_day_usd` | float | `30.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per day (USD) |
+| `billing.per_month_usd` | float | `400.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per month (USD) |
+| `billing.warn_at` | float | `0.8` | 0–1 | no | project and machine-wide | api mode: warn at this share of a cap |
+| `runner.kind` | enum | `docker` | docker \| local | yes | project | docker (isolated, recommended) or local (runs on this machine) |
+| `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi image build`) |
+| `runner.cpus` | str | `"2"` |  | no | project and machine-wide | CPU limit of an agent container (docker --cpus) |
+| `runner.memory` | str | `4g` |  | no | project and machine-wide | memory limit of an agent container (docker --memory) |
+| `limits.run_timeout_min` | int | `45` | ≥ 1 | no | project and machine-wide | minutes before a run is stopped |
+| `limits.max_attempts` | int | `2` | ≥ 1 | no | project and machine-wide | failed runs per stage before a human is asked |
+| `limits.max_bounces` | int | `3` | ≥ 0 | no | project and machine-wide | review/test rejections before re-planning |
+| `limits.max_conflict_retries` | int | `3` | ≥ 0 | no | project and machine-wide | merge conflicts sent back for a rebase before a human is asked |
+| `limits.conflict_resolver` | bool | `true` |  | no | project and machine-wide | on a merge conflict try automatic rules, then a small resolver agent, before the programmer |
+| `limits.max_replans` | int | `1` | ≥ 0 | no | project and machine-wide | times the planner re-plans a stuck ticket before a human is asked |
+| `limits.plan_ahead` | int | `1` | ≥ 1 | no | project and machine-wide | planned-but-not-started tickets per project |
+| `limits.max_same_file` | int | `3` | ≥ 1 | no | project and machine-wide | most in-flight tickets that may touch the same file |
+| `limits.tick_seconds` | int | `5` | ≥ 1 | no | project and machine-wide | seconds between engine ticks |
+| `limits.remote_sync_minutes` | int | `5` | ≥ 0 | no | project and machine-wide | minutes between fetches of the remote |
+| `git.remote` | str | `origin` |  | no | project and machine-wide | git remote koi pushes to |
+| `git.base_branch` | str | `main` |  | no | project and machine-wide | legacy single-branch key: the default for release_branch |
+| `git.work_branch` | str | `null` | or null | no | project and machine-wide | agents branch from here and auto-merge lands here (null: release_branch) |
+| `git.release_branch` | str | `null` | or null | no | project and machine-wide | where releases live (null: base_branch) |
+| `git.release` | enum | `auto` | auto \| manual | no | project and machine-wide | auto: koi decides after each merge whether to release; manual: only `koi release` |
+| `git.release_every` | int | `5` | ≥ 0 | no | project and machine-wide | merged tickets that justify a release on their own (0 = off) |
+| `git.release_idle_blocked_hours` | float | `24` | ≥ 0 | no | project and machine-wide | release when no tickets are open and only needs_human ones older than this many hours remain (0 = off) |
+| `git.release_max_wait_days` | float | `3` | ≥ 0 | no | project and machine-wide | release finished work anyway after it waited this many days without a clear release signal (docs-only or unclear; 0 = never force) |
+| `git.release_debounce_minutes` | float | `10` | ≥ 0 | no | project and machine-wide | after a merge wait this many minutes before a finished-feature or release_every release, so a burst of merges ships once (0 = no wait) |
+| `git.release_ask_model` | bool | `true` |  | no | project and machine-wide | unclear cases: ask the small model whether to release |
+| `git.push` | bool | `true` |  | no | project and machine-wide | push branches that pass review and tests |
+| `git.open_pr` | bool | `true` |  | no | project and machine-wide | open a PR when GITHUB_TOKEN is set (only when auto_merge is off) |
+| `git.auto_merge` | bool | `false` |  | no | project and machine-wide | merge by itself once review and tests pass |
+| `git.verify_command` | str | `null` | or null | no | project and machine-wide | run on the merged code before pushing (null: skip) |
+| `git.co_author` | str | `null` | or null | no | project and machine-wide | Co-authored-by credit on commits: "Name <email>" (e.g. a GitHub noreply address) instead of the requester's git identity, or off for none (null: the requester) |
+| `git.verify_timeout_min` | int | `20` | ≥ 1 | no | project and machine-wide | minutes the verify command may run |
+| `git.delete_merged_branch` | bool | `true` |  | no | project and machine-wide | delete a ticket branch after it is merged |
+| `git.self_update` | bool | `false` |  | no | project and machine-wide | this project is koi itself: pull and restart after merging |
+| `git.integrate_early` | bool | `true` |  | no | project and machine-wide | after each merge, merge the work branch into in-flight branches |
+| `models.small` | str | `haiku` |  | no | project and machine-wide | model of the small tier |
+| `models.medium` | str | `sonnet` |  | no | project and machine-wide | model of the medium tier |
+| `models.large` | str | `opus` |  | no | project and machine-wide | model of the large tier |
+| `models.default_complexity` | enum | `medium` | small \| medium \| large | no | project and machine-wide | complexity of tickets the planner has not rated |
+| `models.escalate` | bool | `true` |  | no | project and machine-wide | failed attempts or rejections move the next run up a tier |
+| `models.escalate_after` | int | `2` | ≥ 1 | no | project and machine-wide | failures per tier step (1: one tier up per failure) |
+| `brain.enabled` | bool | `true` |  | no | project and machine-wide | give agents the project brain and update it after merges |
+| `brain.path` | path | `null` | or null | no | project and machine-wide | where the notes live (null: projects/<n>/brain) |
+| `brain.max_note_lines` | int | `60` | ≥ 1 | no | project and machine-wide | longer notes are rejected |
+| `brain.max_context_bytes` | int | `24000` | ≥ 0 | no | project and machine-wide | area notes stop being added to a run's context past this size |
+| `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | project and machine-wide | notes agents only add lines to |
+| `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
+| `models.learning.enabled` | bool | `true` |  | no | project and machine-wide | learn from past runs which model is good enough per kind of work |
+| `models.learning.max_worse` | float | `0.1` | 0–1 | no | project and machine-wide | a cheaper model may score this far below the best one (success rate) |
+| `models.learning.min_samples` | int | `5` | ≥ 1 | no | project and machine-wide | judged runs a model needs before the history counts |
+| `models.learning.explore_rate` | float | `0.1` | 0–1 | no | project and machine-wide | chance to try one tier below the default (never on sensitive tickets) |
+| `models.learning.half_life_days` | float | `30` | ≥ 0.1 | no | project and machine-wide | older runs count half as much every this many days |
+| `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | no | project and machine-wide | model tier this role uses for tickets of this complexity |
+| `roles.<role>.model` | str | `auto` |  | no | project and machine-wide | auto (pick by ticket complexity) or a fixed model for this role, e.g. opus |
+| `roles.<role>.max_parallel` | int | planner `1`, programmer `2`, uiux `1`, reviewer `2`, tester `1`, resolver `1` | ≥ 0 | no | project and machine-wide | agents of this role at once |
+| `roles.<role>.max_turns` | int | planner `40`, programmer `30`, uiux `30`, reviewer `15`, tester `15`, resolver `30` | ≥ 1 | no | project and machine-wide | most agent turns per run of this role |
+| `ANTHROPIC_API_KEY` | secret | — | secret | yes | project .env, shared .env | API key for billing.mode api |
+| `CLAUDE_CODE_OAUTH_TOKEN` | secret | — | secret | yes | project .env, shared .env | subscription token from `claude setup-token` |
+| `GITHUB_TOKEN` | secret | — | secret | yes | project .env | opens pull requests (fine-grained, this repo only) |
+| `TELEGRAM_BOT_TOKEN` | secret | — | secret | yes | project .env, shared .env | token of your Telegram bot |
 <!-- settings:end -->
 
 ### Where koi keeps things
