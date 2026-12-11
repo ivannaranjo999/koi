@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.
+- New release rules: a finished feature (standalone ticket, or the last child of a parent) triggers a release; open parents and siblings never block it; only an incomplete `ships_with` group waits. New `git.release_debounce_minutes` (default 10) lets a burst of merges ship once; reasons name the rule (feature / release_every / idle / hotfix) (T-181).
 - New pure `koi.sweep` module (run a test command, rerun failures to split failing from flaky, `fingerprint` for dedupe) and a `sweeps` table in the store with `add_sweep`/`recent_sweeps`; not wired into the engine yet (T-167).
 - `koi show T-N` prints `requested by: Name <email>` and the dashboard ticket detail returns `requested_by` (only when set); the drawer shows the name with the email as a tooltip (T-142).
 - Dependencies tab hides done tickets (toggle) and explains the critical path in plain words; Models tab hides unjudged rows (toggle), explains "judged", and shows the minimum judged runs needed, also as `min_samples` in `/api/projects/<n>/models` (T-117).

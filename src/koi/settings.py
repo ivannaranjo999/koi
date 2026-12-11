@@ -219,8 +219,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
         "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only needs_human ones "
                                       "older than this many hours remain (0 = off)", {"min": 0}),
-        "release_max_wait_days": ("float", "git", "release finished work anyway after it waited this many days for an "
-                                  "idea's open tickets (0 = never force)", {"min": 0}),
+        "release_max_wait_days": ("float", "git", "release finished work anyway after it waited this many days without a "
+                                  "clear release signal (docs-only or unclear; 0 = never force)", {"min": 0}),
+        "release_debounce_minutes": ("float", "git", "after a merge wait this many minutes before a finished-feature "
+                                     "or release_every release, so a burst of merges ships once (0 = no wait)",
+                                     {"min": 0}),
         "release_ask_model": ("bool", "git", "unclear cases: ask the small model whether to release", {}),
         "push": ("bool", "git", "push branches that pass review and tests", {}),
         "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
