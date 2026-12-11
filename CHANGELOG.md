@@ -5,6 +5,7 @@
 - Board cards show one role tag (`role · model` while running, else the column's next role, computed in `server.role_tag`); narrower columns, Done collapsed to a "Show latest" link and a scroll shadow so Merging and Done fit at 1280 px (T-114).
 - New `koi.devices` store for web device pairing: one-time pairing codes, hashed device tokens (mode 600 `state/devices.json`), revoke, and a pairing rate limiter; no HTTP yet (T-160).
 - Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
+- Agent prompts tell every role to report outside-the-repo steps as `human_actions` (with `setting` for a koi settings change) instead of burying them in handoff.md; the planner plans such steps as human actions with `- [ ] Human:` acceptance criteria (T-107).
 - The merge-conflict resolver's `human_actions` are stored on the ticket like every other role's; before, they were dropped (T-107).
 
 ## v0.1.3 (2026-12-10)
@@ -36,7 +37,6 @@
 - Dashboard **Needs you** panel at the top of the main page lists open human actions (blocking first, hidden when none): ticket link, what, why, how (monospace, copyable) and **Mark done**, which calls the new `POST /api/actions/<ticket>/<id>/resolve` (body `project`); agent text is shown as plain text (T-105).
 - Workflow stages can run a shell command with no AI (`tool: command`, `command: "..."`): exit 0 passes, else `on_fail`; zero cost, no budget gate (T-095).
 - `tool:` project key (default `claude`) and a stage `tool:` in `workflow:` pick the executor per stage; unknown names fail the config load or the stage check, and a run that cannot start with its tool sends the ticket to needs_human (T-094).
-- Agent prompts tell every role to report outside-the-repo steps as `human_actions` (with `setting` for a koi settings change) instead of burying them in handoff.md; the planner plans such steps as human actions with `- [ ] Human:` acceptance criteria (T-107).
 - `human_actions` in an agent's `result.json` (`what`, `why`, `how`, `blocking`, optional `setting`) are stored on the ticket, notified once and listed under "Needs you" in `koi status`, in `GET /api/actions` and in each ticket's JSON; an open blocking one sends the ticket to `needs_human` instead of `done` until `koi actions resolve <ticket> <id>` (T-104).
 - Dashboard **Workflow** tab: add/remove/reorder stages, pick roles, load presets, and edit role prompts with markdown preview, diff against the built-in and reset (`/api/projects/{p}/workflow`, `/roles`; POST or PUT with the page token). `workflow:` blocks are now written with indented lists so later edits keep working.
 - Executor interface (`src/koi/executors/`): the command inside `ctx/run.sh` and the usage parsing now live behind an `Executor` (`RunSpec.tool`, `runs.tool`); only `claude` exists and `run.sh` is byte-identical (T-093).
