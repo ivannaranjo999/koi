@@ -306,6 +306,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     warnings: list[str] = []
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
     return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow), "text": t.text(), "blocked": blocked_info(t),
+            **({"requested_by": t.requested_by} if t.requested_by else {}),  # key only when set (T-142)
             "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
             "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),

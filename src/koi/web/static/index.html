@@ -332,6 +332,13 @@ function relTime(ts){
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
 function money(v){ return "$"+(v||0).toFixed(2); }
+// "Name <email>" -> the name shown, the email as a tooltip (T-142). Text nodes only: the name is never parsed as HTML.
+function requestedBy(v){
+  if (!v) return null;
+  const m = /^(.*?)\s*<([^<>\s]+)>$/.exec(String(v));
+  const name = m && m[1] ? m[1] : String(v), email = m ? m[2] : null;
+  return el("p",{class:"muted"}, "requested by ", el("span",{id:"reqBy", title:email||null}, name));
+}
 // Priority 1 (most urgent) sorts first; a missing or bad value counts as 3 (normal). Ties: by ticket number.
 function prioOf(t){ return Number(t.priority)||3; }
 function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
@@ -588,6 +595,7 @@ async function openTicket(project, id){
   $("#dBody").replaceChildren(
     el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
     t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null,
+    requestedBy(t.requested_by),
     blocked, actions, prio, kindRow,
     ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
     ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w)),
