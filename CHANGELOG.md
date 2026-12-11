@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-191: agent runs get exactly the MCP servers their workflow stage allows (`ctx/mcp.json` + `--mcp-config` for Claude, `-c mcp_servers.*` for Codex, secret names only, prompt notice); unsupported tools fail clearly.
 
 ## v0.2.1 (2026-12-11)
 - MCP registry module `koi.mcp`: `mcp.servers` setting (machine-wide + per project), per-stage `mcp:` in workflows, `${NAME}`-only `--mcp-config` generation and `mcp__server__tool` rules; not wired into runs yet (T-190).
