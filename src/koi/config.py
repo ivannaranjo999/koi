@@ -305,6 +305,10 @@ class GlobalConfig:
     dashboard: bool = True  # start the dashboard container with `koi up`
     dashboard_port: int = 7777
     dashboard_image: str = "koi-dash:latest"
+    dashboard_lan: bool = False  # also serve the dashboard on this machine's private (LAN) addresses
+    dashboard_lan_bind: str = ""  # "" = auto-detect private addresses; an explicit private IP overrides
+    dashboard_lan_hostname: str = ""  # optional extra Host name, e.g. mypc.local
+    dashboard_device_days: int = 30  # how long a paired device stays signed in (1..365)
     tick_seconds: int = 5
 
     @property
@@ -321,6 +325,15 @@ def load_global(path: Path | None = None) -> GlobalConfig:
         raise ValueError("defaults must be a mapping")
     if g.max_agents_total is not None and (not isinstance(g.max_agents_total, int) or g.max_agents_total < 1):
         raise ValueError("max_agents_total must be an integer >= 1")
+    if isinstance(g.dashboard_device_days, bool) or not isinstance(g.dashboard_device_days, int) \
+            or not 1 <= g.dashboard_device_days <= 365:
+        raise ValueError("dashboard_device_days must be a whole number from 1 to 365")
+    if not isinstance(g.dashboard_lan_bind, str) or not isinstance(g.dashboard_lan_hostname, str):
+        raise ValueError("dashboard_lan_bind and dashboard_lan_hostname must be text")
+    if g.dashboard_lan_bind.strip():
+        from koi import lan  # local import: lan.py is stdlib only, keep config import-light
+        if not lan.is_private(g.dashboard_lan_bind.strip()):
+            raise ValueError("dashboard_lan_bind must be a private address (e.g. 192.168.x.x), never 0.0.0.0, :: or a public IP")
     g.defaults = _global_defaults(raw)
     return g
 
