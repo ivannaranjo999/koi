@@ -95,6 +95,7 @@ class Supervisor:
         self._hist: dict[str, tuple[str, float]] = {}  # project -> (refs fingerprint, last write)
         self._known_projects: set[str] = set()
         self.restart_requested = False
+        self._state_lock = threading.Lock()  # state.json: the heartbeat thread and write_state must not interleave
 
     # ---------------------------------------------------------------- projects
     def refresh_projects(self) -> None:
@@ -160,15 +161,16 @@ class Supervisor:
         during a long blocking step. Touches no engine or SQLite (runs on a second thread); never revives a stopped state."""
         try:
             path = state_path()
-            data = json.loads(path.read_text())
-            sup = data["supervisor"]
-            if not sup.get("running") or sup.get("pid") != os.getpid():
-                return
-            sup["updated"] = dt.datetime.now(dt.timezone.utc).isoformat()
-            sup["activity"] = self.current_activity()
-            tmp = path.with_suffix(".hb.tmp")
-            tmp.write_text(json.dumps(data, indent=1))
-            tmp.replace(path)
+            with self._state_lock:  # read-modify-replace must not straddle a write_state
+                data = json.loads(path.read_text())
+                sup = data["supervisor"]
+                if not sup.get("running") or sup.get("pid") != os.getpid():
+                    return
+                sup["updated"] = dt.datetime.now(dt.timezone.utc).isoformat()
+                sup["activity"] = self.current_activity()
+                tmp = path.with_suffix(".hb.tmp")
+                tmp.write_text(json.dumps(data, indent=1))
+                tmp.replace(path)
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             pass
 
@@ -407,8 +409,9 @@ class Supervisor:
         path = state_path()
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=1))
-        tmp.replace(path)
+        with self._state_lock:
+            tmp.write_text(json.dumps(data, indent=1))
+            tmp.replace(path)
 
     # --------------------------------------------------------------- restart
     def smoke_check(self) -> tuple[bool, str]:

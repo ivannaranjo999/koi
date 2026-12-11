@@ -45,28 +45,49 @@ def test_heartbeat_advances_while_tick_blocks():
     sup.heartbeat_seconds = 0.02
     gate, entered = threading.Event(), threading.Event()
 
-    def block():
+    def check_runs():
         entered.set()
         gate.wait(10)
 
-    eng = SimpleNamespace(cfg=SimpleNamespace(name="p"), busy="running merge tests for T-163", project_state=lambda: ("ok", ""), notify=lambda *a, **k: None)
+    eng = SimpleNamespace(cfg=SimpleNamespace(name="p"), busy=None, check_runs=check_runs,
+                          project_state=lambda: ("ok", ""), notify=lambda *a, **k: None)
     sup.engines = {"p": eng}
     sup.write_state()
     first = json.loads(supervisor.state_path().read_text())["supervisor"]["updated"]
     stop = threading.Event()
-    t = threading.Thread(target=sup._heartbeat, args=(stop,))
-    t.start()
+    hb = threading.Thread(target=sup._heartbeat, args=(stop,))
+    tick = threading.Thread(target=sup._guard, args=(eng, eng.check_runs, "checking runs"))
+    hb.start()
+    tick.start()
     try:
+        assert entered.wait(5)
+        cur = {}
         for _ in range(200):
             cur = json.loads(supervisor.state_path().read_text())["supervisor"]
             if cur["updated"] != first:
                 break
             stop.wait(0.02)
+        assert tick.is_alive()  # the tick is still blocked
         assert cur["updated"] != first
-        assert cur["activity"] == "running merge tests for T-163"
+        assert cur["activity"] == "checking runs (p)"
     finally:
+        gate.set()
         stop.set()
-        t.join(5)
+        tick.join(5)
+        hb.join(5)
+    assert not hb.is_alive() and not tick.is_alive()
+
+
+def test_touch_state_and_write_state_do_not_interleave():
+    sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig())
+    sup.write_state()
+    sup._state_lock.acquire()
+    t = threading.Thread(target=sup.touch_state)
+    t.start()
+    t.join(0.2)
+    assert t.is_alive()  # waits for the lock instead of racing a write_state
+    sup._state_lock.release()
+    t.join(5)
     assert not t.is_alive()
 
 
