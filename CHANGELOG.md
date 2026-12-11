@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Per-tool budgets and doctor checks (T-098): the `/usage` gate applies to Claude only; API-billed tools (codex) use API-style caps on their own cost plus optional `tool_limits: {codex: {runs_per_day: N}}`; `koi doctor` checks each non-Claude tool's binary, credential variable (name only) and billing.
 
 ## v0.2.1 (2026-12-11)
 - MCP registry module `koi.mcp`: `mcp.servers` setting (machine-wide + per project), per-stage `mcp:` in workflows, `${NAME}`-only `--mcp-config` generation and `mcp__server__tool` rules; not wired into runs yet (T-190).

@@ -198,6 +198,13 @@ class Supervisor:
                 active[p[3].cfg.name] += 1
         if not pending:
             return
+        for p in [p for p in pending if p[3].is_unmetered_by_claude(p[4], p[5])]:  # codex etc.: own caps, no /usage gate
+            pending.remove(p)
+            if free > 0 and active[p[3].cfg.name] < p[3].cfg.billing.max_parallel and p[3].try_start_unmetered(p[4], p[5]):
+                free -= 1
+                active[p[3].cfg.name] += 1
+        if not pending:
+            return
 
         def fallbacks(engines: list[Engine]) -> None:
             """Claude is waiting for these engines: start what may run on the fallback tool (T-177)."""
