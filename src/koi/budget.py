@@ -17,6 +17,7 @@ from koi.store import Store
 
 
 SESSION_SECONDS = 5 * 3600  # length of the subscription session window
+WEEK_SECONDS = 7 * 86400  # length of the weekly window
 PACE_MARGIN = 0.1  # `even` pacing: usage may run this far ahead of the elapsed share of the window
 PACE_SLOW_BAND = 0.2  # ...and this much further ahead still gets 1 agent
 
@@ -56,41 +57,70 @@ class SubscriptionBudget:
             resets = [w.resets for w in over if w.resets]
             resume = max(resets) if resets else None
             return Gate(0, f"usage {u.summary()} reached the {stop_at:.0f}% line", resume)
-        paced = self._pace_gate(u) if b.pace == "even" else None
+        paced, covered = self._pace_gate(u)
         if paced and paced.allowed == 0:
             return paced
-        if u.peak >= slow_at:
+        # the fixed slow-down line only looks at windows that pacing does not already cover
+        fixed = max((w.pct for w in u.windows if id(w) not in covered), default=0.0)
+        if fixed >= slow_at:
             return Gate(1, f"usage {u.summary()}: slowing to 1 agent")
         if paced:
             return paced
         return Gate(b.max_parallel, f"usage {u.summary()}")
 
-    def _pace_gate(self, u: usage_mod.Usage) -> Gate | None:
-        """`even` pacing on the 5-hour session window; None = on pace (or reset already passed / implausible).
+    def _pace_gate(self, u: usage_mod.Usage) -> tuple[Gate | None, set[int]]:
+        """`even` pacing of the session (5 h) and/or week (7 d) windows, per `billing.pace`.
 
-        A session % with no reset time can't be paced, so it takes the slow lane (1 agent), never burst.
+        Returns the most restrictive gate (None = on pace everywhere) and the ids of the windows whose
+        timing is known, so the fixed slow-down line can skip them. A session % with no reset time can't
+        be paced, so it takes the slow lane (1 agent), never burst; an unpaceable week acts like burst.
         """
-        w = u.session
-        if w is None:
-            return None
+        b = self.cfg.billing
+        gates: list[Gate] = []
+        covered: set[int] = set()
+        if b.pace in ("even", "session") and u.session is not None:
+            w = u.session
+            if w.resets is None:
+                gates.append(Gate(1, f"session {w.pct:.0f}% used, reset time unknown: pacing to 1 agent"))
+            else:
+                g, known = self._pace_window("session", "window", w, SESSION_SECONDS, PACE_MARGIN)
+                if known:
+                    covered.add(id(w))
+                if g:
+                    gates.append(g)
+        if b.pace in ("even", "week"):
+            for w in u.weeks:
+                g, known = self._pace_window("week", "week", w, WEEK_SECONDS, b.pace_margin_week)
+                if known:
+                    covered.add(id(w))
+                if g:
+                    gates.append(g)
+        if not gates:
+            return None, covered
+        worst = min(gates, key=lambda g: (g.allowed, -(g.resume_at.timestamp() if g.resume_at else 0)))
+        return worst, covered
+
+    def _pace_window(self, name: str, noun: str, w: usage_mod.Window, length_s: int,
+                     margin: float) -> tuple[Gate | None, bool]:
+        """(gate or None when on pace, whether the window's timing is known and plausible)."""
         if w.resets is None:
-            return Gate(1, f"session {w.pct:.0f}% used, reset time unknown: pacing to 1 agent")
+            return None, False
         now = self.clock()
         left = (w.resets - now).total_seconds()
-        if left <= 0 or left > SESSION_SECONDS:
-            return None
-        elapsed = (1 - left / SESSION_SECONDS) * 100
-        allowed = elapsed + PACE_MARGIN * 100
+        if left <= 0 or left > length_s:
+            return None, False
+        elapsed = (1 - left / length_s) * 100
+        allowed = elapsed + margin * 100
         if w.pct <= allowed:
-            return None
-        text = f"session {w.pct:.0f}% used but {elapsed:.0f}% of the window has passed"
+            return None, True
+        text = f"{name} {w.pct:.0f}% used but {elapsed:.0f}% of the {noun} has passed"
         if w.pct <= allowed + PACE_SLOW_BAND * 100:
-            return Gate(1, f"{text}: pacing to 1 agent")
+            return Gate(1, f"{text}: pacing to 1 agent"), True
         # wait until elapsed catches up enough to be only "slightly ahead" again (never past the reset)
-        need = w.pct - (PACE_MARGIN + PACE_SLOW_BAND) * 100
-        resume = w.resets - dt.timedelta(seconds=SESSION_SECONDS * (1 - min(need, 100) / 100))
+        need = w.pct - (margin + PACE_SLOW_BAND) * 100
+        resume = w.resets - dt.timedelta(seconds=length_s * (1 - min(need, 100) / 100))
         resume = min(max(resume, now + dt.timedelta(minutes=1)), w.resets)
-        return Gate(0, f"{text}: pacing, waiting for the window to catch up", resume)
+        return Gate(0, f"{text}: pacing, waiting for the {noun} to catch up", resume), True
 
     @staticmethod
     def _named(u: usage_mod.Usage) -> list[tuple[str, usage_mod.Window]]:

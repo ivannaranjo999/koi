@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `billing.pace: even` now paces the 7-day week as well as the 5-hour session (new `pace_margin_week`, default 0.1; `pace` also accepts `session` and `week`); a window that is on pace is no longer slowed by the fixed 70% line, and the gate text names the limiting window ([T-209]).
 
 ## v0.3.7 (2026-12-11)
 - `koi doctor` tells apart a failed `/usage` read, a `/usage` text it does not understand and a window with an unknown reset time (the last two are non-blocking, the reset case paces on the safe lane) ([T-219]).

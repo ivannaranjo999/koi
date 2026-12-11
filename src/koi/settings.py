@@ -96,7 +96,7 @@ class Setting:
 
 # billing-mode relevance (default "both"); LABELS override the generated label (key -> text)
 APPLIES_TO = {
-    "billing.reserve_for_me": "subscription", "billing.pace": "subscription", "billing.slow_band": "subscription",
+    "billing.reserve_for_me": "subscription", "billing.pace": "subscription", "billing.pace_margin_week": "subscription", "billing.slow_band": "subscription",
     "CLAUDE_CODE_OAUTH_TOKEN": "subscription",
     "billing.per_ticket_usd": "api", "billing.per_day_usd": "api", "billing.per_month_usd": "api",
     "billing.warn_at": "api", "ANTHROPIC_API_KEY": "api",
@@ -108,7 +108,7 @@ LABELS = {
     "dashboard_device_days": "Paired device days", "tick_seconds": "Seconds between ticks",
     "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
-    "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.slow_band": "Slow-down band",
+    "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.pace_margin_week": "Weekly pace margin", "billing.slow_band": "Slow-down band",
     "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
     "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
@@ -184,8 +184,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_parallel": ("int", "billing", "agents at once for this project", {"min": 1}),
         "reserve_for_me": ("float", "billing", "subscription: share of each usage window kept for you",
                            {"min": 0, "max": 1}),
-        "pace": ("enum", "billing", "subscription: even spreads the 5-hour session window, burst uses it as fast as possible",
-                 {"choices": ("even", "burst")}),
+        "pace": ("enum", "billing", "subscription: even spreads the 5-hour session and the week, session or week paces only that one, burst uses it as fast as possible",
+                 {"choices": ("even", "session", "week", "burst")}),
+        "pace_margin_week": ("float", "billing", "subscription: the week may run this far ahead of its elapsed share before koi slows down",
+                             {"min": 0, "max": 1}),
         "slow_band": ("float", "billing", "subscription: drop to 1 agent this far below the stop line",
                       {"min": 0, "max": 1}),
         "per_ticket_usd": ("float", "billing", "api mode: spending cap per ticket (USD)", {"min": 0}),
