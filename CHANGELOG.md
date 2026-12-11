@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- A workflow stage with `tool: human` is shorthand for `kind: human`: no run starts, the ticket waits in its column until a person moves it; `koi workflow show` lists it as human (T-096).
 - Dependencies tab hides done tickets (toggle) and explains the critical path in plain words; Models tab hides unjudged rows (toggle), explains "judged", and shows the minimum judged runs needed, also as `min_samples` in `/api/projects/<n>/models` (T-117).
 - Settings tab: human labels with the key in small text, billing-mode-aware fields (other mode's fields hidden, "Show all" toggle) and a read-only Machine-wide section on project pages; the settings API adds `label`, `applies_to`, `billing_mode`, `machine` (T-116).
 - Board cards show one role tag (`role · model` while running, else the column's next role, computed in `server.role_tag`); narrower columns, Done collapsed to a "Show latest" link and a scroll shadow so Merging and Done fit at 1280 px (T-114).
@@ -34,7 +35,6 @@
 - "Can't read your Claude usage" is sent only after 3 failed `/usage` reads in a row (not on the first one, e.g. right after a reboot), and a "usage readable again" notice follows the first successful read; koi runs 1 agent at a time meanwhile (T-119).
 - **Apply** for settings-type human actions: an action with a `setting` {scope, name, key, value} can be written through the settings layer with one click (dashboard button "Apply key = value", `POST /api/actions/<ticket>/<id>/apply`) or `koi actions apply T-012 A1` (asks first, `--yes` skips) and is then resolved; unknown keys, invalid values, wrong scope, unknown project and secrets are refused and the action stays open; agents and the coordinator never apply (T-106).
 - Dashboard **Needs you** panel at the top of the main page lists open human actions (blocking first, hidden when none): ticket link, what, why, how (monospace, copyable) and **Mark done**, which calls the new `POST /api/actions/<ticket>/<id>/resolve` (body `project`); agent text is shown as plain text (T-105).
-- A workflow stage with `tool: human` is shorthand for `kind: human`: no run starts, the ticket waits in its column until a person moves it; `koi workflow show` lists it as human (T-096).
 - Workflow stages can run a shell command with no AI (`tool: command`, `command: "..."`): exit 0 passes, else `on_fail`; zero cost, no budget gate (T-095).
 - `tool:` project key (default `claude`) and a stage `tool:` in `workflow:` pick the executor per stage; unknown names fail the config load or the stage check, and a run that cannot start with its tool sends the ticket to needs_human (T-094).
 - `human_actions` in an agent's `result.json` (`what`, `why`, `how`, `blocking`, optional `setting`) are stored on the ticket, notified once and listed under "Needs you" in `koi status`, in `GET /api/actions` and in each ticket's JSON; an open blocking one sends the ticket to `needs_human` instead of `done` until `koi actions resolve <ticket> <id>` (T-104).

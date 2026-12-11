@@ -2,7 +2,7 @@
 
 import pytest
 
-from koi import cli, executors, workflow as w
+from koi import cli, executors
 from koi.executors import human
 from koi.workflow import Stage, Workflow, parse_workflow, validate
 
