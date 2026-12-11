@@ -2,6 +2,9 @@
 
 ## Unreleased
 - Container runtimes for stdio MCP servers: `uvx` in the agent image, `runner.image` validated and documented with an example Dockerfile, `koi doctor` warns when a stdio server's command is missing (docker image or PATH) and notes http/sse network needs (T-196).
+
+## v0.2.2 (2026-12-11)
+- T-192: `koi mcp list|add|edit|remove|enable|disable|assign` manages the MCP server registry (machine-wide or `-p NAME`), keeps secret values in the .env files (mode 600) and gates writes-outside-repo servers behind a person's approval per stage.
 - Dashboard Settings: origin badges (project / machine-wide / built-in default), "override for this project" and "use machine-wide value", machine-wide page lists project defaults and which projects override them (T-136).
 
 ## v0.2.1 (2026-12-11)
