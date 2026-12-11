@@ -256,6 +256,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_context_bytes": ("int", "brain", "area notes stop being added to a run's context past this size",
                               {"min": 0}),
         "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
+        "skeleton": ("bool", "brain", "give agents code outlines per ticket area and refresh them while paused", {}),
     }),
     "telegram": (config_mod.TelegramConfig, {
         "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),

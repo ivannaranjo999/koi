@@ -22,6 +22,7 @@ from typing import Any
 from koi import budget as budget_mod
 from koi import modelstats
 from koi import brain as brain_mod
+from koi import brainmaint, skeleton
 from koi import coauthor, conflicts, executors, gitclean, gitops, human_actions, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
@@ -258,6 +259,8 @@ class Engine:
         self.check_runs()
         self.sync_remote()
         self.schedule()
+        if self.is_paused():
+            self.brain_housekeeping()
         self.auto_release()
         self.report_broken()
         self.update_state()
@@ -296,6 +299,60 @@ class Engine:
                 self.send_digest(now)
         except Exception as e:
             self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
+
+    def brain_housekeeping(self, force: bool = False) -> dict[str, Any] | None:
+        """AI-free brain upkeep: fix and check the map notes, refresh the code skeleton, write the attention
+        file. Throttled (10 min, same HEAD skipped unless `force`). Never raises, never touches tickets."""
+        if not self.cfg.brain.enabled:
+            return None
+        try:
+            now = dt.datetime.now(dt.timezone.utc)
+            if not force:
+                last = self.store.get("brain_maint_at")
+                if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < 600:
+                    return None
+            head = gitops.git("rev-parse", "HEAD", cwd=self.cfg.repo, check=False).strip()
+            if not force and head and head == self.store.get("brain_maint_sha"):
+                return None
+            self.store.set("brain_maint_at", now.isoformat())
+            day = now.date().isoformat()
+            bdir = self.cfg.brain_dir
+            fixed: list[str] = []
+            lines: list[str] = []
+            if bdir.is_dir():
+                fixed = brainmaint.fix(bdir, self.cfg.repo, day)
+                lines = brainmaint.attention(
+                    brainmaint.check(bdir, self.cfg.repo, self.cfg.brain.max_note_lines), bdir)
+            written: list[str] = []
+            if self.cfg.brain.skeleton:
+                written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
+            brainmaint.write_attention(self.cfg.dir / "brain-attention.md", lines)
+            self.store.set("brain_maint_sha", head)
+            self.store.event("brain_maint", f"fixed {len(fixed)}, attention {len(lines)}, "
+                                            f"skeleton rewritten {len(written)}")
+            return {"fixed": fixed, "attention": lines, "skeleton": written}
+        except Exception as e:  # housekeeping is a bonus, never a failure
+            try:
+                self.store.event("brain_error", f"brain housekeeping failed: {e}")
+            except Exception:
+                pass
+            return None
+
+    def _copy_skeleton(self, t: Ticket, ctx: Path) -> int:
+        """Copy the skeleton files of the ticket's brain areas into ctx/skeleton/; returns bytes copied."""
+        areas = t.meta.get("brain_areas") or []
+        src = self.cfg.dir / "skeleton"
+        if not (self.cfg.brain.skeleton and isinstance(areas, list) and areas and src.is_dir()):
+            return 0
+        wanted = {str(a).strip().lower() for a in areas}
+        total = 0
+        for f in sorted(src.glob("*.md")):
+            size = f.stat().st_size
+            if f.stem.lower() in wanted and total + size <= self.cfg.brain.max_context_bytes:
+                (ctx / "skeleton").mkdir(exist_ok=True)
+                shutil.copy(f, ctx / "skeleton" / f.name)
+                total += size
+        return total
 
     def report_broken(self) -> None:
         """Tell the human once per broken ticket file (and again if it changes and is still broken)."""
@@ -719,6 +776,20 @@ class Engine:
                 except Exception as e:  # a brain problem never stops a run
                     shutil.rmtree(ctx / "brain-staged", ignore_errors=True)  # no partial set
                     self.store.event("brain_error", f"could not copy staged brain notes: {e}", t.id)
+            has_skeleton = has_attention = False
+            if self.cfg.brain.enabled:
+                try:
+                    size = self._copy_skeleton(t, ctx)
+                    has_skeleton = size > 0
+                    if has_skeleton:
+                        self.store.event("skeleton_context", f"{size} skeleton bytes in {role} run {run_id}", t.id)
+                    att = self.cfg.dir / "brain-attention.md"
+                    if att.is_file():
+                        shutil.copy(att, ctx / "brain-attention.md")
+                        has_attention = True
+                except Exception as e:  # never stops a run
+                    shutil.rmtree(ctx / "skeleton", ignore_errors=True)
+                    self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
 
@@ -741,6 +812,7 @@ class Engine:
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
+                                    has_skeleton=has_skeleton, has_attention=has_attention,
                                     max_turns=spec.max_turns,
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
@@ -979,6 +1051,7 @@ class Engine:
     def apply_brain(self, t: Ticket) -> None:
         """After a merge: apply the ticket's staged notes and log it. Never blocks the merge."""
         ops.apply_brain(self.cfg, self.store, t)
+        self.brain_housekeeping()
 
     def _cleanup(self, run) -> None:
         self.runner.cleanup(run["handle"] or "")
