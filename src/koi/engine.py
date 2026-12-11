@@ -182,6 +182,7 @@ class Engine:
         self.bot = bot
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._last_gate_reason: str | None = None
+        self._timing_warned: dict[str, bool] = {}  # warning kind -> currently flagged
         self._usage_warned = False  # the "can't read your usage" warning is out and not yet resolved
         self._work_branch_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
@@ -710,11 +711,26 @@ class Engine:
         if gate.reason != self._last_gate_reason:
             self.store.event("budget", gate.reason)
             self._last_gate_reason = gate.reason
+        self._note_timing()
         for warning in getattr(self.budget, "warnings", lambda: [])():
             key = f"warned:{dt.date.today()}:{warning.split()[0]}"
             if not self.store.get(key):
                 self.store.set(key, "1")
                 self.notify(f"Budget warning: {warning}", kind="budget")
+
+    def _note_timing(self) -> None:
+        """Log one event when a usage window has no reset time (pacing falls to 1 agent) or its timing
+        looks inconsistent; again only after the condition cleared in between."""
+        check = getattr(self.budget, "unknown_reset_windows", None)
+        u = self.budget.usage() if check and hasattr(self.budget, "usage") else None
+        if u is None:
+            return
+        for kind, names, text in (
+                ("unknown", check(u), "usage reset time unknown for {}: pacing to 1 agent"),
+                ("inconsistent", self.budget.inconsistent_windows(u), "usage timing inconsistent for {}")):
+            if names and not self._timing_warned.get(kind):
+                self.store.event("usage_timing", text.format(", ".join(names)))
+            self._timing_warned[kind] = bool(names)
 
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
