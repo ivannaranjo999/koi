@@ -489,6 +489,38 @@ def cmd_cost(args) -> int:
     return 0
 
 
+def _digest_usage():
+    """The supervisor's last usage reading (state file), or None."""
+    import datetime as dt
+    import json as _json
+
+    from koi.supervisor import state_path
+    from koi.usage import Usage, Window
+
+    try:
+        raw = _json.loads(state_path().read_text()).get("usage")
+        ws = [Window(float(w["pct"]), dt.datetime.fromisoformat(w["resets"]) if w.get("resets") else None)
+              for w in raw["windows"]]
+        names = [w["name"] for w in raw["windows"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return Usage(weeks=[w for w, n in zip(ws, names) if n == "week"], subscription=True)
+
+
+def cmd_digest(args) -> int:
+    import datetime as dt
+
+    from koi import digest
+
+    cfg = _cfg(args)
+    store, board = _stores(cfg)
+    now = dt.datetime.now(dt.timezone.utc)
+    print(digest.render(digest.build(cfg, store, board, now=now, usage=_digest_usage())))
+    if args.mark:
+        store.set("digest_last", now.isoformat())
+    return 0
+
+
 def cmd_models(args) -> int:
     import json as _json
 
@@ -1373,6 +1405,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("cost", help="spend per role, per ticket and the 5 most expensive runs")
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
     s.set_defaults(fn=cmd_cost)
+
+    s = sub.add_parser("digest", help="what happened and what comes next, plain text (free)")
+    s.add_argument("--mark", action="store_true", help="remember now as the start of the next digest")
+    s.set_defaults(fn=cmd_digest)
 
     s = sub.add_parser("models", help="learned model scores per role and what koi would pick now (free)")
     s.add_argument("--role", help="only this role (planner, programmer, ...)")
