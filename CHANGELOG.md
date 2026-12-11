@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.4 (2026-12-11)
 - Conflict rule commands and the in-flight branch refresh (`integrate_early`, also once after each start) run on the background pool: the loop no longer freezes on them; `integrate_early(wait=False)`, `refresh:<id>`/`rules:<id>` jobs, stale `integrate-*` dirs removed at start ([T-214]).
 
 ## v0.3.3 (2026-12-11)
