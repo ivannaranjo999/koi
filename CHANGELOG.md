@@ -2,7 +2,6 @@
 
 ## Unreleased
 - Dashboard Settings: origin badges (project / machine-wide / built-in default), "override for this project" and "use machine-wide value", machine-wide page lists project defaults and which projects override them (T-136).
-- Settings `fallback_tool`, `fallback_stages`, `fallback_max_complexity` and pure `koi.fallback.choose` (never for sensitive tickets or command stages); the engine does not use them yet (T-176).
 - Engine and supervisor run eligible stages on `fallback_tool` while the usage gate is closed (new `runs.fallback` column, event "stage X on <tool> (fallback: Claude paused)", excluded from Claude's model learning); off by default (T-177).
 - Settings `fallback_tool`, `fallback_stages`, `fallback_max_complexity` and pure `koi.fallback.choose` (never for sensitive tickets or command stages); see T-177.
 - New `codex` executor (OpenAI Codex CLI, `tool: codex`; local models via your own Codex provider config), tokens recorded, cost 0.0 (T-175).
