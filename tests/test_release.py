@@ -319,6 +319,7 @@ def _auto_setup(cfg, tmp_path):
     _commit(cfg.repo, {"CHANGELOG.md": "# Changelog\n\n## Unreleased\n"}, "base")
     remote = _with_remote(cfg, tmp_path)
     cfg.git.work_branch = "dev"
+    cfg.git.release_debounce_minutes = 0  # tests merge and release in one go; the debounce has its own test
     return remote
 
 
@@ -352,8 +353,9 @@ def test_auto_release_every_n_while_not_idle(cfg, tmp_path):
     cfg.git.release_every = 5
     cfg.git.release_ask_model = False
     e = make_engine(cfg, changelog_agent)
-    e.board.create("Waiting for you", status="needs_human")  # project never becomes idle
-    t = e.board.create("Ship it")
+    parent = e.board.create("Waiting for you", status="needs_human")  # project never becomes idle
+    e.board.create("Sibling", status="needs_human", parent=parent.id)
+    t = e.board.create("Ship it", parent=parent.id)  # an open sibling: no finished-feature trigger
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
     assert git("tag", "--list", cwd=remote) == ""  # one ticket: unclear, no model, waits

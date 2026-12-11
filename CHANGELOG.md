@@ -1,7 +1,8 @@
 # Changelog
 
 ## Unreleased
-- New pure `koi.sweep` module (run a test command, rerun failures to split failing from flaky, `fingerprint` for dedupe) and a `sweeps` table in the store with `add_sweep`/`recent_sweeps`; not wired into the engine yet (T-167).
+
+- New release rules: a finished feature (standalone ticket, or the last child of a parent) triggers a release; open parents and siblings never block it; only an incomplete `ships_with` group waits. New `git.release_debounce_minutes` (default 10) lets a burst of merges ship once; reasons name the rule (feature / release_every / idle / hotfix) (T-181).- New pure `koi.sweep` module (run a test command, rerun failures to split failing from flaky, `fingerprint` for dedupe) and a `sweeps` table in the store with `add_sweep`/`recent_sweeps`; not wired into the engine yet (T-167).
 - Dependencies tab hides done tickets (toggle) and explains the critical path in plain words; Models tab hides unjudged rows (toggle), explains "judged", and shows the minimum judged runs needed, also as `min_samples` in `/api/projects/<n>/models` (T-117).
 - Settings tab: human labels with the key in small text, billing-mode-aware fields (other mode's fields hidden, "Show all" toggle) and a read-only Machine-wide section on project pages; the settings API adds `label`, `applies_to`, `billing_mode`, `machine` (T-116).
 - Board cards show one role tag (`role · model` while running, else the column's next role, computed in `server.role_tag`); narrower columns, Done collapsed to a "Show latest" link and a scroll shadow so Merging and Done fit at 1280 px (T-114).

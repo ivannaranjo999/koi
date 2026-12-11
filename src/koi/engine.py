@@ -1789,6 +1789,7 @@ class Engine:
         ids = self._unreleased_ids()
         if tid not in ids:
             self.store.set("unreleased_tickets", json.dumps(ids + [tid]))
+        self.store.set("release_last_merge_at", _now())
 
     def _ticket_or_none(self, tid: str):
         try:
@@ -2018,31 +2019,45 @@ class Engine:
 
         g = self.cfg.git
         tickets, lines, open_children, commits, sha, idle, blocked_long = self._release_inputs()
+        settled = self._release_settled()
         key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent, t.kind] for t in tickets], default=str).encode()
                            + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
-                                         g.release_ask_model, idle, blocked_long], sort_keys=True).encode()).hexdigest()
+                                         g.release_ask_model, idle, blocked_long, settled], sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
         if key == self.store.get("release_decision_key") and last:
             d = release_mod.Decision(last["action"], last["reason"], bool(last.get("blocked")))
             return self._apply_max_wait(d), False
         d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
-                               idle, blocked_long)
+                               idle, blocked_long, settled, g.release_debounce_minutes)
         if d.action == "unsure":
             if g.release == "auto" and g.release_ask_model:
                 yes, why = self._ask_release_model(tickets, lines)
-                d = release_mod.Decision("release" if yes else "wait", f"small model: {'yes' if yes else 'no'}, {why}")
+                d = release_mod.Decision("release" if yes else "wait", f"small model: {'yes' if yes else 'no'}, {why}",
+                                         not yes)
             else:
-                d = release_mod.Decision("wait", d.reason + " (not asking the model)")
+                d = release_mod.Decision("wait", d.reason + " (not asking the model)", True)
         self.store.set("release_decision_key", key)
         self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason,
                                                             "blocked": d.blocked}))
         self.store.event("release_check", f"{d.action}: {d.reason}")
         return self._apply_max_wait(d), True
 
+    def _release_settled(self) -> bool:
+        """The last merge is at least `git.release_debounce_minutes` old (no timestamp or 0 minutes: settled)."""
+        minutes = self.cfg.git.release_debounce_minutes
+        at = self.store.get("release_last_merge_at")
+        if not minutes or not at:
+            return True
+        try:
+            then = dt.datetime.fromisoformat(at)
+        except ValueError:
+            return True
+        return dt.datetime.now(dt.timezone.utc) - then >= dt.timedelta(minutes=minutes)
+
     def _apply_max_wait(self, d: Any) -> Any:
-        """Track since when a release is blocked by open work (`release_blocked_since`); after
-        `git.release_max_wait_days` turn the wait into a release of everything that is complete (the open-work
-        tickets are not merged, so they stay out). Cleared when not blocked (and after a release)."""
+        """Track since when finished work waits without a clear signal (`release_blocked_since`: docs-only or
+        unsure); after `git.release_max_wait_days` turn the wait into a release. Never applies to a ships_with
+        wait. Cleared when not blocked (and after a release)."""
         from koi import release as release_mod
 
         if not d.blocked:
