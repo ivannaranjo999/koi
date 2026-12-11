@@ -151,10 +151,13 @@ def test_inline_secrets_in_args_or_url_are_refused(home, repo, capsys):
     (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {
         "a1": {"command": "x", "args": ["--token=abc123"]},
         "a2": {"command": "x", "args": ["--api-key", "abc123"]},
+        "h1": {"command": "x", "args": ["mcp-remote", "https://x.example/m", "--header", "Authorization: Bearer hdr777"]},
+        "h2": {"command": "x", "args": ["--header=Authorization: Bearer hdr888"]},
+        "h3": {"command": "x", "args": ["--header", "Authorization: ${AUTH}"]},
         "u1": {"url": "https://h.example/mcp?api_key=zzz"},
         "u2": {"url": "https://user:pw@h.example/mcp"},
         "ok": {"command": "x", "args": ["--token=${TOK}", "--port=1"]}}}))
     found, notes = mcp_import.discover(repo, home)
-    assert [c["name"] for c in found] == ["ok"]
-    assert len(notes) == 4
-    assert not any(s in " ".join(notes) for s in ("abc123", "zzz", "pw@"))
+    assert [c["name"] for c in found] == ["h3", "ok"]
+    assert len(notes) == 6
+    assert not any(s in " ".join(notes) for s in ("abc123", "zzz", "pw@", "hdr777", "hdr888"))

@@ -37,6 +37,12 @@ def _is_ref(v: str) -> bool:
     return v.startswith("${") or v.startswith("$")
 
 
+def _check_header(text: str) -> None:
+    h = re.match(r"^\s*([^\s:=]+)\s*[:=]\s*(.*)$", text, re.S)
+    if h and SECRET_KEY.search(h.group(1)) and h.group(2) and not _is_ref(h.group(2)):
+        raise ValueError(f"secret in the arguments ({h.group(1)} header); use a header secret instead")
+
+
 def _check_inline_secrets(url: str | None, args: list[str]) -> None:
     """Secrets given inside the URL or the command line cannot be moved to a secret name: refuse (ValueError)."""
     if url:
@@ -47,13 +53,17 @@ def _check_inline_secrets(url: str | None, args: list[str]) -> None:
             if SECRET_KEY.search(k) and v and not _is_ref(v):
                 raise ValueError(f"secret in the url query ({k}); use a header or env secret instead")
     for i, a in enumerate(args):
-        m = re.match(r"^-*([\w.-]+)=(.*)$", a, re.S)
+        m = re.match(r"^-*([^\s=:]+)\s*[=:]\s*(.*)$", a, re.S)
         if m and SECRET_KEY.search(m.group(1)) and m.group(2) and not _is_ref(m.group(2)):
             raise ValueError(f"secret in the arguments ({m.group(1)}); use an env secret instead")
+        if m and m.group(1).lower() in ("header", "headers", "h"):
+            _check_header(m.group(2))
+        nxt = args[i + 1] if i + 1 < len(args) else ""
         if a.startswith("-") and "=" not in a and SECRET_KEY.search(a):
-            nxt = args[i + 1] if i + 1 < len(args) else ""
             if nxt and not nxt.startswith("-") and not _is_ref(nxt):
                 raise ValueError(f"secret in the arguments ({a}); use an env secret instead")
+        if a in ("--header", "-H", "--headers"):
+            _check_header(nxt)
 
 
 def convert(name: str, raw: Any) -> tuple[dict, dict[str, str]]:
