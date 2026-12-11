@@ -73,6 +73,11 @@ def _named(text: str) -> set[str]:
 
 def _tracked(repo: Path) -> list[str] | None:
     try:
+        top = subprocess.run(["git", "-C", str(repo), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=30)
+        # A plain dir inside some other work tree must not list that tree's files.
+        if top.returncode != 0 or Path(top.stdout.strip()).resolve() != Path(repo).resolve():
+            return None
         r = subprocess.run(["git", "-C", str(repo), "ls-files"], capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return None

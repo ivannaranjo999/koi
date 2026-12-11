@@ -64,3 +64,11 @@ def test_non_git_repo(tmp_path):
     b, repo = _fixture(tmp_path, git=False)
     r = bm.check(b, repo, 60)
     assert r.unlisted == [] and bm.fix(b, repo, "2026-12-10") == []
+
+
+def test_plain_dir_inside_git_tree_is_not_a_repo(tmp_path):
+    _git(tmp_path, "init", "-q")
+    b, repo = _fixture(tmp_path, git=False)
+    _git(tmp_path, "add", "-A")
+    r = bm.check(b, repo, 60)
+    assert r.unlisted == [] and bm.fix(b, repo, "2026-12-10") == []
