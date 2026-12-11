@@ -741,7 +741,8 @@ def cmd_image(args) -> int:
     from koi.runners.docker import build_image
 
     cfg = _cfg(args) if config_mod.projects() else None
-    return build_image(args.tag or (cfg.runner.image if cfg else "koi-agent:latest"))
+    return build_image(args.tag or (cfg.runner.image if cfg else "koi-agent:latest"),
+                       browser=not getattr(args, "no_browser", False))
 
 
 def cmd_update(args) -> int:
@@ -1321,7 +1322,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "edit": "open a config file in $VISUAL/$EDITOR, validated before it is saved",
         "path": "where the config files are (or the file of one KEY)",
     }},
-    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name)"}},
+    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot)"}},
     "role": {"action": {
         "list": "every role with its source: built-in, override (a project copy of a built-in), or custom",
         "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
@@ -1668,6 +1669,8 @@ def _build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("image", help="agent image")
     s.add_argument("action", choices=["build"])
     s.add_argument("--tag")
+    s.add_argument("--no-browser", action="store_true",
+                   help="skip headless Chromium and the koi-shot helper (smaller image)")
     s.set_defaults(fn=cmd_image)
 
     s = sub.add_parser("update", help="update koi (installed by install.sh) to the latest release or --version",

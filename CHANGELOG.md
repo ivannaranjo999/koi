@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The agent image gets headless Chromium and a `koi-shot` helper (screenshot or text of a local page); `koi image build --no-browser` skips it; `koi doctor` has a non-required `browser` check ([T-183]).
 
 ## v0.3.4 (2026-12-11)
 - Conflict rule commands and the in-flight branch refresh (`integrate_early`, also once after each start) run on the background pool: the loop no longer freezes on them; `integrate_early(wait=False)`, `refresh:<id>`/`rules:<id>` jobs, stale `integrate-*` dirs removed at start ([T-214]).
