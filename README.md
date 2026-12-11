@@ -327,7 +327,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `tick_seconds` | int | `5` | ≥ 1 | yes | machine-wide | seconds between supervisor ticks |
 | `project.enabled` | bool | `true` |  | no | project | koi works on this project (false: it is skipped) |
 | `project.repo` | path | (required) |  | yes | project | the project's git repository (required) |
-| `tool` | enum | `claude` | claude | no | project and machine-wide | agent tool that runs the roles; a workflow stage can override it |
+| `tool` | enum | `claude` | claude \| codex | no | project and machine-wide | agent tool that runs the roles; a workflow stage can override it |
 | `billing.mode` | enum | `subscription` | subscription \| api | no | project and machine-wide | subscription (your Claude plan) or api (ANTHROPIC_API_KEY) |
 | `billing.max_parallel` | int | `2` | ≥ 1 | no | project and machine-wide | agents at once for this project |
 | `billing.reserve_for_me` | float | `0.3` | 0–1 | no | project and machine-wide | subscription: share of each usage window kept for you |
