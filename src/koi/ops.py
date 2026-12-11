@@ -162,7 +162,8 @@ def create_goal(board: Board, text: str, details: str | None = None, priority: i
 
 def show_text(cfg, board: Board, store: Store, tid: str) -> str:
     t = board.get(tid)
-    lines = [t.text()]
+    lines = [f"requested by: {t.requested_by}"] if t.requested_by else []  # absent on old tickets: no line
+    lines.append(t.text())
     lines += shares_lines(cfg.repo, board.tickets(), t, cfg.workflow)
     hs = board.handoffs(t.id)
     if hs:
