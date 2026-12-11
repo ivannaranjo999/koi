@@ -1230,6 +1230,12 @@ def cmd_workflow_edit(args) -> int:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
 
+def cmd_mcp(args) -> int:
+    from koi import mcp_cli
+
+    return mcp_cli.run(args)
+
+
 def cmd_workflow(args) -> int:
     if args.action is None:
         _missing("workflow", "action")
@@ -1275,6 +1281,15 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
         "reset": "delete the project's file so the built-in is used again (a custom role needs --yes)",
         "diff": "show how the project's file differs from the built-in",
+    }},
+    "mcp": {"action": {
+        "list": "show the servers, where each is defined, and whether its secrets are set",
+        "add": "define a server: koi mcp add NAME --command CMD [--arg A] | --url URL [--secret-env VAR]",
+        "edit": "change a server defined at this level: koi mcp edit NAME --url URL ...",
+        "remove": "delete a server (refused while a stage uses it)",
+        "enable": "let stages use the server again",
+        "disable": "keep the definition but leave the server out of every run",
+        "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it)",
     }},
     "workflow": {
         "action": {
@@ -1564,6 +1579,35 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
     s.add_argument("--move-to", metavar="STAGE", help="edit/preset: where tickets in a removed stage go")
     s.set_defaults(fn=cmd_workflow)
+
+    s = sub.add_parser("mcp", help="manage the MCP servers agents may use (list, add, edit, remove, enable, disable, assign)",
+                       description="The MCP server registry. Without -p the server is defined machine-wide "
+                                   "(`defaults:` in koi.yaml); with -p NAME in that project. `assign` sets the "
+                                   "servers one workflow stage may use (needs a project). Secret values are asked "
+                                   "with a hidden prompt (or --secret-from-env) and stored only in secrets.env / "
+                                   "projects/<n>.env (mode 600); they are never shown. A server marked "
+                                   "--writes-outside-repo needs a person's approval per stage (y/N, or --approve).",
+                       epilog="Examples: koi mcp add docs --url https://x.example/mcp --secret-header Authorization=DOCS_TOKEN | "
+                              "koi mcp assign build docs -p demo | koi mcp list -p demo")
+    s.add_argument("action", nargs="?", choices=["list", "add", "edit", "remove", "enable", "disable", "assign"])
+    s.add_argument("names", nargs="*", metavar="NAME", help="server name (assign: STAGE then SERVER names)")
+    s.add_argument("--transport", choices=["stdio", "http", "sse"], help="add/edit (default stdio, or http with --url)")
+    s.add_argument("--command", help="add/edit: the program of a stdio server")
+    s.add_argument("--arg", action="append", help="add/edit: one argument of the command (repeat; replaces the old list)")
+    s.add_argument("--url", help="add/edit: the url of an http/sse server")
+    s.add_argument("--env", action="append", metavar="NAME=VALUE", help="add/edit: plain environment value (repeat)")
+    s.add_argument("--header", action="append", metavar="NAME=VALUE", help="add/edit: plain header (http/sse; repeat)")
+    s.add_argument("--secret-env", action="append", metavar="NAME", help="add/edit: environment variable holding a secret (repeat)")
+    s.add_argument("--secret-header", action="append", metavar="HEADER=NAME", help="add/edit: header filled from the secret variable NAME (repeat)")
+    s.add_argument("--secret-from-env", action="append", metavar="[NAME=]VAR",
+                   help="add/edit: read a secret's value from the environment variable VAR instead of asking")
+    s.add_argument("--description", help="add/edit: one line about the server")
+    s.add_argument("--writes-outside-repo", dest="writes_outside_repo", action=argparse.BooleanOptionalAction, default=None,
+                   help="add/edit: the server can change things outside the repository (each stage needs approval)")
+    s.add_argument("--approve", action="store_true", help="assign: approve writes-outside-repo servers for this stage (a person decided)")
+    s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
+                   help="this project's level (same as the global -p NAME); without it: machine-wide (assign: the repo's project)")
+    s.set_defaults(fn=cmd_mcp)
 
     s = sub.add_parser("image", help="agent image")
     s.add_argument("action", choices=["build"])
