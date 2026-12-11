@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import sqlite3
 from pathlib import Path
@@ -45,6 +46,17 @@ CREATE TABLE IF NOT EXISTS state (
     key TEXT PRIMARY KEY,
     value TEXT
 );
+CREATE TABLE IF NOT EXISTS sweeps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    branch TEXT,
+    sha TEXT,
+    ok INTEGER NOT NULL,
+    failing TEXT NOT NULL DEFAULT '[]',
+    flaky TEXT NOT NULL DEFAULT '[]',
+    duration_s REAL,
+    command TEXT
+);
 """
 
 
@@ -72,6 +84,33 @@ class Store:
                            ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT")):
             if name not in cols:
                 self.db.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
+
+    # sweeps -------------------------------------------------------------
+    def add_sweep(self, branch: str | None, sha: str | None, ok: bool, failing: list[str],
+                  flaky: list[str], duration_s: float, command: str) -> int:
+        cur = self.db.execute(
+            "INSERT INTO sweeps (ts, branch, sha, ok, failing, flaky, duration_s, command)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (utcnow(), branch, sha, 1 if ok else 0, json.dumps(failing), json.dumps(flaky),
+             duration_s, command))
+        self.db.commit()
+        return int(cur.lastrowid)
+
+    def recent_sweeps(self, branch: str | None = None, limit: int = 30) -> list[dict[str, Any]]:
+        """Newest first; `failing`/`flaky` decoded to lists, `ok` to bool."""
+        q, args = "SELECT * FROM sweeps", []
+        if branch is not None:
+            q += " WHERE branch = ?"
+            args.append(branch)
+        rows = self.db.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["ok"] = bool(d["ok"])
+            d["failing"] = json.loads(d["failing"] or "[]")
+            d["flaky"] = json.loads(d["flaky"] or "[]")
+            out.append(d)
+        return out
 
     # runs ---------------------------------------------------------------
     def add_run(self, ticket_id: str, role: str, model: str, *, complexity: str | None = None,
