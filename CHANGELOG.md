@@ -2,6 +2,9 @@
 
 ## Unreleased
 - Dashboard Settings: origin badges (project / machine-wide / built-in default), "override for this project" and "use machine-wide value", machine-wide page lists project defaults and which projects override them (T-136).
+
+## v0.2.1 (2026-12-11)
+- MCP registry module `koi.mcp`: `mcp.servers` setting (machine-wide + per project), per-stage `mcp:` in workflows, `${NAME}`-only `--mcp-config` generation and `mcp__server__tool` rules; not wired into runs yet (T-190).
 - Fix: `koi release` run while koi is up now asks the running supervisor to self-update (new `self_update` request): it restarts on the new tag and the dashboard container is rebuilt; prints `koi will restart on vX.Y.Z in a few seconds` (T-137).
 
 ## v0.2.0 (2026-12-11)

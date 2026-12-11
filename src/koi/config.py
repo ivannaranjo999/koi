@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from koi import executors, paths
+from koi import executors, mcp as mcp_mod, paths
 from koi.workflow import Workflow, default_workflow, parse_workflow, validate
 
 ROLES = ("planner", "programmer", "uiux", "reviewer", "tester", "resolver")
@@ -178,6 +178,15 @@ class BrainConfig:
 
 
 @dataclass
+class McpConfig:
+    servers: dict = field(default_factory=dict)  # name -> server definition (see koi.mcp); none by default
+
+    def parsed(self) -> dict:
+        """The validated servers (name -> mcp.Server)."""
+        return mcp_mod.load_servers(self.servers)
+
+
+@dataclass
 class TelegramConfig:
     chat_ids: list[int] = field(default_factory=list)
 
@@ -194,6 +203,7 @@ class Config:
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    mcp: McpConfig = field(default_factory=McpConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
@@ -254,9 +264,17 @@ class Config:
         return paths.project_roles_dir(self.name)
 
 
-def _build_workflow(raw: Any) -> Workflow:
+def _build_mcp(raw: Any) -> McpConfig:
+    m = _build(McpConfig, raw)
+    if m.servers is None:
+        m.servers = {}
+    m.parsed()  # raises ValueError naming the bad server
+    return m
+
+
+def _build_workflow(raw: Any, servers: dict | None = None) -> Workflow:
     wf = parse_workflow(raw)
-    errors = validate(wf)
+    errors = validate(wf, servers)
     if errors:
         raise ValueError("invalid workflow: " + "; ".join(errors))
     return wf
@@ -458,6 +476,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     fallback_max = raw.get("fallback_max_complexity") or "small"
     if fallback_max not in TIERS:
         raise ValueError(f"fallback_max_complexity must be one of {', '.join(TIERS)} (got {fallback_max!r})")
+    mcp = _build_mcp(raw.get("mcp"))
     cfg = Config(
         name=name,
         repo=Path(proj["repo"]).expanduser(),
@@ -470,7 +489,8 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
-        workflow=_build_workflow(raw.get("workflow")),
+        mcp=mcp,
+        workflow=_build_workflow(raw.get("workflow"), mcp.parsed()),
         tool=tool,
         fallback_tool=fallback_tool,
         fallback_stages=list(fallback_stages),
