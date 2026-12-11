@@ -13,8 +13,8 @@ RUN apt-get update \
 ARG CLAUDE_CODE_VERSION=2.1.337
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force
 
-# Handy for Python projects (koi itself). Projects can install more in their own steps.
-RUN pip3 install --no-cache-dir --break-system-packages pytest PyYAML
+# Handy for Python projects (koi itself); `uv` provides `uvx` for stdio MCP servers (node/npx come with the base image). Projects can install more in their own steps.
+RUN pip3 install --no-cache-dir --break-system-packages pytest PyYAML uv
 
 # Runs as the host user (docker run --user), with HOME on the run volume.
 ENV DISABLE_AUTOUPDATER=1 \

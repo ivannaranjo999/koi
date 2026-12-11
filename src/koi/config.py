@@ -521,6 +521,8 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("billing.pace must be 'even' or 'burst'")
     if cfg.runner.kind not in ("docker", "local"):
         raise ValueError("runner.kind must be 'docker' or 'local'")
+    if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
+        raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
     if with_secrets:
         cfg.secrets = load_secrets(name)
     return cfg
