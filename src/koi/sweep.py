@@ -1,0 +1,68 @@
+"""Test sweep core (pure, no AI): run a test command, rerun failures to tell failing from flaky."""
+
+from __future__ import annotations
+
+import re
+import shlex
+import time
+from dataclasses import dataclass, field
+from typing import Any
+
+SUITE = "<suite>"
+_FAILED = re.compile(r"^(?:FAILED|ERROR)\s+(\S+?::\S.*?)(?:\s+-\s.*)?$", re.M)
+
+
+@dataclass
+class SweepResult:
+    ok: bool
+    failing: list[str] = field(default_factory=list)
+    flaky: list[str] = field(default_factory=list)
+    output_tail: str = ""
+    duration_s: float = 0.0
+    command: str = ""
+
+
+def parse_failures(output: str, code: int = 1) -> list[str]:
+    """Test ids from pytest `-q` lines `FAILED path::name - ...`. Exit != 0 with none found = `<suite>`."""
+    ids = list(dict.fromkeys(m.group(1).strip() for m in _FAILED.finditer(output)))
+    if not ids and code != 0:
+        return [SUITE]
+    return ids
+
+
+def rerun_command(command: str, ids: list[str]) -> str:
+    """Pytest-style commands get the ids appended; anything else reruns whole (limit: no per-test rerun)."""
+    if not ids or SUITE in ids or "pytest" not in command:
+        return command
+    return command + " " + " ".join(shlex.quote(i) for i in ids)
+
+
+def fingerprint(branch: str, test_id: str) -> str:
+    return f"sweep:{branch}:{test_id}"
+
+
+def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3) -> SweepResult:
+    """Run `command`; rerun failing ids up to `reruns` times. All failed = failing, any pass = flaky."""
+    t0 = time.monotonic()
+    code, out = runner.run_command(ws, command, timeout_s)
+    tail = out[-3000:]
+    if code == 0:
+        return SweepResult(True, [], [], tail, time.monotonic() - t0, command)
+    failing = parse_failures(out, code)
+    if code == 124:  # timeout: nothing to rerun
+        return SweepResult(False, failing, [], tail, time.monotonic() - t0, command)
+    flaky: list[str] = []
+    for _ in range(max(0, reruns)):
+        if not failing:
+            break
+        rcode, rout = runner.run_command(ws, rerun_command(command, failing), timeout_s)
+        tail = rout[-3000:]
+        if rcode == 0:
+            still: list[str] = []
+        elif rcode == 124 or SUITE in failing:
+            continue
+        else:
+            still = [i for i in parse_failures(rout, rcode) if i in failing] or failing
+        flaky += [i for i in failing if i not in still]
+        failing = still
+    return SweepResult(not failing, failing, flaky, tail, time.monotonic() - t0, command)
