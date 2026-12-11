@@ -31,6 +31,7 @@
 - Engine and supervisor run eligible stages on `fallback_tool` while the usage gate is closed (new `runs.fallback` column, event "stage X on <tool> (fallback: Claude paused)", excluded from Claude's model learning); off by default (T-177).
 - Settings `fallback_tool`, `fallback_stages`, `fallback_max_complexity` and pure `koi.fallback.choose` (never for sensitive tickets or command stages); see T-177.
 - New `codex` executor (OpenAI Codex CLI, `tool: codex`; local models via your own Codex provider config), tokens recorded, cost 0.0 (T-175).
+- A workflow stage with `tool: human` is shorthand for `kind: human`: no run starts, the ticket waits in its column until a person moves it; `koi workflow show` lists it as human (T-096).
 - Digest is pushed when koi pauses for usage and daily after 08:00 when something happened; `/digest` in Telegram; dashboard card while paused (T-174).
 - Brain housekeeping without AI while paused and after merges (fix map rows, refresh `skeleton/`, write `brain-attention.md`; throttled, never raises); runs get `ctx/skeleton/` for the ticket's `brain_areas`; new `brain.skeleton` setting and `koi brain maintain` (T-172).
 - `koi dash --lan` / `--no-lan`, `koi dash pair|devices|revoke`: opt-in dashboard on private LAN addresses (plain HTTP, device pairing), `koi.lan` container label recreates the container on change, `koi doctor` warns while on, README "Use koi from your phone" (T-162).
