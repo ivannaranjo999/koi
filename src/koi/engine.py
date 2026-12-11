@@ -24,7 +24,7 @@ from koi import sweep as sweep_mod
 from koi import modelstats
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton
-from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, ops, paths, prompts
+from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
@@ -262,6 +262,7 @@ class Engine:
         self.schedule()
         if self.is_paused():
             self.brain_housekeeping()
+        self.run_idle_jobs()
         self.auto_release()
         self._idle_work()
         self.report_broken()
@@ -443,6 +444,13 @@ class Engine:
                         + "\n## Acceptance criteria\n- [ ] the tests pass reliably\n")
                 t = self.board.create("Stabilize flaky tests", body, kind="chore", priority=3)
                 self.notify(f"sweep: flaky tests on {branch}; created {t.id}", t.id, kind="sweep")
+
+    def run_idle_jobs(self) -> None:
+        """Free housekeeping (koi.jobs) when nothing else is going on; never raises."""
+        try:
+            jobs.run_due(self)
+        except Exception:
+            self.notify(f"{self.cfg.name}: idle job error: {traceback.format_exc(limit=3)}", kind="error")
 
     def report_broken(self) -> None:
         """Tell the human once per broken ticket file (and again if it changes and is still broken)."""

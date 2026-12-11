@@ -153,6 +153,7 @@ class Supervisor:
             self._guard(e, e._close_split_parents)
         self.schedule()
         for e in self.engines.values():
+            self._guard(e, e.run_idle_jobs)
             self._guard(e, e.auto_release)
             self._guard(e, e.update_state)
             self._guard(e, lambda e=e: self.write_history(e))
