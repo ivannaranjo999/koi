@@ -110,6 +110,7 @@ def _dev_setup(cfg, tmp_path, entries="- Fix a typo\n"):
 
 
 def test_release_fast_forwards_main_tags_and_pushes(cfg, tmp_path):
+    cfg.git.commit_identity = "koi-author"  # the pre-T-208 behaviour
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
     cfg.git.verify_command = "pytest"
     e = make_engine(cfg, happy_agent)
@@ -429,6 +430,7 @@ def test_idle_release_ignores_release_every_and_open_parent(cfg, tmp_path):
 
 
 def test_release_commits_credit_every_requester_once(cfg, tmp_path):
+    cfg.git.commit_identity = "koi-author"  # the pre-T-208 behaviour
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
     ids = []
     for who in ("Ada <ada@example.com>", "Bo <bo@example.com>", "Ada <ada@example.com>", None):

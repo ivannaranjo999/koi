@@ -206,6 +206,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
                                  {"min": 0}),
+        "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background",
+                           {"min": 1}),
         "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
                               "before the programmer", {}),
         "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",
@@ -240,8 +242,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                       "instead of the requester's git identity, or off for none (null: the requester)",
                       {"nullable": True}),
         "commit_identity": ("enum", "git", "who authors commits: human-author (the requester or git.co_author authors, "
-                            "koi is co-author), koi-author (koi authors, requester co-authors), off (no credit); "
-                            "no effect until the engine wiring lands: commits stay koi-authored until then",
+                            "koi is co-author), koi-author (koi authors, requester co-authors), off (no credit)",
                             {"choices": ("human-author", "koi-author", "off")}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),

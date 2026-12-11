@@ -67,9 +67,19 @@ class DockerRunner:
     def cleanup(self, handle: str) -> None:
         subprocess.run(["docker", "rm", "-f", handle], capture_output=True)
 
-    def run_command(self, repo: Path, command: str, timeout_s: int) -> tuple[int, str]:
-        """Run a shell command (e.g. the test suite) in a throwaway agent container. No credentials."""
-        name = f"koi-verify-{os.getpid()}-{abs(hash(str(repo))) % 10**8}"
+    @staticmethod
+    def _command_container(name: str) -> str:
+        return f"koi-verify-{name}"
+
+    def stop_command(self, name: str) -> None:
+        """Kill the container of a `run_command(..., name=name)` job."""
+        subprocess.run(["docker", "rm", "-f", self._command_container(name)], capture_output=True)
+
+    def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None) -> tuple[int, str]:
+        """Run a shell command (e.g. the test suite) in a throwaway agent container. No credentials.
+        `name` makes the container unique per job (so `stop_command(name)` can kill it)."""
+        name = (self._command_container(name) if name
+                else f"koi-verify-{os.getpid()}-{abs(hash(str(repo))) % 10**8}")
         args = ["docker", "run", "--rm", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
                 "-v", f"{repo}:{ROOT}/repo", "-w", f"{ROOT}/repo", "-e", "HOME=/tmp",
                 "--cpus", self.cfg.cpus, "--memory", self.cfg.memory, self.cfg.image, "bash", "-lc", command]

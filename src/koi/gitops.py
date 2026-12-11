@@ -87,7 +87,7 @@ def set_trailers(ws: Path, lines: list[str] | None) -> None:
     hook.chmod(0o755)
 
 
-def _set_author(ws: Path, author: str | None) -> None:
+def set_author(ws: Path, author: str | None) -> None:
     """Make commits in ws authored by "Name <email>" (git reads author.name/author.email); the committer stays koi.
     None clears the override."""
     if not author:
@@ -113,7 +113,7 @@ def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None,
     for key, value in AGENT_IDENTITY.items():
         git("config", key, value, cwd=ws)
     set_trailers(ws, trailers)
-    _set_author(ws, author)
+    set_author(ws, author)
     git("fetch", "-q", str(host), f"+{base}:refs/remotes/origin/main", cwd=ws)
     base_sha = git("rev-parse", "refs/remotes/origin/main", cwd=ws)
     if branch and ref_exists(host, f"refs/heads/{branch}"):
@@ -164,18 +164,20 @@ def branch_base(git_cfg, hotfix: bool = False) -> str:
     return git_cfg.release_branch if hotfix else git_cfg.work_branch
 
 
-def merge_hotfix(host: Path, ws: Path, release_branch: str, branch: str, message: str) -> tuple[bool, str]:
+def merge_hotfix(host: Path, ws: Path, release_branch: str, branch: str, message: str,
+                 trailers: list[str] | None = None, author: str | None = None) -> tuple[bool, str]:
     """Merge a hotfix branch into the release branch in ws. (True, sha) or (False, conflicting files)."""
-    return merge_in_workspace(host, ws, f"refs/heads/{release_branch}", branch, message)
+    return merge_in_workspace(host, ws, f"refs/heads/{release_branch}", branch, message, trailers, author)
 
 
-def merge_back(host: Path, ws: Path, release_branch: str, dev_branch: str, message: str | None = None) -> tuple[bool, str]:
+def merge_back(host: Path, ws: Path, release_branch: str, dev_branch: str, message: str | None = None,
+               trailers: list[str] | None = None, author: str | None = None) -> tuple[bool, str]:
     """Merge the release branch into the work branch in ws so a hotfix reaches dev.
 
     (True, sha) or (False, conflict message); a conflict is aborted, never left half-merged. Nothing is
     published or pushed; the caller advances the branch."""
     message = message or f"Merge {release_branch} back into {dev_branch}"
-    prepare_workspace(host, ws, f"refs/heads/{dev_branch}", None)
+    prepare_workspace(host, ws, f"refs/heads/{dev_branch}", None, trailers, author)
     git("fetch", "-q", str(host), f"+refs/heads/{release_branch}:refs/heads/{release_branch}", cwd=ws)
     ok, info = merge_into_workspace(ws, release_branch, message)
     if not ok:
@@ -197,7 +199,7 @@ def merge_many_in_workspace(host: Path, ws: Path, base: str,
         return False, info, 0
     for i, (branch, message, *rest) in enumerate(branches[1:], start=1):
         set_trailers(ws, rest[0] if rest else None)
-        _set_author(ws, rest[1] if len(rest) > 1 else None)
+        set_author(ws, rest[1] if len(rest) > 1 else None)
         git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
         ok, info = merge_into_workspace(ws, branch, message)
         if not ok:

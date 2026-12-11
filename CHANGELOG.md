@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## v0.3.3 (2026-12-11)
+- T-208: the engine honours `git.commit_identity`: in `human-author` mode (default) the requester (or the repo's git user) authors agent, merge, hotfix and release commits with koi as co-author; `koi-author` keeps koi as author with requester trailers; `off` adds no credit at all (the setting was ignored before, so requester trailers used to be added always); with no git identity koi stays the author ([T-206]).
+
 ## v0.3.2 (2026-12-11)
+- Add the background pool for non-AI commands (`koi.background.BackgroundPool`, runner `stop_command`, `limits.max_background`, default 2); not used by the engine yet ([T-212]).
 - T-207: `git.commit_identity` setting (`human-author`/`koi-author`/`off`), `coauthor.commit_identity` helpers and an `author` option in `gitops.prepare_workspace`/merge helpers; engine wiring follows.
 
 ## v0.3.1 (2026-12-11)

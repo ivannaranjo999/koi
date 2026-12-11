@@ -151,9 +151,17 @@ class FakeRunner:
         pass
 
     verify_result = (0, "ok")
+    command_gate = None  # optional threading.Event: run_command waits for it (to make a command slow)
 
-    def run_command(self, repo, command, timeout_s):
+    def stop_command(self, name):
+        self.stopped_commands = getattr(self, "stopped_commands", []) + [name]
+        if self.command_gate is not None:
+            self.command_gate.set()
+
+    def run_command(self, repo, command, timeout_s, name=None):
         self.verified.append(command)
+        if self.command_gate is not None:
+            self.command_gate.wait(10)
         return self.verify_result
 
 
