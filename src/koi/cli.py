@@ -581,6 +581,50 @@ def cmd_digest(args) -> int:
     return 0
 
 
+def _jobs_engine(cfg):
+    from koi.engine import Engine
+    from koi.notify import Notifier
+    from koi.store import Store
+
+    store = Store(cfg.db_path)
+    return Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
+
+
+def cmd_jobs(args) -> int:
+    from koi import jobs
+
+    e = _jobs_engine(_cfg(args))
+    if args.action == "run":
+        if not args.name:
+            print("koi jobs run: which job? (see `koi jobs list`)", file=sys.stderr)
+            return 2
+        try:
+            res = jobs.run_now(e, args.name)
+            print(res)
+            if res.startswith(f"{args.name}: failed"):
+                return 1
+        except ValueError as ex:
+            print(f"koi jobs run: {ex}", file=sys.stderr)
+            return 1
+        except Exception as ex:  # a failing job
+            print(f"koi jobs run: {args.name} failed: {ex}", file=sys.stderr)
+            return 1
+        return 0
+    rows = jobs.status(e)
+    if not rows:
+        print("no jobs")
+        return 0
+    print(f"{'name':<18} {'schedule':<16} {'last run':<17} {'next run':<17} result")
+    for r in rows:
+        nxt = "disabled" if not r["enabled"] else ("running" if r["running"] else (r["next_run"] or "-"))
+        last = r["last_run"] or "never"
+        res = r["last_result"] or "-"
+        if r["last_ok"] is False:
+            res = "FAILED: " + res
+        print(f"{r['name']:<18} {r['schedule']:<16} {last[:16]:<17} {nxt[:16]:<17} {res}")
+    return 0
+
+
 def cmd_models(args) -> int:
     import json as _json
 
@@ -1254,6 +1298,8 @@ def cmd_workflow(args) -> int:
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "brain": {"action": {"maintain": "fix map notes, refresh code outlines, list what needs attention (no AI)"}},
+    "jobs": {"action": {"list": "show idle jobs with last and next run",
+                        "run": "run one now, ignoring its schedule: koi jobs run NAME"}},
     "actions": {"action": {"list": "show open human actions (default)",
                            "resolve": "mark one done: koi actions resolve T-012 A1",
                            "apply": "write the action's setting, then resolve: koi actions apply T-012 A1"}},
@@ -1538,6 +1584,11 @@ def _build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("digest", help="what happened and what comes next, plain text (free)")
     s.add_argument("--mark", action="store_true", help="remember now as the start of the next digest")
     s.set_defaults(fn=cmd_digest)
+
+    s = sub.add_parser("jobs", help="idle housekeeping jobs: list them or run one now (free)")
+    s.add_argument("action", choices=["list", "run"])
+    s.add_argument("name", nargs="?", help="job name (for run)")
+    s.set_defaults(fn=cmd_jobs)
 
     s = sub.add_parser("models", help="learned model scores per role and what koi would pick now (free)")
     s.add_argument("--role", help="only this role (planner, programmer, ...)")
