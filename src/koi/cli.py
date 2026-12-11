@@ -606,7 +606,19 @@ def cmd_release(args) -> int:
     e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
     text = e.release_text(args.version)
     print(text)
-    return 0 if text.startswith("released") else 1
+    if not text.startswith("released"):
+        return 1
+    g = cfg.git
+    if g.self_update and g.work_branch != g.release_branch and _pid_alive(cfg):
+        tag = text.split()[-1]
+        if e.self_updated:
+            from koi.supervisor import submit_request
+
+            submit_request("self_update", project=cfg.name, tag=tag)
+            print(f"koi will restart on {tag} in a few seconds")
+        else:
+            print("koi did not restart: its checkout is not on the release branch at the release; update it by hand")
+    return 0
 
 
 def cmd_brain(args) -> int:
