@@ -74,7 +74,12 @@ class Usage:
 
 
 def _fmt_reset(when: dt.datetime | None) -> str:
-    return f" (resets {when.astimezone().strftime('%a %H:%M')})" if when else ""
+    return f" (resets {when.astimezone().strftime('%a %H:%M')})" if when else " (reset time unknown)"
+
+
+def any_reset_unknown(u: "Usage") -> bool:
+    """True when some window has a percentage but no reset time (shown as "reset time unknown")."""
+    return any(w.resets is None for w in u.windows)
 
 
 def parse_reset(text: str, now: dt.datetime) -> dt.datetime | None:

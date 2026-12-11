@@ -419,7 +419,10 @@ def conflict_lines(store: Store, since_iso: str) -> list[str]:
 def usage_text(u: usage_mod.Usage | None, full: bool = False) -> str:
     if not u:
         return "Could not read subscription usage (API key login, or the /usage format changed)."
-    return u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()
+    text = u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()
+    if usage_mod.any_reset_unknown(u):  # the raw /usage text has no reset time for that window: say so
+        text += f"\n{u.summary()}"
+    return text
 
 
 def smoke_probe() -> dict[str, str]:

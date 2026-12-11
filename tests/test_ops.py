@@ -121,6 +121,7 @@ def test_cost_text(env):
 def test_usage_text():
     class U:
         raw = "Session 10%\n\nWhat's contributing\nstuff"
+        windows = []  # a real Usage has them; none here means no window lacks a reset
 
     assert ops.usage_text(U()) == "Session 10%"
     assert "stuff" in ops.usage_text(U(), full=True)

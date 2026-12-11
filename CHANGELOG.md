@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Usage windows without a reset time show "reset time unknown" in `koi usage`, the budget gate reason, `koi doctor` and the dashboard meter, instead of hiding it ([T-218]).
 
 ## v0.3.4 (2026-12-11)
 - `/usage` parser reads reset times after extra `·` segments (`4h 23m of 5h`, `day 3 of 7`) in any order; `Window` gains `span_s`, `span_part_s`, `day`; new `usage.fetch_raw` ([T-216]).
