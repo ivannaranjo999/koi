@@ -285,6 +285,17 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 
 `mcp.servers` (machine-wide under `defaults:` in `config/koi.yaml`, or per project; a project's entry for a server name wins) defines MCP servers by name: `transport` (`stdio` default, `http`, `sse`), `command` + `args` (stdio) or `url` (http/sse), `env` and `headers` (plain values), `secret_env` (list of variable NAMES) and `secret_headers` (header -> variable NAME), `description`, `enabled` (default true), `writes_outside_repo` (default false) and `approved_stages`. A workflow stage lists the servers it may use in `mcp:` (a name, or `{server: NAME, allow: [tools], deny: [tools]}`); an unknown name fails the config load. Secret values stay in `secrets.env` / `projects/<n>.env`: the generated `--mcp-config` document (`src/koi/mcp.py`, `{"mcpServers": {...}}`) holds only `${NAME}` references, and koi's own credentials (`GITHUB_TOKEN`, `GH_TOKEN`, API and bot tokens) cannot be named. A `writes_outside_repo` server is left out of every stage not in its `approved_stages`. `allow`/`deny` become the rules `mcp__<server>__<tool>` (a whole server: `mcp__<server>`). Configs and workflows without `mcp` behave as before. This is the registry only: passing the config to agent runs, CLI and dashboard follow in later tickets.
 
+### Container runtimes for MCP servers
+
+A stdio MCP server runs inside the agent container, so its `command` must exist there. The koi image has `node`/`npx` and `uvx` (from `uv`), `python3` and `pip`. For anything else, build on the koi image and point `runner.image` (per project or machine-wide; a name or tag without spaces) at it:
+
+```dockerfile
+FROM koi-agent:latest
+RUN npm install -g @modelcontextprotocol/server-filesystem   # or apt-get install ..., pip install ...
+```
+
+`docker build -t my-agent:latest .`, then `runner.image: my-agent:latest`. Rebuild your image after `koi image build`. `http`/`sse` servers need no extra tooling, but the container needs outbound network to reach their `url`. `koi doctor` warns (never fails) when an enabled, assigned stdio server's command is missing in the image (docker) or on PATH (local runner), and notes http/sse servers; it never prints env or header values. Nothing is checked when no MCP servers are configured.
+
 ### Changing settings: `koi config`
 
 A running `koi up` notices when a project's `koi.yaml` changes (checked every tick) and applies it to new runs without a restart. An invalid file is ignored with one notification until you fix it. `repo`, secrets and `runner.kind` are fixed until restart.

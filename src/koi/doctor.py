@@ -83,6 +83,55 @@ def check_runner(cfg: Config) -> list[Check]:
     return out
 
 
+def _mcp_servers(cfg: Config) -> list:
+    """Enabled servers assigned to at least one stage (deduplicated, in first-use order); [] if none or invalid."""
+    from koi import mcp as mcp_mod
+    try:
+        servers = cfg.mcp.parsed()
+        stages = cfg.workflow.stages
+        stages = list(stages.values()) if isinstance(stages, dict) else list(stages)
+        seen: dict[str, object] = {}
+        for st in stages:
+            for s, _u in mcp_mod.servers_for_stage(servers, st):
+                seen.setdefault(s.name, s)
+        return list(seen.values())
+    except Exception:  # noqa: BLE001 - a bad definition is reported by config loading, not here
+        return []
+
+
+def check_mcp(cfg: Config) -> list[Check]:
+    """Warn when a stdio MCP server's command is missing where agents run; note network needs of http/sse servers.
+    Warnings only; never prints env or header values."""
+    used = _mcp_servers(cfg)
+    if not used:
+        return []
+    out: list[Check] = []
+    docker_ok = False
+    if cfg.runner.kind == "docker":
+        info = _run(["docker", "info"])
+        img = _run(["docker", "image", "inspect", cfg.runner.image]) if info is not None and info.returncode == 0 else None
+        docker_ok = img is not None and img.returncode == 0
+    for s in used:
+        if s.transport != "stdio":
+            out.append(Check(f"mcp {s.name}", True, f"{s.transport} server: the agent container needs outbound network to reach it",
+                             required=False))
+            continue
+        cmd = s.command
+        if cfg.runner.kind == "local":
+            found = bool(shutil.which(cmd))
+            where = "PATH"
+        elif docker_ok:
+            proc = _run(["docker", "run", "--rm", "--entrypoint", "sh", cfg.runner.image, "-c", 'command -v -- "$1"', "sh", cmd], 60)
+            found = proc is not None and proc.returncode == 0
+            where = f"image {cfg.runner.image}"
+        else:
+            continue  # no Docker or image: `agent image`/`docker` checks already say what to fix
+        out.append(Check(f"mcp {s.name}", found, f"`{cmd}` found in {where}" if found else f"`{cmd}` not found in {where}",
+                         "install it, or build on the koi image and set `runner.image` (see README: Container runtimes for MCP servers)",
+                         required=False))
+    return out
+
+
 def check_credentials(cfg: Config) -> list[Check]:
     env_file = paths.secrets_env()
     if cfg.billing.mode == "api":
@@ -183,7 +232,7 @@ def check_dashboard_lan(cfg: Config) -> list[Check]:
 
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan):
         checks.extend(fn(cfg))
     return checks
 
