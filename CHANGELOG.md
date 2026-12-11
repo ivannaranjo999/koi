@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard "Test sweeps" panel and `GET /api/sweeps`: latest sweep per branch, flaky tests, duration trend (T-169).
+- Dashboard phone access: header `LAN: on` badge, Settings "Phone access" card (switch, pairing code with a browser-drawn QR and countdown, paired phones with Revoke), mobile `/pair` page and phone layout under 700px (T-163).
 - Settings `fallback_tool`, `fallback_stages`, `fallback_max_complexity` and pure `koi.fallback.choose` (never for sensitive tickets or command stages); the engine does not use them yet (T-176).
 - Engine and supervisor run eligible stages on `fallback_tool` while the usage gate is closed (new `runs.fallback` column, event "stage X on <tool> (fallback: Claude paused)", excluded from Claude's model learning); off by default (T-177).
 - Settings `fallback_tool`, `fallback_stages`, `fallback_max_complexity` and pure `koi.fallback.choose` (never for sensitive tickets or command stages); see T-177.

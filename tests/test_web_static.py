@@ -71,3 +71,54 @@ def test_workflow_page_has_legend_side_lanes_and_released_step():
     for text in ("wflegend", "Side lanes", "Released step", "set by git.auto_merge in Settings",
                  "wfkindhint", "kind===\"agent\"", "isEnd"):
         assert text in HTML, text
+
+
+# ---- Phone access, pairing page and phone layout (T-163) ----
+
+PAIR = (server.STATIC / "pair.html").read_text()
+QR_JS = (server.STATIC / "qr.js").read_text()
+
+
+def test_header_badge_and_turn_off_link_come_from_api_lan():
+    assert 'id="lan" class="pill lanbadge" hidden' in HTML
+    assert 'api("/api/lan")' in HTML and "LAN: " in HTML
+    # the turn-off link only on the local page, and it writes dashboard_lan through the settings API
+    assert "LOCAL_PAGE ? el(\"button\"" in HTML and "turn off" in HTML
+    assert 'changes:{dashboard_lan:on}' in HTML and 'api("/api/settings"' in HTML
+
+
+def test_phone_access_card_pairs_shows_qr_countdown_and_device_table():
+    assert 'id:"phoneCard"' in HTML and "Phone access" in HTML  # built by JS, see phoneCard()
+    assert "phoneToggle" in HTML and "setLan(e.target.checked)" in HTML
+    assert 'api("/api/devices/pair-code"' in HTML and "Pair a phone" in HTML
+    assert "KoiQR.encode(" in HTML and '<script src="/qr.js"></script>' in HTML
+    assert "timerText()" in HTML and "Expires in" in HTML
+    assert "relEl(isoOf(d.last_seen))" in HTML and "Revoke all" in HTML
+    assert 'api("/api/devices")' in HTML and "/revoke-all" in HTML
+    # the card is for the local page only; a phone never sees device management
+    assert 'LOCAL_PAGE ? [phoneCard(), bar] : [bar]' in HTML
+
+
+def test_pair_page_is_mobile_and_talks_to_the_pairing_api():
+    assert 'name="viewport"' in PAIR and "width=device-width" in PAIR
+    assert 'fetch("/api/pair"' in PAIR and 'location.replace("/")' in PAIR
+    assert "Too many tries" in PAIR and "That code did not work" in PAIR
+    assert 'autocomplete="one-time-code"' in PAIR and 'inputmode="text"' in PAIR
+    assert "min-height:44px" in PAIR
+
+
+def test_phone_media_query_widens_targets_and_scrolls_the_board():
+    start = HTML.index("@media (max-width: 700px){")
+    block = HTML[start:HTML.index("\n}\n", start)]
+    assert "min-height:44px" in block
+    assert "scroll-snap-type:x mandatory" in block and "scroll-snap-align:start" in block
+    assert ".drawer{width:100%" in block and "header{" in block
+    assert ".tabs{flex-wrap:wrap}" in block
+
+
+def test_no_external_requests_from_the_dashboard_or_pair_page():
+    import re
+    for text in (HTML, PAIR, QR_JS):
+        assert re.findall(r"https?://", text) == []
+        assert re.findall(r"""(?:src|href)\s*=\s*["']//""", text) == []
+        assert "@import" not in text and "fetch(\"http" not in text
