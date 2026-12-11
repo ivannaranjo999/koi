@@ -396,6 +396,9 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | project and machine-wide | notes agents only add lines to |
 | `brain.skeleton` | bool | `true` |  | no | project and machine-wide | give agents code outlines per ticket area and refresh them while paused |
 | `mcp.servers` | map | `{}` |  | no | project and machine-wide | MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable NAMES, headers, secret_headers = header -> variable NAME, description, enabled, writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values stay in the .env files. A project's entry for a server name overrides the machine-wide one. Edit with `koi config edit` |
+| `sweep.enabled` | bool | `false` |  | no | project and machine-wide | while paused, run the tests on the work and release branch tips and file bug / flaky tickets (no AI tokens) |
+| `sweep.reruns` | int | `3` | ≥ 0 | no | project and machine-wide | reruns of failing tests (all fail: failing, any pass: flaky) |
+| `sweep.interval_h` | float | `12` | ≥ 0 | no | project and machine-wide | least hours before the same commit of a branch is swept again (a new commit is swept right away) |
 | `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
 | `models.learning.enabled` | bool | `true` |  | no | project and machine-wide | learn from past runs which model is good enough per kind of work |
 | `models.learning.max_worse` | float | `0.1` | 0–1 | no | project and machine-wide | a cheaper model may score this far below the best one (success rate) |
@@ -411,6 +414,8 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `GITHUB_TOKEN` | secret | — | secret | yes | project .env | opens pull requests (fine-grained, this repo only) |
 | `TELEGRAM_BOT_TOKEN` | secret | — | secret | yes | project .env, shared .env | token of your Telegram bot |
 <!-- settings:end -->
+
+**Test sweeps while paused (`sweep.*`, off by default):** with `sweep.enabled: true`, a paused koi (`koi pause` or waiting for tokens) with no agent running runs the test command (`git.verify_command`, else the detected one) on the tips of `git.work_branch` and `git.release_branch` in a throwaway checkout, sweeping the same commit at most once per `sweep.interval_h` hours (a new commit is swept at the next idle tick; a failed sweep attempt also waits the interval). Failing tests that no open ticket already carries (by its `sweep-id:` line) get one bug ticket per sweep (`Fix failing tests on <branch>`), so a new failure is filed even when an older one is still open; tests that fail and then pass on rerun (`sweep.reruns`) go into one open `Stabilize flaky tests` chore ticket (created, or extended). It costs no AI tokens.
 
 ### Where koi keeps things
 
