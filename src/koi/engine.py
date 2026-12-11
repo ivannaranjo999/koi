@@ -20,10 +20,11 @@ from pathlib import Path
 from typing import Any
 
 from koi import budget as budget_mod
+from koi import sweep as sweep_mod
 from koi import modelstats
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton
-from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, ops, paths, prompts
+from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
@@ -261,7 +262,9 @@ class Engine:
         self.schedule()
         if self.is_paused():
             self.brain_housekeeping()
+        self.run_idle_jobs()
         self.auto_release()
+        self._idle_work()
         self.report_broken()
         self.update_state()
         self.maybe_daily_digest()
@@ -353,6 +356,101 @@ class Engine:
                 shutil.copy(f, ctx / "skeleton" / f.name)
                 total += size
         return total
+
+    # ------------------------------------------------------------- idle work
+    def _idle_work(self) -> None:
+        """Work that costs no AI tokens and runs only while paused with no agent active: test sweeps."""
+        if not self.cfg.sweep.enabled or not self.is_paused() or self.store.active_runs():
+            return
+        try:
+            self._sweeps()
+        except Exception as e:  # idle work must never stop the loop
+            self.store.event("sweep_error", f"sweep failed: {e}")
+
+    def _sweeps(self) -> None:
+        g, sc = self.cfg.git, self.cfg.sweep
+        command = g.verify_command
+        if not command:
+            from koi import detect
+            command = detect.detect_verify(self.cfg.repo)
+        if not command:
+            if self.store.get("sweep_no_command") != "1":
+                self.store.set("sweep_no_command", "1")
+                self.store.event("sweep_skipped", "no test command (set git.verify_command): sweeps skipped")
+            return
+        self.store.set("sweep_no_command", None)
+        for branch in dict.fromkeys([g.work_branch, g.release_branch]):
+            if not self.is_paused() or self.store.active_runs():
+                return
+            ref = gitops.base_ref(self.cfg.repo, g.remote, branch)
+            if not gitops.ref_exists(self.cfg.repo, ref):
+                continue
+            sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
+            last = (self.store.recent_sweeps(branch, 1) or [None])[0]
+            err_key = f"sweep_error_ts:{branch}"
+            # within interval_h: skip the sha swept last, and back off after a failed attempt;
+            # a new commit on the branch is swept right away
+            stamps = [x for x in (last["ts"] if last and last["sha"] == sha else None,
+                                  self.store.get(err_key)) if x]
+            if stamps:
+                age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(max(stamps))
+                if age < dt.timedelta(hours=sc.interval_h):
+                    continue
+            ws = self.cfg.runs_dir / f"sweep-{branch.replace('/', '_')}"
+            shutil.rmtree(ws, ignore_errors=True)
+            try:
+                gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
+                res = sweep_mod.sweep(self.runner, ws, command, g.verify_timeout_min * 60, sc.reruns)
+            except Exception:
+                self.store.set(err_key, dt.datetime.now(dt.timezone.utc).isoformat())
+                raise
+            finally:
+                shutil.rmtree(ws, ignore_errors=True)
+            self.store.add_sweep(branch, sha, res.ok, res.failing, res.flaky, res.duration_s, command)
+            self.store.event("sweep", f"{branch}@{sha[:8]}: {'ok' if res.ok else 'failing'}"
+                                      f" ({len(res.failing)} failing, {len(res.flaky)} flaky)")
+            self._sweep_tickets(branch, res)
+
+    def _sweep_tickets(self, branch: str, res: Any) -> None:
+        open_ = [t for t in self.board.tickets() if t.status != "done"]
+        if res.failing:
+            # ticket only the failing tests no open ticket already carries (partial overlap files the rest)
+            fresh = [(i, sweep_mod.fingerprint(branch, i)) for i in res.failing]
+            fresh = [(i, fp) for i, fp in fresh if not any(f"sweep-id: {fp}" in t.body for t in open_)]
+            prints = [fp for _, fp in fresh]
+            if fresh:
+                body = (f"## Goal\nThe tests fail on `{branch}` (found by a test sweep, `{res.command}`). "
+                        "Find the cause and fix it.\n\n## Failing tests\n"
+                        + "\n".join(f"- `{i}`" for i, _ in fresh)
+                        + f"\n\n## Output tail\n```\n{res.output_tail[-1500:]}\n```\n\n## Fingerprints\n"
+                        + "\n".join(f"sweep-id: {fp}" for fp in prints) + "\n\n"
+                        "## Acceptance criteria\n- [ ] the failing tests pass\n- [ ] full test suite passes\n")
+                t = self.board.create(f"Fix failing tests on {branch}", body, kind="bug", priority=3)
+                self.notify(f"sweep: tests fail on {branch}; created {t.id}", t.id, kind="sweep")
+        if res.flaky:
+            existing = next((t for t in open_ if t.title == "Stabilize flaky tests"), None)
+            if existing:
+                new = [i for i in res.flaky if f"- `{i}`" not in existing.body]
+                if new:
+                    add = "".join(f"- `{i}`\n" for i in new)
+                    head, sep, tail = existing.body.partition("\n## Log")
+                    existing.body = head.rstrip("\n") + "\n" + add + (sep + tail if sep else "")
+                    existing.path.write_text(existing.text())
+                    self.board.update(existing.id, log=f"sweep on {branch}: new flaky tests: {', '.join(new)}")
+            else:
+                body = ("## Goal\nThese tests failed and then passed on rerun (found by test sweeps). "
+                        "Make them deterministic.\n\n## Flaky tests\n"
+                        + "".join(f"- `{i}`\n" for i in res.flaky)
+                        + "\n## Acceptance criteria\n- [ ] the tests pass reliably\n")
+                t = self.board.create("Stabilize flaky tests", body, kind="chore", priority=3)
+                self.notify(f"sweep: flaky tests on {branch}; created {t.id}", t.id, kind="sweep")
+
+    def run_idle_jobs(self) -> None:
+        """Free housekeeping (koi.jobs) when nothing else is going on; never raises."""
+        try:
+            jobs.run_due(self)
+        except Exception:
+            self.notify(f"{self.cfg.name}: idle job error: {traceback.format_exc(limit=3)}", kind="error")
 
     def report_broken(self) -> None:
         """Tell the human once per broken ticket file (and again if it changes and is still broken)."""

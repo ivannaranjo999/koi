@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## v0.2.2 (2026-12-11)
+- Dashboard Settings: origin badges (project / machine-wide / built-in default), "override for this project" and "use machine-wide value", machine-wide page lists project defaults and which projects override them (T-136).
+
 ## v0.2.1 (2026-12-11)
+- MCP registry module `koi.mcp`: `mcp.servers` setting (machine-wide + per project), per-stage `mcp:` in workflows, `${NAME}`-only `--mcp-config` generation and `mcp__server__tool` rules; not wired into runs yet (T-190).
 - Fix: `koi release` run while koi is up now asks the running supervisor to self-update (new `self_update` request): it restarts on the new tag and the dashboard container is rebuilt; prints `koi will restart on vX.Y.Z in a few seconds` (T-137).
 
 ## v0.2.0 (2026-12-11)
@@ -20,7 +24,9 @@
 - New pure `koi.skeleton` module: per-area outlines of Python/JS/TS source (`outline_python`, `outline_js`, `build`, `refresh` rewriting only areas whose `source_hash` changed); not wired into runs yet (T-171).
 - T-134: settings API: project keys can be written machine-wide (`global_default` scope, `defaults:` in koi.yaml), `settings.resolve`/`overrides` report where a value comes from; new `max_agents_total`; `max_parallel` is replaced by `billing.max_parallel` and migrated on the next koi.yaml write.
 - Dashboard: optional authenticated LAN listener (`KOI_LAN_PORT`, `KOI_LAN_HOSTS`): exact Host allow-list, device pairing cookie, per-IP pairing rate limit; `/api/devices*` and `/api/lan` endpoints (T-161).
+- Test sweeps while paused (`sweep.enabled`, `sweep.reruns`, `sweep.interval_h`, off by default): the tips of the work and release branches are tested without AI; failures not yet in an open ticket become one bug ticket (deduped per test by `sweep-id:`), a new commit is swept right away, flaky tests one "Stabilize flaky tests" ticket (T-168).
 - Hotfix lane: tickets with `hotfix: true` (`koi new --hotfix`, planner) branch from the release branch, merge there, get their own patch release and tag, and the release branch is merged back into the work branch; a merge-back conflict becomes a human action (T-124).
+- Idle jobs runner (`koi.jobs`): registry of free jobs with `paused`/`idle`/`every` triggers and a time limit, one at a time per project and never beside an agent run, results as `job` events; settings `jobs.enabled` (machine default, project override) and `jobs.disabled`; run by the supervisor and engine tick; ships a `selfcheck` job (T-165).
 - `koi.brainmaint`: AI-free brain checks (missing paths, broken links, oversize notes, unlisted source files) and an idempotent fix that appends unlisted files to an `## Unlisted files` section; `attention` lines for the rest (T-170).
 - Dashboard labels costs of subscription projects "API-equivalent (included in your plan)"; project summaries expose `billing_mode`; API projects unchanged (T-115).
 - T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.

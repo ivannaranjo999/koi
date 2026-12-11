@@ -22,6 +22,7 @@ live (`restart=False`). Machine-wide settings, secrets, `project.repo` and `runn
 from __future__ import annotations
 
 import difflib
+import json
 import math
 import re
 import sys
@@ -33,11 +34,11 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, executors, paths, yamledit
+from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, paths, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
-TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path")
+TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path", "map")
 GROUPS = {
     "billing": "subscription or API, agents at once, spending caps",
     "limits": "timeouts, attempts, how many agents and tickets at once",
@@ -46,6 +47,9 @@ GROUPS = {
     "notifications": "Telegram",
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
+    "mcp": "MCP servers agents may use (assigned per workflow stage)",
+    "sweep": "test sweeps while koi is paused",
+    "jobs": "idle jobs: free housekeeping when no agent is running",
     "general": "dashboard, where projects live, project on/off",
 }
 
@@ -258,6 +262,23 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
         "skeleton": ("bool", "brain", "give agents code outlines per ticket area and refresh them while paused", {}),
     }),
+    "mcp": (config_mod.McpConfig, {
+        "servers": ("map", "mcp", "MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable "
+                    "NAMES, headers, secret_headers = header -> variable NAME, description, enabled, "
+                    "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
+                    "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
+                    "Edit with `koi config edit`", {}),
+    }),
+    "sweep": (config_mod.SweepConfig, {
+        "enabled": ("bool", "sweep", "while paused, run the tests on the work and release branch tips and file "
+                    "bug / flaky tickets (no AI tokens)", {}),
+        "reruns": ("int", "sweep", "reruns of failing tests (all fail: failing, any pass: flaky)", {"min": 0}),
+        "interval_h": ("float", "sweep", "least hours before the same commit of a branch is swept again (a new commit is swept right away)", {"min": 0}),
+    }),
+    "jobs": (config_mod.JobsConfig, {
+        "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
+        "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),
+    }),
     "telegram": (config_mod.TelegramConfig, {
         "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),
     }),
@@ -410,7 +431,12 @@ def parse(setting: Setting, text: Any) -> Any:
             return [int(x) for x in _split_list(text)]
         if s.type == "list_str":
             return [str(x) for x in _split_list(text)]
-    except ValueError:
+        if s.type == "map":
+            v = yaml.safe_load(text)
+            if not isinstance(v, dict):
+                raise ValueError
+            return v
+    except (ValueError, yaml.YAMLError):
         raise ValueError(f"{s.key}: expected {_expect(s)}{_what(s, raw)}") from None
     return text
 
@@ -420,6 +446,7 @@ def _expect(s: Setting) -> str:
         "int": "a whole number", "float": "a number", "bool": "true or false (yes/no, on/off)",
         "list_int": "a list of whole numbers, e.g. 1,2 or [1, 2]", "list_str": "a list, e.g. a,b or [a, b]",
         "enum": "one of " + ", ".join(map(str, s.choices)), "path": "a path", "str": "text",
+        "map": "a mapping (name: {...}); use `koi config edit` for long ones",
     }[s.type]
 
 
@@ -467,6 +494,15 @@ def validate(setting: Setting, value: Any) -> Any:
             raise ValueError(f"{s.key}: expected non-empty text on one line{_what(s, value)}")
         if s.key == "git.co_author" and not coauthor.valid_setting(value):
             raise ValueError(f"{s.key}: expected Name <email> or off{_what(s, value)}")
+        return value
+    if s.type == "map":
+        if not isinstance(value, dict):
+            raise bad
+        if s.key == "mcp.servers":
+            try:
+                mcp_mod.load_servers(value)
+            except ValueError as e:
+                raise ValueError(f"{s.key}: {e}") from None
         return value
     if s.type in ("list_int", "list_str"):
         item = int if s.type == "list_int" else str
@@ -729,6 +765,8 @@ def show(value: Any) -> str:
     """A value as YAML text (what `koi config get` prints)."""
     if value is None:
         return "null"
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False)
     try:
         return yamledit.format_scalar(value)
     except ValueError:
