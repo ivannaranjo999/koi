@@ -2,6 +2,9 @@
 
 ## Unreleased
 - Dashboard "Test sweeps" panel and `GET /api/sweeps`: latest sweep per branch, flaky tests, duration trend (T-169).
+
+## v0.2.2 (2026-12-11)
+- T-192: `koi mcp list|add|edit|remove|enable|disable|assign` manages the MCP server registry (machine-wide or `-p NAME`), keeps secret values in the .env files (mode 600) and gates writes-outside-repo servers behind a person's approval per stage.
 - Dashboard Settings: origin badges (project / machine-wide / built-in default), "override for this project" and "use machine-wide value", machine-wide page lists project defaults and which projects override them (T-136).
 
 ## v0.2.1 (2026-12-11)
