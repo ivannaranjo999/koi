@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.2.5 (2026-12-11)
+- T-195: dashboard MCP tab: list, add/edit form (secrets write-only), enable switch, per-stage assignment with allow/deny tools and a confirm for writes-outside-repo servers, remove, project selector, phone layout.
+
 ## v0.2.4 (2026-12-11)
 - Container runtimes for stdio MCP servers: `uvx` in the agent image, `runner.image` validated and documented with an example Dockerfile, `koi doctor` warns when a stdio server's command is missing (docker image or PATH) and notes http/sse network needs (T-196).
 
@@ -9,6 +12,7 @@
 - Dashboard "Test sweeps" panel and `GET /api/sweeps`: latest sweep per branch, flaky tests, duration trend (T-169).
 - T-194: dashboard MCP API: `GET/POST /api/mcp`, `PUT/DELETE /api/mcp/<name>`, `POST /api/mcp/<name>/enable|disable`, `PUT /api/mcp/assign`; secrets write-only, writes-outside-repo approval gate (`approve: true`).
 - T-191: agent runs get exactly the MCP servers their workflow stage allows (`ctx/mcp.json` + `--mcp-config` for Claude, `-c mcp_servers.*` for Codex, secret names only, prompt notice); unsupported tools fail clearly.
+- T-193: `koi mcp import` offers servers from `.mcp.json`, `~/.claude.json`, `~/.claude/settings.json` and `~/.codex/config.toml`; only picked ones are copied, disabled and unassigned, secret values only after confirmation.
 
 ## v0.2.2 (2026-12-11)
 - T-192: `koi mcp list|add|edit|remove|enable|disable|assign` manages the MCP server registry (machine-wide or `-p NAME`), keeps secret values in the .env files (mode 600) and gates writes-outside-repo servers behind a person's approval per stage.
