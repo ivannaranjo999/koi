@@ -55,3 +55,48 @@ def test_old_db_without_tool_migrates(tmp_path):
     assert executors.get(store.run(1)["tool"]).name == "claude"
     rid = store.add_run("T-2", "planner", "m")
     assert store.run(rid)["tool"] == "claude"
+
+
+def _codex_spec(tmp_path):
+    (tmp_path / "ctx").mkdir(exist_ok=True)
+    return RunSpec(run_id=1, ticket_id="T-001", role="programmer", model="gpt-5", workdir=tmp_path,
+                   tools=[], max_turns=30, tool="codex")
+
+
+def test_codex_registered():
+    assert "codex" in executors.names() and "codex" in executors.project_names()
+    assert executors.get("codex").needs.env == ()
+    with pytest.raises(ValueError, match=r"codex"):
+        executors.get("nope")
+
+
+def test_codex_script(tmp_path):
+    text = write_script(_codex_spec(tmp_path), "/work").read_text()
+    assert "codex exec --json" in text and "--model gpt-5" in text
+    assert "/work/out/stream.jsonl" in text and "/work/out/stderr.log" in text
+    assert text.endswith('code=$?\necho "$code" > /work/out/exit_code\nexit "$code"\n')
+    import subprocess
+    assert subprocess.run(["bash", "-n", str(tmp_path / "ctx" / "run.sh")]).returncode == 0
+
+
+def _stream(tmp_path, text):
+    (tmp_path / "out").mkdir(exist_ok=True)
+    (tmp_path / "out" / "stream.jsonl").write_text(text)
+    return executors.get("codex").parse_usage(tmp_path)
+
+
+def test_codex_parse_usage(tmp_path):
+    ex = executors.get("codex")
+    assert ex.parse_usage(tmp_path).is_error  # missing
+    assert _stream(tmp_path, "").is_error
+    u = _stream(tmp_path,
+                '{"type":"thread.started","thread_id":"th"}\n'
+                '{"type":"item.completed","item":{"type":"agent_message","text":"done"}}\n'
+                '{"type":"turn.completed","usage":{"input_tokens":10,"cached_input_tokens":4,"output_tokens":3}}\n')
+    assert (u.is_error, u.input_tokens, u.cache_read_tokens, u.output_tokens, u.cost_usd, u.session_id, u.text) == \
+        (False, 10, 4, 3, 0.0, "th", "done")
+    u = _stream(tmp_path, '{"type":"turn.completed","usage":{"input_tokens":1}}\n{"type":"tur')  # truncated
+    assert not u.is_error and u.input_tokens == 1
+    assert _stream(tmp_path, '{"type":"thread.started"}\n{"type":"item.comp').is_error
+    u = _stream(tmp_path, '{"type":"turn.failed","error":{"message":"no auth"}}\n[1]\nnull\n{"type":"turn.completed","usage":5}\n')
+    assert u.is_error and u.api_error == "no auth"

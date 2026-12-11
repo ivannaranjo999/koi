@@ -274,7 +274,7 @@ def test_validation_does_not_touch_environ(demo):
 
 
 def test_tool_setting_is_validated_and_saved(demo):
-    assert settings.find("tool").choices == ("claude",)
+    assert settings.find("tool").choices == ("claude", "codex")
     with pytest.raises(ValueError, match="tool: expected one of claude"):
         settings.validate(settings.find("tool"), "nope")
     settings.set_value("project", demo, "tool", "claude")
