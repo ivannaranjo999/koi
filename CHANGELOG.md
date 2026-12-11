@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard Settings: origin badges (project / machine-wide / built-in default), "override for this project" and "use machine-wide value", machine-wide page lists project defaults and which projects override them (T-136).
 - `koi config get --show-origin`, `set/unset --global | --project NAME`, ORIGIN column in `koi config list`; README "How settings are resolved" (T-135).
 - `koi digest [--mark]` and `koi.digest`: AI-free plain-text digest of merges, cost, open human actions, resume time, next tickets and week-usage forecast (T-173).
 - New pure `koi.skeleton` module: per-area outlines of Python/JS/TS source (`outline_python`, `outline_js`, `build`, `refresh` rewriting only areas whose `source_hash` changed); not wired into runs yet (T-171).

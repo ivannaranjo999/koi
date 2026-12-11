@@ -683,7 +683,7 @@ async function loadModels(){
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
-const SET = {showAll:false, scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
+const SET = {overriding:new Set(), showAll:false, scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
 const setUrl = scope => scope==="global" ? "/api/settings" : `/api/projects/${scope}/settings`;
 function setScopeNow(){
   const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
@@ -726,9 +726,17 @@ function setField(s){
     else if (s.type==="int"||s.type==="float"){ input = el("input",{type:"number",id,step:s.type==="int"?"1":"any",min:s.min,max:s.max,value:setText(s.value),"aria-describedby":describe}); }
     else { input = el("input",{type:"text",id,value:setText(s.value),"aria-describedby":describe,autocomplete:"off",spellcheck:"false"}); }
     input.dataset.key = s.key; input.dataset.orig = s.type==="bool" ? String(!!s.value) : setText(s.value); input.dataset.type = s.type;
+    const inherited = !!s.origin && s.set_in_project===false && !SET.overriding.has(s.key);  // project page, value not set here
+    if (inherited) input.disabled = true; else if (SET.overriding.has(s.key)) input.dataset.force = "1";
+    if (s.origin) ctl.append(el("span",{class:"badge "+(s.origin==="project"?"ok":""),id:id+"-origin"},
+      s.origin==="project"?"project":s.origin==="machine-wide"?(s.set_in_project===undefined?"machine-wide":"machine-wide (inherited)"):"built-in default"));
     if (err) input.setAttribute("aria-invalid","true");
     ctl.append(input);
-    if (!s.is_default) ctl.append(el("button",{type:"button",class:"ghost",title:"Remove the value from the file so koi uses the default",
+    if (s.set_in_project===true) ctl.append(el("button",{type:"button",class:"ghost",title:"Remove the value from this project so it follows the machine-wide value",
+      onclick:()=>{ SET.overriding.delete(s.key); saveSettings({}, [s.key], `${s.key} now uses the machine-wide value`); }},"use machine-wide value"));
+    else if (inherited) ctl.append(el("button",{type:"button",class:"ghost",title:"Edit a value for this project only (starts from the inherited value)",
+      onclick:()=>{ SET.overriding.add(s.key); renderSettings(); }},"override for this project"));
+    else if (!s.is_default && s.set_in_project===undefined) ctl.append(el("button",{type:"button",class:"ghost",title:"Remove the value from the file so koi uses the default",
       onclick:()=>saveSettings({}, [s.key], `${s.key} reset to default`)},"Reset to default"));
   }
   wrap.append(ctl);
@@ -741,12 +749,13 @@ function setField(s){
     if (s.type.startsWith("list")) bits.push("comma-separated");
     wrap.append(el("div",{class:"hint"},bits.join(" · ")));
   }
+  if (s.overridden_by && s.overridden_by.length) wrap.append(el("div",{class:"hint",id:id+"-over"},"overridden in project"+(s.overridden_by.length>1?"s":"")+": "+s.overridden_by.join(", ")));
   if (err) wrap.append(el("div",{class:"err",id:id+"-err",role:"alert"},err));
   return wrap;
 }
 function renderSettings(){
   const pane = $("#tab-settings"); const d = SET.data; const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
-  const sw = el("select",{id:"setScope","aria-label":"Settings scope",onchange:e=>{ SET.scope=e.target.value; SET.errors={}; loadSettings(); }},
+  const sw = el("select",{id:"setScope","aria-label":"Settings scope",onchange:e=>{ SET.scope=e.target.value; SET.errors={}; SET.overriding.clear(); loadSettings(); }},
     [["global","Machine-wide"]].concat(projects.map(n=>[n,"Project: "+n])).map(([v,t])=>{ const o=el("option",{value:v},t); o.selected=v===SET.scope; return o; }));
   const bar = el("div",{class:"setbar"}, el("label",{for:"setScope",class:"sr"},"Settings scope"), sw,
     el("span",{class:"grow muted small"}, SET.scope==="global" ? "Applies to every project on this machine." : `Only for ${SET.scope}. Machine-wide values are listed at the bottom.`),
@@ -787,14 +796,14 @@ async function saveSettings(extraChanges, reset, okMsg){
     document.querySelectorAll("#tab-settings [data-key]").forEach(i=>{
       if (!(i instanceof HTMLInputElement || i instanceof HTMLSelectElement)) return;
       const now = i.type==="checkbox" ? String(i.checked) : i.value;
-      if (now!==i.dataset.orig) changes[i.dataset.key] = i.type==="checkbox" ? i.checked : i.value;
+      if (now!==i.dataset.orig || i.dataset.force) changes[i.dataset.key] = i.type==="checkbox" ? i.checked : i.value;
     });
     document.querySelectorAll("#tab-settings [data-secret]").forEach(i=>{ if (i.value!=="") changes[i.dataset.secret] = i.value; });
     if (!Object.keys(changes).length) return toast("Nothing changed.");
   }
   try{
     const r = await api(setUrl(setScopeNow()), {changes, reset:reset||[]});
-    SET.errors = {}; for (const k of r.restart_needed||[]) SET.restart.add(k);
+    SET.errors = {}; SET.overriding.clear(); for (const k of r.restart_needed||[]) SET.restart.add(k);
     SET.data = r.settings; if (r.restart_command) SET.cmd = r.restart_command;
     toast(r.changed ? (okMsg||"Saved. Restart koi to apply.") : "No change.");
     renderSettings();
