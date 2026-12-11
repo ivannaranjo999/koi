@@ -1324,10 +1324,29 @@ class Engine:
         else:
             self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
 
-    def _conflict(self, t: Ticket, why: str) -> None:
-        """A merge conflict is not the programmer's fault: count it apart from bounces."""
-        n = int(self.board.get(t.id).meta.get("conflicts") or 0) + 1
+    def _conflict(self, t: Ticket, why: str, base_sha: str | None = None) -> None:
+        """A merge conflict is not the programmer's fault: count it apart from bounces.
+
+        With `base_sha`: if the base moved since the last counted conflict, the earlier rebase worked and the base
+        simply raced ahead again. That is not counted (hard cap: 3x the retry limit, then needs_human)."""
         limit = self.cfg.limits.max_conflict_retries
+        if base_sha:
+            key = f"conflict_base:{t.id}"
+            last = self.store.get(key)
+            self.store.set(key, base_sha)
+            role = t.role if t.role in CODING_ROLES else "programmer"
+            if last and last != base_sha:
+                rkey = f"conflict_races:{t.id}"
+                races = int(self.store.get(rkey) or 0) + 1
+                self.store.set(rkey, str(races))
+                if races >= 3 * limit:
+                    self.board.update(t.id, log=f"{why} (base moved {races}x)")
+                    self._needs_human(self.board.get(t.id), f"{why}, the base branch moved {races} times in a row")
+                else:
+                    self.board.update(t.id, status="in_progress", attempts=0,
+                                      log=f"{why}; base moved since the last rebase, not counted, back to the {role} to rebase")
+                return
+        n = int(self.board.get(t.id).meta.get("conflicts") or 0) + 1
         if n >= limit:
             self.board.update(t.id, conflicts=n, log=f"{why} ({n}x)")
             self._needs_human(self.board.get(t.id), f"{why}, {n} times in a row")
@@ -1562,7 +1581,7 @@ class Engine:
                         f"# {m.id} · coordinator\n## Checks failed after merging with the latest "
                         f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n{group_note}\n"
                         f"```\n{output[-3000:]}\n```\n\n"
-                        "## Next step\nRebase onto origin/main and fix the failures.\n"))
+                        f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
                 self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
                 return False
         gitops.publish_merge(repo, ws, info, remote, g.work_branch)
@@ -1718,7 +1737,7 @@ class Engine:
         self.board.add_handoff(m.id, "coordinator", (
             f"# {m.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
             f"{g.work_branch}. Conflicting files:\n" + "\n".join(files) + f"\n{before}{tried}\n## Next step\n"
-            "Run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, run the tests and "
+            f"Rebase onto {g.work_branch} (in your workspace that branch is called `origin/main`): run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, run the tests and "
             "commit.\n"))
         self._conflict_event(m.id, "programmer", files, f"resolver_tries={tries}")
         self._conflict(self.board.get(m.id), "merge conflict with the base branch")
@@ -2069,13 +2088,19 @@ class Engine:
             if (t.status not in ("review", "testing", "ready_to_merge") or not branch or t.id in busy
                     or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}")):
                 continue
-            if t.status == "ready_to_merge" and self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver:
-                continue  # merge() handles it: rules, resolver, then the programmer
             lane = self._hotfix_lane(t)
+            if self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver and not lane:
+                continue  # merge() handles it (rules, resolver, then the programmer), also for review/testing
             onto = self.cfg.git.release_branch if lane else self.cfg.git.work_branch
-            if gitops.merges_cleanly(self.cfg.repo, branch, self._base_ref(t) if lane else base) is False:
+            ref = self._base_ref(t) if lane else base
+            if gitops.merges_cleanly(self.cfg.repo, branch, ref) is False:
+                try:
+                    sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
+                except gitops.GitError:
+                    sha = None
                 self._conflict(t, f"branch {branch} no longer merges cleanly onto {onto}: "
-                                  "programmer, rebase onto origin/main and resolve the conflicts")
+                                  f"programmer, rebase onto {onto} (in your workspace it is also called "
+                                  "origin/main) and resolve the conflicts", sha)
                 self.notify(f"{t.id} “{t.title}” conflicts with {onto}; sent back to rebase",
                             t.id, kind="conflict", push=False)
 
