@@ -128,8 +128,25 @@ def test_pace_wait_has_reason_and_capped_resume(cfg, tmp_path):
     assert now < g.resume_at <= _END
 
 
-def test_pace_unknown_timing_never_blocks(cfg, tmp_path):
-    assert _paced(cfg, tmp_path, 35, 0, resets=None).gate().allowed == 3
+def test_pace_unknown_reset_takes_slow_lane(cfg, tmp_path):
+    g = _paced(cfg, tmp_path, 35, 0, resets=None).gate()
+    assert g.allowed == 1 and "reset time unknown" in g.reason
+    assert _paced(cfg, tmp_path, 5, 0, resets=None).gate().allowed == 1  # even when low: never burst
+    assert _paced(cfg, tmp_path, 35, 0, "burst", resets=None).gate().allowed == 3
+    assert _paced(cfg, tmp_path, 75, 0, resets=None).gate().allowed == 0  # reserve line still stops
+
+
+def test_unknown_reset_and_inconsistent_windows(cfg, tmp_path):
+    b = _paced(cfg, tmp_path, 5, 50, resets=None)
+    assert b.unknown_reset_windows(b.usage()) == ["session", "weekly"]
+    b = _paced(cfg, tmp_path, 5, 50)
+    assert b.unknown_reset_windows(b.usage()) == ["weekly"]
+    assert b.inconsistent_windows(b.usage()) == []
+    b.usage().session.span_s = 3600  # 2.5 h left of a 1 h span
+    assert b.inconsistent_windows(b.usage()) == ["session"]
+
+
+def test_pace_odd_timing_never_blocks(cfg, tmp_path):
     b = _paced(cfg, tmp_path, 35, 0)
     b.clock = lambda: _END + dt.timedelta(hours=1)  # reset already passed
     assert b.gate().allowed == 3

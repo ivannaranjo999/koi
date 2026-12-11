@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `pace: even` with a session % but no reset time now runs 1 agent instead of bursting, and koi logs one `usage_timing` event (also for timing that contradicts the window span); `pace: burst` unchanged ([T-217]).
 
 ## v0.3.4 (2026-12-11)
 - `/usage` parser reads reset times after extra `·` segments (`4h 23m of 5h`, `day 3 of 7`) in any order; `Window` gains `span_s`, `span_part_s`, `day`; new `usage.fetch_raw` ([T-216]).

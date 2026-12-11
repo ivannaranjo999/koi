@@ -1,5 +1,6 @@
 """End-to-end pipeline tests with a fake runner standing in for Claude Code."""
 
+import datetime as dt
 import json
 import shutil
 import pytest
@@ -1586,3 +1587,26 @@ def test_resolver_on_leaves_review_conflicts_to_merge(cfg):
     _move_base(cfg, 1)
     e.sync_remote(force=True)
     assert e.board.get(tid).status == "review"
+
+
+def test_unknown_reset_warns_once_until_known_again(cfg):
+    from koi import usage as usage_mod
+    from koi.budget import SubscriptionBudget
+    from koi.store import Store
+    u = usage_mod.Usage(session=usage_mod.Window(20, None), subscription=True)
+    cfg.billing.pace = "even"
+    store = Store(cfg.db_path)
+    budget = SubscriptionBudget(cfg, store, fetch=lambda: u, max_age_s=0)
+    e = Engine(cfg, runner=FakeRunner(lambda r, s: None), budget=budget)
+
+    def timing_events():
+        return [ev for ev in e.store.events(limit=100) if ev["kind"] == "usage_timing"]
+
+    for _ in range(3):
+        e.note_gate(budget.gate())
+    assert len(timing_events()) == 1
+    u.session.resets = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=2)
+    e.note_gate(budget.gate())
+    u.session.resets = None
+    e.note_gate(budget.gate())
+    assert len(timing_events()) == 2
