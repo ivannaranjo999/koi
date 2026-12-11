@@ -446,3 +446,24 @@ def test_release_commits_credit_every_requester_once(cfg, tmp_path):
 def _ticket_id(cfg, meta):
     from koi.board import Board
     return Board(cfg.board_dir).create("t", "", status="done", **meta).id
+
+
+def test_partial_notes_helper():
+    inc = [("T-142", "T-138"), ("T-150", "T-149"), ("T-160", None), ("T-170", "T-gone")]
+    out = rel.partial_notes(inc, {"T-138": (2, 3), "T-149": (2, 2)})
+    assert out == ["- T-142: part 2 of 3 of T-138 (more follows in a later release)"]
+    assert rel.partial_notes(inc[1:], {"T-149": (2, 2)}) == []
+
+
+def test_release_notes_mark_partly_finished_ideas(cfg, tmp_path):
+    from koi.board import Board
+    remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
+    b = Board(cfg.board_dir)
+    parent = b.create("idea", "", status="split")
+    kids = [b.create(f"k{i}", "", status=s, parent=parent.id) for i, s in enumerate(["done", "done", "planned"])]
+    e = make_engine(cfg, happy_agent)
+    e.store.set("unreleased_tickets", json.dumps([kids[1].id]))
+    assert e.release_text() == "released v0.1.0"
+    tag = git("tag", "-l", "--format=%(contents)", "v0.1.0", cwd=remote)
+    assert f"{kids[1].id}: part 2 of 3 of {parent.id}" in tag
+    assert "Partly finished ideas:" in tag
