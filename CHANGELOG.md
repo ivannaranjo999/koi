@@ -2,6 +2,8 @@
 
 ## Unreleased
 - The agent image gets headless Chromium and a `koi-shot` helper (screenshot or text of a local page); `koi image build --no-browser` skips it; `koi doctor` has a non-required `browser` check ([T-183]).
+
+## v0.3.5 (2026-12-11)
 - `pace: even` with a session % but no reset time now runs 1 agent instead of bursting, and koi logs one `usage_timing` event (also for timing that contradicts the window span); `pace: burst` unchanged ([T-217]).
 
 ## v0.3.4 (2026-12-11)
