@@ -44,6 +44,7 @@ GROUPS = {
     "notifications": "Telegram",
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
+    "jobs": "idle jobs: free housekeeping when no agent is running",
     "general": "dashboard, where projects live, project on/off",
 }
 
@@ -253,6 +254,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_context_bytes": ("int", "brain", "area notes stop being added to a run's context past this size",
                               {"min": 0}),
         "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
+    }),
+    "jobs": (config_mod.JobsConfig, {
+        "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
+        "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),
     }),
     "telegram": (config_mod.TelegramConfig, {
         "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),

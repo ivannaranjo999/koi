@@ -182,6 +182,12 @@ class TelegramConfig:
 
 
 @dataclass
+class JobsConfig:
+    enabled: bool = True  # run idle jobs (no AI tokens) when nothing better is going on
+    disabled: list[str] = field(default_factory=list)  # job names that never run
+
+
+@dataclass
 class Config:
     name: str
     repo: Path
@@ -193,6 +199,7 @@ class Config:
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    jobs: JobsConfig = field(default_factory=JobsConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     enabled: bool = True
@@ -456,6 +463,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
+        jobs=_build(JobsConfig, raw.get("jobs")),
         workflow=_build_workflow(raw.get("workflow")),
         tool=tool,
         enabled=bool(proj.get("enabled", True)),

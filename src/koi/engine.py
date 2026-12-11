@@ -22,7 +22,7 @@ from typing import Any
 from koi import budget as budget_mod
 from koi import modelstats
 from koi import brain as brain_mod
-from koi import coauthor, conflicts, executors, gitclean, gitops, human_actions, ops, paths, prompts
+from koi import coauthor, conflicts, executors, gitclean, gitops, human_actions, jobs, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
@@ -256,9 +256,17 @@ class Engine:
         self.check_runs()
         self.sync_remote()
         self.schedule()
+        self.run_idle_jobs()
         self.auto_release()
         self.report_broken()
         self.update_state()
+
+    def run_idle_jobs(self) -> None:
+        """Free housekeeping (koi.jobs) when nothing else is going on; never raises."""
+        try:
+            jobs.run_due(self)
+        except Exception:
+            self.notify(f"{self.cfg.name}: idle job error: {traceback.format_exc(limit=3)}", kind="error")
 
     def report_broken(self) -> None:
         """Tell the human once per broken ticket file (and again if it changes and is still broken)."""

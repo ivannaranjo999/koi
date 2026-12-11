@@ -159,6 +159,10 @@ git:
 
 On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release from the dashboard, `koi release` or Telegram `/release`. koi's own checkout should stay on `main`. koi never edits this file for you.
 
+## Idle jobs
+
+Idle jobs are free housekeeping (no AI tokens) that koi runs when nothing better is going on (`src/koi/jobs.py`). Each job has a trigger: `paused` (koi is waiting for tokens), `idle` (no agent running and nothing to start) or `every N hours`, and a maximum duration. At most one job runs at a time per project, and never while an agent run is active there. A `paused`/`idle` job waits at least its `every_hours` (default 1 h) between runs. A job that fails, raises or runs too long is recorded and never stops koi. Each result is an event `<name>: ok|failed: <result>`, and the state is kept in the project store under `job:<name>`. Only a trivial `selfcheck` job (the board loads) ships; more plug in with `jobs.register`. Turn jobs off with `jobs.enabled: false` (set it for every project under `defaults:` in `config/koi.yaml`; a project's own `jobs.enabled` wins) or one by one with `jobs.disabled: [name]`. Old config files without a `jobs:` section keep working.
+
 ## Commit credit
 
 Every ticket records who asked for it as `requested_by: "Name <email>"` in its front matter. koi takes it from git's `user.name` / `user.email` in the project repo when you run `koi idea`/`goal`, use the dashboard or Telegram, or start a new project; children made from a plan inherit it. If git has no identity, nothing is stored (koi never invents an email). Tickets without the key still load. The helper `koi.coauthor` turns it into a valid `Co-authored-by: Name <email>` trailer (skipping koi's own `koi@localhost`, deduplicated by email). `koi show T-N` prints a `requested by: Name <email>` line when the ticket has one, and the dashboard ticket drawer shows the name with the email as a tooltip (the name is shown as plain text). koi has no issue mirror yet; when one is added it should show `requested_by` too.
@@ -343,6 +347,8 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `brain.max_note_lines` | int | `60` | ≥ 1 | no | longer notes are rejected |
 | `brain.max_context_bytes` | int | `24000` | ≥ 0 | no | area notes stop being added to a run's context past this size |
 | `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | notes agents only add lines to |
+| `jobs.enabled` | bool | `true` |  | no | run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults: |
+| `jobs.disabled` | list_str | `[]` |  | no | names of idle jobs that never run |
 | `telegram.chat_ids` | list_int | `[]` |  | no | Telegram chats koi answers and notifies |
 | `models.learning.enabled` | bool | `true` |  | no | learn from past runs which model is good enough per kind of work |
 | `models.learning.max_worse` | float | `0.1` | 0–1 | no | a cheaper model may score this far below the best one (success rate) |

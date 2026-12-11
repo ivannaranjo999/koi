@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Idle jobs runner (`koi.jobs`): registry of free jobs with `paused`/`idle`/`every` triggers and a time limit, one at a time per project and never beside an agent run, results as `job` events; settings `jobs.enabled` (machine default, project override) and `jobs.disabled`; run by the supervisor and engine tick; ships a `selfcheck` job (T-165).
 - Dashboard labels costs of subscription projects "API-equivalent (included in your plan)"; project summaries expose `billing_mode`; API projects unchanged (T-115).
 - T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.
 - Dashboard run drawer shows the run's `out/shots/` screenshots as thumbnails (`GET /api/projects/<n>/runs/<id>/shots` and `/shots/<file>`) (T-184).

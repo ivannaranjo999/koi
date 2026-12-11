@@ -16,6 +16,7 @@ SECTION_CLASSES = {
     "billing": config_mod.BillingConfig, "runner": config_mod.RunnerConfig, "limits": config_mod.LimitsConfig,
     "git": config_mod.GitConfig, "brain": config_mod.BrainConfig, "telegram": config_mod.TelegramConfig,
     "models": config_mod.ModelsConfig,
+    "jobs": config_mod.JobsConfig,
 }
 
 
