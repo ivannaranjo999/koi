@@ -96,7 +96,8 @@ class Setting:
 
 # billing-mode relevance (default "both"); LABELS override the generated label (key -> text)
 APPLIES_TO = {
-    "billing.reserve_for_me": "subscription", "billing.pace": "subscription", "billing.pace_margin_week": "subscription", "billing.slow_band": "subscription",
+    "billing.reserve_for_me": "subscription", "billing.pace": "subscription",
+    "billing.pace_margin_week": "subscription", "billing.slow_band": "subscription",
     "CLAUDE_CODE_OAUTH_TOKEN": "subscription",
     "billing.per_ticket_usd": "api", "billing.per_day_usd": "api", "billing.per_month_usd": "api",
     "billing.warn_at": "api", "ANTHROPIC_API_KEY": "api",
