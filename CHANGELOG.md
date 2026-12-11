@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard: optional authenticated LAN listener (`KOI_LAN_PORT`, `KOI_LAN_HOSTS`): exact Host allow-list, device pairing cookie, per-IP pairing rate limit; `/api/devices*` and `/api/lan` endpoints (T-161).
 - Dashboard labels costs of subscription projects "API-equivalent (included in your plan)"; project summaries expose `billing_mode`; API projects unchanged (T-115).
 - T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.
 - Dashboard run drawer shows the run's `out/shots/` screenshots as thumbnails (`GET /api/projects/<n>/runs/<id>/shots` and `/shots/<file>`) (T-184).
