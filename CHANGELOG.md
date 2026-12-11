@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.2.1 (2026-12-11)
 - Fix: `koi release` run while koi is up now asks the running supervisor to self-update (new `self_update` request): it restarts on the new tag and the dashboard container is rebuilt; prints `koi will restart on vX.Y.Z in a few seconds` (T-137).
 
 ## v0.2.0 (2026-12-11)
