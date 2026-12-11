@@ -282,6 +282,10 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `dashboard` | bool | `true` |  | yes | start the dashboard container with `koi up` |
 | `dashboard_port` | int | `7777` | 1–65535 | yes | port of the web dashboard |
 | `dashboard_image` | str | `koi-dash:latest` |  | yes | Docker image of the dashboard |
+| `dashboard_lan` | bool | `false` |  | yes | also serve the dashboard on this machine's private LAN addresses (pairing needed) |
+| `dashboard_lan_bind` | str | `""` |  | yes | private IP to serve on; empty = detect automatically (never 0.0.0.0 or public) |
+| `dashboard_lan_hostname` | str | `""` |  | yes | optional extra name for the LAN dashboard, e.g. mypc.local |
+| `dashboard_device_days` | int | `30` | 1–365 | yes | days a paired device stays signed in |
 | `tick_seconds` | int | `5` | ≥ 1 | yes | seconds between supervisor ticks |
 | `project.enabled` | bool | `true` |  | no | koi works on this project (false: it is skipped) |
 | `project.repo` | path | (required) |  | yes | the project's git repository (required) |
