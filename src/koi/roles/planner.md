@@ -23,6 +23,7 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 ---
 title: Short imperative title
 kind: feature           # feature | bug | chore
+hotfix: true            # optional: only for a crash or regression in released code (see "Hotfix lane")
 role: programmer        # or uiux for visual work
 priority: 2             # 1 = most urgent … 5
 priority_reason: ...   # only when this ticket's priority differs from the parent's (see below)
@@ -69,6 +70,8 @@ For ordinary work, when unsure between two levels, pick the lower one: koi moves
 `{"status": "success", "next_role": "programmer", "complexity": "small", "risk": "normal", "kind": "feature", "summary": "one sentence"}`
 
 `kind` is the kind of a single ticket you plan (`feature`, `bug` or `chore`, see step 3). When you split, put `kind` in each new ticket's front matter instead.
+
+**Hotfix lane.** Set `hotfix: true` (in a new ticket's front matter, or `"hotfix": true` in `result.json` for the ticket you plan) for crashes and regressions in released code. Such a ticket branches from the release branch and ships as its own patch release. Leave it out for everything else.
 
 `complexity` is the rating of the coding ticket you plan: `small` or `medium`, never `large`.
 

@@ -636,7 +636,7 @@ class Engine:
             branch = None
             if role != "planner":
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
-            base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.work_branch)
+            base = self._base_ref(t)
             existing = t.meta.get("branch")
             tr = self._trailers([t])
             if role == "planner" and existing and gitops.ref_exists(self.cfg.repo, f"refs/heads/{existing}"):
@@ -975,6 +975,8 @@ class Engine:
         kind = normalize_kind(result.get("kind"))
         if kind and self.board.get(t.id).kind != "bug":  # a human's `bug` is never downgraded
             extra["kind"] = kind
+        if result.get("hotfix") is True and not self.board.get(t.id).meta.get("branch"):
+            extra["hotfix"] = True  # a branch already cut from the work branch cannot switch lanes
         then_note = f" then {', '.join(then_roles)}" if then_roles else ""
         self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
                           complexity=complexity, **extra,
@@ -1015,6 +1017,8 @@ class Engine:
             kind = normalize_kind(meta.get("kind")) or parent.kind  # a part without its own kind inherits the parent's
             if parent.requested_by:
                 extra["requested_by"] = parent.requested_by
+            if meta.get("hotfix") is True or parent.hotfix:  # a split part of a hotfix stays a hotfix
+                extra["hotfix"] = True
             prio, note = _child_priority(meta, parent)
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
@@ -1048,7 +1052,7 @@ class Engine:
 
     def _has_commits(self, repo: Path, t: Ticket) -> bool:
         try:
-            base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.work_branch)
+            base = self._base_ref(t)
             branch = t.meta.get("branch")  # harvested into the host repo just before
             return int(gitops.git("rev-list", "--count", f"{base}..refs/heads/{branch}", cwd=self.cfg.repo) or 0) > 0
         except gitops.GitError:
@@ -1061,7 +1065,7 @@ class Engine:
         if not branch or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}"):
             self._fail(t, t.role, "no branch with commits was produced")
             return
-        base = gitops.base_ref(self.cfg.repo, self.cfg.git.remote, self.cfg.git.work_branch)
+        base = self._base_ref(t)
         count = int(gitops.git("rev-list", "--count", f"{base}..refs/heads/{branch}", cwd=self.cfg.repo) or 0)
         if count == 0:
             self._fail(t, t.role, "finished without any commits")
@@ -1294,6 +1298,17 @@ class Engine:
         together = f" (merge together with {', '.join(partners)}: they ship together)" if partners else ""
         self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge")
 
+    def _hotfix_lane(self, t: Ticket) -> bool:
+        """True when `t` takes the hotfix lane: `hotfix: true` and a separate work branch (with one branch there is
+        nothing to bypass, so the ticket is a normal one)."""
+        g = self.cfg.git
+        return t.hotfix and g.work_branch != g.release_branch
+
+    def _base_ref(self, t: Ticket) -> str:
+        """The ref a ticket's branch starts from and is measured against: the release branch for the hotfix lane."""
+        g = self.cfg.git
+        return gitops.base_ref(self.cfg.repo, g.remote, gitops.branch_base(g, self._hotfix_lane(t)))
+
     def _trailers(self, tickets) -> list[str]:
         """`Co-authored-by` lines crediting the tickets' requesters (see `coauthor`); [] when off or unknown."""
         return coauthor.trailers_for(tickets, self.cfg.git.co_author)
@@ -1314,6 +1329,8 @@ class Engine:
         if waiting:
             return False  # stays ready_to_merge until every partner is
         members = todo if len(todo) > 1 else [t]
+        if self._hotfix_lane(t):
+            members = [t]  # a hotfix never ships together with anything else
         busy = {r["ticket_id"] for r in self.store.active_runs()}
         if any(m.id in busy for m in members):
             return False  # e.g. its conflict resolver is still running
@@ -1324,6 +1341,8 @@ class Engine:
             if remote:
                 gitops.fetch_remote(repo, remote)
             gitops.ensure_work_branch(repo, remote, g.work_branch, g.release_branch)
+            if self._hotfix_lane(t):
+                return self._merge_hotfix(t, ws, remote)
             base = gitops.base_ref(repo, g.remote, g.work_branch)
             gitops.prepare_workspace(repo, ws, base, None)
             return self._merge_from(t, members, ws, 0, remote, {})
@@ -1432,6 +1451,108 @@ class Engine:
         except Exception as e:  # never undo or fail the merge that triggered it
             self.store.event("integrate_error", f"updating in-flight branches failed: {e}", t.id)
         return True
+
+    # --------------------------------------------------------- hotfix lane
+    def _merge_hotfix(self, t: Ticket, ws: Path, remote: str | None) -> bool:
+        """Hotfix lane: merge the ticket into the release branch, verify, tag the next patch release, publish, then
+        merge the release branch back into the work branch. Never forces; nothing is published unless every
+        step before it worked. A merge-back conflict leaves the release done and asks a human (`human_actions`)."""
+        from koi import release as release_mod
+
+        g, repo = self.cfg.git, self.cfg.repo
+        rel, work, branch = g.release_branch, g.work_branch, t.meta["branch"]
+        rel_ref = gitops.base_ref(repo, g.remote, rel)
+        if not gitops.ref_exists(repo, rel_ref):
+            self._needs_human(t, f"hotfix: release branch {rel} does not exist")
+            return False
+        ok, res = gitops.merge_in_workspace(repo, ws, rel_ref, branch, f"{t.id}: {t.title} (merged by koi)",
+                                            self._trailers([t]))
+        if not ok:
+            self.board.add_handoff(t.id, "coordinator", (
+                f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "
+                f"Conflicting files:\n{res}\n\n## Next step\nRebase onto origin/{rel} (not {work}), resolve the "
+                "conflicts keeping both sides' intent, run the tests and commit.\n"))
+            self._conflict_event(t.id, "programmer", str(res).split(), "hotfix")
+            self._conflict(self.board.get(t.id), f"hotfix conflicts with {rel}")
+            return False
+        last = gitops.last_tag(repo, rel_ref)
+        changelog = ws / "CHANGELOG.md"
+        text = changelog.read_text() if changelog.is_file() else "# Changelog\n\n## Unreleased\n"
+        if "## Unreleased" not in text:
+            text = text.rstrip("\n") + "\n\n## Unreleased\n"
+        if not release_mod.unreleased_lines(text):  # the ticket's own changelog line, else one from its title
+            text = text.replace("## Unreleased\n", f"## Unreleased\n\n- {t.title} ({t.id})\n", 1)
+        version = release_mod.next_patch(last)[1:] if last else release_mod.next_version(text, None)
+        tag = f"v{version}"
+        if gitops.ref_exists(repo, f"refs/tags/{tag}"):
+            self.notify(f"{t.id}: hotfix release tag {tag} already exists; will retry", t.id, kind="error")
+            return False
+        changelog.write_text(release_mod.roll_changelog(text, version, dt.date.today().isoformat()))
+        release_mod.bump_files(ws, version)
+        gitops.git("add", "-A", cwd=ws)
+        gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
+        if g.verify_command:
+            code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
+            if code != 0:
+                self._judge(t.id, "reviewer", 0)
+                self._judge(t.id, CODING_ROLES, 0)
+                self.board.add_handoff(t.id, "coordinator", (
+                    f"# {t.id} · coordinator\n## Checks failed after merging with the latest {rel}\n"
+                    f"Command: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
+                    f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
+                self._bounce(self.board.get(t.id), f"`{g.verify_command}` failed on the merged hotfix")
+                return False
+        notes = release_mod.section_text(changelog.read_text(), version)
+        gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
+        sha = gitops.git("rev-parse", "HEAD", cwd=ws)
+        self._publish_release(ws, sha, tag, remote, [rel])
+        self._judge_merged(t.id)
+        if not int(self.board.get(t.id).meta.get("conflicts") or 0):
+            self.store.event("merge", "kind=none", t.id)
+        self.board.update(t.id, status="done", merged=sha[:12], released=tag,
+                          log=f"hotfix merged into {rel} and released as {tag} ({sha[:12]})")
+        if (why := self._blocking_why(t.id)):
+            self._needs_human(self.board.get(t.id), why, return_to="done")
+        self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔", t.id, kind="release")
+        self.apply_brain(self.board.get(t.id))
+        if g.delete_merged_branch:
+            gitops.delete_branch(repo, branch, remote)
+        self._merge_back(t, tag, remote)
+        return True
+
+    def _merge_back(self, t: Ticket, tag: str, remote: str | None) -> None:
+        """Merge the hotfix release into the work branch so dev has the fix. A conflict is never left half-merged:
+        the ticket gets an open human action naming the files."""
+        g, repo = self.cfg.git, self.cfg.repo
+        rel, work = g.release_branch, g.work_branch
+        ws = self.cfg.runs_dir / f"merge-back-{t.id}"
+        shutil.rmtree(ws, ignore_errors=True)
+        try:
+            gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, work), None)
+            gitops.git("fetch", "-q", str(repo), f"+refs/tags/{tag}:refs/tags/{tag}", cwd=ws)
+            ok, info = gitops.merge_into_workspace(ws, f"refs/tags/{tag}^{{commit}}", f"Merge {rel} ({tag}) into {work}")
+            if ok:
+                gitops.publish_merge(repo, ws, info, remote, work)
+                if remote:
+                    gitops.fast_forward_checkout(repo, remote, work)
+                self.store.event("merge_back", f"{rel} ({tag}) merged into {work}", t.id)
+                return
+            why = f"merging {rel} ({tag}) into {work} conflicts: {info}"
+        except gitops.GitError as e:
+            why = f"merging {rel} ({tag}) into {work} failed: {e}"
+        finally:
+            shutil.rmtree(ws, ignore_errors=True)
+        self.store.event("merge_back_conflict", why, t.id)
+        action = {"what": f"Merge {rel} into {work} by hand ({tag} is released, {work} lacks it)",
+                  "why": why, "how": f"git checkout {work} && git merge {rel}; resolve the conflicts, commit, push",
+                  "blocking": False, "role": "coordinator", "status": "open"}
+        try:
+            allv, added = human_actions.merge(self.board.get(t.id), [action])
+            self.board.update(t.id, human_actions=allv, log=f"hotfix merge-back needs you: {why}")
+        except Exception as e:  # noqa: BLE001 - the notification below still reaches the owner
+            self.store.event("human_action_error", f"could not record merge-back action: {e}", t.id)
+        self.notify(f"{t.id}: hotfix {tag} is released, but {why}. Merge {rel} into {work} by hand.", t.id,
+                    kind="human_action")
 
     # ------------------------------------------------------ merge conflicts
     def _conflict_event(self, tid: str, how: str, files: list[str], detail: str = "") -> None:
@@ -1680,7 +1801,7 @@ class Engine:
         for t in self.board.tickets():
             branch = t.meta.get("branch")
             if (t.id in skip or (only is not None and t.id not in only) or t.status not in integrate_statuses(self.cfg.workflow)
-                    or not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}")):
+                    or self._hotfix_lane(t) or not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}")):
                 if only is not None and t.id in only:
                     pending.discard(t.id)
                 continue
@@ -1776,13 +1897,14 @@ class Engine:
                 if t.status != "ready_to_merge" or not t.meta.get("branch"):
                     continue
                 branch = t.meta["branch"]
-                if gitops.is_merged(self.cfg.repo, branch, base, t.id):
+                if gitops.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id):
                     self._judge_merged(t.id)
                     self.board.update(t.id, status="done", log="merged")
                     if (why := self._blocking_why(t.id)):
                         self._needs_human(self.board.get(t.id), why, return_to="done")
                     self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
-                    self._note_unreleased(t.id)
+                    if not self._hotfix_lane(t):  # a hotfix is released on its own, not with the next release
+                        self._note_unreleased(t.id)
                     self.apply_brain(t)
                 elif self.ship_state(t)[1]:
                     continue  # waits for its ships_with partners
@@ -1802,10 +1924,12 @@ class Engine:
                 continue
             if t.status == "ready_to_merge" and self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver:
                 continue  # merge() handles it: rules, resolver, then the programmer
-            if gitops.merges_cleanly(self.cfg.repo, branch, base) is False:
-                self._conflict(t, f"branch {branch} no longer merges cleanly onto {self.cfg.git.work_branch}: "
+            lane = self._hotfix_lane(t)
+            onto = self.cfg.git.release_branch if lane else self.cfg.git.work_branch
+            if gitops.merges_cleanly(self.cfg.repo, branch, self._base_ref(t) if lane else base) is False:
+                self._conflict(t, f"branch {branch} no longer merges cleanly onto {onto}: "
                                   "programmer, rebase onto origin/main and resolve the conflicts")
-                self.notify(f"{t.id} “{t.title}” conflicts with {self.cfg.git.work_branch}; sent back to rebase",
+                self.notify(f"{t.id} “{t.title}” conflicts with {onto}; sent back to rebase",
                             t.id, kind="conflict", push=False)
 
     # --------------------------------------------------------------- release

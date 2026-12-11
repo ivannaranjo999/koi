@@ -159,6 +159,14 @@ git:
 
 On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release from the dashboard, `koi release` or Telegram `/release`. koi's own checkout should stay on `main`. koi never edits this file for you.
 
+## Hotfix lane
+
+For a crash or regression in released code, mark the ticket `hotfix: true` (`koi new --hotfix "Fix the crash"`; the planner sets it too). It only matters with a separate work branch (`work_branch` ≠ `release_branch`, see above); with one branch a hotfix is a normal ticket.
+
+Flow: the ticket's branch starts from the **release branch** (not `work_branch`), then review and testing run as usual. On merge koi merges it into the release branch, adds a changelog line (the ticket's own, else its title), bumps version files, runs `git.verify_command`, tags the **next patch** of the latest tag (`v1.4.2` → `v1.4.3`) and pushes. It never waits for, or is bundled into, the normal release, and is not in that release's ticket list. Finally koi merges the release branch back into the work branch so dev has the fix.
+
+If that merge-back conflicts, the hotfix stays released and done; koi aborts the merge, notifies you and adds an open `human_actions` entry to the ticket (`koi actions`) naming the conflicting files. Merge the release branch into the work branch by hand; until then the next normal release stops with the same error.
+
 ## Commit credit
 
 Every ticket records who asked for it as `requested_by: "Name <email>"` in its front matter. koi takes it from git's `user.name` / `user.email` in the project repo when you run `koi idea`/`goal`, use the dashboard or Telegram, or start a new project; children made from a plan inherit it. If git has no identity, nothing is stored (koi never invents an email). Tickets without the key still load. The helper `koi.coauthor` turns it into a valid `Co-authored-by: Name <email>` trailer (skipping koi's own `koi@localhost`, deduplicated by email). `koi show T-N` prints a `requested by: Name <email>` line when the ticket has one, and the dashboard ticket drawer shows the name with the email as a tooltip (the name is shown as plain text). koi has no issue mirror yet; when one is added it should show `requested_by` too.
