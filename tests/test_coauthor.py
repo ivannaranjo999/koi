@@ -111,6 +111,21 @@ def test_project_human_and_resolve(tmp_path):
     assert coauthor.resolve_human("koi <koi@localhost>", r, None) == "Repo Dev <dev@example.com>"
 
 
+def _sub(base, n):
+    (base / n).mkdir()
+    return base / n
+
+
+def test_koi_never_the_project_human(tmp_path):
+    koi_repo = _repo(_sub(tmp_path, "k"), "koi", "koi@localhost")
+    assert coauthor.project_human(koi_repo, None) is None
+    assert coauthor.project_human(koi_repo, "koi <koi@localhost>") is None
+    assert coauthor.resolve_human(None, koi_repo, "koi <koi@localhost>") is None
+    dev = _repo(_sub(tmp_path, "d"), "Dev", "dev@example.com")
+    assert coauthor.project_human(dev, "koi <KOI@localhost>") == "Dev <dev@example.com>"
+    assert coauthor.commit_identity("human-author", [None], koi_repo, "koi <koi@localhost>") == (None, [])
+
+
 def test_no_human(tmp_path):
     r = _repo(tmp_path)
     assert coauthor.project_human(r, None) is None

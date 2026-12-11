@@ -75,9 +75,12 @@ MODES = ("human-author", "koi-author", "off")
 
 def project_human(repo: Path | str, setting: str | None = None) -> str | None:
     """The project's human: `git.co_author` when it is a valid "Name <email>", else the repo's git user, else None."""
-    if isinstance(setting, str) and (p := parse(setting)):
+    if isinstance(setting, str) and (p := parse(setting)) and p[1].lower() != KOI_EMAIL:
         return f"{p[0]} <{p[1]}>"
-    return local_identity(repo)
+    local = local_identity(repo)
+    if local and (p := parse(local)) and p[1].lower() == KOI_EMAIL:
+        return None
+    return local
 
 
 def resolve_human(requested_by: object, repo: Path | str, setting: str | None = None) -> str | None:
