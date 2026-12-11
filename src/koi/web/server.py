@@ -1007,16 +1007,6 @@ SHOT_FILE = re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots/([^/]+)")
 
 
 COOKIE = "koi_device"
-PAIR_PAGE = """<!doctype html><meta charset="utf-8"><title>koi: pair this device</title>
-<body style="font:16px system-ui;max-width:24em;margin:3em auto"><h1>Pair this device</h1>
-<p>Ask for a pairing code on the computer running koi, then enter it here.</p>
-<form id="f"><input id="c" autocomplete="off" placeholder="ABCD-2345" autofocus>
-<button>Pair</button></form><p id="m"></p>
-<script>f.onsubmit=async e=>{e.preventDefault();
-const r=await fetch("/api/pair",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({code:c.value})});
-if(r.ok)location="/";else m.textContent=r.status==429?"Too many tries, wait a few minutes.":"That code did not work."}</script>"""
-
-
 class LanConfig:
     """Settings of the LAN listener: exact allowed Host values, cookie lifetime, `secure` cookie flag."""
 
@@ -1115,7 +1105,7 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 self._json(403, {"error": "unknown host"})
                 return True
             if method == "GET" and path == "/pair":
-                self._send(200, PAIR_PAGE.encode(), "text/html; charset=utf-8")
+                self._send(200, (STATIC / "pair.html").read_bytes(), "text/html; charset=utf-8")
                 return True
             if method == "POST" and path == "/api/pair":
                 self._pair()
@@ -1144,6 +1134,8 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                     return self._send(200, html.encode(), "text/html; charset=utf-8")
                 if path == "/favicon.svg":
                     return self._send(200, (STATIC / "favicon.svg").read_bytes(), "image/svg+xml")
+                if path == "/qr.js":  # client-side QR encoder for the Phone access card (no external requests)
+                    return self._send(200, (STATIC / "qr.js").read_bytes(), "text/javascript; charset=utf-8")
                 m = SHOT_FILE.fullmatch(path)
                 if m:
                     body, ctype = shot_file(m.group(1), int(m.group(2)), unquote(m.group(3)))

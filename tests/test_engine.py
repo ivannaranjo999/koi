@@ -362,7 +362,7 @@ def test_sync_sends_conflicting_branch_back_to_programmer(cfg):
     e.sync_remote(force=True)
     t = e.board.get(ok.id)
     assert t.status == "in_progress"
-    assert "rebase onto origin/main" in t.text()
+    assert "rebase onto main" in t.text()
 
 
 def test_publish_reuses_existing_pr(cfg, monkeypatch):
@@ -1408,3 +1408,68 @@ def test_old_database_migrates(tmp_path):
     c.commit(); c.close()
     s = Store(db)
     assert {r[1] for r in s.db.execute("PRAGMA table_info(runs)")} >= {"tool", "fallback"}
+
+
+# ---- T-186: a base that keeps moving is a race, not a failure
+def _review_ticket_with_conflict_setup(cfg):
+    e = make_engine(cfg, happy_agent)
+    ok = e.board.create("Ok")
+    run_until_quiet(e)
+    cfg.git.auto_merge = False
+    branch = e.board.get(ok.id).meta["branch"]
+    if gitops.merges_cleanly(cfg.repo, branch, "refs/heads/main") is None:
+        pytest.skip("git merge-tree --write-tree needs git >= 2.38")
+    return e, ok.id
+
+
+def _move_base(cfg, n):
+    (cfg.repo / "feature.py").write_text(f"print('other {n}')\n")
+    git("add", ".", cwd=cfg.repo)
+    git("commit", "-q", "-m", f"main change {n}", cwd=cfg.repo)
+
+
+def test_base_moving_twice_in_review_is_not_counted(cfg):
+    e, tid = _review_ticket_with_conflict_setup(cfg)
+    for n in range(1, 5):
+        e.board.update(tid, status="review")
+        _move_base(cfg, n)
+        e.sync_remote(force=True)
+        t = e.board.get(tid)
+        assert t.status == "in_progress"
+        assert int(t.meta.get("conflicts") or 0) == (1 if n else 0)  # only the first one counts
+
+
+def test_conflict_on_unchanged_base_is_counted_until_the_limit(cfg):
+    e, tid = _review_ticket_with_conflict_setup(cfg)
+    _move_base(cfg, 1)
+    for n in range(1, cfg.limits.max_conflict_retries):
+        e.board.update(tid, status="review")
+        e.sync_remote(force=True)
+        assert e.board.get(tid).status == "in_progress"
+        assert int(e.board.get(tid).meta["conflicts"]) == n
+    e.board.update(tid, status="review")
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "needs_human"
+
+
+def test_uncounted_races_have_a_hard_cap(cfg):
+    e, tid = _review_ticket_with_conflict_setup(cfg)
+    cap = 3 * cfg.limits.max_conflict_retries
+    for n in range(1, cap + 2):
+        e.board.update(tid, status="review")
+        _move_base(cfg, n)
+        e.sync_remote(force=True)
+        if e.board.get(tid).status == "needs_human":
+            break
+    assert e.board.get(tid).status == "needs_human"
+    assert n == cap + 1  # first conflict counted, then `cap` races
+
+
+def test_resolver_on_leaves_review_conflicts_to_merge(cfg):
+    e, tid = _review_ticket_with_conflict_setup(cfg)
+    cfg.git.auto_merge = True
+    cfg.limits.conflict_resolver = True
+    e.board.update(tid, status="review")
+    _move_base(cfg, 1)
+    e.sync_remote(force=True)
+    assert e.board.get(tid).status == "review"
