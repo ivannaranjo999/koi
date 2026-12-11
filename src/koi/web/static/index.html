@@ -401,9 +401,23 @@ function renderProjects(o){
         el("span",{}, el("b",{}, money(p.cost_month)), " month")),
       p.billing_mode==="subscription" ? el("div",{class:"muted small",style:"margin-top:4px"}, "Costs are "+SUB_COST_LABEL) : null,
       p.state==="idle" ? el("div",{class:"idlebox"},"🌙 No more work here. Send an idea and the team starts again.") : null,
-      p.paused ? el("div",{class:"idlebox",style:"border-color:var(--line);color:var(--muted);background:none"},"Paused by you.") : null);
+      p.paused ? el("div",{class:"idlebox",style:"border-color:var(--line);color:var(--muted);background:none"},"Paused by you.") : null,
+      p.digest ? digestCard(p.digest) : null);
     box.append(card);
   }
+}
+
+function digestCard(d){
+  const list=(rows)=>rows.map(r=>`${r.id} ${r.title||r.text}`).join("; ");
+  const line=(k,v)=>el("div",{class:"small",style:"margin-top:2px"}, el("b",{},k+" "), v);
+  return el("div",{class:"idlebox digest",style:"border-color:var(--line);color:var(--text);background:none;text-align:left"},
+    el("b",{},"While paused: digest"),
+    line("Since", fmtTime(d.since)),
+    line(`Merged (${d.merged.length}):`, d.merged.length?list(d.merged):"nothing"),
+    line("Cost:", money(d.cost)),
+    line(`Needs you (${d.needs_you.length}):`, d.needs_you.length?list(d.needs_you):"nothing"),
+    line("Next:", d.resume_at?`koi resumes ${fmtTime(d.resume_at)} (${relTime(d.resume_at)})`:"not waiting"),
+    d.first.length ? line("Runs first:", list(d.first)) : null);
 }
 
 function renderAgents(o){
