@@ -373,6 +373,25 @@ def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) ->
     return {"ok": True, "message": msg}
 
 
+def sweeps_view() -> dict:
+    """Latest test sweep per project and branch, with the duration trend (oldest first). Never raises."""
+    out = []
+    for name in config_mod.projects():
+        try:
+            rows = Store(load_project(name).db_path).recent_sweeps(limit=200)
+        except Exception:
+            continue
+        by: dict = {}
+        for r in rows:  # newest first
+            by.setdefault(r["branch"], []).append(r)
+        for branch, rs in by.items():
+            r = rs[0]
+            out.append({"project": name, "branch": branch, "ts": r["ts"], "sha": r["sha"], "ok": r["ok"],
+                        "failing": r["failing"], "flaky": r["flaky"], "duration_s": r["duration_s"],
+                        "trend": [{"ts": x["ts"], "duration_s": x["duration_s"]} for x in reversed(rs[:20])]})
+    return {"sweeps": out}
+
+
 def models_view(name: str) -> dict:
     cfg = load_project(name)
     return modelstats.report(Store(cfg.db_path), cfg)
@@ -950,6 +969,7 @@ def role_diff(project: str, role: str) -> dict:
 # --------------------------------------------------------------------- HTTP
 GETS = [
     (re.compile(r"/api/actions"), lambda m: actions_view()),
+    (re.compile(r"/api/sweeps"), lambda m: sweeps_view()),
     (re.compile(r"/api/projects/([^/]+)/workflow"), lambda m: workflow_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/roles"), lambda m: roles_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/roles/([^/]+)/diff"), lambda m: role_diff(m.group(1), unquote(m.group(2)))),
