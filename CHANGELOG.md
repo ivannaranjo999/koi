@@ -2,11 +2,15 @@
 
 ## Unreleased
 - Per-tool budgets and doctor checks (T-098): the `/usage` gate applies to Claude only; API-billed tools (codex) use API-style caps on their own cost plus optional `tool_limits: {codex: {runs_per_day: N}}`; `koi doctor` checks each non-Claude tool's binary, credential variable (name only) and billing.
+
+## v0.2.3 (2026-12-11)
 - T-191: agent runs get exactly the MCP servers their workflow stage allows (`ctx/mcp.json` + `--mcp-config` for Claude, `-c mcp_servers.*` for Codex, secret names only, prompt notice); unsupported tools fail clearly.
 
 ## v0.2.2 (2026-12-11)
 - T-192: `koi mcp list|add|edit|remove|enable|disable|assign` manages the MCP server registry (machine-wide or `-p NAME`), keeps secret values in the .env files (mode 600) and gates writes-outside-repo servers behind a person's approval per stage.
 - Dashboard Settings: origin badges (project / machine-wide / built-in default), "override for this project" and "use machine-wide value", machine-wide page lists project defaults and which projects override them (T-136).
+
+- Add `koi jobs list|run NAME` and a dashboard Maintenance tab (last/next run, result, Run now) for idle jobs (T-166).
 
 ## v0.2.1 (2026-12-11)
 - MCP registry module `koi.mcp`: `mcp.servers` setting (machine-wide + per project), per-stage `mcp:` in workflows, `${NAME}`-only `--mcp-config` generation and `mcp__server__tool` rules; not wired into runs yet (T-190).

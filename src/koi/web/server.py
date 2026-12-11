@@ -373,6 +373,38 @@ def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) ->
     return {"ok": True, "message": msg}
 
 
+def _jobs_engine(cfg):
+    from koi.engine import Engine
+    from koi.notify import Notifier
+
+    store = Store(cfg.db_path)
+    return Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
+
+
+def jobs_view(name: str) -> dict:
+    """Idle jobs status (T-166); an empty list when the repo can't be read from here."""
+    from koi import jobs
+
+    cfg = load_project(name)
+    try:
+        return {"jobs": jobs.status(_jobs_engine(cfg))}
+    except Exception:
+        return {"jobs": []}
+
+
+def run_job(name: str, job: str) -> dict:
+    from koi import jobs
+
+    cfg = load_project(name)
+    try:
+        res = jobs.run_now(_jobs_engine(cfg), job)
+        return {"ok": not res.startswith(f"{job}: failed"), "message": res}
+    except ValueError as e:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
+    except Exception as e:
+        raise ApiError(HTTPStatus.INTERNAL_SERVER_ERROR, f"{job} failed: {e}")
+
+
 def models_view(name: str) -> dict:
     cfg = load_project(name)
     return modelstats.report(Store(cfg.db_path), cfg)
@@ -523,6 +555,9 @@ def _priority(body: dict, required: bool = False) -> int:
 
 
 def post_action(path: str, body: dict) -> dict:
+    m = re.fullmatch(r"/api/projects/([^/]+)/jobs/([^/]+)/run", path)
+    if m:
+        return run_job(m.group(1), unquote(m.group(2)))
     m = re.fullmatch(r"/api/projects/([^/]+)/ideas", path)
     if m:
         cfg = load_project(m.group(1))
@@ -979,6 +1014,7 @@ GETS = [
     (re.compile(r"/api/overview"), lambda m: overview()),
     (re.compile(r"/api/lan"), lambda m: lan_mod.lan_status(config_mod.load_global())),
     (re.compile(r"/api/devices"), lambda m: {"devices": devices.list_devices()}),
+    (re.compile(r"/api/projects/([^/]+)/jobs"), lambda m: jobs_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/models"), lambda m: models_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
