@@ -1615,9 +1615,9 @@ class Engine:
         `git.commit_identity` (see `coauthor.commit_identity`). `lead` (the project human, for releases)
         authors instead of the first requester."""
         humans = list(tickets)
-        if lead:
-            humans.insert(0, lead)
         g = self.cfg.git
+        if lead and g.commit_identity == "human-author":
+            humans.insert(0, lead)
         return coauthor.commit_identity(g.commit_identity, humans, self.cfg.repo, g.co_author)
 
     def _agent_env(self, ticket_id: str, role: str, author: str | None) -> dict[str, str]:

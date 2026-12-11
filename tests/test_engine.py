@@ -908,6 +908,7 @@ def test_split_child_priority_helper_edge_cases():
 
 
 def test_commits_are_authored_by_plain_koi_for_every_role(cfg):
+    cfg.git.commit_identity = "koi-author"  # the pre-T-208 behaviour
     specs = []
 
     def agent(role, spec):
