@@ -89,7 +89,8 @@ class BillingConfig:
     mode: str = "subscription"  # subscription | api
     max_parallel: int = 2
     reserve_for_me: float = 0.3  # subscription: share of each limit window left for interactive use
-    pace: str = "even"  # subscription: even (spread the 5-hour session window) | burst (use it as fast as possible)
+    pace: str = "even"  # subscription: even (session and week) | session | week | burst (use it as fast as possible)
+    pace_margin_week: float = 0.1  # subscription: the week may run this far ahead of its elapsed share
     slow_band: float = 0.2  # subscription: drop to 1 agent this far below the stop line
     per_ticket_usd: float = 5.0  # api mode caps
     per_day_usd: float = 30.0
@@ -519,8 +520,11 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     )
     if cfg.billing.mode not in ("subscription", "api"):
         raise ValueError("billing.mode must be 'subscription' or 'api'")
-    if cfg.billing.pace not in ("even", "burst"):
-        raise ValueError("billing.pace must be 'even' or 'burst'")
+    if cfg.billing.pace not in ("even", "session", "week", "burst"):
+        raise ValueError("billing.pace must be 'even', 'session', 'week' or 'burst'")
+    if not isinstance(cfg.billing.pace_margin_week, (int, float)) or isinstance(cfg.billing.pace_margin_week, bool) \
+            or not 0 <= cfg.billing.pace_margin_week <= 1:
+        raise ValueError("billing.pace_margin_week must be a number between 0 and 1")
     if cfg.runner.kind not in ("docker", "local"):
         raise ValueError("runner.kind must be 'docker' or 'local'")
     if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
@@ -575,7 +579,7 @@ billing:
   mode: {billing}            # subscription (your own Claude plan) | api (ANTHROPIC_API_KEY)
   max_parallel: 2            # agents at once; on a subscription more agents only reach the limit sooner
   reserve_for_me: 0.3        # subscription: keep ~30% of each usage window for your own use
-  pace: even                 # subscription: even (spread the 5-hour window) | burst (use it up fast)
+  pace: even                 # subscription: even (spread the 5-hour session and the week) | session | week | burst (use it up fast)
   # api mode caps (USD)
   per_ticket_usd: 5
   per_day_usd: 30
