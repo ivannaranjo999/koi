@@ -27,7 +27,7 @@ def by_name(cfg, prefix):
 
 
 def fake_run(returncode=0):
-    def run(cmd, **kw):
+    def run(cmd, *a, **kw):
         return SimpleNamespace(returncode=returncode, stdout="", stderr="")
     return run
 
@@ -68,7 +68,7 @@ def test_docker_unreachable_and_image(cfg, monkeypatch):
     assert len(c) == 1 and not c[0].ok
     calls = []
 
-    def run(cmd, **kw):
+    def run(cmd, *a, **kw):
         calls.append(cmd)
         return SimpleNamespace(returncode=1 if cmd[:3] == ["docker", "image", "inspect"] else 0, stdout="", stderr="")
 
@@ -187,3 +187,59 @@ def test_redundant_routing_override_is_informational(cfg):
     out = doctor.check_routing(cfg)
     assert len(out) == 1 and not out[0].required and "programmer.large" in out[0].detail
     assert "programmer.small" not in out[0].detail
+
+
+def _mcp_cfg(cfg, servers, kind="docker"):
+    from koi import mcp as mcp_mod
+    cfg.runner.kind = kind
+    cfg.mcp.servers = servers
+    first = cfg.workflow.stages[0]
+    first.mcp = list(servers)
+    return cfg
+
+
+def test_mcp_no_servers_no_checks(cfg, monkeypatch):
+    monkeypatch.setattr(doctor, "_run", lambda *a, **k: pytest.fail("no subprocess expected"))
+    assert doctor.check_mcp(cfg) == []
+
+
+def test_mcp_docker_missing_and_present(cfg, monkeypatch):
+    _mcp_cfg(cfg, {"fs": {"command": "uvx", "args": ["x"], "secret_env": ["TOK"], "env": {"A": "secretval"}},
+                   "web": {"transport": "http", "url": "https://x.example/mcp"}})
+    seen = []
+
+    def run(cmd, timeout=20, *a):
+        seen.append(cmd)
+        rc = 1 if cmd[:2] == ["docker", "run"] and "uvx" in cmd else 0
+        return SimpleNamespace(returncode=rc, stdout="", stderr="")
+    monkeypatch.setattr(doctor, "_run", run)
+    c = {x.name: x for x in doctor.check_mcp(cfg)}
+    assert not c["mcp fs"].ok and not c["mcp fs"].required and "uvx" in c["mcp fs"].detail
+    assert c["mcp web"].ok and "outbound network" in c["mcp web"].detail
+    assert "secretval" not in "\n".join(x.line() for x in c.values())
+    run_cmd = next(x for x in seen if x[:2] == ["docker", "run"])
+    assert cfg.runner.image in run_cmd and "command -v" in " ".join(run_cmd)
+    monkeypatch.setattr(doctor, "_run", fake_run(0))
+    assert doctor.check_mcp(cfg)[0].ok
+
+
+def test_mcp_docker_unavailable_skips_stdio(cfg, monkeypatch):
+    _mcp_cfg(cfg, {"fs": {"command": "uvx"}})
+    monkeypatch.setattr(doctor, "_run", fake_run(1))
+    assert doctor.check_mcp(cfg) == []
+
+
+def test_mcp_local_uses_which(cfg, monkeypatch):
+    _mcp_cfg(cfg, {"fs": {"command": "npx"}}, kind="local")
+    monkeypatch.setattr(doctor.shutil, "which", lambda c: None)
+    assert not doctor.check_mcp(cfg)[0].ok
+    monkeypatch.setattr(doctor.shutil, "which", lambda c: "/usr/bin/npx")
+    assert doctor.check_mcp(cfg)[0].ok
+
+
+def test_runner_image_validated(tmp_path):
+    from test_config import _load_yaml
+    assert _load_yaml(tmp_path, "runner:\n  image: my/koi-agent:1\n").runner.image == "my/koi-agent:1"
+    for bad in ('""', '"a b"'):
+        with pytest.raises(ValueError, match="runner.image must be"):
+            _load_yaml(tmp_path, f"runner:\n  image: {bad}\n")
