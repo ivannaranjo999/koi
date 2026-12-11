@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard phone access: header `LAN: on` badge, Settings "Phone access" card (switch, pairing code with a browser-drawn QR and countdown, paired phones with Revoke), mobile `/pair` page and phone layout under 700px (T-163).
 - Digest is pushed when koi pauses for usage and daily after 08:00 when something happened; `/digest` in Telegram; dashboard card while paused (T-174).
 - Brain housekeeping without AI while paused and after merges (fix map rows, refresh `skeleton/`, write `brain-attention.md`; throttled, never raises); runs get `ctx/skeleton/` for the ticket's `brain_areas`; new `brain.skeleton` setting and `koi brain maintain` (T-172).
 - `koi dash --lan` / `--no-lan`, `koi dash pair|devices|revoke`: opt-in dashboard on private LAN addresses (plain HTTP, device pairing), `koi.lan` container label recreates the container on change, `koi doctor` warns while on, README "Use koi from your phone" (T-162).

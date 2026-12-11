@@ -130,6 +130,15 @@ def test_device_management_local_only(srv):
     assert req(srv, "GET", "/api/lan", None, lan=False)[0] == 200
 
 
+def test_lan_serves_the_pair_page_and_encoder_from_static_files(srv):
+    st, body, h = req(srv, "GET", "/pair", HOST)
+    assert st == 200 and "Pair this phone" in body and "text/html" in h["Content-Type"]
+    st, body, h = req(srv, "GET", "/qr.js", HOST, cookie=None)
+    assert st == 401  # the encoder is part of the dashboard: a device cookie is needed on the LAN port
+    st, body, h = req(srv, "GET", "/qr.js", None, lan=False)
+    assert st == 200 and "KoiQR" in body and "javascript" in h["Content-Type"]
+
+
 def test_localhost_port_needs_no_login(srv):
     st, body, _ = req(srv, "GET", "/", "localhost", lan=False)
     assert st == 200 and srv.koi_token in body

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>koi: pair this phone</title>
+<style>
+:root{--bg:#071b21;--card:#0f3440;--line:#1d5163;--text:#e6f4f1;--muted:#8fb3b6;--koi:#ff8a5b;--bad:#ff6b7d;
+  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 20% -10%,#0e3a46 0%,var(--bg) 60%);color:var(--text);font-size:17px;
+  display:flex;align-items:flex-start;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 18px 24px}
+main{width:100%;max-width:420px;display:grid;gap:16px}
+h1{font-size:22px;margin:8px 0 0}
+p{margin:0;color:var(--muted);line-height:1.45}
+form{display:grid;gap:14px;background:linear-gradient(180deg,var(--card),#0d2f3a);border:1px solid var(--line);border-radius:16px;padding:18px}
+label{display:grid;gap:6px;font-weight:600}
+label span.hint{font-weight:400;color:var(--muted);font-size:14px}
+input{font:inherit;color:inherit;background:#082129;border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;width:100%}
+#code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:24px;letter-spacing:.12em;text-transform:uppercase;text-align:center}
+button{font:inherit;font-weight:700;min-height:44px;border-radius:12px;border:1px solid var(--koi);background:var(--koi);color:#2b1308;padding:10px 16px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
+input:focus-visible,button:focus-visible{outline:3px solid var(--koi);outline-offset:2px}
+#msg{min-height:1.4em;margin:0;font-size:15px}
+#msg.bad{color:var(--bad)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Pair this phone</h1>
+  <p>On the computer running koi, open the dashboard, go to <b>Settings</b> and press <b>Pair a phone</b>. Type the code it shows here.</p>
+  <form id="f" novalidate>
+    <label for="code">Pairing code <span class="hint">like ABCD-2345, valid 5 minutes</span>
+      <input id="code" name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false"
+             inputmode="text" maxlength="12" autofocus required aria-describedby="msg">
+    </label>
+    <label for="label">Name this phone <span class="hint">optional</span>
+      <input id="label" name="label" maxlength="40" autocomplete="off" placeholder="e.g. Anna's phone">
+    </label>
+    <button id="go" type="submit">Pair</button>
+    <p id="msg" role="status" aria-live="polite"></p>
+  </form>
+</main>
+<script>
+"use strict";
+const f = document.getElementById("f"), code = document.getElementById("code"), label = document.getElementById("label"),
+      go = document.getElementById("go"), msg = document.getElementById("msg");
+function say(text, bad){ msg.textContent = text; msg.className = bad ? "bad" : ""; }
+f.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const value = code.value.trim().toUpperCase();
+  if (!value){ say("Type the code from the computer first.", true); code.focus(); return; }
+  go.disabled = true; say("Pairing…");
+  try {
+    const r = await fetch("/api/pair", {method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: {"Content-Type": "application/json"}, body: JSON.stringify({code: value, label: label.value.trim()})});
+    if (r.ok){ location.replace("/"); return; }
+    if (r.status === 429) say("Too many tries. Wait a few minutes, then try again.", true);
+    else if (r.status === 403) say("That code did not work. Check it, or make a new one on the computer.", true);
+    else say("Could not pair (error " + r.status + "). Try again.", true);
+  } catch (err) {
+    say("No connection to koi. Check that the phone is on the same Wi-Fi, then try again.", true);
+  }
+  go.disabled = false;
+  code.select();
+});
+</script>
+</body>
+</html>
