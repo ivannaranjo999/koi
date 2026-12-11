@@ -47,13 +47,16 @@ def test_every_builtin_role_mentions_human_actions():
 def test_human_actions_prompt_documents_the_fields_koi_reads():
     from koi import human_actions
     text = prompts.system_prompt("programmer")
-    for field in ("what", "why", "how", "blocking", "setting"):
+    for field in ("what", "why", "how", "blocking", "setting", "name"):
         assert f'"{field}"' in text
     item = {"what": "x", "why": "y", "how": "z", "blocking": True,
             "setting": {"scope": "global", "key": "k", "value": "v"}}
     out = human_actions.normalize([item], "programmer")[0]
     assert out["setting"] == {"scope": "global", "key": "k", "value": "v"}
     assert out["blocking"] is True
+    item["setting"] = {"scope": "project", "name": "p", "key": "work_branch", "value": "koi/dev"}
+    out = human_actions.normalize([item], "programmer")[0]
+    assert out["setting"]["name"] == "p"
 
 
 def test_planner_prompt_plans_outside_repo_steps_as_human_actions():
