@@ -386,8 +386,10 @@ class Engine:
                 continue
             sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
             last = (self.store.recent_sweeps(branch, 1) or [None])[0]
-            if last:  # at most one sweep per branch per interval; an unchanged tip is never swept twice in it
-                age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(last["ts"])
+            err_key = f"sweep_error_ts:{branch}"
+            stamps = [x for x in (last["ts"] if last else None, self.store.get(err_key)) if x]
+            if stamps:  # at most one attempt per branch per interval (failed attempts count too)
+                age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(max(stamps))
                 if age < dt.timedelta(hours=sc.interval_h):
                     continue
             ws = self.cfg.runs_dir / f"sweep-{branch.replace('/', '_')}"
@@ -395,6 +397,9 @@ class Engine:
             try:
                 gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
                 res = sweep_mod.sweep(self.runner, ws, command, g.verify_timeout_min * 60, sc.reruns)
+            except Exception:
+                self.store.set(err_key, dt.datetime.now(dt.timezone.utc).isoformat())
+                raise
             finally:
                 shutil.rmtree(ws, ignore_errors=True)
             self.store.add_sweep(branch, sha, res.ok, res.failing, res.flaky, res.duration_s, command)

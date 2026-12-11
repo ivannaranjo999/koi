@@ -132,3 +132,20 @@ def test_config_default_off_and_loads_without_section():
     from koi.config import Config
     c = Config(name="x", repo=".", dir=".")
     assert c.sweep.enabled is False and c.sweep.reruns == 3 and c.sweep.interval_h == 12
+
+
+def test_sweep_exception_backs_off_for_interval(cfg, monkeypatch):
+    e, calls = setup(cfg, monkeypatch, [flaky()])
+    n = []
+
+    def boom(*a, **k):
+        n.append(1)
+        raise RuntimeError("runner unavailable")
+
+    monkeypatch.setattr(sweep_mod, "sweep", boom)
+    e.store.set("paused", "1")
+    for _ in range(3):
+        e.tick()
+    branches = len(dict.fromkeys([cfg.git.work_branch, cfg.git.release_branch]))
+    assert 1 <= len(n) <= branches  # one attempt per branch, not one per tick
+    assert sum(r["kind"] == "sweep_error" for r in e.store.events(50)) == len(n)
