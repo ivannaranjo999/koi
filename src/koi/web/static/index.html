@@ -260,6 +260,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
         <button data-tab="deps" role="tab">Dependencies</button>
         <button data-tab="runs" role="tab">Runs</button>
         <button data-tab="models" role="tab">Models</button>
+        <button data-tab="maintenance" role="tab">Maintenance</button>
         <button data-tab="release" role="tab" id="relTab">Release</button>
         <button data-tab="history" role="tab">History</button>
         <button data-tab="summary" role="tab">Project summary</button>
@@ -270,6 +271,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
       <div id="tab-deps" hidden></div>
       <div id="tab-runs" hidden></div>
       <div id="tab-models" hidden></div>
+      <div id="tab-maintenance" hidden></div>
       <div id="tab-release" hidden></div>
       <div id="tab-history" hidden></div>
       <div id="tab-summary" hidden></div>
@@ -721,6 +723,27 @@ async function loadModels(){
   const picks = el("table",{}, th(["role","complexity","risk","would pick now","why"]),
     el("tbody",{}, ...d.picks.map(p=>el("tr",{}, el("td",{},p.role), el("td",{},p.complexity||"-"), el("td",{},p.risk||"-"), el("td",{},p.model), el("td",{},p.reason)))));
   pane.replaceChildren(el("h2",{},"Scores"), intro, scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
+}
+
+// ---- Maintenance tab: idle jobs from /api/projects/<n>/jobs, "Run now" posts to .../jobs/<name>/run.
+async function loadMaintenance(msg){
+  const pane = $("#tab-maintenance"); if (!state.selected) return;
+  let d; try{ d = await api(`/api/projects/${state.selected}/jobs`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load jobs: "+e.message)); return; }
+  if (!d.jobs.length){ pane.replaceChildren(el("div",{class:"empty"},"No idle jobs to show (or the repository is not visible from here).")); return; }
+  const th = el("thead",{}, el("tr",{}, ...["job","schedule","last run","next run","result",""].map(h=>el("th",{},h))));
+  const rows = d.jobs.map(j=>{
+    const btn = el("button",{class:"fit",disabled:!j.enabled||j.running,onclick:async()=>{
+      btn.disabled = true; btn.textContent = "Running...";
+      try{ const r = await api(`/api/projects/${state.selected}/jobs/${encodeURIComponent(j.name)}/run`, {}); loadMaintenance(r.message||"done"); }
+      catch(e){ loadMaintenance("Not run: "+e.message); }
+    }},"Run now");
+    const next = !j.enabled ? "disabled" : j.running ? "running" : (j.next_run ? [fmtTime(j.next_run)," (",relTime(j.next_run),")"].join("") : "-");
+    return el("tr",{}, el("td",{title:j.title||""},j.name), el("td",{},j.schedule||"-"),
+      el("td",{}, j.last_run ? relEl(j.last_run) : "never"), el("td",{},next),
+      el("td",{}, (j.last_ok===false?"FAILED: ":"")+(j.last_result||"-")), el("td",{},btn));
+  });
+  pane.replaceChildren(el("p",{class:"muted small"},"Free housekeeping koi does when no agent is running."),
+    msg ? el("p",{},msg) : "", el("table",{}, th, el("tbody",{}, ...rows)));
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
@@ -1269,8 +1292,8 @@ $("#projPause").addEventListener("click", ()=>{ const p = state.overview.project
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
-  for (const t of ["board","deps","runs","models","release","history","summary","settings","workflow"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
-  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="models") loadModels();
+  for (const t of ["board","deps","runs","models","maintenance","release","history","summary","settings","workflow"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
+  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance();
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
