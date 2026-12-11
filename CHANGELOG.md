@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.3 (2026-12-11)
 - T-208: the engine honours `git.commit_identity`: in `human-author` mode (default) the requester (or the repo's git user) authors agent, merge, hotfix and release commits with koi as co-author; `koi-author` keeps koi as author with requester trailers; `off` adds no credit at all (the setting was ignored before, so requester trailers used to be added always); with no git identity koi stays the author ([T-206]).
 
 ## v0.3.2 (2026-12-11)
