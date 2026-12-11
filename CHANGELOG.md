@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.7 (2026-12-11)
 - `koi doctor` tells apart a failed `/usage` read, a `/usage` text it does not understand and a window with an unknown reset time (the last two are non-blocking, the reset case paces on the safe lane) ([T-219]).
 
 ## v0.3.6 (2026-12-11)
