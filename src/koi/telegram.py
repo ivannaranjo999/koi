@@ -29,6 +29,7 @@ HELP = """koi commands:
 /resume [T-3] - resume
 /cost [today|week|month] - spend
 /usage - subscription usage / budget
+/digest - what happened and what is next
 /release [X.Y.Z] - release the work branch (tag, push)
 /stop - stop running agents and pause
 /help - this list"""
@@ -143,6 +144,9 @@ class TelegramBot:
             if e.cfg.billing.mode == "api":
                 return e.budget.gate().reason
             return ops.usage_text(e.budget.usage())
+        if cmd == "digest":
+            from koi import digest
+            return digest.render(e.build_digest())
         if cmd == "release":
             return e.release_text(args[0] if args else None)
         if cmd == "stop":

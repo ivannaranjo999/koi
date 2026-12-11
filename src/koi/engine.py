@@ -57,6 +57,8 @@ def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
 ACTIVE_STATUSES = active_statuses(default_workflow())
 HOLDING_STATUSES = holding_statuses(default_workflow())
 INTEGRATE_STATUSES = integrate_statuses(default_workflow())
+DIGEST_HOUR = 8  # local hour from which the daily digest may go out (T-174)
+DIGEST_EVERY_H = 20
 USAGE_WARN_AFTER = 3  # consecutive failed reads of /usage before koi says it can't read your usage (T-119)
 RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the programmer rebases
 
@@ -259,6 +261,41 @@ class Engine:
         self.auto_release()
         self.report_broken()
         self.update_state()
+        self.maybe_daily_digest()
+
+    def build_digest(self, now: dt.datetime | None = None):
+        from koi import digest
+        from koi.cli import _digest_usage
+        try:
+            usage = _digest_usage()
+        except Exception:
+            usage = None
+        return digest.build(self.cfg, self.store, self.board, now=now, usage=usage)
+
+    def send_digest(self, now: dt.datetime | None = None) -> None:
+        """Push the digest (event + Telegram) and make now the start of the next one. Never raises."""
+        try:
+            from koi import digest
+            now = now or dt.datetime.now(dt.timezone.utc)
+            self.notify(digest.render(self.build_digest(now)), kind="digest")
+            self.store.set("digest_last", now.astimezone(dt.timezone.utc).isoformat())
+        except Exception as e:
+            self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
+
+    def maybe_daily_digest(self, now: dt.datetime | None = None) -> None:
+        """Once a day after DIGEST_HOUR (local), at most every 20 h, only when something happened."""
+        try:
+            now = now or dt.datetime.now(dt.timezone.utc)
+            if now.astimezone().hour < DIGEST_HOUR:
+                return
+            last = self.store.get("digest_last")
+            if last and now - dt.datetime.fromisoformat(last) < dt.timedelta(hours=DIGEST_EVERY_H):
+                return
+            d = self.build_digest(now)
+            if d.merged or d.cost > 0 or d.needs_you:
+                self.send_digest(now)
+        except Exception as e:
+            self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
 
     def report_broken(self) -> None:
         """Tell the human once per broken ticket file (and again if it changes and is still broken)."""
@@ -525,9 +562,16 @@ class Engine:
 
     def _pause_for(self, reason: str, resume_at: dt.datetime | None) -> None:
         resume_at = resume_at or dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=30)
+        try:
+            prev = self.paused_until()
+        except ValueError:
+            prev = None
+        fresh = prev is None or prev <= dt.datetime.now(dt.timezone.utc)
         self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
         local = resume_at.astimezone().strftime("%a %H:%M")
         self.notify(f"Pausing: {reason}. Resuming at {local}.", kind="pause")
+        if fresh:
+            self.send_digest()
 
     # ------------------------------------------------------------------- runs
     def _failures(self, t: Ticket, role: str) -> int:

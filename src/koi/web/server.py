@@ -167,6 +167,21 @@ def board_columns(cfg) -> list[dict]:
     return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow)} for i in ids]
 
 
+def _paused_digest(cfg, store: Store, board: Board) -> dict | None:
+    """The digest as a dict, only while koi is paused (by you or waiting for usage)."""
+    try:
+        until = store.get("paused_until")
+        waiting = bool(until) and dt.datetime.fromisoformat(until) > dt.datetime.now(dt.timezone.utc)
+        if store.get("paused") != "1" and not waiting:
+            return None
+        from dataclasses import asdict
+
+        from koi import digest
+        return asdict(digest.build(cfg, store, board))
+    except Exception:
+        return None
+
+
 def project_summary(cfg: config_mod.Config, state: dict) -> dict:
     store = Store(cfg.db_path)
     board = Board.for_config(cfg)
@@ -184,6 +199,7 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
     elif not pstate:
         pstate = {"state": "disabled" if not cfg.enabled else "starting", "detail": ""}
     return {
+        "digest": _paused_digest(cfg, store, board),
         "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "billing_mode": cfg.billing.mode, "runner": cfg.runner.kind,
         "auto_merge": cfg.git.auto_merge, "enabled": cfg.enabled,
         "state": pstate.get("state"), "detail": pstate.get("detail"),
