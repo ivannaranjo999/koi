@@ -1335,6 +1335,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "remove": "delete a server (refused while a stage uses it)",
         "enable": "let stages use the server again",
         "disable": "keep the definition but leave the server out of every run",
+        "import": "copy servers you pick from .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml (added disabled and unassigned)",
         "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it; comments inside the workflow block are lost)",
     }},
     "workflow": {
@@ -1631,7 +1632,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--move-to", metavar="STAGE", help="edit/preset: where tickets in a removed stage go")
     s.set_defaults(fn=cmd_workflow)
 
-    s = sub.add_parser("mcp", help="manage the MCP servers agents may use (list, add, edit, remove, enable, disable, assign)",
+    s = sub.add_parser("mcp", help="manage the MCP servers agents may use (list, add, edit, remove, enable, disable, assign, import)",
                        description="The MCP server registry. Without -p the server is defined machine-wide "
                                    "(`defaults:` in koi.yaml); with -p NAME in that project. `assign` sets the "
                                    "servers one workflow stage may use (needs a project). Secret values are asked "
@@ -1640,7 +1641,7 @@ def _build_parser() -> argparse.ArgumentParser:
                                    "--writes-outside-repo needs a person's approval per stage (y/N, or --approve).",
                        epilog="Examples: koi mcp add docs --url https://x.example/mcp --secret-header Authorization=DOCS_TOKEN | "
                               "koi mcp assign build docs -p demo | koi mcp list -p demo")
-    s.add_argument("action", nargs="?", choices=["list", "add", "edit", "remove", "enable", "disable", "assign"])
+    s.add_argument("action", nargs="?", choices=["list", "add", "edit", "remove", "enable", "disable", "assign", "import"])
     s.add_argument("names", nargs="*", metavar="NAME", help="server name (assign: STAGE then SERVER names)")
     s.add_argument("--transport", choices=["stdio", "http", "sse"], help="add/edit (default stdio, or http with --url)")
     s.add_argument("--command", help="add/edit: the program of a stdio server")
@@ -1655,6 +1656,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--description", help="add/edit: one line about the server")
     s.add_argument("--writes-outside-repo", dest="writes_outside_repo", action=argparse.BooleanOptionalAction, default=None,
                    help="add/edit: the server can change things outside the repository (each stage needs approval)")
+    s.add_argument("--from", dest="from_file", metavar="FILE", type=Path,
+                   help="import: read only this file (.toml = Codex style, otherwise JSON with mcpServers)")
+    s.add_argument("--store-secrets", action="store_true",
+                   help="import: copy secret values found in the source into the .env file without asking")
     s.add_argument("--approve", action="store_true", help="assign: approve writes-outside-repo servers for this stage (a person decided)")
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
                    help="this project's level (same as the global -p NAME); without it: machine-wide (assign: the repo's project)")
