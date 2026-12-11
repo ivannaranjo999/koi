@@ -2,6 +2,7 @@
 
 ## Unreleased
 - `koi.brainmaint`: AI-free brain checks (missing paths, broken links, oversize notes, unlisted source files) and an idempotent fix that appends unlisted files to an `## Unlisted files` section; `attention` lines for the rest (T-170).
+- Idle git upkeep, no AI (for the idle-jobs runner, T-145): new `koi.gitclean` and `Engine.refresh_inflight()` (fetch, then merge the work branch into in-flight ticket branches; conflicts only flagged) and `Engine.git_cleanup()` (delete merged `koi/T-*` branches locally and on the remote, prune remote refs/worktrees, remove stale scratch checkouts, `git gc --auto`); not scheduled yet (T-146).
 
 - Release notes mark partly finished ideas ("part 2 of 3 of T-138") (T-182)
 - New release rules: a finished feature (standalone ticket, or the last child of a parent) triggers a release; open parents and siblings never block it; only an incomplete `ships_with` group waits. New `git.release_debounce_minutes` (default 10) lets a burst of merges ship once; reasons name the rule (feature / release_every / idle / hotfix) (T-181).
