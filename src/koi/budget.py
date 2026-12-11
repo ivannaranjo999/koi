@@ -66,10 +66,15 @@ class SubscriptionBudget:
         return Gate(b.max_parallel, f"usage {u.summary()}")
 
     def _pace_gate(self, u: usage_mod.Usage) -> Gate | None:
-        """`even` pacing on the 5-hour session window; None = on pace or timing unknown (act like burst)."""
+        """`even` pacing on the 5-hour session window; None = on pace (or reset already passed / implausible).
+
+        A session % with no reset time can't be paced, so it takes the slow lane (1 agent), never burst.
+        """
         w = u.session
-        if w is None or w.resets is None:
+        if w is None:
             return None
+        if w.resets is None:
+            return Gate(1, f"session {w.pct:.0f}% used, reset time unknown: pacing to 1 agent")
         now = self.clock()
         left = (w.resets - now).total_seconds()
         if left <= 0 or left > SESSION_SECONDS:
@@ -86,6 +91,21 @@ class SubscriptionBudget:
         resume = w.resets - dt.timedelta(seconds=SESSION_SECONDS * (1 - min(need, 100) / 100))
         resume = min(max(resume, now + dt.timedelta(minutes=1)), w.resets)
         return Gate(0, f"{text}: pacing, waiting for the window to catch up", resume)
+
+    @staticmethod
+    def _named(u: usage_mod.Usage) -> list[tuple[str, usage_mod.Window]]:
+        return ([("session", u.session)] if u.session else []) + [
+            ("weekly" if len(u.weeks) == 1 else f"weekly {i + 1}", w) for i, w in enumerate(u.weeks)]
+
+    def unknown_reset_windows(self, u: usage_mod.Usage) -> list[str]:
+        """Names of windows that report a % but no reset time."""
+        return [n for n, w in self._named(u) if w.resets is None]
+
+    def inconsistent_windows(self, u: usage_mod.Usage) -> list[str]:
+        """Windows whose time left exceeds their stated span. Warning only, never drives pacing."""
+        now = self.clock()
+        return [n for n, w in self._named(u)
+                if w.span_s and w.resets and (w.resets - now).total_seconds() > w.span_s]
 
     def ticket_over_budget(self, ticket_id: str) -> bool:
         return False

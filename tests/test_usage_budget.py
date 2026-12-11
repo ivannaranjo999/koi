@@ -128,8 +128,25 @@ def test_pace_wait_has_reason_and_capped_resume(cfg, tmp_path):
     assert now < g.resume_at <= _END
 
 
-def test_pace_unknown_timing_never_blocks(cfg, tmp_path):
-    assert _paced(cfg, tmp_path, 35, 0, resets=None).gate().allowed == 3
+def test_pace_unknown_reset_takes_slow_lane(cfg, tmp_path):
+    g = _paced(cfg, tmp_path, 35, 0, resets=None).gate()
+    assert g.allowed == 1 and "reset time unknown" in g.reason
+    assert _paced(cfg, tmp_path, 5, 0, resets=None).gate().allowed == 1  # even when low: never burst
+    assert _paced(cfg, tmp_path, 35, 0, "burst", resets=None).gate().allowed == 3
+    assert _paced(cfg, tmp_path, 75, 0, resets=None).gate().allowed == 0  # reserve line still stops
+
+
+def test_unknown_reset_and_inconsistent_windows(cfg, tmp_path):
+    b = _paced(cfg, tmp_path, 5, 50, resets=None)
+    assert b.unknown_reset_windows(b.usage()) == ["session", "weekly"]
+    b = _paced(cfg, tmp_path, 5, 50)
+    assert b.unknown_reset_windows(b.usage()) == ["weekly"]
+    assert b.inconsistent_windows(b.usage()) == []
+    b.usage().session.span_s = 3600  # 2.5 h left of a 1 h span
+    assert b.inconsistent_windows(b.usage()) == ["session"]
+
+
+def test_pace_odd_timing_never_blocks(cfg, tmp_path):
     b = _paced(cfg, tmp_path, 35, 0)
     b.clock = lambda: _END + dt.timedelta(hours=1)  # reset already passed
     assert b.gate().allowed == 3
@@ -173,3 +190,49 @@ def test_cached_unknown_usage_is_not_a_new_failure(cfg, tmp_path):
     for _ in range(5):
         b.gate()
     assert calls == [1] and b.read_failures == 1
+
+
+FIX = __import__("pathlib").Path(__file__).parent / "fixtures" / "usage"
+NOW2 = dt.datetime(2026, 12, 11, 12, 0, tzinfo=MADRID)
+
+
+def _fx(name):
+    return usage.parse((FIX / name).read_text(), NOW2)
+
+
+def test_fixture_old_format():
+    u = _fx("old.txt")
+    assert u.session.pct == 63 and u.weeks[0].pct == 75
+    assert u.session.resets == dt.datetime(2026, 12, 8, 15, 10, tzinfo=MADRID).replace(year=2027)
+    assert u.session.span_s is None and u.weeks[0].day is None
+
+
+def test_fixture_new_format():
+    u = _fx("new.txt")
+    assert u.session.pct == 72
+    assert u.session.resets == dt.datetime(2026, 12, 11, 18, 40, tzinfo=MADRID)
+    assert (u.session.span_part_s, u.session.span_s) == (4 * 3600 + 23 * 60, 5 * 3600)
+    assert u.weeks[0].pct == 73
+    assert u.weeks[0].resets == dt.datetime(2026, 12, 15, 19, 0, tzinfo=MADRID)
+    assert u.weeks[0].day == (3, 7)
+
+
+def test_fixture_reordered_and_unknown_segments():
+    u = _fx("reordered.txt")
+    assert u.session.resets == dt.datetime(2026, 12, 11, 18, 40, tzinfo=MADRID)
+    assert u.session.span_s == 5 * 3600
+    assert u.weeks[0].resets == dt.datetime(2026, 12, 15, 19, 0, tzinfo=MADRID)
+    assert u.weeks[0].day == (3, 7)
+
+
+def test_fixture_garbage():
+    assert _fx("garbage.txt") is None
+
+
+def test_comma_separated_reset_still_works():
+    u = usage.parse("Current session: 10% used, resets 3pm (Europe/Madrid)", NOW2)
+    assert u.session.resets == dt.datetime(2026, 12, 11, 15, 0, tzinfo=MADRID)
+
+
+def test_fetch_raw_none_on_failure():
+    assert usage.fetch_raw("/nonexistent/claude-bin") is None

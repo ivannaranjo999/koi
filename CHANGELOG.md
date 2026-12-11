@@ -2,8 +2,10 @@
 
 ## Unreleased
 - The agent image gets headless Chromium and a `koi-shot` helper (screenshot or text of a local page); `koi image build --no-browser` skips it; `koi doctor` has a non-required `browser` check ([T-183]).
+- `pace: even` with a session % but no reset time now runs 1 agent instead of bursting, and koi logs one `usage_timing` event (also for timing that contradicts the window span); `pace: burst` unchanged ([T-217]).
 
 ## v0.3.4 (2026-12-11)
+- `/usage` parser reads reset times after extra `·` segments (`4h 23m of 5h`, `day 3 of 7`) in any order; `Window` gains `span_s`, `span_part_s`, `day`; new `usage.fetch_raw` ([T-216]).
 - Conflict rule commands and the in-flight branch refresh (`integrate_early`, also once after each start) run on the background pool: the loop no longer freezes on them; `integrate_early(wait=False)`, `refresh:<id>`/`rules:<id>` jobs, stale `integrate-*` dirs removed at start ([T-214]).
 
 ## v0.3.3 (2026-12-11)

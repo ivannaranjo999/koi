@@ -9,6 +9,11 @@ Example text (Claude Code 2.1.339):
 
     Current session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)
     Current week (all models): 75% used · resets Dec 8, 7pm (Europe/Madrid)
+
+Newer versions put extra `·` segments between the percentage and the reset time:
+    Current session: 72% used · 4h 23m of 5h · resets Dec 11, 6:40pm (Europe/Madrid)
+    Current week (all models): 73% used · day 3 of 7 · resets Dec 15, 7pm (Europe/Madrid)
+The `resets` segment may sit anywhere after `% used`; unknown segments are ignored.
 """
 
 from __future__ import annotations
@@ -24,7 +29,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 _LINE = re.compile(
     r"^\s*Current (?P<kind>session|week)[^:\n]*:\s*(?P<pct>\d+(?:\.\d+)?)\s*%\s*used"
-    r"(?:\s*[·\-|,]\s*resets\s+(?P<reset>[^\n]+))?",
+    r"(?P<rest>[^\n]*)",
     re.I | re.M,
 )
 _RESET = re.compile(
@@ -39,6 +44,9 @@ _MONTHS = {m: i for i, m in enumerate(("jan feb mar apr may jun jul aug sep oct 
 class Window:
     pct: float
     resets: dt.datetime | None
+    span_s: float | None = None  # window length in seconds ("of 5h"); informational
+    span_part_s: float | None = None  # first duration of "4h 23m of 5h", in seconds
+    day: tuple[int, int] | None = None  # ("day 3 of 7") -> (3, 7)
 
 
 @dataclass
@@ -102,12 +110,37 @@ def parse_reset(text: str, now: dt.datetime) -> dt.datetime | None:
     return when
 
 
+_SEG_SPLIT = re.compile(r"\s*[·|]\s*")
+_DURATION = re.compile(r"(\d+(?:\.\d+)?)\s*([dhm])\b", re.I)
+_SPAN = re.compile(r"^(?P<a>(?:\d+(?:\.\d+)?\s*[dhm]\s*)+)of\s+(?P<b>(?:\d+(?:\.\d+)?\s*[dhm]\s*)+)$", re.I)
+_DAY = re.compile(r"^day\s+(\d+)\s+of\s+(\d+)$", re.I)
+
+
+def _seconds(text: str) -> float:
+    return sum(float(n) * {"d": 86400, "h": 3600, "m": 60}[u.lower()] for n, u in _DURATION.findall(text))
+
+
+def _window(pct: float, rest: str, now: dt.datetime) -> Window:
+    w = Window(pct, None)
+    for seg in _SEG_SPLIT.split(rest.strip().lstrip(",-").strip()):
+        seg = seg.strip().lstrip(",-").strip()
+        if not seg:
+            continue
+        if re.match(r"resets\b", seg, re.I):
+            if w.resets is None:
+                w.resets = parse_reset(seg[6:], now)
+        elif m := _SPAN.match(seg):
+            w.span_part_s, w.span_s = _seconds(m.group("a")), _seconds(m.group("b"))
+        elif m := _DAY.match(seg):
+            w.day = (int(m.group(1)), int(m.group(2)))
+    return w
+
+
 def parse(text: str, now: dt.datetime | None = None) -> Usage | None:
     now = now or dt.datetime.now().astimezone()
     usage = Usage(subscription="subscription" in text.lower(), raw=text)
     for m in _LINE.finditer(text):
-        reset = parse_reset(m.group("reset"), now) if m.group("reset") else None
-        window = Window(float(m.group("pct")), reset)
+        window = _window(float(m.group("pct")), m.group("rest"), now)
         if m.group("kind").lower() == "session":
             usage.session = window
         else:
@@ -124,10 +157,10 @@ def usage_env(environ: dict[str, str] | None = None) -> dict[str, str]:
     return {k: v for k, v in (environ if environ is not None else os.environ).items() if k not in _CREDENTIAL_VARS}
 
 
-def fetch(claude_bin: str = "claude", timeout: int = 60) -> Usage | None:
-    """Run `/usage` headless with the machine's normal Claude login.
+def fetch_raw(claude_bin: str = "claude", timeout: int = 60) -> str | None:
+    """Run `/usage` headless with the machine's normal Claude login; return its text.
 
-    Returns None if the CLI fails or the output is not understood.
+    Returns None if the CLI fails.
     """
     try:
         with tempfile.TemporaryDirectory(prefix="koi-usage-") as tmp:
@@ -144,4 +177,10 @@ def fetch(claude_bin: str = "claude", timeout: int = 60) -> Usage | None:
         return None
     if data.get("is_error"):
         return None
-    return parse(str(data.get("result", "")))
+    return str(data.get("result", ""))
+
+
+def fetch(claude_bin: str = "claude", timeout: int = 60) -> Usage | None:
+    """`fetch_raw` + `parse`. Returns None if the CLI fails or the output is not understood."""
+    text = fetch_raw(claude_bin, timeout)
+    return None if text is None else parse(text)
