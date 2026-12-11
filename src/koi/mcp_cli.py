@@ -12,11 +12,12 @@ import dataclasses
 import getpass
 import os
 import sys
+from pathlib import Path
 from typing import Any
 
 from koi import config as config_mod, mcp as mcp_mod, prompt, settings, workflow as w, yamledit
 
-ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign")
+ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import")
 _STAGE_DEFAULTS = {f.name: f.default for f in dataclasses.fields(w.Stage) if f.default is not dataclasses.MISSING}
 
 
@@ -406,6 +407,105 @@ def cmd_assign(args) -> int:
         return 0
     cli._changed(settings.write_file("project", pname, text), None, "project")
     return 0
+
+
+def _import_repo(pname: str | None) -> Path:
+    if pname:
+        ok, v = settings.read_path("project", pname, ["project", "repo"])
+        if ok and isinstance(v, str):
+            return Path(v).expanduser()
+    return Path.cwd()
+
+
+def _pick(args, cands: list[dict]) -> list[dict]:
+    """The candidates the user chose: by NAME arguments, or by number at a prompt. Never "all"."""
+    if args.names:
+        chosen, seen = [], set()
+        for n in args.names:
+            hit = next((c for c in cands if c["name"] == n), None)
+            if hit is None:
+                raise _fail(f"no candidate named {n!r} (run `koi mcp import` to see them)")
+            if n not in seen:
+                seen.add(n)
+                chosen.append(hit)
+        return chosen
+    if not prompt.interactive(args):
+        print("nothing imported: name the servers to copy (koi mcp import NAME ...), or run in a terminal to pick.")
+        return []
+    while True:
+        a = prompt.ask("Numbers to import, e.g. 1,3 (empty = none)")
+        if not a:
+            return []
+        try:
+            idx = [int(x) for x in a.replace(",", " ").split()]
+        except ValueError:
+            idx = []
+        if idx and all(1 <= i <= len(cands) for i in idx):
+            return [cands[i - 1] for i in dict.fromkeys(idx)]
+        print(f"  please enter numbers from 1 to {len(cands)}")
+
+
+def cmd_import(args) -> int:
+    from koi import mcp_import
+
+    scope, pname = _scope(args)
+    found, notes = mcp_import.discover(_import_repo(pname), Path.home(), getattr(args, "from_file", None))
+    for n in notes:
+        print(f"note: {n}", file=sys.stderr)
+    if not found:
+        print("no MCP servers found in .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml")
+        return 0
+    taken = _own(scope, pname)
+    for i, c in enumerate(found, 1):
+        s = c["server"]
+        what = s["command"] + (" " + " ".join(s.get("args", [])) if s.get("args") else "") if "command" in s else s["url"]
+        sec = len(s.get("secret_env", [])) + len(s.get("secret_headers", {}))
+        print(f"{i}) {c['name']}  [{c['source']}]  {what}" + (f"  ({sec} secret(s))" if sec else "")
+              + ("  (already defined here, will be skipped)" if c["name"] in taken else ""))
+    chosen = _pick(args, found)
+    done, secrets = [], {}
+    for c in chosen:
+        if c["name"] in taken or c["name"] in done:
+            print(f"skipped {c['name']}: already defined at this level")
+            continue
+        _validated(c["name"], c["server"])
+        _write(scope, pname, [*_path(scope), c["name"]], c["server"])
+        done.append(c["name"])
+        for var, val in c["secrets"].items():
+            secrets.setdefault(var, val)
+    if done:
+        print(f"imported (disabled, not assigned to any stage): {', '.join(done)}. "
+              f"Review, then `koi mcp enable NAME` and `koi mcp assign STAGE NAME`.")
+    _import_secrets(args, scope, pname, secrets)
+    return 0
+
+
+def _import_secrets(args, scope: str, pname: str | None, secrets: dict[str, str]) -> None:
+    """Store secret values found in the personal configs, only after a person confirms (prompt or --store-secrets)."""
+    if not secrets:
+        return
+    sc, n = _secret_files(scope, pname)
+    new = {k: v for k, v in secrets.items() if not _secret_is_set(pname, k)}
+    for k in secrets.keys() - new.keys():
+        print(f"note: {k} already has a value; left as it is", file=sys.stderr)
+    if not new:
+        return
+    where = settings.file_for(sc, n)
+    if not getattr(args, "store_secrets", False):
+        if not prompt.interactive(args) or not prompt.confirm(
+                f"Copy the value(s) of {', '.join(new)} into {where} (mode 600; never shown)?", False):
+            print(f"secret values not copied; set {', '.join(new)} yourself "
+                  f"(`koi mcp edit NAME --secret-from-env VAR`, or --store-secrets next time).", file=sys.stderr)
+            return
+    text = settings._read(sc, n)
+    try:
+        for k, v in new.items():
+            text = yamledit.env_set(text, k, v)
+    except ValueError as e:
+        raise _fail(str(e))
+    yamledit.backup(where)
+    yamledit.atomic_write(where, text, mode=0o600)
+    print(f"saved {len(new)} secret value(s) to {where} (mode 600; values are never shown)")
 
 
 def run(args) -> int:
