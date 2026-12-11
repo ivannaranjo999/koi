@@ -896,11 +896,11 @@ class Engine:
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = self._base_ref(t)
             existing = t.meta.get("branch")
-            tr = self._trailers([t])
+            author, tr = self._identity([t])
             if role == "planner" and existing and gitops.ref_exists(self.cfg.repo, f"refs/heads/{existing}"):
-                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing, tr)  # re-plan: see work so far
+                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing, tr, author)  # re-plan: see work so far
             else:
-                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr)
+                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
 
             ctx = workdir / "ctx"
             shutil.copy(t.path, ctx / "ticket.md")
@@ -967,9 +967,7 @@ class Engine:
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
                 secret_env=secrets,
-                env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
-                     "GIT_AUTHOR_EMAIL": "koi@localhost", "GIT_COMMITTER_EMAIL": "koi@localhost",
-                     "KOI_TICKET": t.id, "KOI_ROLE": role},
+                env=self._agent_env(t.id, role, author),
             )
             root = self.runner.agent_root(spec)
             if tool != "command":
@@ -1612,9 +1610,23 @@ class Engine:
         g = self.cfg.git
         return gitops.base_ref(self.cfg.repo, g.remote, gitops.branch_base(g, self._hotfix_lane(t)))
 
-    def _trailers(self, tickets) -> list[str]:
-        """`Co-authored-by` lines crediting the tickets' requesters (see `coauthor`); [] when off or unknown."""
-        return coauthor.trailers_for(tickets, self.cfg.git.co_author)
+    def _identity(self, tickets, lead: str | None = None) -> tuple[str | None, list[str]]:
+        """(author "Name <email>" or None, `Co-authored-by` lines) for commits made for these tickets, per
+        `git.commit_identity` (see `coauthor.commit_identity`). `lead` (the project human, for releases)
+        authors instead of the first requester."""
+        humans = list(tickets)
+        if lead:
+            humans.insert(0, lead)
+        g = self.cfg.git
+        return coauthor.commit_identity(g.commit_identity, humans, self.cfg.repo, g.co_author)
+
+    def _agent_env(self, ticket_id: str, role: str, author: str | None) -> dict[str, str]:
+        """Git identity env for an agent container: koi commits, but the human is the author in human-author mode."""
+        parsed = coauthor.parse(author) if author else None
+        name, email = parsed if parsed else ("koi", coauthor.KOI_EMAIL)
+        return {"GIT_AUTHOR_NAME": name, "GIT_COMMITTER_NAME": "koi",
+                "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_EMAIL": coauthor.KOI_EMAIL,
+                "KOI_TICKET": ticket_id, "KOI_ROLE": role}
 
     def merge(self, t: Ticket) -> bool:
         """Merge a ticket branch into the base: fresh base, merge commit, verify, push. Never forces.
@@ -1669,7 +1681,9 @@ class Engine:
             m = members[i]
             mb = m.meta["branch"]
             gitops.git("fetch", "-q", str(repo), f"+refs/heads/{mb}:refs/heads/{mb}", cwd=ws)
-            gitops.set_trailers(ws, self._trailers([m]))  # the hook also covers conclude_merge for this member
+            author, tr = self._identity([m])
+            gitops.set_trailers(ws, tr)  # the hook also covers conclude_merge for this member
+            gitops.set_author(ws, author)
             ok, res = gitops.merge_keep_conflict(ws, mb, f"{m.id}: {m.title} (merged by koi)")
             if ok:
                 info = str(res)
@@ -1770,7 +1784,7 @@ class Engine:
             self._needs_human(t, f"hotfix: release branch {rel} does not exist")
             return False
         ok, res = gitops.merge_in_workspace(repo, ws, rel_ref, branch, f"{t.id}: {t.title} (merged by koi)",
-                                            self._trailers([t]))
+                                            *reversed(self._identity([t])))
         if not ok:
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "
@@ -1832,7 +1846,8 @@ class Engine:
         ws = self.cfg.runs_dir / f"merge-back-{t.id}"
         shutil.rmtree(ws, ignore_errors=True)
         try:
-            gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, work), None)
+            author, tr = self._identity([t])
+            gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, work), None, tr, author)
             gitops.git("fetch", "-q", str(repo), f"+refs/tags/{tag}:refs/tags/{tag}", cwd=ws)
             ok, info = gitops.merge_into_workspace(ws, f"refs/tags/{tag}^{{commit}}", f"Merge {rel} ({tag}) into {work}")
             if ok:
@@ -1912,9 +1927,7 @@ class Engine:
                 tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool=self.cfg.tool,
                 max_budget_usd=self.budget.run_budget_usd(m.id),
                 secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
-                env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
-                     "GIT_AUTHOR_EMAIL": "koi@localhost", "GIT_COMMITTER_EMAIL": "koi@localhost",
-                     "KOI_TICKET": m.id, "KOI_ROLE": "resolver"},
+                env=self._agent_env(m.id, "resolver", self._identity([m])[0]),
             )
             root = self.runner.agent_root(spec)
             (ctx / "system.md").write_text(prompts.system_prompt("resolver", self.cfg.roles_dir))
@@ -2294,8 +2307,9 @@ class Engine:
                 gitops.fetch_remote(repo, remote)
             gitops.ensure_work_branch(repo, remote, work, rel)
             work_ref = gitops.base_ref(repo, g.remote, work)
-            tr = self._trailers(self._ticket_or_none(i) for i in included)
-            gitops.prepare_workspace(repo, ws, work_ref, None, tr)
+            author, tr = self._identity([self._ticket_or_none(i) for i in included],
+                                        lead=coauthor.project_human(repo, g.co_author))
+            gitops.prepare_workspace(repo, ws, work_ref, None, tr, author)
             rel_sha = gitops.git("rev-parse", "HEAD", cwd=ws)
             if work != rel:
                 rel_ref = gitops.base_ref(repo, g.remote, rel)
