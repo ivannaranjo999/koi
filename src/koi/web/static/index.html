@@ -143,7 +143,10 @@ fieldset.setg{border:1px solid var(--line);border-radius:12px;margin:0 0 14px;pa
 fieldset.setg legend{padding:0 8px;color:var(--koi2);font-weight:600;text-transform:capitalize}
 .setf{padding:10px 0;border-bottom:1px solid rgba(29,81,99,.5)}
 .setf:last-child{border-bottom:0}
-.setf label.name{display:block;font-weight:600;margin-bottom:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.setf label.name{display:block;font-weight:600;margin-bottom:4px;font-size:13.5px}
+.setf label.name .key{margin-left:8px;font-weight:400;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+.setf .ro{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.setshow{display:inline-flex;gap:6px;align-items:center;font-size:12.5px}
 .setf .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .setf .ctl input:not([type=checkbox]),.setf .ctl select{flex:1;min-width:160px;max-width:420px}
 .setf input[type=checkbox]{width:20px;height:20px;accent-color:var(--koi)}
@@ -657,7 +660,7 @@ async function loadModels(){
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
-const SET = {scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
+const SET = {showAll:false, scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
 const setUrl = scope => scope==="global" ? "/api/settings" : `/api/projects/${scope}/settings`;
 function setScopeNow(){
   const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
@@ -671,13 +674,22 @@ async function loadSettings(keepErrors){
   renderSettings();
 }
 function setText(v){ return v===null||v===undefined ? "" : Array.isArray(v) ? v.join(", ") : String(v); }
+function setHidden(s){
+  const m = SET.data && SET.data.billing_mode;
+  return !SET.showAll && !!m && s.applies_to && s.applies_to!=="both" && s.applies_to!==m;
+}
+function machineField(s){
+  const v = s.type==="bool" ? (s.value?"on":"off") : (setText(s.value)||"none");
+  return el("div",{class:"setf"}, el("div",{class:"name"}, s.label||s.key, el("span",{class:"key",style:"margin-left:8px;font-weight:400;color:var(--muted);font-family:ui-monospace,monospace;font-size:11px"},s.key)),
+    el("div",{class:"ro"}, v, s.is_default?" (default)":""), s.help?el("div",{class:"help"},s.help+(s.readonly?" (read-only here; change it under Machine-wide, applies after a restart)":"")):"");
+}
 function setField(s){
   const id = "set-"+s.key.replace(/[^a-z0-9]/gi,"-");
   const wrap = el("div",{class:"setf","data-key":s.key});
   const err = SET.errors[s.key];
   const describe = [id+"-help"].concat(err?[id+"-err"]:[]).join(" ");
   const ctl = el("div",{class:"ctl"});
-  wrap.append(el("label",{class:"name",for:id},s.key));
+  wrap.append(el("label",{class:"name",for:id}, s.label||s.key, el("span",{class:"key"},s.key)));
   if (s.secret){
     const status = el("span",{class:"badge "+(s.set?"ok":"warn"),id:id+"-state"}, s.set?"set":"not set");
     const input = el("input",{type:"password",id,autocomplete:"new-password","data-secret":s.key,"aria-describedby":describe,
@@ -714,7 +726,8 @@ function renderSettings(){
   const sw = el("select",{id:"setScope","aria-label":"Settings scope",onchange:e=>{ SET.scope=e.target.value; SET.errors={}; loadSettings(); }},
     [["global","Machine-wide"]].concat(projects.map(n=>[n,"Project: "+n])).map(([v,t])=>{ const o=el("option",{value:v},t); o.selected=v===SET.scope; return o; }));
   const bar = el("div",{class:"setbar"}, el("label",{for:"setScope",class:"sr"},"Settings scope"), sw,
-    el("span",{class:"grow muted small"}, SET.scope==="global" ? "Applies to every project on this machine." : `Only for ${SET.scope}. Machine-wide values are not shown here.`),
+    el("span",{class:"grow muted small"}, SET.scope==="global" ? "Applies to every project on this machine." : `Only for ${SET.scope}. Machine-wide values are listed at the bottom.`),
+    SET.scope!=="global" && SET.data.billing_mode ? el("label",{class:"setshow"}, el("input",{type:"checkbox",id:"setShowAll",checked:SET.showAll,onchange:e=>{ SET.showAll=e.target.checked; renderSettings(); }}), `Show all (hiding ${SET.data.billing_mode==="api"?"subscription":"API"}-only fields)`) : "",
     el("button",{type:"button",class:"primary",id:"setSave",onclick:()=>saveSettings()},"Save changes"));
   const kids = [bar];
   if (SET.restart.size){
@@ -725,7 +738,7 @@ function renderSettings(){
   const errCount = Object.keys(SET.errors).filter(k=>k!=="_").length;
   if (errCount) kids.push(el("div",{class:"err",role:"alert"},`${errCount} setting${errCount>1?"s were":" was"} not saved. Fix the marked fields.`));
   for (const g of d.groups){
-    const items = d.settings.filter(s=>s.group===g.id); if (!items.length) continue;
+    const items = d.settings.filter(s=>s.group===g.id && !setHidden(s)); if (!items.length) continue;
     const fs = el("fieldset",{class:"setg"}, el("legend",{},g.id), el("div",{class:"muted small",style:"margin-bottom:4px"},g.help));
     const fams = new Map();
     for (const s of items){
@@ -737,6 +750,11 @@ function renderSettings(){
       fs.append(det);
     }
     kids.push(fs);
+  }
+  if (d.machine && d.machine.length){
+    const mg = el("details",{class:"setg fam",id:"setMachine"}, el("summary",{},`Machine-wide (${d.machine.length}, shared by all projects)`), d.machine.map(machineField));
+    mg.append(el("button",{type:"button",class:"ghost",onclick:()=>{ SET.scope="global"; SET.errors={}; loadSettings(); }},"Edit machine-wide settings"));
+    kids.push(mg);
   }
   pane.replaceChildren(...kids);
 }

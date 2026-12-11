@@ -614,7 +614,7 @@ def settings_view(project: str | None) -> dict:
     items = []
     for s in _settings_for(project):
         cur = settings_mod.get(secret_scope if s.secret else scope, name, s.key)
-        item = {"key": s.key, "type": s.type, "group": s.group, "help": s.help, "restart": s.restart,
+        item = {"key": s.key, "label": s.label, "applies_to": s.applies_to, "type": s.type, "group": s.group, "help": s.help, "restart": s.restart,
                 "secret": s.secret, "choices": list(s.choices), "min": s.min, "max": s.max,
                 "nullable": s.nullable, "family": s.family}
         if s.secret:
@@ -622,8 +622,25 @@ def settings_view(project: str | None) -> dict:
         else:
             item.update(default=s.default, value=cur["value"], is_default=cur["is_default"], set=cur["set"])
         items.append(item)
-    return {"scope": scope, "project": name, "restart_command": RESTART_COMMAND,
-            "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items}
+    out = {"scope": scope, "project": name, "restart_command": RESTART_COMMAND,
+           "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items}
+    if name:
+        out["billing_mode"] = settings_mod.get("project", name, "billing.mode")["value"]
+        out["machine"] = _machine_items()
+    return out
+
+
+def _machine_items() -> list[dict]:
+    """Machine-wide values for the project page: read-only, never secrets (edit them in the machine-wide scope)."""
+    rows = []
+    for s in settings_mod.all_settings():
+        if s.scope != "global" or s.secret:
+            continue
+        cur = settings_mod.get("global", None, s.key)
+        rows.append({"key": s.key, "label": s.label, "group": s.group, "help": s.help, "type": s.type,
+                     "value": cur["value"], "is_default": cur["is_default"], "restart": s.restart,
+                     "readonly": s.restart})
+    return rows
 
 
 def save_settings(project: str | None, body: dict) -> dict:
