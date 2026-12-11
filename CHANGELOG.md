@@ -3,6 +3,7 @@
 ## Unreleased
 
 ## v0.3.4 (2026-12-11)
+- `/usage` parser reads reset times after extra `·` segments (`4h 23m of 5h`, `day 3 of 7`) in any order; `Window` gains `span_s`, `span_part_s`, `day`; new `usage.fetch_raw` ([T-216]).
 - Conflict rule commands and the in-flight branch refresh (`integrate_early`, also once after each start) run on the background pool: the loop no longer freezes on them; `integrate_early(wait=False)`, `refresh:<id>`/`rules:<id>` jobs, stale `integrate-*` dirs removed at start ([T-214]).
 
 ## v0.3.3 (2026-12-11)

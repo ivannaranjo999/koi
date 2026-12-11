@@ -173,3 +173,49 @@ def test_cached_unknown_usage_is_not_a_new_failure(cfg, tmp_path):
     for _ in range(5):
         b.gate()
     assert calls == [1] and b.read_failures == 1
+
+
+FIX = __import__("pathlib").Path(__file__).parent / "fixtures" / "usage"
+NOW2 = dt.datetime(2026, 12, 11, 12, 0, tzinfo=MADRID)
+
+
+def _fx(name):
+    return usage.parse((FIX / name).read_text(), NOW2)
+
+
+def test_fixture_old_format():
+    u = _fx("old.txt")
+    assert u.session.pct == 63 and u.weeks[0].pct == 75
+    assert u.session.resets == dt.datetime(2026, 12, 8, 15, 10, tzinfo=MADRID).replace(year=2027)
+    assert u.session.span_s is None and u.weeks[0].day is None
+
+
+def test_fixture_new_format():
+    u = _fx("new.txt")
+    assert u.session.pct == 72
+    assert u.session.resets == dt.datetime(2026, 12, 11, 18, 40, tzinfo=MADRID)
+    assert (u.session.span_part_s, u.session.span_s) == (4 * 3600 + 23 * 60, 5 * 3600)
+    assert u.weeks[0].pct == 73
+    assert u.weeks[0].resets == dt.datetime(2026, 12, 15, 19, 0, tzinfo=MADRID)
+    assert u.weeks[0].day == (3, 7)
+
+
+def test_fixture_reordered_and_unknown_segments():
+    u = _fx("reordered.txt")
+    assert u.session.resets == dt.datetime(2026, 12, 11, 18, 40, tzinfo=MADRID)
+    assert u.session.span_s == 5 * 3600
+    assert u.weeks[0].resets == dt.datetime(2026, 12, 15, 19, 0, tzinfo=MADRID)
+    assert u.weeks[0].day == (3, 7)
+
+
+def test_fixture_garbage():
+    assert _fx("garbage.txt") is None
+
+
+def test_comma_separated_reset_still_works():
+    u = usage.parse("Current session: 10% used, resets 3pm (Europe/Madrid)", NOW2)
+    assert u.session.resets == dt.datetime(2026, 12, 11, 15, 0, tzinfo=MADRID)
+
+
+def test_fetch_raw_none_on_failure():
+    assert usage.fetch_raw("/nonexistent/claude-bin") is None
