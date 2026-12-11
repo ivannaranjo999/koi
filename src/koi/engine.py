@@ -21,6 +21,7 @@ from typing import Any
 
 from koi import budget as budget_mod
 from koi import sweep as sweep_mod
+from koi import mcp as mcp_mod
 from koi import modelstats
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton
@@ -650,7 +651,7 @@ class Engine:
         try:
             self.start_run(t, role, tool_override)
             return True
-        except executors.UnknownExecutorError as e:  # a tool this koi cannot run: a human picks another one
+        except (executors.UnknownExecutorError, executors.McpUnsupportedError) as e:  # a tool this koi cannot run: a human picks another one
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
             self._needs_human(t, str(e))
             return False
@@ -849,6 +850,11 @@ class Engine:
             tool = tool_override
         else:
             tool = self._tool(stage)
+        mcp_servers = [] if tool == "command" else mcp_mod.servers_for_stage(self.cfg.mcp.parsed(), stage)
+        if mcp_servers and not getattr(executors.get(tool), "mcp", False):
+            raise executors.McpUnsupportedError(f"MCP unsupported for tool {tool}: stage {stage.id} lists MCP "
+                                                f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
+                                                "use claude or codex for it, or remove `mcp:` from the stage")
         model, why_model = self.choose_model(t, role)
         if stage.model != "auto" and stage.model in TIERS:
             model, why_model = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}"
@@ -921,14 +927,23 @@ class Engine:
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
 
+            mcp_doc = mcp_rules = None
+            secrets = [] if tool == "command" else \
+                ["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"]
+            if mcp_servers:  # exactly the stage's servers; names of their secrets only, never values
+                allowed = self.cfg.mcp.parsed()
+                mcp_doc = mcp_mod.build_config(allowed, stage)
+                mcp_rules = mcp_mod.tool_rules(allowed, stage)
+                secrets += [n for n in mcp_mod.secret_names(allowed, stage) if n not in secrets]
+                (ctx / "mcp.json").write_text(json.dumps(mcp_doc, indent=2) + "\n")
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
+                mcp=mcp_doc, mcp_rules=mcp_rules,
                 tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
                 max_turns=stage.max_turns or self.cfg.roles[role].max_turns, tool=tool,
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
-                secret_env=[] if tool == "command" else
-                ["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
+                secret_env=secrets,
                 env={"GIT_AUTHOR_NAME": "koi", "GIT_COMMITTER_NAME": "koi",
                      "GIT_AUTHOR_EMAIL": "koi@localhost", "GIT_COMMITTER_EMAIL": "koi@localhost",
                      "KOI_TICKET": t.id, "KOI_ROLE": role},
@@ -942,6 +957,7 @@ class Engine:
                                     brain_missing, has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
                                     max_turns=spec.max_turns,
+                                    mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
