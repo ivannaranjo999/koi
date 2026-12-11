@@ -106,6 +106,6 @@ def agent_image_hash() -> str:
     return h.hexdigest()[:16]
 
 
-def build_image(tag: str) -> int:
-    return subprocess.call(["docker", "build", "--label", f"koi.code={agent_image_hash()}", "-t", tag,
-                            str(image_dir())])
+def build_image(tag: str, browser: bool = True) -> int:
+    return subprocess.call(["docker", "build", "--label", f"koi.code={agent_image_hash()}",
+                            "--build-arg", f"KOI_BROWSER={1 if browser else 0}", "-t", tag, str(image_dir())])

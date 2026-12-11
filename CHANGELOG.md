@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.3.8 (2026-12-11)
+- The agent image gets headless Chromium and a `koi-shot` helper (screenshot or text of a local page); `koi image build --no-browser` skips it; `koi doctor` has a non-required `browser` check ([T-183]).
+
 ## v0.3.7 (2026-12-11)
 - `koi doctor` tells apart a failed `/usage` read, a `/usage` text it does not understand and a window with an unknown reset time (the last two are non-blocking, the reset case paces on the safe lane) ([T-219]).
 
