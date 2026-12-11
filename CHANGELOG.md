@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Brain: `brain.settle` / `ops.settle_brain` settle pending notes of done-via-parts or dropped tickets without overwriting newer live notes ([T-203]).
 
 ## v0.2.5 (2026-12-11)
 - T-195: dashboard MCP tab: list, add/edit form (secrets write-only), enable switch, per-stage assignment with allow/deny tools and a confirm for writes-outside-repo servers, remove, project selector, phone layout.
