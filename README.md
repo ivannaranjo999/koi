@@ -399,7 +399,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `git.auto_merge` | bool | `false` |  | no | project and machine-wide | merge by itself once review and tests pass |
 | `git.verify_command` | str | `null` | or null | no | project and machine-wide | run on the merged code before pushing (null: skip) |
 | `git.co_author` | str | `null` | or null | no | project and machine-wide | Co-authored-by credit on commits: "Name <email>" (e.g. a GitHub noreply address) instead of the requester's git identity, or off for none (null: the requester) |
-| `git.commit_identity` | enum | `human-author` | human-author, koi-author, off | no | project and machine-wide | who authors commits: human-author (requester authors, koi co-authors), koi-author (koi authors, requester co-authors), off (no credit) |
+| `git.commit_identity` | enum | `human-author` | human-author \| koi-author \| off | no | project and machine-wide | who authors commits: human-author (the requester or git.co_author authors, koi is co-author), koi-author (koi authors, requester co-authors), off (no credit) |
 | `git.verify_timeout_min` | int | `20` | ≥ 1 | no | project and machine-wide | minutes the verify command may run |
 | `git.delete_merged_branch` | bool | `true` |  | no | project and machine-wide | delete a ticket branch after it is merged |
 | `git.self_update` | bool | `false` |  | no | project and machine-wide | this project is koi itself: pull and restart after merging |
