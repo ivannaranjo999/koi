@@ -165,6 +165,16 @@ class FakeRunner:
         return self.verify_result
 
 
+def settle(engine, timeout=10.0):
+    """Wait for the engine's background jobs (merge verify) and let it finish them (one `poll_background`)."""
+    import time
+    end = time.monotonic() + timeout
+    while engine.background.running() and time.monotonic() < end:
+        time.sleep(0.005)
+    time.sleep(0.01)
+    engine.poll_background()
+
+
 def write_result(spec, result: dict, handoff: str = "# handoff\nok\n", cost: float = 0.01, is_error=False, text="done"):
     out = spec.workdir / "out"
     (out / "result.json").write_text(json.dumps(result))

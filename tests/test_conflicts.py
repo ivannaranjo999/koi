@@ -6,7 +6,7 @@ import textwrap
 from koi import config as config_mod
 from koi import conflicts, gitops, paths
 
-from conftest import git, write_result
+from conftest import git, settle, write_result
 from test_engine import make_engine
 
 LINES = [f"line {i}\n" for i in range(1, 11)]
@@ -173,6 +173,7 @@ def test_real_conflict_is_fixed_by_the_resolver_then_verified_and_pushed(cfg, tm
     assert "feature" not in git("show", "main:app.py", cwd=remote)  # nothing pushed yet
     assert e.board.get(t.id).status == "ready_to_merge"
     e.check_runs()
+    settle(e)
     t2 = e.board.get(t.id)
     assert t2.status == "done"
     assert "base and feature" in git("show", "main:app.py", cwd=remote)
@@ -192,6 +193,7 @@ def test_resolver_human_actions_are_recorded_on_the_ticket(cfg, tmp_path):
     e, t, remote = _scenario(cfg, tmp_path, agent, {"app.py": _replace(1, "base\n")}, {"app.py": _replace(1, "feature\n")})
     assert e.merge(t) is False
     e.check_runs()
+    settle(e)
     t2 = e.board.get(t.id)
     assert t2.status == "done"  # a non-blocking action does not hold the merge back
     acts = t2.human_actions
@@ -260,7 +262,9 @@ def test_resolution_that_fails_verify_is_never_pushed(cfg, tmp_path):
     before = git("rev-parse", "main", cwd=remote)
     e.merge(t)
     e.check_runs()
+    settle(e)
     e.check_runs()
+    settle(e)
     assert git("rev-parse", "main", cwd=remote) == before
     assert e.runner.verified == ["make test", "make test"]
     t = e.board.get(t.id)
@@ -392,30 +396,12 @@ def test_resolver_model_tiers(cfg):
     assert e._resolver_model(t, 0) == "opus"
 
 
-def test_merge_verify_command_marks_the_engine_busy_and_clears_it(cfg, tmp_path):
+def test_merge_verify_command_runs_in_the_background_without_marking_the_engine_busy(cfg, tmp_path):
     cfg.git.verify_command = "make test"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(5, "feature\n")})  # different lines: merges cleanly
-    seen = []
-    orig = e.runner.run_command
-
-    def spy(ws, command, timeout_s):
-        seen.append(e.busy)
-        return orig(ws, command, timeout_s)
-
-    e.runner.run_command = spy
-    e.merge(t)
-    assert seen == [f"running merge tests for {t.id}"]
+    assert e.merge(t) is False  # tests run in the background
     assert e.busy is None
-
-    def boom(ws, command, timeout_s):
-        seen.append(e.busy)
-        raise RuntimeError("x")
-
-    e.runner.run_command = boom
-    e.board.update(t.id, status="ready_to_merge")
-    try:
-        e.merge(e.board.get(t.id))
-    except RuntimeError:
-        pass
-    assert e.busy is None
+    settle(e)
+    assert e.runner.verified == ["make test"]
+    assert e.board.get(t.id).status == "done"

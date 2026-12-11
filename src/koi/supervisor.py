@@ -186,6 +186,7 @@ class Supervisor:
         for e in self.engines.values():
             self._guard(e, e.ensure_work_branch, "updating in-flight branches")
             self._guard(e, e.check_runs, "checking runs")
+            self._guard(e, getattr(e, "poll_background", lambda: None), "finishing merges")
             self._guard(e, e.sync_remote, "updating in-flight branches")
             self._guard(e, e._close_split_parents, "closing split parents")
             self._guard(e, e._settle_brain_pending, "settling brain notes")
@@ -405,7 +406,9 @@ class Supervisor:
                             for i, w in enumerate(usage.windows)],
                 "reserve_for_me": self.sub_budget.cfg.billing.reserve_for_me,
             },
-            "projects": {name: dict(zip(("state", "detail"), e.project_state())) for name, e in self.engines.items()},
+            "projects": {name: {**dict(zip(("state", "detail"), e.project_state())),
+                                **({"background": bg} if (bg := getattr(e, "background_state", list)()) else {})}
+                         for name, e in self.engines.items()},
         }
         path = state_path()
         path.parent.mkdir(parents=True, exist_ok=True)
