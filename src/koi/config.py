@@ -178,6 +178,13 @@ class BrainConfig:
 
 
 @dataclass
+class SweepConfig:
+    enabled: bool = False  # while paused, run the tests on the work/release branch tips and file bug / flaky tickets
+    reruns: int = 3  # reruns of failing tests (all fail = failing, any pass = flaky)
+    interval_h: float = 12  # least hours between sweeps of one branch (an unchanged tip is not swept again within it)
+
+
+@dataclass
 class TelegramConfig:
     chat_ids: list[int] = field(default_factory=list)
 
@@ -194,6 +201,7 @@ class Config:
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    sweep: SweepConfig = field(default_factory=SweepConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
@@ -470,6 +478,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
+        sweep=_build(SweepConfig, raw.get("sweep")),
         workflow=_build_workflow(raw.get("workflow")),
         tool=tool,
         fallback_tool=fallback_tool,

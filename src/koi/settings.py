@@ -46,6 +46,7 @@ GROUPS = {
     "notifications": "Telegram",
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
+    "sweep": "test sweeps while koi is paused",
     "general": "dashboard, where projects live, project on/off",
 }
 
@@ -257,6 +258,12 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                               {"min": 0}),
         "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
         "skeleton": ("bool", "brain", "give agents code outlines per ticket area and refresh them while paused", {}),
+    }),
+    "sweep": (config_mod.SweepConfig, {
+        "enabled": ("bool", "sweep", "while paused, run the tests on the work and release branch tips and file "
+                    "bug / flaky tickets (no AI tokens)", {}),
+        "reruns": ("int", "sweep", "reruns of failing tests (all fail: failing, any pass: flaky)", {"min": 0}),
+        "interval_h": ("float", "sweep", "least hours between sweeps of one branch", {"min": 0}),
     }),
     "telegram": (config_mod.TelegramConfig, {
         "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),
