@@ -1896,6 +1896,9 @@ class Engine:
             gitops.git("commit", "-q", "-m", f"Release prep {tag}" if split else f"Release {tag}", cwd=ws)
             work_tip = gitops.git("rev-parse", "HEAD", cwd=ws)
             notes = release_mod.section_text(changelog.read_text(), new_version)
+            partial = self._partial_release_lines(included)
+            if partial:
+                notes = (notes + "\n\n" if notes else "") + "Partly finished ideas:\n\n" + "\n".join(partial)
             if split:  # ONE merge commit on the release branch: first-parent history = list of releases
                 if not gitops.is_ancestor(ws, rel_sha, "HEAD"):
                     raise release_mod.ReleaseError(f"release branch {rel} is not an ancestor of {work}")
@@ -1925,6 +1928,27 @@ class Engine:
         if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
             self._self_update_after_release(tag)
         return new_version
+
+    def _partial_release_lines(self, included: list[str]) -> list[str]:
+        """`part N of M of T-x` lines for released tickets whose parent idea still has open children."""
+        from koi import release as release_mod
+
+        try:
+            everything = self.board.tickets()
+        except Exception:  # noqa: BLE001 - release notes are optional
+            return []
+        counts: dict[str, list[int]] = {}
+        parents: dict[str, str | None] = {}
+        for t in everything:
+            parent = t.meta.get("parent")
+            parent = str(parent) if parent else None
+            parents[t.id] = parent
+            if parent and t.status != "dropped":
+                c = counts.setdefault(parent, [0, 0])
+                c[1] += 1
+                c[0] += t.status == "done"
+        pairs = [(i, parents.get(i)) for i in included]
+        return release_mod.partial_notes(pairs, {k: (v[0], v[1]) for k, v in counts.items()})
 
     def _self_update_after_release(self, tag: str) -> None:
         """koi's own checkout follows the release branch: if it is on it (and now at the release), restart."""
