@@ -8,6 +8,7 @@ import subprocess
 from dataclasses import dataclass
 
 from koi import gitops, migrate, paths, usage
+from koi import config as config_mod
 from koi.config import Config
 
 
@@ -168,9 +169,21 @@ def check_routing(cfg: Config) -> list[Check]:
                   "optional: remove them from models.routing", required=False)]
 
 
+def check_dashboard_lan(cfg: Config) -> list[Check]:
+    try:
+        on = config_mod.load_global().dashboard_lan
+    except Exception:
+        return []
+    if not on:
+        return []
+    return [Check("dashboard on the LAN", False, "dashboard reachable on the local network over plain HTTP",
+                  "use only a network you trust; turn off with `koi dash --no-lan`; `koi dash revoke --all` signs devices out",
+                  required=False)]
+
+
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram, check_layout, check_tickets, check_routing):
+    for fn in (check_repo, check_runner, check_credentials, check_env_perms, check_usage, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan):
         checks.extend(fn(cfg))
     return checks
 
