@@ -29,7 +29,7 @@ def test_models_empty(proj, capsys):
     assert cli.main(["models"]) == 0
     assert "no data yet" in capsys.readouterr().out
     assert cli.main(["models", "--json"]) == 0
-    assert json.loads(capsys.readouterr().out) == {"rows": [], "picks": [], "learning": True}
+    assert json.loads(capsys.readouterr().out) == {"rows": [], "picks": [], "learning": True, "min_samples": 5}
 
 
 def test_models_populated_text_and_json(proj, capsys):
@@ -73,6 +73,7 @@ def test_web_models_endpoint(web, home):  # noqa: F811
     seed(Store(cfg.db_path), good=6)
     d = json.loads(call(web + "/api/projects/webby/models")[1])
     assert d["rows"][0]["judged"] == 6 and d["picks"]
+    assert d["min_samples"] == config_mod.load("webby").models.learning.min_samples
     assert call(web + "/api/projects/nope/models")[0] == 404
 
 

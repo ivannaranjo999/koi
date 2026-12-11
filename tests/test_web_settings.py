@@ -115,3 +115,18 @@ def test_page_has_settings_tab():
     html = (server.STATIC / "index.html").read_text()
     assert 'data-tab="settings"' in html and 'id="tab-settings"' in html
     assert 'type:"password"' in html and "Reset to default" in html and "Restart koi to apply" in html
+
+
+def test_labels_applies_to_and_machine_section(web):
+    p = json.loads(call(web + "/api/projects/webby/settings")[1])
+    by = {s["key"]: s for s in p["settings"]}
+    assert by["billing.per_day_usd"]["applies_to"] == "api"
+    assert by["billing.pace"]["applies_to"] == "subscription"
+    assert by["git.push"]["applies_to"] == "both"
+    assert all(s["label"] for s in p["settings"]) and by["git.push"]["label"] == "Push branches"
+    assert p["billing_mode"] in ("subscription", "api")
+    mk = {m["key"] for m in p["machine"]}
+    assert "dashboard_port" in mk and all(m["readonly"] for m in p["machine"])
+    assert not any(k.isupper() for k in mk) and SECRET not in json.dumps(p)
+    g = json.loads(call(web + "/api/settings")[1])
+    assert "machine" not in g and all("label" in s for s in g["settings"])

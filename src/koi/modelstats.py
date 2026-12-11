@@ -121,7 +121,7 @@ def report(store, cfg, now: dt.datetime | None = None) -> dict:
         if cfg.roles[role].model != "auto":
             model, reason = cfg.roles[role].model, f"fixed by {role} config"
         else:
-            model, reason = models[default], f"default routing: too few samples → {models[default]}"
+            model, reason = models[default], f"default routing: too few samples (needs {lc.min_samples} judged runs) → {models[default]}"
             if not lc.enabled:
                 reason = f"default routing: learning is off → {models[default]}"
             else:
@@ -130,7 +130,7 @@ def report(store, cfg, now: dt.datetime | None = None) -> dict:
                     model, reason = models[max(c.tier, default) if rk == "sensitive" else c.tier], c.reason
         picks.append({"tool": tool, "role": role, "complexity": complexity, "risk": risk,
                       "model": model, "reason": reason})
-    return {"rows": rows, "picks": picks, "learning": lc.enabled}
+    return {"rows": rows, "picks": picks, "learning": lc.enabled, "min_samples": lc.min_samples}
 
 
 def report_text(rep: dict, role: str | None = None) -> str:
