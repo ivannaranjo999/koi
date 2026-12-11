@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi doctor` tells apart a failed `/usage` read, a `/usage` text it does not understand and a window with an unknown reset time (the last two are non-blocking, the reset case paces on the safe lane) ([T-219]).
 
 ## v0.3.5 (2026-12-11)
 - `pace: even` with a session % but no reset time now runs 1 agent instead of bursting, and koi logs one `usage_timing` event (also for timing that contradicts the window span); `pace: burst` unchanged ([T-217]).

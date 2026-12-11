@@ -126,16 +126,45 @@ def test_env_perms(cfg):
     assert len(doctor.check_env_perms(cfg)) == 2
 
 
+USAGE_FIX = __import__("pathlib").Path(__file__).parent / "fixtures" / "usage"
+
+
 def test_usage(cfg, monkeypatch):
-    monkeypatch.setattr(usage, "fetch", lambda *a, **k: None)
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
     assert not doctor.check_usage(cfg)[0].ok
-    u = usage.parse("subscription\nCurrent session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)",
-                    now=dt.datetime(2026, 12, 8, 12, 0, tzinfo=ZoneInfo("Europe/Madrid")))
-    monkeypatch.setattr(usage, "fetch", lambda *a, **k: u)
+    text = "subscription\nCurrent session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)"
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: text)
     c = doctor.check_usage(cfg)[0]
     assert c.ok and "63%" in c.detail
     cfg.billing.mode = "api"
     assert doctor.check_usage(cfg) == []
+
+
+def test_usage_cli_failure_is_blocking(cfg, monkeypatch):
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
+    [c] = doctor.check_usage(cfg)
+    assert c.name == "subscription usage" and not c.ok and c.required
+
+
+def test_usage_format_not_understood(cfg, monkeypatch):
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: (USAGE_FIX / "garbage.txt").read_text())
+    [c] = doctor.check_usage(cfg)
+    assert c.name == "subscription usage format" and not c.ok and not c.required
+    assert "usage format not understood" in c.detail and "koi usage --full" in c.fix
+
+
+def test_usage_reset_unknown_names_the_window(cfg, monkeypatch):
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: (USAGE_FIX / "no_reset.txt").read_text())
+    [c] = doctor.check_usage(cfg)
+    assert c.name == "subscription usage reset" and not c.ok and not c.required
+    assert "reset time unknown for session, week" in c.detail
+    assert "safe lane" in c.detail
+
+
+def test_usage_ok_with_fixtures(cfg, monkeypatch):
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: (USAGE_FIX / "new.txt").read_text())
+    [c] = doctor.check_usage(cfg)
+    assert c.name == "subscription usage" and c.ok and "session 72%" in c.detail
 
 
 def test_telegram(cfg, monkeypatch):
@@ -151,10 +180,9 @@ def test_exit_code_and_no_secrets(cfg, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "SECRET-TG")
     cfg.runner.kind = "local"
     monkeypatch.setattr(doctor.shutil, "which", lambda n: "/bin/claude")
-    u = usage.parse("subscription\nCurrent session: 10% used")
-    monkeypatch.setattr(usage, "fetch", lambda *a, **k: u)
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: "subscription\nCurrent session: 10% used")
     text, code = doctor.doctor(cfg)
-    assert code == 0 and "SECRET" not in text
+    assert code == 0 and "SECRET" not in text and "reset time unknown" in text
     cfg.repo = cfg.repo / "missing"
     text, code = doctor.doctor(cfg)
     assert code == 1 and "SECRET" not in text and "✗" in text
@@ -164,7 +192,7 @@ def test_cli_doctor(cfg, monkeypatch, capsys):
     monkeypatch.setattr("koi.cli._cfg", lambda args: cfg)
     cfg.runner.kind = "local"
     monkeypatch.setattr(doctor.shutil, "which", lambda n: None)
-    monkeypatch.setattr(usage, "fetch", lambda *a, **k: None)
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
     assert main(["doctor"]) == 1
     assert "koi doctor" in capsys.readouterr().out
 
