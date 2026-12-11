@@ -2,6 +2,7 @@
 
 ## Unreleased
 - New pure `koi.skeleton` module: per-area outlines of Python/JS/TS source (`outline_python`, `outline_js`, `build`, `refresh` rewriting only areas whose `source_hash` changed); not wired into runs yet (T-171).
+- `koi.brainmaint`: AI-free brain checks (missing paths, broken links, oversize notes, unlisted source files) and an idempotent fix that appends unlisted files to an `## Unlisted files` section; `attention` lines for the rest (T-170).
 - Dashboard labels costs of subscription projects "API-equivalent (included in your plan)"; project summaries expose `billing_mode`; API projects unchanged (T-115).
 - T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.
 - Dashboard run drawer shows the run's `out/shots/` screenshots as thumbnails (`GET /api/projects/<n>/runs/<id>/shots` and `/shots/<file>`) (T-184).
