@@ -411,7 +411,8 @@ function renderHeader(o){
   $("#ver").textContent = "v"+o.version;
   const on = o.supervisor && o.supervisor.running;
   $("#supdot").className = "dot "+(on?"on":"off");
-  $("#sup").textContent = on ? `running · ${o.supervisor.max_agents_total ? "up to " + o.supervisor.max_agents_total + " agents" : "no total agent cap"}` : "not running: start it with `koi up -d`";
+  const act = on && (o.supervisor.activity || o.supervisor.busy) ? ` · busy: ${o.supervisor.activity || "working"}` : "";
+  $("#sup").textContent = on ? `running${act} · ${o.supervisor.max_agents_total ? "up to " + o.supervisor.max_agents_total + " agents" : "no total agent cap"}` : "not running: start it with `koi up -d`";
   const m = $("#meters"); m.replaceChildren();
   if (o.usage && o.usage.windows){
     const stop = (1-(o.usage.reserve_for_me||0))*100;

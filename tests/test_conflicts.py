@@ -390,3 +390,32 @@ def test_resolver_model_tiers(cfg):
     assert e._resolver_model(t, 0) == "sonnet" and e._resolver_model(t, 1) == "opus"
     cfg.roles["resolver"].model = "opus"
     assert e._resolver_model(t, 0) == "opus"
+
+
+def test_merge_verify_command_marks_the_engine_busy_and_clears_it(cfg, tmp_path):
+    cfg.git.verify_command = "make test"
+    e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
+                        {"app.py": _replace(5, "feature\n")})  # different lines: merges cleanly
+    seen = []
+    orig = e.runner.run_command
+
+    def spy(ws, command, timeout_s):
+        seen.append(e.busy)
+        return orig(ws, command, timeout_s)
+
+    e.runner.run_command = spy
+    e.merge(t)
+    assert seen == [f"running merge tests for {t.id}"]
+    assert e.busy is None
+
+    def boom(ws, command, timeout_s):
+        seen.append(e.busy)
+        raise RuntimeError("x")
+
+    e.runner.run_command = boom
+    e.board.update(t.id, status="ready_to_merge")
+    try:
+        e.merge(e.board.get(t.id))
+    except RuntimeError:
+        pass
+    assert e.busy is None
