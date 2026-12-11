@@ -1289,7 +1289,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "remove": "delete a server (refused while a stage uses it)",
         "enable": "let stages use the server again",
         "disable": "keep the definition but leave the server out of every run",
-        "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it)",
+        "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it; comments inside the workflow block are lost)",
     }},
     "workflow": {
         "action": {

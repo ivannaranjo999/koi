@@ -153,3 +153,36 @@ def test_approval_gate(proj, monkeypatch, capsys):
     assert run("assign", "review", "dangerous", "-p", "demo") == 1
     assert run("assign", "review", "dangerous", "-p", "demo") == 0
     assert config_mod.load("demo").mcp.parsed()["dangerous"].approved_stages == ["in_progress", "review"]
+
+
+def test_machine_wide_edit_enable_disable_remove(proj):
+    run("add", "m", "--command", "x")
+    assert run("edit", "m", "--description", "d") == 0
+    assert machine()["m"]["description"] == "d"
+    assert run("disable", "m") == 0
+    assert machine()["m"]["enabled"] is False
+    assert run("enable", "m") == 0
+    assert machine()["m"]["enabled"] is True
+    assert run("remove", "m") == 0
+    assert "m" not in machine()
+
+
+def test_remove_machine_wide_refused_when_project_stage_uses_it(proj, capsys):
+    run("add", "m", "--command", "x")
+    assert run("assign", "in_progress", "m", "-p", "demo") == 0
+    assert run("remove", "m") == 1
+    assert "in_progress" in capsys.readouterr().err
+    assert "m" in machine()
+
+
+def test_assign_failed_check_records_no_approval(proj, monkeypatch):
+    run("add", "dangerous", "--command", "x", "--writes-outside-repo")
+    from koi import settings
+
+    def boom(*a, **k):
+        raise ValueError("bad")
+
+    monkeypatch.setattr(settings, "check_text", boom)
+    before = paths.project_config("demo").read_text()
+    assert run("assign", "in_progress", "dangerous", "-p", "demo", "--approve") == 1
+    assert paths.project_config("demo").read_text() == before

@@ -389,15 +389,17 @@ def cmd_assign(args) -> int:
     st["mcp"] = [old_items.get(n, n) for n in wanted]
     if not wanted:
         st.pop("mcp", None)
+    text = settings._read("project", pname)
     for n in need:  # record the approval at project level (merged over a machine-wide definition)
         cur = list(_own("project", pname).get(n, {}).get("approved_stages") or eff[n].get("approved_stages") or [])
-        _write("project", pname, ["mcp", "servers", n, "approved_stages"], [*cur, stage_id])
-        print(f"approved {n} for stage {stage_id} in project {pname}")
-    text = settings.block_text("project", pname, "workflow", stages)
+        text = yamledit.set_value(text, ["mcp", "servers", n, "approved_stages"], [*cur, stage_id])
     try:
+        text = settings.block_text("project", pname, "workflow", stages, text=text)
         settings.check_text("project", pname, text)
     except ValueError as e:
         raise _fail(str(e))
+    for n in need:
+        print(f"approved {n} for stage {stage_id} in project {pname}")
     target = settings.file_for("project", pname)
     if text == target.read_text():
         print("unchanged (already that assignment)")
