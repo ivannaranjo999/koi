@@ -97,7 +97,9 @@ APPLIES_TO = {
 }
 LABELS = {
     "max_parallel": "Default agents at once", "projects_root": "Projects folder", "dashboard": "Start dashboard",
-    "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image", "tick_seconds": "Seconds between ticks",
+    "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",
+    "dashboard_lan": "Dashboard on the LAN", "dashboard_lan_bind": "LAN address", "dashboard_lan_hostname": "LAN host name",
+    "dashboard_device_days": "Paired device days", "tick_seconds": "Seconds between ticks",
     "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
     "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.slow_band": "Slow-down band",
@@ -151,6 +153,10 @@ _GLOBAL = {
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
     "dashboard_port": ("int", "general", "port of the web dashboard", {"min": 1, "max": 65535}),
     "dashboard_image": ("str", "general", "Docker image of the dashboard", {}),
+    "dashboard_lan": ("bool", "general", "also serve the dashboard on this machine's private LAN addresses (pairing needed)", {}),
+    "dashboard_lan_bind": ("str", "general", "private IP to serve on; empty = detect automatically (never 0.0.0.0 or public)", {}),
+    "dashboard_lan_hostname": ("str", "general", "optional extra name for the LAN dashboard, e.g. mypc.local", {}),
+    "dashboard_device_days": ("int", "general", "days a paired device stays signed in", {"min": 1, "max": 365}),
     "tick_seconds": ("int", "limits", "seconds between supervisor ticks", {"min": 1}),
 }
 
