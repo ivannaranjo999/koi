@@ -43,16 +43,37 @@ def _check_header(text: str) -> None:
         raise ValueError(f"secret in the arguments ({h.group(1)} header); use a header secret instead")
 
 
+def _check_url(text: str) -> None:
+    try:
+        u = urlsplit(text)
+        pairs = parse_qsl(u.query, keep_blank_values=True)
+        creds = u.username or u.password
+    except ValueError:
+        raise ValueError("unparseable url; refusing to import it")
+    if creds:
+        raise ValueError("credentials inside the url; use a header or env secret instead")
+    for k, v in pairs:
+        if SECRET_KEY.search(k) and v and not _is_ref(v):
+            raise ValueError(f"secret in the url query ({k}); use a header or env secret instead")
+
+
 def _check_inline_secrets(url: str | None, args: list[str]) -> None:
-    """Secrets given inside the URL or the command line cannot be moved to a secret name: refuse (ValueError)."""
+    """Secrets given inside the URL or the command line cannot be moved to a secret name: refuse (ValueError).
+    Over-refusing is safe (the server is skipped with a note); exotic encodings are a documented limit."""
     if url:
-        u = urlsplit(url)
-        if u.username or u.password:
-            raise ValueError("credentials inside the url; use a header or env secret instead")
-        for k, v in parse_qsl(u.query, keep_blank_values=True):
-            if SECRET_KEY.search(k) and v and not _is_ref(v):
-                raise ValueError(f"secret in the url query ({k}); use a header or env secret instead")
+        _check_url(url)
     for i, a in enumerate(args):
+        if "://" in a:
+            _check_url(a)
+        if a.startswith("-") and "=" in a:
+            rest = a.split("=", 1)[1]
+            if "://" in rest:
+                _check_url(rest)
+            if "=" in rest:
+                k, v = rest.split("=", 1)
+                if SECRET_KEY.search(k.strip()) and v and not _is_ref(v):
+                    raise ValueError(f"secret in the arguments ({k.strip()}); use an env secret instead")
+            _check_header(rest)
         m = re.match(r"^-*([^\s=:]+)\s*[=:]\s*(.*)$", a, re.S)
         if m and SECRET_KEY.search(m.group(1)) and m.group(2) and not _is_ref(m.group(2)):
             raise ValueError(f"secret in the arguments ({m.group(1)}); use an env secret instead")
@@ -60,10 +81,14 @@ def _check_inline_secrets(url: str | None, args: list[str]) -> None:
             _check_header(m.group(2))
         nxt = args[i + 1] if i + 1 < len(args) else ""
         if a.startswith("-") and "=" not in a and SECRET_KEY.search(a):
-            if nxt and not nxt.startswith("-") and not _is_ref(nxt):
+            if nxt and not nxt.startswith("-") and not _is_ref(nxt) and not re.fullmatch(r"[\d.]+", nxt):
                 raise ValueError(f"secret in the arguments ({a}); use an env secret instead")
         if a in ("--header", "-H", "--headers"):
             _check_header(nxt)
+            h = re.match(r"^\s*([^\s:=]+)\s*:\s*$", nxt)
+            val = args[i + 2] if i + 2 < len(args) else ""
+            if h and SECRET_KEY.search(h.group(1)) and val and not _is_ref(val):
+                raise ValueError(f"secret in the arguments ({h.group(1)} header); use a header secret instead")
 
 
 def convert(name: str, raw: Any) -> tuple[dict, dict[str, str]]:

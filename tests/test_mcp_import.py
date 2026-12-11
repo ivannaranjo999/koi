@@ -161,3 +161,24 @@ def test_inline_secrets_in_args_or_url_are_refused(home, repo, capsys):
     assert [c["name"] for c in found] == ["h3", "ok"]
     assert len(notes) == 6
     assert not any(s in " ".join(notes) for s in ("abc123", "zzz", "pw@", "hdr777", "hdr888"))
+
+
+def test_more_inline_secret_forms(home, repo):
+    bad = {
+        "e1": ["--env=API_TOKEN=abc123"],
+        "e2": ["https://x/mcp?api_key=zzz123"],
+        "e3": ["--url=https://x/mcp?token=zzz123"],
+        "e4": ["https://u:pw9@host/mcp"],
+        "e5": ["-H", "Authorization:", "Bearer x1y2"],
+        "e6": ["--header=Authorization: Bearer x1y2"],
+    }
+    good = {
+        "g1": ["--token=${TOK}"], "g2": ["--env=API_TOKEN=$TOK"],
+        "g3": ["--max-tokens", "100"], "g4": ["https://x/mcp"],
+    }
+    servers = {k: {"command": "x", "args": v} for k, v in {**bad, **good}.items()}
+    (repo / ".mcp.json").write_text(json.dumps({"mcpServers": servers}))
+    found, notes = mcp_import.discover(repo, home)
+    assert sorted(c["name"] for c in found) == sorted(good)
+    assert len(notes) == len(bad)
+    assert not any(s in " ".join(notes) for s in ("abc123", "zzz123", "pw9", "x1y2"))
