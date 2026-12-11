@@ -336,6 +336,8 @@ function relTime(ts){
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
 function money(v){ return "$"+(v||0).toFixed(2); }
+const SUB_COST_LABEL = "API-equivalent (included in your plan)";
+function costNote(mode){ return mode==="subscription" ? SUB_COST_LABEL : ""; }
 // "Name <email>" -> the name shown, the email as a tooltip (T-142). Text nodes only: the name is never parsed as HTML.
 function requestedBy(v){
   if (!v) return null;
@@ -398,6 +400,7 @@ function renderProjects(o){
         el("span",{}, el("b",{}, c.needs_human||0), " need you"),
         el("span",{}, el("b",{}, money(p.cost_today)), " today"),
         el("span",{}, el("b",{}, money(p.cost_month)), " month")),
+      p.billing_mode==="subscription" ? el("div",{class:"muted small",style:"margin-top:4px"}, "Costs are "+SUB_COST_LABEL) : null,
       p.state==="idle" ? el("div",{class:"idlebox"},"🌙 No more work here. Send an idea and the team starts again.") : null,
       p.paused ? el("div",{class:"idlebox",style:"border-color:var(--line);color:var(--muted);background:none"},"Paused by you.") : null);
     box.append(card);
@@ -467,7 +470,7 @@ async function renderProject(){
   state.project = d;
   const p = state.overview.projects.find(x=>x.name===name);
   $("#projTitle").textContent = name;
-  $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}`;
+  $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}${p.billing_mode==="subscription"?" · costs are "+SUB_COST_LABEL:""}`;
   $("#projPause").textContent = p.paused ? "Resume" : "Pause";
   // board
   const board = $("#tab-board");
