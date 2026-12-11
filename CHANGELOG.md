@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.3.6 (2026-12-11)
+- Usage windows without a reset time show "reset time unknown" in `koi usage`, `koi status` (a `usage:` line), the budget gate reason, `koi doctor` and the dashboard meter, instead of hiding it ([T-218]).
+
 ## v0.3.5 (2026-12-11)
 - `pace: even` with a session % but no reset time now runs 1 agent instead of bursting, and koi logs one `usage_timing` event (also for timing that contradicts the window span); `pace: burst` unchanged ([T-217]).
 
