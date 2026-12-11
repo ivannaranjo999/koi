@@ -38,7 +38,8 @@ def scores(store, now: dt.datetime | None = None, half_life_days: float = 30) ->
     rows = store.db.execute(
         "SELECT COALESCE(tool, 'claude') AS tool, role, COALESCE(complexity, '') AS complexity,"
         " COALESCE(risk, '') AS risk, model, quality, started_at, cost_usd, input_tokens, output_tokens,"
-        " cache_read_tokens FROM runs WHERE quality IS NOT NULL AND model IS NOT NULL")
+        " cache_read_tokens FROM runs WHERE quality IS NOT NULL AND model IS NOT NULL"
+        " AND fallback IS NULL")  # fallback runs (T-177) never teach the primary tool's table
     for r in rows:
         age_days = max(0.0, (now - _parse(r["started_at"])).total_seconds() / 86400)
         w = 0.5 ** (age_days / half_life_days)

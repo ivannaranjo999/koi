@@ -305,7 +305,7 @@ def _build_registry() -> dict[str, Setting]:
                        "agent tool that runs the roles; a workflow stage can override it", "general",
                        choices=tuple(executors.project_names())))
     out.append(Setting("fallback_tool", "project", "enum", "",
-                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off",
+                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run retries on the primary tool once the gate opens",
                        "general", choices=("", *executors.project_names())))
     out.append(Setting("fallback_stages", "project", "list_str", [],
                        "workflow stage ids allowed to fall back (empty = none; command stages never do)", "general"))

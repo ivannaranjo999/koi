@@ -81,7 +81,8 @@ class Store:
             self.db.execute("ALTER TABLE runs ADD COLUMN brain INTEGER DEFAULT 0")
         # Model learning (T-075). NULL = unknown: older runs are never judged.
         for name, decl in (("quality", "INTEGER"), ("complexity", "TEXT"), ("risk", "TEXT"),
-                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT")):
+                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"),
+                           ("fallback", "INTEGER")):  # 1 = ran on the fallback tool (T-177)
             if name not in cols:
                 self.db.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
 
@@ -114,11 +115,12 @@ class Store:
 
     # runs ---------------------------------------------------------------
     def add_run(self, ticket_id: str, role: str, model: str, *, complexity: str | None = None,
-                risk: str | None = None, tool: str = "claude", model_reason: str | None = None) -> int:
+                risk: str | None = None, tool: str = "claude", model_reason: str | None = None,
+                fallback: bool = False) -> int:
         cur = self.db.execute(
-            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason),
+            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason, fallback)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason, 1 if fallback else None),
         )
         self.db.commit()
         return int(cur.lastrowid)
