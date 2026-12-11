@@ -222,7 +222,7 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 | `koi config` · `koi config get\|set\|unset KEY [VALUE]` · `list [--group G]` · `edit [FILE]` · `path` | Show and change settings safely (interactive menu without arguments; see Configuration) |
 | `koi role list` · `edit NAME` · `diff NAME` · `reset NAME [--yes]` | Per-project role prompts: list built-in, override and custom roles, edit one in `$EDITOR` (copies the built-in first), show its diff, or reset it (see Agent roles above) |
 | `koi workflow show` · `edit` · `preset standard\|solo\|strict\|docs-only` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them (see Configuration) |
-| `koi digest [--mark]` | Plain-text digest (free, no AI): tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest |
+| `koi digest [--mark]` | Plain-text digest (free, no AI): tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also pushes it (event log + Telegram) when it pauses for usage, and daily after 08:00 local time (at most every 20 h, only if something merged, cost money or needs you); the dashboard shows it on the project card while paused |
 | `koi models [--role R] [--json]` | Learned model scores per role (judged/total runs, success rate, average cost and tokens) and which model koi would pick now, with the reason (free, no AI); the dashboard has the same under the Models tab and shows each run's model reason (`koi show`, runs list) |
 | `koi usage` · `koi cost [today\|week\|month]` · `koi doctor` | Usage (free), spend per role, cost per ticket (highest first, with run count), the 5 most expensive runs (run id, ticket, role, model, turns, cached tokens, cost; `-` when not recorded), merge conflicts by kind with their cost, and average tokens per run with and without the brain, setup check (also validates every ticket file's header) |
 
@@ -259,6 +259,7 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 | `/retry T-3 [note]` · `/done T-3` | Send back to work, or close |
 | `/pause [T-3]` · `/resume [T-3]` | Pause or resume koi or one ticket |
 | `/cost [today\|week\|month]` · `/usage` | Spend, usage |
+| `/digest` | The digest now (does not reset its period) |
 | `/release [X.Y.Z]` | Release now (same as `koi release`) |
 | `/stop` | Stop running agents and pause koi |
 | `/help` | Command list |
