@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New `docs/executors.md` (how to write an executor adapter, with `codex` as the template) and `tests/test_executor_codex.py` (T-097).
 
 ## v0.2.0 (2026-12-11)
 - Fix: review/testing tickets whose branch conflicts are left to the merge-time resolver when it is on; conflicts caused only by the base moving again are not counted toward `max_conflict_retries` (capped at 3x); notes say "rebase onto <work branch>" (T-186).
