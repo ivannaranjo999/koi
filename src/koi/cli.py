@@ -735,13 +735,27 @@ def _project_name(args) -> str:
 
 
 def _setting_scope(args, s) -> tuple[str, str | None]:
-    """Where a setting is read and written: secrets go to the shared file unless -p NAME (or project-only)."""
+    """Where a setting is read and written. Secrets go to the shared file unless -p/--project NAME (or
+    project-only). `--global` writes the machine-wide level: koi.yaml (`defaults:` for project keys) or secrets.env."""
+    from koi import settings
+
+    glob = getattr(args, "glob", False)
+    if glob and getattr(args, "project", None):
+        raise ValueError("--global and --project cannot be used together")
     if s.scope == "global":
         return "global", None
     if s.secret:
+        if glob:
+            if s.scope == "secret_project":
+                raise ValueError(f"{s.key} is set per project only (use --project NAME)")
+            return "secret_shared", None
         if s.scope == "secret_project" or getattr(args, "project", None):
             return "secret_project", _project_name(args)
         return "secret_shared", None
+    if glob:
+        if not settings.machine_wide_ok(s):
+            raise ValueError(f"{s.key} cannot be set machine-wide (per project only); use --project NAME")
+        return "global_default", None
     return "project", _project_name(args)
 
 
@@ -777,23 +791,26 @@ def _secret_input(args, s) -> str | None:
 
 
 def _config_rows(args, group: str | None):
+    """(rows, skipped, with_origin). Origin (project / machine-wide / built-in default) is shown once a project is known."""
     from koi import settings
 
+    try:
+        project = _project_name(args)
+    except SystemExit:
+        project = None
     rows, skipped = [], False
     for s in settings.all_settings(group):
-        try:
-            scope, name = _setting_scope(args, s)
-        except SystemExit:  # no project known: project settings are left out
+        if project is None and s.scope not in ("global", "secret_shared"):
             skipped = True
             continue
-        info = settings.get(scope, name, s.key)
+        info = settings.resolve(project, s.key)
         if s.secret:
             value, default = ("set" if info["set"] else "not set"), "-"
         else:
             value = settings.show(info["value"])
             default = "(required)" if s.key == "project.repo" else settings.show(s.default)
-        rows.append((s.key, value, default, "restart" if s.restart else "live"))
-    return rows, skipped
+        rows.append((s.key, value, default, "restart" if s.restart else "live", info["origin"]))
+    return rows, skipped, project is not None
 
 
 def _config_list(args) -> int:
@@ -802,11 +819,13 @@ def _config_list(args) -> int:
     if args.group and args.group not in settings.GROUPS:
         print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
         return 2
-    rows, skipped = _config_rows(args, args.group)
-    head = ("KEY", "VALUE", "DEFAULT", "APPLIES")
-    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(3)]
-    for r in [head, *rows]:
-        print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}")
+    rows, skipped, _ = _config_rows(args, args.group)
+    head = ("KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN")
+    n = 5
+    rows = [head, *rows]
+    widths = [max(len(r[i]) for r in rows) for i in range(n - 1)]
+    for r in rows:
+        print("  ".join(f"{c:<{widths[i]}}" if i < n - 1 else c for i, c in enumerate(r)))
     if skipped:
         print("(project settings not shown: pass -p NAME or run inside a project's repo)")
     return 0
@@ -1008,8 +1027,17 @@ def cmd_config(args) -> int:
         s = settings.find(args.key)
         scope, name = _setting_scope(args, s)
         if action == "get":
-            info = settings.get(scope, name, s.key)
-            print(("set" if info["set"] else "not set") if s.secret else settings.show(info["value"]))
+            if scope in ("global_default", "secret_shared") and getattr(args, "glob", False):
+                info = settings.get(scope, name, s.key)  # --global: just the machine-wide level
+                origin = "machine-wide" if info["set"] else ("not set" if s.secret else "built-in default")
+            elif s.secret and not args.show_origin:
+                info = settings.get(scope, name, s.key)  # the level this flag selects (as before)
+                origin = ""
+            else:
+                info = settings.resolve(name if scope in ("project", "secret_project") else None, s.key)
+                origin = info["origin"]
+            text = ("set" if info["set"] else "not set") if s.secret else settings.show(info["value"])
+            print(f"{text}\t{origin}" if args.show_origin else text)
             return 0
         if action == "unset":
             _changed(settings.reset_to_default(scope, name, s.key), s)
@@ -1366,7 +1394,9 @@ def _build_parser() -> argparse.ArgumentParser:
                     "dotted keys in config/projects/<n>.yaml (-p NAME), UPPER_CASE secrets in config/secrets.env "
                     "(with -p NAME: config/projects/<n>.env). Changes keep comments, are validated, backed up to "
                     "state/config-backups/ and apply the next time koi starts. Avoid secrets on the command "
-                    "line: use --stdin or let koi ask (hidden).", 100),
+                    "line: use --stdin or let koi ask (hidden). A project setting resolves project > machine-wide "
+                    "(`defaults:` in koi.yaml, `set --global`) > built-in default; `get --show-origin` and `list` show which. "
+                    "Without a flag, set/unset act on the project of the current repo (or -p/--project NAME, KOI_PROJECT).", 100),
         epilog="edit FILE is one of:\n" + "".join(f"  {k:<16} {v}\n" for k, v in CONFIG_FILES.items()) + "\n"
                + settings_mod.epilog())
     s.add_argument("action", nargs="?", choices=["get", "set", "unset", "list", "edit", "path"])
@@ -1374,6 +1404,12 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("value", nargs="?", metavar="VALUE", help="set: the new value")
     s.add_argument("--stdin", action="store_true", help="set: read the value from stdin (for secrets)")
     s.add_argument("--group", help="list: only this group")
+    s.add_argument("--show-origin", action="store_true",
+                   help="get: print `value<TAB>origin` (project, machine-wide or built-in default; secrets: never the value)")
+    s.add_argument("--global", dest="glob", action="store_true",
+                   help="get/set/unset: the machine-wide level (koi.yaml `defaults:` for project keys, secrets.env for secrets)")
+    s.add_argument("--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
+                   help="get/set/unset: this project's level (same as -p NAME)")
     s.set_defaults(fn=cmd_config)
 
     s = sub.add_parser("status", help="tickets, runs and recent events")
