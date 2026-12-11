@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New `docs/executors.md` (how to write an executor adapter, with `codex` as the template) and `tests/test_executor_codex.py` (T-097).
 
 ## v0.2.5 (2026-12-11)
 - T-195: dashboard MCP tab: list, add/edit form (secrets write-only), enable switch, per-stage assignment with allow/deny tools and a confirm for writes-outside-repo servers, remove, project selector, phone layout.
