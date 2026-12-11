@@ -23,7 +23,7 @@ from koi import budget as budget_mod
 from koi import modelstats
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton
-from koi import coauthor, conflicts, executors, gitclean, gitops, human_actions, ops, paths, prompts
+from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
@@ -508,7 +508,7 @@ class Engine:
             role = self.role_for(t)
             if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
                 continue
-            if only_commands and not self.is_command_role(role):
+            if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role):
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
@@ -529,9 +529,28 @@ class Engine:
         """The role `role_for` gives a ticket in a `tool: command` stage (it has no prompt and no cost)."""
         return role == "command"
 
-    def try_start(self, t: Ticket, role: str) -> bool:
+    def fallback_tool(self, t: Ticket, role: str) -> str | None:
+        """The fallback tool this ticket's next stage may run on while the usage gate is closed, or None."""
         try:
-            self.start_run(t, role)
+            stage = self._stage(t)
+            return fallback.choose(self.cfg, stage, t.meta, stage.tool or self.cfg.tool, gate_closed=True)
+        except Exception:
+            return None
+
+    def start_fallbacks(self, cands: list[tuple[Ticket, str]], slots: int) -> int:
+        """Start the candidates that may run on the fallback tool (gate closed). Returns how many started."""
+        n = 0
+        for t, role in cands:
+            if n >= slots:
+                break
+            tool = None if self.is_command_role(role) else self.fallback_tool(t, role)
+            if tool and self.try_start(t, role, tool_override=tool):
+                n += 1
+        return n
+
+    def try_start(self, t: Ticket, role: str, tool_override: str | None = None) -> bool:
+        try:
+            self.start_run(t, role, tool_override)
             return True
         except executors.UnknownExecutorError as e:  # a tool this koi cannot run: a human picks another one
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
@@ -584,9 +603,13 @@ class Engine:
                 free -= 1
         if not candidates:
             return
+        was_paused = self.usage_paused()
         gate = self.budget.gate()
-        if gate.allowed == 0:
-            self._pause_for(gate.reason, gate.resume_at)
+        if gate.allowed == 0 or was_paused:
+            # Claude is waiting: only fallback-eligible stages (fallback_tool, T-176) may run, the rest pause
+            self.start_fallbacks(candidates, self.cfg.billing.max_parallel - len(self.store.active_runs()))
+            if gate.allowed == 0 and not was_paused:
+                self._pause_for(gate.reason, gate.resume_at)
             return
         self.note_gate(gate)
         slots = min(self.cfg.billing.max_parallel, gate.allowed) - len(self.store.active_runs())
@@ -720,15 +743,22 @@ class Engine:
             raise executors.UnknownExecutorError(f"cannot run stage {stage.id}: {e}") from None
         return tool
 
-    def start_run(self, t: Ticket, role: str) -> int:
+    def start_run(self, t: Ticket, role: str, tool_override: str | None = None) -> int:
         self._role_cfg(role)
         stage = self._stage(t)
-        tool = self._tool(stage)
+        if tool_override:  # fallback run: not the stage's tool, no Claude gate, kept out of Claude's learning
+            executors.get(tool_override)
+            tool = tool_override
+        else:
+            tool = self._tool(stage)
         model, why_model = self.choose_model(t, role)
         if stage.model != "auto" and stage.model in TIERS:
             model, why_model = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}"
         run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
-                                    risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool)
+                                    risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool,
+                                    fallback=bool(tool_override))
+        if tool_override:
+            self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: Claude paused)", t.id)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
         try:
             for sub in ("ctx/handoffs", "out/tickets", "out/brain", "home"):
