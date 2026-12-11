@@ -5,6 +5,7 @@ Secrets precedence: the real environment, then config/projects/<n>.env, then con
 
 from __future__ import annotations
 
+import copy
 import os
 from dataclasses import dataclass, field, fields
 from pathlib import Path
@@ -127,6 +128,8 @@ class GitConfig:
     release: str = "auto"  # auto | manual: decide after each push to the work branch whether to release
     release_every: int = 5  # merged tickets that are enough for a release on their own; 0 = off
     release_idle_blocked_hours: float = 24  # no open tickets and only needs_human ones this old: release; 0 = off
+    release_max_wait_days: float = 3  # finished work waiting this long without a clear release signal (docs-only, unsure): release anyway; 0 = never
+    release_debounce_minutes: float = 10  # wait this long after the last merge before a feature/release_every release; 0 = no debounce
     release_ask_model: bool = True  # unclear cases: ask the small model once (never release on its failure)
     push: bool = True  # push ready branches to the remote
     open_pr: bool = True  # open a PR when GITHUB_TOKEN is set (only when auto_merge is off)
@@ -152,6 +155,12 @@ class GitConfig:
         if isinstance(self.release_idle_blocked_hours, bool) or not isinstance(
                 self.release_idle_blocked_hours, (int, float)) or self.release_idle_blocked_hours < 0:
             raise ValueError("git.release_idle_blocked_hours must be 0 or more")
+        if isinstance(self.release_max_wait_days, bool) or not isinstance(
+                self.release_max_wait_days, (int, float)) or self.release_max_wait_days < 0:
+            raise ValueError("git.release_max_wait_days must be 0 or more")
+        if isinstance(self.release_debounce_minutes, bool) or not isinstance(
+                self.release_debounce_minutes, (int, float)) or self.release_debounce_minutes < 0:
+            raise ValueError("git.release_debounce_minutes must be 0 or more")
         if not isinstance(self.conflict_rules, list) or not all(
                 isinstance(r, dict) and isinstance(r.get("glob"), str) and isinstance(r.get("command"), str)
                 and set(r) <= {"glob", "command"} for r in self.conflict_rules):
@@ -165,6 +174,7 @@ class BrainConfig:
     max_note_lines: int = 60  # longer notes are rejected (split them)
     max_context_bytes: int = 24000  # area notes stop being added to a run's context past this size
     append_only: list[str] = field(default_factory=lambda: ["Decisions.md", "Log.md"])  # notes agents only add lines to
+    skeleton: bool = True  # outline source per area while idle/paused and give agents the matching outlines
 
 
 @dataclass
@@ -186,6 +196,9 @@ class Config:
     brain: BrainConfig = field(default_factory=BrainConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
+    fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
+    fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)
+    fallback_max_complexity: str = "small"  # largest ticket complexity that may fall back
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -293,11 +306,17 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
 class GlobalConfig:
     """config/koi.yaml: settings shared by every project on this machine."""
 
-    max_parallel: int = 2  # agents at once across all projects
+    max_parallel: int = 2  # legacy key: now only the machine-wide default for billing.max_parallel (per project)
+    max_agents_total: int | None = None  # agents at once across all projects; None = no total cap
+    defaults: dict = field(default_factory=dict)  # machine-wide defaults, same shape as a project yaml
     projects_root: str = "~/Code/koi-projects"  # where `koi project new` creates repositories
     dashboard: bool = True  # start the dashboard container with `koi up`
     dashboard_port: int = 7777
     dashboard_image: str = "koi-dash:latest"
+    dashboard_lan: bool = False  # also serve the dashboard on this machine's private (LAN) addresses
+    dashboard_lan_bind: str = ""  # "" = auto-detect private addresses; an explicit private IP overrides
+    dashboard_lan_hostname: str = ""  # optional extra Host name, e.g. mypc.local
+    dashboard_device_days: int = 30  # how long a paired device stays signed in (1..365)
     tick_seconds: int = 5
 
     @property
@@ -309,7 +328,48 @@ def load_global(path: Path | None = None) -> GlobalConfig:
     """config/koi.yaml (or `path`, e.g. a candidate copy being validated before it is written)."""
     path = path or paths.global_config()
     raw = yaml.safe_load(path.read_text()) if path.exists() else None
-    return _build(GlobalConfig, raw)
+    g = _build(GlobalConfig, raw)
+    if not isinstance(g.defaults, dict):
+        raise ValueError("defaults must be a mapping")
+    if g.max_agents_total is not None and (not isinstance(g.max_agents_total, int) or g.max_agents_total < 1):
+        raise ValueError("max_agents_total must be an integer >= 1")
+    if isinstance(g.dashboard_device_days, bool) or not isinstance(g.dashboard_device_days, int) \
+            or not 1 <= g.dashboard_device_days <= 365:
+        raise ValueError("dashboard_device_days must be a whole number from 1 to 365")
+    if not isinstance(g.dashboard_lan_bind, str) or not isinstance(g.dashboard_lan_hostname, str):
+        raise ValueError("dashboard_lan_bind and dashboard_lan_hostname must be text")
+    if g.dashboard_lan_bind.strip():
+        from koi import lan  # local import: lan.py is stdlib only, keep config import-light
+        if not lan.is_private(g.dashboard_lan_bind.strip()):
+            raise ValueError("dashboard_lan_bind must be a private address (e.g. 192.168.x.x), never 0.0.0.0, :: or a public IP")
+    g.defaults = _global_defaults(raw)
+    return g
+
+
+def _global_defaults(raw: Any) -> dict:
+    """`defaults:` of config/koi.yaml; an old top-level `max_parallel` is the default `billing.max_parallel`."""
+    raw = raw if isinstance(raw, dict) else {}
+    d = raw.get("defaults")
+    d = d if isinstance(d, dict) else {}
+    mp = raw.get("max_parallel")
+    return deep_merge({"billing": {"max_parallel": mp}}, d) if isinstance(mp, int) else copy.deepcopy(d)
+
+
+def deep_merge(base: dict, over: dict) -> dict:
+    """`over` on top of `base`: dicts merge recursively, anything else (scalars, lists) is replaced. Inputs are not changed."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else copy.deepcopy(v)
+    return out
+
+
+def layers(project: str | Path) -> tuple[dict, dict]:
+    """(machine-wide defaults, the project's own raw yaml): later code can tell where a value comes from."""
+    path = project if isinstance(project, Path) else paths.project_config(project)
+    raw = yaml.safe_load(path.read_text()) or {}
+    gpath = paths.global_config()
+    graw = yaml.safe_load(gpath.read_text()) if gpath.exists() else None  # lenient: project loads don't need the rest
+    return _global_defaults(graw), raw
 
 
 # Values koi itself put into os.environ from .env files, so they are not mistaken for the real environment.
@@ -374,14 +434,12 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
 
     with_secrets=False skips reading the .env files (no os.environ changes): used to validate a candidate file.
     """
+    defaults, own = layers(project)
     if isinstance(project, Path):
-        path = project
-        raw = yaml.safe_load(path.read_text()) or {}
-        name = (raw.get("project") or {}).get("name", path.stem)
+        name = (own.get("project") or {}).get("name", project.stem)
     else:
-        path = paths.project_config(project)
-        raw = yaml.safe_load(path.read_text()) or {}
         name = project
+    raw = deep_merge({k: v for k, v in defaults.items() if k != "project"}, own)
     proj = raw.get("project") or {}
     roles = {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()}
     for role, overrides in (raw.get("roles") or {}).items():
@@ -390,6 +448,16 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     tool = raw.get("tool") or executors.DEFAULT  # a missing key (old files) means claude
     if not isinstance(tool, str) or tool not in executors.project_names():
         raise ValueError(f"tool must be one of {', '.join(executors.project_names())} (got {tool!r})")
+    fallback_tool = raw.get("fallback_tool") or ""
+    if fallback_tool and (not isinstance(fallback_tool, str) or fallback_tool not in executors.project_names()):
+        raise ValueError(f"fallback_tool must be empty or one of {', '.join(executors.project_names())} "
+                         f"(got {fallback_tool!r})")
+    fallback_stages = raw.get("fallback_stages") or []
+    if not isinstance(fallback_stages, list) or not all(isinstance(x, str) for x in fallback_stages):
+        raise ValueError("fallback_stages must be a list of stage ids")
+    fallback_max = raw.get("fallback_max_complexity") or "small"
+    if fallback_max not in TIERS:
+        raise ValueError(f"fallback_max_complexity must be one of {', '.join(TIERS)} (got {fallback_max!r})")
     cfg = Config(
         name=name,
         repo=Path(proj["repo"]).expanduser(),
@@ -404,6 +472,9 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         brain=_build(BrainConfig, raw.get("brain")),
         workflow=_build_workflow(raw.get("workflow")),
         tool=tool,
+        fallback_tool=fallback_tool,
+        fallback_stages=list(fallback_stages),
+        fallback_max_complexity=fallback_max,
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
@@ -491,6 +562,8 @@ git:
   release: auto              # auto | manual: koi decides after each merge whether to release (koi release = by hand)
   release_every: 5           # merged tickets that justify a release on their own (0 = off)
   release_idle_blocked_hours: 24  # no open tickets, only needs_human ones older than this: release (0 = off)
+  release_max_wait_days: 3   # finished work with no clear release signal (docs-only, unsure) is released after this many days (0 = never force)
+  release_debounce_minutes: 10  # after a merge wait this long (more merges may follow) before a feature_finished/release_every release (0 = off)
   release_ask_model: true    # unclear cases: ask the small model (never releases on a model error)
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
@@ -518,6 +591,7 @@ brain:                       # project brain: short markdown notes agents read f
   enabled: true
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
+  # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
 
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN

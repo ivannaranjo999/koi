@@ -20,14 +20,14 @@ def test_get_global_and_project_schema_grouped(web):
     assert status == 200
     d = json.loads(text)
     keys = {s["key"]: s for s in d["settings"]}
-    assert keys["max_parallel"]["type"] == "int" and keys["max_parallel"]["min"] == 1
-    assert keys["max_parallel"]["help"] and keys["max_parallel"]["group"] == "limits"
-    assert "restart" in keys["max_parallel"] and d["restart_command"] == "koi down && koi up"
+    assert keys["max_agents_total"]["type"] == "int" and keys["max_agents_total"]["min"] == 1
+    assert keys["max_agents_total"]["help"] and keys["max_agents_total"]["group"] == "limits"
+    assert "restart" in keys["max_agents_total"] and d["restart_command"] == "koi down && koi up"
     assert {g["id"] for g in d["groups"]} >= {"billing", "git", "models", "notifications", "runner", "brain"}
     assert "git.push" not in keys  # project scope only
     p = json.loads(call(web + "/api/projects/webby/settings")[1])
     pk = {s["key"] for s in p["settings"]}
-    assert "git.push" in pk and "max_parallel" not in pk
+    assert "git.push" in pk and "max_agents_total" not in pk
     assert call(web + "/api/projects/nope/settings")[0] == 404
 
 
@@ -55,20 +55,20 @@ def test_bad_secret_error_does_not_echo_value(web):
 
 def test_post_writes_file_keeps_comments_and_backs_up(web, home):
     f = home / "config" / "koi.yaml"
-    f.write_text("# my comment\nmax_parallel: 2\ndashboard: false\n")
-    status, body = post(web, "/api/settings", {"changes": {"max_parallel": 3}})
+    f.write_text("# my comment\nmax_agents_total: 2\ndashboard: false\n")
+    status, body = post(web, "/api/settings", {"changes": {"max_agents_total": 3}})
     assert status == 200, body
-    assert body["restart_needed"] == ["max_parallel"]
+    assert body["restart_needed"] == ["max_agents_total"]
     text = f.read_text()
-    assert "# my comment" in text and "max_parallel: 3" in text
+    assert "# my comment" in text and "max_agents_total: 3" in text
     backups = list(paths.config_backups_dir().glob("*koi.yaml"))
     assert backups, "the writer made a backup"
     # string numbers from form inputs parse too, and reset removes the key
-    status, body = post(web, "/api/settings", {"changes": {"max_parallel": "4"}})
-    assert status == 200 and "max_parallel: 4" in f.read_text()
-    status, body = post(web, "/api/settings", {"reset": ["max_parallel"]})
-    assert status == 200 and "max_parallel" not in f.read_text()
-    mp = next(s for s in body["settings"]["settings"] if s["key"] == "max_parallel")
+    status, body = post(web, "/api/settings", {"changes": {"max_agents_total": "4"}})
+    assert status == 200 and "max_agents_total: 4" in f.read_text()
+    status, body = post(web, "/api/settings", {"reset": ["max_agents_total"]})
+    assert status == 200 and "max_agents_total" not in f.read_text()
+    mp = next(s for s in body["settings"]["settings"] if s["key"] == "max_agents_total")
     assert mp["is_default"] is True
 
 
@@ -115,3 +115,18 @@ def test_page_has_settings_tab():
     html = (server.STATIC / "index.html").read_text()
     assert 'data-tab="settings"' in html and 'id="tab-settings"' in html
     assert 'type:"password"' in html and "Reset to default" in html and "Restart koi to apply" in html
+
+
+def test_labels_applies_to_and_machine_section(web):
+    p = json.loads(call(web + "/api/projects/webby/settings")[1])
+    by = {s["key"]: s for s in p["settings"]}
+    assert by["billing.per_day_usd"]["applies_to"] == "api"
+    assert by["billing.pace"]["applies_to"] == "subscription"
+    assert by["git.push"]["applies_to"] == "both"
+    assert all(s["label"] for s in p["settings"]) and by["git.push"]["label"] == "Push branches"
+    assert p["billing_mode"] in ("subscription", "api")
+    mk = {m["key"] for m in p["machine"]}
+    assert "dashboard_port" in mk and all(m["readonly"] for m in p["machine"])
+    assert not any(k.isupper() for k in mk) and SECRET not in json.dumps(p)
+    g = json.loads(call(web + "/api/settings")[1])
+    assert "machine" not in g and all("label" in s for s in g["settings"])

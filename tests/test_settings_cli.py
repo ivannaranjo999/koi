@@ -42,8 +42,8 @@ def test_get_set_unset(proj, capsys):
     assert config_mod.load("demo").billing.max_parallel == 5
     assert run(capsys, "-p", "demo", "config", "unset", "billing.max_parallel")[0] == 0
     assert config_mod.load("demo").billing.max_parallel == 2
-    assert run(capsys, "config", "set", "max_parallel", "3")[0] == 0  # global key: no project needed
-    assert config_mod.load_global().max_parallel == 3
+    assert run(capsys, "config", "set", "max_agents_total", "3")[0] == 0  # global key: no project needed
+    assert config_mod.load_global().max_agents_total == 3
 
 
 def test_set_errors_write_nothing(proj, capsys):
@@ -104,7 +104,7 @@ def test_missing_value_without_tty_is_usage_error(proj, capsys):
 def test_list_and_group(proj, capsys):
     out = run(capsys, "-p", "demo", "config", "list", "--group", "runner")[1]
     lines = out.splitlines()
-    assert lines[0].split() == ["KEY", "VALUE", "DEFAULT", "APPLIES"]
+    assert lines[0].split() == ["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"]
     assert any(ln.split()[:3] == ["runner.kind", "docker", "docker"] for ln in lines)
     assert all(ln.startswith(("KEY", "runner.")) for ln in lines)
     assert run(capsys, "-p", "demo", "config", "list", "--group", "bogus")[0] == 2
@@ -112,7 +112,7 @@ def test_list_and_group(proj, capsys):
 
 def test_list_without_project_shows_global(home_only, capsys):
     out = run(capsys, "config", "list")[1]
-    assert "max_parallel" in out and "billing.mode" not in out and "pass -p NAME" in out
+    assert "max_agents_total" in out and "billing.mode" not in out and "pass -p NAME" in out
 
 
 @pytest.fixture
@@ -125,7 +125,7 @@ def home_only(tmp_path, monkeypatch):
 def test_path(proj, capsys):
     out = run(capsys, "-p", "demo", "config", "path")[1]
     assert str(paths.project_config("demo")) in out and str(paths.config_backups_dir()) in out
-    assert run(capsys, "-p", "demo", "config", "path", "max_parallel")[1].strip() == str(paths.global_config())
+    assert run(capsys, "-p", "demo", "config", "path", "max_agents_total")[1].strip() == str(paths.global_config())
 
 
 def _editor(tmp_path, monkeypatch, script: str):
@@ -209,3 +209,55 @@ def test_interactive_secret_hidden(proj, capsys, monkeypatch):
     code, out, err = run(capsys, "config")
     assert code == 0 and "hidden-tok" not in out + err
     assert config_mod.read_dotenv(paths.secrets_env())["TELEGRAM_BOT_TOKEN"] == "hidden-tok"
+
+
+def test_show_origin_and_chain(proj, capsys):
+    k = "billing.max_parallel"
+    run(capsys, "-p", "demo", "config", "unset", k)  # init writes it into the project file
+    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "2\tbuilt-in default\n"
+    assert run(capsys, "config", "set", k, "4", "--global")[0] == 0
+    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "4\tmachine-wide\n"
+    assert run(capsys, "-p", "demo", "config", "get", k)[1] == "4\n"
+    assert run(capsys, "config", "set", k, "6", "--project", "demo")[0] == 0
+    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "6\tproject\n"
+    assert run(capsys, "-p", "demo", "config", "unset", k)[0] == 0
+    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "4\tmachine-wide\n"
+    assert run(capsys, "config", "unset", k, "--global")[0] == 0
+    assert run(capsys, "-p", "demo", "config", "get", k, "--show-origin")[1] == "2\tbuilt-in default\n"
+
+
+def test_default_is_project_of_cwd(proj, capsys, repo, monkeypatch):
+    monkeypatch.chdir(repo)
+    assert run(capsys, "config", "set", "billing.max_parallel", "3")[0] == 0
+    assert run(capsys, "config", "get", "billing.max_parallel", "--show-origin")[1] == "3\tproject\n"
+    assert config_mod.load("demo").billing.max_parallel == 3
+    assert run(capsys, "config", "set", "max_agents_total", "5")[0] == 0
+    assert config_mod.load("demo").billing.max_parallel == 3
+
+
+def test_no_project_is_a_clear_error(proj, capsys):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["-p", "nope", "config", "set", "billing.max_parallel", "3"])
+    assert "no project named" in str(e.value)
+
+
+def test_global_errors_and_list_origin(proj, capsys):
+    code, _, err = run(capsys, "config", "set", "runner.kind", "local", "--global")
+    assert code == 1 and "per project only" in err
+    code, _, err = run(capsys, "-p", "demo", "config", "set", "git.push", "false", "--global")
+    assert code == 1 and "cannot be used together" in err
+    run(capsys, "-p", "demo", "config", "unset", "git.push")
+    run(capsys, "config", "set", "git.push", "false", "--global")
+    out = run(capsys, "-p", "demo", "config", "list")[1]
+    assert "ORIGIN" in out
+    line = next(l for l in out.splitlines() if l.startswith("git.push "))
+    assert line.rstrip().endswith("machine-wide")
+
+
+def test_show_origin_secret_never_prints_value(proj, capsys, monkeypatch):
+    from koi import settings
+    key = next(s.key for s in settings.all_settings() if s.secret and s.scope == "secret_shared")
+    monkeypatch.setattr(sys, "stdin", io.StringIO("sekrit-value\n"))
+    assert run(capsys, "config", "set", key, "--stdin", "--global")[0] == 0
+    code, out, _ = run(capsys, "-p", "demo", "config", "get", key, "--show-origin")
+    assert out == "set\tmachine-wide\n" and "sekrit" not in out

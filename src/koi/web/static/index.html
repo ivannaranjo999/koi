@@ -71,8 +71,9 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 #unreleased li{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 #unreleased li b{color:var(--koi);font-weight:600;margin-right:8px}
 #releaseBtn:disabled{opacity:.5;cursor:not-allowed}
-.board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:12px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
+.board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
 .col{background:rgba(8,33,41,.6);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.board{background:linear-gradient(90deg,var(--bg,#08212a),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,rgba(0,0,0,.45),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
 .col h4{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:1px}
 .cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;scrollbar-width:thin}
 .tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:pointer}
@@ -119,6 +120,10 @@ pre{white-space:pre-wrap;word-break:break-word;background:#061a20;border:1px sol
 .ev.done .k,.ev.ready_to_merge .k{color:var(--ok)}
 .ev.idle .k{color:var(--idle)}
 .drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
+.shots{display:flex;flex-wrap:wrap;gap:8px}
+.shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
+.shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.shots img{display:block;width:100%;max-width:160px;height:auto}
 .drawer.open{transform:none}
 .drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
 .drawer .bd{padding:16px 18px;overflow:auto;flex:1}
@@ -142,7 +147,10 @@ fieldset.setg{border:1px solid var(--line);border-radius:12px;margin:0 0 14px;pa
 fieldset.setg legend{padding:0 8px;color:var(--koi2);font-weight:600;text-transform:capitalize}
 .setf{padding:10px 0;border-bottom:1px solid rgba(29,81,99,.5)}
 .setf:last-child{border-bottom:0}
-.setf label.name{display:block;font-weight:600;margin-bottom:4px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.setf label.name{display:block;font-weight:600;margin-bottom:4px;font-size:13.5px}
+.setf label.name .key{margin-left:8px;font-weight:400;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
+.setf .ro{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.setshow{display:inline-flex;gap:6px;align-items:center;font-size:12.5px}
 .setf .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .setf .ctl input:not([type=checkbox]),.setf .ctl select{flex:1;min-width:160px;max-width:420px}
 .setf input[type=checkbox]{width:20px;height:20px;accent-color:var(--koi)}
@@ -179,6 +187,31 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 .mdprev code{background:#0b2a33;border-radius:5px;padding:0 4px}
 .mdprev pre{margin:6px 0}
 .diff .add{color:var(--ok)}.diff .del{color:var(--bad)}
+
+.lanbadge{border-color:#2a6b55;color:var(--ok)}
+.linkbtn{padding:2px 8px;font-size:12px;border-radius:8px}
+.phone h3{margin:0 0 10px;font-size:15px}
+.phonesub{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:16px 0 8px}
+.phonetoggle{display:flex;gap:10px;align-items:center;font-weight:600}
+.phonetoggle input{width:20px;height:20px;accent-color:var(--koi)}
+.pcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:.15em;font-weight:700;text-align:center;padding:10px;border:1px dashed var(--koi);border-radius:12px;margin:12px 0 4px}
+.pairrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.qr{background:#fff;border-radius:10px;padding:8px;width:200px;height:200px;flex:0 0 auto}
+.qr svg{display:block;width:184px;height:184px}
+.devtab{width:100%;border-collapse:collapse;font-size:13px}
+.devtab th,.devtab td{text-align:left;padding:6px 8px;border-bottom:1px solid rgba(29,81,99,.5);vertical-align:middle}
+@media (max-width: 700px){
+  header{padding:12px 14px;gap:12px}
+  .meters{margin-left:0}
+  main{padding:14px}
+  .board{scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
+  .col{scroll-snap-align:start}
+  .drawer{width:100%;border-left:0}
+  .tabs{flex-wrap:wrap}
+  button,input:not([type=checkbox]),select,textarea,.tabs button{min-height:44px}
+  .linkbtn{min-height:44px;padding:8px 10px}
+  .setf input[type=checkbox],.phonetoggle input{width:24px;height:24px}
+}
 </style>
 </head>
 <body>
@@ -186,6 +219,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
   <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0b2a33"/><path d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z" fill="#ff8a5b"/><circle cx="24" cy="31" r="2" fill="#0b2a33"/><path d="M30 27c3 2 3 6 0 8" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
   <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
   <div class="meters" id="meters" aria-label="Claude usage"></div>
+  <span id="lan" class="pill lanbadge" hidden></span>
   <span id="disk" class="muted small" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span>
   <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
 </header>
@@ -270,6 +304,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
+<script src="/qr.js"></script>
 <script>
 "use strict";
 let TOKEN = "__KOI_TOKEN__";
@@ -328,6 +363,14 @@ function relTime(ts){
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
 function money(v){ return "$"+(v||0).toFixed(2); }
+const SUB_COST_LABEL = "API-equivalent (included in your plan)";
+// "Name <email>" -> the name shown, the email as a tooltip (T-142). Text nodes only: the name is never parsed as HTML.
+function requestedBy(v){
+  if (!v) return null;
+  const m = /^(.*?)\s*<([^<>\s]+)>$/.exec(String(v));
+  const name = m && m[1] ? m[1] : String(v), email = m ? m[2] : null;
+  return el("p",{class:"muted"}, "requested by ", el("span",{id:"reqBy", title:email||null}, name));
+}
 // Priority 1 (most urgent) sorts first; a missing or bad value counts as 3 (normal). Ties: by ticket number.
 function prioOf(t){ return Number(t.priority)||3; }
 function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
@@ -340,7 +383,7 @@ function renderHeader(o){
   $("#ver").textContent = "v"+o.version;
   const on = o.supervisor && o.supervisor.running;
   $("#supdot").className = "dot "+(on?"on":"off");
-  $("#sup").textContent = on ? `running · up to ${o.supervisor.max_parallel} agents` : "not running: start it with `koi up -d`";
+  $("#sup").textContent = on ? `running · ${o.supervisor.max_agents_total ? "up to " + o.supervisor.max_agents_total + " agents" : "no total agent cap"}` : "not running: start it with `koi up -d`";
   const m = $("#meters"); m.replaceChildren();
   if (o.usage && o.usage.windows){
     const stop = (1-(o.usage.reserve_for_me||0))*100;
@@ -383,10 +426,25 @@ function renderProjects(o){
         el("span",{}, el("b",{}, c.needs_human||0), " need you"),
         el("span",{}, el("b",{}, money(p.cost_today)), " today"),
         el("span",{}, el("b",{}, money(p.cost_month)), " month")),
+      p.billing_mode==="subscription" ? el("div",{class:"muted small",style:"margin-top:4px"}, "Costs are "+SUB_COST_LABEL) : null,
       p.state==="idle" ? el("div",{class:"idlebox"},"🌙 No more work here. Send an idea and the team starts again.") : null,
-      p.paused ? el("div",{class:"idlebox",style:"border-color:var(--line);color:var(--muted);background:none"},"Paused by you.") : null);
+      p.paused ? el("div",{class:"idlebox",style:"border-color:var(--line);color:var(--muted);background:none"},"Paused by you.") : null,
+      p.digest ? digestCard(p.digest) : null);
     box.append(card);
   }
+}
+
+function digestCard(d){
+  const list=(rows)=>rows.map(r=>`${r.id} ${r.title||r.text}`).join("; ");
+  const line=(k,v)=>el("div",{class:"small",style:"margin-top:2px"}, el("b",{},k+" "), v);
+  return el("div",{class:"idlebox digest",style:"border-color:var(--line);color:var(--text);background:none;text-align:left"},
+    el("b",{},"While paused: digest"),
+    line("Since", fmtTime(d.since)),
+    line(`Merged (${d.merged.length}):`, d.merged.length?list(d.merged):"nothing"),
+    line("Cost:", money(d.cost)),
+    line(`Needs you (${d.needs_you.length}):`, d.needs_you.length?list(d.needs_you):"nothing"),
+    line("Next:", d.resume_at?`koi resumes ${fmtTime(d.resume_at)} (${relTime(d.resume_at)})`:"not waiting"),
+    d.first.length ? line("Runs first:", list(d.first)) : null);
 }
 
 function renderAgents(o){
@@ -415,13 +473,16 @@ function renderDeps(name, d){
   box.replaceChildren();
   if (!g.nodes.length){ box.append(el("div",{class:"empty"},"No tickets yet.")); return; }
   const cp = g.critical_path;
-  box.append(el("p",{}, cp.length ? `Critical path: ${cp.join(" → ")} (${g.critical_effort} of ${g.total_effort} effort units; small=1, medium=2, large=4, done=0)` : "Nothing open: no critical path."));
+  const nDone = g.nodes.filter(n=>n.status==="done").length;
+  const cb = el("input",{type:"checkbox",id:"depsShowDone",onchange:e=>{state.depsShowDone=e.target.checked; renderDeps(name,d);}}); cb.checked = !!state.depsShowDone;
+  box.append(el("label",{class:"small",style:"display:block;margin-bottom:8px"}, cb, ` show done tickets (${nDone} hidden by default)`));
+  box.append(el("p",{}, cp.length ? `Longest chain of tickets that must finish one after another: ${cp.join(" → ")} (${cp.length} ticket${cp.length===1?"":"s"}; size ${g.critical_effort} of ${g.total_effort} in total, where small=1, medium=2, large=4).` : "Nothing open, so no chain of waiting tickets."));
   if (g.cycles.length) box.append(el("p",{class:"tag warn"}, "Dependency cycle: " + g.cycles.map(c=>c.join(" ↔ ")).join("; ") + " (left out of the path)"));
   const miss = g.nodes.filter(n=>n.missing.length);
   if (miss.length) box.append(el("p",{class:"tag warn"}, "Unknown dependencies: " + miss.map(n=>`${n.id} → ${n.missing.join(", ")}`).join("; ")));
   if (!g.nodes.some(n=>n.depends_on.length || n.missing.length)) box.append(el("p",{class:"muted small"},"No ticket depends on another one."));
   const cols = new Map();
-  for (const n of g.nodes){ const k = n.level===null ? "cycle" : n.level; if (!cols.has(k)) cols.set(k, []); cols.get(k).push(n); }
+  for (const n of g.nodes){ if (n.status==="done" && !state.depsShowDone) continue; const k = n.level===null ? "cycle" : n.level; if (!cols.has(k)) cols.set(k, []); cols.get(k).push(n); }
   const keys = [...cols.keys()].sort((a,b)=> a==="cycle" ? 1 : b==="cycle" ? -1 : a-b);
   const grid = el("div",{class:"dg"});
   for (const k of keys){
@@ -449,7 +510,7 @@ async function renderProject(){
   state.project = d;
   const p = state.overview.projects.find(x=>x.name===name);
   $("#projTitle").textContent = name;
-  $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}`;
+  $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}${p.billing_mode==="subscription"?" · costs are "+SUB_COST_LABEL:""}`;
   $("#projPause").textContent = p.paused ? "Resume" : "Pause";
   // board
   const board = $("#tab-board");
@@ -468,9 +529,15 @@ async function renderProject(){
     if (!ts.length && (st==="paused"||st==="needs_human"||st==="split")) continue;
     if (st==="done") ts = ts.slice(-12).reverse();
     else ts = [...ts].sort(byPriority);
+    if (st==="done" && !state.doneOpen) ts = [];   // collapsed: count and link only
     const cards = el("div",{class:"cards", "data-st":st});
     const col = el("div",{class:"col"}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
     lists[st] = cards;
+    if (st==="done"){   // collapsed to the count so every column fits; the link shows the latest 12
+      const n = d.tickets.filter(t=>t.status==="done").length;
+      col.classList.add("collapsed");
+      if (n) col.append(el("button",{class:"ghost",type:"button","aria-expanded":String(!!state.doneOpen),onclick:()=>{ state.doneOpen=!state.doneOpen; renderProject(); }}, state.doneOpen ? "Hide done" : `Show latest ${Math.min(n,12)}`));
+    }
     for (const t of ts){
       cards.append(el("div",{class:"tk",tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
         el("div",{class:"id"}, t.id),
@@ -479,15 +546,14 @@ async function renderProject(){
         el("div",{class:"tags"},
           prioTag(t),
           t.status==="needs_human" ? el("span",{class:"tag warn"}, "waiting for you") : null,
-          t.run ? el("span",{class:"tag live"}, `${t.run.role} · ${t.run.model}`) : null,
+          t.role_tag ? el("span",{class:"tag"+(t.run?" live":"")}, t.role_tag) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
           t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,
-          t.role && t.role!=="auto" ? el("span",{class:"tag"}, t.role) : null,
           t.cost ? el("span",{class:"tag"}, money(t.cost)) : null,
           t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
           t.replans ? el("span",{class:"tag"}, `re-planned ${t.replans}×`) : null)));
     }
-    if (!ts.length) cards.append(el("div",{class:"muted small"},"—"));
+    if (!ts.length && !(st==="done" && d.tickets.some(t=>t.status==="done"))) cards.append(el("div",{class:"muted small"},"—"));
     board.append(col);
   }
   for (const [st,c] of Object.entries(lists)) c.scrollTop = keepTop[st] || 0;
@@ -508,7 +574,8 @@ async function renderProject(){
   if (state.tab==="history") await renderHistory(name);
   $("#tab-release").replaceChildren(
     el("div",{class:"relhead"},
-      el("div",{class:"muted small"}, `Last release: ${rl.last_tag||"none yet"} · ${rl.work_branch} → ${rl.release_branch}${rl.mode==="auto"?" · releases automatically":""}`),
+      el("div",{class:"muted small"}, `Last release: ${rl.last_tag ? rl.last_tag+(rl.last_date?" ("+fmtTime(rl.last_date)+")":"") : "none yet"} · ${rl.work_branch||"?"} → ${rl.release_branch||"?"}${rl.mode==="auto"?" · releases automatically":""}`),
+      rl.blocked_since ? el("div",{class:"muted small"}, `Release blocked since ${fmtTime(rl.blocked_since)}`+(rl.max_wait_days?` · forced after ${rl.max_wait_days} days`:" · never forced")) : null,
       el("button",{id:"releaseBtn",class:"fit",disabled:none,title:none?"Nothing to release":"",onclick:()=>{ if (confirm(`Release ${name}? This tags and pushes ${rl.release_branch}.`)) act(`/api/projects/${name}/release`); }}, "Release")),
     el("div",{id:"relDecision",class:"muted small"}, rl.decision
       ? `Last release check (${fmtTime(rl.decision.at)}): ${rl.decision.action} — ${rl.decision.reason}` + (rl.rules ? ` · rules: ${rl.rules.mode}, release_every ${rl.rules.release_every}` : "")
@@ -575,6 +642,7 @@ async function openTicket(project, id){
   $("#dBody").replaceChildren(
     el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
     t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null,
+    requestedBy(t.requested_by),
     blocked, actions, prio, kindRow,
     ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
     ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w)),
@@ -622,6 +690,15 @@ async function openRun(project, r){
   $("#drawer").classList.add("open");
   state.drawer = null;
   loadTranscript(project, r.id, pre, false);
+  loadShots(project, r.id);
+}
+async function loadShots(project, id){
+  let d; try{ d = await api(`/api/projects/${project}/runs/${id}/shots`); }catch(e){ return; }
+  if (!d.files || !d.files.length || $("#dTitle").textContent.indexOf(`Run ${id} `)!==0) return;
+  const url = f=>`/api/projects/${encodeURIComponent(project)}/runs/${id}/shots/${encodeURIComponent(f)}`;
+  $("#dBody").append(el("h2",{style:"margin-top:14px"},"Screenshots"),
+    el("div",{class:"shots"}, ...d.files.map(f=>el("a",{href:url(f),target:"_blank",rel:"noopener",title:f},
+      el("img",{src:url(f),alt:f,loading:"lazy"})))));
 }
 
 // ---- Models tab: learned scores from /api/projects/<n>/models (read only).
@@ -629,18 +706,25 @@ async function loadModels(){
   const pane = $("#tab-models"); if (!state.selected) return;
   let d; try{ d = await api(`/api/projects/${state.selected}/models`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load model scores: "+e.message)); return; }
   if (!d.rows.length){ pane.replaceChildren(el("div",{class:"empty"},"No data yet: scores appear once agent runs have been judged.")); return; }
+  const min = d.min_samples;
+  const unused = d.rows.filter(r=>!r.judged).length;
+  const rows = state.modelsShowUnused ? d.rows : d.rows.filter(r=>r.judged>0);
+  const cb = el("input",{type:"checkbox",onchange:e=>{state.modelsShowUnused=e.target.checked; loadModels();}}); cb.checked = !!state.modelsShowUnused;
+  const intro = el("div",{},
+    el("p",{class:"muted small"},"A run is \"judged\" when a reviewer or tester gave a verdict on it. Only judged runs count towards a model's score."+(min?` A model needs at least ${min} judged runs before koi trusts its score.`:"")),
+    el("label",{class:"small"}, cb, ` show unused (${unused} rows with no judged runs hidden by default)`));
   const pct = x=> x==null ? "-" : Math.round(x*100)+"%";
   const th = a=>el("thead",{}, el("tr",{}, ...a.map(h=>el("th",{},h))));
   const scores = el("table",{}, th(["role","tool","model","complexity","risk","runs (judged/total)","success","avg cost","avg tokens"]),
-    el("tbody",{}, ...d.rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.tool), el("td",{},r.model), el("td",{},r.complexity||"-"), el("td",{},r.risk||"-"),
-      el("td",{},`${r.judged}/${r.total}`), el("td",{},pct(r.success_rate)), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens)))));
+    el("tbody",{}, ...rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.tool), el("td",{},r.model), el("td",{},r.complexity||"-"), el("td",{},r.risk||"-"),
+      el("td",{},r.judged<min ? `${r.judged} of ${min} judged runs needed (too few samples; ${r.total} total)` : `${r.judged}/${r.total}`), el("td",{},pct(r.success_rate)), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens)))));
   const picks = el("table",{}, th(["role","complexity","risk","would pick now","why"]),
     el("tbody",{}, ...d.picks.map(p=>el("tr",{}, el("td",{},p.role), el("td",{},p.complexity||"-"), el("td",{},p.risk||"-"), el("td",{},p.model), el("td",{},p.reason)))));
-  pane.replaceChildren(el("h2",{},"Scores"), scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
+  pane.replaceChildren(el("h2",{},"Scores"), intro, scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
-const SET = {scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
+const SET = {showAll:false, scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
 const setUrl = scope => scope==="global" ? "/api/settings" : `/api/projects/${scope}/settings`;
 function setScopeNow(){
   const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
@@ -652,15 +736,25 @@ async function loadSettings(keepErrors){
   try{ SET.data = await api(setUrl(scope)); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load settings: "+e.message)); return; }
   if (!keepErrors) SET.errors = {};
   renderSettings();
+  if (LOCAL_PAGE) loadDevices();
 }
 function setText(v){ return v===null||v===undefined ? "" : Array.isArray(v) ? v.join(", ") : String(v); }
+function setHidden(s){
+  const m = SET.data && SET.data.billing_mode;
+  return !SET.showAll && !!m && s.applies_to && s.applies_to!=="both" && s.applies_to!==m;
+}
+function machineField(s){
+  const v = s.type==="bool" ? (s.value?"on":"off") : (setText(s.value)||"none");
+  return el("div",{class:"setf"}, el("div",{class:"name"}, s.label||s.key, el("span",{class:"key",style:"margin-left:8px;font-weight:400;color:var(--muted);font-family:ui-monospace,monospace;font-size:11px"},s.key)),
+    el("div",{class:"ro"}, v, s.is_default?" (default)":""), s.help?el("div",{class:"help"},s.help+(s.readonly?" (read-only here; change it under Machine-wide, applies after a restart)":"")):"");
+}
 function setField(s){
   const id = "set-"+s.key.replace(/[^a-z0-9]/gi,"-");
   const wrap = el("div",{class:"setf","data-key":s.key});
   const err = SET.errors[s.key];
   const describe = [id+"-help"].concat(err?[id+"-err"]:[]).join(" ");
   const ctl = el("div",{class:"ctl"});
-  wrap.append(el("label",{class:"name",for:id},s.key));
+  wrap.append(el("label",{class:"name",for:id}, s.label||s.key, el("span",{class:"key"},s.key)));
   if (s.secret){
     const status = el("span",{class:"badge "+(s.set?"ok":"warn"),id:id+"-state"}, s.set?"set":"not set");
     const input = el("input",{type:"password",id,autocomplete:"new-password","data-secret":s.key,"aria-describedby":describe,
@@ -697,9 +791,10 @@ function renderSettings(){
   const sw = el("select",{id:"setScope","aria-label":"Settings scope",onchange:e=>{ SET.scope=e.target.value; SET.errors={}; loadSettings(); }},
     [["global","Machine-wide"]].concat(projects.map(n=>[n,"Project: "+n])).map(([v,t])=>{ const o=el("option",{value:v},t); o.selected=v===SET.scope; return o; }));
   const bar = el("div",{class:"setbar"}, el("label",{for:"setScope",class:"sr"},"Settings scope"), sw,
-    el("span",{class:"grow muted small"}, SET.scope==="global" ? "Applies to every project on this machine." : `Only for ${SET.scope}. Machine-wide values are not shown here.`),
+    el("span",{class:"grow muted small"}, SET.scope==="global" ? "Applies to every project on this machine." : `Only for ${SET.scope}. Machine-wide values are listed at the bottom.`),
+    SET.scope!=="global" && SET.data.billing_mode ? el("label",{class:"setshow"}, el("input",{type:"checkbox",id:"setShowAll",checked:SET.showAll,onchange:e=>{ SET.showAll=e.target.checked; renderSettings(); }}), `Show all (hiding ${SET.data.billing_mode==="api"?"subscription":"API"}-only fields)`) : "",
     el("button",{type:"button",class:"primary",id:"setSave",onclick:()=>saveSettings()},"Save changes"));
-  const kids = [bar];
+  const kids = LOCAL_PAGE ? [phoneCard(), bar] : [bar];
   if (SET.restart.size){
     kids.push(el("div",{class:"restart",role:"status"},
       el("b",{},"Restart koi to apply. "), `Changed: ${[...SET.restart].join(", ")}. Run `, el("code",{},d.restart_command||SET.cmd), " in a terminal. koi never restarts by itself."));
@@ -708,7 +803,7 @@ function renderSettings(){
   const errCount = Object.keys(SET.errors).filter(k=>k!=="_").length;
   if (errCount) kids.push(el("div",{class:"err",role:"alert"},`${errCount} setting${errCount>1?"s were":" was"} not saved. Fix the marked fields.`));
   for (const g of d.groups){
-    const items = d.settings.filter(s=>s.group===g.id); if (!items.length) continue;
+    const items = d.settings.filter(s=>s.group===g.id && !setHidden(s)); if (!items.length) continue;
     const fs = el("fieldset",{class:"setg"}, el("legend",{},g.id), el("div",{class:"muted small",style:"margin-bottom:4px"},g.help));
     const fams = new Map();
     for (const s of items){
@@ -720,6 +815,11 @@ function renderSettings(){
       fs.append(det);
     }
     kids.push(fs);
+  }
+  if (d.machine && d.machine.length){
+    const mg = el("details",{class:"setg fam",id:"setMachine"}, el("summary",{},`Machine-wide (${d.machine.length}, shared by all projects)`), d.machine.map(machineField));
+    mg.append(el("button",{type:"button",class:"ghost",onclick:()=>{ SET.scope="global"; SET.errors={}; loadSettings(); }},"Edit machine-wide settings"));
+    kids.push(mg);
   }
   pane.replaceChildren(...kids);
 }
@@ -746,6 +846,120 @@ async function saveSettings(extraChanges, reset, okMsg){
     else toast(e.message, true);
   }
 }
+
+// ---- Phone access (T-163). Header badge from GET /api/lan on every refresh. The card sits in Settings and is
+// shown only on the local page: a phone opens the LAN address, so the switch, pairing and device list stay here.
+// Markup: el() for text; the QR is drawn with innerHTML from digits only (never user text).
+const LOCAL_PAGE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const LAN = {status:null, devices:null};
+const PHONE = {el:null, code:"", until:0, timer:null, timerEl:null, err:"", ticks:0};
+function lanHost(s){ return s && s.url ? s.url.replace(/^https?:\/\//,"") : ""; }
+function isoOf(sec){ return sec ? new Date(sec*1000).toISOString() : ""; }  // devices carry epoch seconds
+async function loadLan(){
+  try{ LAN.status = await api("/api/lan"); }catch(e){ LAN.status = null; }
+  renderLanBadge();
+}
+function renderLanBadge(){
+  const b = $("#lan"), s = LAN.status, on = !!(s && s.on);
+  b.hidden = !on;
+  if (!on) return;
+  const pending = SET.restart.has("dashboard_lan");
+  b.replaceChildren(el("span",{}, `LAN: ${pending?"on after a restart":"on"} · ${lanHost(s) || "no private address found"}`),
+    LOCAL_PAGE ? el("button",{type:"button",class:"ghost linkbtn",onclick:()=>setLan(false)},"turn off") : "");
+}
+async function setLan(on){
+  try{
+    const r = await api("/api/settings", {changes:{dashboard_lan:on}, reset:[]});
+    for (const k of r.restart_needed||[]) SET.restart.add(k);
+    if (r.restart_command) SET.cmd = r.restart_command;
+    toast(on ? "Phone access is on after a restart." : "Phone access is off after a restart.");
+    await loadLan();
+    if (SET.scope==="global" && SET.data){ SET.data = r.settings; renderSettings(); } else redrawPhone();
+  }catch(e){ toast(e.message, true); await loadLan(); redrawPhone(); }
+}
+function timerText(){
+  const left = Math.max(0, Math.ceil((PHONE.until-Date.now())/1000));
+  return `Expires in ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+}
+async function makeCode(){
+  PHONE.err = "";
+  try{
+    const r = await api("/api/devices/pair-code", {});
+    PHONE.code = r.code; PHONE.until = Date.now() + r.expires_in*1000; PHONE.ticks = 0;
+    clearInterval(PHONE.timer); PHONE.timer = setInterval(tickPhone, 1000);
+  }catch(e){ PHONE.err = e.message; }
+  redrawPhone();
+}
+function tickPhone(){
+  if (!PHONE.code){ clearInterval(PHONE.timer); return; }
+  if (Date.now() >= PHONE.until){
+    PHONE.code = ""; clearInterval(PHONE.timer); PHONE.err = "The code expired. Make a new one.";
+    redrawPhone(); return;
+  }
+  if (PHONE.timerEl && PHONE.timerEl.isConnected) PHONE.timerEl.textContent = timerText();
+  if (++PHONE.ticks % 5 === 0) loadDevices();  // show a phone as soon as it has paired
+}
+async function loadDevices(){
+  if (!LOCAL_PAGE) return;
+  try{ LAN.devices = (await api("/api/devices")).devices || []; }
+  catch(e){ LAN.devices = LAN.devices || []; PHONE.err = "Could not load paired phones: " + e.message; }
+  redrawPhone();
+}
+async function revokeOne(d){ await act(`/api/devices/${encodeURIComponent(d.id)}/revoke`, {}, "Phone signed out"); await loadDevices(); }
+async function revokeAll(){
+  if (!confirm("Sign out every paired phone?")) return;
+  await act("/api/devices/revoke-all", {}, "All phones signed out"); await loadDevices();
+}
+function qrWrap(text){
+  const q = KoiQR.encode(text), n = q.size, pad = 4;
+  let d = "";
+  for (let y=0; y<n; y++) for (let x=0; x<n; x++) if (q.modules[y][x]) d += `M${x+pad} ${y+pad}h1v1h-1z`;
+  const box = el("div",{class:"qr",role:"img","aria-label":"QR code: scan it with the phone camera to open the pairing page"});
+  box.innerHTML = `<svg viewBox="0 0 ${n+2*pad} ${n+2*pad}" focusable="false" aria-hidden="true" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
+  return box;
+}
+function deviceTable(list){
+  return el("table",{class:"devtab"},
+    el("thead",{}, el("tr",{}, ["Name","Last seen","Expires",""].map(t=>el("th",{scope:"col"},t)))),
+    el("tbody",{}, list.map(d=>el("tr",{},
+      el("td",{}, d.label || "(no name)"),
+      el("td",{}, d.last_seen ? relEl(isoOf(d.last_seen)) : ""),
+      el("td",{}, fmtTime(isoOf(d.expires))),
+      el("td",{}, el("button",{type:"button",class:"danger","aria-label":`Revoke ${d.label||"phone"}`,onclick:()=>revokeOne(d)},"Revoke"))))));
+}
+function phoneParts(){
+  const s = LAN.status, on = !!(s && s.on), url = lanHost(s) ? `${s.url}/pair` : "";
+  const parts = [
+    el("h3",{id:"phone-h"},"Phone access"),
+    el("label",{class:"phonetoggle"}, el("input",{type:"checkbox",id:"phoneToggle",checked:on,onchange:e=>setLan(e.target.checked)}),
+      "Serve the dashboard on this computer's private network"),
+    el("p",{class:"muted small",style:"margin:6px 0 0"}, "Phones on the same Wi-Fi can open the dashboard after pairing. This applies after a restart: the dashboard container is recreated. Paired phones stay paired while it is off."),
+  ];
+  if (!on) parts.push(el("p",{class:"muted small"}, "Turn it on, then restart koi, to pair a phone."));
+  else if (!url) parts.push(el("p",{class:"muted small"}, "No private network address was found. Set dashboard_lan_bind to your 192.168.x.x address."));
+  else {
+    if (PHONE.code){
+      PHONE.timerEl = el("div",{class:"muted small",id:"phoneTimer","aria-live":"off"}, timerText());
+      parts.push(el("div",{class:"pcode",id:"phoneCode","aria-label":`Pairing code ${PHONE.code.split("").join(" ")}`}, PHONE.code), PHONE.timerEl,
+        el("div",{class:"pairrow"}, qrWrap(url),
+          el("div",{}, el("div",{class:"small"}, "Scan the code, or open this address on the phone:"), el("p",{style:"margin:6px 0"}, el("code",{},url)),
+            el("div",{class:"small muted"}, "Then type the pairing code. It works once."))));
+    }
+    parts.push(el("button",{type:"button",class:"primary",id:"phonePair",onclick:makeCode}, PHONE.code ? "Make a new code" : "Pair a phone"));
+    if (PHONE.err) parts.push(el("div",{class:"err",role:"alert",style:"margin-top:8px"}, PHONE.err));
+  }
+  parts.push(el("h4",{class:"phonesub"},"Paired phones"));
+  if (LAN.devices === null) parts.push(el("div",{class:"muted small"},"Loading…"));
+  else if (!LAN.devices.length) parts.push(el("div",{class:"muted small"},"No phones are paired."));
+  else parts.push(deviceTable(LAN.devices), el("button",{type:"button",class:"danger",style:"margin-top:10px",onclick:revokeAll},"Revoke all"));
+  return parts;
+}
+function phoneCard(){
+  if (!PHONE.el) PHONE.el = el("section",{class:"card phone",id:"phoneCard","aria-labelledby":"phone-h"});
+  PHONE.el.replaceChildren(...phoneParts());
+  return PHONE.el;
+}
+function redrawPhone(){ if (PHONE.el) PHONE.el.replaceChildren(...phoneParts()); }
 
 // ---- Workflow tab (T-092): stages of the selected project + role prompt editor. Writes go through the token (api()).
 const WF = {project:null, data:null, stages:[], orig:[], errors:[], moveTo:"", role:null, roles:[], roleData:null, roleText:"", diff:null};
@@ -953,6 +1167,7 @@ async function refresh(){
     if (document.activeElement!==$("#ideaProject")) renderIdeaSelect(o);
     for (const r of o.requests||[]) if (!seen.has(r.request)){ seen.add(r.request); if (booted) toast(r.message, !r.ok); }
     booted = true;
+    await loadLan();
     await loadNeeds();
     await renderProject();
   }catch(e){ $("#sup").textContent = "dashboard can't reach its data: "+e.message; }

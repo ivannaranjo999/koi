@@ -2,8 +2,10 @@
 dashboard. Pure and importable (no CLI or web code).
 
 Scopes and files (all under KOI_HOME, see paths.py):
-    global          config/koi.yaml                 keys without a dot, e.g. `max_parallel`
+    global          config/koi.yaml                 keys without a dot, e.g. `max_agents_total`
     project         config/projects/<n>.yaml        dotted keys, e.g. `billing.max_parallel`
+    global_default  config/koi.yaml, under `defaults:`  any project key except PROJECT_ONLY: the machine-wide
+                    default every project inherits (a project's own value wins)
     secret_shared   config/secrets.env              UPPER_CASE names from config.SECRET_NAMES
     secret_project  config/projects/<n>.env         the same names, for one project (overrides the shared file)
 
@@ -33,7 +35,7 @@ import yaml
 
 from koi import coauthor, config as config_mod, executors, paths, yamledit
 
-SCOPES = ("global", "project", "secret_shared", "secret_project")
+SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
 TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path")
 GROUPS = {
@@ -73,9 +75,60 @@ class Setting:
     family: str = ""  # generated keys share one row in the docs, e.g. roles.<role>.model
 
     @property
+    def label(self) -> str:
+        """Human name for the UI; the key stays the identifier."""
+        return label_for(self.key)
+
+    @property
+    def applies_to(self) -> str:
+        """subscription, api or both: which billing mode makes this setting matter."""
+        return APPLIES_TO.get(self.key, "both")
+
+    @property
     def path(self) -> list[str]:
         """Where the key lives inside its YAML file."""
         return self.key.split(".")
+
+
+# billing-mode relevance (default "both"); LABELS override the generated label (key -> text)
+APPLIES_TO = {
+    "billing.reserve_for_me": "subscription", "billing.pace": "subscription", "billing.slow_band": "subscription",
+    "CLAUDE_CODE_OAUTH_TOKEN": "subscription",
+    "billing.per_ticket_usd": "api", "billing.per_day_usd": "api", "billing.per_month_usd": "api",
+    "billing.warn_at": "api", "ANTHROPIC_API_KEY": "api",
+}
+LABELS = {
+    "max_agents_total": "Agents at once (all projects)", "projects_root": "Projects folder", "dashboard": "Start dashboard",
+    "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",
+    "dashboard_lan": "Dashboard on the LAN", "dashboard_lan_bind": "LAN address", "dashboard_lan_hostname": "LAN host name",
+    "dashboard_device_days": "Paired device days", "tick_seconds": "Seconds between ticks",
+    "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
+    "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
+    "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.slow_band": "Slow-down band",
+    "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
+    "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
+    "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
+    "limits.run_timeout_min": "Run timeout (minutes)", "limits.max_attempts": "Attempts per stage",
+    "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
+    "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
+    "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
+    "git.base_branch": "Base branch", "git.verify_command": "Verify command",
+    "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
+    "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
+    "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled",
+}
+
+
+def label_for(key: str) -> str:
+    if key in LABELS:
+        return LABELS[key]
+    parts = key.split(".")
+    if parts[0] == "roles" and len(parts) == 3:
+        return f"{parts[1].capitalize()}: {parts[2].replace('_', ' ')}"
+    if key.startswith("models.routing.") and len(parts) == 4:
+        return f"{parts[2].capitalize()}, {parts[3]} tickets: model tier"
+    text = " ".join(parts[1:] if len(parts) > 1 else parts).replace("_", " ")
+    return text[:1].upper() + text[1:]
 
 
 class _Reset:
@@ -97,11 +150,16 @@ def _default(cls, name: str) -> Any:
 
 # key -> (type, group, help, extra) for every plain dataclass field; defaults come from the dataclass
 _GLOBAL = {
-    "max_parallel": ("int", "limits", "agents at once across all projects", {"min": 1}),
+    "max_agents_total": ("int", "limits", "optional cap on agents at once across ALL projects; unset = no cap",
+                         {"min": 1, "nullable": True}),
     "projects_root": ("path", "general", "where `koi project new` creates repositories", {}),
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
     "dashboard_port": ("int", "general", "port of the web dashboard", {"min": 1, "max": 65535}),
     "dashboard_image": ("str", "general", "Docker image of the dashboard", {}),
+    "dashboard_lan": ("bool", "general", "also serve the dashboard on this machine's private LAN addresses (pairing needed)", {}),
+    "dashboard_lan_bind": ("str", "general", "private IP to serve on; empty = detect automatically (never 0.0.0.0 or public)", {}),
+    "dashboard_lan_hostname": ("str", "general", "optional extra name for the LAN dashboard, e.g. mypc.local", {}),
+    "dashboard_device_days": ("int", "general", "days a paired device stays signed in", {"min": 1, "max": 365}),
     "tick_seconds": ("int", "limits", "seconds between supervisor ticks", {"min": 1}),
 }
 
@@ -164,6 +222,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
         "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only needs_human ones "
                                       "older than this many hours remain (0 = off)", {"min": 0}),
+        "release_max_wait_days": ("float", "git", "release finished work anyway after it waited this many days without a "
+                                  "clear release signal (docs-only or unclear; 0 = never force)", {"min": 0}),
+        "release_debounce_minutes": ("float", "git", "after a merge wait this many minutes before a finished-feature "
+                                     "or release_every release, so a burst of merges ships once (0 = no wait)",
+                                     {"min": 0}),
         "release_ask_model": ("bool", "git", "unclear cases: ask the small model whether to release", {}),
         "push": ("bool", "git", "push branches that pass review and tests", {}),
         "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
@@ -193,6 +256,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_context_bytes": ("int", "brain", "area notes stop being added to a run's context past this size",
                               {"min": 0}),
         "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
+        "skeleton": ("bool", "brain", "give agents code outlines per ticket area and refresh them while paused", {}),
     }),
     "telegram": (config_mod.TelegramConfig, {
         "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),
@@ -214,6 +278,7 @@ _SECRETS = {
 
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
+PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind"}  # never written machine-wide
 
 
 def _live(s: Setting) -> Setting:
@@ -239,6 +304,14 @@ def _build_registry() -> dict[str, Setting]:
     out.append(Setting("tool", "project", "enum", _default(config_mod.Config, "tool"),
                        "agent tool that runs the roles; a workflow stage can override it", "general",
                        choices=tuple(executors.project_names())))
+    out.append(Setting("fallback_tool", "project", "enum", "",
+                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run retries on the primary tool once the gate opens",
+                       "general", choices=("", *executors.project_names())))
+    out.append(Setting("fallback_stages", "project", "list_str", [],
+                       "workflow stage ids allowed to fall back (empty = none; command stages never do)", "general"))
+    out.append(Setting("fallback_max_complexity", "project", "enum", "small",
+                       "largest ticket complexity that may fall back (sensitive tickets never do)", "general",
+                       choices=config_mod.TIERS))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
             add(f"{section}.{name}", "project", spec, _default(cls, name))
@@ -269,6 +342,10 @@ def all_settings(group: str | None = None) -> list[Setting]:
 
 
 def find(key: str) -> Setting:
+    if key == "max_parallel":
+        raise ValueError("unknown setting 'max_parallel': it was split. Use billing.max_parallel (agents at once "
+                         "per project; machine-wide default with --scope global_default) or max_agents_total "
+                         "(cap across all projects).")
     if key in REGISTRY:
         return REGISTRY[key]
     close = difflib.get_close_matches(key, list(REGISTRY), n=3)
@@ -402,17 +479,32 @@ def validate(setting: Setting, value: Any) -> Any:
 
 
 # ------------------------------------------------------------------ files
+def machine_wide_ok(setting: Setting) -> bool:
+    """True when the key may also be written as a machine-wide default (`defaults:` in koi.yaml)."""
+    return setting.scope == "project" and not setting.secret and setting.key not in PROJECT_ONLY
+
+
 def _check_scope(setting: Setting, scope: str) -> None:
     if scope not in SCOPES:
         raise ValueError(f"unknown scope {scope!r} (one of {', '.join(SCOPES)})")
+    if scope == "global_default":
+        if not machine_wide_ok(setting):
+            raise ValueError(f"{setting.key} cannot be set machine-wide (it is a {setting.scope} setting"
+                             + (", per project only)" if setting.key in PROJECT_ONLY else ")"))
+        return
     ok = scope in SECRET_SCOPES if setting.secret else scope == setting.scope
     if not ok:
         raise ValueError(f"{setting.key} is a {setting.scope} setting, not {scope}")
 
 
+def _path_for(setting: Setting, scope: str) -> list[str]:
+    """Where the key lives inside the YAML file of `scope`."""
+    return ["defaults", *setting.path] if scope == "global_default" else setting.path
+
+
 def file_for(scope: str, name: str | None = None) -> Path:
     """The file a scope lives in. Project scopes need the project name."""
-    if scope == "global":
+    if scope in ("global", "global_default"):
         return paths.global_config()
     if scope == "secret_shared":
         return paths.secrets_env()
@@ -455,11 +547,11 @@ def get(scope: str, name: str | None, key: str) -> dict:
         data = yaml.safe_load(text) if text else None
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
-    present, value = _lookup(data, s.path)
+    present, value = _lookup(data, _path_for(s, scope))
     if not present:
         value = s.default
     return {"key": s.key, "value": value, "default": s.default, "is_default": value == s.default,
-            "set": present, "restart": s.restart}
+            "set": present, "restart": s.restart or scope == "global_default"}
 
 
 def check_text(scope: str, name: str | None, text: str) -> None:
@@ -468,10 +560,10 @@ def check_text(scope: str, name: str | None, text: str) -> None:
         config_mod.parse_dotenv(text)
         return
     with tempfile.TemporaryDirectory(prefix="koi-config-") as d:
-        tmp = Path(d) / ("koi.yaml" if scope == "global" else f"{name}.yaml")
+        tmp = Path(d) / ("koi.yaml" if scope in ("global", "global_default") else f"{name}.yaml")
         tmp.write_text(text)
         try:
-            if scope == "global":
+            if scope in ("global", "global_default"):
                 config_mod.load_global(tmp)
             else:
                 config_mod.load(tmp, with_secrets=False)
@@ -508,15 +600,41 @@ def apply_changes(scope: str, name: str | None, changes: dict[str, Any]) -> Path
         if scope in SECRET_SCOPES:
             new = yamledit.env_unset(new, s.key) if value is RESET else yamledit.env_set(new, s.key, value)
         elif value is RESET:
-            new = yamledit.delete_key(new, s.path)
+            new = yamledit.delete_key(new, _path_for(s, scope))
+            if scope == "global_default":
+                new = _prune_empty(new, ["defaults", *s.path[:-1]])
         else:
-            new = yamledit.set_value(new, s.path, value)
+            new = yamledit.set_value(new, _path_for(s, scope), value)
+    if new != old and scope in ("global", "global_default"):
+        new = _migrate_legacy(new)
     if new == old:
         if scope in SECRET_SCOPES and file_for(scope, name).exists():
             file_for(scope, name).chmod(0o600)
         return None
     check_text(scope, name, new)
     return write_file(scope, name, new)
+
+
+def _prune_empty(text: str, path: list[str]) -> str:
+    """Remove `path` and its parents while they are empty, so no `defaults:` (null) is left in the file."""
+    while path:
+        ok, value = _lookup(yaml.safe_load(text) if text.strip() else None, path)
+        if not ok or value not in (None, {}):
+            break
+        text = yamledit.delete_key(text, path)
+        path = path[:-1]
+    return text
+
+
+def _migrate_legacy(text: str) -> str:
+    """A top-level `max_parallel` in koi.yaml becomes `defaults.billing.max_parallel` (only if that is unset)."""
+    data = yaml.safe_load(text) if text.strip() else None
+    if not isinstance(data, dict) or "max_parallel" not in data:
+        return text
+    old = data["max_parallel"]
+    if isinstance(old, int) and not isinstance(old, bool) and old >= 1 and not _lookup(data, ["defaults", "billing", "max_parallel"])[0]:
+        text = yamledit.set_value(text, ["defaults", "billing", "max_parallel"], old)
+    return yamledit.delete_key(text, ["max_parallel"])
 
 
 def set_value(scope: str, name: str | None, key: str, value: Any) -> Path | None:
@@ -526,6 +644,51 @@ def set_value(scope: str, name: str | None, key: str, value: Any) -> Path | None
 def reset_to_default(scope: str, name: str | None, key: str) -> Path | None:
     """Remove the key from its file (a .env key becomes an empty `KEY=` placeholder)."""
     return apply_changes(scope, name, {key: RESET})
+
+
+def resolve(name: str | None, key: str) -> dict:
+    """Where a key's effective value comes from for project `name`:
+    {key, value, origin, project_value, machine_value, default, set_in_project, set_in_machine}.
+    origin is "project", "machine-wide" or "built-in default" (secrets: "not set" instead of the default,
+    and no values at all). A global setting (no project) only has the machine level."""
+    s = find(key)
+    if s.secret:
+        project_set = bool(name) and s.key in config_mod.parse_dotenv(_read("secret_project", name))
+        machine_set = s.scope == "secret_shared" and s.key in config_mod.parse_dotenv(_read("secret_shared", None))
+        origin = "project" if project_set else "machine-wide" if machine_set else "not set"
+        return {"key": s.key, "secret": True, "origin": origin, "set": project_set or machine_set,
+                "set_in_project": project_set, "set_in_machine": machine_set}
+    if s.scope == "global":
+        g = get("global", None, key)
+        return {"key": s.key, "value": g["value"], "origin": "machine-wide" if g["set"] else "built-in default",
+                "project_value": None, "machine_value": g["value"] if g["set"] else None, "default": s.default,
+                "set_in_project": False, "set_in_machine": g["set"]}
+    mach = get("global_default", None, key) if machine_wide_ok(s) else None
+    proj = get("project", name, key)
+    in_machine = bool(mach and mach["set"])
+    origin = "project" if proj["set"] else "machine-wide" if in_machine else "built-in default"
+    value = proj["value"] if proj["set"] else mach["value"] if in_machine else s.default
+    return {"key": s.key, "value": value, "origin": origin,
+            "project_value": proj["value"] if proj["set"] else None,
+            "machine_value": mach["value"] if in_machine else None, "default": s.default,
+            "set_in_project": proj["set"], "set_in_machine": in_machine}
+
+
+def overrides(key: str) -> list[str]:
+    """Projects whose own file sets `key` (so a machine-wide change does not reach them)."""
+    s = find(key)
+    out = []
+    for name in config_mod.projects():
+        try:
+            if s.secret:
+                hit = s.key in config_mod.parse_dotenv(_read("secret_project", name))
+            else:
+                hit = get("project", name, key)["set"]
+        except ValueError:
+            continue  # an unreadable project file overrides nothing we can tell
+        if hit:
+            out.append(name)
+    return out
 
 
 def read_path(scope: str, name: str | None, path: list[str]) -> tuple[bool, Any]:
@@ -597,11 +760,19 @@ def _default_cell(s: Setting) -> str:
     return f"`{show(s.default)}`"
 
 
+def _where(s: Setting) -> str:
+    if s.secret:
+        return "project .env, shared .env" if s.scope == "secret_shared" else "project .env"
+    if s.scope == "global":
+        return "machine-wide"
+    return "project and machine-wide" if machine_wide_ok(s) else "project"
+
+
 def markdown() -> str:
     """The settings table for README.md (key | type | default | allowed | restart | help)."""
     lines = [
-        "| key | type | default | allowed | restart | help |",
-        "|---|---|---|---|---|---|",
+        "| key | type | default | allowed | restart | set in | help |",
+        "|---|---|---|---|---|---|---|",
     ]
     families: dict[str, list[Setting]] = {}
     for s in REGISTRY.values():
@@ -625,7 +796,7 @@ def markdown() -> str:
                 default = "per role (`koi config list`)"
         typ = "secret" if s.secret else s.type
         restart = "yes" if s.restart else "no"
-        lines.append(f"| `{key}` | {typ} | {default} | {_allowed(s)} | {restart} | {help_} |")
+        lines.append(f"| `{key}` | {typ} | {default} | {_allowed(s)} | {restart} | {_where(s)} | {help_} |")
     return "\n".join(lines) + "\n"
 
 

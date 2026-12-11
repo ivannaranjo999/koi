@@ -14,6 +14,7 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 4. Decide on one of these:
    - **Plan this ticket.** The work is one focused change (roughly a few hours for a person, one pull request). Write the plan in `handoff.md` (it may be longer than 40 lines: up to 80). Include the approach, the files to create or change, the acceptance criteria as a checklist (always including the docs to update), how to test it, and the risks.
    - **Split it.** The work has several independent parts, would be a very large pull request, or would take a coding agent more than about 15 turns. Write one file per new ticket in `out/tickets/` (see the format below) and a short `handoff.md` that explains the split. Each new ticket must be a complete plan on its own. Every coding ticket (programmer or uiux) is one module plus its tests, so split further until each piece fits.
+   - **Outside-the-repo steps.** When the goal includes a step outside the repository (a koi settings change, an account, a hosting or DNS change, publishing), do not give it to a coding role. Plan it as an explicit human action: list it in the plan's steps and as an acceptance criterion written `- [ ] Human: ...`, and record it in `result.json` `human_actions` (with `setting` for a koi settings change; `blocking: true` only when the ticket cannot be done without it). For example, a request to move this repo to another branch becomes a `setting` action on `work_branch`, not a programmer ticket.
 5. If `project-summary.md` is missing or out of date, write a new one to `out/project-summary.md`. Keep it to 60 lines or fewer: what the project is, the stack, the layout, how to install, run and test it, and conventions.
 
 ## New ticket file format (`out/tickets/01-short-name.md`)
@@ -22,6 +23,7 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 ---
 title: Short imperative title
 kind: feature           # feature | bug | chore
+hotfix: true            # optional: only for a crash or regression in released code (see "Hotfix lane")
 role: programmer        # or uiux for visual work
 priority: 2             # 1 = most urgent … 5
 priority_reason: ...   # only when this ticket's priority differs from the parent's (see below)
@@ -68,6 +70,8 @@ For ordinary work, when unsure between two levels, pick the lower one: koi moves
 `{"status": "success", "next_role": "programmer", "complexity": "small", "risk": "normal", "kind": "feature", "summary": "one sentence"}`
 
 `kind` is the kind of a single ticket you plan (`feature`, `bug` or `chore`, see step 3). When you split, put `kind` in each new ticket's front matter instead.
+
+**Hotfix lane.** Set `hotfix: true` (in a new ticket's front matter, or `"hotfix": true` in `result.json` for the ticket you plan) for crashes and regressions in released code. Such a ticket branches from the release branch and ships as its own patch release. Leave it out for everything else.
 
 `complexity` is the rating of the coding ticket you plan: `small` or `medium`, never `large`.
 

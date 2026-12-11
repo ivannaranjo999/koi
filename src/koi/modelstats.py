@@ -38,7 +38,8 @@ def scores(store, now: dt.datetime | None = None, half_life_days: float = 30) ->
     rows = store.db.execute(
         "SELECT COALESCE(tool, 'claude') AS tool, role, COALESCE(complexity, '') AS complexity,"
         " COALESCE(risk, '') AS risk, model, quality, started_at, cost_usd, input_tokens, output_tokens,"
-        " cache_read_tokens FROM runs WHERE quality IS NOT NULL AND model IS NOT NULL")
+        " cache_read_tokens FROM runs WHERE quality IS NOT NULL AND model IS NOT NULL"
+        " AND fallback IS NULL")  # fallback runs (T-177) never teach the primary tool's table
     for r in rows:
         age_days = max(0.0, (now - _parse(r["started_at"])).total_seconds() / 86400)
         w = 0.5 ** (age_days / half_life_days)
@@ -121,7 +122,7 @@ def report(store, cfg, now: dt.datetime | None = None) -> dict:
         if cfg.roles[role].model != "auto":
             model, reason = cfg.roles[role].model, f"fixed by {role} config"
         else:
-            model, reason = models[default], f"default routing: too few samples → {models[default]}"
+            model, reason = models[default], f"default routing: too few samples (needs {lc.min_samples} judged runs) → {models[default]}"
             if not lc.enabled:
                 reason = f"default routing: learning is off → {models[default]}"
             else:
@@ -130,7 +131,7 @@ def report(store, cfg, now: dt.datetime | None = None) -> dict:
                     model, reason = models[max(c.tier, default) if rk == "sensitive" else c.tier], c.reason
         picks.append({"tool": tool, "role": role, "complexity": complexity, "risk": risk,
                       "model": model, "reason": reason})
-    return {"rows": rows, "picks": picks, "learning": lc.enabled}
+    return {"rows": rows, "picks": picks, "learning": lc.enabled, "min_samples": lc.min_samples}
 
 
 def report_text(rep: dict, role: str | None = None) -> str:

@@ -186,10 +186,41 @@ def cmd_down(args) -> int:
     return 1
 
 
-def cmd_dash(args) -> int:
+def _dash_lan_info(gcfg) -> list[str]:
     from koi import dashboard
 
+    return dashboard.lan_urls(gcfg, dashboard.lan_addresses(gcfg))
+
+
+def cmd_dash(args) -> int:
+    from koi import dashboard, devices, settings
+
+    sub = getattr(args, "dash_cmd", None)
     gcfg = config_mod.load_global()
+    if sub == "devices":
+        rows = devices.list_devices()
+        if not rows:
+            print("no paired devices")
+        for d in rows:
+            print(f"{d.get('id')}  {d.get('label') or '(no name)'}  expires {time.strftime('%Y-%m-%d', time.localtime(d.get('expires') or 0))}")
+        return 0
+    if sub == "revoke":
+        if args.all:
+            print(f"revoked {devices.revoke_all()} device(s)")
+            return 0
+        if not args.id:
+            print("koi: give a device ID or --all (see `koi dash devices`)", file=sys.stderr)
+            return 2
+        if devices.revoke(args.id):
+            print(f"revoked {args.id}")
+            return 0
+        print(f"koi: no device {args.id}", file=sys.stderr)
+        return 1
+    if sub == "pair":
+        if not gcfg.dashboard_lan:
+            print("koi: the dashboard is not on the local network. Run `koi dash --lan` first.", file=sys.stderr)
+            return 1
+        return _dash_pair(gcfg)
     if args.stop:
         print("dashboard stopped" if dashboard.stop() else "dashboard was not running")
         return 0
@@ -198,11 +229,40 @@ def cmd_dash(args) -> int:
 
         serve(args.host, args.port or gcfg.dashboard_port)
         return 0
+    if args.lan or args.no_lan:
+        if args.lan and args.no_lan:
+            print("koi: use --lan or --no-lan, not both", file=sys.stderr)
+            return 2
+        try:
+            settings.set_value("global", None, "dashboard_lan", bool(args.lan))
+        except Exception as e:
+            print(f"koi: could not save the setting: {e}", file=sys.stderr)
+            return 1
+        gcfg = config_mod.load_global()
     try:
         print(f"dashboard: {dashboard.ensure(gcfg)}")
     except Exception as e:
         print(f"koi: {e}\nTip: `koi dash --local` runs it without Docker.", file=sys.stderr)
         return 1
+    if args.lan:
+        print("Reachable on your local network over plain HTTP (not encrypted); use a network you trust.")
+        return _dash_pair(gcfg)
+    if args.no_lan:
+        print("dashboard is on this computer only again (paired devices keep their entries; revoke with `koi dash revoke --all`)")
+    return 0
+
+
+def _dash_pair(gcfg) -> int:
+    from koi import devices
+
+    try:
+        urls = _dash_lan_info(gcfg)
+    except RuntimeError as e:
+        print(f"koi: {e}", file=sys.stderr)
+        return 1
+    code = devices.new_pairing_code(300)
+    print("open on your phone: " + "  or  ".join(u + "/pair" for u in urls))
+    print(f"pairing code: {code}  (valid 5 minutes, one use)")
     return 0
 
 
@@ -346,7 +406,8 @@ def cmd_new(args) -> int:
     body = Path(args.body_file).read_text() if args.body_file else ""
     deps = [normalize_id(d) for d in args.depends.split(",")] if args.depends else []
     t = Board(cfg.board_dir).create(" ".join(args.title), body, status=args.status, role=args.role,
-                                    priority=args.priority, depends_on=deps)
+                                    priority=args.priority, depends_on=deps,
+                                    **({"hotfix": True} if args.hotfix else {}))
     print(f"{t.id} created [{t.status}] {t.path}")
     return 0
 
@@ -488,6 +549,38 @@ def cmd_cost(args) -> int:
     return 0
 
 
+def _digest_usage():
+    """The supervisor's last usage reading (state file), or None."""
+    import datetime as dt
+    import json as _json
+
+    from koi.supervisor import state_path
+    from koi.usage import Usage, Window
+
+    try:
+        raw = _json.loads(state_path().read_text()).get("usage")
+        ws = [Window(float(w["pct"]), dt.datetime.fromisoformat(w["resets"]) if w.get("resets") else None)
+              for w in raw["windows"]]
+        names = [w["name"] for w in raw["windows"]]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+    return Usage(weeks=[w for w, n in zip(ws, names) if n == "week"], subscription=True)
+
+
+def cmd_digest(args) -> int:
+    import datetime as dt
+
+    from koi import digest
+
+    cfg = _cfg(args)
+    store, board = _stores(cfg)
+    now = dt.datetime.now(dt.timezone.utc)
+    print(digest.render(digest.build(cfg, store, board, now=now, usage=_digest_usage())))
+    if args.mark:
+        store.set("digest_last", now.isoformat())
+    return 0
+
+
 def cmd_models(args) -> int:
     import json as _json
 
@@ -514,6 +607,28 @@ def cmd_release(args) -> int:
     text = e.release_text(args.version)
     print(text)
     return 0 if text.startswith("released") else 1
+
+
+def cmd_brain(args) -> int:
+    from koi.engine import Engine
+    from koi.notify import Notifier
+    from koi.store import Store
+
+    cfg = _cfg(args)
+    store = Store(cfg.db_path)
+    e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
+    if not cfg.brain.enabled:
+        print("the brain is disabled (brain.enabled: false)")
+        return 1
+    res = e.brain_housekeeping(force=True)
+    if res is None:
+        print("brain maintenance failed; see `koi logs` (brain_error)")
+        return 1
+    print(f"fixed {len(res['fixed'])}, skeleton areas rewritten {len(res['skeleton'])}, "
+          f"needs attention {len(res['attention'])}")
+    for ln in res["attention"]:
+        print(f"  - {ln}")
+    return 0
 
 
 def cmd_logs(args) -> int:
@@ -642,13 +757,27 @@ def _project_name(args) -> str:
 
 
 def _setting_scope(args, s) -> tuple[str, str | None]:
-    """Where a setting is read and written: secrets go to the shared file unless -p NAME (or project-only)."""
+    """Where a setting is read and written. Secrets go to the shared file unless -p/--project NAME (or
+    project-only). `--global` writes the machine-wide level: koi.yaml (`defaults:` for project keys) or secrets.env."""
+    from koi import settings
+
+    glob = getattr(args, "glob", False)
+    if glob and getattr(args, "project", None):
+        raise ValueError("--global and --project cannot be used together")
     if s.scope == "global":
         return "global", None
     if s.secret:
+        if glob:
+            if s.scope == "secret_project":
+                raise ValueError(f"{s.key} is set per project only (use --project NAME)")
+            return "secret_shared", None
         if s.scope == "secret_project" or getattr(args, "project", None):
             return "secret_project", _project_name(args)
         return "secret_shared", None
+    if glob:
+        if not settings.machine_wide_ok(s):
+            raise ValueError(f"{s.key} cannot be set machine-wide (per project only); use --project NAME")
+        return "global_default", None
     return "project", _project_name(args)
 
 
@@ -684,23 +813,26 @@ def _secret_input(args, s) -> str | None:
 
 
 def _config_rows(args, group: str | None):
+    """(rows, skipped, with_origin). Origin (project / machine-wide / built-in default) is shown once a project is known."""
     from koi import settings
 
+    try:
+        project = _project_name(args)
+    except SystemExit:
+        project = None
     rows, skipped = [], False
     for s in settings.all_settings(group):
-        try:
-            scope, name = _setting_scope(args, s)
-        except SystemExit:  # no project known: project settings are left out
+        if project is None and s.scope not in ("global", "secret_shared"):
             skipped = True
             continue
-        info = settings.get(scope, name, s.key)
+        info = settings.resolve(project, s.key)
         if s.secret:
             value, default = ("set" if info["set"] else "not set"), "-"
         else:
             value = settings.show(info["value"])
             default = "(required)" if s.key == "project.repo" else settings.show(s.default)
-        rows.append((s.key, value, default, "restart" if s.restart else "live"))
-    return rows, skipped
+        rows.append((s.key, value, default, "restart" if s.restart else "live", info["origin"]))
+    return rows, skipped, project is not None
 
 
 def _config_list(args) -> int:
@@ -709,11 +841,13 @@ def _config_list(args) -> int:
     if args.group and args.group not in settings.GROUPS:
         print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
         return 2
-    rows, skipped = _config_rows(args, args.group)
-    head = ("KEY", "VALUE", "DEFAULT", "APPLIES")
-    widths = [max(len(r[i]) for r in [head, *rows]) for i in range(3)]
-    for r in [head, *rows]:
-        print(f"{r[0]:<{widths[0]}}  {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]}")
+    rows, skipped, _ = _config_rows(args, args.group)
+    head = ("KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN")
+    n = 5
+    rows = [head, *rows]
+    widths = [max(len(r[i]) for r in rows) for i in range(n - 1)]
+    for r in rows:
+        print("  ".join(f"{c:<{widths[i]}}" if i < n - 1 else c for i, c in enumerate(r)))
     if skipped:
         print("(project settings not shown: pass -p NAME or run inside a project's repo)")
     return 0
@@ -915,8 +1049,17 @@ def cmd_config(args) -> int:
         s = settings.find(args.key)
         scope, name = _setting_scope(args, s)
         if action == "get":
-            info = settings.get(scope, name, s.key)
-            print(("set" if info["set"] else "not set") if s.secret else settings.show(info["value"]))
+            if scope in ("global_default", "secret_shared") and getattr(args, "glob", False):
+                info = settings.get(scope, name, s.key)  # --global: just the machine-wide level
+                origin = "machine-wide" if info["set"] else ("not set" if s.secret else "built-in default")
+            elif s.secret and not args.show_origin:
+                info = settings.get(scope, name, s.key)  # the level this flag selects (as before)
+                origin = ""
+            else:
+                info = settings.resolve(name if scope in ("project", "secret_project") else None, s.key)
+                origin = info["origin"]
+            text = ("set" if info["set"] else "not set") if s.secret else settings.show(info["value"])
+            print(f"{text}\t{origin}" if args.show_origin else text)
             return 0
         if action == "unset":
             _changed(settings.reset_to_default(scope, name, s.key), s)
@@ -1092,6 +1235,7 @@ def cmd_workflow(args) -> int:
 # What each choice of a positional argument means, shown after a usage error. Keyed by command, then
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
+    "brain": {"action": {"maintain": "fix map notes, refresh code outlines, list what needs attention (no AI)"}},
     "actions": {"action": {"list": "show open human actions (default)",
                            "resolve": "mark one done: koi actions resolve T-012 A1",
                            "apply": "write the action's setting, then resolve: koi actions apply T-012 A1"}},
@@ -1230,13 +1374,25 @@ def _build_parser() -> argparse.ArgumentParser:
 
     sub.add_parser("down", help="stop koi and its runs (work is kept)").set_defaults(fn=cmd_down)
 
-    s = sub.add_parser("dash", help="start the web dashboard in Docker (http://localhost:7777)")
+    s = sub.add_parser("dash", help="start the web dashboard in Docker (http://localhost:7777)",
+                       description="Start the dashboard. --lan also serves it on this machine's private network "
+                       "(plain HTTP, device pairing needed) and prints a pairing code; --no-lan turns that off.",
+                       epilog="phone use: `koi dash --lan`, `koi dash pair` (new code), `koi dash devices`, "
+                       "`koi dash revoke ID|--all`")
+    s.add_argument("--lan", action="store_true", help="also serve on the local network (sets dashboard_lan on) and pair a phone")
+    s.add_argument("--no-lan", action="store_true", help="serve on this computer only (sets dashboard_lan off)")
     s.add_argument("--local", action="store_true", help="run it here, without Docker")
     s.add_argument("--stop", action="store_true", help="stop the dashboard container")
     s.add_argument("--serve", action="store_true", help=argparse.SUPPRESS)
     s.add_argument("--host", default="127.0.0.1", help=argparse.SUPPRESS)
     s.add_argument("--port", type=int, default=0)
     s.set_defaults(fn=cmd_dash)
+    ds = s.add_subparsers(dest="dash_cmd")
+    ds.add_parser("pair", help="print a one-time pairing code and the pairing URL")
+    ds.add_parser("devices", help="list paired devices")
+    r = ds.add_parser("revoke", help="sign a paired device out")
+    r.add_argument("id", nargs="?", help="device ID from `koi dash devices`")
+    r.add_argument("--all", action="store_true", help="revoke every device")
 
     s = sub.add_parser("project", help="list projects, create a new one from an idea, or add a repository",
                        epilog="`new` and `add` without a name/path: " + HINT)
@@ -1261,7 +1417,9 @@ def _build_parser() -> argparse.ArgumentParser:
                     "dotted keys in config/projects/<n>.yaml (-p NAME), UPPER_CASE secrets in config/secrets.env "
                     "(with -p NAME: config/projects/<n>.env). Changes keep comments, are validated, backed up to "
                     "state/config-backups/ and apply the next time koi starts. Avoid secrets on the command "
-                    "line: use --stdin or let koi ask (hidden).", 100),
+                    "line: use --stdin or let koi ask (hidden). A project setting resolves project > machine-wide "
+                    "(`defaults:` in koi.yaml, `set --global`) > built-in default; `get --show-origin` and `list` show which. "
+                    "Without a flag, set/unset act on the project of the current repo (or -p/--project NAME, KOI_PROJECT).", 100),
         epilog="edit FILE is one of:\n" + "".join(f"  {k:<16} {v}\n" for k, v in CONFIG_FILES.items()) + "\n"
                + settings_mod.epilog())
     s.add_argument("action", nargs="?", choices=["get", "set", "unset", "list", "edit", "path"])
@@ -1269,6 +1427,12 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("value", nargs="?", metavar="VALUE", help="set: the new value")
     s.add_argument("--stdin", action="store_true", help="set: read the value from stdin (for secrets)")
     s.add_argument("--group", help="list: only this group")
+    s.add_argument("--show-origin", action="store_true",
+                   help="get: print `value<TAB>origin` (project, machine-wide or built-in default; secrets: never the value)")
+    s.add_argument("--global", dest="glob", action="store_true",
+                   help="get/set/unset: the machine-wide level (koi.yaml `defaults:` for project keys, secrets.env for secrets)")
+    s.add_argument("--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
+                   help="get/set/unset: this project's level (same as -p NAME)")
     s.set_defaults(fn=cmd_config)
 
     s = sub.add_parser("status", help="tickets, runs and recent events")
@@ -1289,6 +1453,8 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--status", choices=["backlog", "planned"], default="backlog")
     s.add_argument("--role", default="auto")
     s.add_argument("--priority", type=int, default=3)
+    s.add_argument("--hotfix", action="store_true",
+                   help="hotfix lane: branch from the release branch, merge there and release a patch")
     s.add_argument("--depends", help="comma-separated ticket ids")
     s.set_defaults(fn=cmd_new)
 
@@ -1331,9 +1497,20 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--full", action="store_true")
     s.set_defaults(fn=cmd_usage)
 
+    s = sub.add_parser("brain", help="brain upkeep without AI: `koi brain maintain`",
+                       description="`maintain` adds unlisted files to the map notes, refreshes the code skeleton "
+                                   "(brain.skeleton) and lists what still needs a human. koi also does this "
+                                   "on its own while paused and after merges.")
+    s.add_argument("action", choices=["maintain"])
+    s.set_defaults(fn=cmd_brain)
+
     s = sub.add_parser("cost", help="spend per role, per ticket and the 5 most expensive runs")
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
     s.set_defaults(fn=cmd_cost)
+
+    s = sub.add_parser("digest", help="what happened and what comes next, plain text (free)")
+    s.add_argument("--mark", action="store_true", help="remember now as the start of the next digest")
+    s.set_defaults(fn=cmd_digest)
 
     s = sub.add_parser("models", help="learned model scores per role and what koi would pick now (free)")
     s.add_argument("--role", help="only this role (planner, programmer, ...)")

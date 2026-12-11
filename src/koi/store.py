@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import re
 import sqlite3
 from pathlib import Path
@@ -45,6 +46,17 @@ CREATE TABLE IF NOT EXISTS state (
     key TEXT PRIMARY KEY,
     value TEXT
 );
+CREATE TABLE IF NOT EXISTS sweeps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    branch TEXT,
+    sha TEXT,
+    ok INTEGER NOT NULL,
+    failing TEXT NOT NULL DEFAULT '[]',
+    flaky TEXT NOT NULL DEFAULT '[]',
+    duration_s REAL,
+    command TEXT
+);
 """
 
 
@@ -69,17 +81,46 @@ class Store:
             self.db.execute("ALTER TABLE runs ADD COLUMN brain INTEGER DEFAULT 0")
         # Model learning (T-075). NULL = unknown: older runs are never judged.
         for name, decl in (("quality", "INTEGER"), ("complexity", "TEXT"), ("risk", "TEXT"),
-                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT")):
+                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"),
+                           ("fallback", "INTEGER")):  # 1 = ran on the fallback tool (T-177)
             if name not in cols:
                 self.db.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
 
+    # sweeps -------------------------------------------------------------
+    def add_sweep(self, branch: str | None, sha: str | None, ok: bool, failing: list[str],
+                  flaky: list[str], duration_s: float, command: str) -> int:
+        cur = self.db.execute(
+            "INSERT INTO sweeps (ts, branch, sha, ok, failing, flaky, duration_s, command)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (utcnow(), branch, sha, 1 if ok else 0, json.dumps(failing), json.dumps(flaky),
+             duration_s, command))
+        self.db.commit()
+        return int(cur.lastrowid)
+
+    def recent_sweeps(self, branch: str | None = None, limit: int = 30) -> list[dict[str, Any]]:
+        """Newest first; `failing`/`flaky` decoded to lists, `ok` to bool."""
+        q, args = "SELECT * FROM sweeps", []
+        if branch is not None:
+            q += " WHERE branch = ?"
+            args.append(branch)
+        rows = self.db.execute(q + " ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["ok"] = bool(d["ok"])
+            d["failing"] = json.loads(d["failing"] or "[]")
+            d["flaky"] = json.loads(d["flaky"] or "[]")
+            out.append(d)
+        return out
+
     # runs ---------------------------------------------------------------
     def add_run(self, ticket_id: str, role: str, model: str, *, complexity: str | None = None,
-                risk: str | None = None, tool: str = "claude", model_reason: str | None = None) -> int:
+                risk: str | None = None, tool: str = "claude", model_reason: str | None = None,
+                fallback: bool = False) -> int:
         cur = self.db.execute(
-            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason),
+            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason, fallback)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason, 1 if fallback else None),
         )
         self.db.commit()
         return int(cur.lastrowid)

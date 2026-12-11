@@ -26,6 +26,14 @@ def parse_version(text: str | None) -> tuple[int, int, int] | None:
     return (int(m[1]), int(m[2]), int(m[3])) if m else None
 
 
+def next_patch(tag: str) -> str:
+    """The next patch tag: v1.4.2 -> v1.4.3, v1.4 -> v1.4.1, 1.4.2 -> 1.4.3 (the `v` prefix is kept as given)."""
+    m = re.match(r"^\s*(v?)(\d+)(?:\.(\d+))?(?:\.(\d+))?\s*$", tag or "")
+    if not m:
+        raise ReleaseError(f"not a version: {tag!r}")
+    return f"{m[1]}{int(m[2])}.{int(m[3] or 0)}.{int(m[4] or 0) + 1}"
+
+
 def latest_tag(tags: list[str]) -> str | None:
     """The highest `vX.Y.Z` tag in the list (other tags are ignored)."""
     versions = [(parse_version(t), t) for t in tags if t.startswith("v") and parse_version(t)]
@@ -98,6 +106,21 @@ def section_text(text: str, version: str) -> str:
         return ""
     nxt = re.compile(r"^##\s", re.M).search(text, m.end())
     return text[m.end():nxt.start() if nxt else len(text)].strip()
+
+
+def partial_notes(included: list[tuple[str, str | None]], children: dict[str, tuple[int, int]]) -> list[str]:
+    """Lines for released tickets whose parent idea is not finished: `part N of M of T-x`.
+
+    `included` is (ticket id, parent id or None); `children` maps a parent to (done, total) over its
+    non-dropped children. Complete parents, standalone tickets and unknown parents add nothing."""
+    out = []
+    for tid, parent in included:
+        if not parent or parent not in children:
+            continue
+        done, total = children[parent]
+        if done < total:
+            out.append(f"- {tid}: part {done} of {total} of {parent} (more follows in a later release)")
+    return out
 
 
 def _set_toml_version(text: str, table: str, version: str) -> str | None:
@@ -178,17 +201,20 @@ class ReleaseRules:
 class Decision:
     action: str  # release | wait | unsure
     reason: str
+    blocked: bool = False  # waiting with finished work and no clear signal (the max-wait clock runs); never a ships_with wait
 
 
 def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: ReleaseRules,
            open_children: dict[str, list[str]], commits: int = 0, idle: bool = False,
-           blocked_long: bool = False) -> Decision:
-    """Should the work branch be released now? Rules in order; no git, no AI.
+           blocked_long: bool = False, settled: bool = True, debounce_minutes: float = 0) -> Decision:
+    """Should the work branch be released now? Rules in order; no git, no AI. Reasons start with the rule's name.
 
+    Finished work never waits for unrelated unfinished work: the only blocker is an incomplete `ships_with` group.
     `open_children` maps a parent ticket id to its children that are not done/dropped.
     `commits` counts commits on the work branch not in the last release (0 when unknown).
     `idle`: no open tickets at all; `blocked_long`: no open tickets and only needs_human ones that are old.
-    Both release at once (before the docs-only, parent and `release_every` rules), unless a ships_with group waits.
+    `settled`: the last merge is older than the debounce; the feature and release_every triggers wait until then
+    (idle and hotfix release at once).
     """
     if not unreleased and not commits:
         return Decision("wait", "nothing unreleased")
@@ -196,26 +222,23 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
         if t.ships_pending:
             return Decision("wait", f"{t.id} ships with {', '.join(t.ships_pending)}, which is not merged yet")
     if idle or blocked_long:
-        return Decision("release", "no open tickets left")
-    # Interim rule until the hotfix lane (T-123/T-124) exists: a merged bug fix is released at once, even while its
-    # parent idea or other tickets are open. Once the lane lands, bugs on released code take it; this rule then
-    # covers bugs fixed on the work branch.
+        return Decision("release", "idle: no open tickets left")
     for t in unreleased:
         if t.kind == "bug":
-            return Decision("release", f"{t.id} is a bug fix")
-    for t in unreleased:
-        if t.parent and open_children.get(t.parent):
-            return Decision("wait", f"{t.parent} still has open work: {', '.join(open_children[t.parent])}")
+            return Decision("release", f"hotfix: {t.id} is a bug fix")
     entries = [_entry(line) for line in changelog_lines]
     if unreleased and (
             (entries and all(LOW_VALUE.match(e) for e in entries))
             or all(t.touches and all(DOC_PATHS.search(p) for p in t.touches) for t in unreleased)):
-        return Decision("wait", "only docs, tests or chores so far")
+        return Decision("wait", "only docs, tests or chores so far", True)
+    debounce = f"releasing after the {debounce_minutes:g}-minute debounce"
+    finished = next((t for t in unreleased if t.kind != "bug" and (not t.parent or t.parent not in open_children)), None)
+    if finished:
+        what = f"feature {finished.id} finished" + (" (all its tickets are merged)" if finished.parent else "")
+        return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
     if rules.release_every > 0 and len(unreleased) >= rules.release_every:
-        return Decision("release", f"{len(unreleased)} tickets are waiting (release_every {rules.release_every})")
-    done_ideas = sorted({t.parent for t in unreleased if t.parent and t.parent not in open_children})
-    if done_ideas:
-        return Decision("release", f"{done_ideas[0]} is finished: all its tickets are merged")
+        what = f"release_every: {len(unreleased)} tickets are waiting"
+        return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
     return Decision("unsure", f"{len(unreleased)} ticket(s) merged, no clear signal")
 
 

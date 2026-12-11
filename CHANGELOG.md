@@ -2,7 +2,41 @@
 
 ## Unreleased
 
+## v0.2.0 (2026-12-11)
+- Dashboard phone access: header `LAN: on` badge, Settings "Phone access" card (switch, pairing code with a browser-drawn QR and countdown, paired phones with Revoke), mobile `/pair` page and phone layout under 700px (T-163).
+- Settings `fallback_tool`, `fallback_stages`, `fallback_max_complexity` and pure `koi.fallback.choose` (never for sensitive tickets or command stages); the engine does not use them yet (T-176).
+- Engine and supervisor run eligible stages on `fallback_tool` while the usage gate is closed (new `runs.fallback` column, event "stage X on <tool> (fallback: Claude paused)", excluded from Claude's model learning); off by default (T-177).
+- Settings `fallback_tool`, `fallback_stages`, `fallback_max_complexity` and pure `koi.fallback.choose` (never for sensitive tickets or command stages); see T-177.
+- New `codex` executor (OpenAI Codex CLI, `tool: codex`; local models via your own Codex provider config), tokens recorded, cost 0.0 (T-175).
+- Digest is pushed when koi pauses for usage and daily after 08:00 when something happened; `/digest` in Telegram; dashboard card while paused (T-174).
+- Brain housekeeping without AI while paused and after merges (fix map rows, refresh `skeleton/`, write `brain-attention.md`; throttled, never raises); runs get `ctx/skeleton/` for the ticket's `brain_areas`; new `brain.skeleton` setting and `koi brain maintain` (T-172).
+- `koi dash --lan` / `--no-lan`, `koi dash pair|devices|revoke`: opt-in dashboard on private LAN addresses (plain HTTP, device pairing), `koi.lan` container label recreates the container on change, `koi doctor` warns while on, README "Use koi from your phone" (T-162).
+- `koi config get --show-origin`, `set/unset --global | --project NAME`, ORIGIN column in `koi config list`; README "How settings are resolved" (T-135).
+- `koi digest [--mark]` and `koi.digest`: AI-free plain-text digest of merges, cost, open human actions, resume time, next tickets and week-usage forecast (T-173).
+- New pure `koi.skeleton` module: per-area outlines of Python/JS/TS source (`outline_python`, `outline_js`, `build`, `refresh` rewriting only areas whose `source_hash` changed); not wired into runs yet (T-171).
+- T-134: settings API: project keys can be written machine-wide (`global_default` scope, `defaults:` in koi.yaml), `settings.resolve`/`overrides` report where a value comes from; new `max_agents_total`; `max_parallel` is replaced by `billing.max_parallel` and migrated on the next koi.yaml write.
+- Dashboard: optional authenticated LAN listener (`KOI_LAN_PORT`, `KOI_LAN_HOSTS`): exact Host allow-list, device pairing cookie, per-IP pairing rate limit; `/api/devices*` and `/api/lan` endpoints (T-161).
+- Hotfix lane: tickets with `hotfix: true` (`koi new --hotfix`, planner) branch from the release branch, merge there, get their own patch release and tag, and the release branch is merged back into the work branch; a merge-back conflict becomes a human action (T-124).
+- `koi.brainmaint`: AI-free brain checks (missing paths, broken links, oversize notes, unlisted source files) and an idempotent fix that appends unlisted files to an `## Unlisted files` section; `attention` lines for the rest (T-170).
+- Dashboard labels costs of subscription projects "API-equivalent (included in your plan)"; project summaries expose `billing_mode`; API projects unchanged (T-115).
+- T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.
+- Dashboard run drawer shows the run's `out/shots/` screenshots as thumbnails (`GET /api/projects/<n>/runs/<id>/shots` and `/shots/<file>`) (T-184).
+- Idle git upkeep, no AI (for the idle-jobs runner, T-145): new `koi.gitclean` and `Engine.refresh_inflight()` (fetch, then merge the work branch into in-flight ticket branches; conflicts only flagged) and `Engine.git_cleanup()` (delete merged `koi/T-*` branches locally and on the remote, prune remote refs/worktrees, remove stale scratch checkouts, `git gc --auto`); not scheduled yet (T-146).
+
+- Release notes mark partly finished ideas ("part 2 of 3 of T-138") (T-182)
+- New release rules: a finished feature (standalone ticket, or the last child of a parent) triggers a release; open parents and siblings never block it; only an incomplete `ships_with` group waits. New `git.release_debounce_minutes` (default 10) lets a burst of merges ship once; reasons name the rule (feature / release_every / idle / hotfix) (T-181).
+- New pure `koi.sweep` module (run a test command, rerun failures to split failing from flaky, `fingerprint` for dedupe) and a `sweeps` table in the store with `add_sweep`/`recent_sweeps`; not wired into the engine yet (T-167).
+- `koi show T-N` prints `requested by: Name <email>` and the dashboard ticket detail returns `requested_by` (only when set); the drawer shows the name with the email as a tooltip (T-142).
+- Dependencies tab hides done tickets (toggle) and explains the critical path in plain words; Models tab hides unjudged rows (toggle), explains "judged", and shows the minimum judged runs needed, also as `min_samples` in `/api/projects/<n>/models` (T-117).
+- Settings tab: human labels with the key in small text, billing-mode-aware fields (other mode's fields hidden, "Show all" toggle) and a read-only Machine-wide section on project pages; the settings API adds `label`, `applies_to`, `billing_mode`, `machine` (T-116).
+- Board cards show one role tag (`role · model` while running, else the column's next role, computed in `server.role_tag`); narrower columns, Done collapsed to a "Show latest" link and a scroll shadow so Merging and Done fit at 1280 px (T-114).
+- New `koi.devices` store for web device pairing: one-time pairing codes, hashed device tokens (mode 600 `state/devices.json`), revoke, and a pairing rate limiter; no HTTP yet (T-160).
+- Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
+- Agent prompts tell every role to report outside-the-repo steps as `human_actions` (with `setting` for a koi settings change) instead of burying them in handoff.md; the planner plans such steps as human actions with `- [ ] Human:` acceptance criteria (T-107).
+- The merge-conflict resolver's `human_actions` are stored on the ticket like every other role's; before, they were dropped (T-107).
+
 ## v0.1.3 (2026-12-10)
+- Release tab shows the real last tag with its date (newest `v*` tag reachable from the work branch; never `null`), since when a release is blocked by an idea's open tickets (`blocked_since`), and the new `git.release_max_wait_days` (default 3, 0 = never) releases the finished work after that wait (T-112).
 - A usage/budget pause (`paused_until`) now stops only AI stages: `tool: command` stages, merges, `verify_command`, releases and issue sync keep running; a human pause (`paused`) still stops all new runs (T-164).
 - Split tickets inherit the parent's priority; a child's own `priority` is used only with a `priority_reason` in its file (the reason is logged on the ticket) (T-118).
 - Every commit koi makes for a ticket (agent, leftovers, merge, conflict resolution, release) gets a `Co-authored-by` trailer for the requester (or `git.co_author`); koi stays author and committer (T-141).
@@ -16,6 +50,7 @@
 - Bug tickets (`kind: bug`) are scheduled before features of any priority and trigger an automatic release right after they merge, even with other tickets open; a bug whose `ships_with` partner is unmerged still waits (T-130).
 - Ticket **kind** (`feature | bug | chore`) in front matter: `koi idea --bug` (and `goal`), the dashboard's "bug / hotfix" checkbox and **Mark as bug** button (`POST /api/projects/{p}/tickets/{id}/kind`), and the planner's classification (`kind` in result.json and in new tickets); missing kind reads as feature, a human's bug is never downgraded (T-129). The "bug / hotfix" checkbox also applies when the idea creates a new project.
 
+- Layered config: `defaults:` in `config/koi.yaml` (same shape as a project yaml) sits under each project's values (project > machine default > built-in); the old top-level `max_parallel` now only means the default `billing.max_parallel` per project, and the new optional `max_agents_total` is the cap across projects (none by default) (T-133).
 - Dashboard shows one time format from the browser locale (`Intl`: 24h for es-ES, 12h for en-US): absolute times everywhere, and feeds (events, agents, runs, history) use relative times such as "5 min. ago" with the absolute time on hover (T-113).
 
 ## v0.1.1 (2026-12-10)
@@ -24,6 +59,7 @@
 - Ticket detail no longer fails with a 500 when the dashboard cannot see the project's repo (Docker mounts only `~/.koi`): the ticket still loads, shared-file hints fall back to plain string overlap, and any part that cannot be read is listed in a new `warnings` field and shown in the drawer; every other GET endpoint is checked to work without the repo (T-122).
 - Workflow tab: a kind legend, per-kind fields (Model and roles only for agent stages, no routing fields on Done), the merge stage's kind read-only with the hint "set by git.auto_merge in Settings", side lanes Needs you and Paused with counts and explanations, and a read-only Released step after Done when work and release branches differ. The board's fallback labels match `workflow.LANES` (Ready, not Planned) and "Pick up" wording is gone (T-111).
 - One column-name system: `workflow.LANES` (Ideas, Ready, Building, Review, Testing, Merging, Done; side lanes Needs you, Paused) names stages in the board API, workflow API, `koi status`, `koi workflow show` (new LABEL column) and default stage titles; stage ids are unchanged. `GET /api/projects/{p}/workflow` now returns per-stage `label`/`description`, shows Merging as automatic or human from `git.auto_merge`, drops model/roles from automatic/human stages, and adds `side_lanes`, `legend` and `release` (display only; saving never stores the derived kind) (T-110).
+- "Can't read your Claude usage" is sent only after 3 failed `/usage` reads in a row (not on the first one, e.g. right after a reboot), and a "usage readable again" notice follows the first successful read; koi runs 1 agent at a time meanwhile (T-119).
 - **Apply** for settings-type human actions: an action with a `setting` {scope, name, key, value} can be written through the settings layer with one click (dashboard button "Apply key = value", `POST /api/actions/<ticket>/<id>/apply`) or `koi actions apply T-012 A1` (asks first, `--yes` skips) and is then resolved; unknown keys, invalid values, wrong scope, unknown project and secrets are refused and the action stays open; agents and the coordinator never apply (T-106).
 - Dashboard **Needs you** panel at the top of the main page lists open human actions (blocking first, hidden when none): ticket link, what, why, how (monospace, copyable) and **Mark done**, which calls the new `POST /api/actions/<ticket>/<id>/resolve` (body `project`); agent text is shown as plain text (T-105).
 - Workflow stages can run a shell command with no AI (`tool: command`, `command: "..."`): exit 0 passes, else `on_fail`; zero cost, no budget gate (T-095).

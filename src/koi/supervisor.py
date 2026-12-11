@@ -1,6 +1,7 @@
 """The supervisor: one `koi up` process that runs every project on this machine.
 
-- One shared agent limit (`max_parallel` in ~/.koi/config/koi.yaml) across projects.
+- Optional total agent cap across projects (`max_agents_total` in ~/.koi/config/koi.yaml; unset = none);
+  each project's own `billing.max_parallel` still applies.
 - One shared SubscriptionBudget: Claude usage limits are per account, not per project.
 - Picks up new or re-enabled projects while running.
 - Handles requests from the dashboard (~/.koi/state/requests/*.json) that need the host: new projects, stopping runs.
@@ -184,7 +185,8 @@ class Supervisor:
         pending.sort(key=lambda p: p[:3])
 
         active = {name: len(e.store.active_runs()) for name, e in self.engines.items()}
-        free = self.gcfg.max_parallel - sum(active.values())
+        total = self.gcfg.max_agents_total
+        free = float("inf") if total is None else total - sum(active.values())
         if free <= 0:
             return
 
@@ -196,17 +198,34 @@ class Supervisor:
         if not pending:
             return
 
+        def fallbacks(engines: list[Engine]) -> None:
+            """Claude is waiting for these engines: start what may run on the fallback tool (T-177)."""
+            nonlocal free, pending
+            for e in engines:
+                if e in handled:
+                    continue
+                handled.add(e)
+                mine = [(p[4], p[5]) for p in pending if p[3] is e]
+                room = min(e.cfg.billing.max_parallel - active[e.cfg.name], free)
+                n = e.start_fallbacks(mine, int(room)) if mine and room > 0 else 0
+                free -= n
+                active[e.cfg.name] += n
+                busy = {r["ticket_id"] for r in e.store.active_runs()}
+                pending = [p for p in pending if p[3] is not e or p[4].id not in busy]
+
+        handled: set = set()
         sub_free = None
         sub_engines = [e for e in self.engines.values() if e.budget is self.sub_budget and self.sub_budget]
         if self.sub_budget and any(p[3] in sub_engines for p in pending):
             gate = self.sub_budget.gate()
             if gate.allowed == 0:
-                self._pause_subscription(sub_engines, gate)
+                fallbacks(sub_engines)
+                if not any(e.usage_paused() for e in sub_engines):  # already paused: don't notify every tick
+                    self._pause_subscription(sub_engines, gate)
                 pending = [p for p in pending if p[3] not in sub_engines]
             else:
-                if gate.reason != self.last_gate:
-                    sub_engines[0].note_gate(gate)
-                    self.last_gate = gate.reason
+                sub_engines[0].note_gate(gate)  # every tick: the usage-read warning counts reads
+                self.last_gate = gate.reason
                 sub_free = gate.allowed - sum(active[e.cfg.name] for e in sub_engines)
 
         api_free = {}
@@ -214,8 +233,15 @@ class Supervisor:
             if e not in sub_engines:
                 g = e.budget.gate()
                 if g.allowed == 0:
-                    e._pause_for(g.reason, g.resume_at)
+                    paused = e.usage_paused()
+                    fallbacks([e])
+                    if not paused:
+                        e._pause_for(g.reason, g.resume_at)
                 api_free[e.cfg.name] = min(e.cfg.billing.max_parallel, g.allowed) - active[e.cfg.name]
+
+        fallbacks([e for e in self.engines.values() if e.usage_paused()])
+        # a paused engine's candidates are fallback-only: never start them on the primary tool
+        pending = [p for p in pending if p[3].is_command_role(p[5]) or not p[3].usage_paused()]
 
         for _, _, _, e, t, role in pending:
             if free <= 0:
@@ -316,7 +342,8 @@ class Supervisor:
             "version": __version__,
             "supervisor": {"running": running, "pid": os.getpid(), "started": self.started.isoformat(),
                            "updated": dt.datetime.now(dt.timezone.utc).isoformat(),
-                           "max_parallel": self.gcfg.max_parallel},
+                           "max_agents_total": self.gcfg.max_agents_total,
+                           "max_parallel": self.gcfg.max_agents_total},
             "gate": self.last_gate,
             "usage": None if not usage else {
                 "summary": usage.summary(),

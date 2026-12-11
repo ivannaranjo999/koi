@@ -21,12 +21,13 @@ import sys
 import threading
 import time
 from http import HTTPStatus
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, coauthor, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
+from koi import __version__, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -128,9 +129,20 @@ def run_row(r) -> dict:
     }
 
 
-def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset(), split_summary: str | None = None) -> dict:
+def role_tag(t, run, wf: Workflow | None = None) -> str | None:
+    """The one role tag of a board card: `role · model` of the running run, else the role the column runs next
+    (the engine's status→role mapping), else None (done, needs you, merging by a person...)."""
+    if run:
+        return f"{run['role']} · {run['model']}"
+    from koi.engine import role_for
+    return role_for(t, wf)
+
+
+def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozenset(), split_summary: str | None = None,
+               wf: Workflow | None = None) -> dict:
     run = active.get(t.id)
     return {
+        "role_tag": role_tag(t, run, wf),
         "id": t.id, "title": t.title, "status": t.status, "role": t.role, "priority": t.priority, "kind": t.kind,
         "complexity": t.meta.get("complexity"), "risk": t.meta.get("risk"), "depends_on": t.depends_on, "branch": t.meta.get("branch"),
         "pr": t.meta.get("pr"), "updated": t.meta.get("updated"), "attempts": t.meta.get("attempts") or 0,
@@ -155,6 +167,21 @@ def board_columns(cfg) -> list[dict]:
     return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow)} for i in ids]
 
 
+def _paused_digest(cfg, store: Store, board: Board) -> dict | None:
+    """The digest as a dict, only while koi is paused (by you or waiting for usage)."""
+    try:
+        until = store.get("paused_until")
+        waiting = bool(until) and dt.datetime.fromisoformat(until) > dt.datetime.now(dt.timezone.utc)
+        if store.get("paused") != "1" and not waiting:
+            return None
+        from dataclasses import asdict
+
+        from koi import digest
+        return asdict(digest.build(cfg, store, board))
+    except Exception:
+        return None
+
+
 def project_summary(cfg: config_mod.Config, state: dict) -> dict:
     store = Store(cfg.db_path)
     board = Board.for_config(cfg)
@@ -172,7 +199,8 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
     elif not pstate:
         pstate = {"state": "disabled" if not cfg.enabled else "starting", "detail": ""}
     return {
-        "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "runner": cfg.runner.kind,
+        "digest": _paused_digest(cfg, store, board),
+        "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "billing_mode": cfg.billing.mode, "runner": cfg.runner.kind,
         "auto_merge": cfg.git.auto_merge, "enabled": cfg.enabled,
         "state": pstate.get("state"), "detail": pstate.get("detail"),
         "paused": store.get("paused") == "1", "paused_until": _iso_local(store.get("paused_until")),
@@ -220,18 +248,23 @@ def release_info(cfg, store: Store, board: Board) -> dict:
         if t.status == "done":
             unreleased.append({"id": t.id, "title": t.title})
     try:
-        last = gitops.last_tag(cfg.repo)
+        ref = f"refs/heads/{cfg.git.work_branch}"
+        last = gitops.last_tag(cfg.repo, ref) or gitops.last_tag(cfg.repo)
+        last_date = gitops.tag_date(cfg.repo, last) if last else None
     except Exception:  # no git here (dashboard container) or repo missing
-        last = None
+        last, last_date = None, None
     try:
         decision = json.loads(store.get("release_last_decision") or "null")
     except json.JSONDecodeError:
         decision = None
-    return {"unreleased": unreleased, "last_tag": last, "work_branch": cfg.git.work_branch,
+    return {"unreleased": unreleased, "last_tag": last, "last_date": last_date,
+            "blocked_since": store.get("release_blocked_since") or None,
+            "max_wait_days": cfg.git.release_max_wait_days, "work_branch": cfg.git.work_branch,
             "release_branch": cfg.git.release_branch, "mode": cfg.git.release,
             "failed": store.get("release_failed_msg"),
             "decision": decision if isinstance(decision, dict) else None,
             "rules": {"mode": cfg.git.release, "release_every": cfg.git.release_every,
+                      "debounce_minutes": cfg.git.release_debounce_minutes,
                       "ask_model": cfg.git.release_ask_model}}
 
 
@@ -247,7 +280,7 @@ def project_detail(name: str) -> dict:
               for e in store.events(40)]
     tickets = board.tickets()
     waiting = _waiting_ids(cfg, tickets, active)
-    rows = [ticket_row(t, store, active, waiting, board.split_summary(t, tickets)) for t in tickets]
+    rows = [ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow) for t in tickets]
     return {"name": name, "release": release_info(cfg, store, board),
             "broken": [broken_row(b) for b in board.broken()],
             "columns": board_columns(cfg), "tickets": rows, "deps": depgraph.analyze(rows),
@@ -290,7 +323,8 @@ def ticket_detail(name: str, tid: str) -> dict:
     waiting = _waiting_ids(cfg, tickets, active)
     warnings: list[str] = []
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
-    return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets)), "text": t.text(), "blocked": blocked_info(t),
+    return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow), "text": t.text(), "blocked": blocked_info(t),
+            **({"requested_by": t.requested_by} if t.requested_by else {}),  # key only when set (T-142)
             "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
             "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),
@@ -354,6 +388,48 @@ def transcript(name: str, run_id: int) -> dict:
         raise ApiError(HTTPStatus.FORBIDDEN, "run outside the project")
     text = render(path)
     return {"run": run_row(r), "running": r["status"] == "running", "text": text[-60000:]}
+
+
+SHOT_TYPES = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp"}
+MAX_SHOTS = 20
+
+
+def _shots_dir(name: str, run_id: int) -> Path | None:
+    """`out/shots/` of a run, or None when the run, its dir or the containment check fails."""
+    cfg = load_project(name)
+    try:
+        r = Store(cfg.db_path).run(run_id)
+    except Exception:
+        return None
+    if not r or not r["workdir"]:
+        return None
+    d = Path(r["workdir"]) / "out" / "shots"
+    try:
+        if cfg.runs_dir.resolve() not in d.resolve().parents or not d.is_dir():
+            return None
+    except OSError:
+        return None
+    return d
+
+
+def shots(name: str, run_id: int) -> dict:
+    d = _shots_dir(name, run_id)
+    files = []
+    if d:
+        files = sorted(f.name for f in d.iterdir()
+                       if f.suffix.lower() in SHOT_TYPES and f.is_file() and not f.is_symlink())[:MAX_SHOTS]
+    return {"files": files}
+
+
+def shot_file(name: str, run_id: int, file: str) -> tuple[bytes, str]:
+    ext = Path(file).suffix.lower()
+    if not file or file != Path(file).name or file.startswith(".") or "\\" in file or "\0" in file or ext not in SHOT_TYPES:
+        raise ApiError(HTTPStatus.NOT_FOUND, "not found")
+    d = _shots_dir(name, run_id)
+    f = d / file if d else None
+    if not f or f.is_symlink() or not f.is_file() or d.resolve() not in f.resolve().parents:
+        raise ApiError(HTTPStatus.NOT_FOUND, "not found")
+    return f.read_bytes(), SHOT_TYPES[ext]
 
 
 # ------------------------------------------------------------------- actions
@@ -599,7 +675,7 @@ def settings_view(project: str | None) -> dict:
     items = []
     for s in _settings_for(project):
         cur = settings_mod.get(secret_scope if s.secret else scope, name, s.key)
-        item = {"key": s.key, "type": s.type, "group": s.group, "help": s.help, "restart": s.restart,
+        item = {"key": s.key, "label": s.label, "applies_to": s.applies_to, "type": s.type, "group": s.group, "help": s.help, "restart": s.restart,
                 "secret": s.secret, "choices": list(s.choices), "min": s.min, "max": s.max,
                 "nullable": s.nullable, "family": s.family}
         if s.secret:
@@ -607,8 +683,25 @@ def settings_view(project: str | None) -> dict:
         else:
             item.update(default=s.default, value=cur["value"], is_default=cur["is_default"], set=cur["set"])
         items.append(item)
-    return {"scope": scope, "project": name, "restart_command": RESTART_COMMAND,
-            "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items}
+    out = {"scope": scope, "project": name, "restart_command": RESTART_COMMAND,
+           "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items}
+    if name:
+        out["billing_mode"] = settings_mod.get("project", name, "billing.mode")["value"]
+        out["machine"] = _machine_items()
+    return out
+
+
+def _machine_items() -> list[dict]:
+    """Machine-wide values for the project page: read-only, never secrets (edit them in the machine-wide scope)."""
+    rows = []
+    for s in settings_mod.all_settings():
+        if s.scope != "global" or s.secret:
+            continue
+        cur = settings_mod.get("global", None, s.key)
+        rows.append({"key": s.key, "label": s.label, "group": s.group, "help": s.help, "type": s.type,
+                     "value": cur["value"], "is_default": cur["is_default"], "restart": s.restart,
+                     "readonly": s.restart})
+    return rows
 
 
 def save_settings(project: str | None, body: dict) -> dict:
@@ -864,16 +957,60 @@ GETS = [
     (re.compile(r"/api/settings"), lambda m: settings_view(None)),
     (re.compile(r"/api/projects/([^/]+)/settings"), lambda m: settings_view(m.group(1))),
     (re.compile(r"/api/overview"), lambda m: overview()),
+    (re.compile(r"/api/lan"), lambda m: lan_mod.lan_status(config_mod.load_global())),
+    (re.compile(r"/api/devices"), lambda m: {"devices": devices.list_devices()}),
     (re.compile(r"/api/projects/([^/]+)/models"), lambda m: models_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/history"), lambda m: history(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/commits/([^/]+)"), lambda m: commit_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/transcript"), lambda m: transcript(m.group(1), int(m.group(2)))),
+    (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots"), lambda m: shots(m.group(1), int(m.group(2)))),
 ]
 
 
-def make_handler(token: str):
+def device_action(path: str) -> dict:
+    """Local-port device endpoints (the LAN port refuses them before getting here)."""
+    if path == "/api/devices/pair-code":
+        return {"code": devices.new_pairing_code(300), "expires_in": 300}
+    if path == "/api/devices/revoke-all":
+        return {"ok": True, "revoked": devices.revoke_all()}
+    m = re.fullmatch(r"/api/devices/([0-9a-f]+)/revoke", path)
+    if m:
+        if not devices.revoke(m.group(1)):
+            raise ApiError(HTTPStatus.NOT_FOUND, "no such device")
+        return {"ok": True}
+    raise ApiError(HTTPStatus.NOT_FOUND, "not found")
+
+
+SHOT_FILE = re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots/([^/]+)")
+
+
+COOKIE = "koi_device"
+class LanConfig:
+    """Settings of the LAN listener: exact allowed Host values, cookie lifetime, `secure` cookie flag."""
+
+    def __init__(self, port: int, hosts, host: str = "0.0.0.0", ttl_days: float = 30, secure: bool = False,
+                 limiter: "devices.RateLimiter | None" = None):
+        self.port, self.host, self.ttl_days, self.secure = port, host, ttl_days, secure
+        self.hosts = {h.strip().lower() for h in hosts if h and h.strip()}
+        self.limiter = limiter or devices.RateLimiter()
+
+    @classmethod
+    def from_env(cls) -> "LanConfig | None":
+        raw = os.environ.get("KOI_LAN_PORT", "").strip()
+        if not raw.isdigit() or int(raw) == 0:
+            return None
+        days = os.environ.get("KOI_DEVICE_DAYS", "").strip()
+        return cls(int(raw), os.environ.get("KOI_LAN_HOSTS", "").split(","),
+                   ttl_days=int(days) if days.isdigit() and int(days) > 0 else 30)
+
+
+def make_handler(token: str, lan: "LanConfig | None" = None):
+    # Two listeners share this handler. The LOCAL port (7777, published on 127.0.0.1 only) needs no login but
+    # insists on a localhost Host header. The LAN port (7778, published on LAN addresses only) ALWAYS needs a
+    # device cookie: Docker hides peer IPs and a LAN attacker can forge `Host: localhost`, so neither can
+    # be trusted to tell "local" from "LAN". Which port took the request is the only trustworthy signal.
     class Handler(BaseHTTPRequestHandler):
         server_version = f"koi/{__version__}"
 
@@ -887,6 +1024,8 @@ def make_handler(token: str):
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
+            if self._cookie:
+                self.send_header("Set-Cookie", self._cookie)
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline';"
                              " img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
@@ -900,16 +1039,87 @@ def make_handler(token: str):
             host = (self.headers.get("Host") or "").rsplit(":", 1)[0].strip("[]").lower()
             return host in ALLOWED_HOSTS
 
+        def _device(self):
+            c = SimpleCookie()
+            try:
+                c.load(self.headers.get("Cookie") or "")
+            except Exception:
+                return None
+            return devices.check(c[COOKIE].value) if COOKIE in c else None
+
+        def _lan_host(self) -> bool:
+            return (self.headers.get("Host") or "").strip().lower() in lan.hosts
+
+        def _pair(self):
+            ip = self.client_address[0]
+            if lan.limiter.locked(ip):
+                return self._json(429, {"error": "too many attempts, try again later"})
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                body = json.loads(self.rfile.read(min(length, 4096)) or b"{}") if length else {}
+                code = body.get("code") if isinstance(body, dict) else None
+                label = body.get("label", "") if isinstance(body, dict) else ""
+            except (ValueError, TypeError):
+                code = label = None
+            res = devices.redeem(code, str(label or ""), ttl_days=lan.ttl_days) if isinstance(code, str) else None
+            if res is None:
+                lan.limiter.fail(ip)
+                return self._json(403, {"error": "invalid or expired code"})
+            _id, tok = res
+            attrs = f"{COOKIE}={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={int(lan.ttl_days * 86400)}"
+            if lan.secure:
+                attrs += "; Secure"
+            self._cookie = attrs
+            self._json(200, {"ok": True})
+
+        _cookie = None
+
+        def _gate(self, method: str, path: str) -> bool:
+            """True when the request was answered here (host/login rules); False to carry on."""
+            if lan is None or not getattr(self.server, "koi_lan", False):
+                if not self._local_host():
+                    self._json(403, {"error": "open the dashboard via http://localhost"})
+                    return True
+                return False
+            if not self._lan_host():
+                self._json(403, {"error": "unknown host"})
+                return True
+            if method == "GET" and path == "/pair":
+                self._send(200, (STATIC / "pair.html").read_bytes(), "text/html; charset=utf-8")
+                return True
+            if method == "POST" and path == "/api/pair":
+                self._pair()
+                return True
+            if self._device() is None:
+                if method == "GET" and path in ("/", "/index.html"):
+                    self.send_response(302)
+                    self.send_header("Location", "/pair")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                else:
+                    self._json(401, {"error": "pair this device first"})
+                return True
+            if path.startswith("/api/devices"):  # managing devices is local-only
+                self._json(403, {"error": "device management is only available on the local port"})
+                return True
+            return False
+
         def do_GET(self):
             path = urlparse(self.path).path
-            if not self._local_host():
-                return self._json(403, {"error": "open the dashboard via http://localhost"})
+            if self._gate("GET", path):
+                return
             try:
                 if path in ("/", "/index.html"):
                     html = (STATIC / "index.html").read_text().replace("__KOI_TOKEN__", token)
                     return self._send(200, html.encode(), "text/html; charset=utf-8")
                 if path == "/favicon.svg":
                     return self._send(200, (STATIC / "favicon.svg").read_bytes(), "image/svg+xml")
+                if path == "/qr.js":  # client-side QR encoder for the Phone access card (no external requests)
+                    return self._send(200, (STATIC / "qr.js").read_bytes(), "text/javascript; charset=utf-8")
+                m = SHOT_FILE.fullmatch(path)
+                if m:
+                    body, ctype = shot_file(m.group(1), int(m.group(2)), unquote(m.group(3)))
+                    return self._send(200, body, ctype)
                 for pattern, fn in GETS:
                     m = pattern.fullmatch(path)
                     if m:
@@ -923,8 +1133,8 @@ def make_handler(token: str):
 
         def do_POST(self):
             path = urlparse(self.path).path
-            if not self._local_host():
-                return self._json(403, {"error": "open the dashboard via http://localhost"})
+            if self._gate("POST", path):
+                return
             try:
                 if not hmac.compare_digest(self.headers.get("X-Koi-Token", ""), token):
                     raise ApiError(HTTPStatus.FORBIDDEN, "missing or wrong token")
@@ -938,7 +1148,7 @@ def make_handler(token: str):
                     raise ApiError(HTTPStatus.BAD_REQUEST, "invalid JSON")
                 if not isinstance(body, dict):
                     raise ApiError(HTTPStatus.BAD_REQUEST, "expected a JSON object")
-                self._json(200, post_action(path, body))
+                self._json(200, device_action(path) if path.startswith("/api/devices/") else post_action(path, body))
             except ApiError as e:
                 self._json(e.status, {"error": str(e), **({"errors": e.errors} if e.errors else {})})
             except SettingsError as e:
@@ -953,16 +1163,33 @@ def make_handler(token: str):
     return Handler
 
 
-def make_server(host: str = "127.0.0.1", port: int = 7777, token: str | None = None) -> ThreadingHTTPServer:
+def make_server(host: str = "127.0.0.1", port: int = 7777, token: str | None = None,
+                lan: "LanConfig | None" = None) -> ThreadingHTTPServer:
+    """The local server; with `lan`, `server.lan_server` is a second (not yet started) server on the LAN port."""
     token = token or secrets.token_urlsafe(24)
-    server = ThreadingHTTPServer((host, port), make_handler(token))
+    handler = make_handler(token, lan)
+    server = ThreadingHTTPServer((host, port), handler)
     server.daemon_threads = True
     server.koi_token = token  # type: ignore[attr-defined]
+    server.lan_server = None  # type: ignore[attr-defined]
+    if lan is not None:
+        try:
+            ls = ThreadingHTTPServer((lan.host, lan.port), handler)
+        except OSError:
+            server.server_close()
+            raise
+        ls.daemon_threads = True
+        ls.koi_lan = True  # type: ignore[attr-defined]
+        server.lan_server = ls  # type: ignore[attr-defined]
     return server
 
 
 def serve(host: str = "127.0.0.1", port: int = 7777) -> None:
-    server = make_server(host, port)
+    lan = LanConfig.from_env()
+    server = make_server(host, port, lan=lan)
+    if server.lan_server is not None:
+        threading.Thread(target=server.lan_server.serve_forever, daemon=True).start()
+        print(f"koi dashboard LAN listener on port {lan.port} (device login)", flush=True)
     print(f"koi dashboard on http://{'localhost' if host in ('0.0.0.0', '127.0.0.1') else host}:{port}", flush=True)
     try:
         server.serve_forever()

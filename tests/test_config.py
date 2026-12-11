@@ -67,3 +67,54 @@ def test_template_has_the_tool_key(tmp_path):
     p = tmp_path / "p.yaml"
     p.write_text(text)
     assert c.load(p, with_secrets=False).tool == "claude"
+
+
+def _global(text):
+    from koi import paths
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text(text)
+
+
+def test_project_beats_machine_default_beats_builtin(tmp_path):
+    from koi import config as c
+    assert _load_yaml(tmp_path).limits.max_attempts == c.LimitsConfig().max_attempts  # built-in
+    _global("defaults:\n  billing: {max_parallel: 3}\n  limits: {max_attempts: 7}\n  git: {push: true}\n"
+            "  roles:\n    programmer: {max_parallel: 4}\n")
+    cfg = _load_yaml(tmp_path)  # machine default
+    assert (cfg.billing.max_parallel, cfg.limits.max_attempts, cfg.git.push) == (3, 7, True)
+    assert cfg.roles["programmer"].max_parallel == 4
+    assert cfg.roles["programmer"].model == c.DEFAULT_ROLES["programmer"].model  # other leaves untouched
+    cfg = _load_yaml(tmp_path, "billing: {max_parallel: 1}\nlimits: {max_attempts: 2}\ngit: {push: false}\n"
+                               "roles:\n  programmer: {max_parallel: 2}\n")  # project wins
+    assert (cfg.billing.max_parallel, cfg.limits.max_attempts, cfg.git.push) == (1, 2, False)
+    assert cfg.roles["programmer"].max_parallel == 2
+
+
+def test_old_global_max_parallel_is_a_per_project_default_not_a_total(tmp_path):
+    _global("max_parallel: 2\n")
+    from koi import config as c
+    assert c.load_global().max_agents_total is None
+    assert _load_yaml(tmp_path).billing.max_parallel == 2
+    assert _load_yaml(tmp_path, "billing: {max_parallel: 3}\n").billing.max_parallel == 3
+    _global("max_parallel: 2\ndefaults:\n  billing: {max_parallel: 5}\n")
+    assert _load_yaml(tmp_path).billing.max_parallel == 5  # explicit default wins
+
+
+def test_deep_merge_replaces_scalars_and_lists_and_keeps_inputs():
+    from koi import config as c
+    base = {"a": {"x": 1, "l": [1]}, "b": 1}
+    out = c.deep_merge(base, {"a": {"l": [2], "y": 2}})
+    assert out == {"a": {"x": 1, "l": [2], "y": 2}, "b": 1} and base["a"]["l"] == [1]
+
+
+def test_fallback_defaults_and_validation(tmp_path):
+    c = _load_yaml(tmp_path)
+    assert (c.fallback_tool, c.fallback_stages, c.fallback_max_complexity) == ("", [], "small")
+    c = _load_yaml(tmp_path, "fallback_tool: codex\nfallback_stages: [in_progress]\nfallback_max_complexity: medium\n")
+    assert (c.fallback_tool, c.fallback_stages, c.fallback_max_complexity) == ("codex", ["in_progress"], "medium")
+    with pytest.raises(ValueError, match="fallback_tool must be empty or one of claude"):
+        _load_yaml(tmp_path, "fallback_tool: nope\n")
+    with pytest.raises(ValueError, match="fallback_max_complexity"):
+        _load_yaml(tmp_path, "fallback_max_complexity: huge\n")
+    with pytest.raises(ValueError, match="fallback_stages"):
+        _load_yaml(tmp_path, "fallback_stages: x\n")
