@@ -1611,6 +1611,7 @@ class Engine:
         self.store.update_run(run["id"], status="finished" if not problem else "failed",
                               outcome=outcome if ok and not problem else ("bad_resolution" if ok else outcome))
         self.store.event("run_finished", f"resolver run {run['id']}: {outcome} (${stats.cost_usd:.2f})", t.id)
+        self._record_human_actions(t, "resolver", result)
         members = []
         for mid in state.get("members") or []:
             try:

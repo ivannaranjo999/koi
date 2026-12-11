@@ -66,7 +66,7 @@ def _events(e, kind="conflict"):
     return [r["message"] for r in e.store.events(1000) if r["kind"] == kind]
 
 
-def resolving_agent(content="line 1\nbase and feature\n" + "".join(LINES[2:])):
+def resolving_agent(content="line 1\nbase and feature\n" + "".join(LINES[2:]), extra: dict | None = None):
     seen = []
 
     def play(role, spec):
@@ -76,7 +76,7 @@ def resolving_agent(content="line 1\nbase and feature\n" + "".join(LINES[2:])):
         (repo / "app.py").write_text(content)
         git("add", "app.py", cwd=repo)
         git("-c", "core.editor=true", "commit", "-q", "--no-edit", cwd=repo)
-        write_result(spec, {"status": "success", "summary": "resolved"})
+        write_result(spec, {"status": "success", "summary": "resolved", **(extra or {})})
 
     play.seen = seen
     return play
@@ -183,6 +183,21 @@ def test_real_conflict_is_fixed_by_the_resolver_then_verified_and_pushed(cfg, tm
     assert not t2.meta.get("resolution_extra")
     assert not (cfg.runs_dir / f"merge-{t.id}").exists()
     assert not (agent.seen[0].workdir / "repo").exists()  # workspace cleaned up
+
+
+def test_resolver_human_actions_are_recorded_on_the_ticket(cfg, tmp_path):
+    action = {"what": "Confirm the merged API wording", "why": "both sides rename the same field",
+              "how": "read app.py", "blocking": False}
+    agent = resolving_agent(extra={"human_actions": [action]})
+    e, t, remote = _scenario(cfg, tmp_path, agent, {"app.py": _replace(1, "base\n")}, {"app.py": _replace(1, "feature\n")})
+    assert e.merge(t) is False
+    e.check_runs()
+    t2 = e.board.get(t.id)
+    assert t2.status == "done"  # a non-blocking action does not hold the merge back
+    acts = t2.human_actions
+    assert [(a["what"], a["role"], a["status"], a["blocking"]) for a in acts] == \
+        [("Confirm the merged API wording", "resolver", "open", False)]
+    assert any(ev["kind"] == "human_action" for ev in e.store.events(1000))
 
 
 def test_resolver_context_holds_only_the_hunks_and_both_goals(cfg, tmp_path):
