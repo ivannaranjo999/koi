@@ -255,6 +255,24 @@ def settle_brain(cfg, store: Store, t) -> None:
         store.event("brain_error", f"could not settle brain: {e}", t.id)
 
 
+def settled_pending(cfg, board: Board) -> list:
+    """Tickets that are done or dropped but still have a pending brain folder (never raises)."""
+    root = cfg.brain_pending_dir
+    try:
+        names = sorted(d.name for d in root.iterdir() if d.is_dir() and not d.is_symlink())
+    except OSError:
+        return []
+    out = []
+    for name in names:
+        try:
+            t = board.get(name)
+        except Exception:
+            continue  # unknown or broken ticket: leave the folder alone
+        if t.status in ("done", "dropped"):
+            out.append(t)
+    return out
+
+
 def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
     """A human says the ticket is done (merged by hand): set the status and update the brain."""
     t = board.get(tid)
