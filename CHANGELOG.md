@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.1 (2026-12-11)
 - Brain: `brain.settle` / `ops.settle_brain` settle pending notes of done-via-parts or dropped tickets without overwriting newer live notes ([T-203]).
 
 ## v0.3.0 (2026-12-11)
