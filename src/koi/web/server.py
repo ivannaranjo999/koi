@@ -701,7 +701,16 @@ def _settings_target(project: str | None) -> tuple[str, str | None, str]:
 
 def _settings_for(project: str | None) -> list[settings_mod.Setting]:
     scope, _, secret_scope = _settings_target(project)
-    return [s for s in settings_mod.all_settings() if (s.scope == secret_scope if s.secret else s.scope == scope)]
+    return [s for s in settings_mod.all_settings()
+            if (s.scope == secret_scope if s.secret else s.scope == scope or (project is None and settings_mod.machine_wide_ok(s)))]
+
+
+def _scope_of(s: settings_mod.Setting, project: str | None) -> str:
+    """The settings scope a row of this page is stored in (machine-wide page: project keys are `defaults`)."""
+    scope, _, secret_scope = _settings_target(project)
+    if s.secret:
+        return secret_scope
+    return "global_default" if project is None and s.scope == "project" else scope
 
 
 def settings_view(project: str | None) -> dict:
@@ -709,7 +718,8 @@ def settings_view(project: str | None) -> dict:
     scope, name, secret_scope = _settings_target(project)
     items = []
     for s in _settings_for(project):
-        cur = settings_mod.get(secret_scope if s.secret else scope, name, s.key)
+        row_scope = _scope_of(s, project)
+        cur = settings_mod.get(row_scope, name, s.key)
         item = {"key": s.key, "label": s.label, "applies_to": s.applies_to, "type": s.type, "group": s.group, "help": s.help, "restart": s.restart,
                 "secret": s.secret, "choices": list(s.choices), "min": s.min, "max": s.max,
                 "nullable": s.nullable, "family": s.family}
@@ -717,6 +727,16 @@ def settings_view(project: str | None) -> dict:
             item["set"] = bool(cur["set"])
         else:
             item.update(default=s.default, value=cur["value"], is_default=cur["is_default"], set=cur["set"])
+            if project is not None and s.scope == "project":
+                r = settings_mod.resolve(name, s.key)
+                item.update(value=r["value"], is_default=r["origin"] == "built-in default", origin=r["origin"],
+                            machine_value=r["machine_value"], set_in_project=r["set_in_project"],
+                            set_in_machine=r["set_in_machine"], machine_wide_ok=settings_mod.machine_wide_ok(s))
+            elif project is None:
+                item["origin"] = "machine-wide" if cur["set"] else "built-in default"
+                if row_scope == "global_default":
+                    item["scope"] = "global_default"
+                    item["overridden_by"] = settings_mod.overrides(s.key)
         items.append(item)
     out = {"scope": scope, "project": name, "restart_command": RESTART_COMMAND,
            "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items}
@@ -772,7 +792,7 @@ def save_settings(project: str | None, body: dict) -> dict:
         raise SettingsError(errors)
     by_scope: dict[str, dict] = {}
     for key, value in plan.items():
-        by_scope.setdefault(secret_scope if known[key].secret else scope, {})[key] = value
+        by_scope.setdefault(_scope_of(known[key], project), {})[key] = value
     written = False
     try:
         for sc, ch in by_scope.items():

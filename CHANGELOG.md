@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard Settings: origin badges (project / machine-wide / built-in default), "override for this project" and "use machine-wide value", machine-wide page lists project defaults and which projects override them (T-136).
 
 - Add `koi jobs list|run NAME` and a dashboard Maintenance tab (last/next run, result, Run now) for idle jobs (T-166).
 
