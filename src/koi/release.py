@@ -108,6 +108,21 @@ def section_text(text: str, version: str) -> str:
     return text[m.end():nxt.start() if nxt else len(text)].strip()
 
 
+def partial_notes(included: list[tuple[str, str | None]], children: dict[str, tuple[int, int]]) -> list[str]:
+    """Lines for released tickets whose parent idea is not finished: `part N of M of T-x`.
+
+    `included` is (ticket id, parent id or None); `children` maps a parent to (done, total) over its
+    non-dropped children. Complete parents, standalone tickets and unknown parents add nothing."""
+    out = []
+    for tid, parent in included:
+        if not parent or parent not in children:
+            continue
+        done, total = children[parent]
+        if done < total:
+            out.append(f"- {tid}: part {done} of {total} of {parent} (more follows in a later release)")
+    return out
+
+
 def _set_toml_version(text: str, table: str, version: str) -> str | None:
     """Replace `version = "..."` inside [table]; None if there is none."""
     head = re.search(rf"^\[{re.escape(table)}\]\s*$", text, re.M)
