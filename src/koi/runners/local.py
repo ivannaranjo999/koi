@@ -20,9 +20,9 @@ from koi.runners import RunSpec, RunState, read_exit_code, write_script
 class LocalRunner:
     kind = "local"
 
-    def __init__(self) -> None:
-        self._cmd_procs: dict[str, subprocess.Popen] = {}
-        self._cmd_lock = threading.Lock()
+    # Class-level so runners built without __init__ (tests) still work.
+    _cmd_procs: dict[str, subprocess.Popen] = {}
+    _cmd_lock = threading.Lock()
 
     def agent_root(self, spec: RunSpec) -> str:
         return str(spec.workdir)
