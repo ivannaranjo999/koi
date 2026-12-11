@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.8 (2026-12-11)
 - The agent image gets headless Chromium and a `koi-shot` helper (screenshot or text of a local page); `koi image build --no-browser` skips it; `koi doctor` has a non-required `browser` check ([T-183]).
 
 ## v0.3.7 (2026-12-11)
