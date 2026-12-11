@@ -191,6 +191,7 @@ class Supervisor:
             self._guard(e, e.sync_remote, "updating in-flight branches")
             self._guard(e, e._close_split_parents, "closing split parents")
             self._guard(e, e._settle_brain_pending, "settling brain notes")
+        self.last_gate_info = None  # set again by schedule() only while a gate applies (no stale pause)
         self.schedule()
         for e in self.engines.values():
             self._guard(e, e.run_idle_jobs, "running idle jobs")
@@ -406,8 +407,11 @@ class Supervisor:
         """Structured gate for state.json: why koi runs fewer agents than allowed."""
         kind = gate.kind or ("full" if gate.allowed >= max_parallel else "")
         cap = min(max_parallel, self.gcfg.max_agents_total or max_parallel)
+        message = gate.message or gate.reason
+        if kind == "full" and cap < max_parallel:  # max_agents_total is the real ceiling
+            message = message.replace(f"all {max_parallel} agents", f"all {cap} agents (max_agents_total)", 1)
         return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
-                "message": gate.message or gate.reason, "reason": gate.reason,
+                "message": message, "reason": gate.reason,
                 "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": self._GATE_SETTING.get(kind)}
 

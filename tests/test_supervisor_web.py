@@ -724,3 +724,16 @@ def test_state_has_gate_info_when_paused(home, tmp_path):
     gi = state["gate_info"]
     assert gi["allowed"] == 0 and gi["kind"] == "stop_line" and gi["setting"] == "billing.reserve_for_me"
     assert gi["resume_at"] and "95%" in gi["message"]
+
+
+def test_gate_info_cleared_when_idle(home, tmp_path):
+    from koi.board import Board
+
+    pdir = projects.init_project(make_repo(tmp_path, "solo"), "solo")
+    t = Board(pdir / "board").create("idea")
+    sup, _ = supervisor(HIGH)
+    sup.tick()
+    assert sup.last_gate_info["kind"] == "stop_line"
+    Board(pdir / "board").update(t.id, status="done")
+    sup.tick()
+    assert sup.last_gate_info is None
