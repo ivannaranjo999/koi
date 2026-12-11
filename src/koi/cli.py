@@ -346,7 +346,8 @@ def cmd_new(args) -> int:
     body = Path(args.body_file).read_text() if args.body_file else ""
     deps = [normalize_id(d) for d in args.depends.split(",")] if args.depends else []
     t = Board(cfg.board_dir).create(" ".join(args.title), body, status=args.status, role=args.role,
-                                    priority=args.priority, depends_on=deps)
+                                    priority=args.priority, depends_on=deps,
+                                    **({"hotfix": True} if args.hotfix else {}))
     print(f"{t.id} created [{t.status}] {t.path}")
     return 0
 
@@ -1289,6 +1290,8 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--status", choices=["backlog", "planned"], default="backlog")
     s.add_argument("--role", default="auto")
     s.add_argument("--priority", type=int, default=3)
+    s.add_argument("--hotfix", action="store_true",
+                   help="hotfix lane: branch from the release branch, merge there and release a patch")
     s.add_argument("--depends", help="comma-separated ticket ids")
     s.set_defaults(fn=cmd_new)
 
