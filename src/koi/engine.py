@@ -22,7 +22,7 @@ from typing import Any
 from koi import budget as budget_mod
 from koi import modelstats
 from koi import brain as brain_mod
-from koi import coauthor, conflicts, executors, gitops, human_actions, ops, paths, prompts
+from koi import coauthor, conflicts, executors, gitclean, gitops, human_actions, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
@@ -1691,6 +1691,29 @@ class Engine:
             results[t.id] = self._integrate_one(t, branch, base, remote if g.push else None)
         self.store.set("integrate_pending", json.dumps(sorted(pending)) if pending else None)
         return results
+
+    def refresh_inflight(self) -> dict[str, str]:
+        """Idle job (called by the idle-jobs runner, T-145): fetch, then merge the work branch into every
+        in-flight ticket branch. No AI, no rebase, no force; conflicts only set `conflict_with_base`."""
+        if not self.cfg.git.integrate_early:
+            return {}
+        self.sync_remote(force=True)
+        return self.integrate_early()
+
+    def git_cleanup(self, dry_run: bool = False) -> dict:
+        """Idle job (called by the idle-jobs runner, T-145): delete merged koi/T-* branches, prune, gc."""
+        g, repo = self.cfg.git, self.cfg.repo
+        open_ids = {t.id for t in self.board.tickets() if t.status not in ("done", "dropped")}
+        active = self.store.active_runs()
+        busy = {Path(r["workdir"]) for r in active if "workdir" in r.keys() and r["workdir"]}
+        res = gitclean.cleanup(
+            repo, g.remote, gitops.base_ref(repo, g.remote, g.work_branch),
+            {g.work_branch, g.release_branch, g.base_branch}, self.cfg.runs_dir,
+            open_ids | {r["ticket_id"] for r in active}, busy, push=g.push, dry_run=dry_run)
+        self.store.event("git_cleanup", f"branches={res['branches']} dirs={res['dirs']} errors={len(res['errors'])}")
+        if res["errors"]:
+            self.notify("git cleanup problems: " + "; ".join(res["errors"][:3]), kind="error", push=False)
+        return res
 
     def _integrate_one(self, t: Ticket, branch: str, base: str, remote: str | None) -> str:
         g, repo = self.cfg.git, self.cfg.repo
