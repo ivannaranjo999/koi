@@ -468,11 +468,16 @@ def cmd_import(args) -> int:
         if c["name"] in taken or c["name"] in done:
             print(f"skipped {c['name']}: already defined at this level")
             continue
+        clash = [v for v, val in c["secrets"].items() if secrets.get(v, val) != val]
+        if clash:
+            print(f"skipped {c['name']}: {', '.join(clash)} has a different value in another picked server "
+                  f"(import them one at a time, or set the names apart)", file=sys.stderr)
+            continue
         _validated(c["name"], c["server"])
         _write(scope, pname, [*_path(scope), c["name"]], c["server"])
         done.append(c["name"])
         for var, val in c["secrets"].items():
-            secrets.setdefault(var, val)
+            secrets[var] = val
     if done:
         print(f"imported (disabled, not assigned to any stage): {', '.join(done)}. "
               f"Review, then `koi mcp enable NAME` and `koi mcp assign STAGE NAME`.")

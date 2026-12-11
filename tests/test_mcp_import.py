@@ -119,7 +119,7 @@ def test_project_scope_and_from_file(proj, home, repo, tmp_path):
     other.write_text(json.dumps({"mcpServers": {"zed": {"command": "z"}}}))
     assert run("import", "zed", "--from", str(other), "-p", "demo") == 0
     assert yaml.safe_load(paths.project_config("demo").read_text())["mcp"]["servers"]["zed"]["enabled"] is False
-    assert not paths.global_config().exists() or machine() == {}
+    assert not paths.global_config().exists()
 
 
 def test_nothing_found_or_listing_only(proj, home, capsys):
@@ -133,3 +133,28 @@ def test_runs_never_import_it():
         if f.name in ("mcp_import.py", "mcp_cli.py"):
             continue
         assert "mcp_import" not in f.read_text(), f
+
+
+def test_same_secret_name_different_values_skips_second(proj, home, repo, capsys):
+    (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {
+        "a": {"command": "x", "env": {"API_TOKEN": "one"}},
+        "b": {"command": "y", "env": {"API_TOKEN": "two"}}}}))
+    assert run("import", "a", "b", "--store-secrets") == 0
+    err = capsys.readouterr().err
+    assert "skipped b" in err and "API_TOKEN" in err
+    assert list(machine()) == ["a"]
+    from koi import settings
+    assert "API_TOKEN=one" in settings.file_for("secret_shared", None).read_text()
+
+
+def test_inline_secrets_in_args_or_url_are_refused(home, repo, capsys):
+    (repo / ".mcp.json").write_text(json.dumps({"mcpServers": {
+        "a1": {"command": "x", "args": ["--token=abc123"]},
+        "a2": {"command": "x", "args": ["--api-key", "abc123"]},
+        "u1": {"url": "https://h.example/mcp?api_key=zzz"},
+        "u2": {"url": "https://user:pw@h.example/mcp"},
+        "ok": {"command": "x", "args": ["--token=${TOK}", "--port=1"]}}}))
+    found, notes = mcp_import.discover(repo, home)
+    assert [c["name"] for c in found] == ["ok"]
+    assert len(notes) == 4
+    assert not any(s in " ".join(notes) for s in ("abc123", "zzz", "pw@"))

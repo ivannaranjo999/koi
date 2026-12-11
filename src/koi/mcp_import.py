@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import re
 import tomllib
+from urllib.parse import parse_qsl, urlsplit
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,25 @@ def _var(*parts: str) -> str:
 
 def _is_ref(v: str) -> bool:
     return v.startswith("${") or v.startswith("$")
+
+
+def _check_inline_secrets(url: str | None, args: list[str]) -> None:
+    """Secrets given inside the URL or the command line cannot be moved to a secret name: refuse (ValueError)."""
+    if url:
+        u = urlsplit(url)
+        if u.username or u.password:
+            raise ValueError("credentials inside the url; use a header or env secret instead")
+        for k, v in parse_qsl(u.query, keep_blank_values=True):
+            if SECRET_KEY.search(k) and v and not _is_ref(v):
+                raise ValueError(f"secret in the url query ({k}); use a header or env secret instead")
+    for i, a in enumerate(args):
+        m = re.match(r"^-*([\w.-]+)=(.*)$", a, re.S)
+        if m and SECRET_KEY.search(m.group(1)) and m.group(2) and not _is_ref(m.group(2)):
+            raise ValueError(f"secret in the arguments ({m.group(1)}); use an env secret instead")
+        if a.startswith("-") and "=" not in a and SECRET_KEY.search(a):
+            nxt = args[i + 1] if i + 1 < len(args) else ""
+            if nxt and not nxt.startswith("-") and not _is_ref(nxt):
+                raise ValueError(f"secret in the arguments ({a}); use an env secret instead")
 
 
 def convert(name: str, raw: Any) -> tuple[dict, dict[str, str]]:
@@ -55,6 +75,7 @@ def convert(name: str, raw: Any) -> tuple[dict, dict[str, str]]:
             d["args"] = [str(a) for a in raw["args"]]
     else:
         raise ValueError("neither command nor url")
+    _check_inline_secrets(d.get("url"), d.get("args", []))
     env = raw.get("env") or {}
     if not isinstance(env, dict):
         raise ValueError("env is not a mapping")
