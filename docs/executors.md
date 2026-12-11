@@ -1,0 +1,43 @@
+# Executors (agent tools) and how to write an adapter
+
+A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
+Built in: `claude` (default), `codex` (OpenAI Codex CLI), and the stage-only `command` (no AI).
+Select one with `tool:` per project or per workflow stage (see the README).
+
+## The contract (`koi.executors.Executor`)
+| member | meaning |
+| --- | --- |
+| `name` | registry key, the value of `tool:` |
+| `stage_only` | `True` = only a workflow stage may pick it (like `command`) |
+| `needs` | `Needs(binary, env, billing)`: CLI on PATH, env var names koi passes into the run, `subscription` / `api` / `none` |
+| `script(spec, root)` | the command line(s) of `ctx/run.sh`. `root` is the agent root (`/work` in Docker). It runs in `repo/` |
+| `finish(spec)` | optional hook after the run exited (not on timeout/stop); normally `return None` |
+| `parse_usage(workdir)` | read `out/` after the run and return `Usage` (tokens, cost, `is_error`) or `None` |
+
+## What a run must produce
+- Prompts in `ctx/`: `system.md` (stable role prompt) and `prompt.md` (the ticket prompt).
+- Your script writes the tool's stdout to `out/stream.jsonl` and stderr to `out/stderr.log`. `run.sh` itself
+  records the exit code in `out/exit_code`; do not write that yourself.
+- The agent (not the adapter) writes `out/handoff.md` and `out/result.json`, because the prompt tells it to.
+  If they are missing the engine treats the run as failed.
+- `parse_usage` returns a `Usage` with `is_error=True` until it saw a clean finish; keep unknown numbers at 0.
+
+## Writing one (template: `src/koi/executors/codex.py`)
+1. Create `src/koi/executors/<tool>.py` with a class that has the members above; quote every path and value
+   with `shlex.quote`.
+2. If the tool has no system-prompt flag, feed one stdin: `< <(cat ctx/system.md ctx/prompt.md)`. Process
+   substitution (run.sh is bash) keeps `$?` the tool's own exit code.
+3. Give it the sandbox that lets it edit `repo/` and write `out/` (codex: `--sandbox workspace-write --add-dir out`).
+   Pass the model only from `spec.model` (config); never invent model names.
+4. Call `register(MyExecutor())` at the bottom and import the module in `_load_builtin()` in
+   `executors/__init__.py`. `executors.get(name)` then finds it and unknown names list the known ones.
+5. Add `tests/test_executor_<tool>.py`: assert the generated script text and `parse_usage` on a sample
+   file. Tests never call the real CLI.
+6. List it in the README `tool` setting, and add a `CHANGELOG.md` line.
+
+## codex specifics
+`codex exec --json --skip-git-repo-check --sandbox workspace-write --add-dir <root>/out -C <root>/repo --model <model> -`.
+Billing is `api`; koi passes no secret: log in or set `OPENAI_API_KEY` in Codex's own setup (a local
+OpenAI-compatible server works through a provider in `~/.codex/config.toml`). Usage comes from `turn.completed`
+events (`input_tokens`, `cached_input_tokens`, `output_tokens`); Codex reports no cost, so cost is 0.0.
+Check flags with `codex exec --help` for your installed version.
