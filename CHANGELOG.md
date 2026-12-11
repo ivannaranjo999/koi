@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Merge and hotfix verify (`git.verify_command`) run in the background, one merge at a time: the loop no longer freezes while tests run; `Engine.poll_background()` finishes the merge in a later tick, `state.json` projects get a `background` list, shutdown cancels it and the merge restarts later ([T-213]).
 - T-208: the engine honours `git.commit_identity`: in `human-author` mode (default) the requester (or the repo's git user) authors agent, merge, hotfix and release commits with koi as co-author; `koi-author` keeps koi as author with requester trailers; `off` adds no credit at all (the setting was ignored before, so requester trailers used to be added always); with no git identity koi stays the author ([T-206]).
 
 ## v0.3.2 (2026-12-11)
