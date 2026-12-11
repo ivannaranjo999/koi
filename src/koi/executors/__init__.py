@@ -18,6 +18,10 @@ class UnknownExecutorError(ValueError):
     """A tool name no executor is registered under (a stage or project `tool:` the engine cannot run)."""
 
 
+class McpUnsupportedError(ValueError):
+    """A stage with `mcp:` servers runs on a tool that cannot be given MCP servers."""
+
+
 @dataclass(frozen=True)
 class Needs:
     binary: str
