@@ -1253,7 +1253,7 @@ function renderMcp(){
   pane.replaceChildren(...kids);
 }
 function mcpCard(s){
-  const own = !MCP.project || s.origin.includes("project"); const used = mcpUsers(s.name);
+  const own = !MCP.project || (s.origin.includes("project") && !s.origin.includes("machine-wide")); const used = mcpUsers(s.name);
   const hd = el("div",{class:"hd"}, el("span",{class:"grow"}, s.name));
   if (!s.valid) hd.append(el("span",{class:"mcpbadge bad"},"invalid"));
   else { hd.append(el("span",{class:"mcpbadge"}, s.transport));
@@ -1271,8 +1271,8 @@ function mcpCard(s){
   }
   meta.push(el("div",{class:"meta"}, MCP.project ? (used.length ? "Used by stages: "+used.join(", ") : "Not used by any stage") : "Defined machine-wide", s.origin.length&&MCP.project ? ` · from ${s.origin.map(o=>o==="project"?"this project":"machine-wide").join(" + ")}` : ""));
   const acts = el("div",{class:"acts"});
-  if (own) acts.append(el("button",{type:"button",class:"ghost",onclick:()=>{ MCP.form={name:s.name,def:s}; renderMcp(); $("#mcpForm").scrollIntoView&&$("#mcpForm").scrollIntoView({block:"nearest"}); }},"Edit"),
-    el("button",{type:"button",class:"ghost",onclick:()=>{ if (confirm(`Remove server ${s.name}?`+(used.length?` It is used by stage(s) ${used.join(", ")}: unassign first.`:""))) mcpCall(mcpName(s.name),{},"DELETE",`${s.name} removed.`); }},"Remove"));
+  if (own) acts.append(...(s.valid?[el("button",{type:"button",class:"ghost",onclick:()=>{ MCP.form={name:s.name,def:s}; renderMcp(); $("#mcpForm").scrollIntoView&&$("#mcpForm").scrollIntoView({block:"nearest"}); }},"Edit")]:[]),
+    el("button",{type:"button",class:"ghost",onclick:()=>{ if (confirm(`Remove server ${s.name}`+(MCP.project?" from this project's entries":"")+`?`+(used.length?` It is used by stage(s) ${used.join(", ")}: unassign first.`:""))) mcpCall(mcpName(s.name),{},"DELETE",`${s.name} removed.`); }},"Remove"));
   else acts.append(el("span",{class:"muted small"},"Defined machine-wide: edit it there. The switch above overrides only on/off for this project."));
   return el("div",{class:"mcpcard"}, hd, meta, acts);
 }
