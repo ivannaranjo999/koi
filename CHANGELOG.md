@@ -2,6 +2,7 @@
 
 ## Unreleased
 - A workflow stage with `tool: human` is shorthand for `kind: human`: no run starts, the ticket waits in its column until a person moves it; `koi workflow show` lists it as human (T-096).
+- Dashboard: optional authenticated LAN listener (`KOI_LAN_PORT`, `KOI_LAN_HOSTS`): exact Host allow-list, device pairing cookie, per-IP pairing rate limit; `/api/devices*` and `/api/lan` endpoints (T-161).
 - Hotfix lane: tickets with `hotfix: true` (`koi new --hotfix`, planner) branch from the release branch, merge there, get their own patch release and tag, and the release branch is merged back into the work branch; a merge-back conflict becomes a human action (T-124).
 - `koi.brainmaint`: AI-free brain checks (missing paths, broken links, oversize notes, unlisted source files) and an idempotent fix that appends unlisted files to an `## Unlisted files` section; `attention` lines for the rest (T-170).
 - Dashboard labels costs of subscription projects "API-equivalent (included in your plan)"; project summaries expose `billing_mode`; API projects unchanged (T-115).
