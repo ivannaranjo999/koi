@@ -27,6 +27,9 @@ class Gate:
     allowed: int  # max agents that may be running at once right now
     reason: str
     resume_at: dt.datetime | None = None
+    # structured, plain-language form for the dashboard / `koi status`
+    kind: str = ""  # session_pace | week_pace | slow_band | stop_line | usage_unknown | api_cap | full
+    message: str = ""  # short text with the numbers and the setting to change
 
 
 class SubscriptionBudget:
@@ -49,24 +52,30 @@ class SubscriptionBudget:
         b = self.cfg.billing
         u = self.usage(fresh)
         if u is None:
-            return Gate(1, "usage unknown: running 1 agent at a time to be safe")
+            return Gate(1, "usage unknown: running 1 agent at a time to be safe", kind="usage_unknown",
+                        message="Slowed to 1 agent: koi could not read your Claude usage, so it plays safe")
         stop_at = (1 - b.reserve_for_me) * 100
         slow_at = max(stop_at - b.slow_band * 100, 0)
         over = [w for w in u.windows if w.pct >= stop_at]
         if over:
             resets = [w.resets for w in over if w.resets]
             resume = max(resets) if resets else None
-            return Gate(0, f"usage {u.summary()} reached the {stop_at:.0f}% line", resume)
+            return Gate(0, f"usage {u.summary()} reached the {stop_at:.0f}% line", resume, "stop_line",
+                        f"Paused: usage {u.summary()} reached the {stop_at:.0f}% line "
+                        f"(billing.reserve_for_me: {b.reserve_for_me * 100:.0f}% kept for you)")
         paced, covered = self._pace_gate(u)
         if paced and paced.allowed == 0:
             return paced
         # the fixed slow-down line only looks at windows that pacing does not already cover
         fixed = max((w.pct for w in u.windows if id(w) not in covered), default=0.0)
         if fixed >= slow_at:
-            return Gate(1, f"usage {u.summary()}: slowing to 1 agent")
+            return Gate(1, f"usage {u.summary()}: slowing to 1 agent", kind="slow_band",
+                        message=f"Slowed to 1 of {b.max_parallel} agents: usage {u.summary()} is within "
+                                f"{b.slow_band * 100:.0f}% of the {stop_at:.0f}% line (billing.slow_band)")
         if paced:
             return paced
-        return Gate(b.max_parallel, f"usage {u.summary()}")
+        return Gate(b.max_parallel, f"usage {u.summary()}", kind="full",
+                    message=f"Running all {b.max_parallel} agents: usage {u.summary()}")
 
     def _pace_gate(self, u: usage_mod.Usage) -> tuple[Gate | None, set[int]]:
         """`even` pacing of the session (5 h) and/or week (7 d) windows, per `billing.pace`.
@@ -81,16 +90,19 @@ class SubscriptionBudget:
         if b.pace in ("even", "session") and u.session is not None:
             w = u.session
             if w.resets is None:
-                gates.append(Gate(1, f"session {w.pct:.0f}% used, reset time unknown: pacing to 1 agent"))
+                gates.append(Gate(1, f"session {w.pct:.0f}% used, reset time unknown: pacing to 1 agent",
+                                  kind="session_pace",
+                                  message=f"Slowed to 1 of {b.max_parallel} agents: session {w.pct:.0f}% used and "
+                                          f"the reset time is unknown (billing.pace: {b.pace})"))
             else:
-                g, known = self._pace_window("session", "window", w, SESSION_SECONDS, PACE_MARGIN)
+                g, known = self._pace_window("session", "window", w, SESSION_SECONDS, PACE_MARGIN, "session_pace")
                 if known:
                     covered.add(id(w))
                 if g:
                     gates.append(g)
         if b.pace in ("even", "week"):
             for w in u.weeks:
-                g, known = self._pace_window("week", "week", w, WEEK_SECONDS, b.pace_margin_week)
+                g, known = self._pace_window("week", "week", w, WEEK_SECONDS, b.pace_margin_week, "week_pace")
                 if known:
                     covered.add(id(w))
                 if g:
@@ -101,7 +113,7 @@ class SubscriptionBudget:
         return worst, covered
 
     def _pace_window(self, name: str, noun: str, w: usage_mod.Window, length_s: int,
-                     margin: float) -> tuple[Gate | None, bool]:
+                     margin: float, kind: str = "") -> tuple[Gate | None, bool]:
         """(gate or None when on pace, whether the window's timing is known and plausible)."""
         if w.resets is None:
             return None, False
@@ -115,12 +127,15 @@ class SubscriptionBudget:
             return None, True
         text = f"{name} {w.pct:.0f}% used but {elapsed:.0f}% of the {noun} has passed"
         if w.pct <= allowed + PACE_SLOW_BAND * 100:
-            return Gate(1, f"{text}: pacing to 1 agent"), True
+            return Gate(1, f"{text}: pacing to 1 agent", kind=kind,
+                        message=f"Slowed to 1 of {self.cfg.billing.max_parallel} agents: {text} "
+                                f"(billing.pace: {self.cfg.billing.pace})"), True
         # wait until elapsed catches up enough to be only "slightly ahead" again (never past the reset)
         need = w.pct - (margin + PACE_SLOW_BAND) * 100
         resume = w.resets - dt.timedelta(seconds=length_s * (1 - min(need, 100) / 100))
         resume = min(max(resume, now + dt.timedelta(minutes=1)), w.resets)
-        return Gate(0, f"{text}: pacing, waiting for the {noun} to catch up", resume), True
+        return Gate(0, f"{text}: pacing, waiting for the {noun} to catch up", resume, kind,
+                    f"Paused: {text}; waiting for the {noun} to catch up (billing.pace: {self.cfg.billing.pace})"), True
 
     @staticmethod
     def _named(u: usage_mod.Usage) -> list[tuple[str, usage_mod.Window]]:
@@ -164,11 +179,14 @@ class ApiBudget:
         today, month = self.spent()
         if month >= b.per_month_usd:
             nxt = (_month_start(now) + dt.timedelta(days=32)).replace(day=1)
-            return Gate(0, f"monthly cap reached (${month:.2f} of ${b.per_month_usd:.2f})", nxt)
+            return Gate(0, f"monthly cap reached (${month:.2f} of ${b.per_month_usd:.2f})", nxt, "api_cap",
+                        f"Paused: monthly cap reached (${month:.2f} of ${b.per_month_usd:.2f}, billing.per_month_usd)")
         if today >= b.per_day_usd:
             nxt = now.replace(hour=0, minute=0, second=0, microsecond=0) + dt.timedelta(days=1)
-            return Gate(0, f"daily cap reached (${today:.2f} of ${b.per_day_usd:.2f})", nxt)
-        return Gate(b.max_parallel, f"spent ${today:.2f} today, ${month:.2f} this month")
+            return Gate(0, f"daily cap reached (${today:.2f} of ${b.per_day_usd:.2f})", nxt, "api_cap",
+                        f"Paused: daily cap reached (${today:.2f} of ${b.per_day_usd:.2f}, billing.per_day_usd)")
+        return Gate(b.max_parallel, f"spent ${today:.2f} today, ${month:.2f} this month", kind="full",
+                    message=f"Running all {b.max_parallel} agents: spent ${today:.2f} today, ${month:.2f} this month")
 
     def warnings(self) -> list[str]:
         b = self.cfg.billing

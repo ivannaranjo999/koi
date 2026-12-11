@@ -389,3 +389,32 @@ def test_pace_config_values(tmp_path):
     f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace_margin_week: 2\n")
     with pytest.raises(ValueError):
         config_mod.load(f, with_secrets=False)
+
+
+def test_gate_kinds_and_messages(cfg, tmp_path):
+    cfg.billing.max_parallel = 3
+    g = _sub(cfg, tmp_path, 10, 20).gate()
+    assert g.kind == "full" and "3 agents" in g.message
+    g = _sub(cfg, tmp_path, 55, 20).gate()
+    assert g.kind == "slow_band" and "billing.slow_band" in g.message and "1 of 3" in g.message
+    g = _sub(cfg, tmp_path, 40, 71).gate()
+    assert g.kind == "stop_line" and "billing.reserve_for_me" in g.message and g.resume_at
+    b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: None)
+    assert b.gate().kind == "usage_unknown"
+
+
+def test_pace_gate_kinds(cfg, tmp_path):
+    g = _paced(cfg, tmp_path, 25, 10).gate()
+    assert g.kind == "session_pace" and "billing.pace: even" in g.message and "25% used" in g.message
+    g = _paced(cfg, tmp_path, 41, 10).gate()
+    assert g.kind == "session_pace" and g.allowed == 0 and g.resume_at
+    assert _paced(cfg, tmp_path, 35, 0, resets=None).gate().kind == "session_pace"
+
+
+def test_api_gate_kinds(cfg, tmp_path):
+    cfg.billing.per_day_usd = 1.0
+    b = ApiBudget(cfg, Store(tmp_path / "db.sqlite"))
+    assert b.gate().kind == "full"
+    cfg.billing.per_day_usd = 0.0
+    g = b.gate()
+    assert g.allowed == 0 and g.kind == "api_cap" and "billing.per_day_usd" in g.message and g.resume_at

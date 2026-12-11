@@ -699,3 +699,28 @@ def test_max_agents_total_caps_all_projects(home, tmp_path, total, expected):
     for _ in range(8):
         sup.tick()
     assert len(started) == expected
+
+
+def _gate_info_after_tick(home, tmp_path, text):
+    from koi.board import Board
+
+    pdir = projects.init_project(make_repo(tmp_path, "solo"), "solo")
+    Board(pdir / "board").create("idea")
+    sup, _ = supervisor(text)
+    sup.tick()
+    sup.write_state()
+    return json.loads((home / "state" / "state.json").read_text())
+
+
+def test_state_has_gate_info_when_full(home, tmp_path):
+    state = _gate_info_after_tick(home, tmp_path, LOW)
+    gi = state["gate_info"]
+    assert gi["kind"] == "full" and gi["allowed"] == gi["max"] and gi["resume_at"] is None
+    assert gi["message"] and state["gate"]  # `gate` string unchanged
+
+
+def test_state_has_gate_info_when_paused(home, tmp_path):
+    state = _gate_info_after_tick(home, tmp_path, HIGH)
+    gi = state["gate_info"]
+    assert gi["allowed"] == 0 and gi["kind"] == "stop_line" and gi["setting"] == "billing.reserve_for_me"
+    assert gi["resume_at"] and "95%" in gi["message"]
