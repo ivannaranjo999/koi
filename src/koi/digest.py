@@ -104,10 +104,10 @@ def _short(s: str, n: int = 70) -> str:
     return s if len(s) <= n else s[: n - 1] + "…"
 
 
-def _items(rows: list[dict], key: str) -> list[str]:
-    out = [f"  {r['id']} {_short(r[key])}" for r in rows[:MAX_ITEMS]]
-    if len(rows) > MAX_ITEMS:
-        out.append(f"  +{len(rows) - MAX_ITEMS} more")
+def _items(rows: list[dict], key: str, cap: int = MAX_ITEMS) -> list[str]:
+    out = [f"  {r['id']} {_short(r[key])}" for r in rows[:cap]]
+    if len(rows) > cap:
+        out.append(f"  +{len(rows) - cap} more")
     return out
 
 
@@ -120,10 +120,10 @@ def render(d: Digest) -> str:
     roles = ", ".join(f"{r['role']} ${r['cost']:.2f}" for r in d.cost_by_role[:4])
     L.append(f"Cost: ${d.cost:.2f}" + (f" ({roles})" if roles else ""))
     L.append(f"Needs you ({len(d.needs_you)}):" + ("" if d.needs_you else " nothing"))
-    L += _items(d.needs_you, "text")
+    L += _items(d.needs_you, "text", 3)
     L.append("Next: " + (f"koi resumes {fmt(d.resume_at)}" if d.resume_at else "not waiting"))
     L.append("Runs first:" + ("" if d.first else " nothing"))
-    L += _items(d.first, "title")
+    L += _items(d.first, "title", 2)
     if not d.usage_known or d.week_pct is None:
         L.append("Usage: unknown")
     elif d.week_projected is None:

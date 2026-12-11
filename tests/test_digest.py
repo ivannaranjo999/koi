@@ -68,3 +68,16 @@ def test_forecast_math(cfg):
     assert round(d.week_projected) == 140
     assert "week 40% used, ~140% by reset" in digest.render(d)
     assert digest.forecast(0, NOW, NOW) is None
+
+
+def test_render_worst_case_line_limit(cfg):
+    store, board = setup(cfg)
+    for i in range(12):
+        board.create(f"fresh {i}", status="done", updated=_local(NOW - dt.timedelta(hours=1)))
+    d = digest.build(cfg, store, board, now=NOW)
+    d.needs_you = [{"id": f"T-{i}", "text": "x" * 200} for i in range(12)]
+    d.first = [{"id": f"T-{i}", "title": "y" * 200} for i in range(12)]
+    d.usage_known, d.week_pct, d.week_projected = True, 40.0, 140.0
+    out = digest.render(d)
+    assert len(out.splitlines()) <= 25
+    assert "Usage: week" in out
