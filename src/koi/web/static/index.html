@@ -419,13 +419,16 @@ function renderDeps(name, d){
   box.replaceChildren();
   if (!g.nodes.length){ box.append(el("div",{class:"empty"},"No tickets yet.")); return; }
   const cp = g.critical_path;
-  box.append(el("p",{}, cp.length ? `Critical path: ${cp.join(" → ")} (${g.critical_effort} of ${g.total_effort} effort units; small=1, medium=2, large=4, done=0)` : "Nothing open: no critical path."));
+  const nDone = g.nodes.filter(n=>n.status==="done").length;
+  const cb = el("input",{type:"checkbox",id:"depsShowDone",onchange:e=>{state.depsShowDone=e.target.checked; renderDeps(name,d);}}); cb.checked = !!state.depsShowDone;
+  box.append(el("label",{class:"small",style:"display:block;margin-bottom:8px"}, cb, ` show done tickets (${nDone} hidden by default)`));
+  box.append(el("p",{}, cp.length ? `Longest chain of tickets that must finish one after another: ${cp.join(" → ")} (${cp.length} ticket${cp.length===1?"":"s"}; size ${g.critical_effort} of ${g.total_effort} in total, where small=1, medium=2, large=4).` : "Nothing open, so no chain of waiting tickets."));
   if (g.cycles.length) box.append(el("p",{class:"tag warn"}, "Dependency cycle: " + g.cycles.map(c=>c.join(" ↔ ")).join("; ") + " (left out of the path)"));
   const miss = g.nodes.filter(n=>n.missing.length);
   if (miss.length) box.append(el("p",{class:"tag warn"}, "Unknown dependencies: " + miss.map(n=>`${n.id} → ${n.missing.join(", ")}`).join("; ")));
   if (!g.nodes.some(n=>n.depends_on.length || n.missing.length)) box.append(el("p",{class:"muted small"},"No ticket depends on another one."));
   const cols = new Map();
-  for (const n of g.nodes){ const k = n.level===null ? "cycle" : n.level; if (!cols.has(k)) cols.set(k, []); cols.get(k).push(n); }
+  for (const n of g.nodes){ if (n.status==="done" && !state.depsShowDone) continue; const k = n.level===null ? "cycle" : n.level; if (!cols.has(k)) cols.set(k, []); cols.get(k).push(n); }
   const keys = [...cols.keys()].sort((a,b)=> a==="cycle" ? 1 : b==="cycle" ? -1 : a-b);
   const grid = el("div",{class:"dg"});
   for (const k of keys){
@@ -639,14 +642,21 @@ async function loadModels(){
   const pane = $("#tab-models"); if (!state.selected) return;
   let d; try{ d = await api(`/api/projects/${state.selected}/models`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load model scores: "+e.message)); return; }
   if (!d.rows.length){ pane.replaceChildren(el("div",{class:"empty"},"No data yet: scores appear once agent runs have been judged.")); return; }
+  const min = d.min_samples;
+  const unused = d.rows.filter(r=>!r.judged).length;
+  const rows = state.modelsShowUnused ? d.rows : d.rows.filter(r=>r.judged>0);
+  const cb = el("input",{type:"checkbox",onchange:e=>{state.modelsShowUnused=e.target.checked; loadModels();}}); cb.checked = !!state.modelsShowUnused;
+  const intro = el("div",{},
+    el("p",{class:"muted small"},"A run is \"judged\" when a reviewer or tester gave a verdict on it. Only judged runs count towards a model's score."+(min?` A model needs at least ${min} judged runs before koi trusts its score.`:"")),
+    el("label",{class:"small"}, cb, ` show unused (${unused} rows with no judged runs hidden by default)`));
   const pct = x=> x==null ? "-" : Math.round(x*100)+"%";
   const th = a=>el("thead",{}, el("tr",{}, ...a.map(h=>el("th",{},h))));
   const scores = el("table",{}, th(["role","tool","model","complexity","risk","runs (judged/total)","success","avg cost","avg tokens"]),
-    el("tbody",{}, ...d.rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.tool), el("td",{},r.model), el("td",{},r.complexity||"-"), el("td",{},r.risk||"-"),
-      el("td",{},`${r.judged}/${r.total}`), el("td",{},pct(r.success_rate)), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens)))));
+    el("tbody",{}, ...rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.tool), el("td",{},r.model), el("td",{},r.complexity||"-"), el("td",{},r.risk||"-"),
+      el("td",{},r.judged<min ? `${r.judged} of ${min} judged runs needed (too few samples; ${r.total} total)` : `${r.judged}/${r.total}`), el("td",{},pct(r.success_rate)), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens)))));
   const picks = el("table",{}, th(["role","complexity","risk","would pick now","why"]),
     el("tbody",{}, ...d.picks.map(p=>el("tr",{}, el("td",{},p.role), el("td",{},p.complexity||"-"), el("td",{},p.risk||"-"), el("td",{},p.model), el("td",{},p.reason)))));
-  pane.replaceChildren(el("h2",{},"Scores"), scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
+  pane.replaceChildren(el("h2",{},"Scores"), intro, scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
