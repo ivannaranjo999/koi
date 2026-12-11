@@ -378,6 +378,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `limits.max_attempts` | int | `2` | ≥ 1 | no | project and machine-wide | failed runs per stage before a human is asked |
 | `limits.max_bounces` | int | `3` | ≥ 0 | no | project and machine-wide | review/test rejections before re-planning |
 | `limits.max_conflict_retries` | int | `3` | ≥ 0 | no | project and machine-wide | merge conflicts sent back for a rebase before a human is asked |
+| `limits.max_background` | int | `2` | ≥ 1 | no | project and machine-wide | non-AI commands (tests, rule commands) running at once in the background |
 | `limits.conflict_resolver` | bool | `true` |  | no | project and machine-wide | on a merge conflict try automatic rules, then a small resolver agent, before the programmer |
 | `limits.max_replans` | int | `1` | ≥ 0 | no | project and machine-wide | times the planner re-plans a stuck ticket before a human is asked |
 | `limits.plan_ahead` | int | `1` | ≥ 1 | no | project and machine-wide | planned-but-not-started tickets per project |

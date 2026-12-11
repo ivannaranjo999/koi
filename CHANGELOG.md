@@ -3,6 +3,7 @@
 ## Unreleased
 
 ## v0.3.2 (2026-12-11)
+- Add the background pool for non-AI commands (`koi.background.BackgroundPool`, runner `stop_command`, `limits.max_background`, default 2); not used by the engine yet ([T-212]).
 - T-207: `git.commit_identity` setting (`human-author`/`koi-author`/`off`), `coauthor.commit_identity` helpers and an `author` option in `gitops.prepare_workspace`/merge helpers; engine wiring follows.
 
 ## v0.3.1 (2026-12-11)

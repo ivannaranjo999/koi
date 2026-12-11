@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any
 
 from koi import budget as budget_mod
+from koi.background import BackgroundPool
 from koi import sweep as sweep_mod
 from koi import mcp as mcp_mod
 from koi import modelstats
@@ -174,6 +175,7 @@ class Engine:
         self.budget = budget or budget_mod.make(cfg, self.store)
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
         self.stop_event = threading.Event()
+        self.background = BackgroundPool(cfg.limits.max_background)
         token = self.cfg.secret("TELEGRAM_BOT_TOKEN")
         if bot is None and token and cfg.telegram.chat_ids:
             bot = TelegramBot(self, cfg.telegram.chat_ids, UrllibTransport(token))
@@ -515,6 +517,7 @@ class Engine:
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
         self.stop_runs(pause=False)
+        self.background.cancel_all(getattr(self.runner, "stop_command", lambda name: None))
         self.notify("koi stopped", push=False)
 
     def stop_runs(self, pause: bool = True) -> int:

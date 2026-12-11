@@ -206,6 +206,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
                                  {"min": 0}),
+        "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background",
+                           {"min": 1}),
         "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
                               "before the programmer", {}),
         "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",
