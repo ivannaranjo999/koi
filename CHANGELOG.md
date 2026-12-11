@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New pure `koi.skeleton` module: per-area outlines of Python/JS/TS source (`outline_python`, `outline_js`, `build`, `refresh` rewriting only areas whose `source_hash` changed); not wired into runs yet (T-171).
 - T-134: settings API: project keys can be written machine-wide (`global_default` scope, `defaults:` in koi.yaml), `settings.resolve`/`overrides` report where a value comes from; new `max_agents_total`; `max_parallel` is replaced by `billing.max_parallel` and migrated on the next koi.yaml write.
 - Dashboard: optional authenticated LAN listener (`KOI_LAN_PORT`, `KOI_LAN_HOSTS`): exact Host allow-list, device pairing cookie, per-IP pairing rate limit; `/api/devices*` and `/api/lan` endpoints (T-161).
 - Hotfix lane: tickets with `hotfix: true` (`koi new --hotfix`, planner) branch from the release branch, merge there, get their own patch release and tag, and the release branch is merged back into the work branch; a merge-back conflict becomes a human action (T-124).
