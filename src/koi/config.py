@@ -199,6 +199,12 @@ class TelegramConfig:
 
 
 @dataclass
+class JobsConfig:
+    enabled: bool = True  # run idle jobs (no AI tokens) when nothing better is going on
+    disabled: list[str] = field(default_factory=list)  # job names that never run
+
+
+@dataclass
 class Config:
     name: str
     repo: Path
@@ -212,6 +218,7 @@ class Config:
     brain: BrainConfig = field(default_factory=BrainConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     sweep: SweepConfig = field(default_factory=SweepConfig)
+    jobs: JobsConfig = field(default_factory=JobsConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
@@ -500,6 +507,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         mcp=mcp,
         workflow=_build_workflow(raw.get("workflow"), mcp.parsed()),
         sweep=_build(SweepConfig, raw.get("sweep")),
+        jobs=_build(JobsConfig, raw.get("jobs")),
         tool=tool,
         fallback_tool=fallback_tool,
         fallback_stages=list(fallback_stages),
