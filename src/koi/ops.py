@@ -90,7 +90,7 @@ def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
             for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
-def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False) -> str:
+def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None) -> str:
     state = "running" if running else "stopped"
     if store.get("paused") == "1":
         state += ", paused by you (koi resume)"
@@ -98,6 +98,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         until = dt.datetime.fromisoformat(store.get("paused_until")).astimezone().strftime("%a %H:%M")
         state += f", waiting until {until}"
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
+    if usage and usage_mod.any_reset_unknown(usage):  # the supervisor's last reading; only when a reset is missing
+        lines.append(f"  usage: {usage.summary()}")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
     _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead)
