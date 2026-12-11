@@ -335,11 +335,11 @@ def cmd_status(args) -> int:
             for name in config_mod.projects():
                 cfg = config_mod.load(name)
                 store, board = _stores(cfg)
-                print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all) + "\n")
+                print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage()) + "\n")
             return 0
     cfg = _cfg(args)
     store, board = _stores(cfg)
-    print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all))
+    print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage()))
     return 0
 
 
@@ -564,7 +564,8 @@ def _digest_usage():
         names = [w["name"] for w in raw["windows"]]
     except (OSError, ValueError, KeyError, TypeError):
         return None
-    return Usage(weeks=[w for w, n in zip(ws, names) if n == "week"], subscription=True)
+    return Usage(session=next((w for w, n in zip(ws, names) if n == "session"), None),
+                 weeks=[w for w, n in zip(ws, names) if n == "week"], subscription=True)
 
 
 def cmd_digest(args) -> int:

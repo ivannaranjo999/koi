@@ -121,6 +121,7 @@ def test_cost_text(env):
 def test_usage_text():
     class U:
         raw = "Session 10%\n\nWhat's contributing\nstuff"
+        windows = []  # a real Usage has them; none here means no window lacks a reset
 
     assert ops.usage_text(U()) == "Session 10%"
     assert "stuff" in ops.usage_text(U(), full=True)
@@ -256,3 +257,24 @@ def test_status_shows_split_summary(env):
     board.create("Part two", parent=p.id)
     text = ops.status_text(cfg, store, board, running=True)
     assert "split → " in text and "(1 of 2 done)" in text
+
+
+def test_status_shows_usage_line_when_a_window_has_no_reset(env):
+    from koi import usage as usage_mod
+
+    cfg, store, board = env
+    u = usage_mod.Usage(session=usage_mod.Window(40, None), subscription=True)
+    lines = ops.status_text(cfg, store, board, True, usage=u).splitlines()
+    assert lines[1] == "  usage: session 40% (reset time unknown)"
+
+
+def test_status_has_no_usage_line_when_every_reset_is_known(env):
+    import datetime as dt
+
+    from koi import usage as usage_mod
+
+    cfg, store, board = env
+    when = dt.datetime(2026, 12, 8, 15, 10, tzinfo=dt.timezone.utc)
+    u = usage_mod.Usage(session=usage_mod.Window(40, when))
+    assert "usage:" not in ops.status_text(cfg, store, board, True, usage=u)
+    assert "usage:" not in ops.status_text(cfg, store, board, True)

@@ -236,3 +236,67 @@ def test_comma_separated_reset_still_works():
 
 def test_fetch_raw_none_on_failure():
     assert usage.fetch_raw("/nonexistent/claude-bin") is None
+
+
+def test_summary_shows_reset_time_unknown_per_window():
+    u = usage.Usage(session=usage.Window(40, None), weeks=[usage.Window(75, dt.datetime(2026, 12, 8, 19, 0, tzinfo=MADRID))])
+    s = u.summary()
+    assert s.startswith("session 40% (reset time unknown), week 75% (resets ")
+    assert "reset time unknown" not in s.split("week")[1]
+    assert usage.any_reset_unknown(u)
+
+
+def test_summary_unchanged_when_every_window_has_a_reset():
+    when = dt.datetime(2026, 12, 8, 15, 10, tzinfo=MADRID)
+    u = usage.Usage(session=usage.Window(63, when), weeks=[usage.Window(75, when)])
+    assert "unknown" not in u.summary()
+    assert not usage.any_reset_unknown(u)
+
+
+def test_usage_text_says_reset_time_unknown_for_a_window_without_reset():
+    from koi import ops
+
+    text = "Current session: 40% used\nCurrent week (all models): 75% used · resets Dec 8, 7pm (Europe/Madrid)\n"
+    u = usage.parse(text, NOW)
+    out = ops.usage_text(u)
+    assert "session 40% (reset time unknown)" in out.splitlines()[-1]
+    assert "week 75% (resets" in out.splitlines()[-1]
+
+
+def test_usage_text_unchanged_when_all_resets_known():
+    from koi import ops
+
+    u = usage.parse(SAMPLE, NOW)
+    assert ops.usage_text(u) == SAMPLE.split("\n\nWhat's contributing")[0].strip()
+    assert "unknown" not in ops.usage_text(u, full=True)
+
+
+def test_digest_usage_keeps_session_window_without_reset():
+    import json
+
+    from koi import cli, paths
+
+    state = paths.state_json()
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"usage": {"summary": "x", "windows": [
+        {"name": "session", "pct": 40.0, "resets": None},
+        {"name": "week", "pct": 75.0, "resets": "2026-12-08T15:10:00+00:00"}]}}))
+    u = cli._digest_usage()
+    assert u.session.pct == 40 and u.session.resets is None
+    assert [w.pct for w in u.weeks] == [75]
+    assert "session 40% (reset time unknown)" in u.summary()
+
+
+def test_status_text_gets_usage_from_supervisor_state(cfg):
+    import json
+
+    from koi import cli, ops, paths
+    from koi.board import Board
+    from koi.store import Store
+
+    state = paths.state_json()
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"usage": {"summary": "x", "windows": [
+        {"name": "session", "pct": 40.0, "resets": None}]}}))
+    text = ops.status_text(cfg, Store(cfg.db_path), Board(cfg.board_dir), False, usage=cli._digest_usage())
+    assert "usage: session 40% (reset time unknown)" in text
