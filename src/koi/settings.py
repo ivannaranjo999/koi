@@ -48,6 +48,7 @@ GROUPS = {
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
     "mcp": "MCP servers agents may use (assigned per workflow stage)",
+    "sweep": "test sweeps while koi is paused",
     "general": "dashboard, where projects live, project on/off",
 }
 
@@ -266,6 +267,12 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
                     "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
                     "Edit with `koi config edit`", {}),
+    }),
+    "sweep": (config_mod.SweepConfig, {
+        "enabled": ("bool", "sweep", "while paused, run the tests on the work and release branch tips and file "
+                    "bug / flaky tickets (no AI tokens)", {}),
+        "reruns": ("int", "sweep", "reruns of failing tests (all fail: failing, any pass: flaky)", {"min": 0}),
+        "interval_h": ("float", "sweep", "least hours before the same commit of a branch is swept again (a new commit is swept right away)", {"min": 0}),
     }),
     "telegram": (config_mod.TelegramConfig, {
         "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),
