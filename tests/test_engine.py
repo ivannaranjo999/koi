@@ -1357,3 +1357,54 @@ def test_two_failures_then_success_never_warns(cfg):
     budget.readable, budget.read_failures = True, 0
     e.note_gate(budget.gate())
     assert not [m for m, _ in sent if "Can't read" in m or "readable again" in m]
+
+
+# ---- fallback tool while the usage gate is closed (T-177) ----
+def _fallback_engine(cfg, fake_tool, **meta):
+    cfg.fallback_tool, cfg.fallback_stages = "fake", ["planned"]
+    e = make_engine(cfg, lambda role, spec: None, FixedBudget(0))
+    t = e.board.create("Small", status="planned", role="programmer")
+    e.board.update(t.id, **{"complexity": "small", **meta})
+    return e, t
+
+
+def test_fallback_runs_eligible_stage_while_gate_closed(cfg, fake_tool):
+    e, t = _fallback_engine(cfg, fake_tool)
+    e.tick()
+    run = e.store.runs(t.id)[0]
+    assert run["tool"] == "fake" and run["fallback"] == 1
+    assert e.paused_until() is not None  # still paused for everything else
+    assert any("fallback: Claude paused" in ev["message"] for ev in e.store.events(50))
+
+
+def test_fallback_skips_sensitive_ticket(cfg, fake_tool):
+    e, t = _fallback_engine(cfg, fake_tool, risk="sensitive")
+    e.tick()
+    assert not e.runner.started and e.paused_until() is not None
+
+
+def test_fallback_off_by_default(cfg, fake_tool):
+    e = make_engine(cfg, lambda role, spec: None, FixedBudget(0))
+    e.board.create("Small", status="planned", role="programmer")
+    e.tick()
+    assert not e.runner.started and e.paused_until() is not None
+
+
+def test_fallback_runs_are_excluded_from_model_learning(cfg, fake_tool):
+    from koi import modelstats
+    e, t = _fallback_engine(cfg, fake_tool)
+    e.tick()
+    run = e.store.runs(limit=5)[0]
+    e.store.db.execute("UPDATE runs SET quality = 1 WHERE id = ?", (run["id"],))
+    assert modelstats.scores(e.store) == {}
+
+
+def test_old_database_migrates(tmp_path):
+    import sqlite3
+    db = tmp_path / "old.db"
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id TEXT, role TEXT, model TEXT,"
+              " started_at TEXT, status TEXT DEFAULT 'running')")
+    c.commit(); c.close()
+    s = Store(db)
+    assert {r[1] for r in s.db.execute("PRAGMA table_info(runs)")} >= {"tool", "fallback"}
