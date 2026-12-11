@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.9 (2026-12-11)
 - `billing.pace: even` now paces the 7-day week as well as the 5-hour session (new `pace_margin_week`, default 0.1; `pace` also accepts `session` and `week`); a window that is on pace is no longer slowed by the fixed slow-down line (`slow_band` below the stop line, 50% by default), and the gate text names the limiting window ([T-209]).
 
 ## v0.3.8 (2026-12-11)
