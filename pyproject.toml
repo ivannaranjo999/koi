@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "koi-factory"
-version = "0.2.1"
+version = "0.2.2"
 description = "A self-hosted software team of Claude Code agents, run by an AI project manager."
 readme = "README.md"
 license = "Apache-2.0"

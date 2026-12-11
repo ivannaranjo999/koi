@@ -753,10 +753,10 @@ class _IndentedDumper(yaml.SafeDumper):
         return super().increase_indent(flow, False)
 
 
-def block_text(scope: str, name: str | None, key: str, value: Any) -> str:
+def block_text(scope: str, name: str | None, key: str, value: Any, text: str | None = None) -> str:
     """The file's text with the top-level `key` set to `value`. Nothing is written. A string stays one line;
     anything else (a list of stage mappings) is written as a YAML block, so comments inside the old block go."""
-    old = _read(scope, name)
+    old = _read(scope, name) if text is None else text
     new = yamledit.delete_key(old, [key])  # unchanged when the key is absent
     if isinstance(value, str) or value is None:
         new = yamledit.set_value(new, [key], value)
