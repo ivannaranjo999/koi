@@ -90,7 +90,7 @@ def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
             for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
-def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False) -> str:
+def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None) -> str:
     state = "running" if running else "stopped"
     if store.get("paused") == "1":
         state += ", paused by you (koi resume)"
@@ -98,6 +98,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         until = dt.datetime.fromisoformat(store.get("paused_until")).astimezone().strftime("%a %H:%M")
         state += f", waiting until {until}"
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
+    if usage and usage_mod.any_reset_unknown(usage):  # the supervisor's last reading; only when a reset is missing
+        lines.append(f"  usage: {usage.summary()}")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
     _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead)
@@ -419,7 +421,10 @@ def conflict_lines(store: Store, since_iso: str) -> list[str]:
 def usage_text(u: usage_mod.Usage | None, full: bool = False) -> str:
     if not u:
         return "Could not read subscription usage (API key login, or the /usage format changed)."
-    return u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()
+    text = u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()
+    if usage_mod.any_reset_unknown(u):  # the raw /usage text has no reset time for that window: say so
+        text += f"\n{u.summary()}"
+    return text
 
 
 def smoke_probe() -> dict[str, str]:
