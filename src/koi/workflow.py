@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields
 from typing import Any
 
-from koi import executors
+from koi import executors, mcp as mcp_mod
 
 KINDS = ("agent", "human", "automatic")
 MODELS = ("auto", "small", "medium", "large")
@@ -55,6 +55,7 @@ class Stage:
     on_pass: str = END  # stage id | done
     on_fail: str = NEEDS_HUMAN  # stage id | needs_human
     max_loops: int = 3  # how often a loop through this stage may repeat; 0 = unlimited
+    mcp: list = field(default_factory=list)  # MCP servers this stage may use: a name or {server, allow, deny} (see mcp.py)
 
 
 @dataclass
@@ -166,6 +167,8 @@ def parse_workflow(raw: Any) -> Workflow:
                 raise ValueError(f"workflow stage {d['id']}: {key} must be an integer")
         if "max_loops" in d and d["max_loops"] is None:
             del d["max_loops"]
+        mcp_mod.parse_uses(f"workflow stage {d['id']}", d.get("mcp"))  # shape errors
+        d["mcp"] = list(d.get("mcp") or [])
         if "on_pass" not in d:
             d["on_pass"] = str(raw[n]["id"]) if n < len(raw) and isinstance(raw[n], dict) and raw[n].get("id") else END
         stages.append(Stage(**d))
@@ -178,8 +181,10 @@ def removed_stages(old: Workflow, new: Workflow) -> list[str]:
     return [i for i in old.ids if i not in keep]
 
 
-def validate(wf: Workflow) -> list[str]:
-    """Structural errors, as readable strings (empty list = valid)."""
+def validate(wf: Workflow, servers: dict | None = None) -> list[str]:
+    """Structural errors, as readable strings (empty list = valid).
+
+    With `servers` (the defined MCP servers, see mcp.load_servers) a stage naming an unknown server is an error."""
     errs: list[str] = []
     if not wf.stages:
         return ["workflow has no stages"]
@@ -209,6 +214,13 @@ def validate(wf: Workflow) -> list[str]:
             errs.append(f"stage {s.id!r}: max_turns must be 1 or more")
         if s.max_loops < 0:
             errs.append(f"stage {s.id!r}: max_loops must be 0 or more")
+        if servers is not None:
+            try:
+                bad = mcp_mod.unknown_servers(mcp_mod.parse_uses(f"stage {s.id!r}", s.mcp), servers)
+            except ValueError as e:
+                errs.append(str(e))
+            else:
+                errs.extend(f"stage {s.id!r}: unknown mcp server {n!r} (define it in mcp.servers)" for n in bad)
         if s.id == END:
             continue
         if s.on_pass not in ids:

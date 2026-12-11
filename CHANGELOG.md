@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- MCP registry module `koi.mcp`: `mcp.servers` setting (machine-wide + per project), per-stage `mcp:` in workflows, `${NAME}`-only `--mcp-config` generation and `mcp__server__tool` rules; not wired into runs yet (T-190).
 
 ## v0.2.0 (2026-12-11)
 - Fix: review/testing tickets whose branch conflicts are left to the merge-time resolver when it is on; conflicts caused only by the base moving again are not counted toward `max_conflict_retries` (capped at 3x); notes say "rebase onto <work branch>" (T-186).
