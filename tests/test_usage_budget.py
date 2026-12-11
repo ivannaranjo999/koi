@@ -300,3 +300,92 @@ def test_status_text_gets_usage_from_supervisor_state(cfg):
         {"name": "session", "pct": 40.0, "resets": None}]}}))
     text = ops.status_text(cfg, Store(cfg.db_path), Board(cfg.board_dir), False, usage=cli._digest_usage())
     assert "usage: session 40% (reset time unknown)" in text
+
+
+# --- weekly pacing (T-209) -------------------------------------------------------------------------
+from koi.budget import WEEK_SECONDS
+
+_WEND = dt.datetime(2026, 12, 8, 19, 0, tzinfo=MADRID)  # week reset time used below
+
+
+def _weekly(cfg, tmp_path, pct, elapsed_pct, pace="even", resets=_WEND, session=5, margin=None):
+    now = _WEND - dt.timedelta(seconds=WEEK_SECONDS * (1 - elapsed_pct / 100))
+    u = usage.Usage(session=usage.Window(session, now + dt.timedelta(hours=4)),
+                    weeks=[usage.Window(pct, resets)], subscription=True)
+    cfg.billing.max_parallel = 3
+    cfg.billing.pace = pace
+    if margin is not None:
+        cfg.billing.pace_margin_week = margin
+    return SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: u, clock=lambda: now)
+
+
+@pytest.mark.parametrize("pct,elapsed,allowed", [
+    (5, 2, 3),      # early week, within margin
+    (20, 2, 1),     # early week, a bit ahead
+    (25, 2, 1),     # early week, inside the band
+    (40, 2, 0),     # early week, far ahead: wait
+    (50, 40, 3),    # on pace
+    (55, 40, 1),    # slightly ahead (margin 10 + band 20)
+    (55, 20, 0),    # over the band
+    (65, 80, 3),    # below pace at a fixed-line level
+    (69, 85, 3),
+])
+def test_week_pace_table(cfg, tmp_path, pct, elapsed, allowed):
+    assert _weekly(cfg, tmp_path, pct, elapsed).gate().allowed == allowed
+
+
+def test_week_pace_late_week_stop_line(cfg, tmp_path):
+    assert _weekly(cfg, tmp_path, 80, 90).gate().allowed == 0  # 80% > the 70% reserve line
+    cfg.billing.reserve_for_me = 0.1
+    assert _weekly(cfg, tmp_path, 80, 90).gate().allowed == 3  # below pace
+    assert _weekly(cfg, tmp_path, 90, 90).gate().allowed == 0
+
+
+def test_week_pace_wait_text_and_resume(cfg, tmp_path):
+    g = _weekly(cfg, tmp_path, 40, 2).gate()
+    assert g.allowed == 0
+    assert "week 40% used but 2% of the week has passed" in g.reason and "week to catch up" in g.reason
+    now = _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.98)
+    assert g.resume_at == _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.9)  # catches up at 40 - 30 = 10% elapsed
+    assert now < g.resume_at <= _WEND
+
+
+def test_week_pace_slow_text(cfg, tmp_path):
+    g = _weekly(cfg, tmp_path, 55, 40).gate()
+    assert g.allowed == 1 and "week 55% used but 40% of the week has passed: pacing to 1 agent" in g.reason
+
+
+def test_week_margin_is_configurable(cfg, tmp_path):
+    assert _weekly(cfg, tmp_path, 20, 2, margin=0.2).gate().allowed == 3
+
+
+def test_pace_session_ignores_week_and_week_ignores_session(cfg, tmp_path):
+    assert _weekly(cfg, tmp_path, 40, 2, pace="session").gate().allowed == 3
+    assert _weekly(cfg, tmp_path, 40, 2, pace="burst").gate().allowed == 3
+    assert _weekly(cfg, tmp_path, 40, 2, pace="week").gate().allowed == 0
+    b = _paced(cfg, tmp_path, 41, 10, pace="week")  # session far ahead, week unpaced
+    assert b.gate().allowed == 3
+
+
+def test_week_unknown_reset_falls_back_to_fixed_line(cfg, tmp_path):
+    assert _weekly(cfg, tmp_path, 40, 2, resets=None).gate().allowed == 3
+    assert _weekly(cfg, tmp_path, 60, 2, resets=None).gate().allowed == 1  # 50..70% slow band
+    assert _weekly(cfg, tmp_path, 60, 2, pace="burst").gate().allowed == 1
+
+
+def test_on_pace_session_not_slowed_by_fixed_line(cfg, tmp_path):
+    assert _paced(cfg, tmp_path, 60, 55).gate().allowed == 3  # on pace at 60%
+    assert _paced(cfg, tmp_path, 60, 55, pace="burst").gate().allowed == 1
+
+
+def test_pace_config_values(tmp_path):
+    from koi import config as config_mod
+    f = tmp_path / "p.yaml"
+    for v in ("session", "week", "even", "burst"):
+        f.write_text(f"project:\n  name: x\n  repo: /tmp\nbilling:\n  pace: {v}\n  pace_margin_week: 0.05\n")
+        c = config_mod.load(f, with_secrets=False)
+        assert c.billing.pace == v and c.billing.pace_margin_week == 0.05
+    assert config_mod.BillingConfig().pace_margin_week == 0.1
+    f.write_text("project:\n  name: x\n  repo: /tmp\nbilling:\n  pace_margin_week: 2\n")
+    with pytest.raises(ValueError):
+        config_mod.load(f, with_secrets=False)

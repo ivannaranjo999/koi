@@ -3,6 +3,9 @@
 ## Unreleased
 - The uiux and tester role prompts check UI changes with `koi-shot` (desktop 1280x800 and phone 390x844, the ticket's locales, PNGs in `out/shots/`); the reviewer looks at those screenshots and the planner no longer plans "no browser" human actions ([T-185]).
 
+## v0.3.9 (2026-12-11)
+- `billing.pace: even` now paces the 7-day week as well as the 5-hour session (new `pace_margin_week`, default 0.1; `pace` also accepts `session` and `week`); a window that is on pace is no longer slowed by the fixed slow-down line (`slow_band` below the stop line, 50% by default), and the gate text names the limiting window ([T-209]).
+
 ## v0.3.8 (2026-12-11)
 - The agent image gets headless Chromium and a `koi-shot` helper (screenshot or text of a local page); `koi image build --no-browser` skips it; `koi doctor` has a non-required `browser` check ([T-183]).
 
