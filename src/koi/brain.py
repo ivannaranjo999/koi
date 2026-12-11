@@ -346,3 +346,46 @@ def after_merge(brain_dir: Path, pending_root: Path, ticket_id: str, title: str,
     applied = apply(pending_root / ticket_id, brain_dir, append_only, day)
     record_merge(brain_dir, ticket_id, title, day)
     return applied
+
+
+def settle(brain_dir: Path, pending_root: Path, ticket_id: str, title: str, status: str,
+           day: str | None = None, append_only: tuple[str, ...] | list[str] = APPEND_ONLY
+           ) -> tuple[list[str], list[str]]:
+    """Settle the pending notes of a ticket that finished without its own merge (split parent, dropped).
+    `done`: append-only notes are appended; whole-file notes are written only if no live note of that
+    name exists (a stale note never overwrites a newer one); one Log entry, once. `dropped`: discard
+    the folder and change nothing. The folder is deleted. Any other status raises ValueError
+    before anything is touched (a live ticket's notes are never discarded). Returns (applied, skipped) note names."""
+    day = day or dt.date.today().isoformat()
+    if not ticket_id or ticket_id == "." or "/" in ticket_id or "\\" in ticket_id or ".." in ticket_id:
+        raise ValueError(f"bad ticket id {ticket_id!r}")
+    if status not in ("done", "dropped"):
+        raise ValueError(f"bad status {status!r}: only done or dropped tickets are settled")
+    pending = pending_root / ticket_id
+    files = []
+    if pending.is_dir():
+        files = [f for f in sorted(pending.iterdir())
+                 if f.is_file() and not f.is_symlink() and valid_name(f.name)]
+    applied: list[str] = []
+    skipped: list[str] = []
+    if status == "done":
+        brain_dir.mkdir(parents=True, exist_ok=True)
+        for f in files:
+            live = brain_dir / f.name
+            if f.name in append_only:
+                existing = live.read_text() if live.is_file() else None
+                _write_atomic(live, _append_lines(existing, f.read_text(), f.name, day))
+                applied.append(f.name)
+            elif live.exists():
+                skipped.append(f.name)
+            else:
+                _write_atomic(live, f.read_text())
+                applied.append(f.name)
+        log = brain_dir / "Log.md"
+        if not (log.is_file() and f"[[{ticket_id}]]" in log.read_text()):
+            record_merge(brain_dir, ticket_id, f"{title} (done via its parts)", day)
+    else:  # dropped
+        skipped = [f.name for f in files]
+    if pending.is_dir():
+        shutil.rmtree(pending, ignore_errors=True)
+    return applied, skipped

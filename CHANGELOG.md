@@ -2,6 +2,9 @@
 
 ## Unreleased
 - Dashboard no longer says "not running" while koi is busy in a long step (merge verify, updating branches): the supervisor refreshes `state.json` every 15 s from a heartbeat thread and records what it is doing (`supervisor.activity`); a stale file with a live pid shows `running · busy: <activity>` (T-187).
+- Brain: `brain.settle` / `ops.settle_brain` settle pending notes of done-via-parts or dropped tickets without overwriting newer live notes ([T-203]).
+
+## v0.3.0 (2026-12-11)
 - New `docs/executors.md` (how to write an executor adapter, with `codex` as the template) and `tests/test_executor_codex.py` (T-097).
 
 ## v0.2.5 (2026-12-11)
