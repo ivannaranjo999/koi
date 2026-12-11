@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Hotfix lane: tickets with `hotfix: true` (`koi new --hotfix`, planner) branch from the release branch, merge there, get their own patch release and tag, and the release branch is merged back into the work branch; a merge-back conflict becomes a human action (T-124).
+- Dashboard labels costs of subscription projects "API-equivalent (included in your plan)"; project summaries expose `billing_mode`; API projects unchanged (T-115).
 - T-159: new settings `dashboard_lan`, `dashboard_lan_bind`, `dashboard_lan_hostname`, `dashboard_device_days` and `koi.lan` (private-address detection, allowed Host names); nothing listens on the LAN yet.
 - Dashboard run drawer shows the run's `out/shots/` screenshots as thumbnails (`GET /api/projects/<n>/runs/<id>/shots` and `/shots/<file>`) (T-184).
 - Idle git upkeep, no AI (for the idle-jobs runner, T-145): new `koi.gitclean` and `Engine.refresh_inflight()` (fetch, then merge the work branch into in-flight ticket branches; conflicts only flagged) and `Engine.git_cleanup()` (delete merged `koi/T-*` branches locally and on the remote, prune remote refs/worktrees, remove stale scratch checkouts, `git gc --auto`); not scheduled yet (T-146).
@@ -15,6 +16,8 @@
 - Board cards show one role tag (`role · model` while running, else the column's next role, computed in `server.role_tag`); narrower columns, Done collapsed to a "Show latest" link and a scroll shadow so Merging and Done fit at 1280 px (T-114).
 - New `koi.devices` store for web device pairing: one-time pairing codes, hashed device tokens (mode 600 `state/devices.json`), revoke, and a pairing rate limiter; no HTTP yet (T-160).
 - Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
+- Agent prompts tell every role to report outside-the-repo steps as `human_actions` (with `setting` for a koi settings change) instead of burying them in handoff.md; the planner plans such steps as human actions with `- [ ] Human:` acceptance criteria (T-107).
+- The merge-conflict resolver's `human_actions` are stored on the ticket like every other role's; before, they were dropped (T-107).
 
 ## v0.1.3 (2026-12-10)
 - Release tab shows the real last tag with its date (newest `v*` tag reachable from the work branch; never `null`), since when a release is blocked by an idea's open tickets (`blocked_since`), and the new `git.release_max_wait_days` (default 3, 0 = never) releases the finished work after that wait (T-112).
