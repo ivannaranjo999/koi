@@ -122,3 +122,26 @@ def test_no_external_requests_from_the_dashboard_or_pair_page():
         assert re.findall(r"https?://", text) == []
         assert re.findall(r"""(?:src|href)\s*=\s*["']//""", text) == []
         assert "@import" not in text and "fetch(\"http" not in text
+
+
+def test_mcp_tab_and_page_exist():
+    # T-195: nav entry next to Workflow/Settings, pane, loader, API calls and the approval confirm
+    assert 'data-tab="mcp"' in HTML and 'id="tab-mcp"' in HTML
+    assert "loadMcp" in HTML and 'if (state.tab==="mcp") loadMcp()' in HTML
+    for call in ('"/api/mcp"+mcpQ()', '"/api/mcp/assign"', '"DELETE"', '"PUT"'):
+        assert call in HTML, call
+    assert "/${e.target.checked?\"enable\":\"disable\"}" in HTML
+    assert "writes outside repo" in HTML and "body.approve = true" in HTML and "confirm(" in HTML[HTML.index("function mcpStage"):]
+
+
+def test_mcp_secret_inputs_are_write_only():
+    js = HTML[HTML.index("// ---- MCP tab"):HTML.index("async function refresh(){")]
+    assert 'type:"password"' in js and "autocomplete:\"new-password\"" in js
+    # the password input is never given a value from the server
+    row = js[js.index("function mcpSecRow"):js.index("function mcpForm")]
+    assert 'class:"sv"' in row and "value:val" not in row and ".value=" not in row.replace('.value="', "")
+    assert "set: leave blank to keep" in row
+
+
+def test_mcp_phone_layout_uses_shared_rules():
+    assert "#tab-mcp{" in HTML and "min-height:44px" in HTML

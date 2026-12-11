@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-195: dashboard MCP tab: list, add/edit form (secrets write-only), enable switch, per-stage assignment with allow/deny tools and a confirm for writes-outside-repo servers, remove, project selector, phone layout.
 
 ## v0.2.4 (2026-12-11)
 - Container runtimes for stdio MCP servers: `uvx` in the agent image, `runner.image` validated and documented with an example Dockerfile, `koi doctor` warns when a stdio server's command is missing (docker image or PATH) and notes http/sse network needs (T-196).

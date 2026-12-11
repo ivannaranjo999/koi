@@ -186,6 +186,25 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 .mdprev p,.mdprev ul{margin:6px 0}
 .mdprev code{background:#0b2a33;border-radius:5px;padding:0 4px}
 .mdprev pre{margin:6px 0}
+#tab-mcp{flex:1;min-height:0;overflow:auto}
+.mcpcard,.mcpform,.mcpstage{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:rgba(8,33,41,.4)}
+.mcpcard .hd,.mcpform .row2,.mcpstage .hd{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mcpcard .hd .grow{flex:1;min-width:140px;font-weight:600}
+.mcpcard .meta{color:var(--muted);font-size:12.5px;margin-top:4px}
+.mcpcard .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.mcpbadge{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.mcpbadge.warn{color:var(--warn);border-color:#6b5a2a}.mcpbadge.bad{color:var(--bad);border-color:var(--bad)}.mcpbadge.ok{color:var(--ok);border-color:#2a6b55}
+.mcpform label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 3px}
+.mcpform textarea,.mcpform input:not([type=checkbox]),.mcpform select{width:100%;max-width:560px}
+.mcpform textarea{min-height:64px;font:12.5px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace}
+.mcpform .chk{display:flex;gap:8px;align-items:center;color:inherit;font-size:13px}
+.mcpform .chk input{width:20px;height:20px;accent-color:var(--koi)}
+.mcpsec{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.mcpsec input{flex:1;min-width:140px}
+.mcpuse{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:6px 0;border-top:1px solid rgba(29,81,99,.5)}
+.mcpuse label.chk{display:inline-flex;gap:6px;align-items:center;min-width:140px}
+.mcpuse input[type=checkbox]{width:20px;height:20px;accent-color:var(--koi)}
+.mcpuse input.tools{flex:1;min-width:130px;max-width:260px}
 .diff .add{color:var(--ok)}.diff .del{color:var(--bad)}
 
 .lanbadge{border-color:#2a6b55;color:var(--ok)}
@@ -271,6 +290,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
         <button data-tab="summary" role="tab">Project summary</button>
         <button data-tab="settings" role="tab">Settings</button>
         <button data-tab="workflow" role="tab">Workflow</button>
+        <button data-tab="mcp" role="tab">MCP</button>
       </div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
@@ -282,6 +302,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
       <div id="tab-summary" hidden></div>
       <div id="tab-settings" hidden></div>
       <div id="tab-workflow" hidden></div>
+      <div id="tab-mcp" hidden></div>
     </div>
   </section>
 
@@ -331,8 +352,8 @@ function el(tag, attrs={}, ...kids){
   for (const k of kids.flat()) if (k!==null && k!==undefined && k!==false) e.append(k instanceof Node?k:document.createTextNode(String(k)));
   return e;
 }
-function requestOpts(body){
-  return body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
+function requestOpts(body, method){
+  return body===undefined ? {} : {method:method||"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
 }
 // The token changes each time the dashboard restarts, so an open tab can hold a stale one.
 // Re-read it from the page (same origin, not cached). Returns false if that fails.
@@ -346,9 +367,9 @@ async function refreshToken(){
     return true;
   }catch(e){ return false; }
 }
-async function api(path, body){
-  let r = await fetch(path, requestOpts(body));
-  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body));
+async function api(path, body, method){
+  let r = await fetch(path, requestOpts(body, method));
+  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body, method));
   const data = await r.json().catch(()=>({error:r.statusText}));
   if (!r.ok){ const err = new Error(data.error||r.statusText); if (data.errors) err.errors = data.errors; throw err; }
   return data;
@@ -1196,6 +1217,151 @@ function selectProject(name){
   refresh().then(()=>{ const p=$("#projPanel"); if (!p.hidden) p.scrollIntoView({block:"start", behavior:"auto"}); });
 }
 
+// ---- MCP tab (T-195): servers + per-stage assignment via /api/mcp*. Secret values are write-only: never rendered, never pre-filled.
+const MCP = {project:"", data:null, form:null, error:""};
+const mcpQ = () => MCP.project ? `?project=${encodeURIComponent(MCP.project)}` : "";
+const mcpBody = b => MCP.project ? {...b, project:MCP.project} : b;
+const mcpName = n => `/api/mcp/${encodeURIComponent(n)}`;
+const mcpLines = t => t.split("\n").map(x=>x.trim()).filter(Boolean);
+const mcpWords = t => t.split(/[\s,]+/).filter(Boolean);
+async function loadMcp(){
+  const pane = $("#tab-mcp"); const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
+  if (MCP.project && !projects.includes(MCP.project)) MCP.project = "";
+  try{ MCP.data = await api("/api/mcp"+mcpQ()); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load MCP servers: "+e.message)); return; }
+  renderMcp();
+}
+async function mcpCall(path, body, method, okMsg){
+  try{ const r = await api(path, mcpBody(body), method); MCP.data = r; MCP.form = null; toast(okMsg); renderMcp(); return r; }
+  catch(e){ toast(e.message, true); return null; }
+}
+function mcpUsers(name){ return ((MCP.data.stages)||[]).filter(st=>st.servers.some(u=>u.server===name)).map(st=>st.id); }
+function renderMcp(){
+  const pane = $("#tab-mcp"); const d = MCP.data; const kids = [];
+  const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
+  const sw = el("select",{id:"mcpScope","aria-label":"MCP scope",onchange:e=>{ MCP.project=e.target.value; MCP.form=null; loadMcp(); }},
+    [["","Machine-wide"]].concat(projects.map(n=>[n,"Project: "+n])).map(([v,t])=>{ const o=el("option",{value:v},t); o.selected=v===MCP.project; return o; }));
+  kids.push(el("div",{class:"setbar"}, el("label",{for:"mcpScope",class:"sr"},"MCP scope"), sw,
+    el("span",{class:"grow muted small"}, MCP.project ? `Servers for ${MCP.project}: its own plus the machine-wide ones. New servers are saved for this project only.` : "Servers every project can use. Assign them to workflow stages under a project."),
+    el("button",{type:"button",class:"primary",id:"mcpAdd",onclick:()=>{ MCP.form={name:null,def:{transport:"stdio",enabled:true}}; renderMcp(); }},"Add server")));
+  if (MCP.form) kids.push(mcpForm(MCP.form));
+  if (!d.servers.length && !MCP.form) kids.push(el("div",{class:"empty"},"No MCP servers yet. Add one, or run koi mcp import to offer the ones you already use."));
+  for (const s of d.servers) kids.push(mcpCard(s));
+  kids.push(el("h2",{},"Stages"));
+  if (!MCP.project) kids.push(el("p",{class:"muted small"},"Choose a project above to give its workflow stages access to servers."));
+  else if (!d.stages.length) kids.push(el("p",{class:"muted small"},"This project has no workflow stages."));
+  else for (const st of d.stages) kids.push(mcpStage(st));
+  pane.replaceChildren(...kids);
+}
+function mcpCard(s){
+  const own = !MCP.project || (s.origin.includes("project") && !s.origin.includes("machine-wide")); const used = mcpUsers(s.name);
+  const hd = el("div",{class:"hd"}, el("span",{class:"grow"}, s.name));
+  if (!s.valid) hd.append(el("span",{class:"mcpbadge bad"},"invalid"));
+  else { hd.append(el("span",{class:"mcpbadge"}, s.transport));
+    if (s.writes_outside_repo) hd.append(el("span",{class:"mcpbadge warn",title:"Needs your approval per stage"},"⚠ writes outside repo")); }
+  const tog = el("label",{class:"setshow"}, el("input",{type:"checkbox",checked:s.enabled,disabled:!s.valid,"aria-label":`Enable ${s.name}`,
+    onchange:e=>mcpCall(`${mcpName(s.name)}/${e.target.checked?"enable":"disable"}`,{},"POST",`${s.name} ${e.target.checked?"enabled":"disabled"}.`).then(r=>{ if(!r) renderMcp(); })}), s.enabled?"Enabled":"Disabled");
+  hd.append(tog);
+  const meta = [];
+  if (!s.valid) meta.push(el("div",{class:"wferr"},s.error));
+  else {
+    if (s.description) meta.push(el("div",{},s.description));
+    meta.push(el("div",{class:"meta"}, s.transport==="stdio" ? `Runs: ${[s.command,...s.args].join(" ")}` : `URL: ${s.url}`));
+    const sec = [...s.secret_env.map(x=>[x.name,x.set]), ...s.secret_headers.map(x=>[`${x.header} (${x.name})`,x.set])];
+    if (sec.length) meta.push(el("div",{class:"meta"},"Secrets: ", sec.map(([n,set],i)=>[i?", ":"", `${n} `, el("span",{class:"mcpbadge "+(set?"ok":"warn")}, set?"set":"not set")])));
+  }
+  meta.push(el("div",{class:"meta"}, MCP.project ? (used.length ? "Used by stages: "+used.join(", ") : "Not used by any stage") : "Defined machine-wide", s.origin.length&&MCP.project ? ` · from ${s.origin.map(o=>o==="project"?"this project":"machine-wide").join(" + ")}` : ""));
+  const acts = el("div",{class:"acts"});
+  if (own) acts.append(...(s.valid?[el("button",{type:"button",class:"ghost",onclick:()=>{ MCP.form={name:s.name,def:s}; renderMcp(); $("#mcpForm").scrollIntoView&&$("#mcpForm").scrollIntoView({block:"nearest"}); }},"Edit")]:[]),
+    el("button",{type:"button",class:"ghost",onclick:()=>{ if (confirm(`Remove server ${s.name}`+(MCP.project?" from this project's entries":"")+`?`+(used.length?` It is used by stage(s) ${used.join(", ")}: unassign first.`:""))) mcpCall(mcpName(s.name),{},"DELETE",`${s.name} removed.`); }},"Remove"));
+  else acts.append(el("span",{class:"muted small"},"Defined machine-wide: edit it there. The switch above overrides only on/off for this project."));
+  return el("div",{class:"mcpcard"}, hd, meta, acts);
+}
+function mcpSecRow(box, name, extra, isSet){
+  const nm = el("input",{type:"text",class:"sn","aria-label":"Variable name",placeholder:"VARIABLE_NAME",value:name||""});
+  const val = el("input",{type:"password",class:"sv",autocomplete:"new-password","aria-label":"Secret value (write-only)",placeholder:isSet?"set: leave blank to keep":"value (write-only)"});
+  const kids = [];
+  if (extra!==null) kids.push(el("input",{type:"text",class:"sh","aria-label":"Header name",placeholder:"Header",value:extra||""}));
+  const row = el("div",{class:"mcpsec"}, ...kids, nm, val, el("button",{type:"button",class:"ghost linkbtn",onclick:()=>row.remove()},"Remove"));
+  box.append(row);
+}
+function mcpForm(f){
+  const d = f.def, isNew = f.name===null; const id = x=>"mcpf-"+x;
+  const trans = el("select",{id:id("transport")}, ["stdio","http","sse"].map(t=>{ const o=el("option",{value:t},t); o.selected=t===d.transport; return o; }));
+  const stdio = el("div",{id:id("stdio")},
+    el("label",{for:id("command")},"Command"), el("input",{type:"text",id:id("command"),value:d.command||"",placeholder:"npx"}),
+    el("label",{for:id("args")},"Arguments (one per line)"), el("textarea",{id:id("args")}, (d.args||[]).join("\n")),
+    el("label",{for:id("env")},"Environment (KEY=value per line, not for secrets)"), el("textarea",{id:id("env")}, Object.entries(d.env||{}).map(([k,v])=>`${k}=${v}`).join("\n")));
+  const http = el("div",{id:id("http")},
+    el("label",{for:id("url")},"URL"), el("input",{type:"url",id:id("url"),value:d.url||"",placeholder:"server URL ending in /mcp"}),
+    el("label",{for:id("headers")},"Headers (Name: value per line, not for secrets)"), el("textarea",{id:id("headers")}, Object.entries(d.headers||{}).map(([k,v])=>`${k}: ${v}`).join("\n")));
+  const secEnv = el("div",{id:id("secenv")}), secHdr = el("div",{id:id("sechdr")});
+  for (const x of d.secret_env||[]) mcpSecRow(secEnv, x.name, null, x.set);
+  for (const x of d.secret_headers||[]) mcpSecRow(secHdr, x.name, x.header, x.set);
+  const secEnvBox = el("div",{id:id("secenvbox")}, el("label",{},"Secret environment variables (values are stored in koi's env file, never shown again)"), secEnv,
+    el("button",{type:"button",class:"ghost linkbtn",onclick:()=>mcpSecRow(secEnv,"",null,false)},"Add secret variable"));
+  const secHdrBox = el("div",{id:id("sechdrbox")}, el("label",{},"Secret headers (header name, variable name, value)"), secHdr,
+    el("button",{type:"button",class:"ghost linkbtn",onclick:()=>mcpSecRow(secHdr,"","",false)},"Add secret header"));
+  const sync = ()=>{ const t=trans.value; stdio.hidden = t!=="stdio"; secEnvBox.hidden = t!=="stdio"; http.hidden = t==="stdio"; secHdrBox.hidden = t==="stdio"; };
+  trans.addEventListener("change", sync);
+  const err = el("div",{class:"wferr",id:id("err"),role:"alert"});
+  const form = el("form",{class:"mcpform",id:"mcpForm",novalidate:true,onsubmit:async e=>{
+    e.preventDefault(); const t = trans.value; const q = x=>$("#"+id(x)).value;
+    const body = {transport:t, description:q("desc").trim()||null, enabled:$("#"+id("enabled")).checked, writes_outside_repo:$("#"+id("wor")).checked};
+    const secrets = {};
+    const rows = (box, hdr)=>{ const out = hdr?{}:[]; for (const r of box.querySelectorAll(".mcpsec")){ const n = r.querySelector(".sn").value.trim(); if (!n) continue;
+      const v = r.querySelector(".sv").value; if (v!=="") secrets[n] = v;
+      if (hdr) out[r.querySelector(".sh").value.trim()] = n; else out.push(n); } return out; };
+    if (t==="stdio"){
+      body.command = q("command").trim(); body.args = mcpLines(q("args")); body.url = null; body.headers = null; body.secret_headers = null;
+      const env = {}; for (const l of mcpLines(q("env"))){ const i = l.indexOf("="); if (i<1){ err.textContent = `Environment line “${l}” must look like KEY=value.`; return; } env[l.slice(0,i).trim()] = l.slice(i+1); }
+      body.env = Object.keys(env).length ? env : null; const se = rows(secEnv,false); body.secret_env = se.length ? se : null;
+    } else {
+      body.url = q("url").trim(); body.command = null; body.args = null; body.env = null; body.secret_env = null;
+      const h = {}; for (const l of mcpLines(q("headers"))){ const i = l.indexOf(":"); if (i<1){ err.textContent = `Header line “${l}” must look like Name: value.`; return; } h[l.slice(0,i).trim()] = l.slice(i+1).trim(); }
+      body.headers = Object.keys(h).length ? h : null; const sh = rows(secHdr,true); body.secret_headers = Object.keys(sh).length ? sh : null;
+    }
+    if (Object.keys(secrets).length) body.secrets = secrets;
+    err.textContent = "";
+    if (isNew){ body.name = q("name").trim(); for (const k of Object.keys(body)) if (body[k]===null) delete body[k]; }
+    try{ const r = await api(isNew?"/api/mcp":mcpName(f.name), mcpBody(body), isNew?"POST":"PUT"); MCP.data = r; MCP.form = null; toast(isNew?"Server added.":"Server saved."); renderMcp(); }
+    catch(x){ err.textContent = x.message; toast(x.message, true); }
+  }},
+    el("h2",{style:"margin-top:0"}, isNew ? "Add MCP server" : `Edit ${f.name}`),
+    isNew ? [el("label",{for:id("name")},"Name (lowercase letters, digits, - and _)"), el("input",{type:"text",id:id("name"),autocomplete:"off"})] : null,
+    el("label",{for:id("desc")},"Description"), el("input",{type:"text",id:id("desc"),value:d.description||""}),
+    el("label",{for:id("transport")},"Transport"), trans, stdio, http, secEnvBox, secHdrBox,
+    el("label",{class:"chk"}, el("input",{type:"checkbox",id:id("wor"),checked:!!d.writes_outside_repo}), "Can write outside the repository (a person must approve it for each stage)"),
+    el("label",{class:"chk"}, el("input",{type:"checkbox",id:id("enabled"),checked:d.enabled!==false}), "Enabled"),
+    err,
+    el("div",{class:"row2",style:"margin-top:12px"}, el("button",{type:"submit",class:"primary"},"Save server"),
+      el("button",{type:"button",class:"ghost",onclick:()=>{ MCP.form=null; renderMcp(); }},"Cancel")));
+  sync(); return form;
+}
+function mcpStage(st){
+  const servers = MCP.data.servers.filter(s=>s.valid && (s.enabled || st.servers.some(u=>u.server===s.name)));
+  const rows = servers.map(s=>{
+    const cur = st.servers.find(u=>u.server===s.name); const k = `mcps-${st.id}-${s.name}`;
+    const cb = el("input",{type:"checkbox",id:k,checked:!!cur,"data-server":s.name});
+    const allow = el("input",{type:"text",class:"tools","aria-label":`Allowed tools for ${s.name} in ${st.id}`,placeholder:"allow: all tools",value:(cur&&cur.allow||[]).join(" "),disabled:!cur});
+    const deny = el("input",{type:"text",class:"tools","aria-label":`Denied tools for ${s.name} in ${st.id}`,placeholder:"deny: none",value:(cur&&cur.deny||[]).join(" "),disabled:!cur});
+    cb.addEventListener("change",()=>{ allow.disabled = deny.disabled = !cb.checked; });
+    return el("div",{class:"mcpuse"}, el("label",{class:"chk",for:k}, cb, s.name, s.writes_outside_repo ? el("span",{class:"mcpbadge warn"},"⚠ writes outside repo") : null, s.enabled?null:el("span",{class:"mcpbadge"},"disabled")), allow, deny);
+  });
+  const save = el("button",{type:"button",class:"primary",onclick:async ()=>{
+    const items = []; let need = [];
+    for (const r of box.querySelectorAll(".mcpuse")){ const cb = r.querySelector("input[type=checkbox]"); if (!cb.checked) continue;
+      const [a, dn] = r.querySelectorAll("input.tools"); const name = cb.dataset.server;
+      const it = {server:name}; const al = mcpWords(a.value), de = mcpWords(dn.value); if (al.length) it.allow = al; if (de.length) it.deny = de; items.push(it);
+      const s = MCP.data.servers.find(x=>x.name===name); if (s.writes_outside_repo && !(s.approved_stages||[]).includes(st.id)) need.push(name); }
+    const body = {stage:st.id, servers:items};
+    if (need.length){
+      if (!confirm(`${need.join(", ")} can write outside the repository. Allow it for stage “${st.id}”? An agent in that stage could change files outside the project.`)) return;
+      body.approve = true; }
+    await mcpCall("/api/mcp/assign", body, "PUT", `Stage ${st.id} saved.`);
+  }},"Save stage");
+  const box = el("div",{}, rows.length ? rows : el("p",{class:"muted small"},"No enabled servers to assign."));
+  return el("div",{class:"mcpstage"}, el("div",{class:"hd"}, el("strong",{}, st.id), el("span",{class:"muted small"}, "Tick a server; optional tool lists are space-separated.")), box, el("div",{style:"margin-top:8px"}, save));
+}
 async function refresh(){
   try{
     const o = await api("/api/overview"); state.overview = o;
@@ -1326,8 +1492,8 @@ $("#projPause").addEventListener("click", ()=>{ const p = state.overview.project
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
-  for (const t of ["board","deps","runs","models","maintenance","release","history","summary","settings","workflow"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
-  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance();
+  for (const t of ["board","deps","runs","models","maintenance","release","history","summary","settings","workflow","mcp"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
+  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance();
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });

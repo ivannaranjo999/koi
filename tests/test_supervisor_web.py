@@ -444,7 +444,7 @@ def test_front_end_refetches_token_once_on_403():
     html = (Path(__file__).parents[1] / "src/koi/web/static/index.html").read_text()
     assert "let TOKEN" in html and "async function refreshToken" in html
     api_src = html[html.index("async function api("):html.index("function toast(")]
-    assert api_src.count("refreshToken()") == 1 and api_src.count("fetch(path, requestOpts(body))") == 2
+    assert api_src.count("refreshToken()") == 1 and api_src.count("fetch(path, requestOpts(body, method))") == 2
 
 
 def test_history_and_commit_detail(web, tmp_path):
