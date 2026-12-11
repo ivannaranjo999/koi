@@ -332,7 +332,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `project.enabled` | bool | `true` |  | no | project | koi works on this project (false: it is skipped) |
 | `project.repo` | path | (required) |  | yes | project | the project's git repository (required) |
 | `tool` | enum | `claude` | claude \| codex | no | project and machine-wide | agent tool that runs the roles; a workflow stage can override it |
-| `fallback_tool` | enum | `""` |  \| claude \| codex | no | project and machine-wide | agent tool used instead of `tool` while the primary's usage gate is closed; empty = off |
+| `fallback_tool` | enum | `""` |  \| claude \| codex | no | project and machine-wide | agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run retries on the primary tool once the gate opens |
 | `fallback_stages` | list_str | `[]` |  | no | project and machine-wide | workflow stage ids allowed to fall back (empty = none; command stages never do) |
 | `fallback_max_complexity` | enum | `small` | small \| medium \| large | no | project and machine-wide | largest ticket complexity that may fall back (sensitive tickets never do) |
 | `billing.mode` | enum | `subscription` | subscription \| api | no | project and machine-wide | subscription (your Claude plan) or api (ANTHROPIC_API_KEY) |
