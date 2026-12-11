@@ -156,13 +156,35 @@ def check_env_perms(cfg: Config) -> list[Check]:
 
 
 def check_usage(cfg: Config) -> list[Check]:
+    """Tell apart: the CLI failed, the `/usage` text is not understood, a reset time is unknown.
+
+    The last two are not blocking (`required=False`): koi still runs, and pacing takes the safe lane.
+    """
     if cfg.billing.mode != "subscription":
         return []
-    u = usage.fetch()
-    if not u:
+    text = usage.fetch_raw()
+    if text is None:
         return [Check("subscription usage", False, "`claude -p \"/usage\"` could not be read",
                       "make sure `claude` is installed and logged in with your subscription (`claude /login`)")]
+    u = usage.parse(text)
+    if u is None:
+        return [Check("subscription usage format", False, "usage format not understood",
+                      "run `koi usage --full` and report the format", required=False)]
+    unknown = [name for name, w in _labelled_windows(u) if w.resets is None]
+    if unknown:
+        return [Check("subscription usage reset", False,
+                      f"reset time unknown for {', '.join(unknown)}: pacing runs on the safe lane",
+                      "run `koi usage --full` and report the reset format", required=False)]
     return [Check("subscription usage", True, u.summary())]
+
+
+def _labelled_windows(u: usage.Usage) -> list[tuple[str, usage.Window]]:
+    out: list[tuple[str, usage.Window]] = []
+    if u.session:
+        out.append(("session", u.session))
+    for i, w in enumerate(u.weeks, 1):
+        out.append((f"week {i}" if len(u.weeks) > 1 else "week", w))
+    return out
 
 
 def check_telegram(cfg: Config) -> list[Check]:
