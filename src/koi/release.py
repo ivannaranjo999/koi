@@ -186,18 +186,20 @@ class ReleaseRules:
 class Decision:
     action: str  # release | wait | unsure
     reason: str
-    blocked: bool = False  # waiting only because a parent idea still has open work (max-wait clock runs)
+    blocked: bool = False  # waiting with finished work and no clear signal (the max-wait clock runs); never a ships_with wait
 
 
 def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: ReleaseRules,
            open_children: dict[str, list[str]], commits: int = 0, idle: bool = False,
-           blocked_long: bool = False) -> Decision:
-    """Should the work branch be released now? Rules in order; no git, no AI.
+           blocked_long: bool = False, settled: bool = True, debounce_minutes: float = 0) -> Decision:
+    """Should the work branch be released now? Rules in order; no git, no AI. Reasons start with the rule's name.
 
+    Finished work never waits for unrelated unfinished work: the only blocker is an incomplete `ships_with` group.
     `open_children` maps a parent ticket id to its children that are not done/dropped.
     `commits` counts commits on the work branch not in the last release (0 when unknown).
     `idle`: no open tickets at all; `blocked_long`: no open tickets and only needs_human ones that are old.
-    Both release at once (before the docs-only, parent and `release_every` rules), unless a ships_with group waits.
+    `settled`: the last merge is older than the debounce; the feature and release_every triggers wait until then
+    (idle and hotfix release at once).
     """
     if not unreleased and not commits:
         return Decision("wait", "nothing unreleased")
@@ -205,26 +207,23 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
         if t.ships_pending:
             return Decision("wait", f"{t.id} ships with {', '.join(t.ships_pending)}, which is not merged yet")
     if idle or blocked_long:
-        return Decision("release", "no open tickets left")
-    # Interim rule until the hotfix lane (T-123/T-124) exists: a merged bug fix is released at once, even while its
-    # parent idea or other tickets are open. Once the lane lands, bugs on released code take it; this rule then
-    # covers bugs fixed on the work branch.
+        return Decision("release", "idle: no open tickets left")
     for t in unreleased:
         if t.kind == "bug":
-            return Decision("release", f"{t.id} is a bug fix")
-    for t in unreleased:
-        if t.parent and open_children.get(t.parent):
-            return Decision("wait", f"{t.parent} still has open work: {', '.join(open_children[t.parent])}", True)
+            return Decision("release", f"hotfix: {t.id} is a bug fix")
     entries = [_entry(line) for line in changelog_lines]
     if unreleased and (
             (entries and all(LOW_VALUE.match(e) for e in entries))
             or all(t.touches and all(DOC_PATHS.search(p) for p in t.touches) for t in unreleased)):
-        return Decision("wait", "only docs, tests or chores so far")
+        return Decision("wait", "only docs, tests or chores so far", True)
+    debounce = f"releasing after the {debounce_minutes:g}-minute debounce"
+    finished = next((t for t in unreleased if t.kind != "bug" and (not t.parent or t.parent not in open_children)), None)
+    if finished:
+        what = f"feature {finished.id} finished" + (" (all its tickets are merged)" if finished.parent else "")
+        return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
     if rules.release_every > 0 and len(unreleased) >= rules.release_every:
-        return Decision("release", f"{len(unreleased)} tickets are waiting (release_every {rules.release_every})")
-    done_ideas = sorted({t.parent for t in unreleased if t.parent and t.parent not in open_children})
-    if done_ideas:
-        return Decision("release", f"{done_ideas[0]} is finished: all its tickets are merged")
+        what = f"release_every: {len(unreleased)} tickets are waiting"
+        return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
     return Decision("unsure", f"{len(unreleased)} ticket(s) merged, no clear signal")
 
 
