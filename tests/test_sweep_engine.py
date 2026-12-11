@@ -149,3 +149,30 @@ def test_sweep_exception_backs_off_for_interval(cfg, monkeypatch):
     branches = len(dict.fromkeys([cfg.git.work_branch, cfg.git.release_branch]))
     assert 1 <= len(n) <= branches  # one attempt per branch, not one per tick
     assert sum(r["kind"] == "sweep_error" for r in e.store.events(50)) == len(n)
+
+
+def test_partial_overlap_files_only_new_failures(cfg, monkeypatch):
+    e, calls = setup(cfg, monkeypatch, [bad("a::one"), bad("a::one", "a::two")])
+    e.store.set("paused", "1")
+    e.tick()
+    age_sweeps(e)
+    e.tick()
+    ts = sorted(e.board.tickets(), key=lambda t: t.id)
+    assert len(calls) == 2 and len(ts) == 2
+    assert "a::one" in ts[0].body and "a::two" not in ts[0].body
+    assert "a::two" in ts[1].body and "a::one" not in ts[1].body
+    fp_one = sweep_mod.fingerprint(cfg.git.work_branch, "a::one")
+    assert f"sweep-id: {fp_one}" not in ts[1].body
+
+
+def test_new_sha_swept_within_interval(cfg, monkeypatch):
+    e, calls = setup(cfg, monkeypatch, [flaky()])
+    e.store.set("paused", "1")
+    e.tick()
+    (cfg.repo / "new.txt").write_text("x\n")
+    git("add", "new.txt", cwd=cfg.repo)
+    git("commit", "-m", "new", cwd=cfg.repo)
+    e.tick()
+    assert len(calls) == 2
+    e.tick()
+    assert len(calls) == 2

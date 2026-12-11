@@ -387,8 +387,11 @@ class Engine:
             sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
             last = (self.store.recent_sweeps(branch, 1) or [None])[0]
             err_key = f"sweep_error_ts:{branch}"
-            stamps = [x for x in (last["ts"] if last else None, self.store.get(err_key)) if x]
-            if stamps:  # at most one attempt per branch per interval (failed attempts count too)
+            # within interval_h: skip the sha swept last, and back off after a failed attempt;
+            # a new commit on the branch is swept right away
+            stamps = [x for x in (last["ts"] if last and last["sha"] == sha else None,
+                                  self.store.get(err_key)) if x]
+            if stamps:
                 age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(max(stamps))
                 if age < dt.timedelta(hours=sc.interval_h):
                     continue
@@ -410,11 +413,14 @@ class Engine:
     def _sweep_tickets(self, branch: str, res: Any) -> None:
         open_ = [t for t in self.board.tickets() if t.status != "done"]
         if res.failing:
-            prints = [sweep_mod.fingerprint(branch, i) for i in res.failing]
-            if not any(f"sweep-id: {fp}" in t.body for fp in prints for t in open_):
+            # ticket only the failing tests no open ticket already carries (partial overlap files the rest)
+            fresh = [(i, sweep_mod.fingerprint(branch, i)) for i in res.failing]
+            fresh = [(i, fp) for i, fp in fresh if not any(f"sweep-id: {fp}" in t.body for t in open_)]
+            prints = [fp for _, fp in fresh]
+            if fresh:
                 body = (f"## Goal\nThe tests fail on `{branch}` (found by a test sweep, `{res.command}`). "
                         "Find the cause and fix it.\n\n## Failing tests\n"
-                        + "\n".join(f"- `{i}`" for i in res.failing)
+                        + "\n".join(f"- `{i}`" for i, _ in fresh)
                         + f"\n\n## Output tail\n```\n{res.output_tail[-1500:]}\n```\n\n## Fingerprints\n"
                         + "\n".join(f"sweep-id: {fp}" for fp in prints) + "\n\n"
                         "## Acceptance criteria\n- [ ] the failing tests pass\n- [ ] full test suite passes\n")
