@@ -276,10 +276,11 @@ def settled_pending(cfg, board: Board) -> list:
 def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
     """A human says the ticket is done (merged by hand): set the status and update the brain."""
     t = board.get(tid)
-    msg = set_status(board, t.id, "done", note)
     if t.status != "done":
-        apply_brain(cfg, store, board.get(t.id))
-    return msg
+        # Brain first: the coordinator's settle only looks at done/dropped tickets, so it cannot
+        # reach this folder (and apply it stale-safe) between the two steps.
+        apply_brain(cfg, store, t)
+    return set_status(board, t.id, "done", note)
 
 
 def open_human_actions(board: Board) -> list[tuple[Any, dict]]:

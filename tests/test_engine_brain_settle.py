@@ -67,3 +67,24 @@ def test_doctor_warns_on_leftovers(cfg):
     _pending(cfg, t.id, {"Brief.md": note()})
     c = doctor.check_brain_pending(cfg)[0]
     assert not c.ok and not c.required and t.id in c.detail
+
+
+def test_split_parent_with_blocking_action_keeps_folder(cfg):
+    e = _eng(cfg)
+    acts = [{"id": "A1", "what": "Add key", "blocking": True, "status": "open"}]
+    p = e.board.create("Parent", status="split", human_actions=acts)
+    e.board.create("Kid", status="done", parent=p.id)
+    d = _pending(cfg, p.id, {"Decisions.md": "- 2026-12-10 chose X\n"})
+    e._close_split_parents()
+    assert e.board.get(p.id).status == "needs_human"
+    assert d.exists()
+    assert not [ev for ev in e.store.events() if ev["kind"] == "brain_error"]
+
+
+def test_doctor_brain_off_is_ok(cfg):
+    e = _eng(cfg)
+    t = e.board.create("Old", status="dropped")
+    _pending(cfg, t.id, {"Brief.md": note()})
+    cfg.brain.enabled = False
+    c = doctor.check_brain_pending(cfg)[0]
+    assert c.ok and "off" in c.detail

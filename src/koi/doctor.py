@@ -235,6 +235,8 @@ def check_brain_pending(cfg: Config) -> list[Check]:
     from koi.board import Board
     if not cfg.board_dir.exists():
         return []
+    if not cfg.brain.enabled:
+        return [Check("brain pending notes", True, "brain is off", required=False)]
     ids = [t.id for t in ops.settled_pending(cfg, Board(cfg.board_dir))]
     if not ids:
         return [Check("brain pending notes", True, "none left over", required=False)]
