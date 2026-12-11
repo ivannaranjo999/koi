@@ -1011,7 +1011,9 @@ class LanConfig:
         raw = os.environ.get("KOI_LAN_PORT", "").strip()
         if not raw.isdigit() or int(raw) == 0:
             return None
-        return cls(int(raw), os.environ.get("KOI_LAN_HOSTS", "").split(","))
+        days = os.environ.get("KOI_DEVICE_DAYS", "").strip()
+        return cls(int(raw), os.environ.get("KOI_LAN_HOSTS", "").split(","),
+                   ttl_days=int(days) if days.isdigit() and int(days) > 0 else 30)
 
 
 def make_handler(token: str, lan: "LanConfig | None" = None):

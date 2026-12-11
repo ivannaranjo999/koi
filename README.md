@@ -109,7 +109,21 @@ Times use the browser's language and clock, so one format everywhere (a Spanish 
 - **Usage meters** for your Claude session and week, with the reserve line koi won't cross.
 - **Stop all** and per-project pause, resume and stop.
 
-It listens on localhost only and needs the page's token for every action.
+It listens on localhost only (unless you opt in, see below) and needs the page's token for every action.
+
+## Use koi from your phone
+
+The dashboard listens on `127.0.0.1` only unless you opt in:
+
+```sh
+koi dash --lan        # sets dashboard_lan on, restarts the container, prints the URL and a pairing code
+```
+
+Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi dash devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
+
+What is exposed: the same dashboard (board, runs, settings, actions) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request needs the paired-device cookie; the local port is unchanged.
+
+**Risk: plain HTTP on Wi-Fi.** The connection is not encrypted. Anyone on the same network who can watch the traffic can steal the cookie and act as you, including starting work that spends your budget. Use it only on a network you trust (not a café or office guest Wi-Fi), and revoke devices you no longer use. Tailscale or self-signed HTTPS are possible future options. `koi doctor` warns while `dashboard_lan` is on.
 
 ## How koi decides on its own
 
