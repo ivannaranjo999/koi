@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.2 (2026-12-11)
 - T-207: `git.commit_identity` setting (`human-author`/`koi-author`/`off`), `coauthor.commit_identity` helpers and an `author` option in `gitops.prepare_workspace`/merge helpers; engine wiring follows.
 
 ## v0.3.1 (2026-12-11)
