@@ -282,6 +282,21 @@ koi config path [KEY]                         # where the files are
 - Before each write the old file is copied to `state/config-backups/<UTC time>-<file>` (newest 20 per file; copies of `.env` files are mode 600); files are replaced atomically and `.env` files are mode 600. `koi config unset` of a secret leaves an empty `KEY=` placeholder.
 - A running koi applies project settings live (see Configuration). Machine-wide settings, secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled` and `runner.kind` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
 
+#### How settings are resolved
+
+A project setting is looked up in three levels, first hit wins: the **project** file (`config/projects/<n>.yaml`), then the **machine-wide** defaults (`defaults:` in `config/koi.yaml`, written with `--global`), then the **built-in default**. `max_parallel` (`billing.max_parallel`) is per project; `max_agents_total` is the optional machine-wide cap over all projects. Secrets resolve environment > `config/projects/<n>.env` > `config/secrets.env`.
+
+```sh
+koi config set billing.max_parallel 4 --global      # machine-wide default for every project
+koi config get billing.max_parallel --show-origin   # 4<TAB>machine-wide   (project: -p/--project, KOI_PROJECT or the repo you are in)
+koi config set billing.max_parallel 6               # this project (default target; --project NAME = -p NAME)
+koi config get billing.max_parallel --show-origin   # 6<TAB>project
+koi config unset billing.max_parallel               # drops the project value: falls back to 4 (machine-wide)
+koi config unset billing.max_parallel --global      # falls back to the built-in default (2)
+```
+
+`get --show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi config list` has an ORIGIN column. For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled` and `runner.kind` cannot be set machine-wide.
+
 The settings table below is generated from `src/koi/settings.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*` and `models.routing.<role>.<complexity>` exist for each role (planner, programmer, uiux, reviewer, tester) and complexity (small, medium, large). Role tool lists (`roles.<role>.tools`) are only changed with `koi config edit`.
 
 <!-- settings:start -->

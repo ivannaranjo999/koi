@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Brain housekeeping without AI while paused and after merges (fix map rows, refresh `skeleton/`, write `brain-attention.md`; throttled, never raises); runs get `ctx/skeleton/` for the ticket's `brain_areas`; new `brain.skeleton` setting and `koi brain maintain` (T-172).
+- `koi config get --show-origin`, `set/unset --global | --project NAME`, ORIGIN column in `koi config list`; README "How settings are resolved" (T-135).
 - `koi digest [--mark]` and `koi.digest`: AI-free plain-text digest of merges, cost, open human actions, resume time, next tickets and week-usage forecast (T-173).
 - New pure `koi.skeleton` module: per-area outlines of Python/JS/TS source (`outline_python`, `outline_js`, `build`, `refresh` rewriting only areas whose `source_hash` changed); not wired into runs yet (T-171).
 - T-134: settings API: project keys can be written machine-wide (`global_default` scope, `defaults:` in koi.yaml), `settings.resolve`/`overrides` report where a value comes from; new `max_agents_total`; `max_parallel` is replaced by `billing.max_parallel` and migrated on the next koi.yaml write.
