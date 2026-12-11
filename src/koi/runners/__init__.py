@@ -31,6 +31,8 @@ class RunSpec:
     env: dict[str, str] = field(default_factory=dict)
     tool: str = "claude"  # executor name, see koi.executors
     command: str | None = None  # the shell command of a `tool: command` stage
+    mcp: dict | None = None  # the stage's MCP servers as `{"mcpServers": {...}}` (${NAME} refs only); None = none
+    mcp_rules: dict | None = None  # {"allow": [...], "deny": [...]} permission rules for those servers
 
 
 @dataclass

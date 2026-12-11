@@ -17,6 +17,7 @@ NO_ATTRIBUTION_SETTINGS = json.dumps(
 class ClaudeExecutor:
     name = "claude"
     stage_only = False
+    mcp = True  # can be given MCP servers (spec.mcp)
     needs = Needs(binary="claude", env=("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"), billing="subscription")
 
     def script(self, spec, root: str) -> str:
@@ -31,8 +32,15 @@ class ClaudeExecutor:
             "--strict-mcp-config",
             "--setting-sources", "project",  # only the repo's own .claude/ settings, never the user's
             "--settings", NO_ATTRIBUTION_SETTINGS,  # before --allowedTools (variadic)
-            "--allowedTools", *spec.tools,
         ]
+        tools = list(spec.tools)
+        if spec.mcp:  # only the stage's servers (--strict-mcp-config above ignores every other source)
+            args += ["--mcp-config", f"{root}/ctx/mcp.json"]
+            rules = spec.mcp_rules or {}
+            tools += rules.get("allow") or []
+            if rules.get("deny"):
+                args += ["--disallowedTools", *rules["deny"]]
+        args += ["--allowedTools", *tools]
         if spec.max_budget_usd is not None:
             args += ["--max-budget-usd", f"{spec.max_budget_usd:.2f}"]
         cmd = " ".join(q(a) for a in args)

@@ -8,22 +8,86 @@ secrets for it. An unauthenticated run fails with Codex's own message in `out/st
 from __future__ import annotations
 
 import json
+import re
 import shlex
 from pathlib import Path
 
-from koi.executors import Needs, Usage, register
+from koi.executors import McpUnsupportedError, Needs, Usage, register
+
+
+_REF = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
+
+
+def _toml(v) -> str:
+    """A TOML value (string, list of strings, inline table of strings); JSON strings are valid TOML strings."""
+    if isinstance(v, (list, tuple)):
+        return "[" + ", ".join(_toml(x) for x in v) + "]"
+    if isinstance(v, dict):
+        return "{" + ", ".join(f"{json.dumps(str(k))} = {_toml(x)}" for k, x in v.items()) + "}"
+    return json.dumps(str(v))
+
+
+def mcp_overrides(spec) -> list[str]:
+    """`-c mcp_servers.<name>.<key>=<toml>` arguments for the stage's servers (none without `spec.mcp`).
+
+    Secrets stay variable NAMES: a `${NAME}` env value becomes `env_vars` (Codex forwards that variable from its
+    own environment), a `${NAME}` header becomes `env_http_headers`. Allow/deny rules become `enabled_tools` /
+    `disabled_tools`. `sse` servers cannot be expressed: that is an error before the run starts."""
+    servers = (spec.mcp or {}).get("mcpServers") or {}
+    rules = spec.mcp_rules or {}
+    out: list[str] = []
+
+    def add(name: str, key: str, value) -> None:
+        out.extend(["-c", f"mcp_servers.{name}.{key}={_toml(value)}"])
+
+    def tools(kind: str, name: str) -> list[str]:
+        pre = f"mcp__{name}__"
+        longer = [n for n in servers if n != name and n.startswith(name) and f"mcp__{n}__".startswith(pre)]
+        return [r[len(pre):] for r in rules.get(kind) or []
+                if r.startswith(pre) and not any(r.startswith(f"mcp__{n}__") for n in longer)]
+
+    for name, e in servers.items():
+        if e.get("type") == "sse":
+            raise McpUnsupportedError(f"MCP server {name}: codex cannot use sse servers (use http or stdio)")
+        if e.get("type") == "stdio":
+            add(name, "command", e["command"])
+            if e.get("args"):
+                add(name, "args", e["args"])
+        else:
+            add(name, "url", e["url"])
+            plain = {k: v for k, v in (e.get("headers") or {}).items() if not _REF.match(str(v))}
+            refs = {k: _REF.match(str(v)).group(1) for k, v in (e.get("headers") or {}).items() if _REF.match(str(v))}
+            if plain:
+                add(name, "http_headers", plain)
+            if refs:
+                add(name, "env_http_headers", refs)
+        env = {k: v for k, v in (e.get("env") or {}).items() if not _REF.match(str(v))}
+        refs = [_REF.match(str(v)).group(1) for v in (e.get("env") or {}).values() if _REF.match(str(v))]
+        if env:
+            add(name, "env", env)
+        if refs:
+            add(name, "env_vars", sorted(set(refs)))
+        if f"mcp__{name}" not in (rules.get("allow") or []):  # a whole-server rule means every tool
+            allowed = tools("allow", name)
+            if allowed:
+                add(name, "enabled_tools", allowed)
+        denied = tools("deny", name)
+        if denied:
+            add(name, "disabled_tools", denied)
+    return out
 
 
 class CodexExecutor:
     name = "codex"
     stage_only = False
+    mcp = True  # servers are passed as `-c mcp_servers.<name>.*` overrides
     needs = Needs(binary="codex", env=(), billing="api")
 
     def script(self, spec, root: str) -> str:
         q = shlex.quote
         args = ["codex", "exec", "--json", "--skip-git-repo-check",
                 "--sandbox", "workspace-write", "--add-dir", f"{root}/out",
-                "-C", f"{root}/repo", "--model", spec.model, "-"]
+                "-C", f"{root}/repo", "--model", spec.model, *mcp_overrides(spec), "-"]
         cmd = " ".join(q(a) for a in args)
         # process substitution (run.sh is bash) keeps `$?` the exit code of codex, not of `cat`
         return (f"{cmd} < <(cat {q(root + '/ctx/system.md')} {q(root + '/ctx/prompt.md')})"
