@@ -24,7 +24,7 @@ def test_get_global_and_project_schema_grouped(web):
     assert keys["max_agents_total"]["help"] and keys["max_agents_total"]["group"] == "limits"
     assert "restart" in keys["max_agents_total"] and d["restart_command"] == "koi down && koi up"
     assert {g["id"] for g in d["groups"]} >= {"billing", "git", "models", "notifications", "runner", "brain"}
-    assert "git.push" not in keys  # project scope only
+    assert keys["git.push"]["scope"] == "global_default"  # project keys are machine-wide defaults here
     p = json.loads(call(web + "/api/projects/webby/settings")[1])
     pk = {s["key"] for s in p["settings"]}
     assert "git.push" in pk and "max_agents_total" not in pk
@@ -130,3 +130,29 @@ def test_labels_applies_to_and_machine_section(web):
     assert not any(k.isupper() for k in mk) and SECRET not in json.dumps(p)
     g = json.loads(call(web + "/api/settings")[1])
     assert "machine" not in g and all("label" in s for s in g["settings"])
+
+
+def test_origin_and_override_three_levels(web):
+    yml = paths.project_config("webby")  # init may write the key; the test starts from "not in the project file"
+    yml.write_text("".join(l for l in yml.read_text().splitlines(True) if not l.lstrip().startswith("release_branch:")))
+    pv = lambda: {s["key"]: s for s in json.loads(call(web + "/api/projects/webby/settings")[1])["settings"]}
+    assert pv()["git.release_branch"]["origin"] == "built-in default"
+    # machine-wide default via the global page
+    status, body = post(web, "/api/settings", {"changes": {"git.release_branch": "make a"}})
+    assert status == 200, body
+    g = {s["key"]: s for s in body["settings"]["settings"]}["git.release_branch"]
+    assert g["value"] == "make a" and g["overridden_by"] == []
+    s = pv()["git.release_branch"]
+    assert (s["origin"], s["value"], s["machine_value"], s["set_in_project"]) == ("machine-wide", "make a", "make a", False)
+    # project override
+    assert post(web, "/api/projects/webby/settings", {"changes": {"git.release_branch": "make b"}})[0] == 200
+    s = pv()["git.release_branch"]
+    assert (s["origin"], s["value"], s["machine_value"], s["set_in_project"]) == ("project", "make b", "make a", True)
+    g = {x["key"]: x for x in json.loads(call(web + "/api/settings")[1])["settings"]}["git.release_branch"]
+    assert g["overridden_by"] == ["webby"]
+    # reset removes only the project key
+    status, body = post(web, "/api/projects/webby/settings", {"reset": ["git.release_branch"]})
+    assert status == 200
+    s = pv()["git.release_branch"]
+    assert (s["origin"], s["value"], s["set_in_project"]) == ("machine-wide", "make a", False)
+    assert "release_branch: make a" in paths.global_config().read_text()
