@@ -384,6 +384,11 @@ def test_settle_dropped_changes_nothing(tmp_path):
 def test_settle_rejects_bad_id(tmp_path):
     with pytest.raises(ValueError):
         brain.settle(tmp_path / "b", tmp_path / "p", "../x", "t", "done")
+    other = _stage(tmp_path, "T-001", {"Brief.md": note("x")})
+    for bad in ("", "."):
+        with pytest.raises(ValueError):
+            brain.settle(tmp_path / "b", tmp_path / "pending", bad, "t", "done")
+    assert other.is_dir()
 
 
 def test_ops_settle_brain(cfg):
@@ -392,9 +397,12 @@ def test_ops_settle_brain(cfg):
     t = board.create("Parent", status="done")
     (cfg.brain_dir).mkdir(parents=True)
     (cfg.brain_dir / "Brief.md").write_text(note("live"))
-    _stage(cfg.brain_pending_dir.parent, cfg.brain_pending_dir.name + "/" + t.id, {"Brief.md": note("stale")})
+    pend = cfg.brain_pending_dir / t.id
+    pend.mkdir(parents=True)
+    (pend / "Brief.md").write_text(note("stale"))
     ops.settle_brain(cfg, store, board.get(t.id))
     assert (cfg.brain_dir / "Brief.md").read_text() == note("live")
     assert not (cfg.brain_pending_dir / t.id).exists()
+    assert any(e["kind"] == "brain_skipped" for e in store.events(limit=50))
     cfg.brain.enabled = False
     ops.settle_brain(cfg, store, board.get(t.id))  # no-op, no raise

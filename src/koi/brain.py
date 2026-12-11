@@ -356,7 +356,7 @@ def settle(brain_dir: Path, pending_root: Path, ticket_id: str, title: str, stat
     name exists (a stale note never overwrites a newer one); one Log entry, once. `dropped`: discard
     the folder and change nothing. The folder is deleted. Returns (applied, skipped) note names."""
     day = day or dt.date.today().isoformat()
-    if "/" in ticket_id or ".." in ticket_id:
+    if not ticket_id or ticket_id == "." or "/" in ticket_id or "\\" in ticket_id or ".." in ticket_id:
         raise ValueError(f"bad ticket id {ticket_id!r}")
     pending = pending_root / ticket_id
     files = []
