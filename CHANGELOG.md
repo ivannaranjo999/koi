@@ -4,6 +4,7 @@
 - Board cards show one role tag (`role · model` while running, else the column's next role, computed in `server.role_tag`); narrower columns, Done collapsed to a "Show latest" link and a scroll shadow so Merging and Done fit at 1280 px (T-114).
 - New `koi.devices` store for web device pairing: one-time pairing codes, hashed device tokens (mode 600 `state/devices.json`), revoke, and a pairing rate limiter; no HTTP yet (T-160).
 - Hotfix lane building blocks (not used by the engine yet): `Ticket.hotfix`, `release.next_patch`, `gitops.branch_base`/`merge_hotfix`/`merge_back` (T-123).
+- The merge-conflict resolver's `human_actions` are stored on the ticket like every other role's; before, they were dropped (T-107).
 
 ## v0.1.3 (2026-12-10)
 - Release tab shows the real last tag with its date (newest `v*` tag reachable from the work branch; never `null`), since when a release is blocked by an idea's open tickets (`blocked_since`), and the new `git.release_max_wait_days` (default 3, 0 = never) releases the finished work after that wait (T-112).

@@ -26,4 +26,4 @@ The working directory is a git repository in the middle of a merge (`git status`
 
 Use `{"status": "failed", "summary": "why"}` when you cannot resolve it safely (the two sides contradict each other, or verify keeps failing). koi then tries a stronger model or hands the conflict to the programmer. Never report success with markers left or a failing verify command.
 
-If a conflict needs a person to decide something (not just a choice you can make), say so in the handoff and set `"human_actions": [{"what": "...", "why": "...", "how": "...", "blocking": true}]` in result.json. Never put it only in handoff.md.
+If a conflict needs a person to decide something (not just a choice you can make), set `"human_actions": [{"what": "...", "why": "...", "how": "...", "blocking": true}]` in result.json. koi reads human actions only from result.json, so never leave one only in handoff.md.
