@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add the background pool for non-AI commands (`koi.background.BackgroundPool`, runner `stop_command`, `limits.max_background`, default 2); not used by the engine yet ([T-212]).
 
 ## v0.3.1 (2026-12-11)
 - Brain: `brain.settle` / `ops.settle_brain` settle pending notes of done-via-parts or dropped tickets without overwriting newer live notes ([T-203]).

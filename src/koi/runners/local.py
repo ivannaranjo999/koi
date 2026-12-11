@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 import signal
 import subprocess
+import threading
 from pathlib import Path
 
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
@@ -18,6 +19,10 @@ from koi.runners import RunSpec, RunState, read_exit_code, write_script
 
 class LocalRunner:
     kind = "local"
+
+    def __init__(self) -> None:
+        self._cmd_procs: dict[str, subprocess.Popen] = {}
+        self._cmd_lock = threading.Lock()
 
     def agent_root(self, spec: RunSpec) -> str:
         return str(spec.workdir)
@@ -80,12 +85,34 @@ class LocalRunner:
     def cleanup(self, handle: str) -> None:
         pass
 
-    def run_command(self, repo: Path, command: str, timeout_s: int) -> tuple[int, str]:
+    def stop_command(self, name: str) -> None:
+        """Kill the process group of a `run_command(..., name=name)` job."""
+        with self._cmd_lock:
+            proc = self._cmd_procs.get(name)
+        if proc is not None:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+    def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None) -> tuple[int, str]:
         env = {k: v for k, v in os.environ.items()
                if k not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")}
+        proc = subprocess.Popen(["bash", "-lc", command], cwd=repo, env=env, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, start_new_session=True)
+        key = name or f"anon-{proc.pid}"
+        with self._cmd_lock:
+            self._cmd_procs[key] = proc
         try:
-            proc = subprocess.run(["bash", "-lc", command], cwd=repo, env=env, capture_output=True, text=True,
-                                  timeout=timeout_s)
-            return proc.returncode, (proc.stdout + proc.stderr)[-6000:]
+            out, _ = proc.communicate(timeout=timeout_s)
+            return proc.returncode, (out or "")[-6000:]
         except subprocess.TimeoutExpired:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
+            proc.communicate()
             return 124, f"timed out after {timeout_s}s"
+        finally:
+            with self._cmd_lock:
+                self._cmd_procs.pop(key, None)
