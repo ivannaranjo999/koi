@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""koi-shot: screenshot or dump the text of a page served inside the agent container.
+
+koi-shot URL [--locale es-ES] [--size 390x844] [--click SELECTOR]... [--wait-for SELECTOR]
+             [--scale 0.5] [--out out/shots/x.png] [--text]
+Only localhost, 127.0.0.1, [::1] and file:// URLs are allowed.
+"""
+import argparse
+import os
+import sys
+from urllib.parse import urlparse
+
+VERSION = "koi-shot 1"
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def url_allowed(url: str) -> bool:
+    try:
+        u = urlparse(url)
+        if u.scheme == "file":
+            return True
+        return u.scheme in ("http", "https") and (u.hostname or "").lower() in LOCAL_HOSTS
+    except ValueError:
+        return False
+
+
+def parse_size(text: str) -> tuple[int, int]:
+    try:
+        w, h = text.lower().split("x")
+        w, h = int(w), int(h)
+    except ValueError:
+        raise ValueError(f"bad --size {text!r}: use WIDTHxHEIGHT, e.g. 390x844") from None
+    if not (0 < w <= 10000 and 0 < h <= 10000):
+        raise ValueError(f"bad --size {text!r}: width and height must be 1..10000")
+    return w, h
+
+
+def build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(prog="koi-shot", description=__doc__.strip().splitlines()[0])
+    p.add_argument("url", nargs="?")
+    p.add_argument("--locale", default=None, help="browser locale, e.g. es-ES")
+    p.add_argument("--size", default="1280x800", help="viewport WIDTHxHEIGHT (default 1280x800)")
+    p.add_argument("--click", action="append", default=[], metavar="SELECTOR", help="click a selector (repeatable, in order)")
+    p.add_argument("--wait-for", default=None, metavar="SELECTOR", help="wait until this selector is visible")
+    p.add_argument("--scale", type=float, default=0.5, help="device scale factor (default 0.5)")
+    p.add_argument("--out", default="out/shots/shot.png", help="PNG path (default out/shots/shot.png)")
+    p.add_argument("--text", action="store_true", help="print the visible text (body.innerText) instead of a screenshot")
+    p.add_argument("--version", action="store_true")
+    return p
+
+
+def run(args) -> int:
+    try:
+        from playwright.sync_api import sync_playwright
+    except ImportError:
+        print("koi-shot: playwright is not installed (build the image without --no-browser)", file=sys.stderr)
+        return 3
+    w, h = parse_size(args.size)
+    exe = next((p for p in ("/usr/bin/chromium", "/usr/bin/chromium-browser") if os.path.exists(p)), None)
+    if exe is None:
+        print("koi-shot: system Chromium not found (build the image without --no-browser)", file=sys.stderr)
+        return 3
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=exe, args=["--no-sandbox"])
+        try:
+            ctx = browser.new_context(viewport={"width": w, "height": h}, device_scale_factor=args.scale,
+                                      **({"locale": args.locale} if args.locale else {}))
+            page = ctx.new_page()
+            page.goto(args.url)
+            for sel in args.click:
+                page.click(sel)
+            if args.wait_for:
+                page.wait_for_selector(args.wait_for, state="visible")
+            if args.text:
+                print(page.inner_text("body"))
+            else:
+                os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+                page.screenshot(path=args.out)
+                print(args.out)
+        finally:
+            browser.close()
+    return 0
+
+
+def main(argv=None) -> int:
+    args = build_parser().parse_args(argv)
+    if args.version:
+        print(VERSION)
+        return 0
+    if not args.url:
+        print("koi-shot: URL is required", file=sys.stderr)
+        return 2
+    if not url_allowed(args.url):
+        print("koi-shot: only http(s)://localhost, 127.0.0.1, [::1] and file:// URLs are allowed", file=sys.stderr)
+        return 2
+    try:
+        parse_size(args.size)
+    except ValueError as e:
+        print(f"koi-shot: {e}", file=sys.stderr)
+        return 2
+    try:
+        return run(args)
+    except Exception as e:  # playwright errors: navigation, selector timeouts
+        print(f"koi-shot: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

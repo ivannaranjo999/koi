@@ -80,6 +80,9 @@ def check_runner(cfg: Config) -> list[Check]:
         ver = _claude_version(["docker", "run", "--rm", "--entrypoint", "claude", cfg.runner.image, "--version"], 60)
         out.append(Check("claude version", ver is not None, ver or "could not be read from the image",
                          "rebuild with `koi image build`", required=False))
+        shot = _claude_version(["docker", "run", "--rm", "--entrypoint", "koi-shot", cfg.runner.image, "--version"], 60)
+        out.append(Check("browser", shot is not None, shot or "koi-shot (headless Chromium) is not in the image",
+                         "run `koi image build` (without --no-browser)", required=False))
     return out
 
 
