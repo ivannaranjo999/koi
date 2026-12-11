@@ -183,7 +183,7 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
     elif not pstate:
         pstate = {"state": "disabled" if not cfg.enabled else "starting", "detail": ""}
     return {
-        "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "runner": cfg.runner.kind,
+        "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "billing_mode": cfg.billing.mode, "runner": cfg.runner.kind,
         "auto_merge": cfg.git.auto_merge, "enabled": cfg.enabled,
         "state": pstate.get("state"), "detail": pstate.get("detail"),
         "paused": store.get("paused") == "1", "paused_until": _iso_local(store.get("paused_until")),
