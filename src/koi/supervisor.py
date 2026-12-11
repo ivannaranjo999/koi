@@ -71,6 +71,7 @@ def submit_request(kind: str, **payload) -> Path:
     return path
 
 
+HEARTBEAT_SECONDS = 15  # state.json is refreshed this often while a long step blocks the loop
 HISTORY_MIN_SECONDS = 5  # snapshot throttle; tests patch it
 
 
@@ -87,6 +88,8 @@ class Supervisor:
         self._smoke_failed_head: str | None = None  # checkout HEAD whose update failed the smoke test
         self.sub_budget: budget_mod.SubscriptionBudget | None = None
         self.stop_event = threading.Event()
+        self.activity: str | None = None  # what the loop is doing now (shown by the dashboard while a step blocks)
+        self.heartbeat_seconds = HEARTBEAT_SECONDS
         self.started = dt.datetime.now(dt.timezone.utc)
         self.last_gate = None
         self._hist: dict[str, tuple[str, float]] = {}  # project -> (refs fingerprint, last write)
@@ -126,6 +129,9 @@ class Supervisor:
         signal.signal(signal.SIGINT, lambda *_: self.stop_event.set())
         pid_path().parent.mkdir(parents=True, exist_ok=True)
         pid_path().write_text(str(os.getpid()))
+        hb_stop = threading.Event()
+        hb = threading.Thread(target=self._heartbeat, args=(hb_stop,), name="koi-heartbeat", daemon=True)
+        hb.start()
         try:
             while not self.stop_event.is_set():
                 try:
@@ -139,22 +145,51 @@ class Supervisor:
                 e.shutdown()
             return 0
         finally:
+            hb_stop.set()
+            hb.join(timeout=5)
             if not self.restart_requested:
                 pid_path().unlink(missing_ok=True)
                 self.write_state(running=False)
+
+    def _heartbeat(self, stop: threading.Event) -> None:
+        while not stop.wait(self.heartbeat_seconds):
+            self.touch_state()
+
+    def touch_state(self) -> None:
+        """Heartbeat: patch only `updated` and `activity` in the existing state.json, so the dashboard sees koi alive
+        during a long blocking step. Touches no engine or SQLite (runs on a second thread); never revives a stopped state."""
+        try:
+            path = state_path()
+            data = json.loads(path.read_text())
+            sup = data["supervisor"]
+            if not sup.get("running") or sup.get("pid") != os.getpid():
+                return
+            sup["updated"] = dt.datetime.now(dt.timezone.utc).isoformat()
+            sup["activity"] = self.current_activity()
+            tmp = path.with_suffix(".hb.tmp")
+            tmp.write_text(json.dumps(data, indent=1))
+            tmp.replace(path)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            pass
+
+    def current_activity(self) -> str | None:
+        for e in list(self.engines.values()):
+            if getattr(e, "busy", None):
+                return e.busy
+        return self.activity
 
     def tick(self) -> None:
         self.process_requests()  # first, so a project created from the dashboard joins this tick
         self.refresh_projects()
         for e in self.engines.values():
-            self._guard(e, e.ensure_work_branch)
-            self._guard(e, e.check_runs)
-            self._guard(e, e.sync_remote)
-            self._guard(e, e._close_split_parents)
+            self._guard(e, e.ensure_work_branch, "updating in-flight branches")
+            self._guard(e, e.check_runs, "checking runs")
+            self._guard(e, e.sync_remote, "updating in-flight branches")
+            self._guard(e, e._close_split_parents, "closing split parents")
         self.schedule()
         for e in self.engines.values():
-            self._guard(e, e.run_idle_jobs)
-            self._guard(e, e.auto_release)
+            self._guard(e, e.run_idle_jobs, "running idle jobs")
+            self._guard(e, e.auto_release, "checking for a release")
             self._guard(e, e.update_state)
             self._guard(e, lambda e=e: self.write_history(e))
         if self.sub_budget:
@@ -163,12 +198,15 @@ class Supervisor:
         if any(e.self_updated for e in self.engines.values()):
             self.maybe_restart()
 
-    @staticmethod
-    def _guard(e: Engine, fn) -> None:
+    def _guard(self, e: Engine, fn, activity: str | None = None) -> None:
+        name = getattr(getattr(e, "cfg", None), "name", None)
+        self.activity = (f"{activity} ({name})" if name else activity) if activity else None
         try:
             fn()
         except Exception:
             e.notify(f"{e.cfg.name}: coordinator error: {traceback.format_exc(limit=3)}", kind="error")
+        finally:
+            self.activity = None
 
     # ------------------------------------------------------------- scheduling
     def schedule(self) -> None:
@@ -353,7 +391,7 @@ class Supervisor:
         data = {
             "version": __version__,
             "supervisor": {"running": running, "pid": os.getpid(), "started": self.started.isoformat(),
-                           "updated": dt.datetime.now(dt.timezone.utc).isoformat(),
+                           "updated": dt.datetime.now(dt.timezone.utc).isoformat(), "activity": self.current_activity(),
                            "max_agents_total": self.gcfg.max_agents_total,
                            "max_parallel": self.gcfg.max_agents_total},
             "gate": self.last_gate,

@@ -87,6 +87,18 @@ def _now() -> dt.datetime:
     return dt.datetime.now(dt.timezone.utc)
 
 
+def _pid_alive(pid) -> bool:
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return False
+    try:
+        os.kill(pid, 0)
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+    return True
+
+
 def read_state() -> dict:
     try:
         data = json.loads(state_path().read_text())
@@ -97,7 +109,10 @@ def read_state() -> dict:
         fresh = _now() - dt.datetime.fromisoformat(sup.get("updated")) < dt.timedelta(seconds=60)
     except (TypeError, ValueError):
         fresh = False
-    sup["running"] = bool(sup.get("running")) and fresh
+    running = bool(sup.get("running"))
+    sup["running"] = running and fresh
+    if running and not fresh and _pid_alive(sup.get("pid")):
+        sup["running"] = sup["busy"] = True  # alive but silent for a while (a long step): busy, not stopped
     data["supervisor"] = sup
     return data
 
