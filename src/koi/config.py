@@ -196,6 +196,9 @@ class Config:
     brain: BrainConfig = field(default_factory=BrainConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
+    fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
+    fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)
+    fallback_max_complexity: str = "small"  # largest ticket complexity that may fall back
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -445,6 +448,16 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     tool = raw.get("tool") or executors.DEFAULT  # a missing key (old files) means claude
     if not isinstance(tool, str) or tool not in executors.project_names():
         raise ValueError(f"tool must be one of {', '.join(executors.project_names())} (got {tool!r})")
+    fallback_tool = raw.get("fallback_tool") or ""
+    if fallback_tool and (not isinstance(fallback_tool, str) or fallback_tool not in executors.project_names()):
+        raise ValueError(f"fallback_tool must be empty or one of {', '.join(executors.project_names())} "
+                         f"(got {fallback_tool!r})")
+    fallback_stages = raw.get("fallback_stages") or []
+    if not isinstance(fallback_stages, list) or not all(isinstance(x, str) for x in fallback_stages):
+        raise ValueError("fallback_stages must be a list of stage ids")
+    fallback_max = raw.get("fallback_max_complexity") or "small"
+    if fallback_max not in TIERS:
+        raise ValueError(f"fallback_max_complexity must be one of {', '.join(TIERS)} (got {fallback_max!r})")
     cfg = Config(
         name=name,
         repo=Path(proj["repo"]).expanduser(),
@@ -459,6 +472,9 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         brain=_build(BrainConfig, raw.get("brain")),
         workflow=_build_workflow(raw.get("workflow")),
         tool=tool,
+        fallback_tool=fallback_tool,
+        fallback_stages=list(fallback_stages),
+        fallback_max_complexity=fallback_max,
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )

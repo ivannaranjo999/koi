@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard "Test sweeps" panel and `GET /api/sweeps`: latest sweep per branch, flaky tests, duration trend (T-169).
+- Settings `fallback_tool`, `fallback_stages`, `fallback_max_complexity` and pure `koi.fallback.choose` (never for sensitive tickets or command stages); the engine does not use them yet (T-176).
 - New `codex` executor (OpenAI Codex CLI, `tool: codex`; local models via your own Codex provider config), tokens recorded, cost 0.0 (T-175).
 - Digest is pushed when koi pauses for usage and daily after 08:00 when something happened; `/digest` in Telegram; dashboard card while paused (T-174).
 - Brain housekeeping without AI while paused and after merges (fix map rows, refresh `skeleton/`, write `brain-attention.md`; throttled, never raises); runs get `ctx/skeleton/` for the ticket's `brain_areas`; new `brain.skeleton` setting and `koi brain maintain` (T-172).
