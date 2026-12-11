@@ -6,7 +6,7 @@ import textwrap
 from koi import config as config_mod
 from koi import conflicts, gitops, paths
 
-from conftest import git, write_result
+from conftest import git, settle, write_result
 from test_engine import make_engine
 
 LINES = [f"line {i}\n" for i in range(1, 11)]
@@ -99,7 +99,8 @@ def test_changelog_never_conflicts_with_the_resolver_on(cfg, tmp_path):
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(),
                              {"CHANGELOG.md": start["CHANGELOG.md"] + "- base line\n"},
                              {"CHANGELOG.md": start["CHANGELOG.md"] + "- feature line\n"}, start=start)
-    assert e.merge(t) is True
+    assert e.merge(t) is False
+    settle(e)
     assert e.runner.started == []
     log = git("show", "main:CHANGELOG.md", cwd=remote)
     assert "- base line" in log and "- feature line" in log
@@ -111,7 +112,7 @@ def test_lockfile_conflict_is_fixed_by_its_rule_with_a_fake_command(cfg, tmp_pat
                              {"web/package-lock.json": '{"v": "feature"}\n'}, start=start)
     ran = []
 
-    def fake_run(ws, command, timeout_s):
+    def fake_run(ws, command, timeout_s, name=None):
         ran.append(command)
         if "npm install" in command:
             assert json.loads((ws / "web/package-lock.json").read_text()) == {"v": "base"}  # base side taken
@@ -119,7 +120,8 @@ def test_lockfile_conflict_is_fixed_by_its_rule_with_a_fake_command(cfg, tmp_pat
         return 0, "ok"
 
     e.runner.run_command = fake_run
-    assert e.merge(t) is True
+    assert e.merge(t) is False
+    settle(e)
     assert e.runner.started == []  # no agent
     assert any("command -v npm" in c and "cd web && npm install --package-lock-only" in c for c in ran)
     assert git("show", "main:web/package-lock.json", cwd=remote) == '{"v": "regenerated"}'
@@ -169,10 +171,13 @@ def test_real_conflict_is_fixed_by_the_resolver_then_verified_and_pushed(cfg, tm
     e, t, remote = _scenario(cfg, tmp_path, agent, {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     assert e.merge(t) is False  # the resolver runs; the merge continues when it ends
+    settle(e)
     assert _roles(e) == ["resolver"]
     assert "feature" not in git("show", "main:app.py", cwd=remote)  # nothing pushed yet
     assert e.board.get(t.id).status == "ready_to_merge"
     e.check_runs()
+    settle(e)
+    settle(e)
     t2 = e.board.get(t.id)
     assert t2.status == "done"
     assert "base and feature" in git("show", "main:app.py", cwd=remote)
@@ -191,7 +196,10 @@ def test_resolver_human_actions_are_recorded_on_the_ticket(cfg, tmp_path):
     agent = resolving_agent(extra={"human_actions": [action]})
     e, t, remote = _scenario(cfg, tmp_path, agent, {"app.py": _replace(1, "base\n")}, {"app.py": _replace(1, "feature\n")})
     assert e.merge(t) is False
+    settle(e)
     e.check_runs()
+    settle(e)
+    settle(e)
     t2 = e.board.get(t.id)
     assert t2.status == "done"  # a non-blocking action does not hold the merge back
     acts = t2.human_actions
@@ -204,6 +212,7 @@ def test_resolver_context_holds_only_the_hunks_and_both_goals(cfg, tmp_path):
     agent = resolving_agent()
     e, t, _ = _scenario(cfg, tmp_path, agent, {"app.py": _replace(1, "base\n")}, {"app.py": _replace(1, "feature\n")})
     e.merge(t)
+    settle(e)
     ctx = agent.seen[0].workdir / "ctx"
     assert sorted(p.name for p in ctx.rglob("*")) == ["conflicts.md", "prompt.md", "system.md", "tickets.md"]
     hunks = (ctx / "conflicts.md").read_text()
@@ -235,8 +244,11 @@ def test_resolver_failure_steps_up_a_tier_then_hands_to_the_programmer(cfg, tmp_
     e.board.update(t.id, bounces=1)
     before = git("rev-parse", "main", cwd=remote)
     e.merge(e.board.get(t.id))
+    settle(e)
     e.check_runs()  # haiku failed -> sonnet starts
+    settle(e)
     e.check_runs()  # sonnet failed -> programmer
+    settle(e)
     runs = sorted(e.store.runs(t.id), key=lambda r: r["id"])
     assert [(r["role"], r["model"], r["status"]) for r in runs] == [
         ("resolver", "haiku", "failed"), ("resolver", "sonnet", "failed")]
@@ -259,8 +271,13 @@ def test_resolution_that_fails_verify_is_never_pushed(cfg, tmp_path):
     e.runner.verify_result = (1, "3 failed")
     before = git("rev-parse", "main", cwd=remote)
     e.merge(t)
+    settle(e)
     e.check_runs()
+    settle(e)
+    settle(e)
     e.check_runs()
+    settle(e)
+    settle(e)
     assert git("rev-parse", "main", cwd=remote) == before
     assert e.runner.verified == ["make test", "make test"]
     t = e.board.get(t.id)
@@ -279,7 +296,9 @@ def test_markers_left_count_as_a_failed_try(cfg, tmp_path):
                              {"app.py": _replace(1, "feature\n")})
     before = git("rev-parse", "main", cwd=remote)
     e.merge(t)
+    settle(e)
     e.check_runs()
+    settle(e)
     assert git("rev-parse", "main", cwd=remote) == before
     assert any("markers left" in m for m in _events(e))
     assert [r["status"] for r in e.store.runs(t.id)][-1] == "failed"
@@ -290,7 +309,9 @@ def test_resolution_outside_the_hunks_is_merged_and_shown_for_review(cfg, tmp_pa
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(resolved), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     e.merge(t)
+    settle(e)
     e.check_runs()
+    settle(e)
     t = e.board.get(t.id)
     assert t.status == "done" and t.meta["resolution_extra"] is True
     assert "CHANGED OUTSIDE" in git("show", "main:app.py", cwd=remote)
@@ -316,10 +337,12 @@ def test_resolver_waits_when_paused_and_the_switch_turns_it_off(cfg, tmp_path):
                         {"app.py": _replace(1, "feature\n")})
     e.store.set("paused", "1")
     assert e.merge(t) is False
+    settle(e)
     assert e.runner.started == [] and e.board.get(t.id).status == "ready_to_merge"
     e.store.set("paused", None)
     cfg.limits.conflict_resolver = False
     e.merge(e.board.get(t.id))
+    settle(e)
     t = e.board.get(t.id)
     assert e.runner.started == [] and t.status == "in_progress" and t.meta["conflicts"] == 1
 
@@ -334,8 +357,10 @@ def test_group_merge_continues_after_the_resolver(cfg, tmp_path):
     git("checkout", "-q", "main", cwd=repo)
     e.board.update(partner.id, status="ready_to_merge", branch="koi/partner")
     e.merge(e.board.get(t.id))
+    settle(e)
     assert _roles(e) == ["resolver"]
     e.check_runs()
+    settle(e)
     assert e.board.get(t.id).status == "done" and e.board.get(partner.id).status == "done"
     files = git("ls-tree", "--name-only", "main", cwd=remote)
     assert "partner.py" in files and "base and feature" in git("show", "main:app.py", cwd=remote)
@@ -375,10 +400,12 @@ def test_sync_gives_a_conflicting_ready_ticket_to_the_resolver_not_the_programme
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
     e.sync_remote(force=True)
+    settle(e)
     assert _roles(e) == ["resolver"]
     t = e.board.get(t.id)
     assert t.status == "ready_to_merge" and not t.meta.get("conflicts")
     e.check_runs()
+    settle(e)
     assert e.board.get(t.id).status == "done"
 
 
@@ -392,30 +419,12 @@ def test_resolver_model_tiers(cfg):
     assert e._resolver_model(t, 0) == "opus"
 
 
-def test_merge_verify_command_marks_the_engine_busy_and_clears_it(cfg, tmp_path):
+def test_merge_verify_command_runs_in_the_background_without_marking_the_engine_busy(cfg, tmp_path):
     cfg.git.verify_command = "make test"
     e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(5, "feature\n")})  # different lines: merges cleanly
-    seen = []
-    orig = e.runner.run_command
-
-    def spy(ws, command, timeout_s):
-        seen.append(e.busy)
-        return orig(ws, command, timeout_s)
-
-    e.runner.run_command = spy
-    e.merge(t)
-    assert seen == [f"running merge tests for {t.id}"]
+    assert e.merge(t) is False  # tests run in the background
     assert e.busy is None
-
-    def boom(ws, command, timeout_s):
-        seen.append(e.busy)
-        raise RuntimeError("x")
-
-    e.runner.run_command = boom
-    e.board.update(t.id, status="ready_to_merge")
-    try:
-        e.merge(e.board.get(t.id))
-    except RuntimeError:
-        pass
-    assert e.busy is None
+    settle(e)
+    assert e.runner.verified == ["make test"]
+    assert e.board.get(t.id).status == "done"

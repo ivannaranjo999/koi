@@ -186,6 +186,12 @@ class Engine:
         self._work_branch_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
+        self._merge_ctx: dict | None = None  # the merge whose verify runs in the background (memory only)
+        self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
+        self._startup_refreshed = False  # the first sync_remote after start refreshes the in-flight branches
+        for stale in (list(cfg.runs_dir.glob("merge-*")) + list(cfg.runs_dir.glob("integrate-*"))
+                      if cfg.runs_dir.is_dir() else []):
+            shutil.rmtree(stale, ignore_errors=True)  # a merge or refresh cut short by a restart is redone
         self.busy: str | None = None  # what a long blocking step is doing (the supervisor heartbeat shows it)
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
@@ -271,6 +277,7 @@ class Engine:
         self.ensure_work_branch()
         self._poll_bot()
         self.check_runs()
+        self.poll_background()
         self.sync_remote()
         self.schedule()
         if self.is_paused():
@@ -490,6 +497,9 @@ class Engine:
         active = self.store.active_runs()
         if active:
             return "working", f"{len(active)} agent(s) working"
+        if self._merge_ctx:
+            what = "resolving conflicts" if self._merge_ctx["kind"] == "rules" else "running tests"
+            return "working", f"merging {self._merge_ctx['ticket']}: {what}"
         if self.store.get("paused") == "1":
             return "paused", "paused by you"
         tickets = self.board.tickets()
@@ -517,7 +527,15 @@ class Engine:
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
         self.stop_runs(pause=False)
-        self.background.cancel_all(getattr(self.runner, "stop_command", lambda name: None))
+        stop = getattr(self.runner, "stop_command", lambda name: None)
+        self.background.cancel_all(lambda key: stop(key.replace("merge:", "merge-", 1).replace("rules:", "merge-", 1))
+                                   if not key.startswith("refresh:") else None)
+        for tid in list(self._refreshing):
+            shutil.rmtree(self.cfg.runs_dir / f"integrate-{tid}", ignore_errors=True)
+        self._refreshing.clear()
+        if self._merge_ctx:  # tickets stay ready_to_merge: the next start merges them again
+            shutil.rmtree(self._merge_ctx["ws"], ignore_errors=True)
+            self._merge_ctx = None
         self.notify("koi stopped", push=False)
 
     def stop_runs(self, pause: bool = True) -> int:
@@ -1189,7 +1207,7 @@ class Engine:
         if tid not in json.loads(self.store.get("integrate_pending") or "[]"):
             return
         try:
-            self.integrate_early(only=[tid])
+            self.integrate_early(only=[tid], wait=False)
         except Exception as e:
             self.store.event("integrate_error", f"updating the branch after the run failed: {e}", tid)
 
@@ -1641,6 +1659,8 @@ class Engine:
         A conflict escalates cheaply (see `_merge_from`): automatic rules, then a resolver agent (the merge
         then finishes when its run ends), then the programmer."""
         g, repo = self.cfg.git, self.cfg.repo
+        if self._merge_ctx:
+            return False  # one merge at a time: its verify runs in the background
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
             self._needs_human(t, "ready to merge but its branch is missing")
@@ -1670,7 +1690,126 @@ class Engine:
             self.notify(f"{t.id}: auto-merge failed, will retry: {e}", t.id, kind="error")
             return False
         finally:
-            shutil.rmtree(ws, ignore_errors=True)
+            if not self._merge_ctx:  # a pending verify still needs the workspace
+                shutil.rmtree(ws, ignore_errors=True)
+
+    def _adopt_ws(self, t: Ticket, ws: Path) -> Path:
+        """A resolver's workspace is removed with its run: keep the merge in its own place (`merge-<id>`)."""
+        canon = self.cfg.runs_dir / f"merge-{t.id}"
+        if ws != canon:
+            shutil.rmtree(canon, ignore_errors=True)
+            shutil.move(str(ws), str(canon))
+        return canon
+
+    def _submit_rules(self, t: Ticket, members: list[Ticket], at: int, ws: Path, remote: str | None,
+                      files: list[str], resolved: dict[str, dict]) -> bool:
+        """Run the conflict rule commands on the background pool; `poll_background` goes on with the merge.
+        False when it cannot (another merge is pending): the caller then runs them synchronously."""
+        if self._merge_ctx:
+            return False
+        name = f"merge-{t.id}"
+        ws = self._adopt_ws(t, ws)
+        self._merge_ctx = {"kind": "rules", "ticket": t.id, "ws": ws, "remote": remote, "at": at,
+                           "members": [m.id for m in members], "files": files, "resolved": resolved}
+        g, runner = self.cfg.git, self.runner
+        rules, timeout = g.conflict_rules, g.verify_timeout_min * 60
+        if not self.background.submit(
+                f"rules:{t.id}", lambda: conflicts.apply_rules(
+                    ws, files, rules, lambda w, c, to: runner.run_command(w, c, to, name=name), timeout),
+                label="conflict rules", ticket_id=t.id):
+            self._merge_ctx = None
+            return False
+        for m in members:
+            self.board.update(m.id, log="merging: resolving conflicts")
+        return True
+
+    def _after_rules(self, t: Ticket, members: list[Ticket], at: int, ws: Path, remote: str | None,
+                     resolved: dict[str, dict], files: list[str], rules) -> bool:
+        """The rule commands ran in the mid-merge ws: conclude, or resolver, or the programmer."""
+        m = members[at]
+        if not rules.remaining:
+            gitops.conclude_merge(ws)
+            resolved[m.id] = {"how": "auto", "extra": []}
+            self._conflict_event(m.id, "auto", files, ", ".join(sorted({r for _, r in rules.applied})))
+            return self._merge_from(t, members, ws, at + 1, remote, resolved)
+        state = self._start_resolver(t, members, at, ws, rules.remaining, resolved)
+        if state == "started":
+            return False  # the merge goes on in _finish_resolver
+        if state == "later":
+            if ws.exists():
+                gitops.abort_merge(ws)
+            self.store.event("conflict", f"merge conflict in {', '.join(rules.remaining)}: resolver "
+                                         "cannot start now, will retry", m.id)
+            return False
+        gitops.abort_merge(ws)
+        self._conflict_to_programmer(m, members, at, files)
+        return False
+
+    def _submit_verify(self, kind: str, t: Ticket, ws: Path, remote: str | None, **ctx) -> bool:
+        """Run `verify_command` in ws on the background pool; `poll_background` completes the merge later.
+        False when it cannot (another merge is pending): the caller then verifies synchronously."""
+        g = self.cfg.git
+        if self._merge_ctx:
+            return False
+        name = f"merge-{t.id}"
+        ws = self._adopt_ws(t, ws)
+        members = ctx.pop("members", None) or [t]
+        self._merge_ctx = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote,
+                           "members": [m.id for m in members], **ctx}
+        cmd, timeout = g.verify_command, g.verify_timeout_min * 60
+        runner = self.runner
+        if not self.background.submit(f"merge:{t.id}", lambda: runner.run_command(ws, cmd, timeout, name=name),
+                                      label=f"{kind} tests", ticket_id=t.id):
+            self._merge_ctx = None
+            return False
+        for m in members:
+            self.board.update(m.id, log="merging: running tests")
+        return True
+
+    def poll_background(self) -> None:
+        """Finish the merge or hotfix whose verify command ended (engine thread; called every tick)."""
+        for fin in self.background.poll():
+            ctx = self._merge_ctx
+            if fin.key.startswith("refresh:"):
+                self._finish_refresh(fin)
+                continue
+            if (not fin.key.startswith(("merge:", "rules:")) or not ctx or fin.ticket_id != ctx["ticket"]
+                    or fin.key.split(":", 1)[0] != ("rules" if ctx["kind"] == "rules" else "merge")):
+                continue
+            self._merge_ctx = None
+            ws = ctx["ws"]
+            try:
+                if fin.error is not None:
+                    raise fin.error
+                t = self.board.get(ctx["ticket"])
+                members = [self.board.get(mid) for mid in ctx["members"]]
+                if any(m.status != "ready_to_merge" for m in members):
+                    self.store.event("merge_error", "tickets changed while the merge tests ran; starts over later",
+                                     t.id)
+                elif ctx["kind"] == "rules":
+                    self._after_rules(t, members, ctx["at"], ws, ctx["remote"], ctx["resolved"], ctx["files"],
+                                      fin.result)
+                elif ctx["kind"] == "hotfix":
+                    code, output = fin.result
+                    self._complete_hotfix(t, ws, ctx["remote"], ctx["rel"], ctx["tag"], ctx["version"], code, output)
+                else:
+                    code, output = fin.result
+                    self._complete_merge(t, members, ws, ctx["info"], ctx["remote"], ctx["resolved"], code, output)
+            except gitops.GitError as e:
+                self.notify(f"{ctx['ticket']}: auto-merge failed, will retry: {e}", ctx["ticket"], kind="error")
+            except Exception as e:  # noqa: BLE001 - one bad merge must not stop the loop
+                self.store.event("merge_error", f"finishing the merge failed: {e}", ctx["ticket"])
+            finally:
+                if not self._merge_ctx:  # a retry (merge again) may have started a new pending verify
+                    shutil.rmtree(ws, ignore_errors=True)
+
+    def background_state(self) -> list[dict]:
+        """What runs in the background, for state.json (so koi is not reported as idle or stopped)."""
+        ctx = self._merge_ctx
+        if not ctx:
+            return []
+        state = "resolving conflicts" if ctx["kind"] == "rules" else "running tests"
+        return [{"kind": ctx["kind"], "ticket": ctx["ticket"], "state": state}]
 
     def _merge_from(self, t: Ticket, members: list[Ticket], ws: Path, start: int, remote: str | None,
                     resolved: dict[str, dict]) -> bool:
@@ -1695,22 +1834,11 @@ class Engine:
                 continue
             files = list(res)
             if self.cfg.limits.conflict_resolver:
+                if self._submit_rules(t, members, i, ws, remote, files, resolved):
+                    return False  # the rule commands run in the background; `_after_rules` goes on
                 rules = conflicts.apply_rules(ws, files, g.conflict_rules, self.runner.run_command,
                                               g.verify_timeout_min * 60)
-                if not rules.remaining:
-                    info = gitops.conclude_merge(ws)
-                    resolved[m.id] = {"how": "auto", "extra": []}
-                    self._conflict_event(m.id, "auto", files, ", ".join(sorted({r for _, r in rules.applied})))
-                    continue
-                state = self._start_resolver(t, members, i, ws, rules.remaining, resolved)
-                if state == "started":
-                    return False  # the merge goes on in _finish_resolver
-                if state == "later":
-                    if ws.exists():
-                        gitops.abort_merge(ws)
-                    self.store.event("conflict", f"merge conflict in {', '.join(rules.remaining)}: resolver "
-                                                 "cannot start now, will retry", m.id)
-                    return False
+                return self._after_rules(t, members, i, ws, remote, resolved, files, rules)
             elif gitops._resolve_union(ws, files):  # resolver off: union files only, as before
                 info = gitops.conclude_merge(ws)
                 continue
@@ -1718,29 +1846,40 @@ class Engine:
             self._conflict_to_programmer(m, members, i, files)
             return False
         if g.verify_command:
+            if self._submit_verify("merge", t, ws, remote, members=members, info=info, resolved=resolved):
+                return False  # tests run in the background; `_complete_merge` finishes the merge
             with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
                 code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
-            if code != 0:
-                by_agent = [mid for mid, r in resolved.items() if r.get("how") == "resolver"]
-                if by_agent:  # the resolution may be what broke it: never pushed, next tier or the programmer
-                    for mid in by_agent:
-                        self._resolver_failed(self.board.get(mid),
-                                              f"`{g.verify_command}` failed on the resolved merge (exit {code})",
-                                              retry=False, output=output)
-                    self.merge(self.board.get(t.id))
-                    return False
-                group_note = (f"\nThe merged code held {', '.join(m.id for m in members)} together "
-                              "(they ship together); any of them may cause it.\n") if grouped else ""
-                for m in members:
-                    self._judge(m.id, "reviewer", 0)  # approved code that fails once merged
-                    self._judge(m.id, CODING_ROLES, 0)
-                    self.board.add_handoff(m.id, "coordinator", (
-                        f"# {m.id} · coordinator\n## Checks failed after merging with the latest "
-                        f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n{group_note}\n"
-                        f"```\n{output[-3000:]}\n```\n\n"
-                        f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
-                self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
+        else:
+            code, output = 0, ""
+        return self._complete_merge(t, members, ws, info, remote, resolved, code, output)
+
+    def _complete_merge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
+                        resolved: dict[str, dict], code: int, output: str) -> bool:
+        """The merge in ws is verified (`code`/`output` of the verify command): record a failure, or publish."""
+        g, repo = self.cfg.git, self.cfg.repo
+        grouped = len(members) > 1
+        if code != 0:
+            by_agent = [mid for mid, r in resolved.items() if r.get("how") == "resolver"]
+            if by_agent:  # the resolution may be what broke it: never pushed, next tier or the programmer
+                for mid in by_agent:
+                    self._resolver_failed(self.board.get(mid),
+                                          f"`{g.verify_command}` failed on the resolved merge (exit {code})",
+                                          retry=False, output=output)
+                self.merge(self.board.get(t.id))
                 return False
+            group_note = (f"\nThe merged code held {', '.join(m.id for m in members)} together "
+                          "(they ship together); any of them may cause it.\n") if grouped else ""
+            for m in members:
+                self._judge(m.id, "reviewer", 0)  # approved code that fails once merged
+                self._judge(m.id, CODING_ROLES, 0)
+                self.board.add_handoff(m.id, "coordinator", (
+                    f"# {m.id} · coordinator\n## Checks failed after merging with the latest "
+                    f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n{group_note}\n"
+                    f"```\n{output[-3000:]}\n```\n\n"
+                    f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
+            self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
+            return False
         gitops.publish_merge(repo, ws, info, remote, g.work_branch)
         ids = [m.id for m in members]
         for m in members:
@@ -1770,7 +1909,7 @@ class Engine:
                 and g.self_update and g.work_branch == g.release_branch):
             self.self_updated = True
         try:
-            self.integrate_early(ids)
+            self.integrate_early(ids, wait=False)
         except Exception as e:  # never undo or fail the merge that triggered it
             self.store.event("integrate_error", f"updating in-flight branches failed: {e}", t.id)
         return True
@@ -1815,16 +1954,29 @@ class Engine:
         gitops.git("add", "-A", cwd=ws)
         gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
         if g.verify_command:
+            if self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version):
+                return False  # tests run in the background; `_complete_hotfix` finishes the release
             code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
-            if code != 0:
-                self._judge(t.id, "reviewer", 0)
-                self._judge(t.id, CODING_ROLES, 0)
-                self.board.add_handoff(t.id, "coordinator", (
-                    f"# {t.id} · coordinator\n## Checks failed after merging with the latest {rel}\n"
-                    f"Command: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
-                    f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
-                self._bounce(self.board.get(t.id), f"`{g.verify_command}` failed on the merged hotfix")
-                return False
+        else:
+            code, output = 0, ""
+        return self._complete_hotfix(t, ws, remote, rel, tag, version, code, output)
+
+    def _complete_hotfix(self, t: Ticket, ws: Path, remote: str | None, rel: str, tag: str, version: str,
+                         code: int, output: str) -> bool:
+        """The hotfix commit in ws is verified: bounce on a red run, else tag, publish and merge back."""
+        from koi import release as release_mod
+
+        g, repo, branch = self.cfg.git, self.cfg.repo, t.meta["branch"]
+        changelog = ws / "CHANGELOG.md"
+        if code != 0:
+            self._judge(t.id, "reviewer", 0)
+            self._judge(t.id, CODING_ROLES, 0)
+            self.board.add_handoff(t.id, "coordinator", (
+                f"# {t.id} · coordinator\n## Checks failed after merging with the latest {rel}\n"
+                f"Command: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
+                f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
+            self._bounce(self.board.get(t.id), f"`{g.verify_command}` failed on the merged hotfix")
+            return False
         notes = release_mod.section_text(changelog.read_text(), version)
         gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
         sha = gitops.git("rev-parse", "HEAD", cwd=ws)
@@ -2105,12 +2257,15 @@ class Engine:
                     "the resolution diff is in its handoffs for review", tid, kind="conflict")
 
     # ------------------------------------------------------ integrate early
-    def integrate_early(self, merged_ids: list[str] | None = None, only: list[str] | None = None) -> dict[str, str]:
+    def integrate_early(self, merged_ids: list[str] | None = None, only: list[str] | None = None,
+                        wait: bool = True) -> dict[str, str]:
         """Merge the work branch INTO every other in-flight ticket branch (no AI, never forced, never rebased).
 
         Tickets with a running agent are skipped (their workspace owns the branch) and remembered in the
         `integrate_pending` state key; `finish_run` retries them when their run ends. `only` limits the pass
-        to those ticket ids. Returns {ticket id: "clean" | "conflict" | "uptodate" | "busy" | "error"}."""
+        to those ticket ids. With `wait=False` the git work goes to the background pool (`refresh:<id>`,
+        `poll_background` applies it) and a ticket's result is "queued" (or "busy"/"running" as below).
+        Returns {ticket id: "clean" | "conflict" | "uptodate" | "busy" | "error" | "queued"}."""
         g, repo = self.cfg.git, self.cfg.repo
         if not g.integrate_early:
             return {}
@@ -2131,18 +2286,27 @@ class Engine:
                 pending.add(t.id)
                 results[t.id] = "busy"
                 continue
+            if t.id in self._refreshing:  # one refresh per ticket at a time
+                results[t.id] = "queued"
+                continue
+            if not wait:
+                pending.discard(t.id)
+                results[t.id] = "queued" if self._submit_refresh(t, branch, base, remote if g.push else None) else "error"
+                continue
             pending.discard(t.id)
             results[t.id] = self._integrate_one(t, branch, base, remote if g.push else None)
         self.store.set("integrate_pending", json.dumps(sorted(pending)) if pending else None)
         return results
 
-    def refresh_inflight(self) -> dict[str, str]:
+    def refresh_inflight(self, wait: bool = True) -> dict[str, str]:
         """Idle job (called by the idle-jobs runner, T-145): fetch, then merge the work branch into every
         in-flight ticket branch. No AI, no rebase, no force; conflicts only set `conflict_with_base`."""
         if not self.cfg.git.integrate_early:
             return {}
+        if wait:
+            self._startup_refreshed = True  # this pass is the refresh; no second one in the background
         self.sync_remote(force=True)
-        return self.integrate_early()
+        return self.integrate_early(wait=wait)
 
     def git_cleanup(self, dry_run: bool = False) -> dict:
         """Idle job (called by the idle-jobs runner, T-145): delete merged koi/T-* branches, prune, gc."""
@@ -2159,18 +2323,55 @@ class Engine:
             self.notify("git cleanup problems: " + "; ".join(res["errors"][:3]), kind="error", push=False)
         return res
 
-    def _integrate_one(self, t: Ticket, branch: str, base: str, remote: str | None) -> str:
+    def _integrate_git(self, t_id: str, branch: str, base: str) -> tuple[str, str]:
+        """The git work of a refresh (safe off the engine thread): merge `base` into `branch` in a scratch ws."""
         g, repo = self.cfg.git, self.cfg.repo
-        ws = self.cfg.runs_dir / f"integrate-{t.id}"
+        ws = self.cfg.runs_dir / f"integrate-{t_id}"
         shutil.rmtree(ws, ignore_errors=True)
         try:
-            status, info = gitops.update_branch(repo, ws, branch, base,
-                                                f"{t.id}: merge {g.work_branch} into {branch} (koi integrate early)")
-        except gitops.GitError as e:
-            self.store.event("integrate_error", f"could not update {branch} with {g.work_branch}: {e}", t.id)
-            return "error"
+            return gitops.update_branch(repo, ws, branch, base,
+                                        f"{t_id}: merge {g.work_branch} into {branch} (koi integrate early)")
         finally:
             shutil.rmtree(ws, ignore_errors=True)
+
+    def _submit_refresh(self, t: Ticket, branch: str, base: str, remote: str | None) -> bool:
+        self._refreshing[t.id] = {"branch": branch, "remote": remote}
+        if not self.background.submit(f"refresh:{t.id}", lambda: self._integrate_git(t.id, branch, base),
+                                      label="branch refresh", ticket_id=t.id):
+            self._refreshing.pop(t.id, None)
+            return False
+        return True
+
+    def _finish_refresh(self, fin) -> None:
+        ctx = self._refreshing.pop(fin.ticket_id or "", None)
+        if ctx is None:  # cancelled by shutdown
+            return
+        try:
+            t = self.board.get(fin.ticket_id)
+            if fin.error is not None:
+                if isinstance(fin.error, gitops.GitError):
+                    self.store.event("integrate_error",
+                                     f"could not update {ctx['branch']} with {self.cfg.git.work_branch}: {fin.error}", t.id)
+                    return
+                raise fin.error
+            status, info = fin.result
+            self._integrate_apply(t, ctx["branch"], ctx["remote"], status, info)
+        except (KeyError, BrokenTicketError):
+            pass
+        except Exception as e:  # noqa: BLE001 - a refresh never stops the loop
+            self.store.event("integrate_error", f"updating the branch failed: {e}", fin.ticket_id)
+
+    def _integrate_one(self, t: Ticket, branch: str, base: str, remote: str | None) -> str:
+        try:
+            status, info = self._integrate_git(t.id, branch, base)
+        except gitops.GitError as e:
+            self.store.event("integrate_error", f"could not update {branch} with {self.cfg.git.work_branch}: {e}", t.id)
+            return "error"
+        return self._integrate_apply(t, branch, remote, status, info)
+
+    def _integrate_apply(self, t: Ticket, branch: str, remote: str | None, status: str, info: str) -> str:
+        """Record a refresh result: board update, handoff, push (engine thread)."""
+        g, repo = self.cfg.git, self.cfg.repo
         if status == "conflict":
             files = ", ".join(info.split())
             if not t.meta.get("conflict_with_base"):
@@ -2235,6 +2436,12 @@ class Engine:
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
                     self.publish(t)  # an earlier push failed (e.g. no access yet): try again
         self._check_conflicts(base)
+        if not self._startup_refreshed:  # after a restart: bring the in-flight branches up to date, in the background
+            self._startup_refreshed = True
+            try:
+                self.integrate_early(wait=False)
+            except Exception as e:  # noqa: BLE001
+                self.store.event("integrate_error", f"refreshing in-flight branches failed: {e}")
 
     def _check_conflicts(self, base: str) -> None:
         """Send tickets whose branch no longer merges onto the base back to the programmer."""

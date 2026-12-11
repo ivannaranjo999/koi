@@ -11,7 +11,7 @@ from koi.engine import Engine
 from koi import workflow as w
 from koi.store import Store
 
-from conftest import FakeRunner, git, write_result
+from conftest import FakeRunner, git, settle, write_result
 
 
 class FixedBudget:
@@ -54,6 +54,7 @@ def happy_agent(role, spec, verdicts=None):
 def run_until_quiet(engine, ticks=20):
     for _ in range(ticks):
         engine.tick()
+        settle(engine)
 
 
 def test_goal_goes_all_the_way_to_ready_to_merge(cfg):
