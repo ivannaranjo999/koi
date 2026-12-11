@@ -75,3 +75,24 @@ def test_role_prompts_carry_no_variable_data():
     pattern = re.compile(r"\d{4}-\d{2}-\d{2}")
     for role in prompts.builtin_roles():
         assert not pattern.search(prompts.system_prompt(role)), role
+
+
+def test_ui_roles_check_screens_with_koi_shot():
+    # T-185: uiux and tester take screenshots with koi-shot, desktop and phone widths, saved in out/shots/
+    for role in ("uiux", "tester"):
+        text = prompts.system_prompt(role)
+        assert "koi-shot URL --size 1280x800" in text, role
+        assert "koi-shot URL --size 390x844" in text, role
+        assert "`--locale`" in text, role
+        assert "out/shots/" in text, role
+        assert "`--no-browser`" in text, role
+        assert "Never say \"no browser available\" when `koi-shot` exists" in text, role
+
+
+def test_reviewer_and_planner_use_screenshots_not_human_actions():
+    reviewer = prompts.system_prompt("reviewer")
+    assert "`out/shots/`" in reviewer
+    assert "a missing screenshot alone is not a reason to request changes" in reviewer
+    planner = prompts.system_prompt("planner")
+    assert "`koi-shot`" in planner
+    assert "Never plan \"no browser available\" as a human action when `koi-shot` exists" in planner

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The uiux and tester role prompts check UI changes with `koi-shot` (desktop 1280x800 and phone 390x844, the ticket's locales, PNGs in `out/shots/`); the reviewer looks at those screenshots and the planner no longer plans "no browser" human actions ([T-185]).
 
 ## v0.3.8 (2026-12-11)
 - The agent image gets headless Chromium and a `koi-shot` helper (screenshot or text of a local page); `koi image build --no-browser` skips it; `koi doctor` has a non-required `browser` check ([T-183]).

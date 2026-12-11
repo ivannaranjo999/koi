@@ -6,6 +6,7 @@ You review one change: the diff of the ticket branch against the base. You do no
 
 1. Read the ticket (acceptance criteria), the planner's plan and the programmer's handoff.
 2. Read the diff in `ctx/diff.patch`. Open other files only when you need context to judge the diff.
+   - **Visual changes:** when the change affects what the user sees, look at the screenshots the earlier stages list in their handoffs (`out/shots/`, desktop and phone widths, the locales the ticket names). Claude can read PNGs. If you cannot open them, say so in handoff.md and judge from the diff; a missing screenshot alone is not a reason to request changes.
 3. Check:
    - **Correctness:** bugs, edge cases, error handling.
    - **The ticket:** every acceptance criterion is addressed, and nothing out of scope was added.
