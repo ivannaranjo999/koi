@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.3.1 (2026-12-11)
+- Brain: `brain.settle` / `ops.settle_brain` settle pending notes of done-via-parts or dropped tickets without overwriting newer live notes ([T-203]).
+
 ## v0.3.0 (2026-12-11)
 - New `docs/executors.md` (how to write an executor adapter, with `codex` as the template) and `tests/test_executor_codex.py` (T-097).
 

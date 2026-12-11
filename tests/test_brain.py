@@ -238,6 +238,7 @@ def test_mark_done_applies_staged_notes_once(cfg):
     (pending / "Brief.md").write_text(note("from ticket"))
     assert ops.mark_done(cfg, store, board, t.id, "marked done") == f"{t.id} → done"
     assert (cfg.brain_dir / "Brief.md").read_text() == note("from ticket")
+    assert not pending.exists()
     ops.mark_done(cfg, store, board, t.id, "marked done")  # again: no second log line
     assert (cfg.brain_dir / "Log.md").read_text().count(f"[[{t.id}]]") == 1
 
@@ -338,3 +339,91 @@ def test_assemble_writes_decisions_tail_but_it_cannot_be_staged(tmp_path):
 
 def test_append_only_default_config():
     assert config_mod.BrainConfig().append_only == ["Decisions.md", "Log.md"]
+
+
+# ------------------------------------------------------------------ settle
+def _stage(tmp_path, tid, files):
+    d = tmp_path / "pending" / tid
+    d.mkdir(parents=True)
+    for n, t in files.items():
+        (d / n).write_text(t)
+    return d
+
+
+def test_settle_done_appends_and_logs_once(tmp_path):
+    b = tmp_path / "brain"
+    d = _stage(tmp_path, "T-039", {"Decisions.md": "- 2026-12-03 T-039 chose x\n"})
+    a, sk = brain.settle(b, tmp_path / "pending", "T-039", "Parent", "done", "2026-12-04")
+    assert a == ["Decisions.md"] and sk == [] and not d.exists()
+    assert "chose x" in (b / "Decisions.md").read_text()
+    assert (b / "Log.md").read_text().count("[[T-039]] Parent (done via its parts)") == 1
+    _stage(tmp_path, "T-039", {"Decisions.md": "- 2026-12-03 T-039 chose x\n"})
+    brain.settle(b, tmp_path / "pending", "T-039", "Parent", "done", "2026-12-05")
+    assert (b / "Log.md").read_text().count("[[T-039]]") == 1
+    assert (b / "Decisions.md").read_text().count("chose x") == 1
+
+
+def test_settle_stale_whole_file_never_overwrites(tmp_path):
+    b = tmp_path / "brain"
+    b.mkdir()
+    (b / "Map - X.md").write_text(note("live"))
+    _stage(tmp_path, "T-039", {"Map - X.md": note("stale"), "Brief.md": note("new brief")})
+    a, sk = brain.settle(b, tmp_path / "pending", "T-039", "P", "done")
+    assert sk == ["Map - X.md"] and a == ["Brief.md"]
+    assert (b / "Map - X.md").read_text() == note("live")
+    assert (b / "Brief.md").read_text() == note("new brief")
+
+
+def test_settle_dropped_changes_nothing(tmp_path):
+    b = tmp_path / "brain"
+    d = _stage(tmp_path, "T-040", {"Brief.md": note("x"), "Log.md": "- a [[T-040]]\n"})
+    a, sk = brain.settle(b, tmp_path / "pending", "T-040", "P", "dropped")
+    assert a == [] and sorted(sk) == ["Brief.md", "Log.md"] and not d.exists() and not b.exists()
+
+
+def test_settle_rejects_bad_id(tmp_path):
+    with pytest.raises(ValueError):
+        brain.settle(tmp_path / "b", tmp_path / "p", "../x", "t", "done")
+    other = _stage(tmp_path, "T-001", {"Brief.md": note("x")})
+    for bad in ("", "."):
+        with pytest.raises(ValueError):
+            brain.settle(tmp_path / "b", tmp_path / "pending", bad, "t", "done")
+    assert other.is_dir()
+
+
+def test_settle_rejects_unfinished_status(tmp_path):
+    b = tmp_path / "brain"
+    d = _stage(tmp_path, "T-041", {"Brief.md": note("x")})
+    for bad in ("review", "running", "todo", "Done", ""):
+        with pytest.raises(ValueError):
+            brain.settle(b, tmp_path / "pending", "T-041", "P", bad)
+    assert (d / "Brief.md").is_file() and not b.exists()
+
+
+def test_ops_settle_brain_unfinished_keeps_folder(cfg):
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    board.ensure()
+    t = board.create("Live", status="review")
+    pend = cfg.brain_pending_dir / t.id
+    pend.mkdir(parents=True)
+    (pend / "Brief.md").write_text(note("staged"))
+    ops.settle_brain(cfg, store, board.get(t.id))  # never raises
+    assert (pend / "Brief.md").is_file()
+    assert any(e["kind"] == "brain_error" for e in store.events(limit=50))
+
+
+def test_ops_settle_brain(cfg):
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    board.ensure()
+    t = board.create("Parent", status="done")
+    (cfg.brain_dir).mkdir(parents=True)
+    (cfg.brain_dir / "Brief.md").write_text(note("live"))
+    pend = cfg.brain_pending_dir / t.id
+    pend.mkdir(parents=True)
+    (pend / "Brief.md").write_text(note("stale"))
+    ops.settle_brain(cfg, store, board.get(t.id))
+    assert (cfg.brain_dir / "Brief.md").read_text() == note("live")
+    assert not (cfg.brain_pending_dir / t.id).exists()
+    assert any(e["kind"] == "brain_skipped" for e in store.events(limit=50))
+    cfg.brain.enabled = False
+    ops.settle_brain(cfg, store, board.get(t.id))  # no-op, no raise

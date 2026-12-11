@@ -239,6 +239,22 @@ def apply_brain(cfg, store: Store, t) -> None:
         store.event("brain_error", f"could not update brain: {e}", t.id)
 
 
+def settle_brain(cfg, store: Store, t) -> None:
+    """A ticket finished without its own merge (done split parent, dropped): settle its pending notes.
+    Stale whole-file notes never overwrite live ones. Never raises."""
+    if not cfg.brain.enabled:
+        return
+    try:
+        applied, skipped = brain_mod.settle(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title, t.status,
+                                            append_only=cfg.brain.append_only)
+        store.event("brain_applied", "brain updated" + (": " + ", ".join(applied) if applied else ""), t.id)
+        if skipped:
+            store.event("brain_skipped", "kept newer live note: " + ", ".join(skipped), t.id)
+        _brain_warnings(cfg, store, t.id)
+    except Exception as e:
+        store.event("brain_error", f"could not settle brain: {e}", t.id)
+
+
 def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
     """A human says the ticket is done (merged by hand): set the status and update the brain."""
     t = board.get(tid)
