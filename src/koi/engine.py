@@ -15,6 +15,7 @@ import shutil
 import signal
 import threading
 import traceback
+from contextlib import contextmanager
 from dataclasses import dataclass, fields as dc_fields
 from pathlib import Path
 from typing import Any
@@ -183,6 +184,7 @@ class Engine:
         self._work_branch_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
+        self.busy: str | None = None  # what a long blocking step is doing (the supervisor heartbeat shows it)
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
     # ------------------------------------------------------------------ loop
@@ -205,6 +207,14 @@ class Engine:
             self.bot.poll()
         except Exception as e:  # commands must never stop the coordinator
             self.store.event("telegram_error", describe_error(e))
+
+    @contextmanager
+    def _busy(self, what: str):
+        prev, self.busy = self.busy, what
+        try:
+            yield
+        finally:
+            self.busy = prev
 
     def ensure_work_branch(self) -> None:
         """Once per process (first tick): create the work branch if it is missing."""
@@ -688,6 +698,7 @@ class Engine:
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
         self._close_split_parents()
+        self._settle_brain_pending()
         candidates = self.candidates()
         if not candidates:
             return
@@ -732,6 +743,15 @@ class Engine:
             self.board.update(t.id, status="done", log=f"all {len(kids)} parts done: {t.id} is done")
             if why:
                 self._needs_human(self.board.get(t.id), why, return_to="done")
+            else:  # held back (needs_human): its folder is settled once a human sets it done
+                ops.settle_brain(self.cfg, self.store, self.board.get(t.id))
+
+    def _settle_brain_pending(self) -> None:
+        """Settle brain notes still pending for done or dropped tickets (older runs, `koi done`, drops)."""
+        if not self.cfg.brain.enabled:
+            return
+        for t in ops.settled_pending(self.cfg, self.board):
+            ops.settle_brain(self.cfg, self.store, t)
 
     def ready(self, t: Ticket, tickets: list[Ticket]) -> bool:
         if t.status not in self.active:
@@ -1676,7 +1696,8 @@ class Engine:
             self._conflict_to_programmer(m, members, i, files)
             return False
         if g.verify_command:
-            code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
+            with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
+                code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
             if code != 0:
                 by_agent = [mid for mid, r in resolved.items() if r.get("how") == "resolver"]
                 if by_agent:  # the resolution may be what broke it: never pushed, next tier or the programmer

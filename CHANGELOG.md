@@ -2,8 +2,13 @@
 
 ## Unreleased
 
+## v0.3.2 (2026-12-11)
+- T-207: `git.commit_identity` setting (`human-author`/`koi-author`/`off`), `coauthor.commit_identity` helpers and an `author` option in `gitops.prepare_workspace`/merge helpers; engine wiring follows.
+
 ## v0.3.1 (2026-12-11)
+- Dashboard no longer says "not running" while koi is busy in a long step (merge verify, updating branches): the supervisor refreshes `state.json` every 15 s from a heartbeat thread and records what it is doing (`supervisor.activity`); a stale file with a live pid shows `running · busy: <activity>` (T-187).
 - Brain: `brain.settle` / `ops.settle_brain` settle pending notes of done-via-parts or dropped tickets without overwriting newer live notes ([T-203]).
+- Engine settles brain-pending notes of closed split parents and of done or dropped tickets each loop; `koi doctor` warns about leftovers ([T-204]).
 
 ## v0.3.0 (2026-12-11)
 - New `docs/executors.md` (how to write an executor adapter, with `codex` as the template) and `tests/test_executor_codex.py` (T-097).

@@ -80,3 +80,111 @@ def test_children_inherit_requested_by(cfg, tmp_path):
     f.write_text("---\ntitle: Part\nrole: programmer\n---\n\n## Goal\nx\n")
     ids = e._import_tickets(parent, [f])
     assert e.board.get(ids[0]).requested_by == "Ada <a@b.c>"
+
+
+# --- commit identity ---------------------------------------------------------------------------------------
+ADA = "Ada <ada@example.com>"
+BOB = "Bob <bob@example.com>"
+KOI_TRAILER = "Co-authored-by: koi <koi@localhost>"
+
+
+def test_commit_identity_setting(cfg):
+    from koi import config
+    assert config.GitConfig().commit_identity == "human-author"
+    s = {x.key: x for x in settings.all_settings()}["git.commit_identity"]
+    assert s.type == "enum" and "koi-author" in s.choices
+    try:
+        settings.validate(s, "bogus")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("invalid value accepted")
+
+
+def test_project_human_and_resolve(tmp_path):
+    r = _repo(tmp_path, "Repo Dev", "dev@example.com")
+    assert coauthor.project_human(r, BOB) == BOB
+    assert coauthor.project_human(r, "off") == "Repo Dev <dev@example.com>"
+    assert coauthor.project_human(r, None) == "Repo Dev <dev@example.com>"
+    assert coauthor.resolve_human(ADA, r, BOB) == ADA
+    assert coauthor.resolve_human(None, r, BOB) == BOB  # old ticket
+    assert coauthor.resolve_human("koi <koi@localhost>", r, None) == "Repo Dev <dev@example.com>"
+
+
+def _sub(base, n):
+    (base / n).mkdir()
+    return base / n
+
+
+def test_koi_never_the_project_human(tmp_path):
+    koi_repo = _repo(_sub(tmp_path, "k"), "koi", "koi@localhost")
+    assert coauthor.project_human(koi_repo, None) is None
+    assert coauthor.project_human(koi_repo, "koi <koi@localhost>") is None
+    assert coauthor.resolve_human(None, koi_repo, "koi <koi@localhost>") is None
+    dev = _repo(_sub(tmp_path, "d"), "Dev", "dev@example.com")
+    assert coauthor.project_human(dev, "koi <KOI@localhost>") == "Dev <dev@example.com>"
+    assert coauthor.commit_identity("human-author", [None], koi_repo, "koi <koi@localhost>") == (None, [])
+
+
+def test_no_human(tmp_path):
+    r = _repo(tmp_path)
+    assert coauthor.project_human(r, None) is None
+    assert coauthor.commit_identity("human-author", [None], r) == (None, [])
+    assert coauthor.commit_identity("human-author", [ADA], r, "off") == (ADA, [KOI_TRAILER])
+
+
+def test_commit_identity_modes(tmp_path):
+    r = _repo(tmp_path, "Repo Dev", "dev@example.com")
+    assert coauthor.commit_identity("human-author", [ADA, BOB, "ada <ADA@example.com>"], r) == \
+        (ADA, [KOI_TRAILER, f"Co-authored-by: {BOB}"])
+    assert coauthor.commit_identity("human-author", ["koi <koi@localhost>"], r) == \
+        ("Repo Dev <dev@example.com>", [KOI_TRAILER])
+    assert coauthor.commit_identity("koi-author", [ADA, BOB, ADA], r) == \
+        (None, [f"Co-authored-by: {ADA}", f"Co-authored-by: {BOB}"])
+    assert coauthor.commit_identity("off", [ADA], r) == (None, [])
+    # no human resolvable behaves like koi-author
+    r2 = tmp_path / "r2"
+    r2.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=r2, check=True)
+    assert coauthor.commit_identity("human-author", [None], r2) == (None, [])
+
+
+def test_workspace_author(tmp_path, monkeypatch):
+    from koi import gitops
+    for who in ("AUTHOR", "COMMITTER"):  # conftest pins these; real runs do not set them
+        monkeypatch.delenv(f"GIT_{who}_NAME")
+        monkeypatch.delenv(f"GIT_{who}_EMAIL")
+    host = _repo(tmp_path, "Host", "host@example.com")
+    g = lambda *a, cwd=host: gitops.git(*a, cwd=cwd)
+    g("checkout", "-q", "-b", "main")
+    (host / "a.txt").write_text("a")
+    g("add", "."); g("commit", "-qm", "init")
+    g("checkout", "-q", "-b", "feat")
+    (host / "b.txt").write_text("b")
+    g("add", "."); g("commit", "-qm", "feat")
+    g("checkout", "-q", "main")
+    (host / "c.txt").write_text("c")
+    g("add", "."); g("commit", "-qm", "main moves")
+    trailers = [KOI_TRAILER]
+    ws = tmp_path / "ws"
+    gitops.prepare_workspace(host, ws, "refs/heads/main", "work", trailers, ADA)
+    (ws / "w.txt").write_text("w")
+    g("add", ".", cwd=ws); g("commit", "-qm", "work", cwd=ws)
+    fmt = "%an <%ae>|%cn <%ce>|%B"
+    out = g("log", "-1", f"--format={fmt}", cwd=ws)
+    assert out.startswith(f"{ADA}|koi <koi@localhost>|") and KOI_TRAILER in out
+    ws2 = tmp_path / "ws2"
+    ok, _ = gitops.merge_in_workspace(host, ws2, "refs/heads/main", "feat", "Merge feat", trailers, ADA)
+    assert ok
+    out = g("log", "-1", f"--format={fmt}", cwd=ws2)
+    assert out.startswith(f"{ADA}|koi <koi@localhost>|") and KOI_TRAILER in out
+    assert len(g("log", "-1", "--format=%P", cwd=ws2).split()) == 2
+    # merge_many: author as optional 4th element
+    ws3 = tmp_path / "ws3"
+    ok, _, n = gitops.merge_many_in_workspace(host, ws3, "refs/heads/main", [("feat", "Merge feat", trailers, BOB)])
+    assert ok and n == 1
+    assert g("log", "-1", "--format=%an <%ae>", cwd=ws3) == BOB
+    # without author nothing changes
+    ws4 = tmp_path / "ws4"
+    gitops.merge_in_workspace(host, ws4, "refs/heads/main", "feat", "Merge feat")
+    assert g("log", "-1", "--format=%an <%ae>", cwd=ws4) == "koi <koi@localhost>"

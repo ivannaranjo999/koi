@@ -11,6 +11,8 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+from koi import coauthor
+
 AGENT_IDENTITY = {"user.name": "koi", "user.email": "koi@localhost"}
 
 
@@ -85,8 +87,22 @@ def set_trailers(ws: Path, lines: list[str] | None) -> None:
     hook.chmod(0o755)
 
 
+def _set_author(ws: Path, author: str | None) -> None:
+    """Make commits in ws authored by "Name <email>" (git reads author.name/author.email); the committer stays koi.
+    None clears the override."""
+    if not author:
+        for key in ("author.name", "author.email"):
+            git("config", "--unset", key, cwd=ws, check=False)
+        return
+    parsed = coauthor.parse(author)
+    if parsed is None:
+        raise ValueError(f"invalid author {author!r}")
+    git("config", "author.name", parsed[0], cwd=ws)
+    git("config", "author.email", parsed[1], cwd=ws)
+
+
 def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None,
-                      trailers: list[str] | None = None) -> str:
+                      trailers: list[str] | None = None, author: str | None = None) -> str:
     """Create ws as a fresh repo holding the ticket branch (or the base, detached, when branch is None).
 
     Also stores the base as origin/main inside ws so agents can diff against it. That name is internal and
@@ -97,6 +113,7 @@ def prepare_workspace(host: Path, ws: Path, base: str, branch: str | None,
     for key, value in AGENT_IDENTITY.items():
         git("config", key, value, cwd=ws)
     set_trailers(ws, trailers)
+    _set_author(ws, author)
     git("fetch", "-q", str(host), f"+{base}:refs/remotes/origin/main", cwd=ws)
     base_sha = git("rev-parse", "refs/remotes/origin/main", cwd=ws)
     if branch and ref_exists(host, f"refs/heads/{branch}"):
@@ -132,12 +149,12 @@ def harvest(host: Path, ws: Path, branch: str) -> str:
 
 
 def merge_in_workspace(host: Path, ws: Path, base: str, branch: str, message: str,
-                       trailers: list[str] | None = None) -> tuple[bool, str]:
+                       trailers: list[str] | None = None, author: str | None = None) -> tuple[bool, str]:
     """Check out `base` in a fresh ws and merge the branch with a merge commit.
 
     Returns (True, merged sha) or (False, conflicting file list). The host repo is not touched.
     """
-    prepare_workspace(host, ws, base, None, trailers)
+    prepare_workspace(host, ws, base, None, trailers, author)
     git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
     return merge_into_workspace(ws, branch, message)
 
@@ -168,18 +185,19 @@ def merge_back(host: Path, ws: Path, release_branch: str, dev_branch: str, messa
 
 def merge_many_in_workspace(host: Path, ws: Path, base: str,
                             branches: list[tuple]) -> tuple[bool, str, int]:
-    """Merge several (branch, message[, trailers]) tuples in order onto `base` in one fresh ws, one merge commit each.
+    """Merge several (branch, message[, trailers[, author]]) tuples in order onto `base` in one fresh ws, one merge commit each.
 
     Returns (True, final sha, len(branches)) or (False, conflicting files, index of the branch that conflicted).
     The host repo is not touched."""
     if not branches:
         raise GitError("nothing to merge")
     branch, message, *rest = branches[0]
-    ok, info = merge_in_workspace(host, ws, base, branch, message, rest[0] if rest else None)
+    ok, info = merge_in_workspace(host, ws, base, branch, message, *(rest + [None, None])[:2])
     if not ok:
         return False, info, 0
     for i, (branch, message, *rest) in enumerate(branches[1:], start=1):
         set_trailers(ws, rest[0] if rest else None)
+        _set_author(ws, rest[1] if len(rest) > 1 else None)
         git("fetch", "-q", str(host), f"+refs/heads/{branch}:refs/heads/{branch}", cwd=ws)
         ok, info = merge_into_workspace(ws, branch, message)
         if not ok:
