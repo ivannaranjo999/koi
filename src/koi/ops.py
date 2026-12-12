@@ -140,6 +140,11 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
     if gl := gate_line(gate_info):
         lines.append(f"  {gl}")
+    if cfg.runner.kind == "docker":
+        from koi import lifecycle
+        st = lifecycle.image_state(cfg.runner.image)
+        if st["exists"] and st["stale"]:
+            lines.append(f"  ⚠ {lifecycle.STALE_IMAGE_TEXT}")
     if usage and usage_mod.any_reset_unknown(usage):  # the supervisor's last reading; only when a reset is missing
         lines.append(f"  usage: {usage.summary()}")
     active = {r["ticket_id"]: r for r in store.active_runs()}

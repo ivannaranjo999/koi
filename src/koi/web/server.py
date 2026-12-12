@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
+from koi import __version__, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -246,7 +246,13 @@ def overview() -> dict:
     gi = state.get("gate_info") if isinstance(state.get("gate_info"), dict) else None
     if not ops.gate_line(gi) or not (state.get("supervisor") or {}).get("running"):
         gi = None  # full capacity, no info or an old state.json: nothing to show
-    return {"version": __version__, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
+    try:
+        ist = lifecycle.image_state(f"{lifecycle.AGENT_IMAGE_REPO}:latest")
+    except Exception:
+        ist = {"exists": False, "stale": False, "browser": False}
+    image = {"stale": ist["exists"] and ist["stale"], "browser": ist["browser"],
+             "warning": lifecycle.STALE_IMAGE_TEXT if ist["exists"] and ist["stale"] else None}
+    return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
             "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_line(gi, with_resume=False, with_setting=False),
             "projects": projects, "requests": results, "disk": disk_usage(),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
