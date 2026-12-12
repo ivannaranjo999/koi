@@ -244,6 +244,20 @@ class Engine:
         except OSError:
             return None
 
+    def _image_browser(self) -> bool | None:
+        """Does the docker agent image have koi-shot? None for other runners or when it cannot be told
+        (no image, no docker, inspect failed): then the prompt says nothing about koi-shot."""
+        if self.runner.kind != "docker":
+            return None
+        try:
+            from koi import lifecycle
+            st = lifecycle.image_state(self.cfg.runner.image)
+            if not st.get("exists"):
+                return None
+            return bool(st.get("browser"))
+        except Exception:
+            return None
+
     # Fixed while koi runs: identity, paths and secrets (the runner kind is kept too, see reload_config).
     _CFG_KEEP = ("name", "repo", "dir", "state_dir", "secrets")
 
@@ -1151,6 +1165,7 @@ class Engine:
             if tool != "command":
                 (ctx / "system.md").write_text(prompts.system_prompt(
                     stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
+            browser = self._image_browser() if tool != "command" else None
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
@@ -1158,7 +1173,7 @@ class Engine:
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
-                                    skills=[(s.name, s.description) for s in run_skills],
+                                    skills=[(s.name, s.description) for s in run_skills], browser=browser,
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
