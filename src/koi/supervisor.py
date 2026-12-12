@@ -92,6 +92,7 @@ class Supervisor:
         self.heartbeat_seconds = HEARTBEAT_SECONDS
         self.started = dt.datetime.now(dt.timezone.utc)
         self.last_gate = None
+        self.last_gate_info: dict | None = None  # structured gate for state.json (`gate_info`)
         self._hist: dict[str, tuple[str, float]] = {}  # project -> (refs fingerprint, last write)
         self._known_projects: set[str] = set()
         self.restart_requested = False
@@ -190,6 +191,7 @@ class Supervisor:
             self._guard(e, e.sync_remote, "updating in-flight branches")
             self._guard(e, e._close_split_parents, "closing split parents")
             self._guard(e, e._settle_brain_pending, "settling brain notes")
+        self.last_gate_info = None  # set again by schedule() only while a gate applies (no stale pause)
         self.schedule()
         for e in self.engines.values():
             self._guard(e, e.run_idle_jobs, "running idle jobs")
@@ -261,6 +263,7 @@ class Supervisor:
         sub_engines = [e for e in self.engines.values() if e.budget is self.sub_budget and self.sub_budget]
         if self.sub_budget and any(p[3] in sub_engines for p in pending):
             gate = self.sub_budget.gate()
+            self.last_gate_info = self._gate_info(gate, sub_engines[0].cfg.billing.max_parallel)
             if gate.allowed == 0:
                 fallbacks(sub_engines)
                 if not any(e.usage_paused() for e in sub_engines):  # already paused: don't notify every tick
@@ -272,9 +275,14 @@ class Supervisor:
                 sub_free = gate.allowed - sum(active[e.cfg.name] for e in sub_engines)
 
         api_free = {}
+        api_info = None
+        api_limited = False
         for e in self.engines.values():
             if e not in sub_engines:
                 g = e.budget.gate()
+                if api_info is None or (not api_limited and g.allowed < e.cfg.billing.max_parallel):
+                    api_info = self._gate_info(g, e.cfg.billing.max_parallel)  # first limiting gate wins
+                    api_limited = g.allowed < e.cfg.billing.max_parallel
                 if g.allowed == 0:
                     paused = e.usage_paused()
                     fallbacks([e])
@@ -282,6 +290,10 @@ class Supervisor:
                         e._pause_for(g.reason, g.resume_at)
                 api_free[e.cfg.name] = min(e.cfg.billing.max_parallel, g.allowed) - active[e.cfg.name]
 
+        sub_info = self.last_gate_info
+        sub_limited = sub_info is not None and sub_info["allowed"] < sub_info["max"]
+        if api_info is not None and (sub_info is None or (api_limited and not sub_limited)):
+            self.last_gate_info = api_info  # report the gate that actually limits koi
         fallbacks([e for e in self.engines.values() if e.usage_paused()])
         # a paused engine's candidates are fallback-only: never start them on the primary tool
         pending = [p for p in pending if p[3].is_command_role(p[5]) or not p[3].usage_paused()]
@@ -390,6 +402,20 @@ class Supervisor:
         self._hist[name] = (fp, now)
         return True
 
+    def _gate_info(self, gate, max_parallel: int) -> dict:
+        """Structured gate for state.json: why koi runs fewer agents than allowed."""
+        kind = gate.kind or ("full" if gate.allowed >= max_parallel else "")
+        cap = min(max_parallel, self.gcfg.max_agents_total or max_parallel)
+        message = gate.message or gate.reason
+        if kind == "full" and cap < max_parallel:  # max_agents_total is the real ceiling
+            message = message.replace(f"all {max_parallel} agents", f"all {cap} agents (max_agents_total)", 1)
+        elif cap < max_parallel:  # slow_band / pace messages: show the real ceiling
+            message = message.replace(f"of {max_parallel} agents", f"of {cap} agents", 1)
+        return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
+                "message": message, "reason": gate.reason,
+                "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
+                "setting": getattr(gate, "setting", None)}
+
     def write_state(self, running: bool = True) -> None:
         usage = self.sub_budget._cache if self.sub_budget else None
         data = {
@@ -399,6 +425,7 @@ class Supervisor:
                            "max_agents_total": self.gcfg.max_agents_total,
                            "max_parallel": self.gcfg.max_agents_total},
             "gate": self.last_gate,
+            "gate_info": self.last_gate_info,
             "usage": None if not usage else {
                 "summary": usage.summary(),
                 "windows": [{"name": "session" if i == 0 and usage.session else "week", "pct": w.pct,

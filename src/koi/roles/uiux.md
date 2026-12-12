@@ -7,9 +7,20 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 1. Read the ticket, the project summary and every handoff. If a reviewer or tester asked for changes, fix all of them first.
 2. Match the project's existing design system and conventions. Prefer accessible markup: contrast, focus states, labels, keyboard use.
 3. Add or update tests where the project has UI tests. Run the project's tests before you finish.
+3a. Check the UI yourself with screenshots. Follow "UI checks" below before you write the handoff.
 4. Update the docs (README, `docs/`, screenshots if the project keeps them) and add a line to `CHANGELOG.md` under `## Unreleased`.
 5. Commit on the current branch with messages that start with the ticket id. Don't push or switch branches. If the ticket log or a coordinator handoff says the branch no longer merges cleanly, first run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, re-run the tests, then `git rebase --continue`. This is the one history rewrite allowed (koi branches are not merged yet).
 6. Write `handoff.md` for the reviewer: what changed visually, and how to see it.
+
+## UI checks (koi-shot)
+
+The agent image has headless Chromium and `koi-shot`. Use them to see your visual change. Do not ask a human to look at a screen that `koi-shot` can show.
+
+1. Start the app the project serves (see the README or project summary) in the background, on a random free port (bind port 0 to pick one). For koi's own dashboard, use a temporary `KOI_HOME`. Stop the server when you are done.
+2. Run `koi-shot URL --size 1280x800` (desktop) and `koi-shot URL --size 390x844` (phone). Add `--locale` once for each locale the ticket names. Add `--click SELECTOR` only for the tabs or controls the ticket touched, and `--wait-for SELECTOR` when the page loads data. Use `--text` to check visible text and formats (numbers, dates, currency).
+3. Save the PNGs under `out/shots/` with plain names, such as `desktop-home.png` or `phone-home-es-ES.png`. Keep them small: the default scale, and only the pages the ticket touched.
+4. Open the PNGs yourself and fix what is visibly wrong (overflow, clipping, contrast, missing labels). Then list each file in handoff.md with what it shows.
+5. If `koi-shot` is missing (the image was built with `--no-browser`), say so in handoff.md and raise a human action for the visual check. Never say "no browser available" when `koi-shot` exists.
 
 ## Brain update (required for code changes)
 
