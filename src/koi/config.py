@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from koi import executors, mcp as mcp_mod, paths
+from koi import executors, mcp as mcp_mod, paths, skills as skills_mod
 from koi.workflow import Workflow, default_workflow, parse_workflow, validate
 
 ROLES = ("planner", "programmer", "uiux", "reviewer", "tester", "resolver")
@@ -190,6 +190,11 @@ class McpConfig:
 
 
 @dataclass
+class SkillsConfig:
+    roles: dict = field(default_factory=dict)  # role -> skill names copied into that role's runs (see koi.skills)
+
+
+@dataclass
 class SweepConfig:
     enabled: bool = False  # while paused, run the tests on the work/release branch tips and file bug / flaky tickets
     reruns: int = 3  # reruns of failing tests (all fail = failing, any pass = flaky)
@@ -228,6 +233,7 @@ class Config:
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
+    skills: SkillsConfig = field(default_factory=SkillsConfig)
     sweep: SweepConfig = field(default_factory=SweepConfig)
     lane: LaneConfig = field(default_factory=LaneConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
@@ -300,9 +306,19 @@ def _build_mcp(raw: Any) -> McpConfig:
     return m
 
 
-def _build_workflow(raw: Any, servers: dict | None = None) -> Workflow:
+def _build_skills(raw: Any) -> SkillsConfig:
+    s = _build(SkillsConfig, raw)
+    if s.roles is None:
+        s.roles = {}
+    errors = skills_mod.check_roles(s.roles)
+    if errors:
+        raise ValueError("invalid skills: " + "; ".join(errors))
+    return s
+
+
+def _build_workflow(raw: Any, servers: dict | None = None, skills: Any = None) -> Workflow:
     wf = parse_workflow(raw)
-    errors = validate(wf, servers)
+    errors = validate(wf, servers, skills)
     if errors:
         raise ValueError("invalid workflow: " + "; ".join(errors))
     return wf
@@ -506,6 +522,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError(f"fallback_max_complexity must be one of {', '.join(TIERS)} (got {fallback_max!r})")
     tool_limits = _build_tool_limits(raw.get("tool_limits"))
     mcp = _build_mcp(raw.get("mcp"))
+    skills = _build_skills(raw.get("skills"))
     cfg = Config(
         name=name,
         repo=Path(proj["repo"]).expanduser(),
@@ -519,7 +536,8 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
         mcp=mcp,
-        workflow=_build_workflow(raw.get("workflow"), mcp.parsed()),
+        skills=skills,
+        workflow=_build_workflow(raw.get("workflow"), mcp.parsed(), set(skills_mod.discover())),
         sweep=_build(SweepConfig, raw.get("sweep")),
         lane=_build(LaneConfig, raw.get("lane")),
         jobs=_build(JobsConfig, raw.get("jobs")),
