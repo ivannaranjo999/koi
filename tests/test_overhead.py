@@ -1,0 +1,118 @@
+"""Overhead report (no AI) on a seeded temp store: stages, split/unsplit, overlap, missing stream."""
+
+import datetime as dt
+import json
+
+import pytest
+
+from koi import cli, config as config_mod, overhead, projects
+from koi.board import Board
+from koi.store import Store
+
+T0 = dt.datetime(2026, 1, 1, 10, 0, tzinfo=dt.timezone.utc)
+
+
+def at(minutes):
+    return (T0 + dt.timedelta(minutes=minutes)).isoformat()
+
+
+def run(store, ticket, role, cost, start, end, **f):
+    rid = store.add_run(ticket, role, "sonnet")
+    store.update_run(rid, cost_usd=cost, status="finished", started_at=at(start), ended_at=at(end), **f)
+    return rid
+
+
+def mk(board, **meta):
+    return board.create("t", **meta).id
+
+
+@pytest.fixture
+def env(cfg):
+    return Store(cfg.db_path), Board(cfg.board_dir)
+
+
+def test_stage_tokens_cache_share_and_missing_stream(env, tmp_path):
+    store, _ = env
+    run(store, "T-001", "programmer", 1.0, 0, 10, input_tokens=100, cache_read_tokens=300,
+        output_tokens=50, num_turns=7, workdir=str(tmp_path / "nope"))
+    rep = overhead.report(store, None)
+    s = rep["stages"][0]
+    assert (s["tokens"], s["cache_share"], s["turns"]) == (450, 0.75, 7)
+    assert s["turns_before_edit"] is None
+    assert "edit=n/a" in overhead.report_text(rep)
+
+
+def test_turns_before_first_edit_from_stream(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    ev = lambda *names: {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": n} for n in names]}}
+    lines = [ev("Read"), ev("Grep"), ev("Edit"), ev("Edit")]
+    (out / "stream.jsonl").write_text("\n".join(json.dumps(x) for x in lines) + "\nnot json\n")
+    assert overhead.turns_before_first_edit(str(tmp_path)) == 3
+    (out / "stream.jsonl").write_text(json.dumps(ev("Read")))
+    assert overhead.turns_before_first_edit(str(tmp_path)) is None
+
+
+def test_split_vs_unsplit(env):
+    store, board = env
+    p = mk(board)
+    c1 = mk(board, parent=p, bounces=2)
+    c2 = mk(board, parent=p)
+    u = mk(board, bounces=1)
+    run(store, p, "planner", 0.5, 0, 1, quality=1)
+    run(store, c1, "programmer", 2.0, 0, 1, quality=1)
+    run(store, c2, "programmer", 1.5, 0, 1, quality=0)
+    run(store, u, "programmer", 3.0, 0, 1)
+    sp = overhead.report(store, board)["split"]
+    assert sp["split"]["units"] == 1 and sp["split"]["tickets"] == 3
+    assert sp["split"]["avg_cost"] == pytest.approx(4.0) and sp["split"]["avg_bounces"] == 2
+    assert sp["split"]["quality"] == pytest.approx(0.67)
+    assert sp["unsplit"]["units"] == 1 and sp["unsplit"]["avg_cost"] == pytest.approx(3.0)
+    assert sp["unsplit"]["quality"] is None
+
+
+def test_overlap_needs_time_and_shared_touches(env):
+    store, board = env
+    a = mk(board, touches=["src/koi/engine.py"])
+    b = mk(board, touches=["src/koi/*.py"])
+    c = mk(board, touches=["src/koi/engine.py"])  # same file but runs later
+    d = mk(board, touches=["docs/x.md"])
+    run(store, a, "programmer", 1, 0, 30)
+    run(store, b, "programmer", 1, 10, 40)
+    run(store, b, "resolver", 0.25, 41, 42)
+    run(store, c, "programmer", 1, 100, 110)
+    run(store, d, "programmer", 1, 0, 40)
+    store.event("conflict", "resolution=resolver files=src/koi/engine.py", b)
+    o = overhead.report(store, board)["overlap"]
+    assert [p["tickets"] for p in o["pairs"]] == [[a, b]]
+    assert o["resolver_runs"] == 1 and o["resolver_cost"] == pytest.approx(0.25)
+    assert o["conflicts"] == 1
+
+
+def test_empty_store(env):
+    store, board = env
+    rep = overhead.report(store, board)
+    assert rep["stages"] == [] and rep["split"]["split"]["avg_cost"] is None
+    assert "no finished runs" in overhead.report_text(rep)
+
+
+@pytest.fixture
+def proj(repo, monkeypatch):
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    pdir = projects.init_project(repo, "demo")
+    monkeypatch.chdir(repo)
+    return config_mod.load(pdir.name)
+
+
+def test_cli_cost_overhead_and_models(proj, capsys):
+    assert cli.main(["cost", "--overhead"]) == 0
+    assert "no finished runs" in capsys.readouterr().out
+    store = Store(proj.db_path)
+    rid = store.add_run("T-001", "programmer", "sonnet")
+    store.update_run(rid, cost_usd=1.0, status="finished", input_tokens=10, cache_read_tokens=30)
+    assert cli.main(["cost", "--overhead", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["stages"][0]["cache_share"] == 0.75
+    assert cli.main(["models"]) == 0
+    assert "Split vs unsplit" in capsys.readouterr().out
+    assert cli.main(["models", "--json"]) == 0
+    assert "overhead" in json.loads(capsys.readouterr().out)
