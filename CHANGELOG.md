@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add an optional solo lane (`lane.solo`, off by default; `lane.solo_review`): small, normal-risk tickets are built by one programmer run and skip the reviewer; medium, large and sensitive tickets keep the full pipeline. Editable with `koi settings`.
+
 ## v0.4.3 (2026-12-12)
 
 - T-237: dashboard Runs tab shows a multi-agent overhead panel (last 7 days, `GET /api/projects/<n>/overhead`, hidden without data); brain housekeeping appends one `Weekly overhead:` line to the brain Log every 7 days (no AI).
