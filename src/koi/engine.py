@@ -1102,7 +1102,7 @@ class Engine:
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
-                                    max_turns=spec.max_turns,
+                                    max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
@@ -1491,7 +1491,27 @@ class Engine:
             self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{t.role}: {count} commit(s) on {branch}, {nxt} continues")
             return
+        skip = self._solo_skip(t)
+        if skip:
+            self._decide("lane", "solo", f"small, normal-risk ticket on the solo lane: reviewer skipped "
+                         f"(lane.solo_review={self.cfg.lane.solo_review})", t.id)
+            self._pass(t, t.role, f"{t.role}: {count} commit(s) on {branch}, solo lane: no review", target=skip)
+            return
         self._pass(t, t.role, f"{t.role}: {count} commit(s) on {branch}", to_label="to review")
+
+    def _solo(self, t: Ticket) -> bool:
+        """The ticket takes the solo lane: `lane.solo` is on, `complexity: small` and `risk: normal` (no AI)."""
+        return (bool(self.cfg.lane.solo) and t.meta.get("complexity") == "small"
+                and str(t.meta.get("risk") or "normal") == "normal")
+
+    def _solo_skip(self, t: Ticket) -> str | None:
+        """The stage after the reviewer when a solo ticket skips it, else None."""
+        if not self._solo(t) or self.cfg.lane.solo_review == "always":
+            return None
+        nxt = self.cfg.workflow.get(self._stage(t, t.role).on_pass)
+        if nxt is None or nxt.kind != "agent" or nxt.roles != ["reviewer"]:
+            return None
+        return nxt.on_pass
 
     def _after_reviewer(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "approve":
@@ -1518,10 +1538,10 @@ class Engine:
         else:
             self._reject(t, who, f"{who} sent it back ({verdict})")
 
-    def _pass(self, t: Ticket, role: str, log: str, to_label: str = "") -> None:
+    def _pass(self, t: Ticket, role: str, log: str, to_label: str = "", target: str | None = None) -> None:
         """Move a ticket to its stage's `on_pass`. The end stage (with a branch) goes through the merge flow."""
         stage = self._stage(t, role)
-        target = stage.on_pass
+        target = target or stage.on_pass
         extra: dict[str, Any] = {}
         if t.meta.get("loops"):
             extra["loops"] = {k: v for k, v in dict(t.meta["loops"]).items() if k != stage.id}
