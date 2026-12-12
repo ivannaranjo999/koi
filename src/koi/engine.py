@@ -595,6 +595,29 @@ class Engine:
         """Settings of a role; a custom role without a `roles:` entry gets the defaults."""
         return self.cfg.roles.setdefault(role, RoleConfig())
 
+    def _decide(self, kind: str, choice: str, reason: str, tid: str | None = None, data: dict | None = None,
+                once: bool = False) -> None:
+        """Record one decision (`Store.decision`). `once`: skip when the same choice was just recorded for
+        this kind and ticket (holds that are re-evaluated every tick)."""
+        if once:
+            seen = self.__dict__.setdefault("_decided", {})
+            if seen.get((kind, tid)) == choice:
+                return
+            seen[(kind, tid)] = choice
+        self.store.decision(kind, choice, reason, tid, data)
+
+    def _start_reason(self, t: Ticket, role: str) -> str:
+        why = []
+        if t.kind == "bug":
+            why.append("bug fixes go first")
+        depth = self.cfg.workflow.depth(t.status)
+        if depth > 0:
+            why.append(f"already at {t.status}, closer to done")
+        why.append(f"priority {t.priority}")
+        if t.touches:
+            why.append(f"touches {len(t.touches)} path(s), under the same-file cap of {self.cfg.limits.max_same_file}")
+        return f"{role} starts: " + ", ".join(why)
+
     def candidates(self) -> list[tuple[Ticket, str]]:
         """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets."""
         if self.store.get("paused") == "1":
@@ -650,6 +673,8 @@ class Engine:
                 continue
             fresh = is_fresh(t)
             if fresh and at_cap(t):
+                self._decide("start", "wait", f"{role} waits: max_same_file={cap} tickets in flight already "
+                             "touch the same files", t.id, once=True)
                 continue
             if fresh:
                 holders.append((t.id, ops.effective_touches(self.cfg.repo, t)))
@@ -734,6 +759,7 @@ class Engine:
             self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
         if gate.reason != self._last_gate_reason:
             self.store.event("budget", gate.reason)
+            self._decide("pacing", f"{gate.allowed} slot(s)", gate.reason)
             self._last_gate_reason = gate.reason
         self._note_timing()
         for warning in getattr(self.budget, "warnings", lambda: [])():
@@ -841,6 +867,8 @@ class Engine:
         self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
         local = resume_at.astimezone().strftime("%a %H:%M")
         self.notify(f"Pausing: {reason}. Resuming at {local}.", kind="pause")
+        if fresh:
+            self._decide("pacing", "pause", f"{reason}; resuming at {local}")
         if fresh:
             self.send_digest()
 
@@ -953,6 +981,8 @@ class Engine:
         run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
                                     risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool,
                                     fallback=bool(tool_override))
+        self._decide("start", role, self._start_reason(t, role), t.id, {"run": run_id, "tool": tool})
+        self._decide("model", model, why_model, t.id, {"role": role, "run": run_id})
         if tool_override:
             self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: Claude paused)", t.id)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
@@ -1303,6 +1333,8 @@ class Engine:
             created = self._import_tickets(t, new_files)
             self.board.update(t.id, status="split", attempts=0,
                               log=f"planner: split into {', '.join(created)}")
+            self._decide("split", "split", str(t.meta.get("split_reason") or "") or
+                         f"planner split it into {len(created)} tickets", t.id, {"children": created})
             self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
             return
         next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
@@ -1328,6 +1360,7 @@ class Engine:
             extra["kind"] = kind
         if result.get("hotfix") is True and not self.board.get(t.id).meta.get("branch"):
             extra["hotfix"] = True  # a branch already cut from the work branch cannot switch lanes
+        self._decide("split", "single", str(t.meta.get("split_reason") or "") or "single ticket", t.id)
         then_note = f" then {', '.join(then_roles)}" if then_roles else ""
         self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
                           complexity=complexity, **extra,
@@ -1527,6 +1560,7 @@ class Engine:
             self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row")
         else:
             self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
+            self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind})
 
     def _conflict(self, t: Ticket, why: str, base_sha: str | None = None) -> None:
         """A merge conflict is not the programmer's fault: count it apart from bounces.
@@ -1570,6 +1604,7 @@ class Engine:
                 self._replan(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
         else:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed ({reason}); retrying")
+            self._decide("retry", f"attempt {attempts + 1}", f"{role} failed: {reason}", t.id, {"role": role})
 
     def _replan(self, t: Ticket, why: str) -> None:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
@@ -1593,11 +1628,13 @@ class Engine:
                           min_tier=kept,
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)
+        self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 
     def _needs_human(self, t: Ticket, why: str, return_to: str | None = None) -> None:
         self.board.update(t.id, status="needs_human", return_to=return_to or t.status, log=f"needs human: {why}")
         self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ koi retry {t.id} | koi show {t.id}", t.id,
                     kind="needs_human")
+        self._decide("needs_human", "human", why, t.id, {"return_to": return_to or t.status})
 
     # ------------------------------------------------------------ ship groups
     def ship_group(self, t: Ticket) -> tuple[list[Ticket], list[str]]:
@@ -1942,6 +1979,8 @@ class Engine:
                 self.store.event("merge", "kind=none", m.id)  # clean merge (conflicts counted when they happen)
             self.board.update(m.id, status="done", merged=info[:12], **extra,
                               log=f"merged into {g.work_branch} ({info[:12]}{together})")
+            self._decide("merge", "merged", f"checks passed, merged into {g.work_branch}{together}", m.id,
+                         {"sha": info[:12], "conflict": resolved.get(m.id, {}).get("how", "none")})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
         if grouped:
@@ -2156,6 +2195,8 @@ class Engine:
         self.board.update(m.id, log=f"resolver: started run {run_id} ({model}) for the merge conflict in "
                                     f"{', '.join(files)}")
         self.store.event("run_started", f"resolver run {run_id} ({model})", m.id)
+        self._decide("resolver", "start", f"merge conflict in {', '.join(files)}: try {tries + 1} of {RESOLVER_TRIES} "
+                     f"on {model}", m.id, {"run": run_id})
         return "started"
 
     def _resolver_model(self, t: Ticket, tries: int) -> str:
@@ -2804,6 +2845,7 @@ class Engine:
         self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason,
                                                             "blocked": d.blocked}))
         self.store.event("release_check", f"{d.action}: {d.reason}")
+        self._decide("release", d.action, d.reason)
         return self._apply_max_wait(d), True
 
     def _release_settled(self) -> bool:
@@ -2870,9 +2912,11 @@ class Engine:
         from koi.release import ReleaseError
 
         try:
-            self.release()
+            version = self.release()
+            self._decide("release", "released", f"released v{version}: {d.reason}", None, {"version": version})
         except (ReleaseError, gitops.GitError) as e:
             msg = str(e)
+            self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})
             self.store.set("release_failed_at", now.isoformat())
             if msg != self.store.get("release_failed_msg"):
                 self.store.set("release_failed_msg", msg)
