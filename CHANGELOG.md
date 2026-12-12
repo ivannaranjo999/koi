@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi skills list|add|remove|assign` manage skills from the terminal (token cost per skill, `--json`, `assign -p NAME`), and `koi doctor` shows the skills each role gets and flags broken ones (T-243).
 
 ## v0.5.4 (2026-12-12)
 - Agents are told whether the docker agent image has `koi-shot`: a line in the user prompt (nothing for the local runner, a missing image, or when the image cannot be inspected) (T-229).

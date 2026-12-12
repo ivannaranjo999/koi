@@ -192,6 +192,8 @@ A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus 
 - Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {programmer: [my-skill]}}`.
 - A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
 - Unknown skill names are a config error. Nothing is assigned by default.
+- `koi skills` manages them from the terminal, without network access: `list` (source, roles that get each skill, `~tokens` = SKILL.md bytes / 4 and folder size; `--json`; `-p NAME` for a project's roles), `add PATH` (copies a local folder with a valid `SKILL.md` and a `description:` into `config/skills/`; `--force` replaces a user skill of the same name), `remove NAME` (your own skills only; refused while a role or stage still uses it), `assign ROLE NAME... [-p NAME]` (sets a role's list machine-wide or per project; `--clear` removes it). Per-run token cost is not measured here.
+- `koi doctor` has a `skills <role>` line per role: which skills it gets and whether each loads. A skill is broken when its folder is invalid, `SKILL.md` is unreadable, or a relative markdown link in `SKILL.md` points to a missing file or outside its folder. Broken skills are warnings, not failures.
 
 ## Hotfix lane
 
