@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Issue mirror core: `issue_map` table and `koi.issues.mirror.Mirror` (render, debounce, backoff retry, marker safety; not wired into the engine yet) (T-223).
 
 ## v0.5.6 (2026-12-13)
 - `koi skills list|add|remove|assign` manage skills from the terminal (token cost per skill, `--json`, `assign -p NAME`), and `koi doctor` shows the skills each role gets and flags broken ones (T-243).
