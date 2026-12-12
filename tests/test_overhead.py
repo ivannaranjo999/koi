@@ -122,10 +122,16 @@ def test_conflicts_limited_to_period(env):
     store, board = env
     a = mk(board, touches=["src/koi/engine.py"])
     b = mk(board, touches=["src/koi/engine.py"])
-    run(store, a, "programmer", 1, 0, 30)
-    run(store, b, "programmer", 1, 10, 40)
+    cutoff = "2999-01-01T00:00:00+00:00"
+    for t, (s, e) in ((a, ("00:00", "00:30")), (b, ("00:10", "00:40"))):
+        rid = store.add_run(t, "programmer", "sonnet")
+        store.update_run(rid, cost_usd=1, status="finished",
+                         started_at=f"2999-01-01T{s}:00+00:00", ended_at=f"2999-01-01T{e}:00+00:00")
+    # The conflict event carries the current time, so it lies before the cutoff.
     store.event("conflict", "resolution=resolver files=src/koi/engine.py", b)
-    assert overhead.report(store, board)["overlap"]["conflicts"] == 1
-    future = "2999-01-01T00:00:00+00:00"
-    assert overhead.overlaps([], board, store, since_iso=future)["conflicts"] == 0
-    assert overhead.report(store, board, since_iso=future)["overlap"]["conflicts"] == 0
+    rows = overhead._runs(store, cutoff)
+    assert len(rows) == 2
+    assert overhead.overlaps(rows, board, store)["conflicts"] == 1
+    assert overhead.overlaps(rows, board, store, since_iso=cutoff)["conflicts"] == 0
+    rep = overhead.report(store, board, since_iso=cutoff)
+    assert rep["overlap"]["pairs"] and rep["overlap"]["conflicts"] == 0

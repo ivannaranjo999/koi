@@ -99,7 +99,7 @@ def split_vs_unsplit(rows, board) -> dict:
     bounces = {t.id: int(t.meta.get("bounces") or 0) for t in tickets}
     parents = {str(t.meta.get("parent")) for t in tickets if t.meta.get("parent")}
     ran = {r["ticket_id"] for r in rows}
-    split_units, unsplit = [], []
+    split_units = []
     for p in sorted(parents):
         members = [p] + [t.id for t in tickets if str(t.meta.get("parent") or "") == p]
         if ran & set(members):
@@ -174,7 +174,7 @@ def report_text(rep: dict) -> str:
     out = ["Multi-agent overhead (no AI; cache = cache-read share of input tokens, edit = turns before first edit)"]
     for s in rep["stages"]:
         out.append(f"  {s['ticket']:<8} {s['role']:<10} runs={s['runs']:<2} tokens={s['tokens']:<9} "
-                   f"cache={_na(s['cache_share'] and round(s['cache_share'] * 100), '{}%'):<5} turns={s['turns']:<4} "
+                   f"cache={_na(None if s['cache_share'] is None else round(s['cache_share'] * 100), '{}%'):<5} turns={s['turns']:<4} "
                    f"edit={_na(s['turns_before_edit'])}  ${s['cost']:.2f}")
     out.append("Split vs unsplit tickets (a split counts the parent and its children as one unit)")
     for k in ("split", "unsplit"):
