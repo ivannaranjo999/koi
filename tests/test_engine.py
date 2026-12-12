@@ -288,6 +288,15 @@ def test_bug_ticket_scheduled_before_priority_1_feature(cfg):
     assert [t.id for t, _ in e.candidates()][0] == bug.id
 
 
+def test_bug_p5_scheduled_before_feature_p1(cfg):
+    _parallel_cfg(cfg)
+    cfg.billing.max_parallel = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(1))
+    e.board.create("Feat", status="planned", role="programmer", priority=1)
+    bug = e.board.create("Bug", status="planned", role="programmer", priority=5, kind="bug")
+    assert [t.id for t, _ in e.candidates()][0] == bug.id
+
+
 def test_union_file_touches_never_overlap(cfg):
     _parallel_cfg(cfg)
     cfg.limits.max_same_file = 1
@@ -1253,24 +1262,32 @@ def test_old_done_split_parent_untouched_and_split_never_scheduled(cfg):
     assert [t for _, t in e.runner.started if t == sp.id] == []
 
 
-def test_later_stage_first_whatever_the_priority(cfg):
+def test_priority_before_stage_for_non_bug_tickets(cfg):
     _parallel_cfg(cfg)
     cfg.billing.max_parallel = 1
     e = make_engine(cfg, happy_agent, FixedBudget(1))
-    e.board.create("Idea", status="backlog", role="planner", priority=1)
-    e.board.create("Planned", status="planned", role="programmer", priority=1)
-    e.board.create("Building", status="in_progress", role="programmer", priority=5)
-    assert [t.title for t, _ in e.candidates()][0] == "Building"
+    e.board.create("Testing p4", status="testing", role="tester", priority=4, branch="koi/t")
+    ready = e.board.create("Ready p1", status="planned", role="programmer", priority=1)
+    assert [t.id for t, _ in e.candidates()][0] == ready.id
 
 
-def test_review_testing_in_progress_order_by_stage(cfg):
+def test_same_priority_closer_to_done_first(cfg):
     _parallel_cfg(cfg)
     e = make_engine(cfg, happy_agent, FixedBudget(4))
-    early = e.board.create("Early", status="in_progress", role="programmer", priority=1, branch="koi/e")
-    mid = e.board.create("Mid", status="review", role="reviewer", priority=5, branch="koi/m")
-    late = e.board.create("Late", status="testing", role="tester", priority=5, branch="koi/l")
+    early = e.board.create("Early", status="in_progress", role="programmer", priority=3, branch="koi/e")
+    mid = e.board.create("Mid", status="review", role="reviewer", priority=3, branch="koi/m")
+    late = e.board.create("Late", status="testing", role="tester", priority=3, branch="koi/l")
     order = [t.id for t, _ in e.candidates()]
     assert order.index(late.id) < order.index(mid.id) < order.index(early.id)
+
+
+def test_same_priority_testing_before_planned(cfg):
+    _parallel_cfg(cfg)
+    cfg.billing.max_parallel = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(1))
+    e.board.create("Ready", status="planned", role="programmer", priority=2)
+    testing = e.board.create("Testing", status="testing", role="tester", priority=2, branch="koi/t")
+    assert [t.id for t, _ in e.candidates()][0] == testing.id
 
 
 def test_backlog_and_planned_stay_priority_ordered(cfg):
