@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Issue mirror core: `issue_map` table and `koi.issues.mirror.Mirror` (render, debounce, backoff retry, marker safety; not wired into the engine yet) (T-223).
 
 ## v0.5.5 (2026-12-12)
 - T-244: bundled `ui-ux-pro-max` skill (MIT, v2.15.0, see `NOTICE`) assigned to the `uiux` role by default; its `SKILL.md` examples run `scripts/search.py` from the skill folder.
