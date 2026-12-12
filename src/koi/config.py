@@ -314,7 +314,9 @@ def _build_skills(raw: Any) -> SkillsConfig:
     if s.roles is None:
         s.roles = {}
     if isinstance(s.roles, dict):
-        s.roles = {**DEFAULT_SKILL_ROLES, **s.roles}  # a role set by the user (even `[]`) replaces the default
+        known = skills_mod.discover()
+        defaults = {r: n for r, n in DEFAULT_SKILL_ROLES.items() if all(x in known for x in n)}
+        s.roles = {**defaults, **s.roles}  # a role set by the user (even `[]`) replaces the default
     errors = skills_mod.check_roles(s.roles)
     if errors:
         raise ValueError("invalid skills: " + "; ".join(errors))

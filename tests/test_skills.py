@@ -120,7 +120,7 @@ def test_config_unknown_stage_skill_rejected(bundled, tmp_path, repo):
 
 def test_config_without_skills_unchanged(tmp_path, repo):
     _write_project(tmp_path, repo, {})
-    assert config_mod.load("p").skills.roles == {}
+    assert config_mod.load("p").skills.roles == {"uiux": ["ui-ux-pro-max"]}
 
 
 def test_stage_skills_shape():
