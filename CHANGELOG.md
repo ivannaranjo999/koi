@@ -6,6 +6,8 @@
 
 - T-232: queue order is now bug fixes first, then priority (1 before 5), then closer to done (later stage), then fewer overlapping `touches`, then ticket number; this reverses the T-132 rule that put later stages before priority for non-bug tickets.
 
+- Decision records: the engine writes one structured record (kind, choice, plain-words reason, small JSON data) to a new `decisions` table in `state.db` for each start, model choice, split, pacing hold, merge, resolver, release, retry and needs-human decision (old databases get the table on open; display comes later).
+
 ## v0.4.0 (2026-12-12)
 
 - Add `koi.issues.providers`: stdlib REST layer to create, update, close, find and list issues on GitHub (incl. Enterprise), Gitea/Forgejo and GitLab behind one `Provider` interface, with `detect` for git remotes and retryable/non-retryable errors (not wired into the engine yet).
