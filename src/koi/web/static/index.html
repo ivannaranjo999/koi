@@ -147,6 +147,13 @@ th{color:var(--muted);font-weight:500}
 .restart code,.setf code{background:#061a20;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
 fieldset.setg{border:1px solid var(--line);border-radius:12px;margin:0 0 14px;padding:10px 14px 4px;background:rgba(8,33,41,.4)}
 fieldset.setg legend{padding:0 8px;color:var(--koi2);font-weight:600;text-transform:capitalize}
+.sklist{list-style:none;margin:4px 0 10px;padding:0;display:grid;gap:6px}
+.sklist li{font-size:13px}
+.skrole{padding:10px 0;border-bottom:1px solid rgba(29,81,99,.5)}
+.skrole .name{font-weight:600;margin-bottom:6px;font-size:13.5px}
+.skopts{display:flex;flex-wrap:wrap;gap:4px 12px}
+.skopt{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.skopt input{width:20px;height:20px;accent-color:var(--koi)}
 .setf{padding:10px 0;border-bottom:1px solid rgba(29,81,99,.5)}
 .setf:last-child{border-bottom:0}
 .setf label.name{display:block;font-weight:600;margin-bottom:4px;font-size:13.5px}
@@ -834,6 +841,7 @@ function setScopeNow(){
 async function loadSettings(keepErrors){
   const pane = $("#tab-settings"); const scope = setScopeNow();
   try{ SET.data = await api(setUrl(scope)); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load settings: "+e.message)); return; }
+  SKL.scope = scope; SKL.data = await api(skillsUrl(scope)).catch(e=>({error:e.message}));
   if (!keepErrors) SET.errors = {};
   renderSettings();
   if (LOCAL_PAGE) loadDevices();
@@ -912,6 +920,10 @@ function renderSettings(){
   const errCount = Object.keys(SET.errors).filter(k=>k!=="_").length;
   if (errCount) kids.push(el("div",{class:"err",role:"alert"},`${errCount} setting${errCount>1?"s were":" was"} not saved. Fix the marked fields.`));
   for (const g of d.groups){
+    if (g.id==="skills"){  // skills.roles is a map: shown as the Skills section, never as a text field
+      kids.push(el("fieldset",{class:"setg"}, el("legend",{},g.id), el("div",{class:"muted small",style:"margin-bottom:4px"},g.help), skillsSection()));
+      continue;
+    }
     const items = d.settings.filter(s=>s.group===g.id && !setHidden(s)); if (!items.length) continue;
     const fs = el("fieldset",{class:"setg"}, el("legend",{},g.id), el("div",{class:"muted small",style:"margin-bottom:4px"},g.help));
     const fams = new Map();
@@ -954,6 +966,66 @@ async function saveSettings(extraChanges, reset, okMsg){
       const bad = document.querySelector('#tab-settings [aria-invalid="true"]'); if (bad) bad.focus(); }
     else toast(e.message, true);
   }
+}
+
+// ---- Skills (T-245): which skills each role gets, machine-wide or per project. Saved through the settings endpoint
+// (`skills.roles`, the whole map of this scope). Checkboxes carry no data-key, so the generic Save ignores them.
+const SKL = {data:null, scope:null};
+const skillsUrl = scope => scope==="global" ? "/api/skills" : `/api/projects/${scope}/skills`;
+function sameNames(a, b){ return a.length===b.length && [...a].sort().join("\n")===[...b].sort().join("\n"); }
+function skillRow(r, k){
+  const id = "skr-"+r.name.replace(/[^a-z0-9]/gi,"-");
+  const names = [...k.skills.map(s=>s.name), ...r.skills.filter(n=>!k.skills.some(s=>s.name===n))];
+  const boxes = names.map(n=>{
+    const known = k.skills.some(s=>s.name===n);
+    const box = el("input",{type:"checkbox","data-skill":n,"data-role":r.name});
+    box.checked = r.skills.includes(n);
+    return el("label",{class:"skopt"}, box, el("code",{},n), known?"":el("span",{class:"badge warn"},"not found"));
+  });
+  const origin = !k.project ? null : r.set_here ? el("span",{class:"badge ok"},"project") : el("span",{class:"badge"},"machine-wide");
+  const row = el("div",{class:"skrole","data-skill-row":r.name},
+    el("div",{class:"name",id},  el("span",{class:"key"}, r.name), origin ? [" ", origin] : ""),
+    el("div",{role:"group","aria-labelledby":id,class:"skopts"}, boxes.length?boxes:el("span",{class:"muted small"},"no skills")));
+  if (k.project && r.set_here) row.append(el("button",{type:"button",class:"ghost",title:"Drop this project's list for the role so it follows the machine-wide list",
+    onclick:()=>writeSkillRoles([{role:r.name, clear:true}], `${r.name}: now uses the machine-wide list`)},"use machine-wide list"));
+  return row;
+}
+function skillsSection(){
+  const k = SKL.data;
+  if (!k) return el("div",{class:"help"},"Loading skills…");
+  if (k.error) return el("div",{class:"err",role:"alert"},"Can't load skills: "+k.error);
+  const list = k.skills.length
+    ? el("ul",{class:"sklist"}, k.skills.map(s=>el("li",{}, el("code",{},s.name), " ", el("span",{class:"badge"},s.source), " ",
+        el("span",{class:"muted small"},`~${s.approx_tokens} tokens`), s.description?el("div",{class:"help"},s.description):"")))
+    : el("div",{class:"help"},"No skills. Add one with koi skills add PATH.");
+  const notes = [];
+  if (k.unknown && k.unknown.length) notes.push(el("div",{class:"err",role:"alert"},`Assigned but not found: ${k.unknown.join(", ")}. Clear them in the list below or with koi skills assign.`));
+  for (const p of k.problems||[]) notes.push(el("div",{class:"err",role:"status"},`Skipped user skill: ${p}`));
+  const rows = k.roles.map(r=>skillRow(r, k));
+  return el("div",{id:"setSkills"}, list, ...notes, rows.length?rows:el("div",{class:"help"},"No roles yet."),
+    el("div",{class:"setbar"}, el("button",{type:"button",class:"primary",id:"skSave",onclick:()=>saveSkillRoles()},"Save skill assignments")),
+    el("div",{class:"hint"}, k.project?`Only for ${k.project}. A role with a project list replaces the machine-wide list for that role.`:"Machine-wide lists apply to every project unless a project sets its own for a role."));
+}
+async function saveSkillRoles(){
+  const k = SKL.data; const items = [];
+  document.querySelectorAll("#setSkills [data-skill-row]").forEach(row=>{
+    const role = row.dataset.skillRow; const cur = k.roles.find(r=>r.name===role);
+    const picked = [...row.querySelectorAll("input[data-skill]")].filter(i=>i.checked).map(i=>i.dataset.skill);
+    if (!sameNames(picked, cur ? cur.skills : [])) items.push({role, skills:picked});
+  });
+  if (!items.length) return toast("Nothing changed.");
+  await writeSkillRoles(items, "Skill assignments saved.");
+}
+// One POST per role (POST /api/skills/roles, or /api/projects/<n>/skills/roles): each writes only that key.
+async function writeSkillRoles(items, okMsg){
+  const scope = SKL.scope;
+  const url = scope==="global" ? "/api/skills/roles" : `/api/projects/${scope}/skills/roles`;
+  let changed = false;
+  try{
+    for (const it of items) changed = (await api(url, it)).changed || changed;
+    toast(changed ? okMsg : "No change.");
+  }catch(e){ toast(e.message, true); }
+  finally{ SKL.data = await api(skillsUrl(scope)).catch(e=>({error:e.message})); renderSettings(); }
 }
 
 // ---- Phone access (T-163). Header badge from GET /api/lan on every refresh. The card sits in Settings and is
