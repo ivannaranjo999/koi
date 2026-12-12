@@ -1359,8 +1359,10 @@ class Engine:
             created = self._import_tickets(t, new_files)
             self.board.update(t.id, status="split", attempts=0,
                               log=f"planner: split into {', '.join(created)}")
-            self._decide("split", "split", str(t.meta.get("split_reason") or "") or
-                         f"planner split it into {len(created)} tickets", t.id, {"children": created})
+            reasons = [str(self.board.get(c).meta.get("split_reason") or "") for c in created]
+            reasons = list(dict.fromkeys(r for r in reasons if r))  # children usually share one reason
+            why = " / ".join(reasons) if reasons else "no reason given"
+            self._decide("split", "split", why, t.id, {"children": created})
             self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
             return
         next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
@@ -1430,6 +1432,9 @@ class Engine:
             if meta.get("hotfix") is True or parent.hotfix:  # a split part of a hotfix stays a hotfix
                 extra["hotfix"] = True
             prio, note = _child_priority(meta, parent)
+            reason = " ".join(str(meta.get("split_reason") or "").split())[:300]
+            if reason:
+                extra["split_reason"] = reason
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=prio, parent=parent.id,
@@ -2663,6 +2668,22 @@ class Engine:
             if not changelog.is_file():
                 raise release_mod.ReleaseError("nothing to release: there is no CHANGELOG.md")
             text = changelog.read_text()
+            tag_text = gitops.git("show", f"refs/tags/{last}:CHANGELOG.md", cwd=repo, check=False) if last else ""
+            text, moved = release_mod.repair_changelog(text, tag_text)
+            for tid in gitops.merged_ticket_ids(ws, "HEAD", since):  # merged per git, missing from the list
+                t = self._ticket_or_none(tid)
+                if t and t.status == "done" and tid not in included:
+                    included.append(tid)
+            generated: list[str] = []
+            if not release_mod.unreleased_lines(text):  # merged without a changelog line: use the titles
+                for tid in included:
+                    t = self._ticket_or_none(tid)
+                    if t:
+                        generated.append(f"- {t.title} ({t.id})")
+                if generated:
+                    text = release_mod.add_unreleased(text, generated)
+            if moved or generated:
+                self.store.event("changelog_repair", f"moved {len(moved)} line(s) to Unreleased, generated {len(generated)}")
             new_version = release_mod.next_version(text, last, version)
             tag = f"v{new_version}"
             if gitops.ref_exists(repo, f"refs/tags/{tag}") or (
@@ -2796,6 +2817,17 @@ class Engine:
 
         g, repo = self.cfg.git, self.cfg.repo
         pending = self.unreleased_tickets()
+        try:
+            g_since = (f"refs/heads/{g.release_branch}" if g.work_branch != g.release_branch
+                       else (f"refs/tags/{self._last_tag()}" if self._last_tag() else None))
+            have = {t.id for t in pending}
+            for tid in gitops.merged_ticket_ids(repo, f"refs/heads/{g.work_branch}", g_since):
+                t = self._ticket_or_none(tid)
+                if t and t.status == "done" and tid not in have:
+                    pending.append(t)
+                    have.add(tid)
+        except gitops.GitError:
+            pass
         everything = self.board.tickets()
         by_id = {t.id: t for t in everything}
         open_children: dict[str, list[str]] = {}
@@ -2942,15 +2974,15 @@ class Engine:
             self._decide("release", "released", f"released v{version}: {d.reason}", None, {"version": version})
         except (ReleaseError, gitops.GitError) as e:
             msg = str(e)
-            self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})
+            same = msg == self.store.get("release_failed_msg")
+            if not same:  # log once per state change, not on every retry
+                self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})
             self.store.set("release_failed_at", now.isoformat())
-            if msg != self.store.get("release_failed_msg"):
+            if not same:
                 self.store.set("release_failed_msg", msg)
                 quiet = msg.startswith("nothing to release")
                 self.notify(f"{self.cfg.name}: automatic release did not happen: {msg}", kind="release_failed",
                             push=not quiet)
-            else:
-                self.store.event("release_failed", msg[:500])
 
     def release_text(self, version: str | None = None) -> str:
         """For `koi release` and Telegram `/release`: release and say what happened, never raises."""

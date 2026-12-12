@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+## v0.4.4 (2026-12-12)
+
+- Fix: a merged ticket whose CHANGELOG line sits in an old version section (or is missing) is now released: tickets merged per git count as unreleased, stray lines move back to `## Unreleased`, a missing line is generated from the ticket title, and an identical repeated release failure is logged once (T-241)
+
 ## v0.4.3 (2026-12-12)
 
 - T-237: dashboard Runs tab shows a multi-agent overhead panel (last 7 days, `GET /api/projects/<n>/overhead`, hidden without data); brain housekeeping appends one `Weekly overhead:` line to the brain Log every 7 days (no AI).
+
+- The planner splits less (only independent parts or work over ~15 turns, never a small idea, prefers `then:` roles) and gives every new ticket a `split_reason`; koi keeps it in the child's front matter and in the `split` decision ("no reason given" when missing, never rejected).
 
 ## v0.4.2 (2026-12-12)
 
