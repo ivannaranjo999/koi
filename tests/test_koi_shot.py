@@ -87,6 +87,4 @@ def test_text_smoke(tmp_path):
     f = tmp_path / "a.html"
     f.write_text("<body>hello koi</body>")
     r = subprocess.run([str(SCRIPT), f.as_uri(), "--text"], capture_output=True, text=True)
-    if "playwright is not installed" in r.stderr:
-        pytest.skip("playwright not installed (image built with --no-browser)")
     assert "hello koi" in r.stdout
