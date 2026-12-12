@@ -227,7 +227,7 @@ Every decision the engine takes writes one row to the `decisions` table of `stat
 | A run failed or timed out | Haiku | `retry` / `replan` / `needs_human`, plus one sentence why |
 | A ticket has `role: auto` or `model: auto` | Haiku | Role and model choice |
 | Daily summary (or `/summary`) | Haiku | A short Telegram message |
-| A new goal arrives | — | Not the Brain: it becomes a `backlog` ticket for the **planner agent**, which splits it into tickets |
+| A new goal arrives | — | Not the Brain: it becomes a `backlog` ticket for the **planner agent**, which splits it into tickets only when the parts are independent or one ticket would exceed ~15 turns; each new ticket carries a `split_reason` that is stored in its front matter and in the `split` decision |
 
 The Brain gets small, fixed prompts with only the facts it needs (ticket front matter, last handoff, error tail). It never reads the whole repo.
 

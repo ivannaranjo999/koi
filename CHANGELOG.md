@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The planner splits less (only independent parts or work over ~15 turns, never a small idea, prefers `then:` roles) and gives every new ticket a `split_reason`; koi keeps it in the child's front matter and in the `split` decision ("no reason given" when missing, never rejected).
+
 ## v0.4.2 (2026-12-12)
 
 - T-236: `koi cost --overhead [--json]` and a section in `koi models` report multi-agent overhead without AI (stage tokens/cache share/turns, split vs unsplit, parallel overlap ignoring union-merge files like CHANGELOG.md, turns before first edit).
