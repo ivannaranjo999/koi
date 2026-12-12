@@ -1359,8 +1359,10 @@ class Engine:
             created = self._import_tickets(t, new_files)
             self.board.update(t.id, status="split", attempts=0,
                               log=f"planner: split into {', '.join(created)}")
-            self._decide("split", "split", str(t.meta.get("split_reason") or "") or
-                         f"planner split it into {len(created)} tickets", t.id, {"children": created})
+            reasons = [str(self.board.get(c).meta.get("split_reason") or "") for c in created]
+            reasons = list(dict.fromkeys(r for r in reasons if r))  # children usually share one reason
+            why = " / ".join(reasons) if reasons else "no reason given"
+            self._decide("split", "split", why, t.id, {"children": created})
             self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
             return
         next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
@@ -1430,6 +1432,9 @@ class Engine:
             if meta.get("hotfix") is True or parent.hotfix:  # a split part of a hotfix stays a hotfix
                 extra["hotfix"] = True
             prio, note = _child_priority(meta, parent)
+            reason = " ".join(str(meta.get("split_reason") or "").split())[:300]
+            if reason:
+                extra["split_reason"] = reason
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=prio, parent=parent.id,
