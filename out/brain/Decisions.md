@@ -1,0 +1,1 @@
+- 2026-12-12 [[T-245]]: the dashboard sets skills per role through `POST /api/skills/roles` (one key per role, the same write as `koi skills assign`), not through `/api/settings`: the settings writer cannot store a map, and a whole-map save would lose comments.
