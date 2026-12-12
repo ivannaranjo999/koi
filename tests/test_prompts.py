@@ -111,9 +111,15 @@ def test_engine_browser_flag(monkeypatch):
     from koi import lifecycle
     from koi.engine import Engine
     e = SimpleNamespace(runner=SimpleNamespace(kind="docker"), cfg=SimpleNamespace(runner=SimpleNamespace(image="i")))
-    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"browser": True})
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": True})
     assert Engine._image_browser(e) is True
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": False})
+    assert Engine._image_browser(e) is False  # image exists, built without koi-shot
+    # image missing / docker unavailable: unknown, so the prompt says nothing
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": False, "stale": False, "browser": False})
+    assert Engine._image_browser(e) is None
     e.runner.kind = "local"
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": True})
     assert Engine._image_browser(e) is None
     e.runner.kind = "docker"
     monkeypatch.setattr(lifecycle, "image_state", lambda image: 1 / 0)

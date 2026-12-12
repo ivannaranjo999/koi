@@ -245,12 +245,16 @@ class Engine:
             return None
 
     def _image_browser(self) -> bool | None:
-        """Does the docker agent image have koi-shot? None for other runners or when it cannot be told."""
+        """Does the docker agent image have koi-shot? None for other runners or when it cannot be told
+        (no image, no docker, inspect failed): then the prompt says nothing about koi-shot."""
         if self.runner.kind != "docker":
             return None
         try:
             from koi import lifecycle
-            return bool(lifecycle.image_state(self.cfg.runner.image)["browser"])
+            st = lifecycle.image_state(self.cfg.runner.image)
+            if not st.get("exists"):
+                return None
+            return bool(st.get("browser"))
         except Exception:
             return None
 
