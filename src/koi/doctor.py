@@ -77,6 +77,11 @@ def check_runner(cfg: Config) -> list[Check]:
     ok = img is not None and img.returncode == 0
     out.append(Check("agent image", ok, cfg.runner.image if ok else f"{cfg.runner.image} not found", "run `koi image build`"))
     if ok:
+        from koi import lifecycle
+        st = lifecycle.image_state(cfg.runner.image)
+        out.append(Check("agent image current", not st["stale"],
+                         "matches the code" if not st["stale"] else lifecycle.STALE_IMAGE_TEXT,
+                         "run `koi image build`", required=False))
         ver = _claude_version(["docker", "run", "--rm", "--entrypoint", "claude", cfg.runner.image, "--version"], 60)
         out.append(Check("claude version", ver is not None, ver or "could not be read from the image",
                          "rebuild with `koi image build`", required=False))

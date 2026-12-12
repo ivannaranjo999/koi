@@ -431,6 +431,7 @@ function renderHeader(o){
     }
   } else m.append(el("span",{class:"muted small"}, o.gate || "usage: n/a"));
   if (o.gate_line) m.append(el("span",{class:"muted small gate-compact",title:o.gate_info&&o.gate_info.reason||""}, o.gate_line));
+  if (o.image && o.image.warning) m.append(el("span",{class:"tag warn small"}, "⚠ "+o.image.warning));
   if (o.gate) m.title = o.gate;
   const d = $("#disk");
   d.hidden = !o.disk;

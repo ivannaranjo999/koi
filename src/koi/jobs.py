@@ -62,6 +62,17 @@ def _selfcheck(engine, deadline) -> str:
 register(Job("selfcheck", "Check that the board loads", "every", _selfcheck, every_hours=24, max_minutes=1))
 
 
+def _image_rebuild(engine, deadline) -> str:
+    from koi import lifecycle
+
+    if engine.cfg.runner.kind != "docker":
+        return "not using the docker runner; nothing to do"
+    return lifecycle.rebuild_stale_image(engine.cfg.runner.image)
+
+
+register(Job("image_rebuild", "Rebuild a stale agent image", "idle", _image_rebuild, max_minutes=30))
+
+
 # ------------------------------------------------------------------ state
 def _key(name: str) -> str:
     return f"job:{name}"

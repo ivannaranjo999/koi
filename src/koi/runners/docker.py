@@ -108,4 +108,5 @@ def agent_image_hash() -> str:
 
 def build_image(tag: str, browser: bool = True) -> int:
     return subprocess.call(["docker", "build", "--label", f"koi.code={agent_image_hash()}",
+                            "--label", f"koi.browser={1 if browser else 0}",
                             "--build-arg", f"KOI_BROWSER={1 if browser else 0}", "-t", tag, str(image_dir())])
