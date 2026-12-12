@@ -399,18 +399,22 @@ def test_gate_kinds_and_messages(cfg, tmp_path):
     assert g.kind == "full" and "3 agents" in g.message
     g = _sub(cfg, tmp_path, 55, 20).gate()
     assert g.kind == "slow_band" and "billing.slow_band" in g.message and "1 of 3" in g.message
+    assert g.setting == "billing.slow_band"
     g = _sub(cfg, tmp_path, 40, 71).gate()
     assert g.kind == "stop_line" and "billing.reserve_for_me" in g.message and g.resume_at
+    assert g.setting == "billing.reserve_for_me"
     b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: None)
-    assert b.gate().kind == "usage_unknown"
+    assert b.gate().kind == "usage_unknown" and b.gate().setting is None
 
 
 def test_pace_gate_kinds(cfg, tmp_path):
     g = _paced(cfg, tmp_path, 25, 10).gate()
     assert g.kind == "session_pace" and "billing.pace: even" in g.message and "25% used" in g.message
+    assert g.setting == "billing.pace"
     g = _paced(cfg, tmp_path, 41, 10).gate()
-    assert g.kind == "session_pace" and g.allowed == 0 and g.resume_at
-    assert _paced(cfg, tmp_path, 35, 0, resets=None).gate().kind == "session_pace"
+    assert g.kind == "session_pace" and g.allowed == 0 and g.resume_at and g.setting == "billing.pace"
+    g = _paced(cfg, tmp_path, 35, 0, resets=None).gate()
+    assert g.kind == "session_pace" and g.setting == "billing.pace"
 
 
 def test_api_gate_kinds(cfg, tmp_path):
@@ -420,3 +424,12 @@ def test_api_gate_kinds(cfg, tmp_path):
     cfg.billing.per_day_usd = 0.0
     g = b.gate()
     assert g.allowed == 0 and g.kind == "api_cap" and "billing.per_day_usd" in g.message and g.resume_at
+    assert g.setting == "billing.per_day_usd"
+
+
+def test_api_month_cap_names_its_setting(cfg, tmp_path):
+    cfg.billing.per_day_usd = 1.0
+    cfg.billing.per_month_usd = 0.0
+    g = ApiBudget(cfg, Store(tmp_path / "db.sqlite")).gate()
+    assert g.allowed == 0 and g.kind == "api_cap" and g.setting == "billing.per_month_usd"
+    assert "billing.per_month_usd" in g.message

@@ -402,9 +402,6 @@ class Supervisor:
         self._hist[name] = (fp, now)
         return True
 
-    _GATE_SETTING = {"session_pace": "billing.pace", "week_pace": "billing.pace", "slow_band": "billing.slow_band",
-                     "stop_line": "billing.reserve_for_me", "api_cap": "billing.per_day_usd"}
-
     def _gate_info(self, gate, max_parallel: int) -> dict:
         """Structured gate for state.json: why koi runs fewer agents than allowed."""
         kind = gate.kind or ("full" if gate.allowed >= max_parallel else "")
@@ -412,10 +409,12 @@ class Supervisor:
         message = gate.message or gate.reason
         if kind == "full" and cap < max_parallel:  # max_agents_total is the real ceiling
             message = message.replace(f"all {max_parallel} agents", f"all {cap} agents (max_agents_total)", 1)
+        elif cap < max_parallel:  # slow_band / pace messages: show the real ceiling
+            message = message.replace(f"of {max_parallel} agents", f"of {cap} agents", 1)
         return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
                 "message": message, "reason": gate.reason,
                 "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
-                "setting": self._GATE_SETTING.get(kind)}
+                "setting": getattr(gate, "setting", None)}
 
     def write_state(self, running: bool = True) -> None:
         usage = self.sub_budget._cache if self.sub_budget else None
