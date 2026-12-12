@@ -301,7 +301,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
       </div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
-      <div id="tab-runs" hidden></div>
+      <div id="tab-runs" hidden><div id="overheadPanel" class="card" hidden></div><div id="runsTable"></div></div>
       <div id="tab-models" hidden></div>
       <div id="tab-maintenance" hidden></div>
       <div id="tab-release" hidden></div>
@@ -610,7 +610,8 @@ async function renderProject(){
   board.scrollLeft = keepLeft;
   renderDeps(name, d);
   // runs
-  const runs = $("#tab-runs"); runs.replaceChildren();
+  if (state.tab==="runs") loadOverhead(name);
+  const runs = $("#runsTable"); runs.replaceChildren();
   const tb = el("tbody");
   for (const r of d.runs) tb.append(el("tr",{},
     el("td",{}, r.id), el("td",{}, r.ticket), el("td",{}, r.role), el("td",{title:r.model_reason||""}, r.model), el("td",{}, r.outcome||r.status),
@@ -751,6 +752,31 @@ async function loadShots(project, id){
   $("#dBody").append(el("h2",{style:"margin-top:14px"},"Screenshots"),
     el("div",{class:"shots"}, ...d.files.map(f=>el("a",{href:url(f),target:"_blank",rel:"noopener",title:f},
       el("img",{src:url(f),alt:f,loading:"lazy"})))));
+}
+
+// ---- Overhead panel (Runs tab, last 7 days) from /api/projects/<n>/overhead; hidden when there is no data.
+// Fetched only while the Runs tab is open, and at most once a minute per project (the page re-renders every 4 s).
+const OH = {name:null, at:0};
+async function loadOverhead(name){
+  const box = $("#overheadPanel");
+  if (OH.name===name && Date.now()-OH.at < 60000) return;
+  if (OH.name!==name) box.hidden = true;  // don't show the previous project's numbers meanwhile
+  OH.name = name; OH.at = Date.now();
+  let d; try{ d = await api(`/api/projects/${name}/overhead`); }catch(e){ box.hidden = true; return; }
+  const s = d.summary;
+  if (name!==state.selected) return;
+  if (!s){ box.hidden = true; return; }
+  const o = d.report.overlap;
+  box.replaceChildren(el("h2",{},"Multi-agent overhead, last 7 days"),
+    el("div",{class:"tags"},
+      el("span",{class:"tag"}, `${s.tickets} tickets · ${s.runs} runs`),
+      el("span",{class:"tag"}, `${s.tokens} tokens`),
+      el("span",{class:"tag"}, money(s.cost)),
+      el("span",{class:"tag"}, `split ${money(s.split_cost)} vs unsplit ${money(s.unsplit_cost)}`),
+      el("span",{class:"tag"}, `re-read ${s.reread_share==null?"n/a":Math.round(s.reread_share*100)+"%"}`),
+      el("span",{class:"tag"}, `${o.pairs.length} overlapping pair(s), ${o.conflicts} conflict(s)`)),
+    el("div",{class:"muted small"},"Free to compute (no AI). Re-read = cache-read share of input tokens. Details: koi cost --overhead."));
+  box.hidden = false;
 }
 
 // ---- Models tab: learned scores from /api/projects/<n>/models (read only).
@@ -1534,7 +1560,7 @@ $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running age
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
   for (const t of ["board","deps","runs","models","maintenance","release","history","summary","settings","workflow","mcp"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
-  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance();
+  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance(); if (state.tab==="runs" && state.selected) loadOverhead(state.selected);
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });

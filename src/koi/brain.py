@@ -324,6 +324,18 @@ def record_merge(brain_dir: Path, ticket_id: str, title: str, day: str) -> None:
     log = brain_dir / "Log.md"
     front, body = _split_frontmatter(log.read_text()) if log.is_file() else ("", "# Log\n\n")
     entry = f"- {day} [[{ticket_id}]] {' '.join(title.split())}"
+    _prepend_entry(brain_dir, log, front, body, entry, day)
+
+
+def record_note(brain_dir: Path, text: str, day: str) -> None:
+    """Prepend a plain `- YYYY-MM-DD text` line to Log.md (same mechanism as `record_merge`)."""
+    brain_dir.mkdir(parents=True, exist_ok=True)
+    log = brain_dir / "Log.md"
+    front, body = _split_frontmatter(log.read_text()) if log.is_file() else ("", "# Log\n\n")
+    _prepend_entry(brain_dir, log, front, body, f"- {day} {' '.join(text.split())}", day)
+
+
+def _prepend_entry(brain_dir: Path, log: Path, front: str, body: str, entry: str, day: str) -> None:
     lines = body.splitlines()
     at = next((i for i, ln in enumerate(lines) if ln.startswith("- ")), None)
     if at is None:  # no entries yet: after the heading and blank lines
