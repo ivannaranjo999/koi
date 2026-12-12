@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.4.0 (2026-12-12)
+
+- Add `koi.issues.providers`: stdlib REST layer to create, update, close, find and list issues on GitHub (incl. Enterprise), Gitea/Forgejo and GitLab behind one `Provider` interface, with `detect` for git remotes and retryable/non-retryable errors (not wired into the engine yet).
+
 ## v0.3.12 (2026-12-12)
 - Per-tool budgets and doctor checks (T-098): the `/usage` gate applies to Claude only; API-billed tools (codex) use API-style caps on their own cost plus optional `tool_limits: {codex: {runs_per_day: N}}`; `koi doctor` checks each non-Claude tool's binary, credential variable (name only) and billing.
 
