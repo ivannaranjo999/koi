@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Human actions: an action that is similar to an open one on the same ticket (same setting, word-set Jaccard ≥ 0.6) is merged into it with a `roles` list and the log says "A1 also needed by tester", instead of a new id and notification (T-230).
+## v0.4.1 (2026-12-12)
+
 - T-232: queue order is now bug fixes first, then priority (1 before 5), then closer to done (later stage), then fewer overlapping `touches`, then ticket number; this reverses the T-132 rule that put later stages before priority for non-bug tickets.
 
 ## v0.4.0 (2026-12-12)
