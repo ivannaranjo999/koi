@@ -24,6 +24,11 @@ def test_stage_summary_missing_and_questions(tmp_path):
     assert stagectx.stage_summary([tmp_path / "gone.md"]) == ""
     h = _h(tmp_path, "01-planner.md", "no sections here\n## Questions for a human\n- why?\n")
     assert "asked a human" in stagectx.stage_summary([h])
+    h = _h(tmp_path, "02-planner.md", "## Questions for a human (if any)\n- why?\n")
+    assert "asked a human" in stagectx.stage_summary([h])
+    for none in ("- None.", "- n/a", "-", ""):
+        h = _h(tmp_path, "03-planner.md", f"## Questions for a human (if any)\n{none}\n")
+        assert "handed off" in stagectx.stage_summary([h])
 
 
 def test_skeleton_python_and_generic(tmp_path):

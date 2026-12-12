@@ -44,7 +44,11 @@ def stage_summary(handoffs: list[Path], max_lines: int = MAX_STAGE_LINES) -> str
             continue
         role = h.stem.split("-", 1)[-1] or h.stem
         secs = _sections(text)
-        asks = bool(secs.get("questions for a human"))
+        asks = any(
+            k.startswith("questions for a human")
+            and any(ln.strip(" -*.").lower() not in ("", "none", "n/a", "-") for ln in v)
+            for k, v in secs.items()
+        )
         block = [f"## {h.stem}: {role} — {'asked a human' if asks else 'handed off'}"]
         for key, label in _SECTIONS.items():
             lines = secs.get(key, [])
