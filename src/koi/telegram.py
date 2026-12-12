@@ -14,6 +14,7 @@ import urllib.request
 from typing import Any, Protocol
 
 from koi import coauthor, ops
+from koi.board import normalize_id
 
 BACKOFF_S = 60
 MAX_AGE_S = 600
@@ -126,7 +127,7 @@ class TelegramBot:
         if cmd == "show":
             return ops.show_text(e.cfg, e.board, e.store, args[0]) if args else "usage: /show T-3"
         if cmd == "why":
-            return ops.decisions_text(e.store, args[0].upper(), 8) if args else "usage: /why T-3"
+            return ops.decisions_text(e.store, normalize_id(args[0]), 8) if args else "usage: /why T-3"
         if cmd == "retry":
             if not args:
                 return "usage: /retry T-3 [note]"

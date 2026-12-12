@@ -38,6 +38,8 @@ def test_telegram_why(env):
     assert "no decisions" in say(env, f"/why {t.id}")
     e.store.decision("retry", "attempt 2", "programmer failed: boom", t.id)
     assert "retry: attempt 2 - programmer failed: boom" in say(env, f"/why {t.id.lower()}")
+    num = t.id.split("-", 1)[1].lstrip("0") or "0"
+    assert "retry: attempt 2" in say(env, f"/why {num}")
     assert "/why" in say(env, "/help")
 
 
