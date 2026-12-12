@@ -4,6 +4,7 @@
 
 ## v0.5.0 (2026-12-12)
 
+- Human actions: an action that is similar to an open one on the same ticket (same setting, word-set Jaccard ≥ 0.6) is merged into it with a `roles` list and the log says "A1 also needed by tester", instead of a new id and notification (T-230).
 - Add an optional solo lane (`lane.solo`, off by default; `lane.solo_review`): small, normal-risk tickets are built by one programmer run and skip the reviewer; medium, large and sensitive tickets keep the full pipeline. Editable with `koi settings`.
 - T-240: each agent stage gets `ctx/stages.md` (trimmed summary of earlier stages, max 40 lines) and `ctx/skeleton.md` (code outline of the touched files, max 150 lines), mentioned in the user prompt; no AI.
 
