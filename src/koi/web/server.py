@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
+from koi import __version__, executors, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -1186,6 +1186,7 @@ def workflow_view(name: str) -> dict:
             "errors": workflow_mod.validate(wf), "presets": list(workflow_mod.PRESETS),
             "preset_stages": {n: [_stage_dict(s) for s in workflow_mod.preset(n).stages] for n in workflow_mod.PRESETS},
             "kinds": list(workflow_mod.KINDS), "models": list(workflow_mod.MODELS),
+            "tools": executors.project_names(),  # stage tool dropdown; "" = the project's tool
             "roles": [n for n, _ in prompts.list_roles(paths.project_roles_dir(name))
                       if n not in prompts.STANDALONE_ROLES]}
 
