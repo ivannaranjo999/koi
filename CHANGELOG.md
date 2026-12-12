@@ -3,6 +3,9 @@
 ## Unreleased
 - Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245).
 
+## v0.5.7 (2026-12-13)
+- Issue mirror core: `issue_map` table and `koi.issues.mirror.Mirror` (render, debounce, backoff retry, marker safety; not wired into the engine yet) (T-223).
+
 ## v0.5.6 (2026-12-13)
 - `koi skills list|add|remove|assign` manage skills from the terminal (token cost per skill, `--json`, `assign -p NAME`), and `koi doctor` shows the skills each role gets and flags broken ones (T-243).
 

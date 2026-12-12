@@ -67,6 +67,16 @@ CREATE TABLE IF NOT EXISTS decisions (
     data TEXT                -- small JSON object, never secrets or prompts
 );
 CREATE INDEX IF NOT EXISTS decisions_ticket ON decisions (ticket_id, id);
+CREATE TABLE IF NOT EXISTS issue_map (   -- ticket -> mirrored issue (T-223)
+    ticket_id TEXT PRIMARY KEY,
+    provider TEXT,
+    number INTEGER,          -- NULL until the issue exists
+    url TEXT,
+    last_hash TEXT,
+    last_sync REAL,
+    fail_count INTEGER NOT NULL DEFAULT 0,
+    next_try REAL
+);
 """
 
 REASON_MAX = 200
@@ -79,7 +89,7 @@ def utcnow() -> str:
 class Store:
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.db = sqlite3.connect(path, timeout=30)
+        self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         self._migrate()
@@ -271,6 +281,27 @@ class Store:
         for r in out:
             r.pop("end")
         return out
+
+    # issue mirror -------------------------------------------------------
+    def issue_map_get(self, ticket_id: str) -> dict[str, Any] | None:
+        row = self.db.execute("SELECT * FROM issue_map WHERE ticket_id = ?", (ticket_id,)).fetchone()
+        return dict(row) if row else None
+
+    def issue_map_set(self, ticket_id: str, **fields: Any) -> None:
+        """Insert or update the mapping row; only the given columns change."""
+        cols = {"provider", "number", "url", "last_hash", "last_sync", "fail_count", "next_try"}
+        bad = set(fields) - cols
+        if bad:
+            raise ValueError(f"unknown issue_map columns: {sorted(bad)}")
+        self.db.execute("INSERT OR IGNORE INTO issue_map (ticket_id) VALUES (?)", (ticket_id,))
+        if fields:
+            sets = ", ".join(f"{k} = ?" for k in fields)
+            self.db.execute(f"UPDATE issue_map SET {sets} WHERE ticket_id = ?",
+                            (*fields.values(), ticket_id))
+        self.db.commit()
+
+    def issue_map_all(self) -> list[dict[str, Any]]:
+        return [dict(r) for r in self.db.execute("SELECT * FROM issue_map ORDER BY ticket_id")]
 
     # events -------------------------------------------------------------
     def event(self, kind: str, message: str, ticket_id: str | None = None) -> None:
