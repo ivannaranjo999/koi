@@ -336,7 +336,7 @@ def _gate_info():
     except (OSError, ValueError):
         return None
     info = data.get("gate_info") if isinstance(data, dict) else None
-    return info if isinstance(info, dict) and (data.get("supervisor") or {}).get("running") else None
+    return info if isinstance(info, dict) and (data.get("supervisor") or {}).get("running") and _pid_alive() else None
 
 
 def cmd_status(args) -> int:
@@ -588,7 +588,7 @@ def cmd_digest(args) -> int:
     cfg = _cfg(args)
     store, board = _stores(cfg)
     now = dt.datetime.now(dt.timezone.utc)
-    print(digest.render(digest.build(cfg, store, board, now=now, usage=_digest_usage(), gate_info=_gate_info())))
+    print(digest.render(digest.build(cfg, store, board, now=now, usage=_digest_usage())))
     if args.mark:
         store.set("digest_last", now.isoformat())
     return 0

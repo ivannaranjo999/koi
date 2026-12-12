@@ -90,7 +90,7 @@ def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
             for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
-def gate_line(gate_info, with_resume: bool = True) -> str:
+def gate_line(gate_info, with_resume: bool = True, with_setting: bool = True) -> str:
     """One muted sentence on why koi runs fewer agents than max_parallel; "" at full capacity or without info.
 
     Shared by `koi status` and the dashboard (/api/overview `gate_line`) so the wording is identical.
@@ -107,7 +107,7 @@ def gate_line(gate_info, with_resume: bool = True) -> str:
             text += f"; back to full about {when}"
         except (TypeError, ValueError):
             pass
-    if gate_info.get("setting"):
+    if with_setting and gate_info.get("setting"):
         text += f" (your setting: {gate_info['setting']})"
     return text
 

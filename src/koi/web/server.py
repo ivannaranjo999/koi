@@ -247,7 +247,7 @@ def overview() -> dict:
     if not ops.gate_line(gi) or not (state.get("supervisor") or {}).get("running"):
         gi = None  # full capacity, no info or an old state.json: nothing to show
     return {"version": __version__, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_line(gi, with_resume=False),
+            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_line(gi, with_resume=False, with_setting=False),
             "projects": projects, "requests": results, "disk": disk_usage(),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 

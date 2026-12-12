@@ -30,7 +30,7 @@ def test_overview_exposes_gate_line_when_limited(web):
     write_state(LIMITED)
     o = overview(web)
     assert o["gate_info"]["allowed"] == 1 and o["gate_info"]["max"] == 3
-    assert o["gate_line"] == "Slowed to 1 of 3 agents: usage is close to your limit (your setting: billing.slow_band)"
+    assert o["gate_line"] == "Slowed to 1 of 3 agents: usage is close to your limit"
 
 
 def test_overview_hidden_at_full_capacity_and_old_state(web):

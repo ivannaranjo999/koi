@@ -483,14 +483,12 @@ function gateEl(o){
   const g = o.gate_info; if (!g || !o.gate_line) return null;
   const wrap = el("span",{title:g.reason||""}, o.gate_line);
   if (g.resume_at) wrap.append("; back to full about ", relEl(g.resume_at));
-  wrap.append(" (a setting you chose");
-  if (g.setting) wrap.append(": ", el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openSettingsFor(g.setting); }}, "Settings"));
-  wrap.append(")");
+  if (g.setting) wrap.append(" (your setting: ", el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openSettingsFor(g.setting); }}, g.setting), ")");
   return wrap;
 }
 function openSettingsFor(key){
   const b = document.querySelector('.tabs button[data-tab="settings"]'); if (b) b.click();
-  setTimeout(()=>{ const f = document.querySelector(`#tab-settings [data-key="${key}"]`); if (f){ f.scrollIntoView({block:"center"}); if (f.focus) f.focus(); } }, 400);
+  setTimeout(()=>{ const f = document.querySelector(`#tab-settings input[data-key="${key}"], #tab-settings select[data-key="${key}"], #tab-settings [data-key="${key}"] input`); if (f){ f.scrollIntoView({block:"center"}); if (f.focus) f.focus(); } }, 400);
 }
 function renderAgents(o){
   const gl=$("#gateLine"), ge=gateEl(o); gl.replaceChildren(); gl.hidden=!ge; if (ge) gl.append(ge);
