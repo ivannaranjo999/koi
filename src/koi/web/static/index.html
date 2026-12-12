@@ -120,6 +120,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:#061a20;border:1px sol
 .ev.error .k,.ev.needs_human .k{color:var(--bad)}
 .ev.done .k,.ev.ready_to_merge .k{color:var(--ok)}
 .ev.idle .k{color:var(--idle)}
+.decfeed{list-style:none;margin:0;padding:0;font-size:13px}.decfeed li{padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
 .drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
 .shots{display:flex;flex-wrap:wrap;gap:8px}
 .shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
@@ -254,6 +255,11 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
     <div class="card" id="sweeps" aria-labelledby="sweeps-h" hidden>
       <h2 id="sweeps-h">Test sweeps</h2>
       <div id="sweepsList"></div>
+    </div>
+
+    <div class="card" id="decisions" aria-labelledby="decisions-h">
+      <h2 id="decisions-h">Decisions</h2>
+      <div id="decisionsList"><p class="muted small">No decisions recorded yet.</p></div>
     </div>
 
     <div class="card idea" aria-labelledby="idea-h">
@@ -693,6 +699,8 @@ async function openTicket(project, id){
     el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
     ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text))),
+    el("h2",{style:"margin-top:18px"},`Decisions (${(t.decisions||[]).length})`),
+    (t.decisions||[]).length ? decisionList(t.decisions, false) : el("p",{class:"muted small"},"No decisions recorded for this ticket yet."),
     ...((t.resolutions||[]).length ? [el("h2",{style:"margin-top:18px"},"Merge conflicts"),
       el("ul",{}, ...t.resolutions.map(r=>el("li",{}, r.text)))] : []),
     el("h2",{style:"margin-top:18px"},"Runs"), runs);
@@ -1389,10 +1397,27 @@ async function refresh(){
     await loadLan();
     await loadNeeds();
     await loadSweeps();
+    await loadDecisions();
     await renderProject();
   }catch(e){ $("#sup").textContent = "dashboard can't reach its data: "+e.message; }
 }
 const seen = new Set(); let booted = false;
+
+// Decisions feed (T-235): plain sentences from /api/decisions. Text nodes only, never innerHTML.
+function decisionList(list, withTicket){
+  return el("ul",{class:"decfeed"}, ...list.map(d=>el("li",{},
+    relEl(d.ts), " ",
+    withTicket && d.ticket_id ? el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(d.project, d.ticket_id); }}, d.ticket_id) : null,
+    withTicket && d.ticket_id ? " " : "",
+    el("span",{class:"tag"}, d.kind), " ", `${d.choice} - ${d.reason}`)));
+}
+async function loadDecisions(){
+  const box = $("#decisionsList");
+  try{
+    const list = (await api("/api/decisions?limit=8")).decisions || [];
+    box.replaceChildren(list.length ? decisionList(list, true) : el("p",{class:"muted small"},"No decisions recorded yet."));
+  }catch(e){ box.replaceChildren(el("p",{class:"muted small"},"Can't load decisions: "+e.message)); }
+}
 
 // "Needs you": open human actions from GET /api/actions (blocking first, hidden when none).
 // Agent text only ever goes in through el() as text nodes, never innerHTML.
