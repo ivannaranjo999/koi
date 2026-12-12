@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 import stat
 import subprocess
 from dataclasses import dataclass
+from pathlib import Path
 
 from koi import gitops, migrate, paths, usage
 from koi import config as config_mod
@@ -327,9 +329,68 @@ def check_brain_pending(cfg: Config) -> list[Check]:
                   "`koi up` settles them automatically", required=False)]
 
 
+_SKILL_LINK = re.compile(r"\]\(([^)\s]+)\)")
+
+
+def _skill_problems(folder: Path) -> list[str]:
+    """Why a skill would not load in a run (empty = it loads): the folder is valid, SKILL.md is readable, and
+    relative markdown links in SKILL.md point at files that exist inside the folder (the run copies only that)."""
+    from koi import skills as skills_mod
+    errs = skills_mod.problems(folder)
+    if errs:
+        return errs
+    try:
+        text = (folder / "SKILL.md").read_text(errors="replace")
+    except OSError as e:
+        return [f"SKILL.md unreadable: {e.strerror or e}"]
+    root = folder.resolve()
+    for target in _SKILL_LINK.findall(text):
+        rel = target.split("#", 1)[0]
+        if not rel or rel.startswith("#") or "://" in rel or rel.startswith("mailto:"):
+            continue
+        try:
+            (folder / rel).resolve().relative_to(root)
+        except ValueError:
+            errs.append(f"link {rel} points outside the skill folder")
+            continue
+        if not (folder / rel).exists():
+            errs.append(f"link {rel} not found")
+    return errs
+
+
+def check_skills(cfg: Config) -> list[Check]:
+    """Per role: the skills it gets (bundled or user) and whether each loads. Warnings only."""
+    from koi import skills as skills_mod
+    roles = getattr(getattr(cfg, "skills", None), "roles", None) or {}
+    if not roles:
+        return [Check("skills", True, "none assigned to a role (koi skills list; koi skills assign ROLE NAME)",
+                      required=False)]
+    known = skills_mod.discover()
+    out: list[Check] = []
+    for role in sorted(roles):
+        good, bad = [], []
+        for name in roles[role] or []:
+            sk = known.get(name)
+            if sk is None:
+                bad.append(f"{name} (not found)")
+                continue
+            errs = _skill_problems(sk.path)
+            if errs:
+                bad.append(f"{name} ({'; '.join(errs)})")
+            else:
+                good.append(f"{name} [{sk.source}]")
+        detail = ", ".join(good) or "none"
+        if bad:
+            detail += "; broken: " + "; ".join(bad)
+        out.append(Check(f"skills {role}", not bad, detail,
+                         "fix the skill (koi skills list) or unassign it (koi skills assign ROLE ...)" if bad else "",
+                         required=False))
+    return out
+
+
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills):
         checks.extend(fn(cfg))
     return checks
 
