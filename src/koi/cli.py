@@ -1320,6 +1320,12 @@ def cmd_mcp(args) -> int:
     return mcp_cli.run(args)
 
 
+def cmd_skills(args) -> int:
+    from koi import skills_cli
+
+    return skills_cli.run(args)
+
+
 def cmd_workflow(args) -> int:
     if args.action is None:
         _missing("workflow", "action")
@@ -1377,6 +1383,12 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "disable": "keep the definition but leave the server out of every run",
         "import": "copy servers you pick from .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml (added disabled and unassigned)",
         "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it; comments inside the workflow block are lost)",
+    }},
+    "skills": {"action": {
+        "list": "every skill with its source, the roles that get it, its token cost and folder size (`--json`; `-p NAME` shows a project's roles)",
+        "add": "copy a local folder with SKILL.md into your skills folder: koi skills add PATH (`--force` replaces one of the same name)",
+        "remove": "delete one of your own skills: koi skills remove NAME (refused while a role or stage still uses it)",
+        "assign": "set the skills a role gets: koi skills assign ROLE NAME... [-p NAME] (`--clear` removes the role's list)",
     }},
     "workflow": {
         "action": {
@@ -1712,6 +1724,24 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
                    help="this project's level (same as the global -p NAME); without it: machine-wide (assign: the repo's project)")
     s.set_defaults(fn=cmd_mcp)
+
+    s = sub.add_parser("skills", help="manage skills (list, add, remove, assign)",
+                       description="Skills are folders with a SKILL.md that a role's runs get (see README: Skills). "
+                                   "`list` shows each skill's source, the roles that get it and its token cost. "
+                                   "`add PATH` copies a local folder into config/skills/ (no network). `remove NAME` "
+                                   "deletes one of your own skills. `assign ROLE NAME...` sets the list for a role: "
+                                   "machine-wide, or with -p NAME for one project (--clear removes it). "
+                                   "`koi doctor` shows what each role gets and flags broken skills.",
+                       epilog="Examples: koi skills list --json | koi skills add ~/src/my-skill | "
+                              "koi skills assign programmer my-skill -p demo | koi skills assign programmer --clear")
+    s.add_argument("action", nargs="?", choices=["list", "add", "remove", "assign"])
+    s.add_argument("names", nargs="*", metavar="ARG", help="add: PATH; remove: NAME; assign: ROLE then skill NAMEs")
+    s.add_argument("--json", action="store_true", help="list: print JSON")
+    s.add_argument("--force", action="store_true", help="add: replace a user skill of the same name")
+    s.add_argument("--clear", action="store_true", help="assign: remove the role's skill list")
+    s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
+                   help="assign/list: this project's level (same as the global -p NAME); without it: machine-wide")
+    s.set_defaults(fn=cmd_skills)
 
     s = sub.add_parser("image", help="agent image")
     s.add_argument("action", choices=["build"])

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.5.6 (2026-12-13)
+- `koi skills list|add|remove|assign` manage skills from the terminal (token cost per skill, `--json`, `assign -p NAME`), and `koi doctor` shows the skills each role gets and flags broken ones (T-243).
+
 ## v0.5.5 (2026-12-12)
 - T-244: bundled `ui-ux-pro-max` skill (MIT, v2.15.0, see `NOTICE`) assigned to the `uiux` role by default; its `SKILL.md` examples run `scripts/search.py` from the skill folder.
 
