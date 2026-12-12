@@ -6,6 +6,8 @@
 
 - T-236: `koi cost --overhead [--json]` and a section in `koi models` report multi-agent overhead without AI (stage tokens/cache share/turns, split vs unsplit, parallel overlap ignoring union-merge files like CHANGELOG.md, turns before first edit).
 
+- `koi why T-N` (and Telegram `/why`) shows the latest decisions koi took for a ticket in plain words; `koi show` and `koi status` list the latest ones, and the dashboard has a Decisions panel, a ticket-drawer section and `GET /api/decisions`.
+
 ## v0.4.1 (2026-12-12)
 
 - T-232: queue order is now bug fixes first, then priority (1 before 5), then closer to done (later stage), then fewer overlapping `touches`, then ticket number; this reverses the T-132 rule that put later stages before priority for non-bug tickets.

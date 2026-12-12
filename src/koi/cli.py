@@ -449,6 +449,16 @@ def cmd_show(args) -> int:
     return 0
 
 
+def cmd_why(args) -> int:
+    cfg = _cfg(args)
+    store, board = _stores(cfg)
+    tid = _pick_ticket(args, board, "why")
+    if tid is None:
+        return 1
+    print(ops.decisions_text(store, normalize_id(tid), max(1, args.limit)))
+    return 0
+
+
 def cmd_set_status(args, status: str, note: str) -> int:
     cfg = _cfg(args)
     board = Board.for_config(cfg)
@@ -1565,6 +1575,11 @@ def _build_parser() -> argparse.ArgumentParser:
     s = sub.add_parser("show", help="show a ticket, its latest handoff and runs", epilog=HINT)
     s.add_argument("id", nargs="?")
     s.set_defaults(fn=cmd_show)
+
+    s = sub.add_parser("why", help="why koi did what it did with a ticket (latest decisions in plain words)", epilog=HINT)
+    s.add_argument("id", nargs="?")
+    s.add_argument("--limit", type=int, default=10, help="how many decisions (default 10)")
+    s.set_defaults(fn=cmd_why)
 
     s = sub.add_parser("actions", help="list or resolve what agents asked you to do (human_actions)")
     s.add_argument("action", choices=["list", "resolve", "apply"], nargs="?", default="list")
