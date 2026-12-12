@@ -2,9 +2,15 @@
 
 ## Unreleased
 
+## v0.4.2 (2026-12-12)
+
+- T-236: `koi cost --overhead [--json]` and a section in `koi models` report multi-agent overhead without AI (stage tokens/cache share/turns, split vs unsplit, parallel overlap ignoring union-merge files like CHANGELOG.md, turns before first edit).
+
 ## v0.4.1 (2026-12-12)
 
 - T-232: queue order is now bug fixes first, then priority (1 before 5), then closer to done (later stage), then fewer overlapping `touches`, then ticket number; this reverses the T-132 rule that put later stages before priority for non-bug tickets.
+
+- Decision records: the engine writes one structured record (kind, choice, plain-words reason, small JSON data) to a new `decisions` table in `state.db` for each start, model choice, split, pacing hold, merge, resolver, release, retry and needs-human decision (old databases get the table on open; display comes later).
 
 ## v0.4.0 (2026-12-12)
 

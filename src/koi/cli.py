@@ -557,6 +557,14 @@ def cmd_usage(args) -> int:
 def cmd_cost(args) -> int:
     cfg = _cfg(args)
     store, board = _stores(cfg)
+    if args.overhead:
+        import json as _json
+
+        from koi import overhead
+
+        rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo)
+        print(_json.dumps(rep, indent=2) if args.json else overhead.report_text(rep))
+        return 0
     print(ops.cost_text(cfg, store, board, args.period))
     return 0
 
@@ -649,7 +657,15 @@ def cmd_models(args) -> int:
     if args.role:
         rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
                "picks": [p for p in rep["picks"] if p["role"] == args.role]}
-    print(_json.dumps(rep, indent=2) if args.json else modelstats.report_text(rep, args.role))
+    from koi import overhead
+
+    oh = overhead.report(store, Board.for_config(cfg), repo=cfg.repo)
+    if args.json:
+        print(_json.dumps({**rep, "overhead": oh}, indent=2))
+    else:
+        print(modelstats.report_text(rep, args.role))
+        print()
+        print(overhead.report_text(oh))
     return 0
 
 
@@ -1594,6 +1610,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = sub.add_parser("cost", help="spend per role, per ticket and the 5 most expensive runs")
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
+    s.add_argument("--overhead", action="store_true",
+                   help="multi-agent overhead per ticket and stage, split vs unsplit, parallel overlap (free)")
+    s.add_argument("--json", action="store_true", help="machine-readable output (with --overhead)")
     s.set_defaults(fn=cmd_cost)
 
     s = sub.add_parser("digest", help="what happened and what comes next, plain text (free)")
@@ -1605,7 +1624,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("name", nargs="?", help="job name (for run)")
     s.set_defaults(fn=cmd_jobs)
 
-    s = sub.add_parser("models", help="learned model scores per role and what koi would pick now (free)")
+    s = sub.add_parser("models", help="learned model scores per role and what koi would pick now, plus the overhead section (free; the overhead section ignores --role)")
     s.add_argument("--role", help="only this role (planner, programmer, ...)")
     s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cmd_models)
