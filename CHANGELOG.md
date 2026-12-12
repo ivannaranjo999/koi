@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Skills core: bundled and user skills (`SKILL.md` folders) assigned per role (`skills.roles`) or workflow stage (`skills:`), copied into each run's `ctx/skills/` and listed in its prompt (T-242)
+
 ## v0.5.0 (2026-12-12)
 
 - Add an optional solo lane (`lane.solo`, off by default; `lane.solo_review`): small, normal-risk tickets are built by one programmer run and skip the reviewer; medium, large and sensitive tickets keep the full pipeline. Editable with `koi settings`.

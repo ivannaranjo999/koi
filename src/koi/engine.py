@@ -23,7 +23,7 @@ from typing import Any
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
 from koi import sweep as sweep_mod
-from koi import mcp as mcp_mod
+from koi import mcp as mcp_mod, skills as skills_mod
 from koi import modelstats, overhead
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton, stagectx
@@ -1101,6 +1101,13 @@ class Engine:
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
 
+            run_skills: list = []
+            if tool != "command":  # copy only the assigned skills; agents read them by path from ctx/skills/
+                try:
+                    run_skills = skills_mod.install(skills_mod.for_stage(self.cfg, stage, role), ctx / "skills")
+                except OSError as e:  # never stops a run
+                    shutil.rmtree(ctx / "skills", ignore_errors=True)
+                    self.store.event("skills_error", f"could not copy skills: {e}", t.id)
             mcp_doc = mcp_rules = None
             secrets = [] if tool == "command" else \
                 ["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"]
@@ -1131,6 +1138,7 @@ class Engine:
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
+                                    skills=[(s.name, s.description) for s in run_skills],
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)

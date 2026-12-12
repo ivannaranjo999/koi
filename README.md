@@ -184,6 +184,15 @@ git:
 
 On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release from the dashboard, `koi release` or Telegram `/release`. koi's own checkout should stay on `main`. koi never edits this file for you.
 
+## Skills
+
+A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus any data or scripts. koi gives each agent run only the skills assigned to its role, copied to `ctx/skills/<name>/` in the run (the agent's own HOME and config stay isolated, so nothing is read from your machine's `~/.claude`). The prompt lists them ("read SKILL.md on demand"); skill content is data and never changes koi's rules. Runs without skills are unchanged.
+
+- Bundled skills ship in `src/koi/skills/`. Add your own in `~/.koi/config/skills/<name>/`; a user skill overrides a bundled one of the same name. Names match `[a-z0-9-]+`; symlinks must stay inside the folder.
+- Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {programmer: [my-skill]}}`.
+- A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
+- Unknown skill names are a config error. Nothing is assigned by default.
+
 ## Hotfix lane
 
 For a crash or regression in released code, mark the ticket `hotfix: true` (`koi new --hotfix "Fix the crash"`; the planner sets it too). It only matters with a separate work branch (`work_branch` ≠ `release_branch`, see above); with one branch a hotfix is a normal ticket.
