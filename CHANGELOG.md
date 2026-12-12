@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.2 (2026-12-12)
+
 - T-236: `koi cost --overhead [--json]` and a section in `koi models` report multi-agent overhead without AI (stage tokens/cache share/turns, split vs unsplit, parallel overlap ignoring union-merge files like CHANGELOG.md, turns before first edit).
 
 ## v0.4.1 (2026-12-12)
