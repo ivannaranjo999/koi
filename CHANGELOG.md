@@ -2,6 +2,7 @@
 
 ## Unreleased
 - `koi image build` also labels the image `koi.browser`; `koi doctor` ("agent image current"), `koi status` and the dashboard warn when the agent image is older than the code (T-227).
+- Agents are told whether the docker agent image has `koi-shot`: a line in the user prompt (nothing for the local runner or when the image cannot be inspected) (T-229).
 
 ## v0.5.2 (2026-12-12)
 
