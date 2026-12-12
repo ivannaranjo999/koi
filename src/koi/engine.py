@@ -349,6 +349,8 @@ class Engine:
                 last = self.store.get("brain_maint_at")
                 if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < 600:
                     return None
+            # Weekly line first: an idle project (same HEAD) must still get it. Cheap: a stored marker.
+            self.weekly_overhead(now)
             head = gitops.git("rev-parse", "HEAD", cwd=self.cfg.repo, check=False).strip()
             if not force and head and head == self.store.get("brain_maint_sha"):
                 return None
@@ -365,7 +367,6 @@ class Engine:
             if self.cfg.brain.skeleton:
                 written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
             brainmaint.write_attention(self.cfg.dir / "brain-attention.md", lines)
-            self.weekly_overhead(now)
             self.store.set("brain_maint_sha", head)
             self.store.event("brain_maint", f"fixed {len(fixed)}, attention {len(lines)}, "
                                             f"skeleton rewritten {len(written)}")

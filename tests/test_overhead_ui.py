@@ -31,6 +31,7 @@ def test_api_summary_with_runs_and_panel_in_page(web, home):
     assert "Weekly overhead" not in d["text"] and "Multi-agent overhead" in d["text"]
     html = (server.STATIC / "index.html").read_text()
     assert 'id="overheadPanel"' in html and "/overhead`" in html
+    assert 'if (state.tab==="runs") loadOverhead(name)' in html  # fetched only on the Runs tab
 
 
 def test_weekly_line_written_once_per_week(cfg):
@@ -46,6 +47,23 @@ def test_weekly_line_written_once_per_week(cfg):
     _run(e.store, "T-002", 1.0, (t0 + dt.timedelta(days=8)).isoformat())
     assert e.weekly_overhead(t0 + dt.timedelta(days=15)) is True
     assert log.read_text().count("Weekly overhead:") == 2
+
+
+def test_weekly_line_written_on_idle_project_with_same_head(cfg):
+    e = _setup(cfg)
+    now = dt.datetime.now(dt.timezone.utc)
+    _run(e.store, "T-001", 2.0, (now - dt.timedelta(days=1)).isoformat())
+    assert e.brain_housekeeping(force=True) is not None  # records HEAD and writes the first weekly line
+    log = cfg.dir / "brain" / "Log.md"
+    assert log.read_text().count("Weekly overhead:") == 1
+    # a week later, no new commit (HEAD unchanged) and housekeeping is due again: the line must still come
+    e.store.set("overhead_weekly_at", (now - dt.timedelta(days=8)).isoformat())
+    e.store.set("brain_maint_at", (now - dt.timedelta(hours=1)).isoformat())
+    assert e.brain_housekeeping() is None  # HEAD unchanged: nothing else to do
+    assert log.read_text().count("Weekly overhead:") == 2
+    e.store.set("brain_maint_at", (now - dt.timedelta(hours=2)).isoformat())
+    e.brain_housekeeping()
+    assert log.read_text().count("Weekly overhead:") == 2  # marker is fresh: no duplicate
 
 
 def test_weekly_line_none_without_runs():

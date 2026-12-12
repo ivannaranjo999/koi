@@ -604,7 +604,7 @@ async function renderProject(){
   board.scrollLeft = keepLeft;
   renderDeps(name, d);
   // runs
-  loadOverhead(name);
+  if (state.tab==="runs") loadOverhead(name);
   const runs = $("#runsTable"); runs.replaceChildren();
   const tb = el("tbody");
   for (const r of d.runs) tb.append(el("tr",{},
@@ -747,8 +747,12 @@ async function loadShots(project, id){
 }
 
 // ---- Overhead panel (Runs tab, last 7 days) from /api/projects/<n>/overhead; hidden when there is no data.
+// Fetched only while the Runs tab is open, and at most once a minute per project (the page re-renders every 4 s).
+const OH = {name:null, at:0};
 async function loadOverhead(name){
   const box = $("#overheadPanel");
+  if (OH.name===name && Date.now()-OH.at < 60000) return;
+  OH.name = name; OH.at = Date.now();
   let d; try{ d = await api(`/api/projects/${name}/overhead`); }catch(e){ box.hidden = true; return; }
   const s = d.summary;
   if (name!==state.selected) return;
@@ -1530,7 +1534,7 @@ $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running age
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
   document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
   for (const t of ["board","deps","runs","models","maintenance","release","history","summary","settings","workflow","mcp"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
-  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance();
+  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance(); if (state.tab==="runs" && state.selected) loadOverhead(state.selected);
 }));
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
