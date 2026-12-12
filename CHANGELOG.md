@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.5.7 (2026-12-13)
 - Issue mirror core: `issue_map` table and `koi.issues.mirror.Mirror` (render, debounce, backoff retry, marker safety; not wired into the engine yet) (T-223).
 
 ## v0.5.6 (2026-12-13)
