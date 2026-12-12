@@ -5,6 +5,7 @@
 ## v0.5.4 (2026-12-12)
 - Agents are told whether the docker agent image has `koi-shot`: a line in the user prompt (nothing for the local runner, a missing image, or when the image cannot be inspected) (T-229).
 
+- T-244: bundled `ui-ux-pro-max` skill (MIT, v2.15.0, see `NOTICE`) assigned to the `uiux` role by default; its `SKILL.md` examples run `scripts/search.py` from the skill folder.
 ## v0.5.3 (2026-12-12)
 - koi rebuilds a stale agent image itself in the background (idle job `image_rebuild`: temporary tag, then retag; the old image keeps working, a failed build is logged and retried later); uiux and tester runs wait while that rebuild is due (T-228).
 - `koi image build` also labels the image `koi.browser`; `koi doctor` ("agent image current"), `koi status` and the dashboard warn when the agent image is older than the code (T-227).

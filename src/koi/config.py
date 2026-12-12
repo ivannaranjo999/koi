@@ -189,6 +189,9 @@ class McpConfig:
         return mcp_mod.load_servers(self.servers)
 
 
+DEFAULT_SKILL_ROLES = {"uiux": ["ui-ux-pro-max"]}  # bundled default; a project clears it with `uiux: []`
+
+
 @dataclass
 class SkillsConfig:
     roles: dict = field(default_factory=dict)  # role -> skill names copied into that role's runs (see koi.skills)
@@ -310,6 +313,10 @@ def _build_skills(raw: Any) -> SkillsConfig:
     s = _build(SkillsConfig, raw)
     if s.roles is None:
         s.roles = {}
+    if isinstance(s.roles, dict):
+        known = skills_mod.discover()
+        defaults = {r: n for r, n in DEFAULT_SKILL_ROLES.items() if all(x in known for x in n)}
+        s.roles = {**defaults, **s.roles}  # a role set by the user (even `[]`) replaces the default
     errors = skills_mod.check_roles(s.roles)
     if errors:
         raise ValueError("invalid skills: " + "; ".join(errors))
