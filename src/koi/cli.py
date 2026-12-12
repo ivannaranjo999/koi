@@ -562,7 +562,7 @@ def cmd_cost(args) -> int:
 
         from koi import overhead
 
-        rep = overhead.report(store, board, ops.period_start(args.period).isoformat())
+        rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo)
         print(_json.dumps(rep, indent=2) if args.json else overhead.report_text(rep))
         return 0
     print(ops.cost_text(cfg, store, board, args.period))
@@ -659,7 +659,7 @@ def cmd_models(args) -> int:
                "picks": [p for p in rep["picks"] if p["role"] == args.role]}
     from koi import overhead
 
-    oh = overhead.report(store, Board.for_config(cfg))
+    oh = overhead.report(store, Board.for_config(cfg), repo=cfg.repo)
     if args.json:
         print(_json.dumps({**rep, "overhead": oh}, indent=2))
     else:
@@ -1624,7 +1624,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("name", nargs="?", help="job name (for run)")
     s.set_defaults(fn=cmd_jobs)
 
-    s = sub.add_parser("models", help="learned model scores per role and what koi would pick now (free)")
+    s = sub.add_parser("models", help="learned model scores per role and what koi would pick now, plus the overhead section (free; the overhead section ignores --role)")
     s.add_argument("--role", help="only this role (planner, programmer, ...)")
     s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cmd_models)

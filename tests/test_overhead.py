@@ -135,3 +135,29 @@ def test_conflicts_limited_to_period(env):
     assert overhead.overlaps(rows, board, store, since_iso=cutoff)["conflicts"] == 0
     rep = overhead.report(store, board, since_iso=cutoff)
     assert rep["overlap"]["pairs"] and rep["overlap"]["conflicts"] == 0
+
+
+@pytest.mark.parametrize("use_repo", [False, True])
+def test_overlap_ignores_changelog_only_share(env, tmp_path, use_repo):
+    store, board = env
+    repo = tmp_path if use_repo else None  # tmp_path is not a git repo: CHANGELOG.md still recognised
+    a = mk(board, touches=["CHANGELOG.md", "a.py"])
+    b = mk(board, touches=["CHANGELOG.md", "b.py"])
+    run(store, a, "programmer", 1, 0, 30)
+    run(store, b, "programmer", 1, 10, 40)
+    store.event("conflict", "resolution=resolver files=CHANGELOG.md", b)
+    o = overhead.overlaps(overhead._runs(store, None), board, store, repo=repo)
+    assert o["pairs"] == [] and o["conflicts"] == 0
+    assert overhead.report(store, board, repo=repo)["overlap"]["pairs"] == []
+
+
+@pytest.mark.parametrize("use_repo", [False, True])
+def test_overlap_real_shared_file_without_changelog(env, tmp_path, use_repo):
+    store, board = env
+    repo = tmp_path if use_repo else None
+    a = mk(board, touches=["CHANGELOG.md", "a.py", "src/x.py"])
+    b = mk(board, touches=["CHANGELOG.md", "b.py", "src/x.py"])
+    run(store, a, "programmer", 1, 0, 30)
+    run(store, b, "programmer", 1, 10, 40)
+    o = overhead.overlaps(overhead._runs(store, None), board, store, repo=repo)
+    assert o["pairs"] == [{"tickets": [a, b], "shared": ["src/x.py"]}]

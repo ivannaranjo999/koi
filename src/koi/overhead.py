@@ -128,9 +128,19 @@ def _share(a: list[str], b: list[str]) -> list[str]:
     return sorted(set(out))
 
 
-def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso: str | None = None) -> dict:
-    """Ticket pairs whose runs were active at the same time and share `touches`, plus the resolver
-    runs and conflict events of the tickets involved."""
+def _effective(repo, t) -> list[str]:
+    """koi's own overlap rule: `touches` without union-merge files (CHANGELOG.md never conflicts)."""
+    if repo is None:
+        return [p for p in t.touches if (p.strip().lstrip("./") or p) != "CHANGELOG.md"]
+    from koi import ops  # lazy: keep this module free of import cycles
+    return ops.effective_touches(repo, t)
+
+
+def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso: str | None = None,
+             repo=None) -> dict:
+    """Ticket pairs whose runs were active at the same time and share `touches` (union-merge files
+    such as CHANGELOG.md excluded, as the scheduler does), plus the resolver runs and conflict events
+    of the tickets involved."""
     now = now or dt.datetime.now(dt.timezone.utc)
     spans: dict[str, tuple[dt.datetime, dt.datetime]] = {}
     for r in rows:
@@ -140,7 +150,7 @@ def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso:
         e = _parse(r["ended_at"]) or now
         old = spans.get(r["ticket_id"])
         spans[r["ticket_id"]] = (min(old[0], s), max(old[1], e)) if old else (s, e)
-    touches = {t.id: t.touches for t in board.tickets()} if board is not None else {}
+    touches = {t.id: _effective(repo, t) for t in board.tickets()} if board is not None else {}
     ids = sorted(spans)
     pairs = []
     for i, a in enumerate(ids):
@@ -158,10 +168,10 @@ def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso:
             "resolver_cost": sum(float(r["cost_usd"] or 0) for r in res_runs), "conflicts": conflicts}
 
 
-def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None) -> dict:
+def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None, repo=None) -> dict:
     rows = _runs(store, since_iso)
     return {"stages": stages(rows), "split": split_vs_unsplit(rows, board),
-            "overlap": overlaps(rows, board, store, now, since_iso)}
+            "overlap": overlaps(rows, board, store, now, since_iso, repo)}
 
 
 def _na(v, fmt="{}"):
