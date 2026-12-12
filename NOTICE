@@ -12,7 +12,8 @@ ui-ux-pro-max (src/koi/skills/ui-ux-pro-max/)
             standard library and make no network calls.
   Modified: SKILL.md command examples call scripts/search.py relative to the skill folder instead of
             "${CLAUDE_PLUGIN_ROOT}/.claude/skills/ui-ux-pro-max/scripts/search.py", and the pointer to the
-            upstream README (not bundled) was dropped.
+            upstream README (not bundled) was dropped; the
+            "invoke by full path" sentence was reworded to say to run from the skill folder.
 
 Permission is granted under the MIT License to use, copy, modify, merge, publish, distribute, sublicense
 and sell copies of the software, provided the copyright notice and permission notice are included. The

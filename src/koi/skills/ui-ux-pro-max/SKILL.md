@@ -36,7 +36,7 @@ For the full rule list per category (all 119 UX guidelines with rationale), read
 
 ## Running the search tool
 
-The search script lives inside this skill's own directory, not the project directory. Always invoke it by its full path — do not assume a particular working directory:
+The search script lives inside this skill's own directory (where `scripts/` is), not the project directory. Run the commands from this skill folder; the run's prompt gives the path to this SKILL.md:
 
 ```bash
 python scripts/search.py "<query>" --domain <domain>
