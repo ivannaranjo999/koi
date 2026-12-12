@@ -1322,11 +1322,14 @@ class Engine:
             new = human_actions.normalize(result.get("human_actions"), role)
             if not new:
                 return
-            allv, added = human_actions.merge(self.board.get(t.id), new)
-            if not added:
+            allv, added, merged = human_actions.merge(self.board.get(t.id), new)
+            if not added and not merged:
                 return
-            self.board.update(t.id, human_actions=allv,
-                              log=f"{role}: needs you: " + "; ".join(human_actions.describe(a) for a in added))
+            lines = [f"{role}: needs you: " + "; ".join(human_actions.describe(a) for a in added)] if added else []
+            for a, r in merged:  # same as an open action: logged only, no notification and no new id
+                lines.append(f"{a['id']} also needed by {r}" if r else f"{a['id']} now blocking")
+                self.store.event("human_action_merged", lines[-1], t.id)
+            self.board.update(t.id, human_actions=allv, log="; ".join(lines))
             for a in added:
                 self.store.event("human_action", f"{a['id']} {a['what']}", t.id)
                 text = f"{t.id} “{t.title}”: {role} needs you to do something{' (blocks done)' if a['blocking'] else ''}: {a['what']}"
@@ -2199,7 +2202,7 @@ class Engine:
                   "why": why, "how": f"git checkout {work} && git merge {rel}; resolve the conflicts, commit, push",
                   "blocking": False, "role": "coordinator", "status": "open"}
         try:
-            allv, added = human_actions.merge(self.board.get(t.id), [action])
+            allv, _added, _merged = human_actions.merge(self.board.get(t.id), [action])
             self.board.update(t.id, human_actions=allv, log=f"hotfix merge-back needs you: {why}")
         except Exception as e:  # noqa: BLE001 - the notification below still reaches the owner
             self.store.event("human_action_error", f"could not record merge-back action: {e}", t.id)
