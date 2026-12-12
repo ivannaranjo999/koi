@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
+from koi import __version__, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -446,6 +446,14 @@ def sweeps_view() -> dict:
 def models_view(name: str) -> dict:
     cfg = load_project(name)
     return modelstats.report(Store(cfg.db_path), cfg)
+
+
+def overhead_view(name: str) -> dict:
+    """Overhead of the last 7 days for the dashboard panel; `summary` is null when there is no data."""
+    cfg = load_project(name)
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).isoformat()
+    rep = overhead.report(Store(cfg.db_path), Board.for_config(cfg), since)
+    return {"summary": overhead.summary(rep), "report": rep, "text": overhead.report_text(rep)}
 
 
 def transcript(name: str, run_id: int) -> dict:
@@ -1305,6 +1313,7 @@ GETS = [
     (re.compile(r"/api/devices"), lambda m: {"devices": devices.list_devices()}),
     (re.compile(r"/api/projects/([^/]+)/jobs"), lambda m: jobs_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/models"), lambda m: models_view(m.group(1))),
+    (re.compile(r"/api/projects/([^/]+)/overhead"), lambda m: overhead_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/history"), lambda m: history(m.group(1))),

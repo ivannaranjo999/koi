@@ -24,7 +24,7 @@ from koi import budget as budget_mod
 from koi.background import BackgroundPool
 from koi import sweep as sweep_mod
 from koi import mcp as mcp_mod
-from koi import modelstats
+from koi import modelstats, overhead
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton
 from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts
@@ -325,6 +325,19 @@ class Engine:
         except Exception as e:
             self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
 
+    def weekly_overhead(self, now: dt.datetime) -> bool:
+        """Once per 7 days append one overhead line (no AI) to the brain Log. True when written."""
+        last = self.store.get("overhead_weekly_at")
+        if last and now - dt.datetime.fromisoformat(last) < dt.timedelta(days=7):
+            return False
+        since = (now - dt.timedelta(days=7)).isoformat()
+        line = overhead.weekly_line(overhead.report(self.store, self.board, since, repo=self.cfg.repo))
+        self.store.set("overhead_weekly_at", now.isoformat())
+        if not line:
+            return False
+        brain_mod.record_note(self.cfg.brain_dir, line, now.date().isoformat())
+        return True
+
     def brain_housekeeping(self, force: bool = False) -> dict[str, Any] | None:
         """AI-free brain upkeep: fix and check the map notes, refresh the code skeleton, write the attention
         file. Throttled (10 min, same HEAD skipped unless `force`). Never raises, never touches tickets."""
@@ -352,6 +365,7 @@ class Engine:
             if self.cfg.brain.skeleton:
                 written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
             brainmaint.write_attention(self.cfg.dir / "brain-attention.md", lines)
+            self.weekly_overhead(now)
             self.store.set("brain_maint_sha", head)
             self.store.event("brain_maint", f"fixed {len(fixed)}, attention {len(lines)}, "
                                             f"skeleton rewritten {len(written)}")
