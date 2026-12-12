@@ -351,7 +351,24 @@ def ticket_detail(name: str, tid: str) -> dict:
                 {"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
                  "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
                 for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"], []),
+            "decisions": _part(warnings, "decisions", lambda: [
+                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False)} for d in store.decisions(t.id, 20)], []),
             "warnings": warnings}
+
+
+def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
+    """Decision records, newest first, each with its plain sentence. Without `project`: all projects (global feed)."""
+    limit = max(1, min(limit, 200))
+    out = []
+    for name in ([project] if project else config_mod.projects()):
+        try:
+            for d in Store(load_project(name).db_path).decisions(normalize_id(ticket) if ticket else None, limit):
+                out.append({**d, "project": name, "text": ops.decision_text(d, ticket=False), "ts": _iso_local(d["ts"])})
+        except Exception:
+            if project:
+                raise
+    out.sort(key=lambda d: d["ts"], reverse=True)
+    return {"decisions": out[:limit]}
 
 
 def _part(warnings: list[str], label: str, fn, default):
@@ -1465,6 +1482,13 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 if m:
                     body, ctype = shot_file(m.group(1), int(m.group(2)), unquote(m.group(3)))
                     return self._send(200, body, ctype)
+                if path == "/api/decisions":
+                    q = parse_qs(urlparse(self.path).query)
+                    try:
+                        lim = int((q.get("limit") or ["30"])[0])
+                    except ValueError:
+                        lim = 30
+                    return self._json(200, decisions_view((q.get("project") or [None])[0], (q.get("ticket") or [None])[0], lim))
                 if path == "/api/mcp":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, mcp_view((q.get("project") or [None])[0]))

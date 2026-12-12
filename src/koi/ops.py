@@ -112,6 +112,23 @@ def gate_line(gate_info, with_resume: bool = True, with_setting: bool = True) ->
     return text
 
 
+def decision_text(d: dict, ticket: bool = True) -> str:
+    """One decision record as a plain sentence: `12-12 13:51 T-3 model: sonnet - why`. Shared by CLI, web and Telegram."""
+    try:
+        ts = dt.datetime.fromisoformat(d["ts"]).astimezone().strftime("%m-%d %H:%M")
+    except (KeyError, ValueError, TypeError):
+        ts = ""
+    who = f"{d['ticket_id']} " if ticket and d.get("ticket_id") else ""
+    return f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
+
+
+def decisions_text(store: Store, tid: str | None = None, limit: int = 10) -> str:
+    rows = store.decisions(tid, limit)
+    if not rows:
+        return f"no decisions recorded for {tid} yet" if tid else "no decisions recorded yet"
+    return "\n".join(decision_text(d, ticket=tid is None) for d in rows)
+
+
 def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None,
                 gate_info=None) -> str:
     state = "running" if running else "stopped"
@@ -165,6 +182,10 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     if broken:
         lines.append("broken tickets (koi skips them; " + broken[0].HINT + "):")
         lines += [f"  ✗ {b.describe()}" for b in broken]
+    decs = store.decisions(None, 3)
+    if decs:
+        lines.append("last decisions (koi why <ticket> for more):")
+        lines += [f"  {decision_text(d)}"[:160] for d in decs]
     events = store.events(5)
     if events:
         lines.append("recent:")
@@ -195,6 +216,10 @@ def show_text(cfg, board: Board, store: Store, tid: str) -> str:
     hs = board.handoffs(t.id)
     if hs:
         lines += [f"--- latest handoff: {hs[-1].name} ---", hs[-1].read_text()]
+    decs = store.decisions(t.id, 5)
+    if decs:
+        lines.append("--- decisions (koi why for more) ---")
+        lines += [f"  {decision_text(d, ticket=False)}" for d in decs]
     runs = store.runs(t.id, 10)
     if runs:
         lines.append("--- runs ---")
