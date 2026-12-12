@@ -39,6 +39,7 @@ header{display:flex;align-items:center;gap:18px;padding:16px 24px;border-bottom:
 .bar>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad));}
 .bar>b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.6}
 main{padding:20px 24px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;max-width:1600px;margin:0 auto}
+@media (min-width:701px){.gate-compact{display:none}}
 @media (max-width:1100px){main{grid-template-columns:1fr}}
 .card{background:linear-gradient(180deg,var(--card),#0d2f3a);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin:0 0 12px;font-weight:600}
@@ -309,6 +310,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
   <aside>
     <div class="card">
       <h2>Agents in the pond</h2>
+      <div id="gateLine" class="small muted" style="margin-bottom:8px" hidden></div>
       <div id="agents"></div>
     </div>
     <div class="card" style="margin-top:20px">
@@ -422,6 +424,7 @@ function renderHeader(o){
       m.append(el("div",{class:"meter"}, el("div",{class:"lbl"}, el("span",{}, w.name), el("span",{}, `${Math.round(w.pct)}%`+(w.resets?` · resets ${fmtTime(w.resets)}`:" · reset time unknown"))), bar));
     }
   } else m.append(el("span",{class:"muted small"}, o.gate || "usage: n/a"));
+  if (o.gate_line) m.append(el("span",{class:"muted small gate-compact",title:o.gate_info&&o.gate_info.reason||""}, o.gate_line));
   if (o.gate) m.title = o.gate;
   const d = $("#disk");
   d.hidden = !o.disk;
@@ -476,7 +479,21 @@ function digestCard(d){
     d.first.length ? line("Runs first:", list(d.first)) : null);
 }
 
+function gateEl(o){
+  const g = o.gate_info; if (!g || !o.gate_line) return null;
+  const wrap = el("span",{title:g.reason||""}, o.gate_line);
+  if (g.resume_at) wrap.append("; back to full about ", relEl(g.resume_at));
+  wrap.append(" (a setting you chose");
+  if (g.setting) wrap.append(": ", el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openSettingsFor(g.setting); }}, "Settings"));
+  wrap.append(")");
+  return wrap;
+}
+function openSettingsFor(key){
+  const b = document.querySelector('.tabs button[data-tab="settings"]'); if (b) b.click();
+  setTimeout(()=>{ const f = document.querySelector(`#tab-settings [data-key="${key}"]`); if (f){ f.scrollIntoView({block:"center"}); if (f.focus) f.focus(); } }, 400);
+}
 function renderAgents(o){
+  const gl=$("#gateLine"), ge=gateEl(o); gl.replaceChildren(); gl.hidden=!ge; if (ge) gl.append(ge);
   const box=$("#agents"); box.replaceChildren();
   const runs = o.projects.flatMap(p=>(p.active||[]).map(r=>({...r, project:p.name})));
   if (!runs.length){ box.append(el("div",{class:"empty"},"The pond is calm: no agent is working right now.")); return; }

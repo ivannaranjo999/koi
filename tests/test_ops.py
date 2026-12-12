@@ -278,3 +278,13 @@ def test_status_has_no_usage_line_when_every_reset_is_known(env):
     u = usage_mod.Usage(session=usage_mod.Window(40, when))
     assert "usage:" not in ops.status_text(cfg, store, board, True, usage=u)
     assert "usage:" not in ops.status_text(cfg, store, board, True)
+
+
+def test_status_gate_line_right_after_header(env):
+    cfg, store, board = env
+    gi = {"kind": "slow_band", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: usage high",
+          "setting": "billing.slow_band", "resume_at": None}
+    lines = ops.status_text(cfg, store, board, True, gate_info=gi).splitlines()
+    assert lines[1].strip().startswith("Slowed to 1 of 3 agents") and "billing.slow_band" in lines[1]
+    full = ops.status_text(cfg, store, board, True, gate_info={**gi, "allowed": 3, "kind": "full"})
+    assert "Slowed" not in full and "Slowed" not in ops.status_text(cfg, store, board, True)
