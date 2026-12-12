@@ -1,6 +1,7 @@
 """Supervisor (many projects, shared limits, requests), project creation and the dashboard API."""
 
 import json
+import re
 import subprocess
 import threading
 import urllib.error
@@ -699,3 +700,85 @@ def test_max_agents_total_caps_all_projects(home, tmp_path, total, expected):
     for _ in range(8):
         sup.tick()
     assert len(started) == expected
+
+
+def _gate_info_after_tick(home, tmp_path, text):
+    from koi.board import Board
+
+    pdir = projects.init_project(make_repo(tmp_path, "solo"), "solo")
+    Board(pdir / "board").create("idea")
+    sup, _ = supervisor(text)
+    sup.tick()
+    sup.write_state()
+    return json.loads((home / "state" / "state.json").read_text())
+
+
+def test_state_has_gate_info_when_full(home, tmp_path):
+    state = _gate_info_after_tick(home, tmp_path, LOW)
+    gi = state["gate_info"]
+    assert gi["kind"] == "full" and gi["allowed"] == gi["max"] and gi["resume_at"] is None
+    assert gi["message"] and state["gate"]  # `gate` string unchanged
+
+
+def test_state_has_gate_info_when_paused(home, tmp_path):
+    state = _gate_info_after_tick(home, tmp_path, HIGH)
+    gi = state["gate_info"]
+    assert gi["allowed"] == 0 and gi["kind"] == "stop_line" and gi["setting"] == "billing.reserve_for_me"
+    assert gi["resume_at"] and "95%" in gi["message"]
+
+
+def test_gate_info_cleared_when_idle(home, tmp_path):
+    from koi.board import Board
+
+    pdir = projects.init_project(make_repo(tmp_path, "solo"), "solo")
+    t = Board(pdir / "board").create("idea")
+    sup, _ = supervisor(HIGH)
+    sup.tick()
+    assert sup.last_gate_info["kind"] == "stop_line"
+    Board(pdir / "board").update(t.id, status="done")
+    sup.tick()
+    assert sup.last_gate_info is None
+
+
+def test_gate_info_reports_api_cap_when_subscription_is_full(home, tmp_path):
+    """Subscription not limiting (full) + an API project paused by per_day_usd: report the API gate."""
+    from koi.board import Board
+
+    for name, billing in (("subby", "subscription"), ("paid", "api")):
+        pdir = projects.init_project(make_repo(tmp_path, name), name, billing=billing)
+        Board(pdir / "board").create(f"{name} idea")
+    yml = paths.project_config("paid")
+    yml.write_text(yml.read_text().replace("per_day_usd: 30", "per_day_usd: 0", 1))
+    sup, _ = supervisor(LOW)
+    sup.tick()
+    gi = sup.last_gate_info
+    assert gi["kind"] == "api_cap" and gi["allowed"] == 0 and gi["setting"] == "billing.per_day_usd"
+
+
+def test_gate_info_month_cap_names_per_month_setting(home, tmp_path):
+    """A monthly API cap must point the human at billing.per_month_usd, not the daily key."""
+    from koi.board import Board
+
+    for name, billing in (("subby", "subscription"), ("paid", "api")):
+        pdir = projects.init_project(make_repo(tmp_path, name), name, billing=billing)
+        Board(pdir / "board").create(f"{name} idea")
+    yml = paths.project_config("paid")
+    text = yml.read_text()
+    assert "per_month_usd:" in text
+    yml.write_text(re.sub(r"per_month_usd: [0-9.]+", "per_month_usd: 0", text, count=1))
+    sup, _ = supervisor(LOW)
+    sup.tick()
+    gi = sup.last_gate_info
+    assert gi["kind"] == "api_cap" and gi["allowed"] == 0 and gi["setting"] == "billing.per_month_usd"
+
+
+def test_gate_info_message_uses_max_agents_total_cap(home):
+    """slow_band / pace messages show the max_agents_total ceiling when it is below max_parallel."""
+    from koi.budget import Gate
+
+    paths.global_config().write_text("max_agents_total: 2\n")
+    sup, _ = supervisor(LOW)
+    g = Gate(1, "slow", kind="slow_band", setting="billing.slow_band",
+             message="Slowed to 1 of 3 agents: usage high (billing.slow_band)")
+    gi = sup._gate_info(g, 3)
+    assert gi["max"] == 2 and "1 of 2 agents" in gi["message"] and gi["setting"] == "billing.slow_band"
