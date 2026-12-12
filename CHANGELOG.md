@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.11 (2026-12-12)
 - T-221: 'Agents in the pond' and `koi status` show one muted line when koi runs fewer agents than max_parallel (why, numbers, back-to-full time, Settings link); `/api/overview` adds `gate_info` and `gate_line`.
 
 ## v0.3.10 (2026-12-12)
