@@ -197,3 +197,26 @@ def report_text(rep: dict) -> str:
     for p in o["pairs"]:
         out.append(f"  {' + '.join(p['tickets'])}: {', '.join(p['shared'])}")
     return "\n".join(out)
+
+
+def summary(rep: dict) -> dict | None:
+    """Headline numbers of a report (None without finished runs): totals, split vs unsplit cost, re-read share."""
+    st = rep["stages"]
+    if not st:
+        return None
+    inp = sum(s["input"] for s in st)
+    cached = sum(s["cache_read"] for s in st)
+    return {"tickets": len({s["ticket"] for s in st}), "runs": sum(s["runs"] for s in st),
+            "tokens": sum(s["tokens"] for s in st), "cost": sum(s["cost"] for s in st),
+            "split_cost": rep["split"]["split"]["cost"], "unsplit_cost": rep["split"]["unsplit"]["cost"],
+            "reread_share": round(cached / (inp + cached), 3) if inp + cached else None}
+
+
+def weekly_line(rep: dict) -> str | None:
+    """One Log line for the week (no AI), None when there is nothing to say."""
+    s = summary(rep)
+    if s is None:
+        return None
+    share = "n/a" if s["reread_share"] is None else f"{round(s['reread_share'] * 100)}%"
+    return (f"Weekly overhead: {s['tickets']} tickets, {s['runs']} runs, {s['tokens']} tokens, ${s['cost']:.2f}; "
+            f"split ${s['split_cost']:.2f} vs unsplit ${s['unsplit_cost']:.2f}; re-read (cache) share {share}")

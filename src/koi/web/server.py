@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
+from koi import __version__, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -351,7 +351,24 @@ def ticket_detail(name: str, tid: str) -> dict:
                 {"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
                  "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
                 for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"], []),
+            "decisions": _part(warnings, "decisions", lambda: [
+                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False)} for d in store.decisions(t.id, 20)], []),
             "warnings": warnings}
+
+
+def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
+    """Decision records, newest first, each with its plain sentence. Without `project`: all projects (global feed)."""
+    limit = max(1, min(limit, 200))
+    out = []
+    for name in ([project] if project else config_mod.projects()):
+        try:
+            for d in Store(load_project(name).db_path).decisions(normalize_id(ticket) if ticket else None, limit):
+                out.append({**d, "project": name, "text": ops.decision_text(d, ticket=False), "ts": _iso_local(d["ts"])})
+        except Exception:
+            if project:
+                raise
+    out.sort(key=lambda d: d["ts"], reverse=True)
+    return {"decisions": out[:limit]}
 
 
 def _part(warnings: list[str], label: str, fn, default):
@@ -446,6 +463,14 @@ def sweeps_view() -> dict:
 def models_view(name: str) -> dict:
     cfg = load_project(name)
     return modelstats.report(Store(cfg.db_path), cfg)
+
+
+def overhead_view(name: str) -> dict:
+    """Overhead of the last 7 days for the dashboard panel; `summary` is null when there is no data."""
+    cfg = load_project(name)
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).isoformat()
+    rep = overhead.report(Store(cfg.db_path), Board.for_config(cfg), since)
+    return {"summary": overhead.summary(rep), "report": rep, "text": overhead.report_text(rep)}
 
 
 def transcript(name: str, run_id: int) -> dict:
@@ -1305,6 +1330,7 @@ GETS = [
     (re.compile(r"/api/devices"), lambda m: {"devices": devices.list_devices()}),
     (re.compile(r"/api/projects/([^/]+)/jobs"), lambda m: jobs_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/models"), lambda m: models_view(m.group(1))),
+    (re.compile(r"/api/projects/([^/]+)/overhead"), lambda m: overhead_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/history"), lambda m: history(m.group(1))),
@@ -1465,6 +1491,13 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 if m:
                     body, ctype = shot_file(m.group(1), int(m.group(2)), unquote(m.group(3)))
                     return self._send(200, body, ctype)
+                if path == "/api/decisions":
+                    q = parse_qs(urlparse(self.path).query)
+                    try:
+                        lim = int((q.get("limit") or ["30"])[0])
+                    except ValueError:
+                        lim = 30
+                    return self._json(200, decisions_view((q.get("project") or [None])[0], (q.get("ticket") or [None])[0], lim))
                 if path == "/api/mcp":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, mcp_view((q.get("project") or [None])[0]))

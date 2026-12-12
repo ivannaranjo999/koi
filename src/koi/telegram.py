@@ -14,6 +14,7 @@ import urllib.request
 from typing import Any, Protocol
 
 from koi import coauthor, ops
+from koi.board import normalize_id
 
 BACKOFF_S = 60
 MAX_AGE_S = 600
@@ -23,6 +24,7 @@ HELP = """koi commands:
 /status - board and state
 /goal <text> - add an idea
 /show T-3 - one ticket
+/why T-3 - why koi did what it did
 /retry T-3 [note] - send back to work
 /done T-3 - mark done
 /pause [T-3] - pause koi or a ticket
@@ -124,6 +126,8 @@ class TelegramBot:
             return ops.create_goal(e.board, rest, requested_by=coauthor.local_identity(e.cfg.repo)) if rest else "usage: /goal <what you want built>"
         if cmd == "show":
             return ops.show_text(e.cfg, e.board, e.store, args[0]) if args else "usage: /show T-3"
+        if cmd == "why":
+            return ops.decisions_text(e.store, normalize_id(args[0]), 8) if args else "usage: /why T-3"
         if cmd == "retry":
             if not args:
                 return "usage: /retry T-3 [note]"
