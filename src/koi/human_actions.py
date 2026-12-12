@@ -1,12 +1,15 @@
 """Things an agent says only a human can do (`human_actions` in result.json). Pure functions, no AI.
 
 Stored in the ticket's front matter as `human_actions`: a list of dicts with `id` (A1, A2, ...), `what`, `why`,
-`how`, `blocking`, `role`, `status` (`open` or `resolved`) and an optional `setting` {scope,name,key,value}."""
+`how`, `blocking`, `role`, `roles`, `status` (`open` or `resolved`) and an optional `setting` {scope,name,key,value}.
+`roles` lists every role that asked for the action; `role` is its first one (older tickets have only `role`)."""
 from __future__ import annotations
 
+import re
 from typing import Any
 
 MAX_ACTIONS = 20
+SIMILAR = 0.6  # token-set Jaccard at or above this makes two open actions the same one (T-230)
 
 
 def _s(v: Any) -> str:
@@ -33,7 +36,7 @@ def normalize(raw: Any, role: str = "") -> list[dict]:
                 continue
             a = {"id": f"A{len(out) + 1}", "what": _s(item["what"]), "why": _s(item.get("why")),
                  "how": _s(item.get("how")), "blocking": item.get("blocking") is True,
-                 "role": role, "status": "open"}
+                 "role": role, "roles": [role] if role else [], "status": "open"}
             s = _setting(item.get("setting"))
             if s:
                 a["setting"] = s
@@ -56,19 +59,58 @@ def blocking_open(ticket) -> list[dict]:
     return [a for a in open_actions(ticket) if a.get("blocking")]
 
 
-def merge(ticket, new: list[dict]) -> tuple[list[dict], list[dict]]:
-    """(all actions, the really new ones). Dedupes on `what`; new ids continue after the existing ones."""
-    cur = actions(ticket)
-    seen = {a.get("what") for a in cur}
+def roles_of(a: dict) -> list[str]:
+    """Every role that asked for `a`; falls back to its single `role` for tickets written before `roles`."""
+    r = a.get("roles")
+    if isinstance(r, list):
+        return [str(x) for x in r if x]
+    return [str(a["role"])] if a.get("role") else []
+
+
+def _words(text: str) -> set[str]:
+    """Lowercase words with punctuation and whitespace dropped."""
+    return set(re.sub(r"[\W_]+", " ", text.lower()).split())
+
+
+def same_action(a: dict, b: dict) -> bool:
+    """Two actions are one when their settings are equal (or both absent) and their `what` texts have a
+    token-set Jaccard similarity of at least SIMILAR. Equal normalized texts always pass."""
+    if (a.get("setting") or None) != (b.get("setting") or None):
+        return False
+    wa, wb = _words(str(a.get("what", ""))), _words(str(b.get("what", "")))
+    if not wa or not wb:
+        return wa == wb
+    return len(wa & wb) / len(wa | wb) >= SIMILAR
+
+
+def merge(ticket, new: list[dict]) -> tuple[list[dict], list[dict], list[tuple[dict, str]]]:
+    """(all actions, really new ones, merged into an open action as (action, newly added role or "")).
+
+    A new action that is the same as an open one (`same_action`) adds its role to that action's `roles` and
+    ORs its `blocking`; the original text stays. Nothing changes when the role is already listed. Resolved
+    actions never match. New ids continue after the existing ones. Pure: never writes the ticket."""
+    cur = [dict(a) for a in actions(ticket)]
     n = len(cur)
-    added = []
+    added: list[dict] = []
+    merged: list[tuple[dict, str]] = []
     for a in new:
-        if a["what"] in seen:
+        role = str(a.get("role") or "")
+        hit = next((x for x in cur if x.get("status", "open") == "open" and same_action(x, a)), None)
+        if hit is not None:
+            roles = roles_of(hit)
+            new_role = role if role and role not in roles else ""
+            blocking_now = a.get("blocking") is True and hit.get("blocking") is not True
+            if new_role or blocking_now:
+                hit["roles"] = roles + ([new_role] if new_role else [])
+                if blocking_now:
+                    hit["blocking"] = True
+                merged.append((hit, new_role))
             continue
-        seen.add(a["what"])
         n += 1
-        added.append({**a, "id": f"A{n}"})
-    return cur + added, added
+        rec = {**a, "id": f"A{n}", "roles": roles_of(a)}
+        cur.append(rec)
+        added.append(rec)
+    return cur, added, merged
 
 
 def resolve(ticket, action_id: str) -> list[dict]:
@@ -81,7 +123,9 @@ def resolve(ticket, action_id: str) -> list[dict]:
 
 
 def describe(a: dict) -> str:
-    return f"{a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}"
+    roles = roles_of(a)
+    return (f"{a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}"
+            + (f" ({', '.join(roles)})" if roles else ""))
 
 
 def check_setting(a: dict) -> tuple[str, Any]:

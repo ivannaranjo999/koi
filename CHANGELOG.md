@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Human actions: an action that is similar to an open one on the same ticket (same setting, word-set Jaccard ≥ 0.6) is merged into it with a `roles` list and the log says "A1 also needed by tester", instead of a new id and notification (T-230).
+
 ## v0.4.0 (2026-12-12)
 
 - Add `koi.issues.providers`: stdlib REST layer to create, update, close, find and list issues on GitHub (incl. Enterprise), Gitea/Forgejo and GitLab behind one `Provider` interface, with `detect` for git remotes and retryable/non-retryable errors (not wired into the engine yet).
