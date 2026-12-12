@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Human actions: an action that is similar to an open one on the same ticket (same setting, word-set Jaccard ≥ 0.6) is merged into it with a `roles` list and the log says "A1 also needed by tester", instead of a new id and notification (T-230).
+## v0.4.4 (2026-12-12)
+
 - Fix: a merged ticket whose CHANGELOG line sits in an old version section (or is missing) is now released: tickets merged per git count as unreleased, stray lines move back to `## Unreleased`, a missing line is generated from the ticket title, and an identical repeated release failure is logged once (T-241)
 
 ## v0.4.3 (2026-12-12)
