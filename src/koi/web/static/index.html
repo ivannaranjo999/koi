@@ -754,7 +754,7 @@ async function loadOverhead(name){
   if (name!==state.selected) return;
   if (!s){ box.hidden = true; return; }
   const o = d.report.overlap;
-  box.replaceChildren(el("h3",{style:"margin-top:0"},"Multi-agent overhead, last 7 days"),
+  box.replaceChildren(el("h2",{},"Multi-agent overhead, last 7 days"),
     el("div",{class:"tags"},
       el("span",{class:"tag"}, `${s.tickets} tickets · ${s.runs} runs`),
       el("span",{class:"tag"}, `${s.tokens} tokens`),
