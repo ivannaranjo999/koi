@@ -111,6 +111,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 brain_missing: bool = False, has_staged_brain: bool = False,
                 rules_files: list[str] | None = None, max_turns: int | None = None,
                 has_skeleton: bool = False, has_attention: bool = False,
+                has_stages: bool = False, has_code_skeleton: bool = False,
                 mcp_servers: Sequence[tuple[str, str]] = ()) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
@@ -128,6 +129,11 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                      f"{root}/ctx/brain-staged/")
     if has_skeleton:
         lines.append(f"- Code outlines of the ticket's areas: read {root}/ctx/skeleton/ before opening source files.")
+    if has_stages:
+        lines.append(f"- Short summary of the earlier stages: {root}/ctx/stages.md (full text in the handoffs)")
+    if has_code_skeleton:
+        lines.append(f"- Code skeleton of the files this ticket touches: {root}/ctx/skeleton.md "
+                     "(names and line numbers; open a file only for the bodies you need)")
     if has_attention:
         lines.append(f"- Brain items needing attention: {root}/ctx/brain-attention.md; mention the ones you fixed "
                      "in your handoff.")

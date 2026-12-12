@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- T-240: each agent stage gets `ctx/stages.md` (trimmed summary of earlier stages, max 40 lines) and `ctx/skeleton.md` (code outline of the touched files, max 150 lines), mentioned in the user prompt; no AI.
+
 ## v0.4.4 (2026-12-12)
 
 - Fix: a merged ticket whose CHANGELOG line sits in an old version section (or is missing) is now released: tickets merged per git count as unreleased, stray lines move back to `## Unreleased`, a missing line is generated from the ticket title, and an identical repeated release failure is logged once (T-241)
