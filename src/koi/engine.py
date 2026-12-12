@@ -173,6 +173,7 @@ class Engine:
         self.board.ensure()
         self.runner = runner or runners_mod.make(cfg)
         self.budget = budget or budget_mod.make(cfg, self.store)
+        self._tool_gate_reason: dict[str, str] = {}
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
         self.stop_event = threading.Event()
         self.background = BackgroundPool(cfg.limits.max_background)
@@ -639,7 +640,8 @@ class Engine:
             role = self.role_for(t)
             if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
                 continue
-            if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role):
+            if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
+                    and not self.is_unmetered_by_claude(t, role):
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
@@ -654,6 +656,28 @@ class Engine:
             per_role[role] = per_role.get(role, 0) + 1
             out.append((t, role))
         return out
+
+    def is_unmetered_by_claude(self, t: Ticket, role: str) -> bool:
+        """True when this ticket's next run uses a tool billed outside the Claude subscription (e.g. codex)."""
+        if self.is_command_role(role):
+            return False
+        try:
+            return executors.get(self._tool(self._stage(t, role))).needs.billing == "api" \
+                and self._tool(self._stage(t, role)) != executors.DEFAULT
+        except executors.UnknownExecutorError:
+            return False
+
+    def try_start_unmetered(self, t: Ticket, role: str) -> bool:
+        """Start a run on a non-Claude-billed tool if its own caps (budget.tool_gate) allow it."""
+        tool = self._tool(self._stage(t, role))
+        g = budget_mod.tool_gate(self.cfg, self.store, tool)
+        if g.allowed == 0:
+            if g.reason != self._tool_gate_reason.get(tool):
+                self._tool_gate_reason[tool] = g.reason
+                self.store.event("budget", g.reason)
+            return False
+        self._tool_gate_reason.pop(tool, None)
+        return self.try_start(t, role)
 
     @staticmethod
     def is_command_role(role: str) -> bool:
@@ -747,6 +771,17 @@ class Engine:
             if free <= 0:
                 break
             if self.try_start(t, role):
+                free -= 1
+        if not candidates:
+            return
+        # tools billed outside the Claude subscription skip its `/usage` gate; they have their own caps
+        ext = [c for c in candidates if self.is_unmetered_by_claude(*c)]
+        candidates = [c for c in candidates if c not in ext]
+        free = self.cfg.billing.max_parallel - len(self.store.active_runs())
+        for t, role in ext:
+            if free <= 0:
+                break
+            if self.try_start_unmetered(t, role):
                 free -= 1
         if not candidates:
             return

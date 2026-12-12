@@ -341,6 +341,10 @@ def _build_registry() -> dict[str, Setting]:
     out.append(Setting("fallback_max_complexity", "project", "enum", "small",
                        "largest ticket complexity that may fall back (sensitive tickets never do)", "general",
                        choices=config_mod.TIERS))
+    out.append(Setting("tool_limits", "project", "map", {},
+                       "optional per-day run cap for a non-Claude tool, `<tool>: {runs_per_day: N}` (e.g. codex: 20 runs); "
+                       "such tools skip the Claude `/usage` gate and also stop at `billing.per_day_usd`/`per_month_usd` of "
+                       "their own reported cost; `command` stages are never gated; absent = no run cap", "general"))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
             add(f"{section}.{name}", "project", spec, _default(cls, name))
@@ -506,6 +510,11 @@ def validate(setting: Setting, value: Any) -> Any:
     if s.type == "map":
         if not isinstance(value, dict):
             raise bad
+        if s.key == "tool_limits":
+            try:
+                config_mod._build_tool_limits(value)
+            except ValueError as e:
+                raise ValueError(str(e)) from None
         if s.key == "mcp.servers":
             try:
                 mcp_mod.load_servers(value)

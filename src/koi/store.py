@@ -164,11 +164,19 @@ class Store:
             ).fetchall()
         return self.db.execute("SELECT * FROM runs ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
 
-    def cost_since(self, since_iso: str) -> float:
-        row = self.db.execute(
-            "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ?", (since_iso,)
-        ).fetchone()
-        return float(row[0])
+    def cost_since(self, since_iso: str, tool: str | None = None) -> float:
+        """Spend since a time; with `tool`, only that executor's runs (NULL tool = claude)."""
+        sql, args = "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE started_at >= ?", [since_iso]
+        if tool:
+            sql += " AND COALESCE(tool, 'claude') = ?"
+            args.append(tool)
+        return float(self.db.execute(sql, args).fetchone()[0])
+
+    def runs_since(self, since_iso: str, tool: str) -> int:
+        """Runs of one executor started since a time (NULL tool = claude)."""
+        row = self.db.execute("SELECT COUNT(*) FROM runs WHERE started_at >= ? AND COALESCE(tool, 'claude') = ?",
+                              (since_iso, tool)).fetchone()
+        return int(row[0])
 
     def cost_for_ticket(self, ticket_id: str) -> float:
         row = self.db.execute(
