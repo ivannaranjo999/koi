@@ -16,6 +16,13 @@ def test_bundled_skill_valid_and_licensed():
     assert "a38d04c3d5c298c851dbe5e6ee1965ee3de42cb5" in notice and "v2.15.0" in notice
 
 
+def test_skill_md_paths_relative_to_skill_folder():
+    text = (SKILL / "SKILL.md").read_text()
+    assert "CLAUDE_PLUGIN_ROOT" not in text and ".claude/skills" not in text
+    assert "python scripts/search.py" in text
+    assert "README" not in text
+
+
 def test_scripts_offline_stdlib_only():
     for py in (SKILL / "scripts").glob("*.py"):
         text = py.read_text()
@@ -31,9 +38,8 @@ def test_search_runs_offline():
 
 
 def test_default_assignment_only_uiux():
-    cfg = config.SkillsConfig()
     s = config._build_skills({})
-    assert s.roles == {"uiux": ["ui-ux-pro-max"]} and cfg is not None
+    assert s.roles == {"uiux": ["ui-ux-pro-max"]}
     assert "programmer" not in s.roles and "reviewer" not in s.roles
     assert config._build_skills({"roles": {"uiux": []}}).roles["uiux"] == []
     assert config._build_skills({"roles": {"reviewer": ["ui-ux-pro-max"]}}).roles["uiux"] == ["ui-ux-pro-max"]

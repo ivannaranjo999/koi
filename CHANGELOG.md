@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- T-244: bundled `ui-ux-pro-max` skill (MIT, v2.15.0, see `NOTICE`) assigned to the `uiux` role by default.
+- T-244: bundled `ui-ux-pro-max` skill (MIT, v2.15.0, see `NOTICE`) assigned to the `uiux` role by default; its `SKILL.md` examples run `scripts/search.py` from the skill folder.
 
 ## v0.5.2 (2026-12-12)
 
