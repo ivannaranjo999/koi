@@ -278,6 +278,20 @@ def tag_date(repo: Path, tag: str) -> str | None:
     return out or None
 
 
+def merged_ticket_ids(repo: Path, work: str, since: str | None) -> list[str]:
+    """Ticket ids of koi's merge commits (`T-x: ... (merged by koi)`) on `work` since `since`, oldest first."""
+    import re
+
+    rng = f"{since}..{work}" if since else work
+    out = git("log", "--reverse", "--format=%s", rng, cwd=repo, check=False)
+    ids: list[str] = []
+    for subject in out.splitlines():
+        m = re.match(r"^(T-\d+): .*\(merged by koi\)\s*$", subject)
+        if m and m[1] not in ids:
+            ids.append(m[1])
+    return ids
+
+
 def unreleased_commits(repo: Path, work: str, release: str) -> list[str]:
     """Subjects of the commits on `work` that `release` (a branch ref or tag) lacks, newest first."""
     out = git("log", "--format=%s", f"{release}..{work}", cwd=repo, check=False)

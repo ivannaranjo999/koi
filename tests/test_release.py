@@ -384,7 +384,7 @@ def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
     e.tick()
     assert len(e.runner.verified) == n + 2
     kinds = [ev["kind"] for ev in e.store.events(100)]
-    assert kinds.count("release_failed") == 2  # notified once, the repeat only logged
+    assert kinds.count("release_failed") == 1  # notified and logged once; the identical repeat is silent
     assert git("tag", "--list", cwd=remote) == ""
     e.runner.verify_result = (0, "ok")
     e.store.set("release_failed_at", "2000-01-01T00:00:00+00:00")
@@ -469,3 +469,63 @@ def test_release_notes_mark_partly_finished_ideas(cfg, tmp_path):
     tag = git("tag", "-l", "--format=%(contents)", "v0.1.0", cwd=remote)
     assert f"{kids[1].id}: part 2 of 3 of {parent.id}" in tag
     assert "Partly finished ideas:" in tag
+
+
+def test_repair_changelog_moves_only_new_lines_from_released_sections():
+    from koi.release import repair_changelog
+
+    tag = "# Changelog\n\n## Unreleased\n\n## v0.4.2 (2026-01-01)\n\n- old\n"
+    text = "# Changelog\n\n## Unreleased\n\n## v0.4.2 (2026-01-01)\n\n- old\n- stray\n\n## v0.4.1 (x)\n\n- older\n"
+    new, moved = repair_changelog(text, tag)
+    assert moved == ["- stray", "- older"]  # "older" is not in the tag text either
+    assert new.index("- stray") < new.index("## v0.4.2") and "- old\n" in new
+    same, none = repair_changelog(tag, tag)
+    assert same == tag and none == []
+
+
+def test_repair_changelog_creates_missing_heading_and_handles_no_tag():
+    from koi.release import repair_changelog, unreleased_lines
+
+    new, moved = repair_changelog("# Changelog\n\n## v0.1.0 (x)\n\n- a\n", "# Changelog\n")
+    assert moved == ["- a"] and unreleased_lines(new) == ["- a"]
+    new, moved = repair_changelog("# Changelog\n\n## Unreleased\n\n- b\n", "")
+    assert moved == [] and new.endswith("- b\n")
+
+
+def _released_once(cfg, tmp_path):
+    remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
+    e = make_engine(cfg, happy_agent)
+    assert e.release_text() == "released v0.1.0"
+    git("checkout", "-q", "dev", cwd=cfg.repo)
+    git("pull", "-q", "origin", "dev", cwd=cfg.repo)
+    return remote, e
+
+
+def test_release_repairs_bullet_landed_in_released_section(cfg, tmp_path):
+    remote, e = _released_once(cfg, tmp_path)
+    log = (cfg.repo / "CHANGELOG.md").read_text()
+    _commit(cfg.repo, {"CHANGELOG.md": log.replace("- Add f.py", "- Add f.py\n- Add g.py"), "g.py": "g = 1\n"},
+            "T-2: g (merged by koi)")
+    git("push", "-q", "origin", "dev", cwd=cfg.repo)
+    assert e.release_text() == "released v0.2.0"
+    out = git("show", "main:CHANGELOG.md", cwd=remote)
+    new = out.index("## v0.2.0")
+    assert out.index("- Add g.py") > new and out.index("- Add g.py") < out.index("## v0.1.0")
+    assert out.count("- Add f.py") == 1 and out.index("- Add f.py") > out.index("## v0.1.0")
+
+
+def test_release_generates_line_for_ticket_without_changelog_entry(cfg, tmp_path):
+    remote, e = _released_once(cfg, tmp_path)
+    t = e.board.create("Fix the thing", status="done")
+    _commit(cfg.repo, {"g.py": "g = 1\n"}, f"{t.id}: work (merged by koi)")
+    git("push", "-q", "origin", "dev", cwd=cfg.repo)
+    assert e.unreleased_tickets() == []  # the store list lost it
+    assert e.release_text().startswith("released v")
+    assert f"- Fix the thing ({t.id})" in git("show", "main:CHANGELOG.md", cwd=remote)
+
+
+def test_release_inputs_count_tickets_merged_per_git(cfg, tmp_path):
+    remote, e = _released_once(cfg, tmp_path)
+    t = e.board.create("Fix the thing", status="done")
+    _commit(cfg.repo, {"g.py": "g = 1\n"}, f"{t.id}: work (merged by koi)")
+    assert [x.id for x in e._release_inputs()[0]] == [t.id]
