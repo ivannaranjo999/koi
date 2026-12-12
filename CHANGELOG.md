@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.3 (2026-12-12)
+
 - T-237: dashboard Runs tab shows a multi-agent overhead panel (last 7 days, `GET /api/projects/<n>/overhead`, hidden without data); brain housekeeping appends one `Weekly overhead:` line to the brain Log every 7 days (no AI).
 
 ## v0.4.2 (2026-12-12)
