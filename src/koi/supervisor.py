@@ -290,8 +290,10 @@ class Supervisor:
                         e._pause_for(g.reason, g.resume_at)
                 api_free[e.cfg.name] = min(e.cfg.billing.max_parallel, g.allowed) - active[e.cfg.name]
 
-        if api_info is not None and not (self.last_gate_info and sub_engines):
-            self.last_gate_info = api_info
+        sub_info = self.last_gate_info
+        sub_limited = sub_info is not None and sub_info["allowed"] < sub_info["max"]
+        if api_info is not None and (sub_info is None or (api_limited and not sub_limited)):
+            self.last_gate_info = api_info  # report the gate that actually limits koi
         fallbacks([e for e in self.engines.values() if e.usage_paused()])
         # a paused engine's candidates are fallback-only: never start them on the primary tool
         pending = [p for p in pending if p[3].is_command_role(p[5]) or not p[3].usage_paused()]

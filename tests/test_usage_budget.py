@@ -44,7 +44,9 @@ def test_parse_unknown_text_is_none():
 def _sub(cfg, tmp_path, session, week):
     text = (f"using your subscription\nCurrent session: {session}% used · resets 3:10pm (Europe/Madrid)\n"
             f"Current week (all models): {week}% used · resets Dec 9, 7pm (Europe/Madrid)\n")
-    return SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: usage.parse(text, NOW))
+    cfg.billing.pace = "burst"  # these tests cover the bands; pacing has its own tests (_paced)
+    return SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: usage.parse(text, NOW),
+                              clock=lambda: NOW)
 
 
 def test_subscription_gate_bands(cfg, tmp_path):

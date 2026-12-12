@@ -737,3 +737,18 @@ def test_gate_info_cleared_when_idle(home, tmp_path):
     Board(pdir / "board").update(t.id, status="done")
     sup.tick()
     assert sup.last_gate_info is None
+
+
+def test_gate_info_reports_api_cap_when_subscription_is_full(home, tmp_path):
+    """Subscription not limiting (full) + an API project paused by per_day_usd: report the API gate."""
+    from koi.board import Board
+
+    for name, billing in (("subby", "subscription"), ("paid", "api")):
+        pdir = projects.init_project(make_repo(tmp_path, name), name, billing=billing)
+        Board(pdir / "board").create(f"{name} idea")
+    yml = paths.project_config("paid")
+    yml.write_text(yml.read_text().replace("per_day_usd: 30", "per_day_usd: 0", 1))
+    sup, _ = supervisor(LOW)
+    sup.tick()
+    gi = sup.last_gate_info
+    assert gi["kind"] == "api_cap" and gi["allowed"] == 0 and gi["setting"] == "billing.per_day_usd"
