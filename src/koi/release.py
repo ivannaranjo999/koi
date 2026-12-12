@@ -91,6 +91,45 @@ def next_version(changelog_text: str, last_tag: str | None, override: str | None
     return f"{major}.{minor}.{patch + 1}"
 
 
+def repair_changelog(text: str, tag_text: str) -> tuple[str, list[str]]:
+    """Move stray lines out of released sections into `## Unreleased`.
+
+    `tag_text` is CHANGELOG.md at the last release tag ("" without one). A non-blank, non-heading line inside a
+    `## ` section other than Unreleased that the tag's changelog lacks was added after the release (a branch
+    updated past a release can leave it below the new heading); it moves to `## Unreleased`. Returns
+    (new text, moved lines). Released history is otherwise untouched."""
+    known = {line.strip() for line in tag_text.splitlines()}
+    out: list[str] = []
+    moved: list[str] = []
+    in_released = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            in_released = not UNRELEASED.match(line)
+        elif in_released and line.strip() and line.strip() not in known:
+            moved.append(line)
+            continue
+        out.append(line)
+    if not moved:
+        return text, []
+    new = "\n".join(out) + ("\n" if text.endswith("\n") else "")
+    return add_unreleased(new, moved), moved
+
+
+def add_unreleased(text: str, lines: list[str]) -> str:
+    """Append `lines` to the end of the `## Unreleased` section (the heading is created before the first
+    `## ` heading when missing)."""
+    span = _section(text)
+    if not span:
+        first = re.search(r"^##\s", text, re.M)
+        at = first.start() if first else len(text)
+        head = text[:at].rstrip("\n")
+        return (head + "\n\n" if head else "") + "## Unreleased\n\n" + "\n".join(lines) + "\n\n" + text[at:] \
+            if first else (head + "\n\n" if head else "") + "## Unreleased\n\n" + "\n".join(lines) + "\n"
+    start, end = span
+    body = text[start:end].rstrip("\n")
+    return text[:start] + body + "\n" + "\n".join(lines) + "\n" + ("\n" if end < len(text) else "") + text[end:]
+
+
 def roll_changelog(text: str, version: str, date: str) -> str:
     """`## Unreleased` becomes `## vX.Y.Z (date)` under a fresh, empty `## Unreleased`."""
     if not unreleased_lines(text):
