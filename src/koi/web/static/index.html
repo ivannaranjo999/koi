@@ -752,6 +752,7 @@ const OH = {name:null, at:0};
 async function loadOverhead(name){
   const box = $("#overheadPanel");
   if (OH.name===name && Date.now()-OH.at < 60000) return;
+  if (OH.name!==name) box.hidden = true;  // don't show the previous project's numbers meanwhile
   OH.name = name; OH.at = Date.now();
   let d; try{ d = await api(`/api/projects/${name}/overhead`); }catch(e){ box.hidden = true; return; }
   const s = d.summary;

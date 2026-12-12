@@ -68,3 +68,15 @@ def test_weekly_line_written_on_idle_project_with_same_head(cfg):
 
 def test_weekly_line_none_without_runs():
     assert overhead.weekly_line({"stages": [], "split": {}, "overlap": {}}) is None
+
+
+def test_tick_writes_weekly_line_on_unpaused_idle_project(cfg):
+    e = _setup(cfg)
+    now = dt.datetime.now(dt.timezone.utc)
+    _run(e.store, "T-001", 2.0, (now - dt.timedelta(days=1)).isoformat())
+    assert not e.is_paused()
+    e.tick()
+    log = cfg.dir / "brain" / "Log.md"
+    assert log.read_text().count("Weekly overhead:") == 1
+    e.tick()
+    assert log.read_text().count("Weekly overhead:") == 1

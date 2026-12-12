@@ -284,6 +284,7 @@ class Engine:
         self.schedule()
         if self.is_paused():
             self.brain_housekeeping()
+        self._weekly_overhead_safe()
         self.run_idle_jobs()
         self.auto_release()
         self._idle_work()
@@ -325,6 +326,15 @@ class Engine:
         except Exception as e:
             self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
 
+    def _weekly_overhead_safe(self) -> None:
+        """Every tick (paused or not, merges or not); a failure must never break the tick."""
+        if not self.cfg.brain.enabled:
+            return
+        try:
+            self.weekly_overhead(dt.datetime.now(dt.timezone.utc))
+        except Exception as e:
+            self.store.event("overhead_weekly_failed", f"weekly overhead failed: {type(e).__name__}")
+
     def weekly_overhead(self, now: dt.datetime) -> bool:
         """Once per 7 days append one overhead line (no AI) to the brain Log. True when written."""
         last = self.store.get("overhead_weekly_at")
@@ -332,11 +342,10 @@ class Engine:
             return False
         since = (now - dt.timedelta(days=7)).isoformat()
         line = overhead.weekly_line(overhead.report(self.store, self.board, since, repo=self.cfg.repo))
-        self.store.set("overhead_weekly_at", now.isoformat())
-        if not line:
-            return False
-        brain_mod.record_note(self.cfg.brain_dir, line, now.date().isoformat())
-        return True
+        if line:
+            brain_mod.record_note(self.cfg.brain_dir, line, now.date().isoformat())
+        self.store.set("overhead_weekly_at", now.isoformat())  # after the write: a failed write retries
+        return bool(line)
 
     def brain_housekeeping(self, force: bool = False) -> dict[str, Any] | None:
         """AI-free brain upkeep: fix and check the map notes, refresh the code skeleton, write the attention
