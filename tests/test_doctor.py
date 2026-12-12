@@ -271,3 +271,24 @@ def test_runner_image_validated(tmp_path):
     for bad in ('""', '"a b"'):
         with pytest.raises(ValueError, match="runner.image must be"):
             _load_yaml(tmp_path, f"runner:\n  image: {bad}\n")
+
+
+
+def test_check_tools_names_stage_and_never_prints_secret(cfg, monkeypatch, fake_tool):
+    from koi import executors
+    fake_tool.needs = executors.Needs(binary="nonexistent-bin-xyz", env=("FAKE_KEY",), billing="api")
+    monkeypatch.setenv("FAKE_KEY", "s3cr3t-value")
+    cfg.runner.kind = "local"
+    cfg.workflow.get("planned").tool = "fake"
+    checks = doctor.check_tools(cfg)
+    text = "\n".join(c.line() for c in checks)
+    assert "s3cr3t-value" not in text
+    assert "stage planned" in text and "FAKE_KEY" in text and "billing api" in text
+    assert any("binary" in c.name and not c.ok and not c.required for c in checks)
+    assert any("FAKE_KEY" in c.name and c.ok for c in checks)
+    monkeypatch.delenv("FAKE_KEY")
+    assert any("FAKE_KEY" in c.name and not c.ok for c in doctor.check_tools(cfg))
+
+
+def test_check_tools_claude_only_adds_nothing(cfg):
+    assert doctor.check_tools(cfg) == []

@@ -227,6 +227,7 @@ class Config:
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
     fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)
     fallback_max_complexity: str = "small"  # largest ticket complexity that may fall back
+    tool_limits: dict[str, dict[str, int]] = field(default_factory=dict)  # per-tool caps, e.g. {codex: {runs_per_day: 20}}
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -494,6 +495,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
     fallback_max = raw.get("fallback_max_complexity") or "small"
     if fallback_max not in TIERS:
         raise ValueError(f"fallback_max_complexity must be one of {', '.join(TIERS)} (got {fallback_max!r})")
+    tool_limits = _build_tool_limits(raw.get("tool_limits"))
     mcp = _build_mcp(raw.get("mcp"))
     cfg = Config(
         name=name,
@@ -515,6 +517,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         fallback_tool=fallback_tool,
         fallback_stages=list(fallback_stages),
         fallback_max_complexity=fallback_max,
+        tool_limits=tool_limits,
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
@@ -564,6 +567,25 @@ def find_project(name: str | None = None, cwd: Path | None = None) -> Config:
     if not all_projects:
         raise SystemExit("koi: no projects yet. Run `koi init` inside a git repository.")
     raise SystemExit("koi: several projects exist; pass -p NAME or run inside the project's repo.")
+
+
+def _build_tool_limits(raw) -> dict[str, dict[str, int]]:
+    """`tool_limits: {codex: {runs_per_day: 20}}`; absent = no cap. Unknown tools or keys are errors."""
+    if raw is None:
+        return {}
+    if not isinstance(raw, dict):
+        raise ValueError("tool_limits must be a mapping of tool name to limits")
+    out: dict[str, dict[str, int]] = {}
+    for tool, lim in raw.items():
+        if tool not in executors.names():
+            raise ValueError(f"tool_limits: unknown tool {tool!r}; known: {', '.join(executors.names())}")
+        if not isinstance(lim, dict) or set(lim) - {"runs_per_day"}:
+            raise ValueError(f"tool_limits.{tool} must be a mapping with only `runs_per_day`")
+        n = lim.get("runs_per_day")
+        if n is not None and (isinstance(n, bool) or not isinstance(n, int) or n < 1):
+            raise ValueError(f"tool_limits.{tool}.runs_per_day must be a whole number of at least 1 (got {n!r})")
+        out[tool] = {"runs_per_day": n} if n is not None else {}
+    return out
 
 
 TEMPLATE = """\

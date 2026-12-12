@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Per-tool budgets and doctor checks (T-098): the `/usage` gate applies to Claude only; API-billed tools (codex) use API-style caps on their own cost plus optional `tool_limits: {codex: {runs_per_day: N}}`; `koi doctor` checks each non-Claude tool's binary, credential variable (name only) and billing.
 
 ## v0.3.11 (2026-12-12)
 - T-221: 'Agents in the pond' and `koi status` show one muted line when koi runs fewer agents than max_parallel (why, numbers, back-to-full time, Settings link); `/api/overview` adds `gate_info` and `gate_line`.
