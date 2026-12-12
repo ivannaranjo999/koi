@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- T-244: bundled `ui-ux-pro-max` skill (MIT, v2.15.0, see `NOTICE`) assigned to the `uiux` role by default.
+
 ## v0.5.2 (2026-12-12)
 
 - Skills core: bundled and user skills (`SKILL.md` folders) assigned per role (`skills.roles`) or workflow stage (`skills:`), copied into each run's `ctx/skills/` and listed in its prompt (T-242)
