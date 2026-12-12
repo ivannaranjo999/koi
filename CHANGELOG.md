@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.4.0 (2026-12-12)
+
 - Add `koi.issues.providers`: stdlib REST layer to create, update, close, find and list issues on GitHub (incl. Enterprise), Gitea/Forgejo and GitLab behind one `Provider` interface, with `detect` for git remotes and retryable/non-retryable errors (not wired into the engine yet).
 
 ## v0.3.12 (2026-12-12)
