@@ -243,8 +243,12 @@ def overview() -> dict:
                 results.append(json.loads(f.read_text()))
             except (OSError, json.JSONDecodeError):
                 pass
+    gi = state.get("gate_info") if isinstance(state.get("gate_info"), dict) else None
+    if not ops.gate_line(gi) or not (state.get("supervisor") or {}).get("running"):
+        gi = None  # full capacity, no info or an old state.json: nothing to show
     return {"version": __version__, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "projects": projects, "requests": results, "disk": disk_usage(),
+            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_line(gi, with_resume=False, with_setting=False),
+            "projects": projects, "requests": results, "disk": disk_usage(),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 
 

@@ -124,3 +124,28 @@ def test_every_choice_has_an_explanation():
             assert not missing, f"koi {name} {a.dest}: no explanation for {missing}"
             checked += 1
     assert checked >= 5
+
+
+def _state(paths_mod, gate):
+    import json
+    p = paths_mod.state_json(); p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(json.dumps({"supervisor": {"running": True}, "gate_info": gate}))
+
+
+def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
+    """T-221: `koi status` prints the gate line only while the supervisor lives; `koi digest` does not crash."""
+    from koi import paths
+    gate = {"kind": "slow_band", "allowed": 1, "max": 3, "setting": "billing.slow_band",
+            "message": "Slowed to 1 of 3 agents: usage is close to your limit"}
+    _state(paths, gate)
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 123)
+    assert cli.main(["status"]) == 0
+    assert "Slowed to 1 of 3 agents" in capsys.readouterr().out
+    _state(paths, {**gate, "allowed": 3})  # full capacity: no line
+    cli.main(["status"])
+    assert "Slowed" not in capsys.readouterr().out
+    _state(paths, gate)
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)  # supervisor died without clearing the flag
+    cli.main(["status"])
+    assert "Slowed" not in capsys.readouterr().out
+    assert cli.main(["digest"]) == 0

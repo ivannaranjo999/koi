@@ -90,7 +90,30 @@ def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
             for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
-def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None) -> str:
+def gate_line(gate_info, with_resume: bool = True, with_setting: bool = True) -> str:
+    """One muted sentence on why koi runs fewer agents than max_parallel; "" at full capacity or without info.
+
+    Shared by `koi status` and the dashboard (/api/overview `gate_line`) so the wording is identical.
+    """
+    if not isinstance(gate_info, dict) or not gate_info.get("message"):
+        return ""
+    allowed, mx = gate_info.get("allowed"), gate_info.get("max")
+    if gate_info.get("kind") in ("", "full", None) or (isinstance(allowed, int) and isinstance(mx, int) and allowed >= mx):
+        return ""
+    text = str(gate_info["message"]).rstrip(".")
+    if with_resume and gate_info.get("resume_at"):
+        try:
+            when = dt.datetime.fromisoformat(gate_info["resume_at"]).astimezone().strftime("%a %H:%M")
+            text += f"; back to full about {when}"
+        except (TypeError, ValueError):
+            pass
+    if with_setting and gate_info.get("setting"):
+        text += f" (your setting: {gate_info['setting']})"
+    return text
+
+
+def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None,
+                gate_info=None) -> str:
     state = "running" if running else "stopped"
     if store.get("paused") == "1":
         state += ", paused by you (koi resume)"
@@ -98,6 +121,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         until = dt.datetime.fromisoformat(store.get("paused_until")).astimezone().strftime("%a %H:%M")
         state += f", waiting until {until}"
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
+    if gl := gate_line(gate_info):
+        lines.append(f"  {gl}")
     if usage and usage_mod.any_reset_unknown(usage):  # the supervisor's last reading; only when a reset is missing
         lines.append(f"  usage: {usage.summary()}")
     active = {r["ticket_id"]: r for r in store.active_runs()}
