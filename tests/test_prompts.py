@@ -93,3 +93,34 @@ def test_list_roles_marks_built_in_override_and_custom(tmp_path):
     assert rows["reviewer"] == "override" and rows["mine"] == "custom" and rows["security"] == "built-in"
     assert "bad name" not in rows and "_common" not in rows
     assert dict(prompts.list_roles(None))["tester"] == "built-in"
+
+
+def _up(**kw):
+    return prompts.user_prompt("programmer", "T-1", "/work", [], True, "b", False, **kw)
+
+
+def test_user_prompt_browser_line_for_true_false_none():
+    assert "has `koi-shot`" in _up(browser=True)
+    off = _up(browser=False)
+    assert "no `koi-shot`" in off and "human action" in off
+    assert "koi-shot" not in _up() and _up(browser=None) == _up()
+
+
+def test_engine_browser_flag(monkeypatch):
+    from types import SimpleNamespace
+    from koi import lifecycle
+    from koi.engine import Engine
+    e = SimpleNamespace(runner=SimpleNamespace(kind="docker"), cfg=SimpleNamespace(runner=SimpleNamespace(image="i")))
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": True})
+    assert Engine._image_browser(e) is True
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": False})
+    assert Engine._image_browser(e) is False  # image exists, built without koi-shot
+    # image missing / docker unavailable: unknown, so the prompt says nothing
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": False, "stale": False, "browser": False})
+    assert Engine._image_browser(e) is None
+    e.runner.kind = "local"
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: {"exists": True, "stale": False, "browser": True})
+    assert Engine._image_browser(e) is None
+    e.runner.kind = "docker"
+    monkeypatch.setattr(lifecycle, "image_state", lambda image: 1 / 0)
+    assert Engine._image_browser(e) is None
