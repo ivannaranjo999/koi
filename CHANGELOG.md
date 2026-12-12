@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.5.5 (2026-12-12)
+- T-244: bundled `ui-ux-pro-max` skill (MIT, v2.15.0, see `NOTICE`) assigned to the `uiux` role by default; its `SKILL.md` examples run `scripts/search.py` from the skill folder.
+
 ## v0.5.4 (2026-12-12)
 - Agents are told whether the docker agent image has `koi-shot`: a line in the user prompt (nothing for the local runner, a missing image, or when the image cannot be inspected) (T-229).
 

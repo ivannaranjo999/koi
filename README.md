@@ -191,7 +191,7 @@ A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus 
 - Bundled skills ship in `src/koi/skills/`. Add your own in `~/.koi/config/skills/<name>/`; a user skill overrides a bundled one of the same name. Names match `[a-z0-9-]+`; symlinks must stay inside the folder.
 - Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {programmer: [my-skill]}}`.
 - A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
-- Unknown skill names are a config error. Nothing is assigned by default.
+- Unknown skill names are a config error. One skill is assigned by default: `ui-ux-pro-max` (vendored from nextlevelbuilder/ui-ux-pro-max-skill v2.15.0, MIT; see `NOTICE`) goes to the `uiux` role. Clear it with `skills: {roles: {uiux: []}}`; assign it to another role the same way, e.g. `reviewer: [ui-ux-pro-max]`. Its search scripts are offline and standard-library only (run them with `python3 -E -s`, since `-I` hides the script's own folder).
 
 ## Hotfix lane
 

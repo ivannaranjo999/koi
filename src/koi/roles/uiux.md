@@ -12,6 +12,10 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 5. Commit on the current branch with messages that start with the ticket id. Don't push or switch branches. If the ticket log or a coordinator handoff says the branch no longer merges cleanly, first run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, re-run the tests, then `git rebase --continue`. This is the one history rewrite allowed (koi branches are not merged yet).
 6. Write `handoff.md` for the reviewer: what changed visually, and how to see it.
 
+## Design skill
+
+If the run lists the `ui-ux-pro-max` skill, use it for design systems, palettes, typography and the UX checklist instead of guessing: read its `SKILL.md`, then run its search script (`python3 scripts/search.py "<query>" --design-system`, from the skill folder). Without that skill, rely on the project's own design system.
+
 ## UI checks (koi-shot)
 
 The agent image has headless Chromium and `koi-shot`. Use them to see your visual change. Do not ask a human to look at a screen that `koi-shot` can show.

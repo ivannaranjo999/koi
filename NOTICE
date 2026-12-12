@@ -1,0 +1,20 @@
+koi bundles third-party material.
+
+ui-ux-pro-max (src/koi/skills/ui-ux-pro-max/)
+  Source:  https://github.com/nextlevelbuilder/ui-ux-pro-max-skill
+  Version: v2.15.0
+  Commit:  a38d04c3d5c298c851dbe5e6ee1965ee3de42cb5
+  Files:   .claude/skills/ui-ux-pro-max/ (SKILL.md, data/, references/, scripts/) plus the upstream LICENSE
+  License: MIT, Copyright (c) 2024 Next Level Builder (full text in src/koi/skills/ui-ux-pro-max/LICENSE)
+  Left out: upstream sub-skills (banner-design, brand, design, design-system, slides, ui-styling; some call
+            external AI services), the CLI, docs and screenshots, and the skill's own maintenance files
+            (scripts/tests/, scripts/validate_data.py). The remaining scripts use only the Python
+            standard library and make no network calls.
+  Modified: SKILL.md command examples call scripts/search.py relative to the skill folder instead of
+            "${CLAUDE_PLUGIN_ROOT}/.claude/skills/ui-ux-pro-max/scripts/search.py", and the pointer to the
+            upstream README (not bundled) was dropped; the
+            "invoke by full path" sentence was reworded to say to run from the skill folder.
+
+Permission is granted under the MIT License to use, copy, modify, merge, publish, distribute, sublicense
+and sell copies of the software, provided the copyright notice and permission notice are included. The
+software is provided "as is", without warranty of any kind.
