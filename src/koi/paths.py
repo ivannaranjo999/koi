@@ -3,6 +3,7 @@
 Layout (KOI_HOME, default ~/.koi):
 
     config/koi.yaml               machine-wide settings
+    config/skills/<name>/         user-added skills (SKILL.md + files)
     config/secrets.env            shared secrets (mode 600)
     config/projects/<n>.yaml      per-project settings
     config/projects/<n>.env       per-project secrets, override secrets.env (mode 600)
@@ -48,6 +49,11 @@ def projects_config_dir() -> Path:
 
 def project_config(name: str) -> Path:
     return projects_config_dir() / f"{name}.yaml"
+
+
+def skills_dir() -> Path:
+    """User-added skills: config/skills/<name>/SKILL.md (override bundled skills of the same name)."""
+    return config_dir() / "skills"
 
 
 def project_env(name: str) -> Path:

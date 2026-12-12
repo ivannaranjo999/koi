@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, fields
 from typing import Any
 
-from koi import executors, mcp as mcp_mod
+from koi import executors, mcp as mcp_mod, skills as skills_mod
 from koi.executors import human
 
 KINDS = ("agent", "human", "automatic")
@@ -56,6 +56,7 @@ class Stage:
     on_pass: str = END  # stage id | done
     on_fail: str = NEEDS_HUMAN  # stage id | needs_human
     max_loops: int = 3  # how often a loop through this stage may repeat; 0 = unlimited
+    skills: list | None = None  # skill names for this stage (None = the role's `skills.roles`; [] = none)
     mcp: list = field(default_factory=list)  # MCP servers this stage may use: a name or {server, allow, deny} (see mcp.py)
 
 
@@ -172,6 +173,10 @@ def parse_workflow(raw: Any) -> Workflow:
             del d["max_loops"]
         mcp_mod.parse_uses(f"workflow stage {d['id']}", d.get("mcp"))  # shape errors
         d["mcp"] = list(d.get("mcp") or [])
+        if d.get("skills") is not None:
+            if not isinstance(d["skills"], list) or any(not isinstance(n, str) for n in d["skills"]):
+                raise ValueError(f"workflow stage {d['id']}: skills must be a list of skill names")
+            d["skills"] = list(d["skills"])
         if "on_pass" not in d:
             d["on_pass"] = str(raw[n]["id"]) if n < len(raw) and isinstance(raw[n], dict) and raw[n].get("id") else END
         stages.append(Stage(**d))
@@ -184,7 +189,7 @@ def removed_stages(old: Workflow, new: Workflow) -> list[str]:
     return [i for i in old.ids if i not in keep]
 
 
-def validate(wf: Workflow, servers: dict | None = None) -> list[str]:
+def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> list[str]:
     """Structural errors, as readable strings (empty list = valid).
 
     With `servers` (the defined MCP servers, see mcp.load_servers) a stage naming an unknown server is an error."""
@@ -226,6 +231,8 @@ def validate(wf: Workflow, servers: dict | None = None) -> list[str]:
                 errs.append(str(e))
             else:
                 errs.extend(f"stage {s.id!r}: unknown mcp server {n!r} (define it in mcp.servers)" for n in bad)
+        if skills is not None and s.skills:
+            errs.extend(skills_mod.check_names(f"stage {s.id!r}", s.skills, skills))
         if s.id == END:
             continue
         if s.on_pass not in ids:

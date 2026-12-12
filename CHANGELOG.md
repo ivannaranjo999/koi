@@ -3,6 +3,9 @@
 ## Unreleased
 - `koi image build` also labels the image `koi.browser`; `koi doctor` ("agent image current"), `koi status` and the dashboard warn when the agent image is older than the code (T-227).
 
+## v0.5.2 (2026-12-12)
+
+- Skills core: bundled and user skills (`SKILL.md` folders) assigned per role (`skills.roles`) or workflow stage (`skills:`), copied into each run's `ctx/skills/` and listed in its prompt (T-242)
 ## v0.5.1 (2026-12-12)
 - Human actions: an action that is similar to an open one on the same ticket (same setting, word-set Jaccard ≥ 0.6) is merged into it with a `roles` list and the log says "A1 also needed by tester", instead of a new id and notification (T-230).
 

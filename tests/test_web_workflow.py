@@ -160,3 +160,16 @@ def test_served_page_has_no_pick_up_and_saving_still_works_with_view_fields(web)
     assert post(web, W, {"stages": st})[0] == 200  # first save writes the workflow block
     status, d = post(web, W, {"stages": stages(web)})
     assert status == 200 and d["changed"] is False
+
+
+def test_stage_skills_survive_dashboard_save(web):
+    """A stage's `skills:` (also `[]` = none) must round-trip through a Workflow-tab save (T-242)."""
+    st = stages(web)
+    st[1]["skills"] = []
+    assert post(web, W, {"stages": st})[0] == 200
+    assert next(s for s in stages(web) if s["id"] == "planned")["skills"] == []
+    st = stages(web)
+    st[2]["title"] = "Build"
+    assert post(web, W, {"stages": st})[0] == 200
+    assert next(s for s in stages(web) if s["id"] == "planned")["skills"] == []
+    assert "skills: []" in settings_mod.file_for("project", "webby").read_text()
