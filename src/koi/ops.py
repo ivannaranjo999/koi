@@ -391,14 +391,18 @@ def ticket_cost_lines(store: Store, since_iso: str) -> list[str]:
     return [""] + lines
 
 
-def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
+def period_start(period: str) -> dt.datetime:
     now = dt.datetime.now(dt.timezone.utc)
     starts = {"today": now.replace(hour=0, minute=0, second=0, microsecond=0),
               "week": now - dt.timedelta(days=7),
               "month": now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)}
     if period not in starts:
         raise ValueError(f"unknown period {period!r}; use one of {', '.join(PERIODS)}")
-    since = starts[period]
+    return starts[period]
+
+
+def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
+    since = period_start(period)
     rows = store.cost_by_role(since.isoformat())
     total = sum(r["cost"] or 0 for r in rows)
     lines = [f"Cost since {since.astimezone():%Y-%m-%d %H:%M} (API-equivalent on subscriptions): ${total:.2f}"]
