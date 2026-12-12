@@ -26,7 +26,7 @@ from koi import sweep as sweep_mod
 from koi import mcp as mcp_mod
 from koi import modelstats, overhead
 from koi import brain as brain_mod
-from koi import brainmaint, skeleton
+from koi import brainmaint, skeleton, stagectx
 from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
@@ -386,6 +386,31 @@ class Engine:
             except Exception:
                 pass
             return None
+
+    def _write_stage_context(self, t: Ticket, ctx: Path, repo: Path, base: str, tool: str) -> tuple[bool, bool]:
+        """Write ctx/stages.md and ctx/skeleton.md (no AI, capped); returns which were written."""
+        if tool == "command":
+            return False, False
+        has_stages = has_code = False
+        try:
+            text = stagectx.stage_summary(self.board.handoffs(t.id))
+            if text:
+                (ctx / "stages.md").write_text(text)
+                has_stages = True
+            touches = t.meta.get("touches")
+            files = [str(x) for x in touches] if isinstance(touches, list) else []
+            if not files:
+                try:
+                    files = gitops.git("diff", "--name-only", f"{base}...HEAD", cwd=repo, check=False).splitlines()
+                except Exception:
+                    files = []
+            text = stagectx.skeleton(repo, files)
+            if text:
+                (ctx / "skeleton.md").write_text(text)
+                has_code = True
+        except Exception as e:  # context is a bonus, never stops a run
+            self.store.event("stage_context_error", f"could not write stage context: {e}", t.id)
+        return has_stages, has_code
 
     def _copy_skeleton(self, t: Ticket, ctx: Path) -> int:
         """Copy the skeleton files of the ticket's brain areas into ctx/skeleton/; returns bytes copied."""
@@ -1072,6 +1097,7 @@ class Engine:
                 except Exception as e:  # never stops a run
                     shutil.rmtree(ctx / "skeleton", ignore_errors=True)
                     self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
+            has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
 
@@ -1102,7 +1128,8 @@ class Engine:
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
-                                    max_turns=spec.max_turns,
+                                    has_stages=has_stages, has_code_skeleton=has_code_skeleton,
+                                    max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
@@ -1491,7 +1518,27 @@ class Engine:
             self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{t.role}: {count} commit(s) on {branch}, {nxt} continues")
             return
+        skip = self._solo_skip(t)
+        if skip:
+            self._decide("lane", "solo", f"small, normal-risk ticket on the solo lane: reviewer skipped "
+                         f"(lane.solo_review={self.cfg.lane.solo_review})", t.id)
+            self._pass(t, t.role, f"{t.role}: {count} commit(s) on {branch}, solo lane: no review", target=skip)
+            return
         self._pass(t, t.role, f"{t.role}: {count} commit(s) on {branch}", to_label="to review")
+
+    def _solo(self, t: Ticket) -> bool:
+        """The ticket takes the solo lane: `lane.solo` is on, `complexity: small` and `risk: normal` (no AI)."""
+        return (bool(self.cfg.lane.solo) and t.meta.get("complexity") == "small"
+                and str(t.meta.get("risk") or "normal") == "normal")
+
+    def _solo_skip(self, t: Ticket) -> str | None:
+        """The stage after the reviewer when a solo ticket skips it, else None."""
+        if not self._solo(t) or self.cfg.lane.solo_review == "always":
+            return None
+        nxt = self.cfg.workflow.get(self._stage(t, t.role).on_pass)
+        if nxt is None or nxt.kind != "agent" or nxt.roles != ["reviewer"]:
+            return None
+        return nxt.on_pass
 
     def _after_reviewer(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "approve":
@@ -1518,10 +1565,10 @@ class Engine:
         else:
             self._reject(t, who, f"{who} sent it back ({verdict})")
 
-    def _pass(self, t: Ticket, role: str, log: str, to_label: str = "") -> None:
+    def _pass(self, t: Ticket, role: str, log: str, to_label: str = "", target: str | None = None) -> None:
         """Move a ticket to its stage's `on_pass`. The end stage (with a branch) goes through the merge flow."""
         stage = self._stage(t, role)
-        target = stage.on_pass
+        target = target or stage.on_pass
         extra: dict[str, Any] = {}
         if t.meta.get("loops"):
             extra["loops"] = {k: v for k, v in dict(t.meta["loops"]).items() if k != stage.id}

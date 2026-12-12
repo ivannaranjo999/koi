@@ -111,7 +111,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 brain_missing: bool = False, has_staged_brain: bool = False,
                 rules_files: list[str] | None = None, max_turns: int | None = None,
                 has_skeleton: bool = False, has_attention: bool = False,
-                mcp_servers: Sequence[tuple[str, str]] = ()) -> str:
+                has_stages: bool = False, has_code_skeleton: bool = False,
+                mcp_servers: Sequence[tuple[str, str]] = (), solo: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -128,6 +129,11 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                      f"{root}/ctx/brain-staged/")
     if has_skeleton:
         lines.append(f"- Code outlines of the ticket's areas: read {root}/ctx/skeleton/ before opening source files.")
+    if has_stages:
+        lines.append(f"- Short summary of the earlier stages: {root}/ctx/stages.md (full text in the handoffs)")
+    if has_code_skeleton:
+        lines.append(f"- Code skeleton of the files this ticket touches: {root}/ctx/skeleton.md "
+                     "(names and line numbers; open a file only for the bodies you need)")
     if has_attention:
         lines.append(f"- Brain items needing attention: {root}/ctx/brain-attention.md; mention the ones you fixed "
                      "in your handoff.")
@@ -150,6 +156,10 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         f"- {root}/out/handoff.md",
         f"- {root}/out/result.json",
     ]
+    if solo:  # only for solo-lane tickets: other prompts stay byte for byte
+        lines += ["", "Solo lane: this ticket is small and not sensitive, so you plan, build and test it yourself and "
+                      "no reviewer follows. Keep the change minimal. If the scope turns out bigger or sensitive, stop "
+                      "and report `needs_human` with questions so the planner can re-plan."]
     if mcp_servers:  # only when the stage has servers: runs without MCP keep their prompt byte for byte
         lines += ["", "MCP servers available to you in this run:"]
         lines += [f"- {n}: {d}" if d else f"- {n}" for n, d in mcp_servers]
