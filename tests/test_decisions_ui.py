@@ -63,6 +63,8 @@ def test_api_decisions_and_ticket_detail(web, home):
     assert len(d) == 2 and d[0]["project"] == "webby" and d[0]["text"]
     d = json.loads(call(f"{web}/api/decisions?project=webby&ticket={t.id}")[1])["decisions"]
     assert [x["kind"] for x in d] == ["split"]
+    d = json.loads(call(f"{web}/api/decisions?project=webby&ticket={t.id.lower()}")[1])["decisions"]
+    assert [x["kind"] for x in d] == ["split"]
     detail = json.loads(call(f"{web}/api/projects/webby/tickets/{t.id}")[1])
     assert detail["decisions"][0]["choice"] == "single"
     assert json.loads(call(f"{web}/api/decisions?limit=abc")[1])["decisions"]
@@ -80,4 +82,6 @@ def test_cli_why(home, tmp_path, capsys):
     assert "no decisions recorded" in capsys.readouterr().out
     Store(cfg.db_path).decision("merge", "merged", "checks passed", t.id)
     assert cli.main(["-p", "webby", "why", t.id]) == 0
+    assert "merge: merged - checks passed" in capsys.readouterr().out
+    assert cli.main(["-p", "webby", "why", t.id.lower()]) == 0
     assert "merge: merged - checks passed" in capsys.readouterr().out

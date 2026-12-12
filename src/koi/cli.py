@@ -455,7 +455,7 @@ def cmd_why(args) -> int:
     tid = _pick_ticket(args, board, "why")
     if tid is None:
         return 1
-    print(ops.decisions_text(store, tid, args.limit))
+    print(ops.decisions_text(store, normalize_id(tid), max(1, args.limit)))
     return 0
 
 
