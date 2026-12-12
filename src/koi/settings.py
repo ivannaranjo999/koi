@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, paths, yamledit
+from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, paths, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -48,6 +48,7 @@ GROUPS = {
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
     "mcp": "MCP servers agents may use (assigned per workflow stage)",
+    "skills": "skills (SKILL.md folders) each role gets in its runs",
     "sweep": "test sweeps while koi is paused",
     "lane": "solo lane: small non-sensitive tickets built by one agent",
     "jobs": "idle jobs: free housekeeping when no agent is running",
@@ -277,6 +278,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
                     "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
                     "Edit with `koi config edit`", {}),
+    }),
+    "skills": (config_mod.SkillsConfig, {
+        "roles": ("map", "skills", "skills per role: `<role>: [skill names]`; names are bundled skills or folders in "
+                  "config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's "
+                  "`skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one", {}),
     }),
     "lane": (config_mod.LaneConfig, {
         "solo": ("bool", "lane", "a ticket rated `complexity: small` and `risk: normal` is built by one programmer run "
@@ -524,6 +530,10 @@ def validate(setting: Setting, value: Any) -> Any:
                 config_mod._build_tool_limits(value)
             except ValueError as e:
                 raise ValueError(str(e)) from None
+        if s.key == "skills.roles":
+            errs = skills_mod.check_roles(value)
+            if errs:
+                raise ValueError(f"{s.key}: {'; '.join(errs)}")
         if s.key == "mcp.servers":
             try:
                 mcp_mod.load_servers(value)

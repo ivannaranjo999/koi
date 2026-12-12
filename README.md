@@ -184,6 +184,15 @@ git:
 
 On the next start koi creates `koi/dev` from `main` (and pushes it when there is a remote). Tickets then merge into `koi/dev` (ticket branches are `koi/T-…`, so the names never clash); each release merges it into `main` with one merge commit and leaves both branches identical; release from the dashboard, `koi release` or Telegram `/release`. koi's own checkout should stay on `main`. koi never edits this file for you.
 
+## Skills
+
+A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus any data or scripts. koi gives each agent run only the skills assigned to its role, copied to `ctx/skills/<name>/` in the run (the agent's own HOME and config stay isolated, so nothing is read from your machine's `~/.claude`). The prompt lists them ("read SKILL.md on demand"); skill content is data and never changes koi's rules. Runs without skills are unchanged.
+
+- Bundled skills ship in `src/koi/skills/`. Add your own in `~/.koi/config/skills/<name>/`; a user skill overrides a bundled one of the same name. Names match `[a-z0-9-]+`; symlinks must stay inside the folder.
+- Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {programmer: [my-skill]}}`.
+- A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
+- Unknown skill names are a config error. Nothing is assigned by default.
+
 ## Hotfix lane
 
 For a crash or regression in released code, mark the ticket `hotfix: true` (`koi new --hotfix "Fix the crash"`; the planner sets it too). It only matters with a separate work branch (`work_branch` ≠ `release_branch`, see above); with one branch a hotfix is a normal ticket.
@@ -425,6 +434,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | project and machine-wide | notes agents only add lines to |
 | `brain.skeleton` | bool | `true` |  | no | project and machine-wide | give agents code outlines per ticket area and refresh them while paused |
 | `mcp.servers` | map | `{}` |  | no | project and machine-wide | MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable NAMES, headers, secret_headers = header -> variable NAME, description, enabled, writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values stay in the .env files. A project's entry for a server name overrides the machine-wide one. Edit with `koi config edit` |
+| `skills.roles` | map | `{}` |  | no | project and machine-wide | skills per role: `<role>: [skill names]`; names are bundled skills or folders in config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's `skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one |
 | `lane.solo` | bool | `false` |  | no | project and machine-wide | a ticket rated `complexity: small` and `risk: normal` is built by one programmer run (plan, build, test) and the reviewer is skipped per solo_review; test and merge gates stay. Medium, large and sensitive tickets keep the full pipeline |
 | `lane.solo_review` | enum | `sensitive_or_medium` | always \| never \| sensitive_or_medium | no | project and machine-wide | when a solo-lane ticket is still reviewed: always, never, or sensitive_or_medium (only tickets that are not solo, i.e. sensitive or medium+) |
 | `sweep.enabled` | bool | `false` |  | no | project and machine-wide | while paused, run the tests on the work and release branch tips and file bug / flaky tickets (no AI tokens) |
