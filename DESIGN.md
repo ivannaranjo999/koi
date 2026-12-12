@@ -206,6 +206,9 @@ on event:
     notify about anything a human should see
 ```
 
+### Decision records
+Every decision the engine takes writes one row to the `decisions` table of `state.db` (`Store.decision`, read with `Store.decisions(ticket_id, limit)`): `ts`, `ticket_id` (may be empty), `kind`, `choice`, `reason` (plain words, at most 200 characters) and `data` (a small JSON object). Kinds: `start` (which ticket runs, or waits on `max_same_file`), `model` (choice and escalation), `split` (split or single ticket), `pacing` (usage gate and pauses), `merge`, `resolver`, `release`, `retry` (bounce, failed attempt, re-plan) and `needs_human`. Records never hold secrets or prompts, and writing one never changes ticket flow (a failed insert is ignored). Display is separate.
+
 ### Loop and failure detection (plain rules)
 
 | Rule | Default | Then |

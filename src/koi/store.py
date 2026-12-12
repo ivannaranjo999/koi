@@ -57,7 +57,19 @@ CREATE TABLE IF NOT EXISTS sweeps (
     duration_s REAL,
     command TEXT
 );
+CREATE TABLE IF NOT EXISTS decisions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts TEXT NOT NULL,
+    ticket_id TEXT,
+    kind TEXT NOT NULL,      -- start, model, split, pacing, merge, resolver, release, retry, needs_human
+    choice TEXT NOT NULL,
+    reason TEXT NOT NULL,    -- plain words, at most REASON_MAX characters
+    data TEXT                -- small JSON object, never secrets or prompts
+);
+CREATE INDEX IF NOT EXISTS decisions_ticket ON decisions (ticket_id, id);
 """
+
+REASON_MAX = 200
 
 
 def utcnow() -> str:
@@ -270,6 +282,39 @@ class Store:
 
     def events(self, limit: int = 20) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+
+    # decisions ----------------------------------------------------------
+    def decision(self, kind: str, choice: str, reason: str, ticket_id: str | None = None,
+                 data: dict[str, Any] | None = None) -> None:
+        """One structured record per decision koi takes. Never raises: a record must not change the flow."""
+        reason = " ".join(str(reason or "").split()) or "no reason given"
+        if len(reason) > REASON_MAX:
+            reason = reason[:REASON_MAX - 1].rstrip() + "…"
+        try:
+            blob = json.dumps(data, default=str, sort_keys=True) if data else None
+            self.db.execute(
+                "INSERT INTO decisions (ts, ticket_id, kind, choice, reason, data) VALUES (?, ?, ?, ?, ?, ?)",
+                (utcnow(), ticket_id, kind, str(choice)[:80], reason, blob))
+            self.db.commit()
+        except (sqlite3.Error, TypeError, ValueError):
+            pass
+
+    def decisions(self, ticket_id: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+        """Newest first; `data` is decoded to a dict ({} when none)."""
+        if ticket_id is None:
+            rows = self.db.execute("SELECT * FROM decisions ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        else:
+            rows = self.db.execute("SELECT * FROM decisions WHERE ticket_id = ? ORDER BY id DESC LIMIT ?",
+                                   (ticket_id, limit)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            try:
+                d["data"] = json.loads(d["data"]) if d["data"] else {}
+            except ValueError:
+                d["data"] = {}
+            out.append(d)
+        return out
 
     # state --------------------------------------------------------------
     def get(self, key: str, default: str | None = None) -> str | None:
