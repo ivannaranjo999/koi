@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.5.0 (2026-12-12)
+
 - Add an optional solo lane (`lane.solo`, off by default; `lane.solo_review`): small, normal-risk tickets are built by one programmer run and skip the reviewer; medium, large and sensitive tickets keep the full pipeline. Editable with `koi settings`.
 - T-240: each agent stage gets `ctx/stages.md` (trimmed summary of earlier stages, max 40 lines) and `ctx/skeleton.md` (code outline of the touched files, max 150 lines), mentioned in the user prompt; no AI.
 
