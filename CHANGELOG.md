@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.3.10 (2026-12-12)
 - The uiux and tester role prompts check UI changes with `koi-shot` (desktop 1280x800 and phone 390x844, the ticket's locales, PNGs in `out/shots/`); the reviewer looks at those screenshots and the planner no longer plans "no browser" human actions ([T-185]).
 - state.json now has a structured `gate_info` (`kind`, `allowed`, `max`, `message`, `resume_at`, `setting`) saying in plain words why koi runs fewer agents, also when paused or at full speed; `gate` is unchanged ([T-220]).
 
