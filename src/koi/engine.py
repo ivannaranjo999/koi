@@ -677,6 +677,22 @@ class Engine:
             why.append(f"touches {len(t.touches)} path(s), under the same-file cap of {self.cfg.limits.max_same_file}")
         return f"{role} starts: " + ", ".join(why)
 
+    IMAGE_ROLES = ("uiux", "tester")  # roles that need the browser in the agent image
+
+    def image_rebuild_holds(self, role: str, now=None, image_state=None) -> bool:
+        """True when `role` must wait: it needs the image, which is stale, and its rebuild job is due."""
+        if role not in self.IMAGE_ROLES or self.cfg.runner.kind != "docker":
+            return False
+        job = jobs.REGISTRY.get("image_rebuild")
+        if job is None or not jobs.enabled(self, job):
+            return False
+        from koi import lifecycle
+        st = (image_state or lifecycle.image_state)(self.cfg.runner.image)
+        if not (st.get("exists") and st.get("stale")):
+            return False
+        nxt = jobs.next_run(job, jobs.load_state(self, job.name), now or jobs.utcnow())
+        return nxt is None or (now or jobs.utcnow()) >= nxt or bool(jobs.load_state(self, job.name).get("running"))
+
     def candidates(self) -> list[tuple[Ticket, str]]:
         """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets."""
         if self.store.get("paused") == "1":
@@ -726,6 +742,10 @@ class Engine:
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
+                continue
+            if self.image_rebuild_holds(role):
+                self._decide("start", "wait", f"{role} waits: the agent image is stale and is being rebuilt",
+                             t.id, once=True)
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
