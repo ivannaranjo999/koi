@@ -116,3 +116,16 @@ def test_cli_cost_overhead_and_models(proj, capsys):
     assert "Split vs unsplit" in capsys.readouterr().out
     assert cli.main(["models", "--json"]) == 0
     assert "overhead" in json.loads(capsys.readouterr().out)
+
+
+def test_conflicts_limited_to_period(env):
+    store, board = env
+    a = mk(board, touches=["src/koi/engine.py"])
+    b = mk(board, touches=["src/koi/engine.py"])
+    run(store, a, "programmer", 1, 0, 30)
+    run(store, b, "programmer", 1, 10, 40)
+    store.event("conflict", "resolution=resolver files=src/koi/engine.py", b)
+    assert overhead.report(store, board)["overlap"]["conflicts"] == 1
+    future = "2999-01-01T00:00:00+00:00"
+    assert overhead.overlaps([], board, store, since_iso=future)["conflicts"] == 0
+    assert overhead.report(store, board, since_iso=future)["overlap"]["conflicts"] == 0

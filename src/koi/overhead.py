@@ -128,7 +128,7 @@ def _share(a: list[str], b: list[str]) -> list[str]:
     return sorted(set(out))
 
 
-def overlaps(rows, board, store=None, now: dt.datetime | None = None) -> dict:
+def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso: str | None = None) -> dict:
     """Ticket pairs whose runs were active at the same time and share `touches`, plus the resolver
     runs and conflict events of the tickets involved."""
     now = now or dt.datetime.now(dt.timezone.utc)
@@ -153,7 +153,7 @@ def overlaps(rows, board, store=None, now: dt.datetime | None = None) -> dict:
     res_runs = [r for r in rows if r["role"] == "resolver" and r["ticket_id"] in involved]
     conflicts = 0
     if store is not None and involved:
-        conflicts = sum(1 for x in store.resolutions() if x["ticket"] in involved and x["kind"] != "none")
+        conflicts = sum(1 for x in store.resolutions(since_iso) if x["ticket"] in involved and x["kind"] != "none")
     return {"pairs": pairs, "resolver_runs": len(res_runs),
             "resolver_cost": sum(float(r["cost_usd"] or 0) for r in res_runs), "conflicts": conflicts}
 
@@ -161,7 +161,7 @@ def overlaps(rows, board, store=None, now: dt.datetime | None = None) -> dict:
 def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None) -> dict:
     rows = _runs(store, since_iso)
     return {"stages": stages(rows), "split": split_vs_unsplit(rows, board),
-            "overlap": overlaps(rows, board, store, now)}
+            "overlap": overlaps(rows, board, store, now, since_iso)}
 
 
 def _na(v, fmt="{}"):
