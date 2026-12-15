@@ -3,6 +3,12 @@
 ## Unreleased
 - Dashboard design system: one stylesheet `koi.css` (tokens, light + dark with a theme toggle, base components, pure-CSS motion presets) shared by the dashboard and the pair page (T-255)
 
+## v0.5.11 (2026-12-15)
+- Test sweeps run in the background pool, one at a time, so a long sweep no longer blocks the engine loop (T-253).
+
+## v0.5.10 (2026-12-15)
+- T-250: test pins koi-shot's "playwright missing" exit 3 so the smoke test skips cleanly in the agent image
+
 ## v0.5.9 (2026-12-15)
 - An agent image built before the `koi.browser` label is no longer taken to have no browser: koi probes it for `koi-shot` (once per image id), `koi doctor`, `koi status` and the dashboard report the missing label, and the `image_rebuild` job rebuilds it so the label appears (T-246).
 
