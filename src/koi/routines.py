@@ -29,6 +29,7 @@ class Routine:
     every_hours: float | None = None  # None: event-driven or conditional, never "overdue"
     runnable: bool = False  # safe to start by hand (`run`)
     kinds: tuple[str, ...] = ()  # store event kinds this routine writes (for `history`)
+    interval_fn: Callable | None = None  # interval_fn(cfg) -> hours; only for next_run (never overdue/never ran)
 
 
 def _on(why: str, key: str | None):
@@ -71,8 +72,10 @@ def _image(cfg):
     if cfg.runner.kind != "docker":
         return False, "off: runner.kind is not docker", "runner.kind"
     j = cfg.jobs
-    if not j.enabled or "image_rebuild" in (j.disabled or []):
-        return False, "off: the image_rebuild job is disabled (jobs.enabled / jobs.disabled)", "jobs.enabled"
+    if not j.enabled:
+        return False, "off: jobs.enabled is false", "jobs.enabled"
+    if "image_rebuild" in (j.disabled or []):
+        return False, "off: image_rebuild is in jobs.disabled", "jobs.disabled"
     return True, "on: docker runner and the image_rebuild job", "jobs.disabled"
 
 
@@ -88,7 +91,8 @@ ROUTINES: list[Routine] = [
     Routine("branch_refresh", "Refresh in-flight ticket branches", "after a merge and once after a restart",
             _refresh, kinds=("integrate_error",)),
     Routine("test_sweep", "Test sweep of the work and release branches", "while paused with no agent running, "
-            "each branch at most every sweep.interval_h", _sweep, kinds=("sweep", "sweep_skipped", "sweep_error")),
+            "each branch at most every sweep.interval_h", _sweep, kinds=("sweep", "sweep_skipped", "sweep_error"),
+            interval_fn=lambda cfg: cfg.sweep.interval_h),
     Routine("fallback_tool", "Fallback tool while the usage gate is closed", "when the primary tool's usage "
             "gate is closed", _fallback),
     Routine("issue_mirror", "Issue mirror", "n/a", _mirror),
@@ -162,6 +166,24 @@ def _chip(enabled: bool, last_ok, last_run, nxt, interval_h, since, now) -> str:
     return "ok"
 
 
+def _job_reason(cfg, name: str, on: bool) -> tuple[str, str]:
+    if on:
+        return "on: jobs.enabled", "jobs.disabled"
+    if not cfg.jobs.enabled:
+        return "off: jobs.enabled is false", "jobs.enabled"
+    return f"off: {name} is in jobs.disabled", "jobs.disabled"
+
+
+def _step(r: Routine, cfg) -> float | None:
+    """Hours from last run to next run: the fixed interval, else the config-derived one (falsy -> None)."""
+    if r.every_hours:
+        return r.every_hours
+    try:
+        return (r.interval_fn(cfg) or None) if r.interval_fn else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def overview(engine, now=None) -> list[dict]:
     now = _now(now)
     since = watch(engine, now)
@@ -172,8 +194,8 @@ def overview(engine, now=None) -> list[dict]:
         on = row["enabled"]
         interval = job.every_hours if job.when == "every" else None
         nxt = _parse(row["next_run"])
-        out.append({**row, "kind": "job", "reason": "on: jobs.enabled" if on else "off: jobs.enabled is false or "
-                    f"{job.name} is in jobs.disabled", "setting": "jobs.disabled" if on else "jobs.enabled",
+        reason, setting = _job_reason(engine.cfg, job.name, on)
+        out.append({**row, "kind": "job", "reason": reason, "setting": setting,
                     "last_error": None if st.get("last_ok", True) else st.get("last_result"),
                     "duration_s": st.get("duration_s"), "runnable": True,
                     "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, interval, since, now)})
@@ -181,7 +203,8 @@ def overview(engine, now=None) -> list[dict]:
         on, reason, setting = r.enabled_fn(engine.cfg)
         st = load_state(engine, r.name)
         last = _parse(st.get("last_run"))
-        nxt = last + dt.timedelta(hours=r.every_hours) if last and r.every_hours else None
+        step = _step(r, engine.cfg)
+        nxt = last + dt.timedelta(hours=step) if last and step else None
         out.append({"name": r.name, "title": r.title, "kind": "routine", "schedule": r.trigger, "enabled": on,
                     "reason": reason, "setting": setting, "running": False, "last_run": st.get("last_run"),
                     "next_run": _iso(nxt) if nxt and on else None, "last_result": st.get("last_result"),
@@ -202,9 +225,10 @@ def history(engine, name: str, limit: int = 20) -> list[dict]:
     if not kinds:
         return []
     marks = ",".join("?" * len(kinds))
+    # substr, not LIKE: "_" in a job name would be a LIKE wildcard. substr(message, 1, 0) = '' holds for every row.
     rows = engine.store.db.execute(
-        f"SELECT ts, kind, message FROM events WHERE kind IN ({marks}) AND message LIKE ? ORDER BY id DESC LIMIT ?",
-        (*kinds, prefix.replace("%", "") + "%", max(1, int(limit)))).fetchall()
+        f"SELECT ts, kind, message FROM events WHERE kind IN ({marks}) AND substr(message, 1, ?) = ? "
+        "ORDER BY id DESC LIMIT ?", (*kinds, len(prefix), prefix, max(1, int(limit)))).fetchall()
     return [{"ts": r[0], "kind": r[1], "message": r[2]} for r in rows]
 
 
