@@ -9,6 +9,8 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
+import yaml
+
 from koi import gitops, migrate, paths, usage
 from koi import config as config_mod
 from koi.config import Config
@@ -388,9 +390,30 @@ def check_skills(cfg: Config) -> list[Check]:
     return out
 
 
+def check_sweep_lane(cfg: Config) -> list[Check]:
+    """Informational: value and source of sweep.enabled and lane.solo."""
+    try:
+        pp = paths.project_config(cfg.name)
+        if pp.exists():
+            gdef, raw = config_mod.layers(cfg.name)
+        else:
+            gdef, raw = config_mod._global_defaults(yaml.safe_load(paths.global_config().read_text())
+                                                    if paths.global_config().exists() else None), {}
+    except Exception:
+        gdef, raw = {}, {}
+    out = []
+    for sect, key, val in (("sweep", "enabled", cfg.sweep.enabled), ("lane", "solo", cfg.lane.solo)):
+        def has(d):
+            return isinstance(d.get(sect), dict) and key in d[sect]
+        src = ("project koi.yaml" if has(raw) else
+               "machine-wide defaults (config/koi.yaml)" if has(gdef) else "built-in default")
+        out.append(Check(f"{sect}.{key}", True, f"{str(bool(val)).lower()} ({src})", required=False))
+    return out
+
+
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane):
         checks.extend(fn(cfg))
     return checks
 

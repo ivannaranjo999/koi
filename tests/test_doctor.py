@@ -292,3 +292,17 @@ def test_check_tools_names_stage_and_never_prints_secret(cfg, monkeypatch, fake_
 
 def test_check_tools_claude_only_adds_nothing(cfg):
     assert doctor.check_tools(cfg) == []
+
+
+def test_sweep_lane_sources(cfg):
+    import yaml
+    (c,) = by_name(cfg, "sweep.enabled")
+    assert c.ok and not c.required and "true" in c.detail and "built-in default" in c.detail
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text("defaults:\n  lane:\n    solo: false\n")
+    (s,) = by_name(cfg, "lane.solo")
+    assert "machine-wide defaults" in s.detail
+    paths.project_config("p").parent.mkdir(parents=True, exist_ok=True)
+    paths.project_config("p").write_text(yaml.safe_dump({"lane": {"solo": True}}))
+    (s,) = by_name(cfg, "lane.solo")
+    assert "project koi.yaml" in s.detail

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Test sweeps and the solo lane are on by default; set `sweep.enabled: false` / `lane.solo: false` to turn them off. Hotfix tickets never take the solo lane; `koi doctor` shows where each value comes from (T-254).
 
 ## v0.5.11 (2026-12-15)
 - Test sweeps run in the background pool, one at a time, so a long sweep no longer blocks the engine loop (T-253).

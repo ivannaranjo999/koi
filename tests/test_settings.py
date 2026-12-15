@@ -348,3 +348,8 @@ def test_resolve_secrets_never_values(demo):
     r = settings.resolve(demo, "ANTHROPIC_API_KEY")
     assert r["origin"] == "project" and "tok" not in repr(r)
     assert settings.overrides("ANTHROPIC_API_KEY") == [demo]
+
+
+def test_sweep_and_solo_default_true():
+    assert settings.REGISTRY["sweep.enabled"].default is True
+    assert settings.REGISTRY["lane.solo"].default is True
