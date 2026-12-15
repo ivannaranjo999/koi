@@ -119,7 +119,7 @@ LABELS = {
     "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
     "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
     "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
-    "git.base_branch": "Base branch", "git.verify_command": "Verify command",
+    "git.base_branch": "Base branch", "git.verify_command": "Verify command", "git.check_command": "Check command",
     "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
     "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
     "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled",
@@ -250,6 +250,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                             "koi is co-author), koi-author (koi authors, requester co-authors), off (no credit)",
                             {"choices": ("human-author", "koi-author", "off")}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
+        "check_command": ("str", "git", "full check koi runs once on the ticket branch after the tester passes, "
+                          "without AI (empty: verify_command; off: none; a different command means merge verifies again)", {}),
+        "check_timeout_min": ("int", "git", "minutes the check may run (0: verify_timeout_min)", {"min": 0}),
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),
         "integrate_early": ("bool", "git", "after each merge, merge the work branch into in-flight branches", {}),
