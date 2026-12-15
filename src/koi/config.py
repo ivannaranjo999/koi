@@ -214,6 +214,18 @@ class LaneConfig:
 SOLO_REVIEW = ("always", "never", "sensitive_or_medium")
 
 
+ISSUE_EVENTS = ("created", "status", "started", "merged", "released", "needs_human")
+
+
+@dataclass
+class IssuesConfig:
+    mode: str = "off"  # off | mirror: keep one issue per ticket current on the git host's issue tracker
+    provider: str = ""  # github | gitea | gitlab ("" = detect from the git remote)
+    base_url: str = ""  # tracker URL for self-hosted hosts ("" = detect)
+    label_prefix: str = "koi"  # labels are <prefix>:<status> etc.
+    events: list[str] = field(default_factory=lambda: list(ISSUE_EVENTS))  # ticket events that update the issue
+
+
 @dataclass
 class TelegramConfig:
     chat_ids: list[int] = field(default_factory=list)
@@ -242,6 +254,7 @@ class Config:
     sweep: SweepConfig = field(default_factory=SweepConfig)
     lane: LaneConfig = field(default_factory=LaneConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
+    issues: IssuesConfig = field(default_factory=IssuesConfig)
     workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
@@ -340,6 +353,18 @@ def _build(cls, data: dict[str, Any] | None):
     if unknown:
         raise ValueError(f"unknown {cls.__name__} keys: {', '.join(sorted(unknown))}")
     return cls(**data)
+
+
+def _build_issues(raw: Any) -> IssuesConfig:
+    i = _build(IssuesConfig, raw)
+    if i.mode not in ("off", "mirror"):
+        raise ValueError(f"issues.mode must be off or mirror, not {i.mode!r}")
+    if i.provider not in ("", "github", "gitea", "gitlab", "forgejo"):
+        raise ValueError(f"issues.provider must be github, gitea, gitlab or empty, not {i.provider!r}")
+    bad = [e for e in i.events if e not in ISSUE_EVENTS]
+    if bad:
+        raise ValueError(f"unknown issues.events: {', '.join(map(str, bad))} (known: {', '.join(ISSUE_EVENTS)})")
+    return i
 
 
 def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
@@ -550,6 +575,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         sweep=_build(SweepConfig, raw.get("sweep")),
         lane=_build(LaneConfig, raw.get("lane")),
         jobs=_build(JobsConfig, raw.get("jobs")),
+        issues=_build_issues(raw.get("issues")),
         tool=tool,
         fallback_tool=fallback_tool,
         fallback_stages=list(fallback_stages),

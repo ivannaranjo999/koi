@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `issues.mode: mirror` wires the issue mirror into the engine: one issue per ticket, updated on creation, status changes, run start, merge, release and needs_human; new `issues.*` settings and GITEA_TOKEN/GITLAB_TOKEN (T-224)
 
 ## v0.5.14 (2026-12-16)
 - koi runs the full test suite once after the tester passes (background job, no AI, no agent slot); merge reuses the result when the merged tree is identical; agents run only related tests (T-268)

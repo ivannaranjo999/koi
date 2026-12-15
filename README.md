@@ -447,6 +447,11 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `sweep.enabled` | bool | `true` |  | no | project and machine-wide | while paused, run the tests on the work and release branch tips and file bug / flaky tickets (no AI tokens) |
 | `sweep.reruns` | int | `3` | ≥ 0 | no | project and machine-wide | reruns of failing tests (all fail: failing, any pass: flaky) |
 | `sweep.interval_h` | float | `12` | ≥ 0 | no | project and machine-wide | least hours before the same commit of a branch is swept again (a new commit is swept right away) |
+| `issues.mode` | enum | `"off"` | off \| mirror | no | project and machine-wide | off: nothing is sent; mirror: keep one issue per ticket current (needs a token) |
+| `issues.provider` | str | `""` |  | no | project and machine-wide | github, gitea (also Forgejo) or gitlab; empty: detect from the git remote |
+| `issues.base_url` | str | `""` |  | no | project and machine-wide | tracker URL of a self-hosted host (empty: detect from the git remote) |
+| `issues.label_prefix` | str | `koi` |  | no | project and machine-wide | prefix of the labels koi puts on issues |
+| `issues.events` | list_str | `[created, status, started, merged, released, needs_human]` |  | no | project and machine-wide | ticket events that update the issue: created, status, started, merged, released, needs_human |
 | `jobs.enabled` | bool | `true` |  | no | project and machine-wide | run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults: |
 | `jobs.disabled` | list_str | `[]` |  | no | project and machine-wide | names of idle jobs that never run |
 | `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
@@ -461,13 +466,17 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `roles.<role>.max_turns` | int | planner `40`, programmer `30`, uiux `30`, reviewer `15`, tester `15`, resolver `30` | ≥ 1 | no | project and machine-wide | most agent turns per run of this role |
 | `ANTHROPIC_API_KEY` | secret | — | secret | yes | project .env, shared .env | API key for billing.mode api |
 | `CLAUDE_CODE_OAUTH_TOKEN` | secret | — | secret | yes | project .env, shared .env | subscription token from `claude setup-token` |
-| `GITHUB_TOKEN` | secret | — | secret | yes | project .env | opens pull requests (fine-grained, this repo only) |
+| `GITHUB_TOKEN` | secret | — | secret | yes | project .env | opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write) |
 | `TELEGRAM_BOT_TOKEN` | secret | — | secret | yes | project .env, shared .env | token of your Telegram bot |
 <!-- settings:end -->
 
 **Solo lane (`lane.*`, on by default):** with `lane.solo` on (set `false` to turn it off), a ticket the planner rated `complexity: small` and `risk: normal` (and not a hotfix) is built by one programmer run (the prompt says to plan, build and test it itself) and skips the reviewer when it passes: it goes straight to the tester, then the normal merge gates. `lane.solo_review: always` keeps the reviewer; `never` and `sensitive_or_medium` (default) skip it for solo tickets (medium, large and sensitive tickets never take the lane, so they are always reviewed). No AI classifies the ticket; each skip is recorded as a `lane` decision. If the programmer finds the scope bigger it reports `needs_human` and the planner re-plans. (The key is `lane.*`, not `workflow.*`, because `workflow` is the stage list.)
 
 **Test sweeps while paused (`sweep.*`, on by default):** with `sweep.enabled` on (set `false` to turn it off), a paused koi (`koi pause` or waiting for tokens) with no agent running runs the test command (`git.verify_command`, else the detected one) on the tips of `git.work_branch` and `git.release_branch` in a throwaway checkout, sweeping the same commit at most once per `sweep.interval_h` hours (a new commit is swept at the next idle tick; a failed sweep attempt also waits the interval). Failing tests that no open ticket already carries (by its `sweep-id:` line) get one bug ticket per sweep (`Fix failing tests on <branch>`), so a new failure is filed even when an older one is still open; tests that fail and then pass on rerun (`sweep.reruns`) go into one open `Stabilize flaky tests` chore ticket (created, or extended). The test command runs in the background pool (`limits.max_background`) beside the agents, one sweep at a time across branches, so a long sweep never blocks the engine loop; its result is recorded when it ends, even if koi was resumed meanwhile. It costs no AI tokens.
+
+### Issue mirror
+
+With `issues.mode: mirror` koi keeps one issue per ticket current on your git host (GitHub, Gitea/Forgejo or GitLab): it is created with the ticket, updated on each status change, run start, merge, release and `needs_human`, and closed when the ticket is done. `issues.events` limits which events update the issue. The host and provider are detected from the git remote (`issues.provider`, `issues.base_url` override); the token comes from `GITHUB_TOKEN`, `GITEA_TOKEN` or `GITLAB_TOKEN` (env or koi's `.env` files, minimal scope: issues write on this repo). Without a provider or token koi logs one `issues` event and stays off. Mirror failures never change a ticket. Default `off`: no HTTP call, nothing stored.
 
 ### Where koi keeps things
 

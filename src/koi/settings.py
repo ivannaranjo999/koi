@@ -51,6 +51,7 @@ GROUPS = {
     "skills": "skills (SKILL.md folders) each role gets in its runs",
     "sweep": "test sweeps while koi is paused",
     "lane": "solo lane: small non-sensitive tickets built by one agent",
+    "issues": "mirror tickets to issues on GitHub, Gitea/Forgejo or GitLab",
     "jobs": "idle jobs: free housekeeping when no agent is running",
     "general": "dashboard, where projects live, project on/off",
 }
@@ -301,6 +302,15 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "reruns": ("int", "sweep", "reruns of failing tests (all fail: failing, any pass: flaky)", {"min": 0}),
         "interval_h": ("float", "sweep", "least hours before the same commit of a branch is swept again (a new commit is swept right away)", {"min": 0}),
     }),
+    "issues": (config_mod.IssuesConfig, {
+        "mode": ("enum", "issues", "off: nothing is sent; mirror: keep one issue per ticket current (needs a token)",
+                 {"choices": ("off", "mirror")}),
+        "provider": ("str", "issues", "github, gitea (also Forgejo) or gitlab; empty: detect from the git remote", {}),
+        "base_url": ("str", "issues", "tracker URL of a self-hosted host (empty: detect from the git remote)", {}),
+        "label_prefix": ("str", "issues", "prefix of the labels koi puts on issues", {}),
+        "events": ("list_str", "issues", "ticket events that update the issue: created, status, started, merged, "
+                   "released, needs_human", {}),
+    }),
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
         "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),
@@ -319,7 +329,9 @@ _ROLE_FIELDS = {
 _SECRETS = {
     "ANTHROPIC_API_KEY": ("billing", "API key for billing.mode api"),
     "CLAUDE_CODE_OAUTH_TOKEN": ("billing", "subscription token from `claude setup-token`"),
-    "GITHUB_TOKEN": ("git", "opens pull requests (fine-grained, this repo only)"),
+    "GITHUB_TOKEN": ("git", "opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write)"),
+    "GITEA_TOKEN": ("issues", "issue mirror on Gitea/Forgejo (scope: write:issue on this repo only)"),
+    "GITLAB_TOKEN": ("issues", "issue mirror on GitLab (scope: api, project access token of this repo)"),
     "TELEGRAM_BOT_TOKEN": ("notifications", "token of your Telegram bot"),
 }
 
