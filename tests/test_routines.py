@@ -134,6 +134,11 @@ def test_sweep_reports(cfg, monkeypatch):
     monkeypatch.setattr(sweep_mod, "sweep", lambda *a, **k: sweep_mod.SweepResult(True, [], [], "", 1.0, "pytest -q"))
     e.store.set("paused", "1")
     e.tick()
+    import time
+    end = time.time() + 10
+    while e.background.running() and time.time() < end:
+        time.sleep(0.01)
+    e.poll_background()
     r = row(e, "test_sweep", dt.datetime.now(UTC))
     assert r["last_ok"] is True and "ok (0 failing" in r["last_result"]
 
