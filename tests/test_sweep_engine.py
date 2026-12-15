@@ -114,6 +114,20 @@ def test_flaky_created_then_updated(cfg, monkeypatch):
     assert len(ts) == 1 and "a::two" in ts[0].body and ts[0].body.count("a::one") == 1
 
 
+def test_flaky_not_extended_when_auto_ideas_disabled(cfg, monkeypatch):
+    e, _ = setup(cfg, monkeypatch, [flaky("a::one"), flaky("a::one", "a::two")])
+    e.store.set("paused", "1")
+    e.tick()
+    settle(e)
+    body = e.board.tickets()[0].body
+    e.cfg.auto_ideas.enabled = False
+    age_sweeps(e)
+    e.tick()
+    settle(e)
+    ts = e.board.tickets()
+    assert len(ts) == 1 and ts[0].body == body and "a::two" not in ts[0].body
+
+
 def test_same_sha_not_rerun_within_interval(cfg, monkeypatch):
     e, calls = setup(cfg, monkeypatch, [flaky()])
     e.store.set("paused", "1")

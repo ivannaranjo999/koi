@@ -589,6 +589,8 @@ class Engine:
             existing = next((t for t in open_ if t.title in (autoideas.PREFIX + "Stabilize flaky tests",
                                                              "Stabilize flaky tests")), None)
             if existing:
+                if not self.cfg.auto_ideas.enabled:
+                    return  # auto_ideas off: file nothing, not even an extension of an open ticket
                 new = [i for i in res.flaky if f"- `{i}`" not in existing.body]
                 if new:
                     add = "".join(f"- `{i}`\n" for i in new)
