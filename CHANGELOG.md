@@ -2,6 +2,8 @@
 
 ## Unreleased
 - Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245).
+
+## v0.5.9 (2026-12-15)
 - An agent image built before the `koi.browser` label is no longer taken to have no browser: koi probes it for `koi-shot` (once per image id), `koi doctor`, `koi status` and the dashboard report the missing label, and the `image_rebuild` job rebuilds it so the label appears (T-246).
 
 ## v0.5.8 (2026-12-15)
