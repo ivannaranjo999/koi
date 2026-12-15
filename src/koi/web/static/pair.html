@@ -5,26 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <title>koi: pair this phone</title>
+<script>try{var t=localStorage.getItem("koi.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="/koi.css">
 <style>
-:root{--bg:#071b21;--card:#0f3440;--line:#1d5163;--text:#e6f4f1;--muted:#8fb3b6;--koi:#ff8a5b;--bad:#ff6b7d;
-  font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 20% -10%,#0e3a46 0%,var(--bg) 60%);color:var(--text);font-size:17px;
-  display:flex;align-items:flex-start;justify-content:center;padding:max(20px,env(safe-area-inset-top)) 18px 24px}
+body{display:flex;align-items:flex-start;justify-content:center;min-height:100vh;padding:max(20px,env(safe-area-inset-top)) 18px 24px;font-size:17px}
 main{width:100%;max-width:420px;display:grid;gap:16px}
 h1{font-size:22px;margin:8px 0 0}
 p{margin:0;color:var(--muted);line-height:1.45}
-form{display:grid;gap:14px;background:linear-gradient(180deg,var(--card),#0d2f3a);border:1px solid var(--line);border-radius:16px;padding:18px}
+form{display:grid;gap:14px;background:linear-gradient(180deg,var(--card),var(--card-end));border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:var(--shadow)}
 label{display:grid;gap:6px;font-weight:600}
 label span.hint{font-weight:400;color:var(--muted);font-size:14px}
-input{font:inherit;color:inherit;background:#082129;border:1px solid var(--line);border-radius:12px;min-height:44px;padding:10px 12px;width:100%}
-#code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:24px;letter-spacing:.12em;text-transform:uppercase;text-align:center}
-button{font:inherit;font-weight:700;min-height:44px;border-radius:12px;border:1px solid var(--koi);background:var(--koi);color:#2b1308;padding:10px 16px;cursor:pointer}
-button:disabled{opacity:.6;cursor:wait}
-input:focus-visible,button:focus-visible{outline:3px solid var(--koi);outline-offset:2px}
+input{min-height:var(--tap);border-radius:12px}
+#code{font-family:var(--mono);font-size:24px;letter-spacing:.12em;text-transform:uppercase;text-align:center}
+button{font-weight:700;min-height:var(--tap);border-radius:12px;padding:10px 16px}
+button:disabled{cursor:wait}
 #msg{min-height:1.4em;margin:0;font-size:15px}
 #msg.bad{color:var(--bad)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
@@ -39,7 +35,7 @@ input:focus-visible,button:focus-visible{outline:3px solid var(--koi);outline-of
     <label for="label">Name this phone <span class="hint">optional</span>
       <input id="label" name="label" maxlength="40" autocomplete="off" placeholder="e.g. Anna's phone">
     </label>
-    <button id="go" type="submit">Pair</button>
+    <button id="go" class="primary" type="submit">Pair</button>
     <p id="msg" role="status" aria-live="polite"></p>
   </form>
 </main>
