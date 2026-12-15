@@ -252,3 +252,18 @@ def test_worker_never_touches_store_or_board(cfg, monkeypatch):
     e.tick()
     settle(e)
     assert seen and all(not n.startswith("koi-bg-") for n in seen)
+
+
+def test_finished_unrecorded_sweep_not_resubmitted(cfg, monkeypatch):
+    import time
+    e, calls = setup(cfg, monkeypatch, [flaky()])
+    e.store.set("paused", "1")
+    e._sweeps()
+    end = time.time() + 10
+    while e.background.running() and time.time() < end:
+        time.sleep(0.01)
+    e._sweeps()  # worker done, not yet polled: must not submit again
+    n = len(calls)
+    e.poll_background()
+    assert n == len(calls) == 1
+    assert len(e.store.recent_sweeps(cfg.git.work_branch)) == 1

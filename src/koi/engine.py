@@ -465,7 +465,7 @@ class Engine:
                 self.store.event("sweep_skipped", "no test command (set git.verify_command): sweeps skipped")
             return
         self.store.set("sweep_no_command", None)
-        if any(r["key"].startswith("sweep:") for r in self.background.running()):
+        if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
             return
         for branch in dict.fromkeys([g.work_branch, g.release_branch]):
             if not self.is_paused() or self.store.active_runs():
