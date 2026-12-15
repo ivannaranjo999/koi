@@ -111,38 +111,52 @@ IMAGE_CACHE_SECONDS = 60
 STALE_IMAGE_TEXT = "agent image is older than the code: run `koi image build`"
 STALE_LABEL_TEXT = "agent image has no koi.browser label (built by an older koi): run `koi image build`"
 _BROWSER_PROBE: dict[str, bool] = {}  # image id -> has koi-shot; only probed when the koi.browser label is missing
+_PROBE_FAILED_AT: dict[str, float] = {}  # image id -> when a probe last gave no answer
+PROBE_RETRY_SECONDS = 300
 
 
-def _probe_browser(image: str, image_id: str, run=subprocess.run) -> bool:
+def _probe_browser(image: str, image_id: str, run=subprocess.run,
+                   now: Callable[[], float] = time.monotonic) -> bool | None:
     """Whether the image has `koi-shot`, found by running it once (cached per image id; a rebuilt image has a new id).
 
-    A probe that fails without an answer (docker error, timeout) counts as no browser and is not cached."""
+    Returns None when the probe gave no answer (docker error, timeout, OSError). That is not cached as an
+    answer, but it is not retried for PROBE_RETRY_SECONDS, so the coordinator's state checks do not each start
+    a container."""
     if image_id in _BROWSER_PROBE:
         return _BROWSER_PROBE[image_id]
+    failed = _PROBE_FAILED_AT.get(image_id)
+    if failed is not None and now() - failed < PROBE_RETRY_SECONDS:
+        return None
     try:
         p = run(["docker", "run", "--rm", "--entrypoint", "sh", image, "-c", "command -v koi-shot"],
                 capture_output=True, text=True, timeout=60)
+        # 0: found; 1: `command -v` did not find it; 127: the image has no `sh`. Anything else (125 docker
+        # error, 126 cannot run) is no answer.
+        has = {0: True, 1: False, 127: False}.get(p.returncode)
     except (OSError, subprocess.SubprocessError):
-        return False
-    if p.returncode not in (0, 1, 127):  # not an answer from `command -v` (docker itself failed)
-        return False
-    has = p.returncode == 0
+        has = None
+    if has is None:
+        if image_id:
+            _PROBE_FAILED_AT[image_id] = now()
+        return None
     if image_id:
         _BROWSER_PROBE[image_id] = has
     return has
 
 
 def image_state(image: str, run=subprocess.run, now: Callable[[], float] = time.monotonic) -> dict:
-    """`{exists, stale, browser, label_missing}` for an agent image; never raises (no docker or no image: exists False).
+    """`{exists, stale, browser, label_missing, browser_unknown}` for an agent image; never raises (no docker or no
+    image: exists False).
 
     stale = its `koi.code` label differs from the hash of `agent_image/`; browser = the `koi.browser` label is 1,
     or, when that label is missing (an image built before it), whether `koi-shot` is in the image (probed once per
     image id). label_missing = the image has no `koi.browser` label, so `rebuild_stale_image` rebuilds it.
+    browser_unknown = the label is missing and the probe gave no answer, so `browser` is only a guess.
     Cached in-process for 60 s."""
     hit = _IMAGE_CACHE.get(image)
     if hit and now() - hit[0] < IMAGE_CACHE_SECONDS:
         return dict(hit[1])
-    state = {"exists": False, "stale": False, "browser": False, "label_missing": False}
+    state = {"exists": False, "stale": False, "browser": False, "label_missing": False, "browser_unknown": False}
     try:
         p = run(["docker", "image", "inspect", "-f",
                  '{{ index .Config.Labels "koi.code" }}|{{ index .Config.Labels "koi.browser" }}|{{ .Id }}', image],
@@ -153,9 +167,10 @@ def image_state(image: str, run=subprocess.run, now: Callable[[], float] = time.
             browser, image_id = browser.strip(), image_id.strip()
             from koi.runners import docker as docker_runner
             label_missing = browser not in ("0", "1")
-            has_browser = _probe_browser(image, image_id, run) if label_missing else browser == "1"
-            state = {"exists": True, "stale": code != docker_runner.agent_image_hash(), "browser": has_browser,
-                     "label_missing": label_missing}
+            probed = _probe_browser(image, image_id, run, now) if label_missing else None
+            state = {"exists": True, "stale": code != docker_runner.agent_image_hash(),
+                     "browser": bool(probed) if label_missing else browser == "1",
+                     "label_missing": label_missing, "browser_unknown": label_missing and probed is None}
     except (OSError, subprocess.SubprocessError):
         pass
     _IMAGE_CACHE[image] = (now(), state)
@@ -183,6 +198,8 @@ def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
         return f"{image}: not built here; nothing to do"
     if not st["stale"] and not st["label_missing"]:
         return f"{image}: up to date"
+    if st["browser_unknown"]:  # rebuilding now would drop koi-shot for good (the new image is labelled 0)
+        raise RuntimeError(f"{image}: could not probe the image for koi-shot (docker error); image kept, will retry")
     browser = st["browser"]
     tmp = f"{image}-new" if ":" in image else f"{image}:new"
     if build(tmp, browser) != 0:

@@ -80,6 +80,26 @@ def test_current_image_without_browser_label_is_rebuilt(monkeypatch):
     assert "rebuilt (without browser; no koi.browser label)" == out.split(": ", 1)[1]
 
 
+def test_label_missing_and_probe_unanswered_keeps_the_image(monkeypatch):
+    # the probe gave no answer (docker error): rebuilding would label the new image koi.browser=0 and lose koi-shot
+    lifecycle._BROWSER_PROBE.clear()
+    lifecycle._PROBE_FAILED_AT.clear()
+    current = f"{docker_runner.agent_image_hash()}||sha256:y"
+    stale = "old||sha256:y"
+    for label in (current, stale):
+        def run(cmd, **kw):
+            if cmd[:2] == ["docker", "run"]:
+                return SimpleNamespace(returncode=125, stdout="")
+            return fake_docker(label, [])(cmd, **kw)
+
+        def boom(tag, browser):
+            raise AssertionError("no build when the probe gave no answer")
+        with pytest.raises(RuntimeError, match="could not probe"):
+            lifecycle.rebuild_stale_image("x:latest", run, boom)
+        lifecycle._IMAGE_CACHE.clear()
+        lifecycle._PROBE_FAILED_AT.clear()
+
+
 def test_labelled_current_image_is_left_alone():
     def boom(tag, browser):
         raise AssertionError("no build")

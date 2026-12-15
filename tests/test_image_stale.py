@@ -33,7 +33,7 @@ def _docker(inspect, probe_rc=0, calls=None):
 
 def test_current_with_browser():
     st = lifecycle.image_state("x", _run_with(f"{docker_runner.agent_image_hash()}|1\n"))
-    assert st == {"exists": True, "stale": False, "browser": True, "label_missing": False}
+    assert st == {"exists": True, "stale": False, "browser": True, "label_missing": False, "browser_unknown": False}
 
 
 def test_stale():
@@ -51,14 +51,14 @@ def test_labelled_without_browser_never_probes():
 def test_missing_browser_label_with_koi_shot_probes_true():
     calls = []
     st = lifecycle.image_state("x", _docker(f"{docker_runner.agent_image_hash()}||sha256:a", probe_rc=0, calls=calls))
-    assert st == {"exists": True, "stale": False, "browser": True, "label_missing": True}
+    assert st == {"exists": True, "stale": False, "browser": True, "label_missing": True, "browser_unknown": False}
     probe = [c for c in calls if c[:2] == ["docker", "run"]]
     assert probe == [["docker", "run", "--rm", "--entrypoint", "sh", "x", "-c", "command -v koi-shot"]]
 
 
 def test_missing_browser_label_without_koi_shot_is_false():
     st = lifecycle.image_state("x", _docker("old||sha256:b", probe_rc=1))
-    assert st == {"exists": True, "stale": True, "browser": False, "label_missing": True}
+    assert st == {"exists": True, "stale": True, "browser": False, "label_missing": True, "browser_unknown": False}
 
 
 def test_probe_is_cached_per_image_id_across_cache_expiry():
@@ -75,12 +75,12 @@ def test_probe_is_cached_per_image_id_across_cache_expiry():
     assert len([c for c in calls if c[:2] == ["docker", "run"]]) == 2  # a new image id is probed again
 
 
-def test_probe_docker_error_is_false_and_not_cached():
+def test_probe_docker_error_is_unknown_and_not_cached_as_an_answer():
     calls = []
     t = [0.0]
     run = _docker("old||sha256:e", probe_rc=125, calls=calls)
     assert lifecycle.image_state("x", run, now=lambda: t[0])["browser"] is False
-    lifecycle.image_state("x", run, now=lambda: t[0] + 61)
+    lifecycle.image_state("x", run, now=lambda: t[0] + lifecycle.PROBE_RETRY_SECONDS + 1)
     assert len([c for c in calls if c[:2] == ["docker", "run"]]) == 2
 
 
@@ -89,7 +89,29 @@ def test_probe_timeout_is_false():
         if cmd[:2] == ["docker", "run"]:
             raise subprocess.TimeoutExpired(cmd, 60)
         return SimpleNamespace(returncode=0, stdout="old||sha256:f")
-    assert lifecycle.image_state("x", run)["browser"] is False
+    st = lifecycle.image_state("x", run)
+    assert st["browser"] is False and st["browser_unknown"] is True
+
+
+def test_probe_no_answer_is_retried_only_after_the_retry_window():
+    calls = []
+    t = [0.0]
+    run = _docker("old||sha256:i", probe_rc=125, calls=calls)
+    lifecycle.image_state("x", run, now=lambda: t[0])
+    t[0] = 61.0  # state cache expired, but inside PROBE_RETRY_SECONDS: no new container
+    assert lifecycle.image_state("x", run, now=lambda: t[0])["browser_unknown"] is True
+    assert len([c for c in calls if c[:2] == ["docker", "run"]]) == 1
+    t[0] = 301.0
+    lifecycle.image_state("x", run, now=lambda: t[0])
+    assert len([c for c in calls if c[:2] == ["docker", "run"]]) == 2
+
+
+def test_probe_rc_127_means_no_sh_and_is_a_real_answer():
+    calls = []
+    st = lifecycle.image_state("x", _docker("old||sha256:j", probe_rc=127, calls=calls))
+    assert st["browser"] is False and st["browser_unknown"] is False
+    lifecycle.image_state("x", _docker("old||sha256:j", probe_rc=127, calls=calls), now=lambda: 1000.0)
+    assert len([c for c in calls if c[:2] == ["docker", "run"]]) == 1  # cached per image id
 
 
 def test_old_image_without_browser_label_is_probed_not_false():
@@ -98,7 +120,8 @@ def test_old_image_without_browser_label_is_probed_not_false():
 
 
 def test_missing_image_and_no_docker():
-    assert lifecycle.image_state("a", _run_with("", rc=1)) == {"exists": False, "stale": False, "browser": False, "label_missing": False}
+    assert lifecycle.image_state("a", _run_with("", rc=1)) == {"exists": False, "stale": False, "browser": False,
+                                                        "label_missing": False, "browser_unknown": False}
 
     def boom(cmd, **kw):
         raise FileNotFoundError("docker")
@@ -123,7 +146,8 @@ def test_doctor_reports_missing_label_as_not_current(monkeypatch, tmp_path):
 def lifecycle_state(label):
     code, _, rest = label.partition("|")
     browser = rest.partition("|")[0]
-    return {"exists": True, "stale": False, "browser": browser == "1", "label_missing": browser == ""}
+    return {"exists": True, "stale": False, "browser": browser == "1", "label_missing": browser == "",
+            "browser_unknown": False}
 
 
 def test_cache():
