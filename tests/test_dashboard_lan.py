@@ -48,6 +48,11 @@ def test_no_private_address_is_clear_error(monkeypatch):
         dashboard.lan_addresses(gcfg(dashboard_lan=True))
 
 
+def _mutating(calls):
+    """docker calls that change the container (inspect is read-only)."""
+    return [c for c in calls if c[0] in ("run", "rm", "update")]
+
+
 def test_toggle_recreates(monkeypatch):
     calls = []
     state = {"info": None}
@@ -66,16 +71,16 @@ def test_toggle_recreates(monkeypatch):
     monkeypatch.setattr(dashboard, "_docker", docker)
     off, on = gcfg(), gcfg(dashboard_lan=True)
     dashboard.ensure(off)
-    n = len(calls)
+    n = len(_mutating(calls))
     dashboard.ensure(off)
-    assert len(calls) == n  # unchanged: nothing recreated
+    assert len(_mutating(calls)) == n  # unchanged: nothing recreated
     dashboard.ensure(on)
-    assert len(calls) > n and calls[-1][0] == "run"
-    n = len(calls)
+    assert len(_mutating(calls)) > n and calls[-1][0] == "run"
+    n = len(_mutating(calls))
     dashboard.ensure(on)
-    assert len(calls) == n
+    assert len(_mutating(calls)) == n
     dashboard.ensure(off)
-    assert calls[-1][0] == "run" and "koi.lan=off" in calls[-1]
+    assert _mutating(calls)[-1][0] == "run" and "koi.lan=off" in _mutating(calls)[-1]
 
 
 def ns(**kw):
