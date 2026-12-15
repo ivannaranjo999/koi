@@ -93,6 +93,8 @@ def cfg(tmp_path, repo) -> Config:
     c = Config(name="test", repo=repo, dir=tmp_path / "proj")
     c.dir.mkdir()
     c.git.push = False
+    c.sweep.enabled = False  # sweeps and the solo lane are on by default; tests opt in
+    c.lane.solo = False
     return c
 
 
