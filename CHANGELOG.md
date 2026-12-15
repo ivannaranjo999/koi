@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.5.14 (2026-12-16)
 - koi runs the full test suite once after the tester passes (background job, no AI, no agent slot); merge reuses the result when the merged tree is identical; agents run only related tests (T-268)
 
 ## v0.5.13 (2026-12-15)
