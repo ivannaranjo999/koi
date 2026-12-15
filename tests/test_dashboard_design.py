@@ -83,3 +83,20 @@ def test_koi_accent_is_not_used_as_text_colour():
     for sel in ("#unreleased li b", ".tag.crit"):
         rule = re.search(re.escape(sel) + r"\{([^}]*)\}", CSS).group(1)
         assert "color:var(--koi-ink)" in rule.replace(" ", "").replace("border-color", "")
+
+
+def test_reveal_never_hides_content():
+    body = re.search(r"@keyframes koi-reveal\{(.*?)\}\s*(?=@|\Z)", CSS, re.S).group(1)
+    for v in re.findall(r"opacity:\s*([0-9.]+)", body):
+        assert float(v) >= 1, body
+
+
+def _decls(block):
+    return dict(re.findall(r"(--[a-z0-9-]+|color-scheme):([^;]+);", block))
+
+
+def test_light_token_copies_cannot_drift():
+    forced = CSS[CSS.index(":root[data-theme=light]{"):CSS.index("@media (prefers-color-scheme:light)")]
+    start = CSS.index(":root:not([data-theme=dark]){")
+    auto = CSS[start:CSS.index("/* ---------- base components")]
+    assert _decls(forced) and _decls(forced) == _decls(auto)

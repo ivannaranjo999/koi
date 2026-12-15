@@ -1,5 +1,5 @@
 /* koi.css: the dashboard design system. Tokens first, then base components, motion presets, then the page rules.
-   Fonts: system stack only (no webfont download, works offline on the LAN). Palette notes and checked contrast pairs: brain "Design System".
+   Fonts: system stack only (no webfont download, works offline on the LAN). Palette notes and checked contrast pairs: brain note "Map - Design System".
    Motion rule: scroll-linked and reveal animation is pure CSS, inside @supports (animation-timeline: view()), off under prefers-reduced-motion. */
 :root{
   color-scheme:dark;
@@ -79,7 +79,7 @@ textarea{resize:vertical;min-height:84px}
 .pad{display:inline-block;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--ok),var(--run));clip-path:polygon(50% 50%,100% 38%,100% 100%,0 100%,0 0,100% 0,100% 38%);opacity:.8}
 .ripples{display:inline-block;width:56px;height:56px;border-radius:50%;border:2px solid var(--run);box-shadow:0 0 0 8px transparent,0 0 0 9px var(--line);opacity:.7}
 /* ---------- motion presets (pure CSS; static fallback = no rule applies) ---------- */
-@keyframes koi-reveal{from{opacity:.35;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes koi-reveal{from{transform:translateY(14px)}to{transform:none}}
 @keyframes koi-fill{from{transform:scaleX(.05)}to{transform:scaleX(1)}}
 @keyframes koi-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes koi-frost{from{opacity:0}to{opacity:1}}
@@ -87,7 +87,7 @@ textarea{resize:vertical;min-height:84px}
 @media (prefers-reduced-motion:no-preference){
   .drift{animation:koi-drift var(--dur-drift) var(--ease) infinite}
   @supports (animation-timeline:view()){
-    /* reveal-on-view: fade + rise, stagger with style="--i:2" */
+    /* reveal-on-view: rise only (content is never hidden), stagger with style="--i:2" */
     .reveal{animation:koi-reveal var(--dur-3) var(--ease-soft) both;animation-timeline:view();animation-range:entry calc(var(--i,0)*4%) entry calc(60% + var(--i,0)*4%)}
     /* meters fill as they scroll in (transform only) */
     .fillview>i{transform-origin:left;animation:koi-fill linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
