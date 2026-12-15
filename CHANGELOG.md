@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.5.8 (2026-12-15)
 - The dashboard follows koi: its container no longer restarts at boot (`--restart no`; older containers are switched on the next `koi up`/`koi dash`), `koi down` stops it, and the header says "koi is not running: start it with koi up -d" in a warning colour (T-249).
 
 ## v0.5.7 (2026-12-13)
