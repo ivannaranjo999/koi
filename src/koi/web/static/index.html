@@ -32,6 +32,7 @@ header{display:flex;align-items:center;gap:18px;padding:16px 24px;border-bottom:
 .dot{width:10px;height:10px;flex:0 0 10px!important;border-radius:50%;display:inline-block;background:var(--muted)}
 .dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(95,211,160,.15)}
 .dot.off{background:var(--bad)}
+.supWarn{color:var(--warn);font-weight:600;font-size:13px}
 .meters{display:flex;gap:16px;margin-left:auto;align-items:center;flex-wrap:wrap}
 .meter{min-width:170px}
 .meter .lbl{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;margin-bottom:4px}
@@ -420,7 +421,9 @@ function renderHeader(o){
   const on = o.supervisor && o.supervisor.running;
   $("#supdot").className = "dot "+(on?"on":"off");
   const act = on && (o.supervisor.activity || o.supervisor.busy) ? ` · busy: ${o.supervisor.activity || "working"}` : "";
-  $("#sup").textContent = on ? `running${act} · ${o.supervisor.max_agents_total ? "up to " + o.supervisor.max_agents_total + " agents" : "no total agent cap"}` : "not running: start it with `koi up -d`";
+  const sup = $("#sup");
+  sup.className = on ? "muted small" : "supWarn";
+  sup.textContent = on ? `running${act} · ${o.supervisor.max_agents_total ? "up to " + o.supervisor.max_agents_total + " agents" : "no total agent cap"}` : "koi is not running: start it with koi up -d";
   const m = $("#meters"); m.replaceChildren();
   if (o.usage && o.usage.windows){
     const stop = (1-(o.usage.reserve_for_me||0))*100;

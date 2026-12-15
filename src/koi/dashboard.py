@@ -67,6 +67,20 @@ def container_info() -> tuple[str, str] | None:
     return (code, lan_label_) if running == "true" else None
 
 
+def restart_policy() -> str | None:
+    """Docker restart policy of the dashboard container (`no`, `unless-stopped`, ...), None if unknown."""
+    p = _docker("inspect", "-f", "{{.HostConfig.RestartPolicy.Name}}", CONTAINER)
+    return p.stdout.strip() if p.returncode == 0 else None
+
+
+def _drop_restart_policy() -> None:
+    """Containers made before the dashboard followed koi use `unless-stopped` and start at every boot.
+    Switch them to `no` in place; a failure is not fatal (koi still works, the container may restart at boot)."""
+    policy = restart_policy()
+    if policy and policy != "no":
+        _docker("update", "--restart", "no", CONTAINER)
+
+
 def container_code() -> str | None:
     info = container_info()
     return info[0] if info else None
@@ -98,7 +112,7 @@ def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | Non
     given private addresses, never 0.0.0.0."""
     uid = os.getuid() if uid is None else uid
     gid = os.getgid() if gid is None else gid
-    args = ["run", "-d", "--name", CONTAINER, "--restart", "unless-stopped", "--user", f"{uid}:{gid}",
+    args = ["run", "-d", "--name", CONTAINER, "--restart", "no", "--user", f"{uid}:{gid}",
             "-p", f"127.0.0.1:{gcfg.dashboard_port}:7777"]  # localhost only
     for a in addrs or []:
         if not lan.is_private(a):
@@ -126,6 +140,7 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None) -> str:
     addrs = lan_addresses(gcfg) if gcfg.dashboard_lan else None
     want = (code, lan_label(gcfg, addrs))
     if container_info() == want:
+        _drop_restart_policy()
         return url
     if image_code(gcfg.dashboard_image) != code:
         build(gcfg.dashboard_image)

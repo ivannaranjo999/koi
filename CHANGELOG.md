@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The dashboard follows koi: its container no longer restarts at boot (`--restart no`; older containers are switched on the next `koi up`/`koi dash`), `koi down` stops it, and the header says "koi is not running: start it with koi up -d" in a warning colour (T-249).
 
 ## v0.5.7 (2026-12-13)
 - Issue mirror core: `issue_map` table and `koi.issues.mirror.Mirror` (render, debounce, backoff retry, marker safety; not wired into the engine yet) (T-223).
