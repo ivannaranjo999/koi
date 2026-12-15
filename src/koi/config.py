@@ -201,14 +201,14 @@ class SkillsConfig:
 
 @dataclass
 class SweepConfig:
-    enabled: bool = False  # while paused, run the tests on the work/release branch tips and file bug / flaky tickets
+    enabled: bool = True  # while paused, run the tests on the work/release branch tips and file bug / flaky tickets
     reruns: int = 3  # reruns of failing tests (all fail = failing, any pass = flaky)
     interval_h: float = 12  # least hours between sweeps of one branch (an unchanged tip is not swept again within it)
 
 
 @dataclass
 class LaneConfig:
-    solo: bool = False  # a small, non-sensitive ticket is built by one agent (plan, build, test); the reviewer may be skipped
+    solo: bool = True  # a small, non-sensitive ticket is built by one agent (plan, build, test); the reviewer may be skipped
     solo_review: str = "sensitive_or_medium"  # always | never | sensitive_or_medium: when a solo-lane ticket is still reviewed
 
 SOLO_REVIEW = ("always", "never", "sensitive_or_medium")
@@ -700,6 +700,11 @@ brain:                       # project brain: short markdown notes agents read f
 
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN
+
+# sweep:                     # test sweeps while paused (on by default)
+#   enabled: false           # false = never sweep
+# lane:                      # solo lane for small, normal-risk tickets (on by default)
+#   solo: false              # false = every ticket goes through the reviewer
 
 # roles:                     # override models, limits or tools per role
 #   programmer: {{ model: opus, max_parallel: 1 }}

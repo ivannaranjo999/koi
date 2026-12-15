@@ -3,6 +3,9 @@
 ## Unreleased
 - koi runs the full test suite once after the tester passes (background job, no AI, no agent slot); merge reuses the result when the merged tree is identical; agents run only related tests (T-268)
 
+## v0.5.13 (2026-12-15)
+- Test sweeps and the solo lane are on by default; set `sweep.enabled: false` / `lane.solo: false` to turn them off. Hotfix tickets never take the solo lane; `koi doctor` shows where each value comes from (T-254).
+
 ## v0.5.12 (2026-12-15)
 - Dashboard design system: one stylesheet `koi.css` (tokens, light + dark with a theme toggle, base components, pure-CSS motion presets) shared by the dashboard and the pair page (T-255)
 
