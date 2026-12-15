@@ -81,9 +81,9 @@ def check_runner(cfg: Config) -> list[Check]:
     if ok:
         from koi import lifecycle
         st = lifecycle.image_state(cfg.runner.image)
-        out.append(Check("agent image current", not st["stale"],
-                         "matches the code" if not st["stale"] else lifecycle.STALE_IMAGE_TEXT,
-                         "run `koi image build`", required=False))
+        current = not st["stale"] and not st.get("label_missing")
+        detail = "matches the code" if current else (lifecycle.STALE_IMAGE_TEXT if st["stale"] else lifecycle.STALE_LABEL_TEXT)
+        out.append(Check("agent image current", current, detail, "run `koi image build`", required=False))
         ver = _claude_version(["docker", "run", "--rm", "--entrypoint", "claude", cfg.runner.image, "--version"], 60)
         out.append(Check("claude version", ver is not None, ver or "could not be read from the image",
                          "rebuild with `koi image build`", required=False))

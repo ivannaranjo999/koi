@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.5.9 (2026-12-15)
+- An agent image built before the `koi.browser` label is no longer taken to have no browser: koi probes it for `koi-shot` (once per image id), `koi doctor`, `koi status` and the dashboard report the missing label, and the `image_rebuild` job rebuilds it so the label appears (T-246).
+
 ## v0.5.8 (2026-12-15)
 - The dashboard follows koi: its container no longer restarts at boot (`--restart no`; older containers are switched on the next `koi up`/`koi dash`), `koi down` stops it, and the header says "koi is not running: start it with koi up -d" in a warning colour (T-249).
 
