@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-261: routines registry (`koi.routines`): every no-AI routine reports last/next run and why it is on or off; engine routines record their runs (no behaviour change).
+- Test sweeps and the solo lane are on by default; set `sweep.enabled: false` / `lane.solo: false` to turn them off. Hotfix tickets never take the solo lane; `koi doctor` shows where each value comes from (T-254).
 
 ## v0.5.12 (2026-12-15)
 - Dashboard design system: one stylesheet `koi.css` (tokens, light + dark with a theme toggle, base components, pure-CSS motion presets) shared by the dashboard and the pair page (T-255)

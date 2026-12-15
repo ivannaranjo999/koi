@@ -294,6 +294,7 @@ class Engine:
         self.reload_config()
         routines.watch(self)
         self.ensure_work_branch()
+        self._defaults_notice()
         self._poll_bot()
         self.check_runs()
         self.poll_background()
@@ -308,6 +309,22 @@ class Engine:
         self.report_broken()
         self.update_state()
         self.maybe_daily_digest()
+
+    def _defaults_notice(self) -> None:
+        """Once per project: say that sweeps and the solo lane are now on by default (an event only; no ticket changes)."""
+        if self.store.get("defaults_notice_t254"):
+            return
+        try:
+            _, raw = config_mod.layers(self.cfg.name)
+        except Exception:
+            raw = {}
+        self.store.set("defaults_notice_t254", "1")
+        if isinstance(raw.get("sweep"), dict) and "enabled" in raw["sweep"]:
+            return
+        if isinstance(raw.get("lane"), dict) and "solo" in raw["lane"]:
+            return
+        self.store.event("defaults", "test sweeps and the solo lane are now on by default; turn them off with "
+                         "`sweep.enabled: false` and `lane.solo: false` in koi.yaml")
 
     def build_digest(self, now: dt.datetime | None = None):
         from koi import digest
@@ -1617,8 +1634,8 @@ class Engine:
         self._pass(t, t.role, f"{t.role}: {count} commit(s) on {branch}", to_label="to review")
 
     def _solo(self, t: Ticket) -> bool:
-        """The ticket takes the solo lane: `lane.solo` is on, `complexity: small` and `risk: normal` (no AI)."""
-        return (bool(self.cfg.lane.solo) and t.meta.get("complexity") == "small"
+        """The ticket takes the solo lane: `lane.solo` is on, `complexity: small`, `risk: normal`, not a hotfix (no AI)."""
+        return (bool(self.cfg.lane.solo) and t.meta.get("complexity") == "small" and not t.hotfix
                 and str(t.meta.get("risk") or "normal") == "normal")
 
     def _solo_skip(self, t: Ticket) -> str | None:

@@ -118,3 +118,39 @@ def test_fallback_defaults_and_validation(tmp_path):
         _load_yaml(tmp_path, "fallback_max_complexity: huge\n")
     with pytest.raises(ValueError, match="fallback_stages"):
         _load_yaml(tmp_path, "fallback_stages: x\n")
+
+
+def test_sweep_and_solo_on_by_default(tmp_path):
+    from koi.config import LaneConfig, SweepConfig
+    assert SweepConfig().enabled is True and LaneConfig().solo is True
+    c = _load_yaml(tmp_path)
+    assert c.sweep.enabled is True and c.lane.solo is True
+
+
+def test_sweep_and_solo_explicit_false_wins(tmp_path):
+    c = _load_yaml(tmp_path, "sweep:\n  enabled: false\nlane:\n  solo: false\n")
+    assert c.sweep.enabled is False and c.lane.solo is False
+
+
+def test_sweep_and_solo_global_default_and_project_override(tmp_path):
+    from koi import paths
+    g = paths.global_config()
+    g.parent.mkdir(parents=True, exist_ok=True)
+    g.write_text("defaults:\n  sweep:\n    enabled: false\n  lane:\n    solo: false\n")
+    p = tmp_path / "wf.yaml"
+    p.write_text(f"project:\n  name: wf\n  repo: {tmp_path}\n")
+    from koi import config as c
+    one = c.load(p, with_secrets=False)
+    assert one.sweep.enabled is False and one.lane.solo is False
+    p.write_text(f"project:\n  name: wf\n  repo: {tmp_path}\nsweep:\n  enabled: true\n")
+    two = c.load(p, with_secrets=False)
+    assert two.sweep.enabled is True and two.lane.solo is False
+
+
+def test_template_has_commented_sweep_and_lane():
+    import yaml
+    from koi import config as c
+    text = c.TEMPLATE.format(name="x", repo="/r", billing="subscription", runner="local", release_branch="main", work_branch="main", auto_merge="false", verify="null")
+    assert "# sweep:" in text and "#   solo: false" in text
+    d = yaml.safe_load(text)
+    assert "sweep" not in d and "lane" not in d
