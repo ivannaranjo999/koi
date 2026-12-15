@@ -684,7 +684,7 @@ class Engine:
     IMAGE_ROLES = ("uiux", "tester")  # roles that need the browser in the agent image
 
     def image_rebuild_holds(self, role: str, now=None, image_state=None) -> bool:
-        """True when `role` must wait: it needs the image, which is stale, and its rebuild job is due."""
+        """True when `role` must wait: it needs the image, which is stale or lacks its browser label, and its rebuild job is due."""
         if role not in self.IMAGE_ROLES or self.cfg.runner.kind != "docker":
             return False
         job = jobs.REGISTRY.get("image_rebuild")
@@ -692,7 +692,7 @@ class Engine:
             return False
         from koi import lifecycle
         st = (image_state or lifecycle.image_state)(self.cfg.runner.image)
-        if not (st.get("exists") and st.get("stale")):
+        if not (st.get("exists") and (st.get("stale") or st.get("label_missing"))):
             return False
         nxt = jobs.next_run(job, jobs.load_state(self, job.name), now or jobs.utcnow())
         return nxt is None or (now or jobs.utcnow()) >= nxt or bool(jobs.load_state(self, job.name).get("running"))
