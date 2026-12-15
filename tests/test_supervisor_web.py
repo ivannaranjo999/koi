@@ -320,7 +320,7 @@ def test_board_sorts_by_priority_and_shows_it_on_cards_and_drawer(web):
 
 def test_board_fits_the_window_and_long_columns_scroll_inside(web):
     html = call(web + "/")[1]
-    css = html[html.index("<style>"):html.index("</style>")]
+    css = call(web + "/koi.css")[1]
     # the panel is as tall as the window under the sticky header; only the card lists scroll
     assert "#projPanel{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,76px) - 20px)" in css
     assert ".board{flex:1;min-height:0;" in css and "overflow-y:hidden" in css

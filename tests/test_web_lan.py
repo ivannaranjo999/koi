@@ -143,3 +143,11 @@ def test_localhost_port_needs_no_login(srv):
     st, body, _ = req(srv, "GET", "/", "localhost", lan=False)
     assert st == 200 and srv.koi_token in body
     assert req(srv, "GET", "/", "evil.example", lan=False)[0] == 403
+
+
+def test_koi_css_is_served_before_pairing_on_lan_and_on_localhost(srv):
+    st, body, h = req(srv, "GET", "/koi.css", HOST, cookie=None)
+    assert st == 200 and "text/css" in h["Content-Type"] and "--koi" in body
+    st, body, h = req(srv, "GET", "/koi.css", None, lan=False)
+    assert st == 200 and "text/css" in h["Content-Type"]
+    assert req(srv, "GET", "/koi.css", "evil.example", cookie=None)[0] == 403

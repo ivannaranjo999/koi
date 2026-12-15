@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard design system: one stylesheet `koi.css` (tokens, light + dark with a theme toggle, base components, pure-CSS motion presets) shared by the dashboard and the pair page (T-255)
 
 ## v0.5.11 (2026-12-15)
 - Test sweeps run in the background pool, one at a time, so a long sweep no longer blocks the engine loop (T-253).
