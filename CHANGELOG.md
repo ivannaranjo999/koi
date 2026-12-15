@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.5.10 (2026-12-15)
+- T-250: test pins koi-shot's "playwright missing" exit 3 so the smoke test skips cleanly in the agent image
+
 ## v0.5.9 (2026-12-15)
 - An agent image built before the `koi.browser` label is no longer taken to have no browser: koi probes it for `koi-shot` (once per image id), `koi doctor`, `koi status` and the dashboard report the missing label, and the `image_rebuild` job rebuilds it so the label appears (T-246).
 
