@@ -91,7 +91,7 @@ With nothing found, defaults apply: current branch, no test command, runner dock
 
 Times use the browser's language and clock, so one format everywhere (a Spanish browser shows 24h, an English one 12h). Feeds (events, agents, runs, history) show a relative time such as "5 min. ago"; hover it for the absolute date and time.
 
-`koi up` starts it in Docker on **http://localhost:7777**. `koi dash` restarts it; `koi dash --local` runs it without Docker. It shows:
+`koi up` starts it in Docker on **http://localhost:7777**. The dashboard follows koi: `koi down` stops the container too, and it never restarts by itself at boot (`--restart no`). `koi dash` starts it on its own for a session; `koi dash --local` runs it without Docker. With `koi service` enabled, koi and the dashboard both come back at login. A dashboard open while koi is not running says so in its header (`koi is not running: start it with koi up -d`). Containers from older versions are switched to `--restart no` on the next `koi up` or `koi dash`. It shows:
 
 - **Ideas:** send an idea to any project, or create a new project from an idea. A priority selector (1 urgent, 2 high, 3 normal (default), 4 low, 5 someday) matches the CLI. The API takes `priority` 1-5 (anything else is a 400); the old `urgent: true` flag still means priority 1.
 - **Projects:** each one's state. *working*, *waiting* (for usage or budget), *blocked* (something needs you), or *idle* ("no more work, send an idea").
@@ -235,7 +235,7 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 
 | Command | What it does |
 |---|---|
-| `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one). Stopping keeps the work. |
+| `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one). Stopping keeps the work; `koi down` also stops the dashboard container (`koi dash` starts it again). |
 | `koi service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
 | `koi update [--version X.Y.Z]` · `koi uninstall [--purge] [--dry-run]` | Update koi (install.sh installs), or remove it (see Update and Uninstall above) |
 | `koi idea "…"` | Give a project an idea (`-p NAME`, or run it inside the project's repo); `--bug` marks it as a bug or hotfix |
