@@ -1377,6 +1377,7 @@ function parseRoute(){
 }
 function applyRoute(focus){
   const {place, tab} = parseRoute();
+  const placeChanged = document.body.dataset.place !== place;
   document.body.dataset.place = place;
   document.title = PLACES[place].title + " · koi";
   $("#placeH").textContent = PLACES[place].title;
@@ -1390,7 +1391,7 @@ function applyRoute(focus){
     if (routed && (state.tab!==tab || focus!==undefined)) showTab(tab);
     state.tab = tab;
   }
-  if (focus) { const h = $("#placeH"); h.focus({preventScroll:true}); window.scrollTo(0,0); }
+  if (focus && placeChanged) { const h = $("#placeH"); h.focus({preventScroll:true}); window.scrollTo(0,0); }
 }
 function go(place, tab){ location.hash = "#/"+place+(tab?"/"+tab:""); }
 let routed = false;
