@@ -187,3 +187,25 @@ def test_image_hold_reports(cfg, monkeypatch):
     e.board.update(t.id, status="testing")
     e.candidates()
     assert row(e, "image_rebuild_after_release", dt.datetime.now(UTC))["last_ok"] is True
+
+
+def test_release_recovers_with_unchanged_inputs(cfg, monkeypatch):
+    from koi import gitops
+    e = eng(cfg)
+    e.auto_release()
+    real = e._decide_release
+    monkeypatch.setattr(e, "_decide_release", lambda: (_ for _ in ()).throw(gitops.GitError("boom")))
+    e.auto_release()
+    assert row(e, "auto_release", dt.datetime.now(UTC))["chip"] == "failing"
+    monkeypatch.setattr(e, "_decide_release", lambda: (real()[0], False))
+    e.auto_release()
+    assert row(e, "auto_release", dt.datetime.now(UTC))["chip"] == "ok"
+
+
+def test_sweep_job_error_reports_failing(cfg):
+    from koi.background import Finished
+    cfg.sweep.enabled = True
+    e = eng(cfg)
+    e._finish_sweep(Finished("sweep:main", "sweep", None, None, RuntimeError("crash")))
+    r = row(e, "test_sweep", dt.datetime.now(UTC))
+    assert r["chip"] == "failing" and "crash" in r["last_error"]

@@ -523,6 +523,7 @@ class Engine:
         if fin.error is not None:
             self.store.set(f"sweep_error_ts:{branch}", dt.datetime.now(dt.timezone.utc).isoformat())
             self.store.event("sweep_error", f"sweep failed: {fin.error}")
+            routines.report(self, "test_sweep", False, f"{branch}: sweep failed: {str(fin.error)[:200]}")
             return
         res = fin.result
         try:
@@ -3110,8 +3111,7 @@ class Engine:
             self.store.event("release_check_error", str(e)[:300])
             routines.report(self, "auto_release", False, f"release check failed: {e}")
             return
-        if changed:
-            routines.report(self, "auto_release", True, f"{d.action}: {d.reason}")
+        routines.report(self, "auto_release", True, f"{d.action}: {d.reason}")
         if g.release != "auto" or d.action != "release":
             return
         failed = self.store.get("release_failed_at")
