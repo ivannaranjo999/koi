@@ -3128,13 +3128,13 @@ class Engine:
             self.store.event("release_check_error", str(e)[:300])
             routines.report(self, "auto_release", False, f"release check failed: {e}")
             return
-        routines.report(self, "auto_release", True, f"{d.action}: {d.reason}")
         if g.release != "auto" or d.action != "release":
+            routines.report(self, "auto_release", True, f"{d.action}: {d.reason}")
             return
         failed = self.store.get("release_failed_at")
         now = dt.datetime.now(dt.timezone.utc)
         if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
-            return
+            return  # waiting to retry: keep the last (failing) report
         from koi.release import ReleaseError
 
         try:

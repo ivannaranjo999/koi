@@ -255,3 +255,20 @@ def test_sweep_job_error_reports_failing(cfg):
     e._finish_sweep(Finished("sweep:main", "sweep", None, None, RuntimeError("crash")))
     r = row(e, "test_sweep", dt.datetime.now(UTC))
     assert r["chip"] == "failing" and "crash" in r["last_error"]
+
+
+def test_release_failure_stays_failing_while_waiting_to_retry(cfg, monkeypatch):
+    from koi.release import Decision, ReleaseError
+    cfg.git.release = "auto"
+    e = eng(cfg)
+    monkeypatch.setattr(e, "_decide_release", lambda: (Decision("release", "ready"), False))
+
+    def boom(*a, **k):
+        raise ReleaseError("push refused")
+    monkeypatch.setattr(e, "release", boom)
+    monkeypatch.setattr(e, "notify", lambda *a, **k: None)
+    e.auto_release()
+    assert row(e, "auto_release", dt.datetime.now(UTC))["chip"] == "failing"
+    e.auto_release()  # inside the retry window: no new attempt, the chip must not turn ok
+    r = row(e, "auto_release", dt.datetime.now(UTC))
+    assert r["chip"] == "failing" and "push refused" in r["last_error"]
