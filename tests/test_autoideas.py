@@ -108,3 +108,14 @@ def test_is_koi_project(cfg, tmp_path):
     assert autoideas.is_koi_project(cfg) == (top / ".git").exists()
     cfg.auto_ideas.koi_project = False
     assert autoideas.is_koi_project(cfg) is False
+
+
+def test_spaced_test_id_dedupes(cfg):
+    e = eng(cfg)
+    k = "sweep:dev:tests/x.py::test_p[a b]"
+    t = e.file_idea(fnd(key=k))
+    assert t and f"idea-id: {k}" in t.body
+    assert e.file_idea(fnd(key=k)) is None and len(e.board.tickets()) == 1
+    k2 = "sweep:dev:tests/x.py::test_q[c d]"
+    e.board.create("Fix failing tests on dev", f"## Goal\nx\n\nsweep-id: {k2}\n")
+    assert e.file_idea(fnd(key=k2)) is None and len(e.board.tickets()) == 2
