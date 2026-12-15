@@ -1,0 +1,184 @@
+"""Routines registry (T-261): overview rows, chips, report hooks in the engine, run, history."""
+
+import datetime as dt
+
+import pytest
+
+from koi import jobs, routines
+from koi import sweep as sweep_mod
+from test_engine import make_engine
+
+UTC = dt.timezone.utc
+NOW = dt.datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
+NAMES = ["brain_upkeep", "daily_digest", "weekly_overhead", "auto_release", "branch_refresh", "test_sweep",
+         "fallback_tool", "issue_mirror", "image_rebuild_after_release"]
+
+
+def eng(cfg):
+    return make_engine(cfg, lambda role, spec: None)
+
+
+def row(e, name, now=NOW):
+    return next(r for r in routines.overview(e, now) if r["name"] == name)
+
+
+def test_every_routine_listed_with_reasons(cfg):
+    e = eng(cfg)
+    cfg.sweep.enabled = False
+    cfg.fallback_tool = ""
+    rows = {r["name"]: r for r in routines.overview(e, NOW)}
+    for n in NAMES + ["selfcheck", "image_rebuild"]:
+        assert n in rows
+    assert rows["selfcheck"]["kind"] == "job" and rows["brain_upkeep"]["kind"] == "routine"
+    assert rows["test_sweep"]["enabled"] is False
+    assert rows["test_sweep"]["reason"] == "off: sweep.enabled is false"
+    assert rows["test_sweep"]["setting"] == "sweep.enabled" and rows["test_sweep"]["chip"] == "off"
+    assert rows["fallback_tool"]["reason"] == "not configured: no fallback_tool"
+    assert not rows["issue_mirror"]["enabled"] and rows["issue_mirror"]["reason"]
+    cfg.brain.enabled = False
+    assert row(e, "weekly_overhead")["reason"] == "off: brain.enabled is false"
+
+
+def test_report_and_state(cfg):
+    e = eng(cfg)
+    routines.report(e, "daily_digest", True, "digest sent", 1.5, now=NOW)
+    r = row(e, "daily_digest")
+    assert r["last_run"].startswith("2026-12-15T12:00") and r["last_ok"] is True and r["duration_s"] == 1.5
+    assert r["next_run"].startswith("2026-12-16T08:00")
+    routines.report(e, "daily_digest", False, "boom", now=NOW)
+    r = row(e, "daily_digest")
+    assert r["last_ok"] is False and r["last_error"] == "boom" and r["last_result"] == "digest sent"
+    assert r["chip"] == "failing"
+
+
+def test_report_never_raises(cfg):
+    class Boom:
+        class store:
+            @staticmethod
+            def set(*a):
+                raise RuntimeError("x")
+
+            get = set
+    routines.report(Boom, "daily_digest", True, "x")
+
+
+def test_chips(cfg):
+    e = eng(cfg)
+    t0 = NOW
+    assert row(e, "daily_digest", t0)["chip"] == "ok"  # watching just started
+    assert row(e, "daily_digest", t0 + dt.timedelta(hours=21))["chip"] == "never ran"
+    routines.report(e, "daily_digest", True, "ok", now=t0 + dt.timedelta(hours=21))
+    later = t0 + dt.timedelta(hours=21 + 20 + 10)  # due 20 h after last run; grace 10 h + 1 h
+    assert row(e, "daily_digest", later)["chip"] == "ok"
+    assert row(e, "daily_digest", later + dt.timedelta(hours=2))["chip"] == "overdue"
+    # event-driven routines are never overdue or "never ran"
+    assert row(e, "auto_release", t0 + dt.timedelta(days=30))["chip"] == "ok"
+    # jobs: selfcheck every 24 h
+    assert row(e, "selfcheck", t0 + dt.timedelta(hours=30))["chip"] == "never ran"
+    jobs.run_now(e, "selfcheck", now=t0 + dt.timedelta(hours=30))
+    assert row(e, "selfcheck", t0 + dt.timedelta(hours=31))["chip"] == "ok"
+    assert row(e, "selfcheck", t0 + dt.timedelta(hours=30 + 24 + 14))["chip"] == "overdue"
+
+
+def test_run_refuses_non_runnable(cfg):
+    e = eng(cfg)
+    for n in ("daily_digest", "auto_release", "test_sweep"):
+        with pytest.raises(ValueError, match="not safe to run by hand"):
+            routines.run(e, n)
+    with pytest.raises(ValueError):
+        routines.run(e, "nope")
+    assert "brain upkeep" in routines.run(e, "brain_upkeep")
+    assert row(e, "brain_upkeep")["last_ok"] is True
+    assert "tickets load" in routines.run(e, "selfcheck")
+
+
+def test_history(cfg):
+    e = eng(cfg)
+    jobs.run_now(e, "selfcheck")
+    e.store.event("sweep", "dev@abc: ok (0 failing, 0 flaky)")
+    assert routines.history(e, "selfcheck")[0]["message"].startswith("selfcheck: ok")
+    assert routines.history(e, "image_rebuild") == []
+    assert routines.history(e, "test_sweep")[0]["kind"] == "sweep"
+    assert routines.history(e, "fallback_tool") == []
+    with pytest.raises(ValueError):
+        routines.history(e, "nope")
+
+
+# ------------------------------------------------------------ engine hooks
+def test_brain_upkeep_reports(cfg):
+    e = eng(cfg)
+    e.brain_housekeeping(force=True)
+    assert row(e, "brain_upkeep")["last_ok"] is True
+
+
+def test_weekly_overhead_reports(cfg):
+    e = eng(cfg)
+    assert e.weekly_overhead(NOW) in (True, False)
+    assert row(e, "weekly_overhead")["last_ok"] is True
+
+
+def test_digest_reports(cfg):
+    e = eng(cfg)
+    e.notify = lambda *a, **k: None
+    e.send_digest(NOW)
+    assert row(e, "daily_digest")["last_ok"] is True
+    e.build_digest = lambda now=None: 1 / 0
+    e.send_digest(NOW)
+    assert row(e, "daily_digest")["last_ok"] is False
+
+
+def test_sweep_reports(cfg, monkeypatch):
+    cfg.sweep.enabled = True
+    cfg.git.verify_command = "pytest -q"
+    e = eng(cfg)
+    monkeypatch.setattr(sweep_mod, "sweep", lambda *a, **k: sweep_mod.SweepResult(True, [], [], "", 1.0, "pytest -q"))
+    e.store.set("paused", "1")
+    e.tick()
+    r = row(e, "test_sweep", dt.datetime.now(UTC))
+    assert r["last_ok"] is True and "ok (0 failing" in r["last_result"]
+
+
+def test_sweep_skip_reports(cfg, monkeypatch):
+    cfg.sweep.enabled = True
+    cfg.git.verify_command = ""
+    from koi import detect
+    monkeypatch.setattr(detect, "detect_verify", lambda repo: None)
+    e = eng(cfg)
+    e.store.set("paused", "1")
+    e._idle_work()
+    assert "no test command" in row(e, "test_sweep", dt.datetime.now(UTC))["last_result"]
+
+
+def test_branch_refresh_reports(cfg):
+    e = eng(cfg)
+    e.refresh_inflight()
+    assert row(e, "branch_refresh", dt.datetime.now(UTC))["last_ok"] is True
+
+
+def test_release_reports(cfg):
+    e = eng(cfg)
+    e.auto_release()
+    r = row(e, "auto_release", dt.datetime.now(UTC))
+    assert r["last_ok"] is True and r["last_result"]
+
+
+def test_fallback_reports(cfg, monkeypatch):
+    e = eng(cfg)
+    monkeypatch.setattr(e, "fallback_tool", lambda t, role: "codex")
+    monkeypatch.setattr(e, "try_start", lambda *a, **k: True)
+    monkeypatch.setattr(e, "is_command_role", lambda role: False)
+
+    class T:
+        id = "T-1"
+    assert e.start_fallbacks([(T(), "programmer")], 1) == 1
+    assert "T-1 programmer started on codex" in row(e, "fallback_tool", dt.datetime.now(UTC))["last_result"]
+
+
+def test_image_hold_reports(cfg, monkeypatch):
+    cfg.runner.kind = "docker"
+    e = eng(cfg)
+    monkeypatch.setattr(e, "image_rebuild_holds", lambda role, **k: True)
+    t = e.board.create("x", "## Goal\nx\n")
+    e.board.update(t.id, status="testing")
+    e.candidates()
+    assert row(e, "image_rebuild_after_release", dt.datetime.now(UTC))["last_ok"] is True
