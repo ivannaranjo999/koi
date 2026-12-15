@@ -353,3 +353,11 @@ def test_resolve_secrets_never_values(demo):
 def test_sweep_and_solo_default_true():
     assert settings.REGISTRY["sweep.enabled"].default is True
     assert settings.REGISTRY["lane.solo"].default is True
+
+
+def test_auto_ideas_setting_loads_and_overrides(demo):
+    assert config_mod.load(demo).auto_ideas.enabled is True  # no auto_ideas key in the file
+    settings.set_value("project", demo, "auto_ideas.enabled", "false")
+    assert config_mod.load(demo).auto_ideas.enabled is False
+    settings.set_value("project", demo, "auto_ideas.max_open", "3")
+    assert config_mod.load(demo).auto_ideas.max_open == 3
