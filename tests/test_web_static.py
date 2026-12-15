@@ -107,6 +107,14 @@ def test_pair_page_is_mobile_and_talks_to_the_pairing_api():
     assert "min-height:var(--tap)" in PAIR and "--tap:44px" in (server.STATIC / "koi.css").read_text()
 
 
+def test_pair_page_main_resets_the_dashboard_two_column_grid():
+    # koi.css gives the dashboard <main> a 2-column grid above 1100px; the pair page must
+    # reset it, or its 420px card splits into a ~0px column and a 380px one on laptops.
+    rule = re.search(r"\nmain\{([^}]*)\}", PAIR).group(1)
+    assert "grid-template-columns:minmax(0,1fr)" in rule
+    assert "padding:0" in rule and "margin:0" in rule
+
+
 def test_phone_media_query_widens_targets_and_scrolls_the_board():
     css = (server.STATIC / "koi.css").read_text()
     start = css.index("@media (max-width: 700px){")
