@@ -1,0 +1,152 @@
+"""koi runs the full suite once after the tester passes (no AI, no agent slot); merge reuses a matching result."""
+
+import json
+
+from conftest import git, settle
+from test_engine import happy_agent, make_engine, run_until_quiet
+
+
+def _flow(cfg, auto_merge=True, **git_cfg):
+    cfg.git.verify_command = "make test"
+    cfg.git.auto_merge = auto_merge
+    for k, v in git_cfg.items():
+        setattr(cfg.git, k, v)
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature")
+    return e, t
+
+
+def _to_testing_pass(e, ticks=12):
+    for _ in range(ticks):
+        e.tick()
+        settle(e)
+        if e.runner.verified:
+            return
+
+
+def test_check_runs_in_koi_then_merge_reuses_it(cfg):
+    e, t = _flow(cfg)
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "done"
+    assert e.runner.verified == ["make test"]  # once: the merge did not run it again
+    assert [r for r, _ in e.runner.started] == ["planner", "programmer", "reviewer", "tester"]
+    why = " ".join(d["reason"] for d in e.store.decisions(t.id))
+    assert "verify reused from koi check 1" in why and "full check passed" in why
+    assert e.store.get(f"check_result:{t.id}") is None and e.store.get(f"check:{t.id}") is None
+
+
+def test_check_failure_bounces_with_output(cfg):
+    e, t = _flow(cfg, auto_merge=False)
+    e.runner.verify_result = (1, "FAILED tests/test_x.py::test_y\n")
+    run_until_quiet(e, 10)
+    t = e.board.get(t.id)
+    assert t.status == "in_progress" or "programmer" in [r for r, _ in e.runner.started][3:]
+    text = "\n".join(p.read_text() for p in e.board.handoffs(t.id))
+    assert "full check failed" in text and "test_x.py::test_y" in text
+    assert e.store.get(f"check:{t.id}") is None
+
+
+def test_check_takes_no_agent_slot_and_blocks_second_tester(cfg):
+    import threading
+    e, t = _flow(cfg, auto_merge=False)
+    e.runner.command_gate = threading.Event()
+    for _ in range(8):
+        e.tick()
+        if e.store.get(f"check:{t.id}"):
+            break
+    assert e.store.get(f"check:{t.id}") and e.board.get(t.id).status == "testing"
+    assert e.store.active_runs() == []
+    assert {"kind": "check", "ticket": t.id, "state": "running the full check"} in e.background_state()
+    n = len(e.runner.started)
+    e.tick(); e.tick()
+    assert len(e.runner.started) == n  # no second tester
+    e.runner.command_gate.set()
+    settle(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+
+
+def test_install_failure_does_not_bounce_then_needs_human(cfg):
+    e, t = _flow(cfg, auto_merge=False)
+    e.runner.verify_result = (3, "no network")
+    for _ in range(8):
+        e.tick(); settle(e)
+        if e.store.get(f"check:{t.id}"):
+            break
+    for i in range(3):
+        st = json.loads(e.store.get(f"check:{t.id}") or "null")
+        if st is None:
+            break
+        assert e.board.get(t.id).status == "testing"
+        st["after"] = 0
+        e.store.set(f"check:{t.id}", json.dumps(st))
+        e.tick(); settle(e)
+    assert e.board.get(t.id).status == "needs_human"
+    assert e.runner.verified.count("make test") == 3
+
+
+def test_stale_check_is_discarded(cfg):
+    import threading
+    e, t = _flow(cfg, auto_merge=False)
+    e.runner.command_gate = threading.Event()
+    for _ in range(8):
+        e.tick()
+        if e.store.get(f"check:{t.id}"):
+            break
+    branch = e.board.get(t.id).meta["branch"]
+    git("checkout", "-q", branch, cwd=cfg.repo)
+    (cfg.repo / "late.py").write_text("x = 1\n")
+    git("add", ".", cwd=cfg.repo); git("commit", "-q", "-m", "late", cwd=cfg.repo)
+    git("checkout", "-q", "main", cwd=cfg.repo)
+    e.runner.command_gate.set()
+    settle(e)
+    assert e.board.get(t.id).status == "testing" and e.store.get(f"check:{t.id}") is None
+    assert any(ev["kind"] == "check_stale" for ev in e.store.events(50))
+
+
+def test_moved_base_verifies_again(cfg):
+    e, t = _flow(cfg)
+    e.cfg.git.auto_merge = False  # stop at ready_to_merge
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    (cfg.repo / "other.py").write_text("y = 2\n")
+    git("add", ".", cwd=cfg.repo); git("commit", "-q", "-m", "base moved", cwd=cfg.repo)
+    assert e.runner.verified == ["make test"]
+    e.merge(e.board.get(t.id)); settle(e)
+    assert e.runner.verified == ["make test", "make test"]
+    assert e.board.get(t.id).status == "done"
+
+
+def test_different_command_verifies_again(cfg):
+    e, t = _flow(cfg, check_command="make full")
+    e.cfg.git.auto_merge = False
+    run_until_quiet(e)
+    e.cfg.git.auto_merge = True
+    e.merge(e.board.get(t.id)); settle(e)
+    assert e.runner.verified == ["make full", "make test"]
+
+
+def test_no_command_flow_is_unchanged(cfg):
+    cfg.git.verify_command = None
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge" and e.runner.verified == []
+
+
+def test_restart_resumes_pending_check(cfg):
+    import threading
+    e, t = _flow(cfg, auto_merge=False)
+    e.runner.command_gate = threading.Event()
+    for _ in range(8):
+        e.tick()
+        if e.store.get(f"check:{t.id}"):
+            break
+    saved = e.store.get(f"check:{t.id}")
+    e.runner.command_gate.set(); settle(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    # a restarted koi: the state is there, the pool and `_checks` are empty
+    e.board.update(t.id, status="testing")
+    e.store.set(f"check:{t.id}", saved)
+    e.resume_checks(); settle(e)
+    assert e.board.get(t.id).status == "ready_to_merge" and e.runner.verified == ["make test"] * 2

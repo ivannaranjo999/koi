@@ -190,6 +190,7 @@ class Engine:
         self._work_branch_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
+        self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
         self._merge_ctx: dict | None = None  # the merge whose verify runs in the background (memory only)
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
         self._startup_refreshed = False  # the first sync_remote after start refreshes the in-flight branches
@@ -298,6 +299,7 @@ class Engine:
         self._poll_bot()
         self.check_runs()
         self.poll_background()
+        self.resume_checks()
         self.sync_remote()
         self.schedule()
         if self.is_paused():
@@ -791,7 +793,8 @@ class Engine:
 
         out = []
         # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
-        remaining = [t for t in tickets if t.id not in busy and self.ready(t, tickets)]
+        remaining = [t for t in tickets if t.id not in busy and not self.store.get(f"check:{t.id}")
+                     and self.ready(t, tickets)]
         while remaining:
             # order: bug fixes first, then priority (1 before 5), then closer to done (later workflow
             # stage), then fewer overlapping files (touches), then ticket number (T-232)
@@ -1656,10 +1659,117 @@ class Engine:
 
     def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "pass":
-            self._pass(t, "tester", "tester: passed")
+            if not self._start_check(t):
+                self._pass(t, "tester", "tester: passed")
         else:
             self._judge(t.id, "reviewer", 0)  # the reviewer approved what the tester then rejected
             self._reject(t, "tester", "tests failed")
+
+    # ------------------------------------------------- full check (no AI)
+    def _check_command(self) -> str:
+        g = self.cfg.git
+        cmd = (g.check_command or g.verify_command or "").strip()
+        return "" if cmd.lower() == "off" else cmd  # "off": no check job, merge always verifies
+
+    def _start_check(self, t: Ticket) -> bool:
+        """After the tester passes: run the full suite once, in koi, on the branch tip (background pool, no agent
+        slot). False when there is nothing to run (no command, no branch): the caller passes the ticket on."""
+        cmd, branch, repo = self._check_command(), t.meta.get("branch"), self.cfg.repo
+        if not cmd or not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
+            return False
+        sha = gitops.git("rev-parse", f"refs/heads/{branch}", cwd=repo)
+        tree = gitops.git("rev-parse", f"refs/heads/{branch}^{{tree}}", cwd=repo)
+        self.store.set(f"check:{t.id}", json.dumps({"sha": sha, "tree": tree, "cmd": cmd, "tries": 0, "after": 0}))
+        self.board.update(t.id, log="tester passed; koi runs the full check")
+        self._decide("check", "started", f"full check `{cmd}` runs in koi after the tester passed (no AI, no agent slot)",
+                     t.id, {"sha": sha[:12], "tree": tree[:12]})
+        self.store.event("check", f"started on {sha[:12]}", t.id)
+        self.resume_checks()
+        return True
+
+    def resume_checks(self) -> None:
+        """Submit the pending full checks that are not running (also after a restart). Idempotent."""
+        import time as _time
+        for t in self.board.tickets():
+            raw = self.store.get(f"check:{t.id}")
+            if not raw or t.id in self._checks:
+                continue
+            try:
+                st = json.loads(raw)
+            except ValueError:
+                self.store.set(f"check:{t.id}", None)
+                continue
+            if t.status != "testing":
+                self.store.set(f"check:{t.id}", None)
+                continue
+            if _time.time() < float(st.get("after") or 0):
+                continue
+            g, runner, repo = self.cfg.git, self.runner, self.cfg.repo
+            branch, cmd = t.meta.get("branch"), st["cmd"]
+            timeout = (g.check_timeout_min or g.verify_timeout_min) * 60
+            ws = self.cfg.runs_dir / f"check-{t.id}"
+            sha = st["sha"]
+
+            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, tid=t.id):
+                shutil.rmtree(ws, ignore_errors=True)
+                try:
+                    gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), branch)
+                    gitops.git("checkout", "-q", "--detach", sha, cwd=ws)
+                    return runner.run_command(ws, cmd, timeout, name=f"check-{tid}")
+                finally:
+                    shutil.rmtree(ws, ignore_errors=True)
+
+            if self.background.submit(f"check:{t.id}", job, label="full check", ticket_id=t.id):
+                self._checks.add(t.id)
+
+    def _finish_check(self, fin) -> None:
+        tid = fin.ticket_id
+        self._checks.discard(tid)
+        raw = self.store.get(f"check:{tid}")
+        if not raw:
+            return
+        st = json.loads(raw)
+        t = self.board.get(tid)
+        branch = t.meta.get("branch")
+        tip = ""
+        if branch and gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}"):
+            tip = gitops.git("rev-parse", f"refs/heads/{branch}", cwd=self.cfg.repo)
+        if t.status != "testing" or tip != st["sha"]:
+            self.store.set(f"check:{tid}", None)
+            self.store.event("check_stale", "branch moved or ticket left testing while the check ran; discarded", tid)
+            return
+        code, output = (1, f"the check could not run: {fin.error}") if fin.error is not None else fin.result
+        if code == 3:  # install failed (e.g. no network): infrastructure, not the ticket's fault
+            st["tries"] = int(st.get("tries") or 0) + 1
+            if st["tries"] >= 3:
+                self.store.set(f"check:{tid}", None)
+                self._needs_human(t, "the full check could not install its dependencies 3 times (exit 3)")
+                return
+            import time as _time
+            st["after"] = _time.time() + 300
+            self.store.set(f"check:{tid}", json.dumps(st))
+            self.store.event("check", f"install failed (exit 3), retrying later ({st['tries']}/3)", tid)
+            return
+        self.store.set(f"check:{tid}", None)
+        n = self.store.get("check_seq")
+        n = int(n or 0) + 1
+        self.store.set("check_seq", str(n))
+        if code == 0:
+            self.store.set(f"check_result:{tid}", json.dumps({"tree": st["tree"], "cmd": st["cmd"], "n": n}))
+            self.store.event("check", f"passed (check {n})", tid)
+            self._decide("check", "passed", f"full check passed on tree {st['tree'][:12]} (koi check {n})", tid,
+                         {"n": n, "tree": st["tree"][:12]})
+            self._pass(t, "tester", f"full check passed (koi check {n})")
+            return
+        self.store.event("check", f"failed (exit {code})", tid)
+        self._decide("check", "failed", f"full check failed (exit {code}); back to the programmer", tid, {"exit": code})
+        self._judge(tid, "reviewer", 0)
+        tail = "\n".join(output.splitlines()[-200:])[-6000:]
+        self.board.add_handoff(tid, "coordinator", (
+            f"# {tid} · coordinator\n## The full check failed after the tester passed\n"
+            f"Command: `{st['cmd']}` (exit {code}), run by koi on the branch tip {st['sha'][:12]}.\n\n"
+            f"```\n{tail}\n```\n\n## Next step\nFix the failures; run the related tests yourself first.\n"))
+        self._reject(self.board.get(tid), "tester", "full check failed")
 
     def _after_custom(self, t: Ticket, result: dict, stage: Stage) -> None:
         """A run of a role without built-in result handling: `verdict` approve/pass (or none) passes, else fails."""
@@ -2046,6 +2156,12 @@ class Engine:
             if fin.key.startswith("refresh:"):
                 self._finish_refresh(fin)
                 continue
+            if fin.key.startswith("check:"):
+                try:
+                    self._finish_check(fin)
+                except Exception as e:  # noqa: BLE001
+                    self.store.event("check_error", f"finishing the check failed: {e}", fin.ticket_id)
+                continue
             if fin.key.startswith("sweep:"):
                 self._finish_sweep(fin)
                 continue
@@ -2082,10 +2198,11 @@ class Engine:
     def background_state(self) -> list[dict]:
         """What runs in the background, for state.json (so koi is not reported as idle or stopped)."""
         ctx = self._merge_ctx
+        checks = [{"kind": "check", "ticket": tid, "state": "running the full check"} for tid in sorted(self._checks)]
         if not ctx:
-            return []
+            return checks
         state = "resolving conflicts" if ctx["kind"] == "rules" else "running tests"
-        return [{"kind": ctx["kind"], "ticket": ctx["ticket"], "state": state}]
+        return [{"kind": ctx["kind"], "ticket": ctx["ticket"], "state": state}] + checks
 
     def _merge_from(self, t: Ticket, members: list[Ticket], ws: Path, start: int, remote: str | None,
                     resolved: dict[str, dict]) -> bool:
@@ -2121,6 +2238,9 @@ class Engine:
             gitops.abort_merge(ws)
             self._conflict_to_programmer(m, members, i, files)
             return False
+        reused = self._reusable_check(members, ws, resolved)
+        if reused:
+            return self._complete_merge(t, members, ws, info, remote, resolved, 0, "", reused=reused)
         if g.verify_command:
             if self._submit_verify("merge", t, ws, remote, members=members, info=info, resolved=resolved):
                 return False  # tests run in the background; `_complete_merge` finishes the merge
@@ -2130,8 +2250,23 @@ class Engine:
             code, output = 0, ""
         return self._complete_merge(t, members, ws, info, remote, resolved, code, output)
 
+    def _reusable_check(self, members: list[Ticket], ws: Path, resolved: dict[str, dict]) -> int:
+        """The number of the koi check whose result covers this merge, else 0. Strict: one ticket, no conflict,
+        the verify command is the command that ran, and the merged tree (computed here, by koi) is the tree
+        that passed. Anything else verifies again."""
+        g = self.cfg.git
+        if len(members) != 1 or resolved or not g.verify_command or self._hotfix_lane(members[0]):
+            return 0
+        try:
+            rec = json.loads(self.store.get(f"check_result:{members[0].id}") or "null")
+            if not rec or rec.get("cmd") != g.verify_command.strip() or rec.get("tree") != gitops.tree_id(ws, "HEAD"):
+                return 0
+            return int(rec.get("n") or 0)
+        except (ValueError, TypeError, gitops.GitError):
+            return 0
+
     def _complete_merge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
-                        resolved: dict[str, dict], code: int, output: str) -> bool:
+                        resolved: dict[str, dict], code: int, output: str, reused: int = 0) -> bool:
         """The merge in ws is verified (`code`/`output` of the verify command): record a failure, or publish."""
         g, repo = self.cfg.git, self.cfg.repo
         grouped = len(members) > 1
@@ -2167,8 +2302,13 @@ class Engine:
                 self.store.event("merge", "kind=none", m.id)  # clean merge (conflicts counted when they happen)
             self.board.update(m.id, status="done", merged=info[:12], **extra,
                               log=f"merged into {g.work_branch} ({info[:12]}{together})")
-            self._decide("merge", "merged", f"checks passed, merged into {g.work_branch}{together}", m.id,
-                         {"sha": info[:12], "conflict": resolved.get(m.id, {}).get("how", "none")})
+            if reused:
+                self.store.event("check", f"verify reused from koi check {reused}", m.id)
+            self.store.set(f"check_result:{m.id}", None)
+            self._decide("merge", "merged", (f"verify reused from koi check {reused}, " if reused else "checks passed, ")
+                         + f"merged into {g.work_branch}{together}", m.id,
+                         {"sha": info[:12], "conflict": resolved.get(m.id, {}).get("how", "none"),
+                          **({"verify_reused": reused} if reused else {})})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
         if grouped:
