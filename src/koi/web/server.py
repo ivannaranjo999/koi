@@ -1465,6 +1465,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
             if method == "GET" and path == "/pair":
                 self._send(200, (STATIC / "pair.html").read_bytes(), "text/html; charset=utf-8")
                 return True
+            if method == "GET" and path == "/koi.css":  # static styles, no data: the pair page needs them before pairing
+                self._send(200, (STATIC / "koi.css").read_bytes(), "text/css; charset=utf-8")
+                return True
             if method == "POST" and path == "/api/pair":
                 self._pair()
                 return True
@@ -1492,6 +1495,8 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                     return self._send(200, html.encode(), "text/html; charset=utf-8")
                 if path == "/favicon.svg":
                     return self._send(200, (STATIC / "favicon.svg").read_bytes(), "image/svg+xml")
+                if path == "/koi.css":  # design system stylesheet (after the pairing gate, so LAN devices need a cookie too)
+                    return self._send(200, (STATIC / "koi.css").read_bytes(), "text/css; charset=utf-8")
                 if path == "/qr.js":  # client-side QR encoder for the Phone access card (no external requests)
                     return self._send(200, (STATIC / "qr.js").read_bytes(), "text/javascript; charset=utf-8")
                 m = SHOT_FILE.fullmatch(path)

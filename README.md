@@ -89,6 +89,8 @@ With nothing found, defaults apply: current branch, no test command, runner dock
 
 ## The dashboard
 
+The dashboard has a light and a dark look (soft koi-pond colours). It follows your system setting; the round button in the top bar switches it and remembers the choice in the browser. All styles live in one stylesheet, `src/koi/web/static/koi.css` (served at `/koi.css`); motion is pure CSS and switches off when your system asks for reduced motion.
+
 Times use the browser's language and clock, so one format everywhere (a Spanish browser shows 24h, an English one 12h). Feeds (events, agents, runs, history) show a relative time such as "5 min. ago"; hover it for the absolute date and time.
 
 `koi up` starts it in Docker on **http://localhost:7777**. The dashboard follows koi: `koi down` stops the container too, and it never restarts by itself at boot (`--restart no`). `koi dash` starts it on its own for a session; `koi dash --local` runs it without Docker. With `koi service` enabled, koi and the dashboard both come back at login. A dashboard open while koi is not running says so in its header (`koi is not running: start it with koi up -d`). Containers from older versions are switched to `--restart no` on the next `koi up` or `koi dash`. It shows:
