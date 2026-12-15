@@ -138,6 +138,8 @@ class GitConfig:
     auto_merge: bool = False  # merge into the base branch by itself once review and tests pass
     verify_command: str | None = None  # run on the merged result before pushing, e.g. "python3 -m pytest -q"
     verify_timeout_min: int = 20
+    check_command: str = ""  # full check koi runs once after the tester passes; "" = verify_command
+    check_timeout_min: int = 0  # 0 = verify_timeout_min
     co_author: str | None = None  # "Name <email>" replaces the ticket requester in Co-authored-by trailers; "off" = none
     commit_identity: str = "human-author"  # human-author | koi-author | off: who authors commits (see coauthor.py)
     delete_merged_branch: bool = True

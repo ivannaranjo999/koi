@@ -129,6 +129,7 @@ def test_auto_merge_pushes_to_main_and_cleans_up(cfg, tmp_path):
 
 
 def test_failed_verification_sends_ticket_back(cfg, tmp_path):
+    cfg.git.check_command = "off"  # these tests are about the merge-time verify
     remote = _with_remote(cfg, tmp_path)
     cfg.git.verify_command = "make test"
     e = make_engine(cfg, happy_agent)
