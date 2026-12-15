@@ -171,15 +171,28 @@ def _start_dashboard(gcfg, quiet: bool = False) -> None:
         print(f"dashboard not started: {e}", file=sys.stderr)
 
 
+def _stop_dashboard() -> None:
+    """The dashboard follows koi: `koi down` stops it too. Docker missing or failing never fails `koi down`."""
+    from koi import dashboard
+
+    try:
+        if dashboard.stop():
+            print("dashboard stopped (`koi up` or `koi dash` starts it again)")
+    except Exception as e:
+        print(f"dashboard not stopped: {e}", file=sys.stderr)
+
+
 def cmd_down(args) -> int:
     pid = _pid_alive()
     if not pid:
         print("koi is not running")
+        _stop_dashboard()
         return 0
     os.kill(pid, signal.SIGTERM)
     for _ in range(120):
         if not _pid_alive():
-            print("koi stopped (the dashboard keeps running; `koi dash --stop` stops it)")
+            print("koi stopped")
+            _stop_dashboard()
             return 0
         time.sleep(0.5)
     print(f"koi (pid {pid}) is still stopping its runs; check `koi status`")
