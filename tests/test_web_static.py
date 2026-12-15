@@ -10,7 +10,7 @@ HTML = (server.STATIC / "index.html").read_text()
 def test_hidden_attribute_always_hides_even_with_author_display_rules():
     # `.board{display:grid}` would otherwise beat the `hidden` attribute, so Runs and
     # Project summary rendered under the kanban board (T-048).
-    css = HTML[HTML.index("<style>"):HTML.index("</style>")]
+    css = (server.STATIC / "koi.css").read_text()
     assert "[hidden]{display:none!important}" in css
 
 
@@ -104,12 +104,21 @@ def test_pair_page_is_mobile_and_talks_to_the_pairing_api():
     assert 'fetch("/api/pair"' in PAIR and 'location.replace("/")' in PAIR
     assert "Too many tries" in PAIR and "That code did not work" in PAIR
     assert 'autocomplete="one-time-code"' in PAIR and 'inputmode="text"' in PAIR
-    assert "min-height:44px" in PAIR
+    assert "min-height:var(--tap)" in PAIR and "--tap:44px" in (server.STATIC / "koi.css").read_text()
+
+
+def test_pair_page_main_resets_the_dashboard_two_column_grid():
+    # koi.css gives the dashboard <main> a 2-column grid above 1100px; the pair page must
+    # reset it, or its 420px card splits into a ~0px column and a 380px one on laptops.
+    rule = re.search(r"\nmain\{([^}]*)\}", PAIR).group(1)
+    assert "grid-template-columns:minmax(0,1fr)" in rule
+    assert "padding:0" in rule and "margin:0" in rule
 
 
 def test_phone_media_query_widens_targets_and_scrolls_the_board():
-    start = HTML.index("@media (max-width: 700px){")
-    block = HTML[start:HTML.index("\n}\n", start)]
+    css = (server.STATIC / "koi.css").read_text()
+    start = css.index("@media (max-width: 700px){")
+    block = css[start:css.index("\n}\n", start)]
     assert "min-height:44px" in block
     assert "scroll-snap-type:x mandatory" in block and "scroll-snap-align:start" in block
     assert ".drawer{width:100%" in block and "header{" in block
@@ -118,7 +127,7 @@ def test_phone_media_query_widens_targets_and_scrolls_the_board():
 
 def test_no_external_requests_from_the_dashboard_or_pair_page():
     import re
-    for text in (HTML, PAIR, QR_JS):
+    for text in (HTML, PAIR, QR_JS, (server.STATIC / "koi.css").read_text()):
         assert re.findall(r"https?://", text) == []
         assert re.findall(r"""(?:src|href)\s*=\s*["']//""", text) == []
         assert "@import" not in text and "fetch(\"http" not in text
@@ -144,4 +153,4 @@ def test_mcp_secret_inputs_are_write_only():
 
 
 def test_mcp_phone_layout_uses_shared_rules():
-    assert "#tab-mcp{" in HTML and "min-height:44px" in HTML
+    assert "#tab-mcp{" in (server.STATIC / "koi.css").read_text() and "min-height:44px" in (server.STATIC / "koi.css").read_text()
