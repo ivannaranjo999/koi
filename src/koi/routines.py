@@ -80,11 +80,11 @@ ROUTINES: list[Routine] = [
     Routine("brain_upkeep", "Brain upkeep and code skeleton", "every tick while paused, and after each merge "
             "(at most every 10 min, only when HEAD changed)", _brain, runnable=True, kinds=("brain_maint", "brain_error")),
     Routine("daily_digest", "Daily digest", "once a day after 08:00 local, at most every 20 h, only if something "
-            "happened", _on("always on", None), every_hours=20, kinds=("digest", "digest_failed")),
+            "happened (so no fixed interval)", _on("always on", None), kinds=("digest", "digest_failed")),
     Routine("weekly_overhead", "Weekly overhead line in the brain log", "every 7 days", _brain,
             every_hours=168, kinds=("overhead_weekly_failed",)),
-    Routine("auto_release", "Release check and automatic release", "each tick, when the work branch or the "
-            "merged tickets changed", _release, kinds=("release_check", "release_check_error", "release_failed")),
+    Routine("auto_release", "Release check and automatic release", "each tick (releases only when the work "
+            "branch or the merged tickets changed)", _release, kinds=("release_check", "release_check_error", "release_failed")),
     Routine("branch_refresh", "Refresh in-flight ticket branches", "after a merge and once after a restart",
             _refresh, kinds=("integrate_error",)),
     Routine("test_sweep", "Test sweep of the work and release branches", "while paused with no agent running, "

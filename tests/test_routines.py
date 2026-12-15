@@ -44,7 +44,7 @@ def test_report_and_state(cfg):
     routines.report(e, "daily_digest", True, "digest sent", 1.5, now=NOW)
     r = row(e, "daily_digest")
     assert r["last_run"].startswith("2026-12-15T12:00") and r["last_ok"] is True and r["duration_s"] == 1.5
-    assert r["next_run"].startswith("2026-12-16T08:00")
+    assert r["next_run"] is None  # conditional: no fixed interval
     routines.report(e, "daily_digest", False, "boom", now=NOW)
     r = row(e, "daily_digest")
     assert r["last_ok"] is False and r["last_error"] == "boom" and r["last_result"] == "digest sent"
@@ -65,12 +65,14 @@ def test_report_never_raises(cfg):
 def test_chips(cfg):
     e = eng(cfg)
     t0 = NOW
-    assert row(e, "daily_digest", t0)["chip"] == "ok"  # watching just started
-    assert row(e, "daily_digest", t0 + dt.timedelta(hours=21))["chip"] == "never ran"
-    routines.report(e, "daily_digest", True, "ok", now=t0 + dt.timedelta(hours=21))
-    later = t0 + dt.timedelta(hours=21 + 20 + 10)  # due 20 h after last run; grace 10 h + 1 h
-    assert row(e, "daily_digest", later)["chip"] == "ok"
-    assert row(e, "daily_digest", later + dt.timedelta(hours=2))["chip"] == "overdue"
+    assert row(e, "weekly_overhead", t0)["chip"] == "ok"  # watching just started
+    assert row(e, "weekly_overhead", t0 + dt.timedelta(hours=169))["chip"] == "never ran"
+    routines.report(e, "weekly_overhead", True, "ok", now=t0 + dt.timedelta(hours=169))
+    later = t0 + dt.timedelta(hours=169 + 168 + 84)  # due 168 h after last run; grace 84 h + 1 h
+    assert row(e, "weekly_overhead", later)["chip"] == "ok"
+    assert row(e, "weekly_overhead", later + dt.timedelta(hours=2))["chip"] == "overdue"
+    # the digest is skipped on quiet days, so it has no interval: never "never ran"/"overdue"
+    assert row(e, "daily_digest", t0 + dt.timedelta(days=30))["chip"] == "ok"
     # event-driven routines are never overdue or "never ran"
     assert row(e, "auto_release", t0 + dt.timedelta(days=30))["chip"] == "ok"
     # jobs: selfcheck every 24 h
