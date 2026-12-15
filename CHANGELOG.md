@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.5.10 (2026-12-15)
 - T-250: test pins koi-shot's "playwright missing" exit 3 so the smoke test skips cleanly in the agent image
 
 ## v0.5.9 (2026-12-15)
