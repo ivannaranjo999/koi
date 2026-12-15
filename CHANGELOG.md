@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245).
+- Test sweeps run in the background pool, one at a time, so a long sweep no longer blocks the engine loop (T-253).
 
 ## v0.5.10 (2026-12-15)
 - T-250: test pins koi-shot's "playwright missing" exit 3 so the smoke test skips cleanly in the agent image
