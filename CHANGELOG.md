@@ -3,6 +3,9 @@
 ## Unreleased
 - T-261: routines registry (`koi.routines`): every no-AI routine reports last/next run and why it is on or off; engine routines record their runs (no behaviour change).
 
+## v0.5.11 (2026-12-15)
+- Test sweeps run in the background pool, one at a time, so a long sweep no longer blocks the engine loop (T-253).
+
 ## v0.5.10 (2026-12-15)
 - T-250: test pins koi-shot's "playwright missing" exit 3 so the smoke test skips cleanly in the agent image
 

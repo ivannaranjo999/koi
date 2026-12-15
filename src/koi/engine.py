@@ -178,6 +178,7 @@ class Engine:
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
         self.stop_event = threading.Event()
         self.background = BackgroundPool(cfg.limits.max_background)
+        self._sweep_jobs: dict[str, tuple[str, str, str]] = {}  # sweep:<branch> -> (sha, command, branch)
         token = self.cfg.secret("TELEGRAM_BOT_TOKEN")
         if bot is None and token and cfg.telegram.chat_ids:
             bot = TelegramBot(self, cfg.telegram.chat_ids, UrllibTransport(token))
@@ -478,6 +479,8 @@ class Engine:
                 routines.report(self, "test_sweep", True, "skipped: no test command (set git.verify_command)")
             return
         self.store.set("sweep_no_command", None)
+        if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
+            return
         for branch in dict.fromkeys([g.work_branch, g.release_branch]):
             if not self.is_paused() or self.store.active_runs():
                 return
@@ -495,22 +498,42 @@ class Engine:
                 age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(max(stamps))
                 if age < dt.timedelta(hours=sc.interval_h):
                     continue
-            ws = self.cfg.runs_dir / f"sweep-{branch.replace('/', '_')}"
+            # one sweep at a time across branches: the heavy part runs in the background pool
+            key = f"sweep:{branch}"
+            self._sweep_jobs[key] = (sha, command, branch)
+            if self.background.submit(key, lambda: self._sweep_worker(ref, branch, command),
+                                      label=f"sweep {branch}"):
+                return
+            self._sweep_jobs.pop(key, None)
+
+    def _sweep_worker(self, ref: str, branch: str, command: str) -> Any:
+        """Background thread: check out the tip, run the tests, clean up. Never touches Board or Store."""
+        ws = self.cfg.runs_dir / f"sweep-{branch.replace('/', '_')}"
+        shutil.rmtree(ws, ignore_errors=True)
+        try:
+            gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
+            return sweep_mod.sweep(self.runner, ws, command, self.cfg.git.verify_timeout_min * 60,
+                                   self.cfg.sweep.reruns)
+        finally:
             shutil.rmtree(ws, ignore_errors=True)
-            try:
-                gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
-                res = sweep_mod.sweep(self.runner, ws, command, g.verify_timeout_min * 60, sc.reruns)
-            except Exception:
-                self.store.set(err_key, dt.datetime.now(dt.timezone.utc).isoformat())
-                raise
-            finally:
-                shutil.rmtree(ws, ignore_errors=True)
+
+    def _finish_sweep(self, fin: Any) -> None:
+        """Engine thread: record a finished sweep job (also when paused state changed meanwhile)."""
+        sha, command, branch = self._sweep_jobs.pop(fin.key, (None, None, fin.key.split(":", 1)[1]))
+        if fin.error is not None:
+            self.store.set(f"sweep_error_ts:{branch}", dt.datetime.now(dt.timezone.utc).isoformat())
+            self.store.event("sweep_error", f"sweep failed: {fin.error}")
+            return
+        res = fin.result
+        try:
             self.store.add_sweep(branch, sha, res.ok, res.failing, res.flaky, res.duration_s, command)
             self.store.event("sweep", f"{branch}@{sha[:8]}: {'ok' if res.ok else 'failing'}"
                                       f" ({len(res.failing)} failing, {len(res.flaky)} flaky)")
             routines.report(self, "test_sweep", True, f"{branch}: {'ok' if res.ok else 'failing'} "
                             f"({len(res.failing)} failing, {len(res.flaky)} flaky)", res.duration_s)
             self._sweep_tickets(branch, res)
+        except Exception as e:  # recording must never stop the loop
+            self.store.event("sweep_error", f"sweep failed: {e}")
 
     def _sweep_tickets(self, branch: str, res: Any) -> None:
         open_ = [t for t in self.board.tickets() if t.status != "done"]
@@ -610,10 +633,11 @@ class Engine:
         self.stop_runs(pause=False)
         stop = getattr(self.runner, "stop_command", lambda name: None)
         self.background.cancel_all(lambda key: stop(key.replace("merge:", "merge-", 1).replace("rules:", "merge-", 1))
-                                   if not key.startswith("refresh:") else None)
+                                   if not key.startswith(("refresh:", "sweep:")) else None)
         for tid in list(self._refreshing):
             shutil.rmtree(self.cfg.runs_dir / f"integrate-{tid}", ignore_errors=True)
         self._refreshing.clear()
+        self._sweep_jobs.clear()
         if self._merge_ctx:  # tickets stay ready_to_merge: the next start merges them again
             shutil.rmtree(self._merge_ctx["ws"], ignore_errors=True)
             self._merge_ctx = None
@@ -2003,6 +2027,9 @@ class Engine:
             ctx = self._merge_ctx
             if fin.key.startswith("refresh:"):
                 self._finish_refresh(fin)
+                continue
+            if fin.key.startswith("sweep:"):
+                self._finish_sweep(fin)
                 continue
             if (not fin.key.startswith(("merge:", "rules:")) or not ctx or fin.ticket_id != ctx["ticket"]
                     or fin.key.split(":", 1)[0] != ("rules" if ctx["kind"] == "rules" else "merge")):
