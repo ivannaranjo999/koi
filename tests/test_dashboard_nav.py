@@ -30,7 +30,10 @@ def test_every_tab_is_in_exactly_one_place():
 def test_routing_and_a11y_hooks():
     assert 'addEventListener("hashchange"' in HTML
     assert "aria-current" in HTML and 'setAttribute("aria-current","page")' in HTML
-    assert 'class="skip" href="#main"' in HTML and 'id="main"' in HTML
+    assert 'class="skip" id="skipLink" href="#main"' in HTML and 'id="main"' in HTML
+    # the skip link must not change the hash (#main is not a route; it would jump to Home)
+    i = HTML.index('$("#skipLink").addEventListener("click"')
+    assert "preventDefault()" in HTML[i:i + 200] and ".focus()" in HTML[i:i + 200]
     assert 'id="placeH"' in HTML and "h.focus(" in HTML  # focus moves on route change
     assert 'id="projSel"' in HTML  # project selector lives in the shell header
     assert 'role="tablist"' in HTML and "aria-selected" in HTML
@@ -50,3 +53,5 @@ def test_shell_css_layouts():
     assert "@media (min-width:1100px)" in CSS and "@media (min-width:701px)" in CSS
     assert "--tap:44px" in CSS and "min-height:var(--tap)" in CSS
     assert ".skip:focus" in CSS
+    # a closed drawer is not focusable and casts no shadow
+    assert "visibility:hidden" in CSS and ".drawer.open{transform:none;visibility:visible}" in CSS
