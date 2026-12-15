@@ -58,8 +58,32 @@ def test_current_or_no_docker_is_noop():
 
 def test_missing_browser_label_builds_with_browser():
     built = []
-    lifecycle.rebuild_stale_image("x:latest", fake_docker("old|", []), lambda t, b: built.append(b) or 0)
-    assert built == [True]
+    out = lifecycle.rebuild_stale_image("x:latest", fake_docker("old|", []), lambda t, b: built.append(b) or 0)
+    assert built == [True]  # the probe found koi-shot (fake docker run succeeds)
+    assert out.endswith("rebuilt (with browser; stale)")  # code is stale too: the reason names it
+
+
+def test_current_image_without_browser_label_is_rebuilt(monkeypatch):
+    # code matches, label missing: rebuilt (so the label appears), browser choice taken from the probe
+    lifecycle._BROWSER_PROBE.clear()
+    built, calls = [], []
+    current = f"{docker_runner.agent_image_hash()}||sha256:z"
+
+    def run(cmd, **kw):
+        calls.append(cmd)
+        if cmd[:2] == ["docker", "run"]:
+            return SimpleNamespace(returncode=1, stdout="")  # no koi-shot in this image
+        return fake_docker(current, [])(cmd, **kw)
+    out = lifecycle.rebuild_stale_image("x:latest", run, lambda t, b: built.append((t, b)) or 0)
+    assert built == [("x:latest-new", False)]
+    assert ["docker", "tag", "x:latest-new", "x:latest"] in calls
+    assert "rebuilt (without browser; no koi.browser label)" == out.split(": ", 1)[1]
+
+
+def test_labelled_current_image_is_left_alone():
+    def boom(tag, browser):
+        raise AssertionError("no build")
+    assert lifecycle.rebuild_stale_image("x:latest", fake_docker(NEW, []), boom).endswith("up to date")
 
 
 def test_job_registered_idle():
@@ -76,6 +100,9 @@ def test_gate_holds_only_image_roles(cfg):
     assert e.image_rebuild_holds("tester", image_state=stale)
     assert not e.image_rebuild_holds("programmer", image_state=stale)
     assert not e.image_rebuild_holds("tester", image_state=fresh)
+    # no koi.browser label: the job rebuilds it too, so uiux and tester wait for it
+    nolabel = lambda image: {"exists": True, "stale": False, "browser": False, "label_missing": True}
+    assert e.image_rebuild_holds("tester", image_state=nolabel)
     # a recent failed attempt: not due, so the role proceeds
     now = jobs.utcnow()
     jobs._save(e, "image_rebuild", {"last_run": jobs._iso(now), "last_ok": False})

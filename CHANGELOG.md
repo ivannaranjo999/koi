@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- An agent image built before the `koi.browser` label is no longer taken to have no browser: koi probes it for `koi-shot` (once per image id), `koi doctor`, `koi status` and the dashboard report the missing label, and the `image_rebuild` job rebuilds it so the label appears (T-246).
 
 ## v0.5.7 (2026-12-13)
 - Issue mirror core: `issue_map` table and `koi.issues.mirror.Mirror` (render, debounce, backoff retry, marker safety; not wired into the engine yet) (T-223).

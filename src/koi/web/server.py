@@ -249,9 +249,10 @@ def overview() -> dict:
     try:
         ist = lifecycle.image_state(f"{lifecycle.AGENT_IMAGE_REPO}:latest")
     except Exception:
-        ist = {"exists": False, "stale": False, "browser": False}
-    image = {"stale": ist["exists"] and ist["stale"], "browser": ist["browser"],
-             "warning": lifecycle.STALE_IMAGE_TEXT if ist["exists"] and ist["stale"] else None}
+        ist = {"exists": False, "stale": False, "browser": False, "label_missing": False}
+    needs_rebuild = ist["exists"] and (ist["stale"] or ist.get("label_missing"))
+    image = {"stale": bool(needs_rebuild), "browser": ist["browser"],
+             "warning": (lifecycle.STALE_IMAGE_TEXT if ist["stale"] else lifecycle.STALE_LABEL_TEXT) if needs_rebuild else None}
     return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
             "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_line(gi, with_resume=False, with_setting=False),
             "projects": projects, "requests": results, "disk": disk_usage(),
