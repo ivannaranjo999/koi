@@ -2,6 +2,7 @@ import importlib.machinery
 import importlib.util
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -90,3 +91,16 @@ def test_text_smoke(tmp_path):
     if r.returncode == 3 and "playwright is not installed" in r.stderr.lower():
         pytest.skip("playwright not installed")
     assert "hello koi" in r.stdout
+
+
+def test_missing_playwright_exits_3(tmp_path):
+    fake = tmp_path / "fake" / "playwright"
+    fake.mkdir(parents=True)
+    (fake / "__init__.py").write_text("raise ImportError('blocked')\n")
+    f = tmp_path / "a.html"
+    f.write_text("<body>hello koi</body>")
+    env = {"PATH": "/usr/bin:/bin", "PYTHONPATH": str(fake.parent)}
+    r = subprocess.run([sys.executable, str(SCRIPT), f.as_uri(), "--text"],
+                       capture_output=True, text=True, env=env)
+    assert r.returncode == 3
+    assert "playwright is not installed" in r.stderr.lower()
