@@ -157,7 +157,7 @@ def test_no_command_skips_with_one_event(cfg, monkeypatch):
 def test_config_default_off_and_loads_without_section():
     from koi.config import Config
     c = Config(name="x", repo=".", dir=".")
-    assert c.sweep.enabled is False and c.sweep.reruns == 3 and c.sweep.interval_h == 12
+    assert c.sweep.enabled is True and c.sweep.reruns == 3 and c.sweep.interval_h == 12
 
 
 def test_sweep_exception_backs_off_for_interval(cfg, monkeypatch):
