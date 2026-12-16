@@ -2104,7 +2104,8 @@ class Engine:
             why = f"{why} (docs only)"
         if bounces >= self.cfg.limits.max_bounces:
             self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)", **extra)
-            self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row")
+            self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row",
+                         floor_role=t.role if t.role in CODING_ROLES else "programmer")
         else:
             self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
             self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind})
@@ -2163,7 +2164,7 @@ class Engine:
         return not any(x in w for x in ("out of turns", "timed out", "timeout", "stall", "usage", "rate limit",
                                         "conflict", "docs only", "no branch", "without any commits"))
 
-    def _replan(self, t: Ticket, why: str) -> None:
+    def _replan(self, t: Ticket, why: str, floor_role: str | None = None) -> None:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
         self._judge(t.id, "planner", 0)
         replans = int(t.meta.get("replans") or 0)
@@ -2178,7 +2179,7 @@ class Engine:
             "public actions (then set \"human_only\": true in result.json).\n"
             "- Write a corrected, more concrete plan. Split the ticket if it is too big. Work already on the "
             "branch is kept; say what to keep or undo.\n"))
-        role = t.role if t.role in self.cfg.roles else "programmer"
+        role = floor_role or (t.role if t.role in self.cfg.roles else "programmer")
         floors: dict = {}  # normal routing again, unless the failure was about model quality: then floor that role only
         if role != "planner" and self._quality_failure(why):
             floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}

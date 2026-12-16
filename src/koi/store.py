@@ -104,8 +104,8 @@ class Store:
         # Model learning (T-075). NULL = unknown: older runs are never judged.
         for name, decl in (("quality", "INTEGER"), ("complexity", "TEXT"), ("risk", "TEXT"),
                            ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"),
-                           ("fallback", "INTEGER"),
-                           ("escalated", "INTEGER")):  # 1 = tier lifted by failures or a kept floor (T-290)  # 1 = ran on the fallback tool (T-177)
+                           ("fallback", "INTEGER"),  # 1 = ran on the fallback tool (T-177)
+                           ("escalated", "INTEGER")):  # 1 = tier lifted by failures or a kept floor (T-290)
             if name not in cols:
                 self.db.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
 
