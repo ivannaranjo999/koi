@@ -368,3 +368,18 @@ aside>.card{margin:0}
 .lily p{margin:0}
 @media (prefers-reduced-motion:reduce){.pondfish,.pulse{animation:none!important}}
 .pill:empty{display:none}
+
+/* board (T-258): the Stage selector shows only on phones; cards show the stage name and a blocked marker */
+.stagebar{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.stagebar[hidden]{display:none}
+.stagebar label{font-size:var(--fs-sm);color:var(--muted)}
+.stagebar select{max-width:100%}
+.tk .idline{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tk .stage{font-size:11px;color:var(--muted);text-align:right;overflow-wrap:anywhere}
+.tk.blk{border-color:var(--bad-line);box-shadow:inset 3px 0 0 var(--bad)}
+@media (max-width:700px){
+  .stagebar{display:flex}
+  .board{grid-auto-columns:100%;gap:0}
+  .col{scroll-snap-stop:always}
+  .tk{min-height:56px;padding:12px}
+}
