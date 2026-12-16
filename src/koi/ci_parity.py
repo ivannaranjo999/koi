@@ -7,6 +7,7 @@ Exit codes: 0 pass, 1 tests failed / dirty tree / bad ref, 3 install failed, 4 a
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shlex
@@ -22,6 +23,7 @@ from koi.ci import CiInfo, detect_ci
 KEEP_ENV = ("PATH", "LANG", "LC_ALL", "TERM", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE",
             "PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "PIP_CERT", "HTTP_PROXY", "HTTPS_PROXY",
             "NO_PROXY", "http_proxy", "https_proxy", "no_proxy")
+COVERS_PREFIX = "koi-ci-covers: "
 _TOOL = {"node": "node", "go": "go"}
 _PYISH = re.compile(r"\b(pip3?|python3?|pytest|tox|poetry|uv)\b")
 
@@ -234,4 +236,6 @@ def main(argv: list[str] | None = None, runner=subprocess.run) -> int:
     args = ap.parse_args(argv)
     res = run(Path(args.repo), args.ref, runner=runner, pythons=args.pythons)
     print(res.output)
+    if res.covers:  # machine-readable, last line: koi's engine reads it to skip a verify the check already ran
+        print(COVERS_PREFIX + json.dumps(res.covers))
     return res.code

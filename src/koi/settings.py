@@ -257,7 +257,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                                  "stops at once); the full suite always follows", {}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
         "check_command": ("str", "git", "full check koi runs once on the ticket branch after the tester passes, "
-                          "without AI (empty: verify_command; off: none; a different command means merge verifies again)", {}),
+                          "without AI (empty: auto, `koi ci-check` when the repo has CI, else verify_command; off: none; merge skips its verify only when the check ran it)", {}),
         "check_timeout_min": ("int", "git", "minutes the check may run (0: verify_timeout_min)", {"min": 0}),
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),

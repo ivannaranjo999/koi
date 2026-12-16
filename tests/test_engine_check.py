@@ -150,3 +150,59 @@ def test_restart_resumes_pending_check(cfg):
     e.store.set(f"check:{t.id}", saved)
     e.resume_checks(); settle(e)
     assert e.board.get(t.id).status == "ready_to_merge" and e.runner.verified == ["make test"] * 2
+
+
+CI_YML = "jobs:\n  t:\n    steps:\n      - run: pip install -e .\n      - run: make test\n"
+
+
+def _add_ci(cfg):
+    d = cfg.repo / ".github" / "workflows"
+    d.mkdir(parents=True)
+    (d / "ci.yml").write_text(CI_YML)
+    git("add", ".", cwd=cfg.repo); git("commit", "-q", "-m", "ci", cwd=cfg.repo)
+
+
+def test_auto_check_command(cfg):
+    e, _ = _flow(cfg)
+    assert e._check_command() == "make test"  # no CI: verify_command
+    _add_ci(cfg)
+    assert e._check_command() == "koi ci-check"
+    cfg.git.check_command = "make full"
+    assert e._check_command() == "make full"
+    cfg.git.check_command = "off"
+    assert e._check_command() == ""
+
+
+def test_ci_check_covering_verify_is_reused(cfg):
+    _add_ci(cfg)
+    e, t = _flow(cfg)
+    e.runner.verify_result = (0, 'CI parity OK: python 3.11\nkoi-ci-covers: ["make test"]')
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "done"
+    assert e.runner.verified == ["koi ci-check"]  # merge did not verify again
+
+
+def test_ci_check_not_covering_verify_verifies_again(cfg):
+    _add_ci(cfg)
+    e, t = _flow(cfg)
+    e.runner.verify_result = (0, 'CI parity OK\nkoi-ci-covers: ["make other"]')
+    run_until_quiet(e)
+    assert e.runner.verified == ["koi ci-check", "make test"]
+
+
+def test_old_record_without_covers_needs_same_cmd(cfg):
+    _add_ci(cfg)
+    e, t = _flow(cfg)
+    e.runner.verify_result = (0, "CI parity OK")  # no covers line
+    run_until_quiet(e)
+    assert e.runner.verified == ["koi ci-check", "make test"]
+
+
+def test_exit_4_does_not_bounce(cfg):
+    _add_ci(cfg)
+    e, t = _flow(cfg)
+    e.runner.verify_result = lambda c: (4, "MISSING: python 3.13") if c == "koi ci-check" else (0, "")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "done"
+    assert e.runner.verified == ["koi ci-check", "make test"]
+    assert "parity not verified" in " ".join(d["reason"] for d in e.store.decisions(t.id))
