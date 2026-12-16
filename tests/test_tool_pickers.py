@@ -13,7 +13,7 @@ from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 def test_default_build_command_unchanged():
     cmd = docker_runner.build_command("koi-agent:latest")
     assert cmd == ["docker", "build", "--label", f"koi.code={docker_runner.agent_image_hash()}",
-                   "--build-arg", "KOI_BROWSER=1", "-t", "koi-agent:latest", str(docker_runner.image_dir())]
+                   "--label", "koi.browser=1", "--build-arg", "KOI_BROWSER=1", "-t", "koi-agent:latest", str(docker_runner.image_dir())]
     assert not any("KOI_TOOLS" in a for a in cmd)
 
 
