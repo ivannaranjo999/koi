@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.5.20 (2026-12-16)
 - Faster merge verify: `limits.verify_cpus` (default half the cores) sets the verify container CPUs, pytest verify commands use xdist `-n` when installed (serial fallback) and run the related tests first (`git.verify_related_first`) (T-269)
 
 ## v0.5.19 (2026-12-16)
