@@ -743,7 +743,7 @@ def cmd_models(args) -> int:
                "picks": [p for p in rep["picks"] if p["role"] == args.role]}
     from koi import overhead
 
-    oh = overhead.report(store, Board.for_config(cfg), repo=cfg.repo)
+    oh = overhead.report(store, Board.for_config(cfg), ops.period_start("week").isoformat(), repo=cfg.repo)
     if args.json:
         print(_json.dumps({**rep, "overhead": oh}, indent=2))
     else:
