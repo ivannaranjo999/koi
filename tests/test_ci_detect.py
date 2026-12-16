@@ -97,3 +97,18 @@ jobs:
     i = detect_ci(tmp_path)
     assert i.test == ["pytest -q"]
     assert "pip install pytest" in i.install
+
+
+def test_yarn_test_is_test_not_install(tmp_path):
+    wf(tmp_path, "jobs:\n  t:\n    steps:\n      - run: yarn\n      - run: yarn install --frozen-lockfile\n      - run: yarn test\n")
+    i = detect_ci(tmp_path)
+    assert i.found and i.test == ["yarn test"]
+    assert i.install == ["yarn", "yarn install --frozen-lockfile"]
+
+
+def test_fallback_keeps_install_and_labels_ci_file(tmp_path):
+    wf(tmp_path, "jobs:\n  t:\n    steps:\n      - run: pip install -e .\n      - run: nox -s tests\n")
+    (tmp_path / "go.mod").write_text("module x\n")
+    i = detect_ci(tmp_path)
+    assert not i.found and i.install == ["pip install -e ."]
+    assert "(no CI file)" not in i.source

@@ -11,8 +11,8 @@ from pathlib import Path
 
 import yaml
 
-_INSTALL = re.compile(r"\b(pip3? install|python3? -m pip install|npm (ci|install|i)|yarn( install)?|pnpm install|"
-                      r"poetry install|uv (sync|pip install)|bundle install|go mod download)\b")
+_INSTALL = re.compile(r"\b(pip3? install|python3? -m pip install|npm (ci|install|i)|yarn install|pnpm install|"
+                      r"poetry install|uv (sync|pip install)|bundle install|go mod download)\b|\byarn\s*$")
 _TEST = re.compile(r"\b(pytest|npm (run )?test|npm t|yarn test|pnpm test|cargo test|go test|make test|tox|"
                    r"python3? -m unittest)\b")
 _LINT = re.compile(r"\b(ruff|flake8|pylint|mypy|eslint|black|isort|golangci-lint|cargo (clippy|fmt)|prettier)\b")
@@ -114,7 +114,7 @@ def _from_gitlab(doc, info: CiInfo) -> None:
                 _classify(s, info)
 
 
-def _fallback(repo: Path) -> CiInfo:
+def _fallback(repo: Path, has_ci_file: bool = False) -> CiInfo:
     from koi.detect import detect_verify_source
     try:
         cmd, src = detect_verify_source(repo)
@@ -122,7 +122,10 @@ def _fallback(repo: Path) -> CiInfo:
         cmd, src = None, None
     if not cmd:
         return CiInfo()
-    return CiInfo(source=(src or "fallback").replace("from ", "", 1) + " (no CI file)", test=[cmd])
+    label = (src or "fallback").replace("from ", "", 1)
+    if not has_ci_file:
+        label += " (no CI file)"
+    return CiInfo(source=label, test=[cmd])
 
 
 def detect_ci(repo: Path) -> CiInfo:
@@ -146,8 +149,9 @@ def detect_ci(repo: Path) -> CiInfo:
             info.source = ", ".join(used)
             info.found = True
             return info
-        fb = _fallback(repo)
+        fb = _fallback(repo, has_ci_file=bool(files) or gl.is_file())
         fb.runtimes = info.runtimes
+        fb.install = info.install
         return fb
     except Exception:  # noqa: BLE001
         return CiInfo()
