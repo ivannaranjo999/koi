@@ -80,6 +80,7 @@
         <button data-tab="maintenance" role="tab" aria-selected="false">Maintenance</button>
         <button data-tab="summary" role="tab" aria-selected="false">Project summary</button>
       </div>
+      <div class="stagebar" hidden><label for="stageSel">Stage</label><select id="stageSel" aria-describedby="stageHelp"></select><span id="stageHelp" class="muted small">Swipe the board or pick a stage</span></div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
       <div id="tab-runs" hidden><div id="overheadPanel" class="card" hidden></div><div id="runsTable"></div></div>
@@ -211,6 +212,23 @@ function prioOf(t){ return Number(t.priority)||3; }
 function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
 function byPriority(a,b){ return (prioOf(a)-prioOf(b)) || (ticketNum(a.id)-ticketNum(b.id)); }
 function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n} ${PRIORITIES[n]||""}`.trim()); }
+// Plain stage names for cards and the phone Stage selector (filled from the board's columns on each render).
+const STAGE_NAMES = {};
+function stageLabel(st){ return STAGE_NAMES[st] || st; }
+// The Stage selector lists the board's columns. Rebuild its options only when the list changes, so an open picker isn't reset every refresh.
+function fillStageSelect(board){
+  const sel = $("#stageSel");
+  const ids = [...board.querySelectorAll(".col")].map(c=>c.dataset.st);
+  const key = ids.join(",");
+  if (sel.dataset.ids === key) return;
+  sel.dataset.ids = key;
+  sel.replaceChildren(...ids.map(st=>el("option",{value:st}, stageLabel(st))));
+}
+// Jump to a stage: the board snaps to that column. Reduced-motion users get an instant jump.
+$("#stageSel").addEventListener("change", e=>{
+  const col = document.querySelector(`#tab-board .col[data-st="${CSS.escape(e.target.value)}"]`);
+  if (col) col.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline:"start", block:"nearest"});
+});
 
 function bytes(n){ const u=["B","KB","MB","GB","TB"]; let v=n||0, i=0; while(v>=1024 && i<u.length-1){ v/=1024; i++; } return (i?v.toFixed(1):String(v))+" "+u[i]; }
 
@@ -406,14 +424,16 @@ async function renderProject(){
       el("div",{class:"muted"}, "fix: " + d.broken[0].hint)));
   }
   const lists = {};
-  for (const {id:st,title:label} of (d.columns||COLS.map(([id,title])=>({id,title})))){
+  const columns = d.columns||COLS.map(([id,title])=>({id,title}));
+  for (const c of columns) STAGE_NAMES[c.id] = c.title;
+  for (const {id:st,title:label} of columns){
     let ts = d.tickets.filter(t=>t.status===st);
     if (!ts.length && (st==="paused"||st==="needs_human"||st==="split")) continue;
     if (st==="done") ts = ts.slice(-12).reverse();
     else ts = [...ts].sort(byPriority);
     if (st==="done" && !state.doneOpen) ts = [];   // collapsed: count and link only
     const cards = el("div",{class:"cards", "data-st":st});
-    const col = el("div",{class:"col"}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
+    const col = el("div",{class:"col","data-st":st}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
     lists[st] = cards;
     if (st==="done"){   // collapsed to the count so every column fits; the link shows the latest 12
       const n = d.tickets.filter(t=>t.status==="done").length;
@@ -421,12 +441,14 @@ async function renderProject(){
       if (n) col.append(el("button",{class:"ghost",type:"button","aria-expanded":String(!!state.doneOpen),onclick:()=>{ state.doneOpen=!state.doneOpen; renderProject(); }}, state.doneOpen ? "Hide done" : `Show latest ${Math.min(n,12)}`));
     }
     for (const t of ts){
-      cards.append(el("div",{class:"tk",tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
-        el("div",{class:"id"}, t.id),
+      const blocked = !!(t.blocked || t.status==="needs_human");
+      cards.append(el("div",{class:"tk"+(blocked?" blk":""),tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
+        el("div",{class:"idline"}, el("span",{class:"id"}, t.id), el("span",{class:"stage"}, stageLabel(t.status))),
         el("div",{class:"t"}, t.title),
         t.split_summary ? el("div",{class:"muted small"}, t.split_summary) : null,
         el("div",{class:"tags"},
           prioTag(t),
+          blocked ? el("span",{class:"tag blk"}, "blocked") : null,
           t.status==="needs_human" ? el("span",{class:"tag warn"}, "waiting for you") : null,
           t.role_tag ? el("span",{class:"tag"+(t.run?" live":"")}, t.role_tag) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
@@ -440,6 +462,7 @@ async function renderProject(){
   }
   for (const [st,c] of Object.entries(lists)) c.scrollTop = keepTop[st] || 0;
   board.scrollLeft = keepLeft;
+  fillStageSelect(board);
   renderDeps(name, d);
   // runs
   if (state.tab==="runs") loadOverhead(name);
@@ -1426,6 +1449,7 @@ function applyRoute(focus){
   });
   if (place!=="home"){
     for (const t of ALL_TABS) $("#tab-"+t).hidden = (t!==tab);
+    document.querySelector(".stagebar").hidden = $("#tab-board").hidden;
     if (routed && (state.tab!==tab || focus!==undefined)) showTab(tab);
     state.tab = tab;
   }
