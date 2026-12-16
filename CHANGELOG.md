@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
 
 ## v0.6.8 (2026-12-16)
 - T-297: tighter week pacing: `billing.pace_week_full` (0.05) and `billing.pace_week_slow` (0.10) replace `pace_margin_week` (still read); `koi usage` shows `week: 38% used, 14% passed, 24 ahead (limit +10)`.
