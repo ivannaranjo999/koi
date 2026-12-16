@@ -1,0 +1,168 @@
+"""Find, without AI, how a repo tests itself in CI and which runtime versions CI covers.
+
+Pure and stdlib + PyYAML. Malformed files never raise: the result is just `found=False`.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+
+_INSTALL = re.compile(r"\b(pip3? install|python3? -m pip install|npm (ci|install|i)|yarn install|pnpm install|"
+                      r"poetry install|uv (sync|pip install)|bundle install|go mod download)\b|\byarn\s*$")
+_TEST = re.compile(r"\b(pytest|npm (run )?test|npm t|yarn test|pnpm test|cargo test|go test|make test|tox|"
+                   r"python3? -m unittest)\b")
+_LINT = re.compile(r"\b(ruff|flake8|pylint|mypy|eslint|black|isort|golangci-lint|cargo (clippy|fmt)|prettier)\b")
+_SETUP = {"actions/setup-python": ("python", "python-version"), "actions/setup-node": ("node", "node-version"),
+          "actions/setup-go": ("go", "go-version")}
+_MATRIX = {"python-version": "python", "node-version": "node", "go-version": "go"}
+_IMAGE = re.compile(r"^(python|node|golang):([0-9][0-9.]*)")
+_IMAGE_NAME = {"python": "python", "node": "node", "golang": "go"}
+
+
+@dataclass
+class CiInfo:
+    source: str = "none"
+    install: list[str] = field(default_factory=list)
+    test: list[str] = field(default_factory=list)
+    runtimes: dict[str, list[str]] = field(default_factory=dict)
+    found: bool = False
+
+
+def _add(d: dict[str, list[str]], name: str, vals) -> None:
+    items = vals if isinstance(vals, list) else [vals]
+    for v in items:
+        s = str(v).strip()
+        if s and "${{" not in s and s not in d.setdefault(name, []):
+            d[name].append(s)
+    if not d.get(name):
+        d.pop(name, None)
+
+
+def _classify(script: str, info: CiInfo) -> None:
+    for raw in str(script).splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        for part in (p.strip() for p in re.split(r"&&|;", line)):
+            if not part or part.startswith(("cd ", "export ", "echo ")):
+                continue
+            if _INSTALL.search(part):
+                if part not in info.install:
+                    info.install.append(part)
+            elif _TEST.search(part) and not _LINT.search(part):
+                if part not in info.test:
+                    info.test.append(part)
+
+
+class _Loader(yaml.SafeLoader):
+    """SafeLoader without the float resolver, so an unquoted `3.10` stays "3.10" (not 3.1)."""
+
+
+# New dict with new lists: SafeLoader's shared table stays untouched for the rest of the process.
+_Loader.yaml_implicit_resolvers = {
+    ch: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:float"]
+    for ch, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+
+
+def _load(path: Path):
+    try:
+        return yaml.load(path.read_text(errors="replace"), Loader=_Loader)
+    except (OSError, yaml.YAMLError, ValueError):
+        return None
+
+
+def _from_workflow(doc, info: CiInfo) -> None:
+    jobs = doc.get("jobs") if isinstance(doc, dict) else None
+    if not isinstance(jobs, dict):
+        return
+    for job in jobs.values():
+        if not isinstance(job, dict):
+            continue
+        strat = job.get("strategy")
+        matrix = strat.get("matrix") if isinstance(strat, dict) else None
+        if isinstance(matrix, dict):
+            for k, name in _MATRIX.items():
+                if k in matrix:
+                    _add(info.runtimes, name, matrix[k])
+        steps = job.get("steps")
+        for step in steps if isinstance(steps, list) else []:
+            if not isinstance(step, dict):
+                continue
+            uses = str(step.get("uses") or "").split("@")[0]
+            if uses in _SETUP and isinstance(step.get("with"), dict):
+                name, key = _SETUP[uses]
+                if step["with"].get(key) is not None:
+                    _add(info.runtimes, name, step["with"][key])
+            if isinstance(step.get("run"), str):
+                _classify(step["run"], info)
+
+
+def _from_gitlab(doc, info: CiInfo) -> None:
+    if not isinstance(doc, dict):
+        return
+
+    def image(v):
+        v = v.get("name") if isinstance(v, dict) else v
+        m = _IMAGE.match(str(v or ""))
+        if m:
+            _add(info.runtimes, _IMAGE_NAME[m.group(1)], m.group(2))
+
+    image(doc.get("image"))
+    for key, job in doc.items():
+        if not isinstance(job, dict):
+            continue
+        image(job.get("image"))
+        for sk in ("before_script", "script"):
+            s = job.get(sk)
+            if isinstance(s, list):
+                _classify("\n".join(x for x in s if isinstance(x, str)), info)
+            elif isinstance(s, str):
+                _classify(s, info)
+
+
+def _fallback(repo: Path, has_ci_file: bool = False) -> CiInfo:
+    from koi.detect import detect_verify_source
+    try:
+        cmd, src = detect_verify_source(repo)
+    except Exception:  # noqa: BLE001
+        cmd, src = None, None
+    if not cmd:
+        return CiInfo()
+    label = (src or "fallback").replace("from ", "", 1)
+    if not has_ci_file:
+        label += " (no CI file)"
+    return CiInfo(source=label, test=[cmd])
+
+
+def detect_ci(repo: Path) -> CiInfo:
+    repo = Path(repo)
+    try:
+        info = CiInfo()
+        wf = repo / ".github" / "workflows"
+        files = sorted(wf.glob("*.y*ml")) if wf.is_dir() else []
+        used = []
+        for f in files:
+            before = (len(info.test), len(info.install), len(info.runtimes))
+            _from_workflow(_load(f), info)
+            if before != (len(info.test), len(info.install), len(info.runtimes)):
+                used.append(f.relative_to(repo).as_posix())
+        gl = repo / ".gitlab-ci.yml"
+        if not info.test and gl.is_file():
+            _from_gitlab(_load(gl), info)
+            if info.test or info.runtimes:
+                used.append(".gitlab-ci.yml")
+        if info.test:
+            info.source = ", ".join(used)
+            info.found = True
+            return info
+        fb = _fallback(repo, has_ci_file=bool(files) or gl.is_file())
+        fb.runtimes = info.runtimes
+        fb.install = info.install
+        return fb
+    except Exception:  # noqa: BLE001
+        return CiInfo()
