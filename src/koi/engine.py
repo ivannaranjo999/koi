@@ -194,6 +194,7 @@ class Engine:
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
+        self._parked_merge: dict[str, dict] = {}  # ready tickets waiting for the conflict resolver (memory only)
         self._merge_ctx: dict | None = None  # the merge whose verify runs in the background (memory only)
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
         self.issue_provider = None  # tests inject a provider; None = built from issues.* and the git remote
@@ -2590,8 +2591,11 @@ class Engine:
             self._judge_merged(m.id)
             if m.id not in resolved and not int(self.board.get(m.id).meta.get("conflicts") or 0):
                 self.store.event("merge", "kind=none", m.id)  # clean merge (conflicts counted when they happen)
+            waits = sorted(i for i in self._parked_merge if i not in ids)
+            while_ = f"; merged while {', '.join(waits)} waits" if waits else ""
+            self._unpark_merge(m.id)
             self.board.update(m.id, status="done", merged=info[:12], **extra,
-                              log=f"merged into {g.work_branch} ({info[:12]}{together})")
+                              log=f"merged into {g.work_branch} ({info[:12]}{together}{while_})")
             if reused:
                 self.store.event("check", f"verify reused from koi check {reused}", m.id)
             self.store.set(f"check_result:{m.id}", None)
@@ -2761,6 +2765,32 @@ class Engine:
         self._conflict_event(m.id, "programmer", files, f"resolver_tries={tries}")
         self._conflict(self.board.get(m.id), "merge conflict with the base branch")
 
+    def _resolver_blocker(self, active: list | None = None) -> str | None:
+        """Why a conflict resolver cannot start now (paused, no free slot, budget), or None when it can."""
+        active = self.store.active_runs() if active is None else active
+        if self.is_paused():
+            until = self.paused_until()
+            return f"paused until {until.astimezone():%H:%M}" if until else "paused"
+        if sum(r["role"] == "resolver" for r in active) >= self.cfg.roles["resolver"].max_parallel:
+            return "no free resolver slot"
+        if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
+            return "no free slot or budget"
+        return None
+
+    def _park_merge(self, t: Ticket, why: str) -> None:
+        """Park a merge that waits for the resolver: it frees the merge slot, the others go on. Logged once."""
+        first = t.id not in self._parked_merge
+        self._parked_merge[t.id] = {"why": why}
+        self.store.set(f"merge_parked:{t.id}", json.dumps({"why": why}))  # for `koi status` (another process)
+        if first:
+            text = f"waiting for the conflict resolver ({why}); other ready tickets merge meanwhile"
+            self.board.update(t.id, log=f"merge parked: {text}")
+            self._decide("merge", "parked", text, t.id)
+
+    def _unpark_merge(self, ticket_id: str) -> None:
+        if self._parked_merge.pop(ticket_id, None) is not None or self.store.get(f"merge_parked:{ticket_id}"):
+            self.store.set(f"merge_parked:{ticket_id}", None)
+
     def _start_resolver(self, t: Ticket, members: list[Ticket], at: int, ws: Path, files: list[str],
                         resolved: dict[str, dict]) -> str:
         """Start a resolver run IN the mid-merge ws (moved into the run's repo/). Returns "started", "later"
@@ -2771,9 +2801,8 @@ class Engine:
         if tries >= RESOLVER_TRIES:
             return "exhausted"
         active = self.store.active_runs()
-        if self.is_paused() or sum(r["role"] == "resolver" for r in active) >= self.cfg.roles["resolver"].max_parallel:
-            return "later"
-        if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
+        if (why := self._resolver_blocker(active)):
+            self._park_merge(t, why)
             return "later"
         model = self._resolver_model(m, tries)
         run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool)
@@ -2809,8 +2838,10 @@ class Engine:
             for sub in ("repo", "home"):
                 shutil.rmtree(workdir / sub, ignore_errors=True)
             self.notify(f"{m.id}: could not start the conflict resolver: {e}", m.id, kind="error")
+            self._park_merge(t, "resolver could not start")
             return "later"
         self.store.update_run(run_id, handle=handle, workdir=str(workdir))
+        self._unpark_merge(t.id)
         self.board.update(m.id, log=f"resolver: started run {run_id} ({model}) for the merge conflict in "
                                     f"{', '.join(files)}")
         self.store.event("run_started", f"resolver run {run_id} ({model})", m.id)
@@ -3117,6 +3148,22 @@ class Engine:
                 self.store.event("integrate_error", f"push of updated {branch} failed: {e}", t.id)
         return status
 
+    def _merge_order(self, base: str) -> list[Ticket]:
+        """Ready tickets in the order they are merged: bugs/hotfixes, then clean merges, then conflicted ones
+        (board order within each group), so one conflict waiting for the resolver starves nobody."""
+        ready = [t for t in self.board.tickets() if t.status == "ready_to_merge" and t.meta.get("branch")]
+        for gone in set(self._parked_merge) - {t.id for t in ready}:
+            self._unpark_merge(gone)
+        if len(ready) < 2:
+            return ready
+
+        def rank(t: Ticket) -> int:
+            urgent = t.kind == "bug" or self._hotfix_lane(t)
+            conflicted = (t.id in self._parked_merge
+                          or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
+            return (0 if urgent else 1) * 2 + (1 if conflicted else 0)
+        return sorted(ready, key=rank)
+
     def sync_remote(self, force: bool = False) -> None:
         now = dt.datetime.now(dt.timezone.utc)
         if not force and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
@@ -3130,7 +3177,7 @@ class Engine:
                 self.store.event("error", f"fetch failed: {e}")
         base = gitops.base_ref(self.cfg.repo, g.remote, g.work_branch)
         remote_ok = gitops.has_remote(self.cfg.repo, g.remote)
-        for t in self.board.tickets():
+        for t in self._merge_order(base):
             if t.status == "ready_to_merge" and t.meta.get("branch"):
                 try:
                     t = self.board.get(t.id)  # a group merge earlier in this loop may have finished it
@@ -3141,6 +3188,7 @@ class Engine:
                 branch = t.meta["branch"]
                 if gitops.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id):
                     self._judge_merged(t.id)
+                    self._unpark_merge(t.id)
                     self.board.update(t.id, status="done", log="merged")
                     if (why := self._blocking_why(t.id)):
                         self._needs_human(self.board.get(t.id), why, return_to="done")
@@ -3151,6 +3199,8 @@ class Engine:
                 elif self.ship_state(t)[1]:
                     continue  # waits for its ships_with partners
                 elif g.auto_merge:
+                    if t.id in self._parked_merge and self._resolver_blocker():
+                        continue  # still waiting for the resolver: the others go first
                     self.merge(t)  # an earlier auto-merge did not finish: try again
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
                     self.publish(t)  # an earlier push failed (e.g. no access yet): try again
