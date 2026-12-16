@@ -433,6 +433,8 @@ async function renderProject(){
           t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,
           t.cost ? el("span",{class:"tag"}, money(t.cost)) : null,
           t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
+          t.merge_stage ? el("span",{class:"tag merge-"+t.merge_stage.stage, title:"Merge queue"}, t.merge_stage.label) : null,
+          t.merge_stage && t.merge_stage.no_ai ? el("span",{class:"tag"}, "no AI") : null,
           t.replans ? el("span",{class:"tag"}, `re-planned ${t.replans}×`) : null)));
     }
     if (!ts.length && !(st==="done" && d.tickets.some(t=>t.status==="done"))) cards.append(el("div",{class:"muted small"},"—"));

@@ -316,6 +316,13 @@ class Store:
     def events(self, limit: int = 20) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
 
+    def ai_merged(self, ticket_id: str) -> bool:
+        """True when an AI (conflict resolver or programmer) took part in this ticket's merges."""
+        return self.db.execute(
+            "SELECT 1 FROM events WHERE ticket_id = ? AND kind = 'conflict' AND "
+            "(message LIKE 'resolution=resolver%' OR message LIKE 'resolution=programmer%') LIMIT 1",
+            (ticket_id,)).fetchone() is not None
+
     # decisions ----------------------------------------------------------
     def decision(self, kind: str, choice: str, reason: str, ticket_id: str | None = None,
                  data: dict[str, Any] | None = None) -> None:
