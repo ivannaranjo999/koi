@@ -199,6 +199,7 @@ class Engine:
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
         self._merges: dict[str, dict] = {}
+        self._landing: str | None = None  # ticket whose merge is being pushed right now (memory only, for the dashboard)
         self._prep_base: dict[str, str | None] = {}  # ticket id -> base sha its merge workspace started from
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
         self.issue_provider = None  # tests inject a provider; None = built from issues.* and the git remote
@@ -2654,7 +2655,9 @@ class Engine:
         merges = [{"kind": c["kind"], "ticket": c["ticket"],
                    "state": "resolving conflicts" if c["kind"] == "rules" else "running tests"}
                   for c in self._merges.values()]
-        return merges + checks
+        landing = [{"kind": "landing", "ticket": self._landing, "state": "pushing to the base branch"}] \
+            if self._landing else []
+        return merges + landing + checks
 
     def _merge_from(self, t: Ticket, members: list[Ticket], ws: Path, start: int, remote: str | None,
                     resolved: dict[str, dict]) -> bool:
@@ -2795,6 +2798,7 @@ class Engine:
                     f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
             self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
             return False
+        self._landing = t.id
         try:
             gitops.publish_merge(repo, ws, info, remote, g.work_branch)
         except gitops.GitError:
@@ -2806,6 +2810,8 @@ class Engine:
                 raise
             self.store.event("merge", f"push rejected, base moved ({old[:8]} -> {now[:8]})", t.id)
             return self._remerge(t, members, ws, info, remote, resolved, old, tries)
+        finally:
+            self._landing = None
         ids = [m.id for m in members]
         for m in members:
             self.store.set(f"resolver:{m.id}", None)

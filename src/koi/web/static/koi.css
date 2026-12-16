@@ -199,6 +199,9 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .blocked textarea{width:100%;min-height:90px;box-sizing:border-box;margin:6px 0}
 .tag.warn{color:var(--warn);border-color:var(--warn-line)}
 .tag.live{color:var(--ok);border-color:var(--ok-line);animation:pulse 1.6s infinite}
+.tag.merge-tests{color:var(--ok);border-color:var(--ok-line)}
+.tag.merge-landing{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
+.tag.merge-resolver{color:var(--warn);border-color:var(--warn-line)}
 @keyframes fresh{from{background:var(--fresh)}to{background:transparent}}
 .fresh td{animation:fresh 3s ease-out}
 @keyframes pulse{50%{opacity:.55}}
