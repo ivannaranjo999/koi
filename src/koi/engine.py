@@ -14,6 +14,7 @@ import re
 import shutil
 import signal
 import threading
+import time
 import traceback
 from contextlib import contextmanager
 from dataclasses import dataclass, fields as dc_fields
@@ -28,7 +29,7 @@ from koi import mcp as mcp_mod, skills as skills_mod
 from koi import modelstats, overhead
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton, stagectx
-from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts
+from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts, routines
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
 from koi import config as config_mod
@@ -297,6 +298,7 @@ class Engine:
 
     def tick(self) -> None:
         self.reload_config()
+        routines.watch(self)
         self.ensure_work_branch()
         self._defaults_notice()
         self._poll_bot()
@@ -422,10 +424,13 @@ class Engine:
         try:
             from koi import digest
             now = now or dt.datetime.now(dt.timezone.utc)
+            t0 = time.monotonic()
             self.notify(digest.render(self.build_digest(now)), kind="digest")
             self.store.set("digest_last", now.astimezone(dt.timezone.utc).isoformat())
+            routines.report(self, "daily_digest", True, "digest sent", time.monotonic() - t0)
         except Exception as e:
             self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
+            routines.report(self, "daily_digest", False, f"digest failed: {type(e).__name__}")
 
     def maybe_daily_digest(self, now: dt.datetime | None = None) -> None:
         """Once a day after DIGEST_HOUR (local), at most every 20 h, only when something happened."""
@@ -441,6 +446,7 @@ class Engine:
                 self.send_digest(now)
         except Exception as e:
             self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
+            routines.report(self, "daily_digest", False, f"digest failed: {type(e).__name__}")
 
     def _weekly_overhead_safe(self) -> None:
         """Every tick (paused or not, merges or not); a failure must never break the tick."""
@@ -450,6 +456,7 @@ class Engine:
             self.weekly_overhead(dt.datetime.now(dt.timezone.utc))
         except Exception as e:
             self.store.event("overhead_weekly_failed", f"weekly overhead failed: {type(e).__name__}")
+            routines.report(self, "weekly_overhead", False, f"failed: {type(e).__name__}")
 
     def weekly_overhead(self, now: dt.datetime) -> bool:
         """Once per 7 days append one overhead line (no AI) to the brain Log. True when written."""
@@ -461,6 +468,7 @@ class Engine:
         if line:
             brain_mod.record_note(self.cfg.brain_dir, line, now.date().isoformat())
         self.store.set("overhead_weekly_at", now.isoformat())  # after the write: a failed write retries
+        routines.report(self, "weekly_overhead", True, "overhead line written" if line else "nothing to report")
         return bool(line)
 
     def brain_housekeeping(self, force: bool = False) -> dict[str, Any] | None:
@@ -480,6 +488,7 @@ class Engine:
             if not force and head and head == self.store.get("brain_maint_sha"):
                 return None
             self.store.set("brain_maint_at", now.isoformat())
+            t0 = time.monotonic()
             day = now.date().isoformat()
             bdir = self.cfg.brain_dir
             fixed: list[str] = []
@@ -495,10 +504,13 @@ class Engine:
             self.store.set("brain_maint_sha", head)
             self.store.event("brain_maint", f"fixed {len(fixed)}, attention {len(lines)}, "
                                             f"skeleton rewritten {len(written)}")
+            routines.report(self, "brain_upkeep", True, f"fixed {len(fixed)}, attention {len(lines)}, "
+                                                         f"skeleton rewritten {len(written)}", time.monotonic() - t0)
             return {"fixed": fixed, "attention": lines, "skeleton": written}
         except Exception as e:  # housekeeping is a bonus, never a failure
             try:
                 self.store.event("brain_error", f"brain housekeeping failed: {e}")
+                routines.report(self, "brain_upkeep", False, f"brain housekeeping failed: {e}")
             except Exception:
                 pass
             return None
@@ -553,6 +565,7 @@ class Engine:
             self._sweeps()
         except Exception as e:  # idle work must never stop the loop
             self.store.event("sweep_error", f"sweep failed: {e}")
+            routines.report(self, "test_sweep", False, f"sweep failed: {e}")
 
     def _sweeps(self) -> None:
         g, sc = self.cfg.git, self.cfg.sweep
@@ -564,6 +577,7 @@ class Engine:
             if self.store.get("sweep_no_command") != "1":
                 self.store.set("sweep_no_command", "1")
                 self.store.event("sweep_skipped", "no test command (set git.verify_command): sweeps skipped")
+                routines.report(self, "test_sweep", True, "skipped: no test command (set git.verify_command)")
             return
         self.store.set("sweep_no_command", None)
         if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
@@ -610,12 +624,15 @@ class Engine:
         if fin.error is not None:
             self.store.set(f"sweep_error_ts:{branch}", dt.datetime.now(dt.timezone.utc).isoformat())
             self.store.event("sweep_error", f"sweep failed: {fin.error}")
+            routines.report(self, "test_sweep", False, f"{branch}: sweep failed: {str(fin.error)[:200]}")
             return
         res = fin.result
         try:
             self.store.add_sweep(branch, sha, res.ok, res.failing, res.flaky, res.duration_s, command)
             self.store.event("sweep", f"{branch}@{sha[:8]}: {'ok' if res.ok else 'failing'}"
                                       f" ({len(res.failing)} failing, {len(res.flaky)} flaky)")
+            routines.report(self, "test_sweep", True, f"{branch}: {'ok' if res.ok else 'failing'} "
+                            f"({len(res.failing)} failing, {len(res.flaky)} flaky)", res.duration_s)
             self._sweep_tickets(branch, res)
         except Exception as e:  # recording must never stop the loop
             self.store.event("sweep_error", f"sweep failed: {e}")
@@ -912,6 +929,8 @@ class Engine:
             if self.image_rebuild_holds(role):
                 self._decide("start", "wait", f"{role} waits: the agent image is stale and is being rebuilt",
                              t.id, once=True)
+                if routines.load_state(self, "image_rebuild_after_release").get("last_result") != f"{role} held":
+                    routines.report(self, "image_rebuild_after_release", True, f"{role} held")
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
@@ -973,6 +992,7 @@ class Engine:
             tool = None if self.is_command_role(role) else self.fallback_tool(t, role)
             if tool and self.try_start(t, role, tool_override=tool):
                 n += 1
+                routines.report(self, "fallback_tool", True, f"{t.id} {role} started on {tool}")
         return n
 
     def try_start(self, t: Ticket, role: str, tool_override: str | None = None) -> bool:
@@ -2824,8 +2844,15 @@ class Engine:
             return {}
         if wait:
             self._startup_refreshed = True  # this pass is the refresh; no second one in the background
-        self.sync_remote(force=True)
-        return self.integrate_early(wait=wait)
+        t0 = time.monotonic()
+        try:
+            self.sync_remote(force=True)
+            res = self.integrate_early(wait=wait)
+        except Exception as e:
+            routines.report(self, "branch_refresh", False, f"refresh failed: {e}")
+            raise
+        routines.report(self, "branch_refresh", True, f"{len(res)} branches refreshed", time.monotonic() - t0)
+        return res
 
     def git_cleanup(self, dry_run: bool = False) -> dict:
         """Idle job (called by the idle-jobs runner, T-145): delete merged koi/T-* branches, prune, gc."""
@@ -2958,9 +2985,11 @@ class Engine:
         if not self._startup_refreshed:  # after a restart: bring the in-flight branches up to date, in the background
             self._startup_refreshed = True
             try:
-                self.integrate_early(wait=False)
+                res = self.integrate_early(wait=False)
+                routines.report(self, "branch_refresh", True, f"startup refresh: {len(res or {})} branches")
             except Exception as e:  # noqa: BLE001
                 self.store.event("integrate_error", f"refreshing in-flight branches failed: {e}")
+                routines.report(self, "branch_refresh", False, f"refreshing in-flight branches failed: {e}")
 
     def _check_conflicts(self, base: str) -> None:
         """Send tickets whose branch no longer merges onto the base back to the programmer."""
@@ -3358,20 +3387,24 @@ class Engine:
             d, changed = self._decide_release()
         except (gitops.GitError, OSError) as e:
             self.store.event("release_check_error", str(e)[:300])
+            routines.report(self, "auto_release", False, f"release check failed: {e}")
             return
         if g.release != "auto" or d.action != "release":
+            routines.report(self, "auto_release", True, f"{d.action}: {d.reason}")
             return
         failed = self.store.get("release_failed_at")
         now = dt.datetime.now(dt.timezone.utc)
         if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
-            return
+            return  # waiting to retry: keep the last (failing) report
         from koi.release import ReleaseError
 
         try:
             version = self.release()
             self._decide("release", "released", f"released v{version}: {d.reason}", None, {"version": version})
+            routines.report(self, "auto_release", True, f"released v{version}")
         except (ReleaseError, gitops.GitError) as e:
             msg = str(e)
+            routines.report(self, "auto_release", False, msg)
             same = msg == self.store.get("release_failed_msg")
             if not same:  # log once per state change, not on every retry
                 self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})
