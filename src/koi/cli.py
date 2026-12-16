@@ -860,11 +860,16 @@ def cmd_ci_check(args) -> int:
 
 
 def cmd_image(args) -> int:
-    from koi.runners.docker import build_image
+    from koi.runners.docker import build_image, parse_tools
 
+    try:
+        tools = parse_tools(getattr(args, "tools", None))
+    except ValueError as e:
+        raise SystemExit(f"koi: --tools: {e}")
     cfg = _cfg(args) if config_mod.projects() else None
+    kw = {"tools": tools} if tools else {}
     return build_image(args.tag or (cfg.runner.image if cfg else "koi-agent:latest"),
-                       browser=not getattr(args, "no_browser", False))
+                       browser=not getattr(args, "no_browser", False), **kw)
 
 
 def cmd_update(args) -> int:
@@ -1274,9 +1279,10 @@ def _workflow_problems(raw) -> tuple[w.Workflow | None, list[str]]:
 
 
 def _workflow_table(wf: w.Workflow) -> str:
-    rows = [("STAGE", "LABEL", "TITLE", "KIND", "ROLES", "ON PASS", "ON FAIL", "MODEL")]
+    rows = [("STAGE", "LABEL", "TITLE", "KIND", "ROLES", "ON PASS", "ON FAIL", "MODEL", "TOOL")]
     for s in wf.stages:
-        rows.append((s.id, w.lane_label(s.id, wf), s.title, s.kind, ",".join(s.roles) or "-", s.on_pass, s.on_fail, s.model))
+        rows.append((s.id, w.lane_label(s.id, wf), s.title, s.kind, ",".join(s.roles) or "-", s.on_pass, s.on_fail, s.model,
+                     s.tool or "-"))
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
     return "\n".join("  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip() for r in rows)
 
@@ -1340,6 +1346,40 @@ def cmd_workflow_preset(args) -> int:
     if args.arg not in w.PRESETS:
         _missing("workflow", f"NAME (one of {', '.join(w.PRESETS)})")
     return _workflow_apply(args, _project_name(args), args.arg, w.preset(args.arg))
+
+
+def cmd_workflow_stage_tool(args) -> int:
+    """`koi workflow edit --stage ID --tool NAME`: set one stage's `tool:` without an editor. A preset is written
+    out as its list of stages first. `--tool default` removes the key (the stage uses the project's `tool`)."""
+    from koi import executors, mcp_cli
+
+    name = _project_name(args)
+    try:
+        wf, raw = mcp_cli._workflow(name)
+    except ValueError as e:
+        raise SystemExit(f"koi: the current workflow is invalid: {e}")
+    stages = mcp_cli._materialize(wf, raw)
+    st = next((d for d in stages if isinstance(d, dict) and d.get("id") == args.stage), None)
+    if st is None:
+        raise SystemExit(f"koi: no stage {args.stage!r} (stages: {', '.join(wf.ids)})")
+    tool = args.tool.strip()
+    if tool == "default":
+        st.pop("tool", None)
+    elif tool not in executors.names() or tool == "human":
+        raise SystemExit(f"koi: unknown tool {tool!r} (use {', '.join(n for n in executors.names() if n != 'human')}, or default)")
+    else:
+        st["tool"] = tool
+    try:
+        wf_new, errors = _workflow_problems(stages)
+    except ValueError as e:
+        raise SystemExit(f"koi: {e}")
+    if errors:
+        raise SystemExit("koi: invalid workflow: " + "; ".join(errors))
+    try:
+        return _workflow_apply(args, name, stages, wf_new)
+    except ValueError as e:
+        print(f"koi: {e}", file=sys.stderr)
+        return 1
 
 
 def cmd_workflow_edit(args) -> int:
@@ -1418,6 +1458,10 @@ def cmd_workflow(args) -> int:
         return cmd_workflow_preset(args)
     if args.arg:
         _SUBS["workflow"].error(f"{args.action} takes no NAME")
+    if getattr(args, "stage", None) or getattr(args, "tool", None):
+        if args.action != "edit" or not (args.stage and args.tool):
+            _SUBS["workflow"].error("--stage and --tool go together, with edit: koi workflow edit --stage ID --tool NAME")
+        return cmd_workflow_stage_tool(args)
     if args.action == "show":
         return cmd_workflow_show(args)
     return cmd_workflow_edit(args)
@@ -1452,7 +1496,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "edit": "open a config file in $VISUAL/$EDITOR, validated before it is saved",
         "path": "where the config files are (or the file of one KEY)",
     }},
-    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot)"}},
+    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex` picks the agent CLIs)"}},
     "role": {"action": {
         "list": "every role with its source: built-in, override (a project copy of a built-in), or custom",
         "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
@@ -1786,6 +1830,9 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("action", nargs="?", choices=["show", "edit", "preset"])
     s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
     s.add_argument("--move-to", metavar="STAGE", help="edit/preset: where tickets in a removed stage go")
+    s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
+    s.add_argument("--tool", metavar="NAME",
+                   help="edit --stage ID: the stage's agent tool (e.g. claude, codex); `default` = the project's tool")
     s.set_defaults(fn=cmd_workflow)
 
     s = sub.add_parser("mcp", help="manage the MCP servers agents may use (list, add, edit, remove, enable, disable, assign, import)",
@@ -1844,6 +1891,8 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--tag")
     s.add_argument("--no-browser", action="store_true",
                    help="skip headless Chromium and the koi-shot helper (smaller image)")
+    s.add_argument("--tools", metavar="LIST",
+                   help="agent CLIs to install, comma-separated: claude, codex (default: claude only)")
     s.set_defaults(fn=cmd_image)
 
     s = sub.add_parser("update", help="update koi (installed by install.sh) to the latest release or --version",
