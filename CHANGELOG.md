@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.5.23 (2026-12-16)
+- Fix auto-release: a ticket whose parent still has open tickets waits without asking the small model (bugs and idle still release), the model sees only the `## Unreleased` lines and is never asked with none, and `koi why release` shows the exact input of each release check.
+
 ## v0.5.22 (2026-12-16)
 - `koi issues sync` pushes every ticket to the issue mirror now and prints counts; `koi doctor` has an `issues` check when the mirror is on; README documents the mirror, token scopes and labels (T-225).
 - `koi jobs list` shows all routines with status chip and off reasons (`--json`), `koi jobs show NAME` adds history; `koi doctor` warns and the digest lists overdue, never-ran or failing routines (T-262).
