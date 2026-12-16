@@ -1,0 +1,248 @@
+"""The routines registry: one read-only list of everything koi does without an AI.
+
+Pure logic, no AI. `overview` describes every idle job (`koi.jobs`) and every engine routine (brain upkeep, daily
+digest, weekly overhead line, release check, branch refresh, test sweep, ...) with its schedule, whether it is on
+(and if not, why and which setting turns it on), when it last ran and when it should run next. Engine routines
+write their outcome with `report` (store key `routine:<name>`, JSON); jobs keep their own `job:<name>` state.
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import json
+from dataclasses import dataclass
+from typing import Callable
+
+from koi import jobs
+
+CHIPS = ("ok", "off", "failing", "never ran", "overdue")
+GRACE_HOURS = 1.0  # overdue = next run passed by more than half the interval plus this
+SINCE_KEY = "routines_since"
+
+
+@dataclass
+class Routine:
+    name: str
+    title: str
+    trigger: str  # human text: when it runs
+    enabled_fn: Callable  # enabled_fn(cfg) -> (enabled, reason, setting_key or None)
+    every_hours: float | None = None  # None: event-driven or conditional, never "overdue"
+    runnable: bool = False  # safe to start by hand (`run`)
+    kinds: tuple[str, ...] = ()  # store event kinds this routine writes (for `history`)
+    interval_fn: Callable | None = None  # interval_fn(cfg) -> hours; only for next_run (never overdue/never ran)
+
+
+def _on(why: str, key: str | None):
+    return lambda cfg: (True, why, key)
+
+
+def _flag(ok: bool, key: str, on: str):
+    return (True, on, key) if ok else (False, f"off: {key} is false", key)
+
+
+def _brain(cfg):
+    return _flag(cfg.brain.enabled, "brain.enabled", "on: brain.enabled")
+
+
+def _release(cfg):
+    if cfg.git.release == "auto":
+        return True, "on: git.release is auto", "git.release"
+    return False, "off: git.release is manual (decisions are recorded, nothing is released)", "git.release"
+
+
+def _refresh(cfg):
+    return _flag(cfg.git.integrate_early, "git.integrate_early", "on: git.integrate_early")
+
+
+def _sweep(cfg):
+    return _flag(cfg.sweep.enabled, "sweep.enabled", "on: sweep.enabled")
+
+
+def _fallback(cfg):
+    if cfg.fallback_tool:
+        return True, f"on: fallback_tool is {cfg.fallback_tool}", "fallback_tool"
+    return False, "not configured: no fallback_tool", "fallback_tool"
+
+
+def _mirror(cfg):
+    return False, "not available: this koi version has no issue mirror", None
+
+
+def _image(cfg):
+    if cfg.runner.kind != "docker":
+        return False, "off: runner.kind is not docker", "runner.kind"
+    j = cfg.jobs
+    if not j.enabled:
+        return False, "off: jobs.enabled is false", "jobs.enabled"
+    if "image_rebuild" in (j.disabled or []):
+        return False, "off: image_rebuild is in jobs.disabled", "jobs.disabled"
+    return True, "on: docker runner and the image_rebuild job", "jobs.disabled"
+
+
+ROUTINES: list[Routine] = [
+    Routine("brain_upkeep", "Brain upkeep and code skeleton", "every tick while paused, and after each merge "
+            "(at most every 10 min, only when HEAD changed)", _brain, runnable=True, kinds=("brain_maint", "brain_error")),
+    Routine("daily_digest", "Daily digest", "once a day after 08:00 local, at most every 20 h, only if something "
+            "happened (so no fixed interval)", _on("always on", None), kinds=("digest", "digest_failed")),
+    Routine("weekly_overhead", "Weekly overhead line in the brain log", "every 7 days", _brain,
+            every_hours=168, kinds=("overhead_weekly_failed",)),
+    Routine("auto_release", "Release check and automatic release", "each tick (releases only when the work "
+            "branch or the merged tickets changed)", _release, kinds=("release_check", "release_check_error", "release_failed")),
+    Routine("branch_refresh", "Refresh in-flight ticket branches", "after a merge and once after a restart",
+            _refresh, kinds=("integrate_error",)),
+    Routine("test_sweep", "Test sweep of the work and release branches", "while paused with no agent running, "
+            "each branch at most every sweep.interval_h", _sweep, kinds=("sweep", "sweep_skipped", "sweep_error"),
+            interval_fn=lambda cfg: cfg.sweep.interval_h),
+    Routine("fallback_tool", "Fallback tool while the usage gate is closed", "when the primary tool's usage "
+            "gate is closed", _fallback),
+    Routine("issue_mirror", "Issue mirror", "n/a", _mirror),
+    Routine("image_rebuild_after_release", "Hold browser roles while a stale agent image is rebuilt",
+            "when uiux/tester would start on a stale image", _image),
+]
+BY_NAME = {r.name: r for r in ROUTINES}
+
+
+# ------------------------------------------------------------------ state
+def _key(name: str) -> str:
+    return f"routine:{name}"
+
+
+def _now(now=None) -> dt.datetime:
+    return now or dt.datetime.now(dt.timezone.utc)
+
+
+def _iso(t: dt.datetime) -> str:
+    return t.isoformat(timespec="seconds")
+
+
+def _parse(s) -> dt.datetime | None:
+    try:
+        t = dt.datetime.fromisoformat(s) if s else None
+    except (TypeError, ValueError):
+        return None
+    return t.replace(tzinfo=dt.timezone.utc) if t and t.tzinfo is None else t
+
+
+def load_state(engine, name: str) -> dict:
+    try:
+        d = json.loads(engine.store.get(_key(name)) or "{}")
+    except (json.JSONDecodeError, TypeError):
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def report(engine, name: str, ok: bool, result: str = "", duration_s: float | None = None, now=None) -> None:
+    """Record that routine `name` ran. Never raises."""
+    try:
+        st = {"last_run": _iso(_now(now)), "last_ok": bool(ok), "duration_s": duration_s,
+              "last_result": " ".join(str(result).split())[:300] if ok else load_state(engine, name).get("last_result"),
+              "last_error": None if ok else " ".join(str(result).split())[:300]}
+        engine.store.set(_key(name), json.dumps(st))
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def watch(engine, now=None) -> dt.datetime:
+    """Stamp when koi first started watching (so "never ran" needs a full interval of observation)."""
+    since = _parse(engine.store.get(SINCE_KEY))
+    if since is None:
+        since = _now(now)
+        engine.store.set(SINCE_KEY, _iso(since))
+    return since
+
+
+# ------------------------------------------------------------------ view
+def _chip(enabled: bool, last_ok, last_run, nxt, interval_h, since, now) -> str:
+    if not enabled:
+        return "off"
+    if last_ok is False:
+        return "failing"
+    if not interval_h:
+        return "ok"
+    if not last_run:
+        return "never ran" if now - since > dt.timedelta(hours=interval_h) else "ok"
+    if nxt and now > nxt + dt.timedelta(hours=interval_h * 0.5 + GRACE_HOURS):
+        return "overdue"
+    return "ok"
+
+
+def _job_reason(cfg, name: str, on: bool) -> tuple[str, str]:
+    if on:
+        return "on: jobs.enabled", "jobs.disabled"
+    if not cfg.jobs.enabled:
+        return "off: jobs.enabled is false", "jobs.enabled"
+    return f"off: {name} is in jobs.disabled", "jobs.disabled"
+
+
+def _step(r: Routine, cfg) -> float | None:
+    """Hours from last run to next run: the fixed interval, else the config-derived one (falsy -> None)."""
+    if r.every_hours:
+        return r.every_hours
+    try:
+        return (r.interval_fn(cfg) or None) if r.interval_fn else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def overview(engine, now=None) -> list[dict]:
+    now = _now(now)
+    since = watch(engine, now)
+    out = []
+    for row in jobs.status(engine, now):
+        job = jobs.REGISTRY[row["name"]]
+        st = jobs.load_state(engine, job.name)
+        on = row["enabled"]
+        interval = job.every_hours if job.when == "every" else None
+        nxt = _parse(row["next_run"])
+        reason, setting = _job_reason(engine.cfg, job.name, on)
+        out.append({**row, "kind": "job", "reason": reason, "setting": setting,
+                    "last_error": None if st.get("last_ok", True) else st.get("last_result"),
+                    "duration_s": st.get("duration_s"), "runnable": True,
+                    "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, interval, since, now)})
+    for r in ROUTINES:
+        on, reason, setting = r.enabled_fn(engine.cfg)
+        st = load_state(engine, r.name)
+        last = _parse(st.get("last_run"))
+        step = _step(r, engine.cfg)
+        nxt = last + dt.timedelta(hours=step) if last and step else None
+        out.append({"name": r.name, "title": r.title, "kind": "routine", "schedule": r.trigger, "enabled": on,
+                    "reason": reason, "setting": setting, "running": False, "last_run": st.get("last_run"),
+                    "next_run": _iso(nxt) if nxt and on else None, "last_result": st.get("last_result"),
+                    "last_ok": st.get("last_ok"), "last_error": st.get("last_error"),
+                    "duration_s": st.get("duration_s"), "runnable": r.runnable,
+                    "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, r.every_hours, since, now)})
+    return out
+
+
+def history(engine, name: str, limit: int = 20) -> list[dict]:
+    """Newest first: store events of the routine's kinds (`job` events filtered by the job name)."""
+    if name in jobs.REGISTRY:
+        kinds, prefix = ("job",), f"{name}:"
+    elif name in BY_NAME:
+        kinds, prefix = BY_NAME[name].kinds, ""
+    else:
+        raise ValueError(f"unknown routine {name!r}")
+    if not kinds:
+        return []
+    marks = ",".join("?" * len(kinds))
+    # substr, not LIKE: "_" in a job name would be a LIKE wildcard. substr(message, 1, 0) = '' holds for every row.
+    rows = engine.store.db.execute(
+        f"SELECT ts, kind, message FROM events WHERE kind IN ({marks}) AND substr(message, 1, ?) = ? "
+        "ORDER BY id DESC LIMIT ?", (*kinds, len(prefix), prefix, max(1, int(limit)))).fetchall()
+    return [{"ts": r[0], "kind": r[1], "message": r[2]} for r in rows]
+
+
+def run(engine, name: str) -> str:
+    """Start a runnable routine by hand; anything else raises ValueError."""
+    if name in jobs.REGISTRY:
+        return jobs.run_now(engine, name)
+    r = BY_NAME.get(name)
+    if r is None:
+        raise ValueError(f"unknown routine {name!r}")
+    if not r.runnable:
+        raise ValueError(f"{name} is not safe to run by hand")
+    if name == "brain_upkeep":
+        res = engine.brain_housekeeping(force=True)
+        return "brain upkeep did not run (brain.enabled is false)" if res is None else (
+            f"brain upkeep: fixed {len(res['fixed'])}, attention {len(res['attention'])}")
+    raise ValueError(f"{name} is not safe to run by hand")
