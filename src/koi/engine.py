@@ -2573,14 +2573,12 @@ class Engine:
                     code, output = fin.result
                     now = self._base_sha()
                     if code == 0 and ctx.get("base") and now and now != ctx["base"]:
-                        # another merge landed meanwhile: prepare this one again on the new base
-                        self.store.event("merge", f"base moved ({ctx['base'][:8]} -> {now[:8]}): "
-                                         "preparing the merge again", t.id)
-                        shutil.rmtree(ws, ignore_errors=True)
-                        self.merge(t)
+                        # another merge landed meanwhile: re-merge on the new tip (no AI), reuse or re-run the tests
+                        self._remerge(t, members, ws, ctx["info"], ctx["remote"], ctx["resolved"], ctx["base"],
+                                      ctx.get("tries", 0))
                     else:
                         self._complete_merge(t, members, ws, ctx["info"], ctx["remote"], ctx["resolved"], code,
-                                             output)
+                                             output, tries=ctx.get("tries", 0))
             except gitops.GitError as e:
                 self.notify(f"{ctx['ticket']}: auto-merge failed, will retry: {e}", ctx["ticket"], kind="error")
             except Exception as e:  # noqa: BLE001 - one bad merge must not stop the loop
@@ -2644,6 +2642,53 @@ class Engine:
             code, output = 0, ""
         return self._complete_merge(t, members, ws, info, remote, resolved, code, output)
 
+    def _remerge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
+                 resolved: dict[str, dict], old_base: str, tries: int = 0) -> bool:
+        """The tip moved after this merge was prepared and tested on `old_base`: merge the members again on the
+        new tip, without AI. If what they change does not overlap the files that landed meanwhile (or the merged
+        tree is the tested one) the green test result is reused; otherwise the tests run again. A conflict (or a
+        merge that was resolved, or too many moves) starts over with `merge`, which may call the resolver."""
+        repo, g = self.cfg.repo, self.cfg.git
+        if remote:
+            gitops.fetch_remote(repo, remote)
+        new_base = self._base_sha()
+        if resolved or tries >= 3 or not new_base or not old_base:
+            self.store.event("merge", f"base moved ({old_base[:8]}): preparing the merge again", t.id)
+            shutil.rmtree(ws, ignore_errors=True)
+            return self.merge(t)
+        mine = gitops.changed_files(ws, old_base, info)
+        landed = gitops.changed_files(repo, old_base, new_base)
+        tested = gitops.tree_id(ws, info)
+        shutil.rmtree(ws, ignore_errors=True)
+        gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), None)
+        self._prep_base[t.id] = new_base
+        info2 = gitops.git("rev-parse", "HEAD", cwd=ws)
+        for m in members:
+            mb = m.meta["branch"]
+            gitops.git("fetch", "-q", str(repo), f"+refs/heads/{mb}:refs/heads/{mb}", cwd=ws)
+            author, tr = self._identity([m])
+            gitops.set_trailers(ws, tr)
+            gitops.set_author(ws, author)
+            ok, res = gitops.merge_keep_conflict(ws, mb, f"{m.id}: {m.title} (merged by koi)")
+            if not ok:  # a real new conflict: the normal path (rules, resolver)
+                gitops.abort_merge(ws)
+                self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): new conflict", t.id)
+                shutil.rmtree(ws, ignore_errors=True)
+                return self.merge(t)
+            info2 = str(res)
+        if not (mine & landed) or gitops.tree_id(ws, "HEAD") == tested:
+            self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): no overlap, "
+                                      "test result reused", t.id)
+            return self._complete_merge(t, members, ws, info2, remote, {}, 0, "", tries=tries + 1)
+        self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): files overlap, "
+                                  "running the tests again", t.id)
+        if self._submit_verify("merge", t, ws, remote, members=members, info=info2, resolved={}, tries=tries + 1):
+            return False
+        with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
+            cmd, cpus = self._verify_plan(ws)
+            code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
+        return self._complete_merge(t, members, ws, info2, remote, {}, code, output, tries=tries + 1)
+
     def _reusable_check(self, members: list[Ticket], ws: Path, resolved: dict[str, dict]) -> int:
         """The number of the koi check whose result covers this merge, else 0. Strict: one ticket, no conflict,
         the verify command is the command that ran (or one the CI check ran green: `covers`), and the merged tree (computed here, by koi) is the tree
@@ -2663,8 +2708,9 @@ class Engine:
             return 0
 
     def _complete_merge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
-                        resolved: dict[str, dict], code: int, output: str, reused: int = 0) -> bool:
-        """The merge in ws is verified (`code`/`output` of the verify command): record a failure, or publish."""
+                        resolved: dict[str, dict], code: int, output: str, reused: int = 0, tries: int = 0) -> bool:
+        """The merge in ws is verified (`code`/`output` of the verify command): record a failure, or publish.
+        A rejected push (the tip moved) goes through `_remerge`, like a base that moved during the tests."""
         g, repo = self.cfg.git, self.cfg.repo
         grouped = len(members) > 1
         if code != 0:
@@ -2688,7 +2734,17 @@ class Engine:
                     f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
             self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
             return False
-        gitops.publish_merge(repo, ws, info, remote, g.work_branch)
+        try:
+            gitops.publish_merge(repo, ws, info, remote, g.work_branch)
+        except gitops.GitError:
+            old = self._prep_base.get(t.id)
+            if remote:
+                gitops.fetch_remote(repo, remote)
+            now = self._base_sha()
+            if not (old and now and now != old):
+                raise
+            self.store.event("merge", f"push rejected, base moved ({old[:8]} -> {now[:8]})", t.id)
+            return self._remerge(t, members, ws, info, remote, resolved, old, tries)
         ids = [m.id for m in members]
         for m in members:
             self.store.set(f"resolver:{m.id}", None)
