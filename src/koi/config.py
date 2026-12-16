@@ -118,6 +118,8 @@ class LimitsConfig:
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
     max_same_file: int = 3  # most in-flight tickets that may touch the same file (touches is a preference, not a lock)
+    learn_turns: bool = True  # size each run's turn cap from past turns of this role and complexity (role max_turns is the floor)
+    max_turns_cap: int = 0  # highest learned turn cap (0 = 3x the role's max_turns)
     tick_seconds: int = 5
     remote_sync_minutes: int = 5
 
@@ -698,6 +700,8 @@ limits:
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
   plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
   max_same_file: 3          # most in-flight tickets that may touch the same file; they merge later (CHANGELOG.md never counts)
+  learn_turns: true         # size each run's turn cap from past runs (role max_turns is the floor; false = fixed cap)
+  max_turns_cap: 0          # highest learned turn cap (0 = 3x the role's max_turns)
 
 git:
   remote: origin
