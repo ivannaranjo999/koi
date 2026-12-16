@@ -1848,7 +1848,14 @@ class Engine:
     # ------------------------------------------------- full check (no AI)
     def _check_command(self) -> str:
         g = self.cfg.git
-        cmd = (g.check_command or g.verify_command or "").strip()
+        cmd = (g.check_command or "").strip()
+        if not cmd:  # auto: CI parity when the repo has CI, else the verify command
+            from koi.ci import detect_ci
+            try:
+                found = detect_ci(self.cfg.repo).found
+            except Exception:  # noqa: BLE001
+                found = False
+            cmd = "koi ci-check" if found else (g.verify_command or "").strip()
         return "" if cmd.lower() == "off" else cmd  # "off": no check job, merge always verifies
 
     def _start_check(self, t: Ticket) -> bool:
@@ -1930,12 +1937,33 @@ class Engine:
             self.store.set(f"check:{tid}", json.dumps(st))
             self.store.event("check", f"install failed (exit 3), retrying later ({st['tries']}/3)", tid)
             return
+        if code in (4, 127) and st["cmd"].startswith("koi ci-check"):
+            # parity not verified (a CI runtime or `koi` is missing here): not the ticket's fault; the merge verifies
+            self.store.set(f"check:{tid}", None)
+            why = "a CI runtime is missing" if code == 4 else "`koi` is not available where the check ran"
+            self.store.event("check", f"parity not verified (exit {code})", tid)
+            self._decide("check", "unverified", f"CI parity not verified ({why}); merge will run verify", tid,
+                         {"exit": code})
+            self._pass(t, "tester", f"tests passed; CI parity not verified ({why}); merge verifies")
+            return
         self.store.set(f"check:{tid}", None)
         n = self.store.get("check_seq")
         n = int(n or 0) + 1
         self.store.set("check_seq", str(n))
         if code == 0:
-            self.store.set(f"check_result:{tid}", json.dumps({"tree": st["tree"], "cmd": st["cmd"], "n": n}))
+            from koi.ci_parity import COVERS_PREFIX
+            covers: list[str] = []
+            for line in reversed(output.splitlines()):
+                if line.startswith(COVERS_PREFIX):
+                    try:
+                        covers = [str(c) for c in json.loads(line[len(COVERS_PREFIX):])]
+                    except ValueError:
+                        pass
+                    break
+            rec = {"tree": st["tree"], "cmd": st["cmd"], "n": n}
+            if covers:
+                rec["covers"] = covers
+            self.store.set(f"check_result:{tid}", json.dumps(rec))
             self.store.event("check", f"passed (check {n})", tid)
             self._decide("check", "passed", f"full check passed on tree {st['tree'][:12]} (koi check {n})", tid,
                          {"n": n, "tree": st["tree"][:12]})
@@ -2456,14 +2484,17 @@ class Engine:
 
     def _reusable_check(self, members: list[Ticket], ws: Path, resolved: dict[str, dict]) -> int:
         """The number of the koi check whose result covers this merge, else 0. Strict: one ticket, no conflict,
-        the verify command is the command that ran, and the merged tree (computed here, by koi) is the tree
+        the verify command is the command that ran (or one the CI check ran green: `covers`), and the merged tree (computed here, by koi) is the tree
         that passed. Anything else verifies again."""
         g = self.cfg.git
         if len(members) != 1 or resolved or not g.verify_command or self._hotfix_lane(members[0]):
             return 0
         try:
             rec = json.loads(self.store.get(f"check_result:{members[0].id}") or "null")
-            if not rec or rec.get("cmd") != g.verify_command.strip() or rec.get("tree") != gitops.tree_id(ws, "HEAD"):
+            vc = g.verify_command.strip()
+            if not rec or rec.get("tree") != gitops.tree_id(ws, "HEAD"):
+                return 0
+            if rec.get("cmd") != vc and vc not in (rec.get("covers") or []):
                 return 0
             return int(rec.get("n") or 0)
         except (ValueError, TypeError, gitops.GitError):
