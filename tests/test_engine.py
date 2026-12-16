@@ -1088,30 +1088,130 @@ def test_max_turns_with_handoff_and_commits_continues_without_attempt(cfg):
 def test_max_turns_continuations_are_capped(cfg):
     e = make_engine(cfg, _max_turns_script())
     t = _planned(e)
-    for _ in range(4):
+    for _ in range(5):
         e.tick()
     outcomes = [r["outcome"] for r in reversed(e.store.runs(t.id))]
-    assert outcomes[:3] == ["max_turns_continue"] * 2 + ["no_result"]  # the third is a normal failure
-    assert e.board.get(t.id).meta["continuations"] == 2
+    assert outcomes[:4] == ["max_turns_continue"] * 3 + ["max_turns"]  # the fourth is a normal failure
     assert int(e.board.get(t.id).meta.get("attempts") or 0) == 1
 
 
-def test_max_turns_without_handoff_is_a_failed_attempt(cfg):
+def test_max_turns_without_handoff_still_continues_when_commits_show_progress(cfg):
     e = make_engine(cfg, _max_turns_script(handoff=False))
     t = _planned(e)
     e.tick()
     e.tick()
     t = e.board.get(t.id)
-    assert int(t.meta.get("attempts") or 0) == 1
-    assert not t.meta.get("continuations")
+    assert int(t.meta.get("attempts") or 0) == 0 and t.meta["continuations"] == 1
+    assert any(h.name.endswith("coordinator.md") or "coordinator" in h.name for h in e.board.handoffs(t.id))
 
 
-def test_max_turns_without_commits_is_a_failed_attempt(cfg):
-    e = make_engine(cfg, _max_turns_script(commit=False))
+def test_max_turns_without_any_progress_fails_after_two_runs(cfg):
+    e = make_engine(cfg, _max_turns_script(commit=False, handoff=False))
     t = _planned(e)
+    for _ in range(3):
+        e.tick()
+    t = e.board.get(t.id)
+    outcomes = [r["outcome"] for r in reversed(e.store.runs(t.id))]
+    assert outcomes[:2] == ["max_turns_continue", "max_turns"]
+    assert int(t.meta.get("attempts") or 0) == 1
+    assert "out of turns" in str(t.meta.get("last_failure"))
+
+
+def test_max_turns_continuation_keeps_the_model_tier(cfg):
+    e = make_engine(cfg, _max_turns_script())
+    t = _planned(e)
+    before = e.choose_model(e.board.get(t.id), "programmer")[0]
     e.tick()
     e.tick()
-    assert int(e.board.get(t.id).meta.get("attempts") or 0) == 1
+    t = e.board.get(t.id)
+    assert t.meta["continuations"] == 1
+    assert e.choose_model(t, "programmer")[0] == before
+    assert any(d["kind"] == "continue" for d in e.store.decisions(t.id))
+
+
+def _phased_script(phases):
+    """phases: per run, 'stall' (no commit, no handoff), 'progress' (handoff, out of turns), 'pass'."""
+    calls = []
+
+    def script(role, spec):
+        phase = phases[min(len(calls), len(phases) - 1)]
+        calls.append(phase)
+        out = spec.workdir / "out"
+        if phase == "pass":
+            return happy_agent(role, spec)
+        if phase == "progress":
+            (out / "handoff.md").write_text(f"# h\n## Done\nstep {len(calls)}\n")
+        (out / "exit_code").write_text("1")
+        (out / "stream.jsonl").write_text(json.dumps(
+            {"type": "result", "subtype": "error_max_turns", "is_error": True, "num_turns": 31,
+             "total_cost_usd": 0.1}) + "\n")
+    return script
+
+
+def test_max_turns_no_progress_on_branch_with_earlier_commits(cfg):
+    """The branch already has commits from an earlier stage; a run that adds none and writes no handoff is
+    no progress, even on its first continuation."""
+    stall = _max_turns_script(commit=False, handoff=False)
+
+    def script(role, spec):
+        return happy_agent(role, spec) if role == "programmer" else stall(role, spec)
+
+    e = make_engine(cfg, script)
+    t = _planned(e)
+    e.board.update(t.id, then_roles=["uiux"])
+    e.tick()
+    e.tick()  # programmer passes with a commit, uiux starts
+    t = e.board.get(t.id)
+    assert t.role == "uiux"
+    e.tick()  # uiux run 1: out of turns, nothing new
+    t = e.board.get(t.id)
+    assert e.store.runs(t.id)[1]["outcome"] == "max_turns_continue"
+    assert int(t.meta.get("stalled") or 0) == 1
+    e.tick()  # uiux run 2: still nothing -> normal failure path
+    t = e.board.get(t.id)
+    assert e.store.runs(t.id)[1]["outcome"] == "max_turns"
+    assert int(t.meta.get("attempts") or 0) == 1
+    assert "without progress" in str(t.meta.get("last_failure"))
+
+
+def test_progress_resets_the_stalled_counter(cfg):
+    e = make_engine(cfg, _phased_script(["stall", "progress", "progress"]))
+    t = _planned(e)
+    for _ in range(2):
+        e.tick()  # start run 1, finish it with no progress (run 2 starts)
+    assert e.board.get(t.id).meta["stalled"] == 1
+    e.tick()  # run 2 leaves new handoff text: progress
+    t = e.board.get(t.id)
+    assert t.meta["stalled"] == 0 and t.meta["continuations"] == 2
+    assert int(t.meta.get("attempts") or 0) == 0
+
+
+def test_a_passing_stage_resets_continuations_and_stalled(cfg):
+    e = make_engine(cfg, _phased_script(["stall", "pass"]))
+    t = _planned(e)
+    e.tick(); e.tick()
+    assert e.board.get(t.id).meta["continuations"] == 1
+    e.tick(); e.tick()
+    t = e.board.get(t.id)
+    assert not t.meta.get("continuations") and not t.meta.get("stalled")
+    assert int(t.meta.get("attempts") or 0) == 0
+
+
+def test_failure_escalation_reason_and_retry_decision(cfg):
+    def script(role, spec):
+        if role == "programmer":
+            write_result(spec, {"status": "failed", "summary": "boom"})
+        else:
+            happy_agent(role, spec)
+    cfg.models.escalate_after = 1
+    e = make_engine(cfg, script)
+    t = _planned(e)
+    e.tick(); e.tick()
+    t = e.board.get(t.id)
+    assert int(t.meta.get("attempts") or 0) == 1
+    assert e.choose_model(t, "programmer")[1].startswith("failed -> escalated to")
+    assert any("-> escalated to" in (d.get("reason") or d.get("why") or str(dict(d)))
+               for d in e.store.decisions(t.id) if d["kind"] == "retry")
 
 
 def _write_cfg(cfg, text):

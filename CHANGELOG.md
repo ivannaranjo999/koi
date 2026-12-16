@@ -2,7 +2,10 @@
 
 ## Unreleased
 - Dashboard palette is now really the pastel koi carp one in both themes: soft navy pond, pastel coral, gold, cream and jade (dark); off-white paper with a navy top bar and side menu (light); no raw colours left in components or logo SVGs, all text pairs AA and test-checked; the favicon uses the palette, done tickets use a `--done-text` colour instead of opacity (AA), and the light-theme header project picker is readable again (T-276).
+
+- Add `koi ci-check [--ref HEAD]` (`koi.ci_parity`): CI parity for any repo using `koi.ci.detect_ci`, one run per available runtime version, exit 4 when a CI runtime is missing; `scripts/ci_check.py` is now a wrapper.
 - New `koi.ci` detects CI test/install commands and runtime versions from GitHub/GitLab CI files without AI; `koi doctor` shows verify and check commands with their source and warns about missing CI runtimes; `Detected` gains `check_command`/`check_source` (T-277).
+- Fix: a run that runs out of turns (any role, with or without commits) is continued by a fresh run of the same role and model instead of failing; no attempt is counted and the tier does not rise, until 3 continuations or 2 without progress (T-280)
 
 ## v0.5.23 (2026-12-16)
 - Fix auto-release: a ticket whose parent still has open tickets waits without asking the small model (bugs and idle still release), the model sees only the `## Unreleased` lines and is never asked with none, and `koi why release` shows the exact input of each release check.
