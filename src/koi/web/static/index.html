@@ -997,6 +997,14 @@ function wfSel(label, id, value, options, onchange){
   const sel = el("select",{id,onchange:e=>onchange(e.target.value)}, options.map(o=>{ const x=el("option",{value:o},o); x.selected = o===value; return x; }));
   return el("div",{}, el("label",{for:id},label), sel);
 }
+// Stage tool (T-099): "" = the project's `tool` setting; options from executors (the server's `tools`).
+function wfToolSel(st, k){
+  const opts = [...new Set([...(WF.data.tools||[]), ...(st.tool ? [st.tool] : [])])];
+  const sel = el("select",{id:k+"-tool",onchange:e=>{ st.tool = e.target.value || null; }},
+    el("option",{value:""},"project default"), ...opts.map(o=>el("option",{value:o},o)));
+  sel.value = st.tool || "";
+  return el("div",{}, el("label",{for:k+"-tool"},"Tool"), sel);
+}
 function wfMove(i, d){ const j=i+d; if (j<0||j>=WF.stages.length) return; [WF.stages[i],WF.stages[j]]=[WF.stages[j],WF.stages[i]]; renderWorkflow(`wf-${WF.stages[j].id}-${d<0?"up":"down"}`); }
 // Per-kind fields: Model and Roles only for agent stages; the end stage (done) has no routing fields.
 // ready_to_merge's kind follows git.auto_merge (shown read-only, set by the server).
@@ -1026,6 +1034,7 @@ function wfStage(st, i){
         renderWorkflow(k+"-kind"); });
   const fields = [kindCtl];
   if (kind==="agent") fields.push(wfSel("Model",k+"-model",st.model||"auto",WF.data.models,v=>st.model=v));
+  if (kind==="agent" || st.id==="planned") fields.push(wfToolSel(st, k));
   if (!isEnd) fields.push(
     wfSel("On pass → ",k+"-pass",st.on_pass,[...targets,"done"].filter((x,j,a)=>a.indexOf(x)===j),v=>st.on_pass=v),
     wfSel("On fail → ",k+"-fail",st.on_fail,[...targets,"needs_human"].filter((x,j,a)=>a.indexOf(x)===j),v=>st.on_fail=v),

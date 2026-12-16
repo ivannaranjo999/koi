@@ -1,6 +1,10 @@
 # Changelog
 
 ## Unreleased
+- `koi image build --tools claude,codex` installs only the listed agent CLIs (`KOI_TOOLS` build arg, default claude); `koi workflow edit --stage ID --tool NAME` sets a stage's tool; the dashboard Workflow page has a Tool dropdown per stage, `koi workflow show` a TOOL column ([T-099]).
+
+## v0.6.1 (2026-12-16)
+- Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245). On a fresh install the section shows the bundled default (uiux: `ui-ux-pro-max`) that runs get; a body without `skills` is refused instead of clearing the role (T-245).
 
 - Dashboard Settings views restyled for phones (T-260): plain labels first with the raw key in a "Details" line, the origin badge next to the label, a save bar that stays in view (desktop) plus a Save at the end of the form, a visible saved or error line, 44 px controls at every width, the Settings place scrolls as one page, Phone access is the last section, and clearing a secret or revoking a phone asks first.
 
@@ -49,7 +53,6 @@
 - Dashboard design system: one stylesheet `koi.css` (tokens, light + dark with a theme toggle, base components, pure-CSS motion presets) shared by the dashboard and the pair page (T-255)
 
 ## v0.5.11 (2026-12-15)
-- Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245). On a fresh install the section shows the bundled default (uiux: `ui-ux-pro-max`) that runs get; a body without `skills` is refused instead of clearing the role (T-245).
 - Test sweeps run in the background pool, one at a time, so a long sweep no longer blocks the engine loop (T-253).
 
 ## v0.5.10 (2026-12-15)
