@@ -193,6 +193,10 @@ class Engine:
         self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
         self._merge_ctx: dict | None = None  # the merge whose verify runs in the background (memory only)
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
+        self.issue_provider = None  # tests inject a provider; None = built from issues.* and the git remote
+        self.mirror = None  # koi.issues.mirror.Mirror once built (issues.mode: mirror)
+        self._mirror_off = False  # building the mirror failed: stay off until issues.mode changes
+        self.board.observer = self._board_changed
         self._startup_refreshed = False  # the first sync_remote after start refreshes the in-flight branches
         for stale in (list(cfg.runs_dir.glob("merge-*")) + list(cfg.runs_dir.glob("integrate-*"))
                       if cfg.runs_dir.is_dir() else []):
@@ -301,6 +305,7 @@ class Engine:
         self.resume_checks()
         self.sync_remote()
         self.schedule()
+        self._mirror_flush()
         if self.is_paused():
             self.brain_housekeeping()
         self._weekly_overhead_safe()
@@ -310,6 +315,82 @@ class Engine:
         self.report_broken()
         self.update_state()
         self.maybe_daily_digest()
+
+    # ------------------------------------------------------------ issue mirror (T-224)
+    def _get_mirror(self):
+        """The Mirror when issues.mode is mirror and a provider and token exist, else None. Never raises."""
+        cfg = self.cfg.issues
+        if cfg.mode != "mirror":
+            if self.mirror is not None:
+                self.mirror = None
+            self._mirror_off = False
+            return None
+        if self.mirror is not None:
+            return self.mirror
+        if self._mirror_off:
+            return None
+        try:
+            from koi.issues import mirror as mirror_mod, providers
+
+            provider = self.issue_provider
+            if provider is None:
+                remote = gitops.git("remote", "get-url", self.cfg.git.remote, cwd=self.cfg.repo, check=False)
+                found = providers.detect(remote, cfg.provider or None, cfg.base_url or None)
+                token = self.cfg.secret(providers.token_env(found[0])) if found else None
+                if not found or not token:
+                    self._mirror_off = True
+                    self.store.event("issues", "issues: no token/provider (issues.mode is mirror but "
+                                     + ("no provider detected from the git remote" if not found
+                                        else f"{providers.token_env(found[0])} is not set") + "); mirror stays off")
+                    return None
+                provider = providers.make(found[0], found[1], found[2], token)
+            self.mirror = mirror_mod.Mirror(self.store, provider, cfg.label_prefix)
+        except Exception as e:  # noqa: BLE001
+            self._mirror_off = True
+            try:
+                self.store.event("issues", f"issues: mirror could not start: {type(e).__name__}")
+            except Exception:  # noqa: BLE001
+                pass
+            return None
+        return self.mirror
+
+    def _mirror_notify(self, ticket_id: str, *events: str) -> None:
+        """Mark a ticket dirty when one of `events` is enabled in issues.events. Never raises."""
+        try:
+            if self.cfg.issues.mode != "mirror" or not set(events) & set(self.cfg.issues.events):
+                return
+            m = self._get_mirror()
+            if m is not None:
+                m.notify(ticket_id)
+        except Exception:  # noqa: BLE001
+            pass
+
+    def _board_changed(self, kind: str, t, changes: dict) -> None:
+        if self.cfg.issues.mode != "mirror":
+            return
+        if kind == "created":
+            self._mirror_notify(t.id, "created")
+            return
+        events = []
+        if "status" in changes:
+            events.append("status")
+            if changes["status"] == "needs_human":
+                events.append("needs_human")
+        if changes.get("log") == "merged" or changes.get("merged"):
+            events.append("merged")
+        if changes.get("released"):
+            events.append("released")
+        if events:
+            self._mirror_notify(t.id, *events)
+
+    def _mirror_flush(self) -> None:
+        try:
+            m = self._get_mirror()
+            if m is not None:
+                m.flush(self.board.tickets(), extras=lambda t: {k: t.meta[k] for k in ("branch", "pr")
+                                                                 if t.meta.get(k)})
+        except Exception:  # noqa: BLE001
+            pass
 
     def _defaults_notice(self) -> None:
         """Once per project: say that sweeps and the solo lane are now on by default (an event only; no ticket changes)."""
@@ -1141,6 +1222,7 @@ class Engine:
             raise executors.McpUnsupportedError(f"MCP unsupported for tool {tool}: stage {stage.id} lists MCP "
                                                 f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
+        self._mirror_notify(t.id, "started")
         model, why_model = self.choose_model(t, role)
         if stage.model != "auto" and stage.model in TIERS:
             model, why_model = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}"
@@ -3043,6 +3125,8 @@ class Engine:
         finally:
             shutil.rmtree(ws, ignore_errors=True)
         ids = [t.id for t in self.unreleased_tickets() if t.id in included]
+        for i in ids:
+            self._mirror_notify(i, "released")
         self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
         self.store.set("release_failed_at", None)
         self.store.set("release_failed_msg", None)

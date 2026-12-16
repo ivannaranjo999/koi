@@ -313,7 +313,17 @@ class Board:
         t = Ticket(self.root / f"{tid}-{slugify(title)}.md", full, "\n" + body.lstrip("\n"))
         t.path.write_text(t.text())
         self._save_counter(tid)
+        self._observed("created", t, {})
         return t
+
+    observer = None  # optional callback(kind, ticket, changes); never allowed to break a board write
+
+    def _observed(self, kind: str, t: "Ticket", changes: dict) -> None:
+        if self.observer is not None:
+            try:
+                self.observer(kind, t, changes)
+            except Exception:  # noqa: BLE001
+                pass
 
     def update(self, tid: str, log: str | None = None, **changes: Any) -> Ticket:
         """Re-read the ticket from disk (a human may have edited it), apply changes, save."""
@@ -330,6 +340,7 @@ class Board:
         tmp = t.path.with_suffix(".md.tmp")
         tmp.write_text(t.text())
         tmp.replace(t.path)
+        self._observed("updated", t, {**changes, **({"log": log} if log else {})})
         return t
 
     def add_handoff(self, tid: str, role: str, text: str) -> Path:
