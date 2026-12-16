@@ -119,6 +119,66 @@ def is_koi_project(cfg: Any) -> bool:
         return False
 
 
+HEALTH_KEY = "health_alerts"  # store key: the last health scan, JSON list of {key, text, severity}
+
+
+def health_alerts(cfg: Any, checks: list | None = None) -> list[dict]:
+    """koi's own problems as `{key, text, severity}` (T-267): failed doctor checks, which include the stale agent
+    image and the usage-format canary. No new probing: pass `checks` or the doctor checks are run. A failed
+    required check is `doctor` (priority 2), a failed warning `overdue` (priority 3). Never raises."""
+    try:
+        if checks is None:
+            from koi import doctor
+            checks = doctor.run_checks(cfg)
+        out = []
+        for c in checks:
+            if c.ok:
+                continue
+            text = c.name + (f": {c.detail}" if c.detail else "") + (f" (fix: {c.fix})" if c.fix else "")
+            out.append({"key": f"health:{c.name}", "text": text, "severity": "doctor" if c.required else "overdue"})
+        return out
+    except Exception as e:  # noqa: BLE001
+        return [{"key": "health:scan", "text": f"health scan failed: {type(e).__name__}", "severity": "overdue"}]
+
+
+def health_finding(a: dict) -> Finding:
+    return Finding(source="health", key=a["key"], title=f"koi health: {a['text'][:90]}", why=a["text"],
+                   kind="bug", severity=a["severity"])
+
+
+def cached_alerts(store: Any) -> list[dict]:
+    """The last stored health scan (what `koi status` and the dashboard show); empty when none."""
+    import json
+    try:
+        v = json.loads(store.get(HEALTH_KEY) or "[]")
+        return [a for a in v if isinstance(a, dict) and a.get("text")]
+    except (ValueError, TypeError):
+        return []
+
+
+def filed_ideas(store: Any, since: str, limit: int = 500) -> list[dict]:
+    """`idea_filed` events at or after `since` (ISO UTC): `{ticket, text}`. Selected by kind first, so other
+    events never crowd them out of the window."""
+    try:
+        rows = store.events_of_kind("idea_filed", limit)
+    except Exception:  # noqa: BLE001
+        return []
+    return [{"ticket": r["ticket_id"], "text": r["message"]} for r in rows
+            if r["kind"] == "idea_filed" and _ts_after(r["ts"], since)]
+
+
+def _ts_after(ts: str, since: str) -> bool:
+    import datetime as dt
+    try:
+        a = dt.datetime.fromisoformat(str(ts).replace(" ", "T"))
+        b = dt.datetime.fromisoformat(since)
+        if a.tzinfo is None:
+            a = a.replace(tzinfo=dt.timezone.utc)
+        return a >= b
+    except (ValueError, TypeError):  # TypeError: a naive `since` cannot be compared; never break the digest
+        return True
+
+
 FOLLOWUP_MAX = 5
 _FOLLOWUP_CLIP = {"title": 120, "why": 500, "where": 200}
 

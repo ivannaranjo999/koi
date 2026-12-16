@@ -28,6 +28,7 @@ class Digest:
     week_projected: float | None = None
     usage_known: bool = False
     routines: list[dict] = field(default_factory=list)  # {name, chip}: overdue, never ran or failing
+    ideas: list[dict] = field(default_factory=list)  # {ticket, text}: ideas koi filed in the period
 
 
 def _aware(s: str | None) -> dt.datetime | None:
@@ -98,6 +99,8 @@ def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, sinc
             d.week_pct = week.pct
             d.week_projected = forecast(week.pct, week.resets, now)
     d.routines = attention_routines(cfg, store, board, now)
+    from koi import autoideas
+    d.ideas = autoideas.filed_ideas(store, since.isoformat())
     return d
 
 
@@ -148,4 +151,7 @@ def render(d: Digest) -> str:
     if d.routines:
         L.append(f"Routines needing attention ({len(d.routines)}):")
         L += [f"  {r['name']}: {r['chip']}" for r in d.routines[:MAX_ITEMS]]
+    if d.ideas:
+        L.append(f"Ideas filed ({len(d.ideas)}):")
+        L += [f"  {i['ticket'] or '-'}: {_short(i['text'])}" for i in d.ideas[:MAX_ITEMS]]
     return "\n".join(L)[:3400]

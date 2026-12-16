@@ -568,6 +568,7 @@ class Engine:
         """Work that costs no AI tokens and runs only while paused with no agent active: idea scan, test sweeps."""
         if not self.is_paused() or self.store.active_runs():
             return
+        self._scan_health()
         self._scan_ideas()
         if not self.cfg.sweep.enabled:
             return
@@ -576,6 +577,23 @@ class Engine:
         except Exception as e:  # idle work must never stop the loop
             self.store.event("sweep_error", f"sweep failed: {e}")
             routines.report(self, "test_sweep", False, f"sweep failed: {e}")
+
+    def _scan_health(self) -> None:
+        """koi's own problems (doctor checks) become alerts, stored for `koi status` and the dashboard, at most
+        once an hour. Only the koi project's own repo gets tickets for them (T-267). Never raises."""
+        try:
+            now = dt.datetime.now(dt.timezone.utc)
+            last = self.store.get("health_scan_t")
+            if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < autoideas.SCAN_INTERVAL_S:
+                return
+            self.store.set("health_scan_t", now.isoformat())
+            alerts = autoideas.health_alerts(self.cfg)
+            self.store.set(autoideas.HEALTH_KEY, json.dumps(alerts))
+            if alerts and self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
+                for a in alerts:
+                    self.file_idea(autoideas.health_finding(a))
+        except Exception as e:
+            self.store.event("idea_error", f"health scan failed: {e}")
 
     def _scan_ideas(self) -> None:
         """File ideas from the project's own signals (brain warnings, stuck tickets, expensive runs, conflict

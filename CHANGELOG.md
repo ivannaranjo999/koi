@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get an `auto` badge and a remembered hide filter above the board (T-267)
 - Merge queue landing: when the base tip moved (or a push was rejected as non-fast-forward) koi re-merges on the new tip without AI; if the files it changes do not overlap what landed meanwhile (or the merged tree equals the tested one) the green test result is reused, otherwise the tests run again, and the resolver is called only on a real new conflict. Never pushes an untested tree ([T-293]).
 - Ready tickets are prepared for merging in parallel (up to `limits.max_background`, and not on an overloaded machine): each merges the base tip in its own workspace and runs its verify in its own container; pushes still happen one at a time, and a prepared merge whose base moved is prepared again ([T-292]).
 

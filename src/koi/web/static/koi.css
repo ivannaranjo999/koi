@@ -423,3 +423,13 @@ body[data-place=settings] :is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintena
   fieldset.setg{padding:8px 10px 4px}
   .devtab td:last-child{text-align:right}
 }
+.tag.auto{color:var(--koi-ink);border-color:var(--koi);font-weight:600;margin-right:2px;white-space:nowrap}
+.boardbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
+.boardbar .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:13px;cursor:pointer}
+.boardbar .chk input{width:20px;height:20px;margin:0;accent-color:var(--koi)}
+.health{border:1px solid var(--warn-line);border-left:4px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:var(--card2)}
+.health h2{margin:0 0 2px;color:var(--warn);font-size:15px}
+.health p{margin:0 0 6px}
+.health ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.health li{line-height:1.4;overflow-wrap:anywhere}
+#boardTop{flex:none}
