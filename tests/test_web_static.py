@@ -97,7 +97,7 @@ def test_phone_access_card_pairs_shows_qr_countdown_and_device_table():
     assert "relEl(isoOf(d.last_seen))" in HTML and "Revoke all" in HTML
     assert 'api("/api/devices")' in HTML and "/revoke-all" in HTML
     # the card is for the local page only; a phone never sees device management
-    assert 'LOCAL_PAGE ? [phoneCard(), bar] : [bar]' in HTML
+    assert 'if (LOCAL_PAGE) kids.push(phoneCard());' in HTML
 
 
 def test_pair_page_is_mobile_and_talks_to_the_pairing_api():
