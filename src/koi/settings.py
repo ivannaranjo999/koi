@@ -213,7 +213,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
                                  {"min": 0}),
-        "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background",
+        "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background; also the "
+                           "number of ready tickets prepared for merging at once (each in its own workspace and "
+                           "verify container; landing is one at a time)",
                            {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
