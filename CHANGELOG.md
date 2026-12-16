@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.6.2 (2026-12-16)
 - `koi image build --tools claude,codex` installs only the listed agent CLIs (`KOI_TOOLS` build arg, default claude); `koi workflow edit --stage ID --tool NAME` sets a stage's tool; the dashboard Workflow page has a Tool dropdown per stage, `koi workflow show` a TOOL column ([T-099]).
 
 ## v0.6.1 (2026-12-16)
