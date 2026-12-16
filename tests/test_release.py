@@ -362,7 +362,7 @@ def test_auto_release_every_n_while_not_idle(cfg, tmp_path):
     assert git("tag", "--list", cwd=remote) == ""  # one ticket: unclear, no model, waits
     cfg.git.release_every = 1
     e.tick()
-    assert git("tag", "--list", cwd=remote) == "v0.1.0"
+    assert git("tag", "--list", cwd=remote) == ""  # open parent still holds it
 
 
 def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):

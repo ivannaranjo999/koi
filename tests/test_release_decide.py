@@ -31,9 +31,8 @@ def test_docs_only_waits():
 def test_n_tickets_release():
     kids = {"T-p": ["T-x"]}
     d = decide([RT(f"T-{i}", parent="T-p") for i in range(5)], FIX, R5, kids)
-    assert d == Decision("release", "release_every: 5 tickets are waiting")
-    kids = {"T-p": ["T-x"]}  # children of an open parent: no feature trigger, only the count
-    assert decide([RT(f"T-{i}", parent="T-p") for i in range(4)], FIX, R5, kids).action == "wait"
+    assert d.action == "wait" and d.blocked  # the open-parent hold beats release_every
+    assert decide([RT(f"T-{i}") for i in range(2)], FIX, R5, {}).action == "release"  # parentless: finished
     assert decide([RT(f"T-{i}", parent="T-p") for i in range(9)], FIX, ReleaseRules(0), kids).action == "wait"  # 0 = off
 
 
@@ -176,8 +175,8 @@ def test_clear_rules_do_not_call_the_model(cfg, tmp_path):
     e.release_model_fn = lambda p, m: pytest.fail("model must not be asked")
     e.board.create("Ship it", parent=parent.id)
     run_until_quiet(e)
-    assert git("tag", "--list", cwd=remote) == "v0.1.0"
-    assert any(m.startswith("release: release_every: 1 tickets are waiting") for m in _checks(e))
+    assert git("tag", "--list", cwd=remote) == ""  # the open parent holds it even with release_every=1
+    assert any("still has open tickets" in m for m in _checks(e))
 
 
 def test_manual_mode_records_but_never_releases(cfg, tmp_path):
@@ -332,3 +331,10 @@ def test_engine_debounce_one_wait_then_one_release(cfg, tmp_path):
     e.tick()
     assert git("tag", "--list", cwd=remote) == "v0.1.0"
     assert any(m == f"release: feature {t.id} finished" for m in _checks(e))
+
+
+def test_release_every_does_not_release_children_of_an_open_parent():
+    from koi import release as r
+    ts = [r.ReleaseTicket(f"T-27{i}", "x", "T-252", ["src/a.py"], [], "feature") for i in range(5)]
+    d = r.decide(ts, ["- a"], r.ReleaseRules(5), {"T-252": ["T-270"]})
+    assert d.action == "wait" and d.blocked and "still has open tickets" in d.reason

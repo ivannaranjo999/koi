@@ -275,13 +275,13 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
     if finished:
         what = f"feature {finished.id} finished" + (" (all its tickets are merged)" if finished.parent else "")
         return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
-    if rules.release_every > 0 and len(unreleased) >= rules.release_every:
-        what = f"release_every: {len(unreleased)} tickets are waiting"
-        return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
     held = next((t for t in unreleased if t.parent and t.parent in open_children), None)
     if held:
         return Decision("wait", f"{held.id} belongs to {held.parent}, which still has open tickets: "
                         f"{', '.join(open_children[held.parent])}", True)
+    if rules.release_every > 0 and len(unreleased) >= rules.release_every:
+        what = f"release_every: {len(unreleased)} tickets are waiting"
+        return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
     return Decision("unsure", f"{len(unreleased)} ticket(s) merged, no clear signal")
 
 
