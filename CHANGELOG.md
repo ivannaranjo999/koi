@@ -4,6 +4,7 @@
 - Dashboard Home: a status card (running / paused / waiting and why, next up, last release), agents shown as small swimming koi with role, ticket and elapsed time, Needs you always visible with a lily-pad empty state, and the idea box, sweeps, events and add-repo moved to a side column; all motion is CSS only and off under reduced motion (T-257)
 
 ## v0.5.17 (2026-12-16)
+- T-261: routines registry (`koi.routines`): every no-AI routine reports last/next run and why it is on or off; engine routines record their runs (no behaviour change).
 - `issues.mode: mirror` wires the issue mirror into the engine: one issue per ticket, updated on creation, status changes, run start, merge, release and needs_human; new `issues.*` settings and GITEA_TOKEN/GITLAB_TOKEN (T-224)
 
 ## v0.5.16 (2026-12-16)
