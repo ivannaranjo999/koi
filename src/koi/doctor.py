@@ -411,9 +411,45 @@ def check_sweep_lane(cfg: Config) -> list[Check]:
     return out
 
 
+def _runtime_binary(name: str, ver: str) -> str:
+    return {"python": f"python{ver}", "node": "node", "go": "go"}.get(name, name)
+
+
+def check_ci(cfg: Config) -> list[Check]:
+    """Informational: the verify and check commands with their source, and the CI runtime versions."""
+    from koi.ci import detect_ci
+    from koi.detect import detect
+    try:
+        info = detect_ci(cfg.repo)
+        det = detect(cfg.repo)
+    except Exception:  # noqa: BLE001
+        return []
+    out = []
+    g = cfg.git
+    if g.verify_command:
+        out.append(Check("verify command", True, f"{g.verify_command} (setting git.verify_command)", required=False))
+    elif det.verify_command:
+        out.append(Check("verify command", True, f"{det.verify_command} (detected {det.verify_source})", required=False))
+    if g.check_command:
+        out.append(Check("check command", True, f"{g.check_command} (setting git.check_command)", required=False))
+    elif det.check_command:
+        out.append(Check("check command", True, f"{det.check_command} (detected: {det.check_source})", required=False))
+    if not info.found:
+        out.append(Check("ci", False, f"no CI test command found ({info.source})", required=False))
+    for name, vers in info.runtimes.items():
+        out.append(Check(f"ci {name}", True, "CI covers " + ", ".join(vers), required=False))
+        missing = [v for v in vers if not shutil.which(_runtime_binary(name, v))]
+        if name != "python" and vers:
+            missing = [] if shutil.which(name) else vers
+        if missing:
+            out.append(Check(f"ci {name} installed", False, "not installed: " + ", ".join(missing),
+                             f"install {name} {', '.join(missing)} to reproduce CI locally", required=False))
+    return out
+
+
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_routines, check_issues):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_ci, check_routines, check_issues):
         checks.extend(fn(cfg))
     return checks
 
