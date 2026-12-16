@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.6.3 (2026-12-16)
 - A merge that waits for the AI conflict resolver (paused, no slot, budget) is parked and no longer blocks other ready tickets: bugs/hotfixes merge first, then clean merges, then conflicted ones; `koi status` shows the wait and logs say "merged while T-x waits" ([T-291]).
 
 ## v0.6.2 (2026-12-16)
