@@ -379,6 +379,8 @@ aside>.card{margin:0}
 .tk.blk{border-color:var(--bad-line);box-shadow:inset 3px 0 0 var(--bad)}
 @media (max-width:700px){
   .stagebar{display:flex}
+  main{overflow-x:clip}
+  .col{min-width:0}
   .board{grid-auto-columns:100%;gap:0}
   .col{scroll-snap-stop:always}
   .tk{min-height:56px;padding:12px}
