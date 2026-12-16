@@ -168,10 +168,30 @@ def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso:
             "resolver_cost": sum(float(r["cost_usd"] or 0) for r in res_runs), "conflicts": conflicts}
 
 
+def models(rows) -> dict:
+    """Runs and cost per model, the opus share of cost and what escalated runs (T-290) cost. No AI."""
+    per: dict[str, dict] = {}
+    for r in rows:
+        m = per.setdefault(r["model"] or "?", {"runs": 0, "cost": 0.0, "escalated_runs": 0, "escalated_cost": 0.0})
+        c = float(r["cost_usd"] or 0)
+        m["runs"] += 1
+        m["cost"] += c
+        if r["escalated"]:
+            m["escalated_runs"] += 1
+            m["escalated_cost"] += c
+    total = sum(m["cost"] for m in per.values())
+    opus = sum(m["cost"] for k, m in per.items() if "opus" in k)
+    esc_cost = sum(m["escalated_cost"] for m in per.values())
+    return {"per_model": per, "cost": total, "opus_cost": opus,
+            "opus_share": round(opus / total, 3) if total else None,
+            "escalated_runs": sum(m["escalated_runs"] for m in per.values()), "escalated_cost": esc_cost,
+            "escalated_opus_cost": sum(m["escalated_cost"] for k, m in per.items() if "opus" in k)}
+
+
 def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None, repo=None) -> dict:
     rows = _runs(store, since_iso)
     return {"stages": stages(rows), "split": split_vs_unsplit(rows, board),
-            "overlap": overlaps(rows, board, store, now, since_iso, repo)}
+            "overlap": overlaps(rows, board, store, now, since_iso, repo), "models": models(rows)}
 
 
 def _na(v, fmt="{}"):
@@ -196,6 +216,13 @@ def report_text(rep: dict) -> str:
                f"(${o['resolver_cost']:.2f}), conflicts={o['conflicts']}")
     for p in o["pairs"]:
         out.append(f"  {' + '.join(p['tickets'])}: {', '.join(p['shared'])}")
+    mo = rep.get("models")
+    if mo and mo["per_model"]:
+        share = _na(None if mo["opus_share"] is None else round(mo["opus_share"] * 100), "{}%")
+        out.append(f"Models: opus share of cost {share} (${mo['opus_cost']:.2f} of ${mo['cost']:.2f}); escalated runs "
+                   f"{mo['escalated_runs']} (${mo['escalated_cost']:.2f}, of which opus ${mo['escalated_opus_cost']:.2f})")
+        for k, m in sorted(mo["per_model"].items()):
+            out.append(f"  {k:<28} runs={m['runs']:<3} ${m['cost']:.2f}  escalated={m['escalated_runs']} (${m['escalated_cost']:.2f})")
     return "\n".join(out)
 
 
@@ -209,7 +236,9 @@ def summary(rep: dict) -> dict | None:
     return {"tickets": len({s["ticket"] for s in st}), "runs": sum(s["runs"] for s in st),
             "tokens": sum(s["tokens"] for s in st), "cost": sum(s["cost"] for s in st),
             "split_cost": rep["split"]["split"]["cost"], "unsplit_cost": rep["split"]["unsplit"]["cost"],
-            "reread_share": round(cached / (inp + cached), 3) if inp + cached else None}
+            "reread_share": round(cached / (inp + cached), 3) if inp + cached else None,
+            "opus_share": (rep.get("models") or {}).get("opus_share"),
+            "escalated_cost": (rep.get("models") or {}).get("escalated_cost", 0.0)}
 
 
 def weekly_line(rep: dict) -> str | None:
@@ -219,4 +248,6 @@ def weekly_line(rep: dict) -> str | None:
         return None
     share = "n/a" if s["reread_share"] is None else f"{round(s['reread_share'] * 100)}%"
     return (f"Weekly overhead: {s['tickets']} tickets, {s['runs']} runs, {s['tokens']} tokens, ${s['cost']:.2f}; "
-            f"split ${s['split_cost']:.2f} vs unsplit ${s['unsplit_cost']:.2f}; re-read (cache) share {share}")
+            f"split ${s['split_cost']:.2f} vs unsplit ${s['unsplit_cost']:.2f}; re-read (cache) share {share}; "
+            f"opus share {_na(None if s['opus_share'] is None else round(s['opus_share'] * 100), '{}%')}, "
+            f"escalated runs ${s['escalated_cost']:.2f}")

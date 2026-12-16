@@ -1155,67 +1155,98 @@ class Engine:
         complexity = str(t.meta.get("complexity") or m.default_complexity)
         return complexity if complexity in TIERS else m.default_complexity
 
-    def _tier_index(self, t: Ticket, role: str, extra: int = 0, base: int | None = None) -> int:
-        """Tier for a role: routing by complexity -> risk floor -> one up per `escalate_after` failures -> kept (min_tier) floor.
+    def _floor(self, t: Ticket, role: str) -> int | None:
+        """The kept tier floor of `role` on this ticket (`min_tiers[role]`; the old single `min_tier` counts for the current role)."""
+        floors = t.meta.get("min_tiers")
+        kept = floors.get(role) if isinstance(floors, dict) else None
+        if kept not in TIERS and (role == t.role or role in CODING_ROLES):
+            kept = t.meta.get("min_tier")
+        return TIERS.index(kept) if kept in TIERS else None
+
+    def _tier_index(self, t: Ticket, role: str, extra: int = 0, base: int | None = None,
+                    failures: bool = True, floor: bool = True) -> int:
+        """Tier for a role: routing by complexity -> risk floor -> one up per `escalate_after` failures -> kept floor.
 
         `extra` counts failures the ticket does not record (the resolver's failed tries). `base` replaces the
-        routing tier (a learned choice, see choose_model)."""
+        routing tier (a learned choice, see choose_model). `failures=False`/`floor=False` leave that escalation out."""
         m = self.cfg.models
         if base is None:
             base = TIERS.index(m.routing.get(role, {}).get(self._complexity(t), "medium"))
         tier = base
         if t.meta.get("risk") == "sensitive":
             tier = max(tier, TIERS.index("medium"))
-        if m.escalate:
-            failures = self._failures(t, role)
-            docs = min(int(t.meta.get("docs_bounces") or 0), failures) if role in CODING_ROLES else 0
+        if m.escalate and failures:
+            nfail = self._failures(t, role)
+            docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in CODING_ROLES else 0
             step = max(1, m.escalate_after)
             # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
-            code_tier = tier + (failures - docs) // step
+            code_tier = tier + (nfail - docs) // step
             # docs-only bounces count too, but never lift the tier above medium
-            docs_tier = min(tier + failures // step, max(tier, TIERS.index("medium")))
+            docs_tier = min(tier + nfail // step, max(tier, TIERS.index("medium")))
             tier = min(max(code_tier, docs_tier) + extra, len(TIERS) - 1)
-        kept = t.meta.get("min_tier")
-        if kept in TIERS:
-            tier = max(tier, TIERS.index(kept))
+        kept = self._floor(t, role) if floor else None
+        if kept is not None:
+            tier = max(tier, kept)
         return tier
 
     def choose_model(self, t: Ticket, role: str) -> tuple[str, str]:
         """(model, reason). A fixed ticket or role model wins; else default routing, refined by what the
-        run history says is good enough (modelstats). Escalation and `min_tier` still act as a floor."""
+        run history says is good enough (modelstats). Escalation and the kept floor lift it; the reason says which."""
+        model, reason, _ = self._model_plan(t, role)
+        return model, reason
+
+    def _model_plan(self, t: Ticket, role: str) -> tuple[str, str, bool]:
+        """(model, reason, escalated). `escalated` = the tier is above what routing/learning alone would pick,
+        because of this stage's failures or a kept floor; such runs never teach modelstats (T-290)."""
         fixed = str(t.meta.get("model") or "auto")
         if fixed != "auto":
-            return fixed, "fixed by ticket"
+            return fixed, "fixed by ticket", False
         if self.cfg.roles[role].model != "auto":
-            return self.cfg.roles[role].model, f"fixed by {role} config"
+            return self.cfg.roles[role].model, f"fixed by {role} config", False
         m = self.cfg.models
         complexity = self._complexity(t)
         risk = str(t.meta.get("risk") or "normal")
+        plain = self._tier_index(t, role, failures=False, floor=False)  # routing + risk floor
         default = self._tier_index(t, role)
-        default_model = m.model(TIERS[default])
-        reason = f"default routing: {role} {complexity}/{risk} → {default_model}"
-        if self._failures(t, role) and t.meta.get("last_failure") and \
-                default > TIERS.index(m.routing.get(role, {}).get(complexity, "medium")):
-            reason = f"failed -> escalated to {default_model} because {t.meta['last_failure']}"
+        failures = self._failures(t, role)
         lc = m.learning
-        if not lc.enabled:
-            return default_model, reason
-        try:
-            table = modelstats.scores(self.store, half_life_days=lc.half_life_days)
-            failures = self._failures(t, role)
-            choice = modelstats.choose(table, "claude", role, complexity, risk, [m.model(x) for x in TIERS],
-                                       default, lc, self._explore_roll(), failures)
-        except Exception as e:  # learning must never stop a run from starting
-            self.store.event("learning_error", f"model learning failed: {e}", t.id)
-            return default_model, reason
-        if choice is None:
-            return default_model, reason
-        tier = self._tier_index(t, role, base=choice.tier)
-        if failures or risk == "sensitive":
-            tier = max(tier, default)
-        if choice.kind == "explore" and tier != choice.tier:
-            return default_model, reason
-        return m.model(TIERS[tier]), choice.reason
+        pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {m.model(TIERS[plain])}"
+        choice = None
+        if lc.enabled:
+            try:
+                table = modelstats.scores(self.store, half_life_days=lc.half_life_days)
+                names = [m.model(x) for x in TIERS]
+                roll = self._explore_roll()
+                choice = modelstats.choose(table, "claude", role, complexity, risk, names, default, lc, roll, failures)
+                base_choice = modelstats.choose(table, "claude", role, complexity, risk, names, plain, lc, roll, 0)
+            except Exception as e:  # learning must never stop a run from starting
+                self.store.event("learning_error", f"model learning failed: {e}", t.id)
+                choice = base_choice = None
+            if base_choice is not None and base_choice.kind != "explore":
+                pick = self._tier_index(t, role, base=base_choice.tier, failures=False, floor=False)
+                pick_reason = base_choice.reason
+        tier = default
+        if choice is not None:
+            tier = self._tier_index(t, role, base=choice.tier)
+            if failures or risk == "sensitive":
+                tier = max(tier, default)
+            if choice.kind == "explore" and tier != choice.tier:
+                tier = default
+        if tier > pick:
+            lower = m.model(TIERS[pick])
+            if failures and self._tier_index(t, role, floor=False) > pick:
+                why = f"{failures} failure{'s' if failures != 1 else ''} of {lower} on this stage"
+                last = t.meta.get("last_failure")
+                if last:
+                    why += f" (last: {last})"
+                return m.model(TIERS[tier]), f"escalated to {m.model(TIERS[tier])}: {why}", True
+            return (m.model(TIERS[tier]),
+                    f"escalated to {m.model(TIERS[tier])}: kept floor after a re-plan (model-quality failures of this {role} stage)", True)
+        if choice is not None and tier == choice.tier:
+            return m.model(TIERS[tier]), choice.reason, False
+        if tier == pick:
+            return m.model(TIERS[tier]), pick_reason, False
+        return m.model(TIERS[tier]), f"default routing: {role} {complexity}/{risk} → {m.model(TIERS[tier])}", False
 
     def model_for(self, t: Ticket, role: str) -> str:
         """Pick the lightest model that fits (see _tier_index, choose_model)."""
@@ -1248,12 +1279,12 @@ class Engine:
                                                 f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
         self._mirror_notify(t.id, "started")
-        model, why_model = self.choose_model(t, role)
+        model, why_model, escalated = self._model_plan(t, role)
         if stage.model != "auto" and stage.model in TIERS:
-            model, why_model = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}"
+            model, why_model, escalated = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}", False
         run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
                                     risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool,
-                                    fallback=bool(tool_override))
+                                    fallback=bool(tool_override), escalated=escalated)
         self._decide("start", role, self._start_reason(t, role), t.id, {"run": run_id, "tool": tool})
         self._decide("model", model, why_model, t.id, {"role": role, "run": run_id})
         if tool_override:
@@ -1805,6 +1836,7 @@ class Engine:
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]
+            self._decay_floor(t, t.role)
             self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{t.role}: {count} commit(s) on {branch}, {nxt} continues")
             return
@@ -1990,8 +2022,20 @@ class Engine:
         else:
             self._reject(t, who, f"{who} sent it back ({verdict})")
 
+    def _decay_floor(self, t: Ticket, role: str) -> None:
+        """A run of `role` succeeded: its kept floor steps one tier down (never stays on inertia, T-290)."""
+        kept = self._floor(t, role)
+        if kept is None:
+            return
+        floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}
+        if kept - 1 > self._tier_index(t, role, failures=False, floor=False):
+            floors[role] = TIERS[kept - 1]
+        self.board.update(t.id, min_tiers=floors, min_tier="")
+
     def _pass(self, t: Ticket, role: str, log: str, to_label: str = "", target: str | None = None) -> None:
         """Move a ticket to its stage's `on_pass`. The end stage (with a branch) goes through the merge flow."""
+        self._decay_floor(t, role)
+        t = self.board.get(t.id)
         stage = self._stage(t, role)
         target = target or stage.on_pass
         extra: dict[str, Any] = {}
@@ -2040,7 +2084,7 @@ class Engine:
         """Record whether the latest run of `role` on a ticket was good (1) or bad (0). Never raises."""
         try:
             run = self.store.last_run(tid, role)
-            if run is not None and run["status"] != "interrupted":
+            if run is not None and run["status"] != "interrupted" and not str(run["outcome"] or "").startswith("max_turns"):
                 self.store.set_quality(run["id"], q)
         except Exception as e:
             self.store.event("learning_error", f"could not record run quality: {e}", tid)
@@ -2112,6 +2156,13 @@ class Engine:
             self._decide("retry", f"attempt {attempts + 1}", f"{role} failed: {reason}"
                          + (f" -> escalated to {nxt}" if nxt != self.model_for(t, role) else ""), t.id, {"role": role})
 
+    @staticmethod
+    def _quality_failure(why: str) -> bool:
+        """Was a failure about the model's work (rejections, failed checks) and not about turns, time, usage, conflicts or docs?"""
+        w = why.lower()
+        return not any(x in w for x in ("out of turns", "timed out", "timeout", "stall", "usage", "rate limit",
+                                        "conflict", "docs only", "no branch", "without any commits"))
+
     def _replan(self, t: Ticket, why: str) -> None:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
         self._judge(t.id, "planner", 0)
@@ -2128,10 +2179,13 @@ class Engine:
             "- Write a corrected, more concrete plan. Split the ticket if it is too big. Work already on the "
             "branch is kept; say what to keep or undo.\n"))
         role = t.role if t.role in self.cfg.roles else "programmer"
-        kept = TIERS[self._tier_index(t, role)]  # keep the escalated tier across the replan
+        floors: dict = {}  # normal routing again, unless the failure was about model quality: then floor that role only
+        if role != "planner" and self._quality_failure(why):
+            floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}
+            floors[role] = TIERS[self._tier_index(t, role)]
         self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0, stalled=0,
                           replans=replans + 1,
-                          min_tier=kept,
+                          min_tiers=floors, min_tier="",
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
