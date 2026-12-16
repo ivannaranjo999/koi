@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Merge queue landing: when the base tip moved (or a push was rejected as non-fast-forward) koi re-merges on the new tip without AI; if the files it changes do not overlap what landed meanwhile (or the merged tree equals the tested one) the green test result is reused, otherwise the tests run again, and the resolver is called only on a real new conflict. Never pushes an untested tree ([T-293]).
 - Ready tickets are prepared for merging in parallel (up to `limits.max_background`, and not on an overloaded machine): each merges the base tip in its own workspace and runs its verify in its own container; pushes still happen one at a time, and a prepared merge whose base moved is prepared again ([T-292]).
 
 ## v0.6.5 (2026-12-16)
