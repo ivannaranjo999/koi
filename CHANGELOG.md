@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: a run that runs out of turns (any role, with or without commits) is continued by a fresh run of the same role and model instead of failing; no attempt is counted and the tier does not rise, until 3 continuations or 2 without progress (T-280)
+
 ## v0.5.23 (2026-12-16)
 - Fix auto-release: a ticket whose parent still has open tickets waits without asking the small model (bugs and idle still release), the model sees only the `## Unreleased` lines and is never asked with none, and `koi why release` shows the exact input of each release check.
 

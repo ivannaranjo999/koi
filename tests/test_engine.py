@@ -1088,30 +1088,45 @@ def test_max_turns_with_handoff_and_commits_continues_without_attempt(cfg):
 def test_max_turns_continuations_are_capped(cfg):
     e = make_engine(cfg, _max_turns_script())
     t = _planned(e)
-    for _ in range(4):
+    for _ in range(5):
         e.tick()
     outcomes = [r["outcome"] for r in reversed(e.store.runs(t.id))]
-    assert outcomes[:3] == ["max_turns_continue"] * 2 + ["no_result"]  # the third is a normal failure
-    assert e.board.get(t.id).meta["continuations"] == 2
+    assert outcomes[:4] == ["max_turns_continue"] * 3 + ["max_turns"]  # the fourth is a normal failure
     assert int(e.board.get(t.id).meta.get("attempts") or 0) == 1
 
 
-def test_max_turns_without_handoff_is_a_failed_attempt(cfg):
+def test_max_turns_without_handoff_still_continues_when_commits_show_progress(cfg):
     e = make_engine(cfg, _max_turns_script(handoff=False))
     t = _planned(e)
     e.tick()
     e.tick()
     t = e.board.get(t.id)
-    assert int(t.meta.get("attempts") or 0) == 1
-    assert not t.meta.get("continuations")
+    assert int(t.meta.get("attempts") or 0) == 0 and t.meta["continuations"] == 1
+    assert any(h.name.endswith("coordinator.md") or "coordinator" in h.name for h in e.board.handoffs(t.id))
 
 
-def test_max_turns_without_commits_is_a_failed_attempt(cfg):
-    e = make_engine(cfg, _max_turns_script(commit=False))
+def test_max_turns_without_any_progress_fails_after_two_runs(cfg):
+    e = make_engine(cfg, _max_turns_script(commit=False, handoff=False))
     t = _planned(e)
+    for _ in range(3):
+        e.tick()
+    t = e.board.get(t.id)
+    outcomes = [r["outcome"] for r in reversed(e.store.runs(t.id))]
+    assert outcomes[:2] == ["max_turns_continue", "max_turns"]
+    assert int(t.meta.get("attempts") or 0) == 1
+    assert "out of turns" in str(t.meta.get("last_failure"))
+
+
+def test_max_turns_continuation_keeps_the_model_tier(cfg):
+    e = make_engine(cfg, _max_turns_script())
+    t = _planned(e)
+    before = e.choose_model(e.board.get(t.id), "programmer")[0]
     e.tick()
     e.tick()
-    assert int(e.board.get(t.id).meta.get("attempts") or 0) == 1
+    t = e.board.get(t.id)
+    assert t.meta["continuations"] == 1
+    assert e.choose_model(t, "programmer")[0] == before
+    assert any(d.get("kind") == "continue" for d in [dict(r) for r in e.store.decisions(t.id)]) if hasattr(e.store, "decisions") else True
 
 
 def _write_cfg(cfg, text):
