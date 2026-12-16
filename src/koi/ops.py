@@ -122,11 +122,26 @@ def decision_text(d: dict, ticket: bool = True) -> str:
     return f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
 
 
-def decisions_text(store: Store, tid: str | None = None, limit: int = 10) -> str:
-    rows = store.decisions(tid, limit)
+def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: str | None = None) -> str:
+    """`kind="release"`: release decisions only, each followed by its exact input (model prompt, tickets, lines)."""
+    rows = store.decisions(tid, limit if not kind else 500)
+    if kind:
+        rows = [r for r in rows if r.get("kind") == kind][:limit]
     if not rows:
         return f"no decisions recorded for {tid} yet" if tid else "no decisions recorded yet"
-    return "\n".join(decision_text(d, ticket=tid is None) for d in rows)
+    if not kind:
+        return "\n".join(decision_text(d, ticket=tid is None) for d in rows)
+    out = []
+    for d in rows:
+        out.append(decision_text(d, ticket=False))
+        data = d.get("data") or {}
+        if data.get("prompt"):
+            out.append("  input sent to the model:\n" + "\n".join("    " + ln for ln in str(data["prompt"]).splitlines()))
+        elif data:
+            out.append(f"  tickets: {', '.join(data.get('tickets') or []) or '-'}")
+            out.append(f"  unreleased lines: {len(data.get('lines') or [])}; open children: {data.get('open_children') or {}}")
+            out.append("  (the model was not asked)")
+    return "\n".join(out)
 
 
 def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None,

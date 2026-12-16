@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
+- Fix auto-release: a ticket whose parent still has open tickets waits without asking the small model (bugs and idle still release), the model sees only the `## Unreleased` lines and is never asked with none, and `koi why release` shows the exact input of each release check.
 
 ## v0.5.22 (2026-12-16)
 - `koi issues sync` pushes every ticket to the issue mirror now and prints counts; `koi doctor` has an `issues` check when the mirror is on; README documents the mirror, token scopes and labels (T-225).
