@@ -10,6 +10,7 @@ import datetime as dt
 import fnmatch
 import hashlib
 import json
+import os
 import random
 import re
 import shutil
@@ -195,7 +196,10 @@ class Engine:
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
         self._parked_merge: dict[str, dict] = {}  # ready tickets waiting for the conflict resolver (memory only)
-        self._merge_ctx: dict | None = None  # the merge whose verify runs in the background (memory only)
+        # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
+        # (memory only: after a restart ready tickets simply prepare again)
+        self._merges: dict[str, dict] = {}
+        self._prep_base: dict[str, str | None] = {}  # ticket id -> base sha its merge workspace started from
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
         self.issue_provider = None  # tests inject a provider; None = built from issues.* and the git remote
         self.mirror = None  # koi.issues.mirror.Mirror once built (issues.mode: mirror)
@@ -831,9 +835,10 @@ class Engine:
         active = self.store.active_runs()
         if active:
             return "working", f"{len(active)} agent(s) working"
-        if self._merge_ctx:
-            what = "resolving conflicts" if self._merge_ctx["kind"] == "rules" else "running tests"
-            return "working", f"merging {self._merge_ctx['ticket']}: {what}"
+        if self._merges:
+            return "working", "merging " + ", ".join(
+                f"{c['ticket']}: {'resolving conflicts' if c['kind'] == 'rules' else 'running tests'}"
+                for c in self._merges.values())
         if self.store.get("paused") == "1":
             return "paused", "paused by you"
         tickets = self.board.tickets()
@@ -868,9 +873,9 @@ class Engine:
             shutil.rmtree(self.cfg.runs_dir / f"integrate-{tid}", ignore_errors=True)
         self._refreshing.clear()
         self._sweep_jobs.clear()
-        if self._merge_ctx:  # tickets stay ready_to_merge: the next start merges them again
-            shutil.rmtree(self._merge_ctx["ws"], ignore_errors=True)
-            self._merge_ctx = None
+        for c in self._merges.values():  # tickets stay ready_to_merge: the next start merges them again
+            shutil.rmtree(c["ws"], ignore_errors=True)
+        self._merges.clear()
         self.notify("koi stopped", push=False)
 
     def stop_runs(self, pause: bool = True) -> int:
@@ -2398,8 +2403,8 @@ class Engine:
         A conflict escalates cheaply (see `_merge_from`): automatic rules, then a resolver agent (the merge
         then finishes when its run ends), then the programmer."""
         g, repo = self.cfg.git, self.cfg.repo
-        if self._merge_ctx:
-            return False  # one merge at a time: its verify runs in the background
+        if t.id in self._merges or not self._merge_slot_free():
+            return False  # already prepared (its verify runs in the background), or no room for another
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
             self._needs_human(t, "ready to merge but its branch is missing")
@@ -2413,6 +2418,8 @@ class Engine:
         busy = {r["ticket_id"] for r in self.store.active_runs()}
         if any(m.id in busy for m in members):
             return False  # e.g. its conflict resolver is still running
+        if any(m.id in c["members"] for c in self._merges.values() for m in members):
+            return False  # a member is already part of a prepared merge
         remote = g.remote if gitops.has_remote(repo, g.remote) else None
         ws = self.cfg.runs_dir / f"merge-{t.id}"
         shutil.rmtree(ws, ignore_errors=True)
@@ -2424,13 +2431,33 @@ class Engine:
                 return self._merge_hotfix(t, ws, remote)
             base = gitops.base_ref(repo, g.remote, g.work_branch)
             gitops.prepare_workspace(repo, ws, base, None)
+            self._prep_base[t.id] = self._base_sha()  # what this merge is prepared on
             return self._merge_from(t, members, ws, 0, remote, {})
         except gitops.GitError as e:
             self.notify(f"{t.id}: auto-merge failed, will retry: {e}", t.id, kind="error")
             return False
         finally:
-            if not self._merge_ctx:  # a pending verify still needs the workspace
+            if t.id not in self._merges:  # a pending verify still needs the workspace
                 shutil.rmtree(ws, ignore_errors=True)
+
+    def _merge_slot_free(self) -> bool:
+        """Room to prepare one more merge: fewer than `limits.max_background` pending, and (with one pending)
+        the machine is not overloaded. Merges do not count as agents."""
+        if not self._merges:
+            return True
+        if len(self._merges) >= max(1, self.cfg.limits.max_background):
+            return False
+        try:
+            return os.getloadavg()[0] <= 2 * (os.cpu_count() or 1)
+        except (OSError, AttributeError):
+            return True
+
+    def _base_sha(self) -> str | None:
+        g = self.cfg.git
+        try:
+            return gitops.git("rev-parse", gitops.base_ref(self.cfg.repo, g.remote, g.work_branch), cwd=self.cfg.repo)
+        except gitops.GitError:
+            return None
 
     def _adopt_ws(self, t: Ticket, ws: Path) -> Path:
         """A resolver's workspace is removed with its run: keep the merge in its own place (`merge-<id>`)."""
@@ -2444,19 +2471,19 @@ class Engine:
                       files: list[str], resolved: dict[str, dict]) -> bool:
         """Run the conflict rule commands on the background pool; `poll_background` goes on with the merge.
         False when it cannot (another merge is pending): the caller then runs them synchronously."""
-        if self._merge_ctx:
+        if t.id in self._merges:
             return False
         name = f"merge-{t.id}"
         ws = self._adopt_ws(t, ws)
-        self._merge_ctx = {"kind": "rules", "ticket": t.id, "ws": ws, "remote": remote, "at": at,
-                           "members": [m.id for m in members], "files": files, "resolved": resolved}
+        self._merges[t.id] = {"kind": "rules", "ticket": t.id, "ws": ws, "remote": remote, "at": at,
+                              "members": [m.id for m in members], "files": files, "resolved": resolved}
         g, runner = self.cfg.git, self.runner
         rules, timeout = g.conflict_rules, g.verify_timeout_min * 60
         if not self.background.submit(
                 f"rules:{t.id}", lambda: conflicts.apply_rules(
                     ws, files, rules, lambda w, c, to: runner.run_command(w, c, to, name=name), timeout),
                 label="conflict rules", ticket_id=t.id):
-            self._merge_ctx = None
+            self._merges.pop(t.id, None)
             return False
         for m in members:
             self.board.update(m.id, log="merging: resolving conflicts")
@@ -2507,19 +2534,19 @@ class Engine:
         """Run `verify_command` in ws on the background pool; `poll_background` completes the merge later.
         False when it cannot (another merge is pending): the caller then verifies synchronously."""
         g = self.cfg.git
-        if self._merge_ctx:
+        if t.id in self._merges and self._merges[t.id]["kind"] != "rules":
             return False
         name = f"merge-{t.id}"
         ws = self._adopt_ws(t, ws)
         members = ctx.pop("members", None) or [t]
-        self._merge_ctx = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote,
-                           "members": [m.id for m in members], **ctx}
+        self._merges[t.id] = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote,
+                              "members": [m.id for m in members], "base": self._prep_base.get(t.id), **ctx}
         cmd, cpus = self._verify_plan(ws, related=kind == "merge")
         timeout = g.verify_timeout_min * 60
         runner = self.runner
         if not self.background.submit(f"merge:{t.id}", lambda: runner.run_command(ws, cmd, timeout, name=name, cpus=cpus),
                                       label=f"{kind} tests", ticket_id=t.id):
-            self._merge_ctx = None
+            self._merges.pop(t.id, None)
             return False
         for m in members:
             self.board.update(m.id, log="merging: running tests")
@@ -2528,7 +2555,6 @@ class Engine:
     def poll_background(self) -> None:
         """Finish the merge or hotfix whose verify command ended (engine thread; called every tick)."""
         for fin in self.background.poll():
-            ctx = self._merge_ctx
             if fin.key.startswith("refresh:"):
                 self._finish_refresh(fin)
                 continue
@@ -2541,10 +2567,11 @@ class Engine:
             if fin.key.startswith("sweep:"):
                 self._finish_sweep(fin)
                 continue
-            if (not fin.key.startswith(("merge:", "rules:")) or not ctx or fin.ticket_id != ctx["ticket"]
+            ctx = self._merges.get(fin.ticket_id or "")
+            if (not fin.key.startswith(("merge:", "rules:")) or not ctx
                     or fin.key.split(":", 1)[0] != ("rules" if ctx["kind"] == "rules" else "merge")):
                 continue
-            self._merge_ctx = None
+            del self._merges[ctx["ticket"]]
             ws = ctx["ws"]
             try:
                 if fin.error is not None:
@@ -2562,23 +2589,31 @@ class Engine:
                     self._complete_hotfix(t, ws, ctx["remote"], ctx["rel"], ctx["tag"], ctx["version"], code, output)
                 else:
                     code, output = fin.result
-                    self._complete_merge(t, members, ws, ctx["info"], ctx["remote"], ctx["resolved"], code, output)
+                    now = self._base_sha()
+                    if code == 0 and ctx.get("base") and now and now != ctx["base"]:
+                        # another merge landed meanwhile: prepare this one again on the new base
+                        self.store.event("merge", f"base moved ({ctx['base'][:8]} -> {now[:8]}): "
+                                         "preparing the merge again", t.id)
+                        shutil.rmtree(ws, ignore_errors=True)
+                        self.merge(t)
+                    else:
+                        self._complete_merge(t, members, ws, ctx["info"], ctx["remote"], ctx["resolved"], code,
+                                             output)
             except gitops.GitError as e:
                 self.notify(f"{ctx['ticket']}: auto-merge failed, will retry: {e}", ctx["ticket"], kind="error")
             except Exception as e:  # noqa: BLE001 - one bad merge must not stop the loop
                 self.store.event("merge_error", f"finishing the merge failed: {e}", ctx["ticket"])
             finally:
-                if not self._merge_ctx:  # a retry (merge again) may have started a new pending verify
+                if ctx["ticket"] not in self._merges:  # a retry (merge again) may have started a new one
                     shutil.rmtree(ws, ignore_errors=True)
 
     def background_state(self) -> list[dict]:
         """What runs in the background, for state.json (so koi is not reported as idle or stopped)."""
-        ctx = self._merge_ctx
         checks = [{"kind": "check", "ticket": tid, "state": "running the full check"} for tid in sorted(self._checks)]
-        if not ctx:
-            return checks
-        state = "resolving conflicts" if ctx["kind"] == "rules" else "running tests"
-        return [{"kind": ctx["kind"], "ticket": ctx["ticket"], "state": state}] + checks
+        merges = [{"kind": c["kind"], "ticket": c["ticket"],
+                   "state": "resolving conflicts" if c["kind"] == "rules" else "running tests"}
+                  for c in self._merges.values()]
+        return merges + checks
 
     def _merge_from(self, t: Ticket, members: list[Ticket], ws: Path, start: int, remote: str | None,
                     resolved: dict[str, dict]) -> bool:

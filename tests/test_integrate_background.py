@@ -33,18 +33,18 @@ def test_slow_rule_command_does_not_block_the_loop_and_merge_finishes_later(cfg,
     before = git("rev-parse", "main", cwd=remote)
     assert e.merge(t) is False
     assert _wait(lambda: e.runner.verified)
-    assert e._merge_ctx and e._merge_ctx["kind"] == "rules"
+    assert e._merges.get(t.id) and e._merges[t.id]["kind"] == "rules"
     assert "merging: resolving conflicts" in e.board.get(t.id).path.read_text()
     assert e.background_state()[0]["state"] == "resolving conflicts"
     assert e.project_state()[0] == "working"
     other = e.board.create("Second", status="ready_to_merge", branch="koi/none")
     assert e.merge(e.board.get(other.id)) is False  # still one merge at a time
     e.tick()  # returns while the rule command is gated
-    assert e._merge_ctx and git("rev-parse", "main", cwd=remote) == before
+    assert e._merges and git("rev-parse", "main", cwd=remote) == before
     assert not e.store.active_runs()  # no AI slot
     e.runner.command_gate.set()
     settle(e)
-    assert e._merge_ctx is None and e.board.get(t.id).status == "done"
+    assert not e._merges and e.board.get(t.id).status == "done"
     assert git("rev-parse", "main", cwd=remote) != before
     assert "resolver" not in [r for r, _ in e.runner.started]  # the rule solved it; tick() also started new agents
 
@@ -56,7 +56,7 @@ def test_rules_that_do_not_resolve_fall_back_to_the_resolver(cfg, tmp_path):
     assert e.merge(t) is False
     settle(e)
     assert [r for r, _ in e.runner.started] == ["resolver"]
-    assert e._merge_ctx is None
+    assert not e._merges
 
 
 def test_shutdown_mid_rules_leaves_no_workspace(cfg, tmp_path):
@@ -65,7 +65,7 @@ def test_shutdown_mid_rules_leaves_no_workspace(cfg, tmp_path):
     assert _wait(lambda: e.runner.verified)
     assert (cfg.runs_dir / f"merge-{t.id}").exists()
     e.shutdown()
-    assert e._merge_ctx is None and not (cfg.runs_dir / f"merge-{t.id}").exists()
+    assert not e._merges and not (cfg.runs_dir / f"merge-{t.id}").exists()
     assert e.board.get(t.id).status == "ready_to_merge"
 
 
