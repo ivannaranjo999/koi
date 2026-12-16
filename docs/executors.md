@@ -2,7 +2,16 @@
 
 A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
 Built in: `claude` (default), `codex` (OpenAI Codex CLI), and the stage-only `command` (no AI).
-Select one with `tool:` per project or per workflow stage (see the README).
+Select one with `tool:` per project or per workflow stage (see the README): `koi config set tool codex` or the
+Settings dropdown for the project, `koi workflow edit --stage ID --tool NAME` or the stage's Tool dropdown on the
+dashboard's Workflow page for one stage. The dropdowns list `executors.project_names()`.
+
+## Agent image
+The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):
+`koi image build --tools claude,codex`. The image gets a `koi.tools` label so `koi update` rebuilds with the same
+list. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
+`src/koi/agent_image/Dockerfile` and its name to `IMAGE_TOOLS` in `runners/docker.py`. A user image set in
+`runner.image` (built elsewhere, no `koi.code` label) is never rebuilt by koi.
 
 ## The contract (`koi.executors.Executor`)
 | member | meaning |
@@ -33,7 +42,7 @@ Select one with `tool:` per project or per workflow stage (see the README).
    `executors/__init__.py`. `executors.get(name)` then finds it and unknown names list the known ones.
 5. Add `tests/test_executor_<tool>.py`: assert the generated script text and `parse_usage` on a sample
    file. Tests never call the real CLI.
-6. List it in the README `tool` setting, and add a `CHANGELOG.md` line.
+6. List it in the README `tool` setting, add it to the agent image if it needs a binary, and add a `CHANGELOG.md` line.
 
 ## codex specifics
 `codex exec --json --skip-git-repo-check --sandbox workspace-write --add-dir <root>/out -C <root>/repo --model <model> -`.
