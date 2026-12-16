@@ -186,3 +186,10 @@ def test_merge_timing_text_and_why(env):
     assert "Merge timing: fetch_merge 3s, push 1s (verify reused, saved ~2.0 min)" in out
     assert "Merge timing" not in ops.decisions_text(store, "T-1")
     assert ops.merge_timing_text({"kind": "merge", "data": {"timings": "bad"}}) == ""
+
+
+def test_merge_timing_text_orders_steps_and_marks_sub_second():
+    from koi.ops import merge_timing_text
+    d = {"kind": "merge", "data": {"timings": {"push": 0.3, "verify": 41.2, "fetch_merge": 2.4}, "verify": "ran"}}
+    assert merge_timing_text(d) == "Merge timing: fetch_merge 2s, verify 41s, push <1s (verify ran)"
+    assert merge_timing_text("not a dict") == "" and merge_timing_text({"kind": "merge"}) == ""

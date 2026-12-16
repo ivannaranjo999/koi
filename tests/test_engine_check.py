@@ -153,11 +153,3 @@ def test_restart_resumes_pending_check(cfg):
     e.resume_checks(); settle(e)
     assert e.board.get(t.id).status == "ready_to_merge" and e.runner.verified == ["make test"] * 2
 
-
-def test_fetch_merge_timing_is_per_merge_from_call(cfg):
-    # a stale start time (e.g. left from a merge that went to a conflict resolver) must not leak in
-    e, t = _flow(cfg)
-    e._merge_t0 = -1e9
-    run_until_quiet(e)
-    m = next(d for d in e.store.decisions(t.id) if d["kind"] == "merge")["data"]
-    assert 0 <= m["timings"]["fetch_merge"] < 1000

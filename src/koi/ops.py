@@ -122,14 +122,19 @@ def decision_text(d: dict, ticket: bool = True) -> str:
     return f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
 
 
+_STEP_ORDER = {"fetch_merge": 0, "verify": 1, "push": 2, "release": 3}  # stored JSON may sort keys
+
+
 def merge_timing_text(d: dict) -> str:
     """`Merge timing: fetch_merge 3s, verify 41s, push 2s (verify ran)` from a merge decision; "" for old
     decisions without `timings` (or any malformed data)."""
-    data = d.get("data") if isinstance(d, dict) else None
-    tm = data.get("timings") if isinstance(data, dict) else None
-    if d.get("kind") != "merge" or not isinstance(tm, dict):
+    if not isinstance(d, dict) or d.get("kind") != "merge":
         return ""
-    parts = [f"{k} {v:.0f}s" for k, v in tm.items() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    data = d.get("data")
+    tm = data.get("timings") if isinstance(data, dict) else None
+    if not isinstance(tm, dict):
+        return ""
+    parts = [f"{k} {v:.0f}s" if v >= 1 else f"{k} <1s" for k, v in sorted(tm.items(), key=lambda kv: _STEP_ORDER.get(kv[0], 9)) if isinstance(v, (int, float)) and not isinstance(v, bool)]
     if not parts:
         return ""
     note = ""
