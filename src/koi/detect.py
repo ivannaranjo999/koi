@@ -149,8 +149,9 @@ def detect(repo: Path, which=shutil.which, run=subprocess.run) -> Detected:
         pass
     try:
         from koi.ci import detect_ci
-        if detect_ci(repo).found:
-            d.check_command, d.check_source = "koi ci-check", "CI file found: " + detect_ci(repo).source
+        ci = detect_ci(repo)
+        if ci.found:
+            d.check_command, d.check_source = "koi ci-check", "CI file found: " + ci.source
         elif d.verify_command:
             d.check_command, d.check_source = d.verify_command, d.verify_source
     except Exception:  # noqa: BLE001

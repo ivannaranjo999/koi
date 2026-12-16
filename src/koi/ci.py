@@ -50,7 +50,7 @@ def _classify(script: str, info: CiInfo) -> None:
         for part in (p.strip() for p in re.split(r"&&|;", line)):
             if not part or part.startswith(("cd ", "export ", "echo ")):
                 continue
-            if _INSTALL.search(part) and not _TEST.search(part):
+            if _INSTALL.search(part):
                 if part not in info.install:
                     info.install.append(part)
             elif _TEST.search(part) and not _LINT.search(part):

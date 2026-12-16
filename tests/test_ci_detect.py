@@ -83,3 +83,17 @@ def test_doctor_check_ci(repo, tmp_path, monkeypatch):
     assert "koi ci-check" in cs["check command"].detail
     assert "3.99" in cs["ci python"].detail
     assert not cs["ci python installed"].ok and not cs["ci python installed"].required
+
+
+def test_install_of_test_tool_is_not_a_test(tmp_path):
+    wf(tmp_path, """
+jobs:
+  t:
+    steps:
+      - run: pip install pytest
+      - run: pip install tox
+      - run: pytest -q
+""")
+    i = detect_ci(tmp_path)
+    assert i.test == ["pytest -q"]
+    assert "pip install pytest" in i.install
