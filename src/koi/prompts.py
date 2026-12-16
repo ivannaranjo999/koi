@@ -120,7 +120,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 has_stages: bool = False, has_code_skeleton: bool = False,
                 mcp_servers: Sequence[tuple[str, str]] = (), solo: bool = False,
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
-                followups: bool = False) -> str:
+                followups: bool = False, continued: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -190,8 +190,13 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if max_turns:
         stop = math.ceil(0.8 * max_turns)
         lines += ["", f"You have {max_turns} turns. At turn {stop} stop new work: commit what works, write "
-                      "handoff.md (Done / Not done / next step) and result.json. If you run out of turns, a "
-                      "fresh run continues from your handoff and commits."]
+                      "handoff.md (Done / Not done / next step) and result.json. Finish before the last 2 turns. "
+                      "If you are not done near the limit, write out/handoff.md as a short progress note "
+                      "(done / next step). If you run out of turns, a fresh run continues from your handoff "
+                      "and commits."]
+        if continued:
+            lines.append("This is a continued run: earlier handoffs hold the progress so far. Read them and "
+                         "carry on from the next step; do not start over.")
     if role == "planner":
         lines.append(f"- {root}/out/tickets/*.md (only if you split the work)")
         lines.append(f"- {root}/out/project-summary.md (only if it is missing or out of date)")
