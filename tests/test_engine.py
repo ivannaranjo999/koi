@@ -850,12 +850,12 @@ def test_replan_keeps_escalated_tier(cfg):
     assert e.model_for(t, "programmer") == cfg.models.large
     e._replan(t, "stuck")
     t = e.board.get(t.id)
-    assert t.meta["min_tier"] == "large" and t.meta["attempts"] == 0
+    assert t.meta["min_tiers"] == {"programmer": "large"} and t.meta["attempts"] == 0
     e._after_planner(t, {"status": "success", "complexity": "small"}, cfg.runs_dir)
     t = e.board.get(t.id)
     assert t.meta["complexity"] == "small"
     assert e.model_for(t, "programmer") == cfg.models.large
-    assert e.model_for(t, "reviewer") == cfg.models.large
+    assert e.model_for(t, "reviewer") == cfg.models.small  # only the failing role keeps its floor (T-290)
 
 
 def test_risk_from_planner_result_is_sticky_and_validated(cfg):
@@ -1209,7 +1209,7 @@ def test_failure_escalation_reason_and_retry_decision(cfg):
     e.tick(); e.tick()
     t = e.board.get(t.id)
     assert int(t.meta.get("attempts") or 0) == 1
-    assert e.choose_model(t, "programmer")[1].startswith("failed -> escalated to")
+    assert e.choose_model(t, "programmer")[1].startswith("escalated to opus: 1 failure of sonnet")
     assert any("-> escalated to" in (d.get("reason") or d.get("why") or str(dict(d)))
                for d in e.store.decisions(t.id) if d["kind"] == "retry")
 

@@ -104,7 +104,8 @@ class Store:
         # Model learning (T-075). NULL = unknown: older runs are never judged.
         for name, decl in (("quality", "INTEGER"), ("complexity", "TEXT"), ("risk", "TEXT"),
                            ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"),
-                           ("fallback", "INTEGER")):  # 1 = ran on the fallback tool (T-177)
+                           ("fallback", "INTEGER"),  # 1 = ran on the fallback tool (T-177)
+                           ("escalated", "INTEGER")):  # 1 = tier lifted by failures or a kept floor (T-290)
             if name not in cols:
                 self.db.execute(f"ALTER TABLE runs ADD COLUMN {name} {decl}")
 
@@ -138,11 +139,12 @@ class Store:
     # runs ---------------------------------------------------------------
     def add_run(self, ticket_id: str, role: str, model: str, *, complexity: str | None = None,
                 risk: str | None = None, tool: str = "claude", model_reason: str | None = None,
-                fallback: bool = False) -> int:
+                fallback: bool = False, escalated: bool = False) -> int:
         cur = self.db.execute(
-            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason, fallback)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason, 1 if fallback else None),
+            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason, fallback, escalated)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason, 1 if fallback else None,
+             1 if escalated else None),
         )
         self.db.commit()
         return int(cur.lastrowid)
@@ -163,7 +165,7 @@ class Store:
     def mark_good(self, ticket_id: str) -> None:
         """The ticket merged: every finished, still unjudged run of it counts as good."""
         self.db.execute("UPDATE runs SET quality = 1 WHERE ticket_id = ? AND quality IS NULL"
-                        " AND status = 'finished' AND role != 'resolver'", (ticket_id,))
+                        " AND status = 'finished' AND role != 'resolver' AND COALESCE(outcome, '') NOT LIKE 'max_turns%'", (ticket_id,))
         self.db.commit()
 
     def update_run(self, run_id: int, **fields: Any) -> None:
