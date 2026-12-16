@@ -127,7 +127,7 @@ def test_palette_is_the_documented_pastel_koi_palette_not_the_old_one():
 
 
 def test_every_text_surface_pair_meets_aa_in_both_themes():
-    fgs = ("--text", "--muted", "--ok", "--warn", "--bad", "--info", "--idle", "--run", "--koi-ink", "--koi2", "--navy")
+    fgs = ("--text", "--muted", "--ok", "--warn", "--bad", "--info", "--idle", "--run", "--koi-ink", "--koi2", "--navy", "--done-text")
     for name, t in _themes().items():
         for surface in ("--bg", "--bg2", "--card", "--card2", "--inset", "--inset2"):
             for fg in fgs:
@@ -146,3 +146,21 @@ def test_components_use_tokens_not_raw_colours():
     rules = rules.replace(".qr{background:#fff;", ".qr{")  # a QR code needs pure white to scan
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", rules)
     assert not re.search(r"(fill|stroke)=\"#(?!000\")", INDEX + PAIR)  # QR modules stay black
+
+
+def test_done_tickets_use_a_token_colour_not_opacity():
+    rule = re.search(r"\.tk\.done\{([^}]*)\}", CSS).group(1)
+    assert "opacity" not in rule and "var(--done-text)" in rule
+
+
+def test_favicon_uses_only_the_koi_palette():
+    svg = (server.STATIC / "favicon.svg").read_text()
+    hexes = {h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", svg)}
+    allowed = {v for theme in PALETTE.values() for v in theme.values()}
+    old = {v for vals in OLD.values() for v in vals} | {"#0b2a33"}
+    assert hexes and hexes <= allowed and not hexes & old, hexes
+
+
+def test_header_inputs_sit_on_the_nav_layer():
+    # light header text is cream; an input on --inset (paper) would hide it (T-276)
+    assert "--inset:var(--nav-btn)" in re.search(r"header,nav\.shell\{([^}]*)\}", CSS).group(1)

@@ -6,7 +6,7 @@
   /* colour: dark = softened navy pond, pastel koi carp (coral/kohaku, gold, cream), jade; ink-black only in shadows */
   --bg:#24344d; --bg2:#293b57; --card:#2d3f5c; --card-end:#2a3b57; --card2:#34486a; --line:#4f6688; --line-soft:rgba(79,102,136,.55);
   --text:#f4efe6; --muted:#bcc6d3; --koi:#f2a093; --koi2:#f5e6cc; --koi-ink:#f4a89b; --on-koi:#232a35;
-  --navy:#f5e6cc; --cream:#f5e6cc; --gold:#f0cd8c;
+  --navy:#f5e6cc; --cream:#f5e6cc; --gold:#f0cd8c; --done-text:#b0bac8;
   --ok:#8fd0b9; --warn:#f0cd8c; --bad:#f7a6ad; --info:#a9caf2; --idle:#cdbcf2; --run:#93d3da;
   --ok-line:#548f7c; --warn-line:#8f7a50; --bad-line:#94596a; --idle-line:#6d6197;
   --ok-bg:rgba(143,208,185,.12); --warn-bg:rgba(240,205,140,.12); --bad-bg:rgba(247,166,173,.12); --idle-bg:rgba(205,188,242,.12);
@@ -36,7 +36,7 @@
   color-scheme:light;
   --bg:#faf6ee; --bg2:#fffdf8; --card:#fffdf8; --card-end:#fbf6ec; --card2:#f5ead6; --line:#c9b99c; --line-soft:rgba(120,105,80,.22);
   --text:#232a35; --muted:#525d6b; --koi:#e8907f; --koi2:#9c4434; --koi-ink:#a8473a; --on-koi:#232a35;
-  --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e;
+  --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e; --done-text:#5d6572;
   --ok:#28705b; --warn:#85601c; --bad:#a83a40; --info:#2c5f99; --idle:#674aa6; --run:#1d6670;
   --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
   --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
@@ -54,7 +54,7 @@
     color-scheme:light;
     --bg:#faf6ee; --bg2:#fffdf8; --card:#fffdf8; --card-end:#fbf6ec; --card2:#f5ead6; --line:#c9b99c; --line-soft:rgba(120,105,80,.22);
     --text:#232a35; --muted:#525d6b; --koi:#e8907f; --koi2:#9c4434; --koi-ink:#a8473a; --on-koi:#232a35;
-    --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e;
+    --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e; --done-text:#5d6572;
     --ok:#28705b; --warn:#85601c; --bad:#a83a40; --info:#2c5f99; --idle:#674aa6; --run:#1d6670;
     --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
     --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
@@ -70,7 +70,7 @@
 }
 /* ---------- base components ---------- */
 /* header and nav sit on the --hdr-bg layer (soft navy in light): re-scope text tokens so everything inside stays AA */
-header,nav.shell{--text:var(--nav-text);--muted:var(--nav-muted);--koi-ink:var(--nav-ink);--line:var(--nav-line);--card2:var(--nav-btn);--ok:var(--nav-ok);--warn:var(--nav-warn);--bad:var(--nav-bad);--panel:var(--nav-panel);--panel2:var(--nav-panel2);color:var(--text)}
+header,nav.shell{--text:var(--nav-text);--inset:var(--nav-btn);--muted:var(--nav-muted);--koi-ink:var(--nav-ink);--line:var(--nav-line);--card2:var(--nav-btn);--ok:var(--nav-ok);--warn:var(--nav-warn);--bad:var(--nav-bad);--panel:var(--nav-panel);--panel2:var(--nav-panel2);color:var(--text)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--page-bg) fixed;color:var(--text);font-size:var(--fs-md)}
@@ -175,7 +175,8 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:pointer}
 .dg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;align-items:start;overflow-x:auto}
 .tk.crit{border-color:var(--koi);box-shadow:0 0 0 1px var(--koi)}
-.tk.done{opacity:.55}
+.tk.done{color:var(--done-text);border-color:var(--line-soft)}  /* T-276: a token colour, not opacity, so done text stays AA */
+.tk.done .id,.tk.done .t{color:inherit}
 .tk .needs{font-size:11px;color:var(--muted);margin-top:5px}
 .tag.crit{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
 .tk:hover{border-color:var(--koi)}

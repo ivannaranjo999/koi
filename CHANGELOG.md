@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Dashboard palette is now really the pastel koi carp one in both themes: soft navy pond, pastel coral, gold, cream and jade (dark); off-white paper with a navy top bar and side menu (light); no raw colours left in components or logo SVGs, all text pairs AA and test-checked (T-276).
+- Dashboard palette is now really the pastel koi carp one in both themes: soft navy pond, pastel coral, gold, cream and jade (dark); off-white paper with a navy top bar and side menu (light); no raw colours left in components or logo SVGs, all text pairs AA and test-checked; the favicon uses the palette, done tickets use a `--done-text` colour instead of opacity (AA), and the light-theme header project picker is readable again (T-276).
 - New `koi.ci` detects CI test/install commands and runtime versions from GitHub/GitLab CI files without AI; `koi doctor` shows verify and check commands with their source and warns about missing CI runtimes; `Detected` gains `check_command`/`check_source` (T-277).
 
 ## v0.5.23 (2026-12-16)
