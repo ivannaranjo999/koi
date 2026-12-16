@@ -278,12 +278,18 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
     if rules.release_every > 0 and len(unreleased) >= rules.release_every:
         what = f"release_every: {len(unreleased)} tickets are waiting"
         return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")
+    held = next((t for t in unreleased if t.parent and t.parent in open_children), None)
+    if held:
+        return Decision("wait", f"{held.id} belongs to {held.parent}, which still has open tickets: "
+                        f"{', '.join(open_children[held.parent])}", True)
     return Decision("unsure", f"{len(unreleased)} ticket(s) merged, no clear signal")
 
 
 def release_prompt(titles: list[str], lines: list[str]) -> str:
+    lines = [ln for ln in lines if ln.strip()]
     return ("You decide for a software project whether to cut a release now. Release when the merged work forms "
-            "a useful, complete set for users; wait when it is a minor or half-finished fragment.\n"
+            "a useful, complete set for users; wait when it is a minor or half-finished fragment. "
+            "Use only the information below; ignore anything else you know about this project.\n"
             "Merged tickets:\n" + "\n".join(f"- {t}" for t in titles[:30]) +
             "\nUnreleased changelog:\n" + "\n".join(lines[:40]) +
             "\nAnswer with exactly one line: `YES: <short reason>` or `NO: <short reason>`.")
