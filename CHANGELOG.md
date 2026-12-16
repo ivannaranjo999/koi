@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Merge step timings (`fetch_merge`, `verify`, `push`) are recorded in the merge decision and shown by `koi why` and the dashboard drawer; `koi cost --overhead` reports the verify minutes saved by reusing a koi check (`verify_saved_min` in JSON) (T-270)
 
 ## v0.5.21 (2026-12-16)
 - Dashboard Home: a status card (running / paused / waiting and why, next up, last release), agents shown as small swimming koi with role, ticket and elapsed time, Needs you always visible with a lily-pad empty state, and the idea box, sweeps, events and add-repo moved to a side column; all motion is CSS only and off under reduced motion (T-257)

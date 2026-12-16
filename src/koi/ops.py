@@ -122,11 +122,35 @@ def decision_text(d: dict, ticket: bool = True) -> str:
     return f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
 
 
+def merge_timing_text(d: dict) -> str:
+    """`Merge timing: fetch_merge 3s, verify 41s, push 2s (verify ran)` from a merge decision; "" for old
+    decisions without `timings` (or any malformed data)."""
+    data = d.get("data") if isinstance(d, dict) else None
+    tm = data.get("timings") if isinstance(data, dict) else None
+    if d.get("kind") != "merge" or not isinstance(tm, dict):
+        return ""
+    parts = [f"{k} {v:.0f}s" for k, v in tm.items() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    if not parts:
+        return ""
+    note = ""
+    if data.get("verify") == "reused":
+        saved = data.get("saved_s")
+        note = " (verify reused" + (f", saved ~{saved / 60:.1f} min" if isinstance(saved, (int, float)) and saved else "") + ")"
+    elif data.get("verify") == "ran":
+        note = " (verify ran)"
+    return "Merge timing: " + ", ".join(parts) + note
+
+
 def decisions_text(store: Store, tid: str | None = None, limit: int = 10) -> str:
     rows = store.decisions(tid, limit)
     if not rows:
         return f"no decisions recorded for {tid} yet" if tid else "no decisions recorded yet"
-    return "\n".join(decision_text(d, ticket=tid is None) for d in rows)
+    lines = []
+    for d in rows:
+        lines.append(decision_text(d, ticket=tid is None))
+        if tid and (mt := merge_timing_text(d)):
+            lines.append("    " + mt)
+    return "\n".join(lines)
 
 
 def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None,
