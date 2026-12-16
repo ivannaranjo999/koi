@@ -7,6 +7,7 @@ Every function returns plain text and never prints. Unknown ticket ids raise Key
 from __future__ import annotations
 
 import datetime as dt
+import json
 from typing import Any
 
 from koi import brain as brain_mod
@@ -185,6 +186,9 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         if summary:
             extra += f"  {summary}"
         lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{workflow_mod.lane_label(t.status, cfg.workflow)}] {t.title} ({rating}){cost_s}{extra}")
+        if t.status == "ready_to_merge" and (parked := store.get(f"merge_parked:{t.id}")):
+            lines.append(f"      waiting for the conflict resolver ({json.loads(parked).get('why', '')}); "
+                         "other ready tickets merge first")
         for r in store.resolutions(ticket_id=t.id):
             if r["kind"] != "none":
                 lines.append(f"      conflict: {resolution_text(r)}")
