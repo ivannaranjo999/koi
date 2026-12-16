@@ -1356,8 +1356,9 @@ class Engine:
                 table = modelstats.scores(self.store, half_life_days=lc.half_life_days)
                 names = [m.model(x) for x in TIERS]
                 roll = self._explore_roll()
-                choice = modelstats.choose(table, "claude", role, complexity, risk, names, default, lc, roll, failures)
-                base_choice = modelstats.choose(table, "claude", role, complexity, risk, names, plain, lc, roll, 0)
+                stuck = modelstats.out_of_turns(self.store)
+                choice = modelstats.choose(table, "claude", role, complexity, risk, names, default, lc, roll, failures, stuck=stuck)
+                base_choice = modelstats.choose(table, "claude", role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck)
             except Exception as e:  # learning must never stop a run from starting
                 self.store.event("learning_error", f"model learning failed: {e}", t.id)
                 choice = base_choice = None
@@ -1509,11 +1510,19 @@ class Engine:
                 mcp_rules = mcp_mod.tool_rules(allowed, stage)
                 secrets += [n for n in mcp_mod.secret_names(allowed, stage) if n not in secrets]
                 (ctx / "mcp.json").write_text(json.dumps(mcp_doc, indent=2) + "\n")
+            if stage.max_turns:  # an explicit stage cap is used verbatim
+                max_turns, cap_why = stage.max_turns, "stage max_turns"
+            else:
+                try:
+                    max_turns, cap_why = modelstats.turn_cap(self.store, role, self._complexity(t),
+                                                             self.cfg.roles[role].max_turns, self.cfg.limits)
+                except Exception as e:  # learning must never stop a run from starting
+                    max_turns, cap_why = self.cfg.roles[role].max_turns, f"role cap ({e})"
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
                 tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
-                max_turns=stage.max_turns or self.cfg.roles[role].max_turns, tool=tool,
+                max_turns=max_turns, tool=tool,
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
                 secret_env=secrets,
@@ -1548,7 +1557,7 @@ class Engine:
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
         self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)
-        self.store.event("run_started", f"{role} run {run_id} ({model})", t.id)
+        self.store.event("run_started", f"{role} run {run_id} ({model}, {max_turns} turns: {cap_why})", t.id)
         return run_id
 
     def check_runs(self) -> None:

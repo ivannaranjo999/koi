@@ -4,7 +4,7 @@ import datetime as dt
 import sqlite3
 
 from koi import modelstats
-from koi.config import LearningConfig
+from koi.config import LearningConfig, ModelsConfig
 from koi.store import Store
 from test_engine import happy_agent, make_engine, run_until_quiet
 
@@ -216,3 +216,63 @@ def test_set_quality_only_downgrades(tmp_path):
     assert s.run(r)["quality"] == 0
     s.set_quality(r, 1)
     assert s.run(r)["quality"] == 0
+
+
+# --- turn budgets and out-of-turns runs (T-281) ---
+
+def add_turns(store, turns, role="programmer", cx="medium", model="sonnet", outcome="success", days_ago=1):
+    for n in turns:
+        rid = store.add_run("T-001", role, model, complexity=cx)
+        store.update_run(rid, started_at=(NOW - dt.timedelta(days=days_ago)).isoformat(), status="finished",
+                         num_turns=n, outcome=outcome)
+
+
+def test_turn_cap_without_history_uses_complexity_factor(tmp_path):
+    from koi.config import LimitsConfig
+    s, lim = Store(tmp_path / "k.db"), LimitsConfig()
+    assert modelstats.turn_cap(s, "programmer", "small", 30, lim, NOW)[0] == 30
+    assert modelstats.turn_cap(s, "programmer", "medium", 30, lim, NOW)[0] == 38
+    assert modelstats.turn_cap(s, "uiux", "small", 30, lim, NOW)[0] == 45
+
+
+def test_turn_cap_grows_with_p90_and_is_bounded(tmp_path):
+    from koi.config import LimitsConfig
+    s, lim = Store(tmp_path / "k.db"), LimitsConfig()
+    add_turns(s, [20, 22, 24, 26, 28, 30, 32, 34, 36, 40])
+    assert modelstats.turn_cap(s, "programmer", "medium", 30, lim, NOW)[0] == 45  # ceil(1.25 * 36)
+    add_turns(s, [200] * 5, outcome="max_turns")  # ran-out runs count with their turns...
+    assert modelstats.turn_cap(s, "programmer", "medium", 30, lim, NOW)[0] == 90  # ...but 3x base is the ceiling
+    assert modelstats.turn_cap(s, "programmer", "medium", 30, LimitsConfig(max_turns_cap=60), NOW)[0] == 60
+    assert modelstats.turn_cap(s, "programmer", "medium", 30, LimitsConfig(learn_turns=False), NOW)[0] == 30
+    s2 = Store(tmp_path / "k2.db")
+    add_turns(s2, [5] * 6)
+    assert modelstats.turn_cap(s2, "programmer", "medium", 30, lim, NOW)[0] == 30  # never below base
+    old = Store(tmp_path / "k3.db")
+    add_turns(old, [50] * 6, days_ago=90)
+    assert modelstats.turn_cap(old, "programmer", "medium", 30, lim, NOW)[0] == 38  # too old: no history
+
+
+def test_out_of_turns_runs_do_not_lower_quality(tmp_path):
+    s = Store(tmp_path / "k.db")
+    add(s, "sonnet", True, 5)
+    before = modelstats.scores(s, NOW, 30)[("claude", "programmer", "medium", "normal", "sonnet")]
+    add(s, "sonnet", False, 4)
+    for r in s.db.execute("SELECT id FROM runs WHERE quality = 0").fetchall():
+        s.update_run(r["id"], outcome="max_turns")
+    after = modelstats.scores(s, NOW, 30)[("claude", "programmer", "medium", "normal", "sonnet")]
+    assert (after.rate, after.samples) == (before.rate, before.samples)
+
+
+def test_model_that_runs_out_of_turns_is_not_routed_down_to(tmp_path):
+    s = Store(tmp_path / "k.db")
+    history(s)  # haiku 90% vs sonnet 100%: haiku would win on cost
+    assert pick(s).tier == 0
+    add_turns(s, [30] * 12, model="haiku", outcome="max_turns_continue")
+    stuck = modelstats.out_of_turns(s, NOW)
+    table = modelstats.scores(s, NOW, 30)
+    c = modelstats.choose(table, "claude", "programmer", "medium", "normal", MODELS, 1, LearningConfig(), 1.0, 0, stuck)
+    assert c.tier == 1 and "skipped haiku: ran out of turns" in c.reason
+    rep = modelstats.report(s, type("C", (), {"models": ModelsConfig(),
+                                              "roles": {}})(), NOW)
+    assert any(r["model"] == "haiku" and r["out_of_turns"] == 12 for r in rep["rows"])
+    assert "no turns" in modelstats.report_text(rep)

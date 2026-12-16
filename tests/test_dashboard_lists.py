@@ -12,8 +12,7 @@ def test_views_use_the_shared_rows_component():
     for heads in ('["run","ticket","role","model","outcome","cost","turns","age",""]',
                   '["commit","message","author","age"]',
                   '["role","tool","model","complexity","risk","runs (judged/total)","success","avg cost","avg tokens"]',
-                  '["role","complexity","risk","would pick now","why"]',
-                  '["job","schedule","last run","next run","result",""]'):
+                  '["role","complexity","risk","would pick now","why"]'):  # Maintenance uses routine cards (T-263)
         assert f"rowsTable({heads}" in HTML, heads  # every column that existed is still there
     assert 'setAttribute("data-label"' in HTML
 

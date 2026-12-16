@@ -215,6 +215,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
                                  {"min": 0}),
+        "learn_turns": ("bool", "limits", "size each run's turn cap from past runs of the same role and complexity "
+                        "(the role's max_turns is the floor); off = fixed cap", {}),
+        "max_turns_cap": ("int", "limits", "highest learned turn cap (0 = 3x the role's max_turns)", {"min": 0}),
         "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background; also the "
                            "number of ready tickets prepared for merging at once (each in its own workspace and "
                            "verify container; landing is one at a time)",
