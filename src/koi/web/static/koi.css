@@ -3,16 +3,21 @@
    Motion rule: scroll-linked and reveal animation is pure CSS, inside @supports (animation-timeline: view()), off under prefers-reduced-motion. */
 :root{
   color-scheme:dark;
-  /* colour: dark = softened navy pond */
-  --bg:#0d2330; --bg2:#12303f; --card:#16394a; --card-end:#133343; --card2:#1b4457; --line:#2e5a6e; --line-soft:rgba(46,90,110,.55);
-  --text:#e9f3f1; --muted:#a3bec2; --koi:#ff9b73; --koi2:#ffc19c; --koi-ink:#ff9b73; --on-koi:#2b1308;
-  --ok:#6fd8aa; --warn:#f2cb78; --bad:#ff8c97; --info:#86c2ff; --idle:#c6a8ff; --run:#5fd0d4;
-  --ok-line:#2f7a62; --warn-line:#7d6a30; --bad-line:#8a4150; --idle-line:#5b4a8a;
-  --ok-bg:rgba(111,216,170,.1); --warn-bg:rgba(242,203,120,.1); --bad-bg:rgba(255,140,151,.1); --idle-bg:rgba(198,168,255,.1);
-  --inset:#0a1c27; --inset2:#0f2a38; --code:#08171f; --panel:rgba(10,28,39,.55); --panel2:rgba(10,28,39,.35);
-  --hdr-bg:rgba(13,35,48,.72); --edge:rgba(0,0,0,.4); --ripple:rgba(255,155,115,.28);
-  --page-bg:radial-gradient(1200px 600px at 20% -10%,#17455a 0%,var(--bg) 60%);
-  --shadow:0 6px 24px rgba(0,0,0,.28);
+  /* colour: dark = softened navy pond, pastel koi carp (coral/kohaku, gold, cream), jade; ink-black only in shadows */
+  --bg:#24344d; --bg2:#293b57; --card:#2d3f5c; --card-end:#2a3b57; --card2:#34486a; --line:#4f6688; --line-soft:rgba(79,102,136,.55);
+  --text:#f4efe6; --muted:#bcc6d3; --koi:#f2a093; --koi2:#f5e6cc; --koi-ink:#f4a89b; --on-koi:#232a35;
+  --navy:#f5e6cc; --cream:#f5e6cc; --gold:#f0cd8c;
+  --ok:#8fd0b9; --warn:#f0cd8c; --bad:#f7a6ad; --info:#a9caf2; --idle:#cdbcf2; --run:#93d3da;
+  --ok-line:#548f7c; --warn-line:#8f7a50; --bad-line:#94596a; --idle-line:#6d6197;
+  --ok-bg:rgba(143,208,185,.12); --warn-bg:rgba(240,205,140,.12); --bad-bg:rgba(247,166,173,.12); --idle-bg:rgba(205,188,242,.12);
+  --inset:#1f2d44; --inset2:#26374f; --code:#1b283c; --panel:rgba(31,45,68,.55); --panel2:rgba(31,45,68,.35);
+  --hdr-bg:rgba(36,52,77,.82); --nav-text:#f4efe6; --nav-muted:#bcc6d3; --nav-ink:#f4a89b; --nav-line:#4f6688; --nav-btn:#34486a;
+  --nav-ok:#8fd0b9; --nav-warn:#f0cd8c; --nav-bad:#f7a6ad; --nav-panel:rgba(31,45,68,.55); --nav-panel2:rgba(31,45,68,.35);
+  --edge:rgba(12,16,24,.45); --ripple:rgba(242,160,147,.3);
+  --ok-glow:rgba(143,208,185,.2); --koi-glow:rgba(242,160,147,.32); --fresh:rgba(240,205,140,.3);
+  --logo-water:#1f2d44; --logo-line:#f5e6cc;
+  --page-bg:radial-gradient(1200px 600px at 20% -10%,#3a5378 0%,var(--bg) 60%);
+  --shadow:0 6px 24px rgba(12,16,24,.3); --shadow-drawer:-20px 0 40px rgba(12,16,24,.45);
   /* type: system fonts only */
   --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
@@ -29,31 +34,43 @@
 /* light = off-white paper, ink text, coral accent */
 :root[data-theme=light]{
   color-scheme:light;
-  --bg:#f6f2ea; --bg2:#fffdf8; --card:#fffdf9; --card-end:#fbf6ee; --card2:#f1ebdf; --line:#b9ad98; --line-soft:rgba(120,105,80,.22);
-  --text:#1d2b33; --muted:#566870; --koi:#e0673a; --koi2:#a8390f; --koi-ink:#a8390f; --on-koi:#2b1308;
-  --ok:#1b7553; --warn:#845400; --bad:#b0303f; --info:#1d6aa8; --idle:#6642ad; --run:#0b7480;
-  --ok-line:#7fbfa4; --warn-line:#d6b46a; --bad-line:#e0959d; --idle-line:#b7a2e0;
-  --ok-bg:rgba(27,117,83,.08); --warn-bg:rgba(200,150,40,.12); --bad-bg:rgba(176,48,63,.07); --idle-bg:rgba(102,66,173,.07);
-  --inset:#fffdf8; --inset2:#efe8da; --code:#f3ecdf; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
-  --hdr-bg:rgba(246,242,234,.78); --edge:rgba(60,45,20,.18); --ripple:rgba(224,103,58,.22);
-  --page-bg:radial-gradient(1200px 600px at 20% -10%,#fff6e6 0%,var(--bg) 62%);
-  --shadow:0 6px 22px rgba(80,60,30,.12);
+  --bg:#faf6ee; --bg2:#fffdf8; --card:#fffdf8; --card-end:#fbf6ec; --card2:#f5ead6; --line:#c9b99c; --line-soft:rgba(120,105,80,.22);
+  --text:#232a35; --muted:#525d6b; --koi:#e8907f; --koi2:#9c4434; --koi-ink:#a8473a; --on-koi:#232a35;
+  --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e;
+  --ok:#28705b; --warn:#85601c; --bad:#a83a40; --info:#2c5f99; --idle:#674aa6; --run:#1d6670;
+  --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
+  --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
+  --inset:#fffdf8; --inset2:#f3e8d3; --code:#f5ecdc; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
+  --hdr-bg:rgba(47,69,102,.97); --nav-text:#f4efe6; --nav-muted:#cdd5e0; --nav-ink:#f6b3a7; --nav-line:#4f6688; --nav-btn:#34496b;
+  --nav-ok:#8fd0b9; --nav-warn:#f0cd8c; --nav-bad:#f7a6ad; --nav-panel:rgba(255,253,248,.12); --nav-panel2:rgba(255,253,248,.07);
+  --edge:rgba(35,42,53,.18); --ripple:rgba(232,144,127,.28);
+  --ok-glow:rgba(47,127,104,.18); --koi-glow:rgba(232,144,127,.35); --fresh:rgba(240,205,140,.45);
+  --logo-water:#24344d; --logo-line:#f5e6cc;
+  --page-bg:radial-gradient(1200px 600px at 20% -10%,#fdf0dc 0%,var(--bg) 62%);
+  --shadow:0 6px 22px rgba(35,42,53,.1); --shadow-drawer:-20px 0 40px rgba(35,42,53,.18);
 }
 @media (prefers-color-scheme:light){
   :root:not([data-theme=dark]){
     color-scheme:light;
-    --bg:#f6f2ea; --bg2:#fffdf8; --card:#fffdf9; --card-end:#fbf6ee; --card2:#f1ebdf; --line:#b9ad98; --line-soft:rgba(120,105,80,.22);
-    --text:#1d2b33; --muted:#566870; --koi:#e0673a; --koi2:#a8390f; --koi-ink:#a8390f; --on-koi:#2b1308;
-    --ok:#1b7553; --warn:#845400; --bad:#b0303f; --info:#1d6aa8; --idle:#6642ad; --run:#0b7480;
-    --ok-line:#7fbfa4; --warn-line:#d6b46a; --bad-line:#e0959d; --idle-line:#b7a2e0;
-    --ok-bg:rgba(27,117,83,.08); --warn-bg:rgba(200,150,40,.12); --bad-bg:rgba(176,48,63,.07); --idle-bg:rgba(102,66,173,.07);
-    --inset:#fffdf8; --inset2:#efe8da; --code:#f3ecdf; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
-    --hdr-bg:rgba(246,242,234,.78); --edge:rgba(60,45,20,.18); --ripple:rgba(224,103,58,.22);
-    --page-bg:radial-gradient(1200px 600px at 20% -10%,#fff6e6 0%,var(--bg) 62%);
-    --shadow:0 6px 22px rgba(80,60,30,.12);
+    --bg:#faf6ee; --bg2:#fffdf8; --card:#fffdf8; --card-end:#fbf6ec; --card2:#f5ead6; --line:#c9b99c; --line-soft:rgba(120,105,80,.22);
+    --text:#232a35; --muted:#525d6b; --koi:#e8907f; --koi2:#9c4434; --koi-ink:#a8473a; --on-koi:#232a35;
+    --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e;
+    --ok:#28705b; --warn:#85601c; --bad:#a83a40; --info:#2c5f99; --idle:#674aa6; --run:#1d6670;
+    --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
+    --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
+    --inset:#fffdf8; --inset2:#f3e8d3; --code:#f5ecdc; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
+    --hdr-bg:rgba(47,69,102,.97); --nav-text:#f4efe6; --nav-muted:#cdd5e0; --nav-ink:#f6b3a7; --nav-line:#4f6688; --nav-btn:#34496b;
+    --nav-ok:#8fd0b9; --nav-warn:#f0cd8c; --nav-bad:#f7a6ad; --nav-panel:rgba(255,253,248,.12); --nav-panel2:rgba(255,253,248,.07);
+    --edge:rgba(35,42,53,.18); --ripple:rgba(232,144,127,.28);
+    --ok-glow:rgba(47,127,104,.18); --koi-glow:rgba(232,144,127,.35); --fresh:rgba(240,205,140,.45);
+    --logo-water:#24344d; --logo-line:#f5e6cc;
+    --page-bg:radial-gradient(1200px 600px at 20% -10%,#fdf0dc 0%,var(--bg) 62%);
+    --shadow:0 6px 22px rgba(35,42,53,.1); --shadow-drawer:-20px 0 40px rgba(35,42,53,.18);
   }
 }
 /* ---------- base components ---------- */
+/* header and nav sit on the --hdr-bg layer (soft navy in light): re-scope text tokens so everything inside stays AA */
+header,nav.shell{--text:var(--nav-text);--muted:var(--nav-muted);--koi-ink:var(--nav-ink);--line:var(--nav-line);--card2:var(--nav-btn);--ok:var(--nav-ok);--warn:var(--nav-warn);--bad:var(--nav-bad);--panel:var(--nav-panel);--panel2:var(--nav-panel2);color:var(--text)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--page-bg) fixed;color:var(--text);font-size:var(--fs-md)}
@@ -107,7 +124,7 @@ header{display:flex;align-items:center;gap:14px;padding:10px 24px;border-bottom:
 .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:.5px}
 .brand small{font-weight:400;color:var(--muted);font-size:13px}
 .dot{width:10px;height:10px;flex:0 0 10px!important;border-radius:50%;display:inline-block;background:var(--muted)}
-.dot.on{background:var(--ok);box-shadow:0 0 0 4px rgba(95,211,160,.15)}
+.dot.on{background:var(--ok);box-shadow:0 0 0 4px var(--ok-glow)}
 .dot.off{background:var(--bad)}
 .supWarn{color:var(--warn);font-weight:600;font-size:13px}
 .meters{display:flex;gap:16px;margin-left:auto;align-items:center;flex-wrap:wrap}
@@ -120,7 +137,7 @@ main{padding:20px 24px 20px calc(24px + var(--nav-w,0px));display:grid;grid-temp
 @media (min-width:701px){.gate-compact{display:none}}
 @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
 .card{background:linear-gradient(180deg,var(--card),var(--card-end));border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);margin:0 0 12px;font-weight:600}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy);margin:0 0 12px;font-weight:600}
 .idea{display:grid;gap:10px}
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .row>*{flex:1}
@@ -128,7 +145,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px}
 .proj{cursor:pointer;transition:transform .12s,border-color .12s}
 .proj:hover{transform:translateY(-2px);border-color:var(--koi)}
-.proj.sel{border-color:var(--koi);box-shadow:0 0 0 2px rgba(255,138,91,.25),var(--shadow)}
+.proj.sel{border-color:var(--koi);box-shadow:0 0 0 2px var(--koi-glow),var(--shadow)}
 .proj h3{margin:0;font-size:16px;display:flex;align-items:center;gap:8px}
 .pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);white-space:nowrap}
 .pill.working{color:var(--ok);border-color:var(--ok-line)}
@@ -181,13 +198,14 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--mute
 .blocked textarea{width:100%;min-height:90px;box-sizing:border-box;margin:6px 0}
 .tag.warn{color:var(--warn);border-color:var(--warn-line)}
 .tag.live{color:var(--ok);border-color:var(--ok-line);animation:pulse 1.6s infinite}
-@keyframes fresh{from{background:rgba(255,160,80,.35)}to{background:transparent}}
+@keyframes fresh{from{background:var(--fresh)}to{background:transparent}}
 .fresh td{animation:fresh 3s ease-out}
 @keyframes pulse{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){.tag.live{animation:none}.proj{transition:none}.fish{animation:none!important}}
 .agent{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--panel)}
 .agent .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .fish{display:inline-block;animation:swim 3s ease-in-out infinite}
+.koi-logo .w,.fishsvg .w{fill:var(--logo-water)}.koi-logo .f,.fishsvg .f{fill:var(--koi)}.fishsvg .p{fill:var(--cream)}.koi-logo .l{stroke:var(--logo-line)}.lilysvg .leaf{fill:var(--ok-line)}.lilysvg .st{stroke:var(--logo-water)}.lilysvg .p{fill:var(--cream)}.lilysvg .c{fill:var(--koi)}
 .brand .koi-logo svg{display:block;width:26px;height:26px}
 .fish svg{width:16px;height:16px;vertical-align:middle;margin-right:6px}
 @keyframes swim{50%{transform:translateX(6px) rotate(-6deg)}}
@@ -199,7 +217,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px
 .ev.done .k,.ev.ready_to_merge .k{color:var(--ok)}
 .ev.idle .k{color:var(--idle)}
 .decfeed{list-style:none;margin:0;padding:0;font-size:13px}.decfeed li{padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);visibility:hidden;transition:transform .2s,visibility .2s;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);visibility:hidden;transition:transform .2s,visibility .2s;display:flex;flex-direction:column;box-shadow:var(--shadow-drawer)}
 .shots{display:flex;flex-wrap:wrap;gap:8px}
 .shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
 .shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
@@ -293,6 +311,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 .phonetoggle input{width:20px;height:20px;accent-color:var(--koi)}
 .pcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:.15em;font-weight:700;text-align:center;padding:10px;border:1px dashed var(--koi);border-radius:12px;margin:12px 0 4px}
 .pairrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0}
+/* a QR code needs pure white behind it to scan, so .qr keeps #fff on purpose */
 .qr{background:#fff;border-radius:10px;padding:8px;width:200px;height:200px;flex:0 0 auto}
 .qr svg{display:block;width:184px;height:184px}
 .devtab{width:100%;border-collapse:collapse;font-size:13px}
@@ -302,7 +321,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 .skip:focus{top:8px}
 .projsel{display:flex;align-items:center;gap:6px;flex:0 0 auto}
 .projsel select{min-width:120px;max-width:200px}
-.placeh{grid-column:1/-1;margin:0;font-size:var(--fs-xl);font-weight:700;outline:none}
+.placeh{grid-column:1/-1;margin:0;color:var(--navy);font-size:var(--fs-xl);font-weight:700;outline:none}
 main:focus{outline:none}
 nav.shell{position:fixed;z-index:4;display:flex;background:var(--hdr-bg);backdrop-filter:blur(6px);border:solid var(--line);border-width:0}
 nav.shell a{display:flex;align-items:center;gap:10px;min-height:var(--tap);padding:8px 12px;color:var(--muted);text-decoration:none;border-radius:var(--r-sm);font-weight:600;font-size:var(--fs-md)}
