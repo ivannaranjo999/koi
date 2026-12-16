@@ -523,6 +523,7 @@ def _idea_lines(cfg: Config, checks: list[Check]) -> list[str]:
         if filed:
             out.append(f"Ideas filed in the last 24 hours ({len(filed)}):")
             out += [f"  {f['ticket'] or '-'}: {f['text']}" for f in filed[:8]]
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as e:  # noqa: BLE001
+        # never raise from doctor, but say why the alert and idea lines are missing
+        out.append(f"koi health: could not read alerts/ideas: {type(e).__name__}")
     return out

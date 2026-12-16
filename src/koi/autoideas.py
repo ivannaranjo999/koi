@@ -175,7 +175,7 @@ def _ts_after(ts: str, since: str) -> bool:
         if a.tzinfo is None:
             a = a.replace(tzinfo=dt.timezone.utc)
         return a >= b
-    except ValueError:
+    except (ValueError, TypeError):  # TypeError: a naive `since` cannot be compared; never break the digest
         return True
 
 

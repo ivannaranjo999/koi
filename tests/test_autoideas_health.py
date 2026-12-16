@@ -87,3 +87,21 @@ def test_dashboard_summary_has_health(cfg):
     from koi.web import server
     _alert(Store(cfg.db_path))
     assert server.project_summary(cfg, {})["health"][0]["text"] == "claude CLI missing"
+
+
+def test_ts_after_tolerates_naive_since_and_bad_ts():
+    import datetime as dt
+    naive = dt.datetime(2026, 12, 1).isoformat()
+    assert autoideas._ts_after("2026-12-16T10:00:00+00:00", naive) is True
+    assert autoideas._ts_after("not a date", "2026-12-01T00:00:00+00:00") is True
+
+
+def test_doctor_idea_lines_report_errors(cfg, monkeypatch):
+    from koi import doctor
+    monkeypatch.setattr(doctor, "run_checks", lambda c: [])
+
+    def boom(*a, **k):
+        raise RuntimeError("store locked")
+    monkeypatch.setattr(autoideas, "health_alerts", boom)
+    lines = doctor._idea_lines(cfg, [])
+    assert lines == ["koi health: could not read alerts/ideas: RuntimeError"]
