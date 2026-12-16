@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard Maintenance tab lists every routine as a card with a status chip (ok/off/failing/never ran/overdue), schedule, last/next run, result or error, the off reason with a link to its setting, and a confirmed "Run now" only for runnable routines (T-263)
 
 ## v0.5.20 (2026-12-16)
 - Faster merge verify: `limits.verify_cpus` (default half the cores) sets the verify container CPUs, pytest verify commands use xdist `-n` when installed (serial fallback) and run the related tests first (`git.verify_related_first`) (T-269)

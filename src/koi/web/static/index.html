@@ -596,25 +596,32 @@ async function loadModels(){
   pane.replaceChildren(el("h2",{},"Scores"), intro, scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
 }
 
-// ---- Maintenance tab: idle jobs from /api/projects/<n>/jobs, "Run now" posts to .../jobs/<name>/run.
+// ---- Maintenance tab: every routine from /api/projects/<n>/jobs (routines.overview), "Run now" posts to .../jobs/<name>/run.
+const CHIP_CLASS = {ok:"ok", off:"", failing:"bad", "never ran":"warn", overdue:"warn"};
 async function loadMaintenance(msg){
   const pane = $("#tab-maintenance"); if (!state.selected) return;
-  let d; try{ d = await api(`/api/projects/${state.selected}/jobs`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load jobs: "+e.message)); return; }
-  if (!d.jobs.length){ pane.replaceChildren(el("div",{class:"empty"},"No idle jobs to show (or the repository is not visible from here).")); return; }
-  const th = el("thead",{}, el("tr",{}, ...["job","schedule","last run","next run","result",""].map(h=>el("th",{},h))));
-  const rows = d.jobs.map(j=>{
-    const btn = el("button",{class:"fit",disabled:!j.enabled||j.running,onclick:async()=>{
-      btn.disabled = true; btn.textContent = "Running...";
+  let d; try{ d = await api(`/api/projects/${state.selected}/jobs`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load routines: "+e.message)); return; }
+  if (!d.jobs.length){ pane.replaceChildren(el("div",{class:"empty"},"No routines to show (or the repository is not visible from here).")); return; }
+  const cards = d.jobs.map(j=>{
+    const chip = j.chip || (j.enabled ? "ok" : "off");
+    const run = j.runnable ? el("button",{class:"fit",disabled:!j.enabled||j.running,onclick:async()=>{
+      if (!confirm(`Run "${j.title||j.name}" now?`)) return;
+      run.disabled = true; run.textContent = "Running...";
       try{ const r = await api(`/api/projects/${state.selected}/jobs/${encodeURIComponent(j.name)}/run`, {}); loadMaintenance(r.message||"done"); }
       catch(e){ loadMaintenance("Not run: "+e.message); }
-    }},"Run now");
-    const next = !j.enabled ? "disabled" : j.running ? "running" : (j.next_run ? [fmtTime(j.next_run)," (",relTime(j.next_run),")"].join("") : "-");
-    return el("tr",{}, el("td",{title:j.title||""},j.name), el("td",{},j.schedule||"-"),
-      el("td",{}, j.last_run ? relEl(j.last_run) : "never"), el("td",{},next),
-      el("td",{}, (j.last_ok===false?"FAILED: ":"")+(j.last_result||"-")), el("td",{},btn));
+    }},"Run now") : null;
+    const next = !j.enabled ? "-" : j.running ? "running now" : (j.next_run ? `${fmtTime(j.next_run)} (${relTime(j.next_run)})` : "-");
+    const line = (k,v)=>el("div",{class:"mrow"}, el("span",{class:"muted small"},k), el("span",{},v));
+    const why = j.reason ? el("div",{class:"small muted"}, j.reason, j.setting ? [" · setting ", el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openSettingsFor(j.setting); }}, j.setting)] : "") : null;
+    return el("li",{class:"mcard"},
+      el("div",{class:"mhead"}, el("strong",{title:j.name}, j.title||j.name), el("span",{class:"tag "+(CHIP_CLASS[chip]||"")}, chip), run),
+      el("div",{class:"small muted"}, j.schedule||""), why,
+      line("Last run", j.last_run ? relEl(j.last_run) : "never"), line("Next run", next),
+      j.last_ok===false && j.last_error ? el("div",{class:"mfail small"}, "Error: "+j.last_error)
+        : j.last_result ? line("Result", j.last_result) : null);
   });
-  pane.replaceChildren(el("p",{class:"muted small"},"Free housekeeping koi does when no agent is running."),
-    msg ? el("p",{},msg) : "", el("table",{}, th, el("tbody",{}, ...rows)));
+  pane.replaceChildren(el("p",{class:"muted small"},"Everything koi does by itself, with no AI tokens. \"Run now\" appears only where it is safe."),
+    msg ? el("p",{role:"status"},msg) : "", el("ul",{class:"mlist"}, ...cards));
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
