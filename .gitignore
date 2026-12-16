@@ -12,3 +12,6 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+
+# koi run artifacts (never commit)
+/out/
