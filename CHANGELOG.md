@@ -3,6 +3,10 @@
 ## Unreleased
 - The slow-down text matches what is running: `Slowed to A of M agents: …` while the running agents fit, `Slowing down: R agents running, no new agent starts until N finish …` when more run than allowed, `Pausing: the R running agents finish, then koi waits until …` at zero allowed, `Paused: …` when idle; same wording in `koi status`, the dashboard, Telegram `/status` and the pacing decision (T-298)
 
+## v0.6.7 (2026-12-16)
+
+- T-300: finish before starting: parked conflict resolvers are retried before any new start and reserve the next free slot; `limits.max_merging` (default 2) holds new builds while more tickets wait in Merging; an integrate conflict on a ticket in Merging starts the resolver path at once.
+
 ## v0.6.6 (2026-12-16)
 - koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get an `auto` badge and a remembered hide filter above the board (T-267)
 - Merge queue landing: when the base tip moved (or a push was rejected as non-fast-forward) koi re-merges on the new tip without AI; if the files it changes do not overlap what landed meanwhile (or the merged tree equals the tested one) the green test result is reused, otherwise the tests run again, and the resolver is called only on a real new conflict. Never pushes an untested tree ([T-293]).
