@@ -1,0 +1,35 @@
+from koi import detect
+
+
+def test_cpu_default_half_min_one():
+    assert detect.verify_cpu_count("", 8) == "4"
+    assert detect.verify_cpu_count("", 1) == "1"
+    assert detect.verify_cpu_count("3", 8) == "3"
+
+
+def test_parallel_verify_pytest_with_serial_fallback():
+    out = detect.parallel_verify("python3 -m pytest -q", 4)
+    assert "import xdist" in out and "pytest -q -n 4" in out and out.endswith("python3 -m pytest -q; fi")
+    assert "-n 2" in detect.parallel_verify("pytest", "2")
+
+
+def test_parallel_verify_leaves_others_alone():
+    assert detect.parallel_verify("npm test", 4) == "npm test"
+    assert detect.parallel_verify("pytest -n 2 -q", 4) == "pytest -n 2 -q"
+    assert detect.parallel_verify("pytest -n4", 4) == "pytest -n4"
+
+
+def test_related_tests_mapping():
+    tests = ["tests/test_engine.py", "tests/test_engine_more.py", "tests/test_board.py", "tests/conftest.py"]
+    assert detect.related_tests(["src/koi/engine.py", "README.md"], tests) == [
+        "tests/test_engine.py", "tests/test_engine_more.py"]
+    assert detect.related_tests(["tests/test_board.py"], tests) == ["tests/test_board.py"]
+    assert detect.related_tests(["tests/conftest.py", "docs/x.md"], tests) == []
+
+
+def test_related_first_composes_and_skips():
+    full = detect.parallel_verify("pytest -q", 2)
+    out = detect.related_first("pytest -q", ["tests/test_a.py"], full)
+    assert out == f"pytest -q tests/test_a.py && {full}"
+    assert detect.related_first("pytest -q", [], full) == full
+    assert detect.related_first("npm test", ["tests/test_a.py"]) == "npm test"
