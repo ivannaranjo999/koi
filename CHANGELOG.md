@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+## v0.6.8 (2026-12-16)
+- T-297: tighter week pacing: `billing.pace_week_full` (0.05) and `billing.pace_week_slow` (0.10) replace `pace_margin_week` (still read); `koi usage` shows `week: 38% used, 14% passed, 24 ahead (limit +10)`.
+
 ## v0.6.7 (2026-12-16)
 
-- T-297: tighter week pacing: `billing.pace_week_full` (0.05) and `billing.pace_week_slow` (0.10) replace `pace_margin_week` (still read); `koi usage` shows `week: 38% used, 14% passed, 24 ahead (limit +10)`.
 - T-300: finish before starting: parked conflict resolvers are retried before any new start and reserve the next free slot; `limits.max_merging` (default 2) holds new builds while more tickets wait in Merging; an integrate conflict on a ticket in Merging starts the resolver path at once.
 
 ## v0.6.6 (2026-12-16)
