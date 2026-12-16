@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.5.16 (2026-12-16)
 - Dashboard shell: the 11 project tabs and the long main page are regrouped into five places (Home, Board, Activity, Insights, Settings) with a sidebar (wide), a rail (tablet) or a bottom tab bar (phone), hash links like `#/board` or `#/activity/runs`, a project selector in the header and a skip link; the closed run drawer is no longer reachable with Tab (T-256)
 
 ## v0.5.15 (2026-12-16)
