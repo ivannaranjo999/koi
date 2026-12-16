@@ -39,7 +39,8 @@ def resolve(web, ticket, action, body=None, token="tok"):
 
 def test_empty_when_no_open_actions(web):
     assert get_actions(web) == []
-    assert re.search(r'id="needs"[^>]*\shidden', HTML), "the panel must start hidden"
+    assert not re.search(r'id="needs"[^>]*\shidden', HTML), "Home always shows the panel (lily-pad empty state)"
+    assert "Nothing needs you" in HTML and "lilyPad()" in HTML
 
 
 def test_blocking_first_and_resolved_ones_are_left_out(web):

@@ -33,34 +33,29 @@
 <main id="main" tabindex="-1">
   <h1 id="placeH" class="placeh" tabindex="-1">Home</h1>
   <section>
-    <div class="card needsyou home-only" id="needs" aria-labelledby="needs-h" hidden>
+    <div class="card statuscard home-only reveal" id="homeStatus" aria-labelledby="status-h">
+      <h2 id="status-h">Is koi OK?</h2>
+      <p class="statline" id="homeState">Checking…</p>
+      <div id="gateLine" class="small muted" hidden></div>
+      <dl class="facts">
+        <div><dt>Next up</dt><dd id="homeNext">…</dd></div>
+        <div><dt>Last release</dt><dd id="homeRel">…</dd></div>
+      </dl>
+    </div>
+
+    <div class="card needsyou home-only reveal" id="needs" aria-labelledby="needs-h">
       <h2 id="needs-h">Needs you <span id="needsN" class="pill"></span></h2>
       <div id="needsList"></div>
     </div>
 
-    <div class="card home-only" id="sweeps" aria-labelledby="sweeps-h" hidden>
-      <h2 id="sweeps-h">Test sweeps</h2>
-      <div id="sweepsList"></div>
+    <div class="card pondcard home-only reveal" id="pond" aria-labelledby="pond-h">
+      <h2 id="pond-h">Agents in the pond</h2>
+      <div id="agents"></div>
     </div>
 
     <div class="card home-only" id="decisions" aria-labelledby="decisions-h">
       <h2 id="decisions-h">Decisions</h2>
       <div id="decisionsList"><p class="muted small">No decisions recorded yet.</p></div>
-    </div>
-
-    <div class="card idea home-only" aria-labelledby="idea-h">
-      <h2 id="idea-h">Give the team an idea</h2>
-      <div class="row">
-        <select id="ideaProject" aria-label="Project"></select>
-        <input id="newName" placeholder="new project name (lowercase, e.g. habit-tracker)" aria-label="New project name" style="display:none">
-      </div>
-      <textarea id="ideaText" placeholder="Describe what you want. One line is fine: “Add dark mode”. The planner decides the details and splits big ideas into tickets."></textarea>
-      <div class="row">
-        <select id="ideaPriority" class="fit" aria-label="Priority"></select>
-        <label class="small"><input type="checkbox" id="ideaBug"> bug / hotfix</label>
-        <span class="muted small" id="ideaHint"></span>
-        <button class="primary" id="ideaSend">Send idea</button>
-      </div>
     </div>
 
     <div class="projects home-only" id="projects" aria-label="Projects"></div>
@@ -99,17 +94,32 @@
     </div>
   </section>
 
-  <aside class="home-only">
-    <div class="card">
-      <h2>Agents in the pond</h2>
-      <div id="gateLine" class="small muted" style="margin-bottom:8px" hidden></div>
-      <div id="agents"></div>
+  <aside class="home-only" aria-label="Secondary">
+    <div class="card idea" aria-labelledby="idea-h">
+      <h2 id="idea-h">Give the team an idea</h2>
+      <div class="row">
+        <select id="ideaProject" aria-label="Project"></select>
+        <input id="newName" placeholder="new project name (lowercase, e.g. habit-tracker)" aria-label="New project name" style="display:none">
+      </div>
+      <textarea id="ideaText" placeholder="Describe what you want. One line is fine: “Add dark mode”. The planner decides the details and splits big ideas into tickets."></textarea>
+      <div class="row">
+        <select id="ideaPriority" class="fit" aria-label="Priority"></select>
+        <label class="small"><input type="checkbox" id="ideaBug"> bug / hotfix</label>
+        <span class="muted small" id="ideaHint"></span>
+        <button class="primary" id="ideaSend">Send idea</button>
+      </div>
     </div>
-    <div class="card" style="margin-top:20px">
+
+    <div class="card" id="sweeps" aria-labelledby="sweeps-h" hidden>
+      <h2 id="sweeps-h">Test sweeps</h2>
+      <div id="sweepsList"></div>
+    </div>
+
+    <div class="card">
       <h2>What happened</h2>
       <div class="events" id="events"></div>
     </div>
-    <div class="card" style="margin-top:20px">
+    <div class="card">
       <h2>Add an existing repository</h2>
       <div class="idea">
         <input id="addRepo" placeholder="/home/you/Code/github.com/you/project" aria-label="Repository path">
@@ -140,9 +150,6 @@ document.getElementById("themeBtn").addEventListener("click", () => {
 });
 let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
 
-// Static trusted markup only (never user data): the koi drawn in SVG, same as favicon.svg.
-const KOI_SVG = '<svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0b2a33"/><path d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z" fill="#ff8a5b"/><circle cx="24" cy="31" r="2" fill="#0b2a33"/><path d="M30 27c3 2 3 6 0 8" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg>';
-function koiIcon(cls){ const e = el("span",{class:cls,"aria-hidden":"true"}); e.innerHTML = KOI_SVG; return e; }
 function el(tag, attrs={}, ...kids){
   const e = document.createElement(tag);
   for (const [k,v] of Object.entries(attrs)){
@@ -291,22 +298,52 @@ function openSettingsFor(key){
   go("settings","settings");
   setTimeout(()=>{ const f = document.querySelector(`#tab-settings input[data-key="${key}"], #tab-settings select[data-key="${key}"], #tab-settings [data-key="${key}"] input`); if (f){ f.scrollIntoView({block:"center"}); if (f.focus) f.focus(); } }, 400);
 }
+const LILY_SVG = '<svg viewBox="0 0 64 40" focusable="false" aria-hidden="true"><ellipse cx="32" cy="28" rx="26" ry="9" fill="#2f7a62"/><path d="M32 28l16-10" stroke="#0b2a33" stroke-width="3"/><circle cx="32" cy="14" r="6" fill="#ffc19c"/><circle cx="32" cy="14" r="2.4" fill="#ff8a5b"/></svg>';
+function lilyPad(){ const e = el("span",{class:"lilypad","aria-hidden":"true"}); e.innerHTML = LILY_SVG; return e; }
+// An original little koi (body, tail, fin, eye). The swimming is CSS only (.pondfish).
+const FISH_SVG = '<svg viewBox="0 0 64 32" focusable="false" aria-hidden="true"><path d="M4 16c8-12 26-14 38-4l16-8-4 12 4 12-16-8C30 30 12 28 4 16z" fill="#ff8a5b"/><path d="M20 9c6 2 9 6 9 7s-3 5-9 7" fill="#fff" opacity=".35"/><circle cx="12" cy="14" r="2" fill="#0b2a33"/></svg>';
+function pondFish(i){ const e = el("span",{class:"pondfish","aria-hidden":"true",style:`--i:${i}`}); e.innerHTML = FISH_SVG; return e; }
+function roleWord(r){ return r.role ? r.role : "agent"; }
+function renderHome(o){
+  const st = $("#homeState"), sup = o.supervisor, on = sup && sup.running;
+  const runs = o.projects.reduce((n,p)=>n+(p.active||[]).length,0);
+  const need = o.projects.reduce((n,p)=>n+((p.counts||{}).needs_human||0),0);
+  let txt, cls = "ok";
+  if (!on){ txt = "koi is not running. Start it with koi up -d."; cls = "bad"; }
+  else if (o.projects.length && o.projects.every(p=>p.paused)){ txt = "Paused by you. Nothing new starts until you resume."; cls = "warn"; }
+  else if (o.gate_line){ txt = `Waiting: ${o.gate_line}.`; cls = "warn"; }
+  else if (runs) txt = `Running: ${runs} agent${runs===1?"":"s"} working.`;
+  else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
+  else txt = "Running: ready for work.";
+  if (on && need && !txt.startsWith("Waiting")) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
+  st.className = "statline "+cls; st.textContent = txt;
+  const d = state.project, nx = $("#homeNext"), rl = $("#homeRel");
+  nx.replaceChildren(); rl.replaceChildren();
+  const planned = d ? (d.tickets||[]).filter(t=>t.status==="planned").sort((a,b)=>(a.priority||9)-(b.priority||9))[0] : null;
+  if (planned) nx.append(el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(d.name, planned.id); }}, planned.id), " ", planned.title);
+  else nx.append(d ? "Nothing is ready to start." : "…");
+  const r = d && d.release;
+  if (r && r.last_tag) rl.append(r.last_tag, ...(r.last_date ? [" · ", relEl(r.last_date)] : []));
+  else rl.append(d ? "No release yet." : "…");
+}
 function renderAgents(o){
   const gl=$("#gateLine"), ge=gateEl(o); gl.replaceChildren(); gl.hidden=!ge; if (ge) gl.append(ge);
+  renderHome(o);
   const box=$("#agents"); box.replaceChildren();
   const runs = o.projects.flatMap(p=>(p.active||[]).map(r=>({...r, project:p.name})));
   if (!runs.length){ box.append(el("div",{class:"empty"},"The pond is calm: no agent is working right now.")); return; }
-  for (const r of runs){
+  runs.forEach((r,i)=>{
     const open = state.openRun===`${r.project}/${r.id}`;
     const div = el("div",{class:"agent"},
+      el("div",{class:"lane"}, pondFish(i)),
       el("div",{class:"top"},
-        el("div",{}, koiIcon("fish"), el("strong",{}, r.role), " · ", r.project, " ", el("span",{class:"muted"}, r.ticket)),
-        el("span",{class:"tag live"}, `${r.model} · `, relEl(r.started))),
+        el("div",{}, el("strong",{}, roleWord(r)), " · ", r.project, " ", el("span",{class:"muted"}, r.ticket)),
+        el("span",{class:"tag live"}, el("span",{class:"pulse","aria-hidden":"true"}), `${r.model} · `, relEl(r.started))),
       el("div",{class:"row",style:"margin-top:8px"}, el("button",{class:"fit",onclick:()=>{ state.openRun = open?null:`${r.project}/${r.id}`; refresh(); }}, open?"Hide transcript":"Watch live"),
         el("button",{class:"fit ghost",onclick:()=>openTicket(r.project, r.ticket)}, "Ticket")));
     if (open){ const pre=el("pre",{id:"live-"+r.id},"loading…"); div.append(pre); loadTranscript(r.project, r.id, pre, true); }
     box.append(div);
-  }
+  });
 }
 async function loadTranscript(project, id, pre, follow){
   try{ const t = await api(`/api/projects/${project}/runs/${id}/transcript`); pre.textContent = t.text || "(nothing yet)"; if(follow) pre.scrollTop = pre.scrollHeight; }
@@ -352,7 +389,7 @@ async function renderProject(){
   if (!name || !state.overview || !state.overview.projects.some(p=>p.name===name)){ panel.hidden=true; return; }
   panel.hidden=false;
   let d; try{ d = await api(`/api/projects/${name}`); }catch(e){ toast(e.message,true); return; }
-  state.project = d;
+  state.project = d; if (state.overview) renderHome(state.overview);
   const p = state.overview.projects.find(x=>x.name===name);
   $("#projTitle").textContent = name;
   $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}${p.billing_mode==="subscription"?" · costs are "+SUB_COST_LABEL:""}`;
@@ -1258,13 +1295,14 @@ async function loadNeeds(){
 }
 function renderNeeds(list, error){
   const box = $("#needs");
-  if (error){ renderNeeds.last = null; box.hidden=false; $("#needsN").textContent="";$("#needsList").replaceChildren(el("p",{class:"muted small"}, "Can't load open actions: "+error)); return; }
+  if (error){ renderNeeds.last = null; $("#needsN").textContent="";$("#needsList").replaceChildren(el("p",{class:"muted small"}, "Can't load open actions: "+error)); return; }
   const key = JSON.stringify(list);
   if (key===renderNeeds.last) return;  // the page refreshes every 4 s: keep the buttons (and focus) when nothing changed
   renderNeeds.last = key;
-  box.hidden = !list.length;
+  box.classList.toggle("calm", !list.length);
   $("#needsN").textContent = list.length ? String(list.length) : "";
   const body = $("#needsList"); body.replaceChildren();
+  if (!list.length) body.append(el("div",{class:"empty lily"}, lilyPad(), el("p",{}, "Nothing needs you. The pond is calm.")));
   for (const a of list){
     const btn = el("button",{class:"primary", "aria-label":`Mark ${a.ticket} ${a.id} done`, onclick:async e=>{
       const b = e.currentTarget; b.disabled = true;
