@@ -190,8 +190,9 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
             extra += f"  {summary}"
         lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{workflow_mod.lane_label(t.status, cfg.workflow)}] {t.title} ({rating}){cost_s}{extra}")
         if t.status == "ready_to_merge" and (parked := store.get(f"merge_parked:{t.id}")):
+            reserved = t.id in (store.get("resolver_reserved") or "").split(",")
             lines.append(f"      waiting for the conflict resolver ({json.loads(parked).get('why', '')}); "
-                         "other ready tickets merge first")
+                         "other ready tickets merge first" + ("; slot reserved for the resolver" if reserved else ""))
         for r in store.resolutions(ticket_id=t.id):
             if r["kind"] != "none":
                 lines.append(f"      conflict: {resolution_text(r)}")
