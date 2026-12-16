@@ -156,3 +156,27 @@ def test_origin_and_override_three_levels(web):
     s = pv()["git.release_branch"]
     assert (s["origin"], s["value"], s["set_in_project"]) == ("machine-wide", "make a", False)
     assert "release_branch: make a" in paths.global_config().read_text()
+
+
+def test_settings_view_markup_t260():
+    """T-260: plain label first, raw key in a Details line, saved state, confirms, phone card last, 44px targets."""
+    from pathlib import Path
+    static = Path(__file__).resolve().parents[1] / "src" / "koi" / "web" / "static"
+    html = (static / "index.html").read_text()
+    css = (static / "koi.css").read_text()
+    field = html[html.index("function setField"):html.index("function renderSettings")]
+    assert 'el("span",{class:"key"},s.key)' not in field  # the key is no longer inside the label
+    assert '"Details: ", el("code",{class:"key"},s.key)' in field
+    assert "confirm(`Clear " in field
+    render = html[html.index("function renderSettings"):html.index("async function saveSettings")]
+    assert 'id:"setState",role:"status"' in render
+    assert render.index('kids.push(el("div",{class:"setfoot"}') < render.index("kids.push(phoneCard())")
+    assert "if (!confirm(`Sign out " in html[html.index("async function revokeOne"):]
+    assert "body[data-place=settings] #projPanel{height:auto" in css
+    assert ":is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance) :is(button,select,input" in css
+    assert "min-height:var(--tap)" in css
+    save = html[html.index("async function saveSettings"):html.index("async function saveSettings")+2500]
+    generic = save[save.index("else { toast(e.message, true);"):]
+    generic = generic[:generic.index("\n  }\n}")]
+    assert "renderSettings()" not in generic  # a failed save keeps the typed values
+    assert 'getElementById("setState")' in generic
