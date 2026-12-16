@@ -306,3 +306,15 @@ def test_sweep_lane_sources(cfg):
     paths.project_config("p").write_text(yaml.safe_dump({"lane": {"solo": True}}))
     (s,) = by_name(cfg, "lane.solo")
     assert "project koi.yaml" in s.detail
+
+
+def test_check_routines_silent_and_warns(cfg, monkeypatch):
+    from koi import digest
+
+    monkeypatch.setattr(digest, "attention_routines", lambda *a, **k: [])
+    assert doctor.check_routines(cfg) == []
+    rows = [{"name": "sweep", "chip": "overdue"}, {"name": "x", "chip": "failing"}, {"name": "dig", "chip": "never ran"}]
+    monkeypatch.setattr(digest, "attention_routines", lambda *a, **k: rows)
+    c = doctor.check_routines(cfg)
+    assert len(c) == 1 and not c[0].ok and not c[0].required
+    assert "sweep (overdue)" in c[0].detail and "dig (never ran)" in c[0].detail and "failing" not in c[0].detail

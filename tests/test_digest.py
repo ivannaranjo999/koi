@@ -81,3 +81,11 @@ def test_render_worst_case_line_limit(cfg):
     out = digest.render(d)
     assert len(out.splitlines()) <= 25
     assert "Usage: week" in out
+
+
+def test_digest_routines_section_only_when_needed(monkeypatch):
+    from koi import digest
+    d = digest.Digest(project="p", since="2026-01-01T00:00:00+00:00", now="2026-01-02T00:00:00+00:00")
+    assert "Routines" not in digest.render(d)
+    d.routines = [{"name": "sweep", "chip": "overdue"}]
+    assert "Routines needing attention (1):\n  sweep: overdue" in digest.render(d)
