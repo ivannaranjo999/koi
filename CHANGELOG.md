@@ -1,7 +1,14 @@
 # Changelog
 
 ## Unreleased
+
+## v0.6.9 (2026-12-16)
 - Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
+- Merging cards on the dashboard show the merge queue stage (preparing, tests running, waiting for resolver, landing) and a "no AI" tag while no resolver or programmer took part; the engine marks the ticket being pushed in `state.json` ([T-294]).
+- The turn cap of a run is learned per role and complexity (`limits.learn_turns`, `limits.max_turns_cap`; role `max_turns` is the floor, a stage `max_turns` wins); out-of-turns runs no longer lower a model's score, a model that keeps running out of turns is not routed down to, and `koi models` shows the count (T-281).
+- Board on a phone shows one stage at a time (swipe or the Stage selector); cards show the stage name and a blocked marker (T-258).
+- Merge step timings (`fetch_merge`, `verify`, `push`) are recorded in the merge decision and shown by `koi why` and the dashboard drawer; `koi cost --overhead` reports the verify minutes saved by reusing a koi check (`verify_saved_min` in JSON) (T-270)
+- Dashboard Maintenance tab lists every routine as a card with a status chip (ok/off/failing/never ran/overdue), schedule, last/next run, result or error, the off reason with a link to its setting, and a confirmed "Run now" only for runnable routines (T-263)
 
 ## v0.6.8 (2026-12-16)
 - T-297: tighter week pacing: `billing.pace_week_full` (0.05) and `billing.pace_week_slow` (0.10) replace `pace_margin_week` (still read); `koi usage` shows `week: 38% used, 14% passed, 24 ahead (limit +10)`.
@@ -12,7 +19,6 @@
 
 ## v0.6.6 (2026-12-16)
 - koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get an `auto` badge and a remembered hide filter above the board (T-267)
-- Merging cards on the dashboard show the merge queue stage (preparing, tests running, waiting for resolver, landing) and a "no AI" tag while no resolver or programmer took part; the engine marks the ticket being pushed in `state.json` ([T-294]).
 - Merge queue landing: when the base tip moved (or a push was rejected as non-fast-forward) koi re-merges on the new tip without AI; if the files it changes do not overlap what landed meanwhile (or the merged tree equals the tested one) the green test result is reused, otherwise the tests run again, and the resolver is called only on a real new conflict. Never pushes an untested tree ([T-293]).
 - Ready tickets are prepared for merging in parallel (up to `limits.max_background`, and not on an overloaded machine): each merges the base tip in its own workspace and runs its verify in its own container; pushes still happen one at a time, and a prepared merge whose base moved is prepared again ([T-292]).
 
@@ -23,7 +29,6 @@
 ## v0.6.4 (2026-12-16)
 - T-290: model escalation is per stage and role and decays one tier per success; re-plans floor only the failing role after a model-quality failure; escalated and out-of-turns runs no longer teach the learned stats; model reasons name the real cause; `koi cost --overhead` shows opus share and escalation cost.
 - Idle koi files ideas from project signals once an hour: brain warnings, tickets stuck in needs_human, expensive runs and bounce areas, merge-conflict hot spots; done ideas are not re-filed (T-266)
-- The turn cap of a run is learned per role and complexity (`limits.learn_turns`, `limits.max_turns_cap`; role `max_turns` is the floor, a stage `max_turns` wins); out-of-turns runs no longer lower a model's score, a model that keeps running out of turns is not routed down to, and `koi models` shows the count (T-281).
 
 ## v0.6.3 (2026-12-16)
 - A merge that waits for the AI conflict resolver (paused, no slot, budget) is parked and no longer blocks other ready tickets: bugs/hotfixes merge first, then clean merges, then conflicted ones; `koi status` shows the wait and logs say "merged while T-x waits" ([T-291]).
@@ -35,7 +40,6 @@
 - Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245). On a fresh install the section shows the bundled default (uiux: `ui-ux-pro-max`) that runs get; a body without `skills` is refused instead of clearing the role (T-245).
 
 
-- Board on a phone shows one stage at a time (swipe or the Stage selector); cards show the stage name and a blocked marker (T-258).
 ## v0.6.0 (2026-12-16)
 
 - Empty `git.check_command` is now auto: `koi ci-check` when CI is found, else `git.verify_command`; the merge skips its verify when the check ran it green (`covers`); exit 4/127 means parity not verified and never bounces the ticket (T-279).
@@ -49,11 +53,9 @@
 ## v0.5.22 (2026-12-16)
 - `koi issues sync` pushes every ticket to the issue mirror now and prints counts; `koi doctor` has an `issues` check when the mirror is on; README documents the mirror, token scopes and labels (T-225).
 - `koi jobs list` shows all routines with status chip and off reasons (`--json`), `koi jobs show NAME` adds history; `koi doctor` warns and the digest lists overdue, never-ran or failing routines (T-262).
-- Merge step timings (`fetch_merge`, `verify`, `push`) are recorded in the merge decision and shown by `koi why` and the dashboard drawer; `koi cost --overhead` reports the verify minutes saved by reusing a koi check (`verify_saved_min` in JSON) (T-270)
 
 ## v0.5.21 (2026-12-16)
 - Dashboard Home: a status card (running / paused / waiting and why, next up, last release), agents shown as small swimming koi with role, ticket and elapsed time, Needs you always visible with a lily-pad empty state, and the idea box, sweeps, events and add-repo moved to a side column; all motion is CSS only and off under reduced motion (T-257)
-- Dashboard Maintenance tab lists every routine as a card with a status chip (ok/off/failing/never ran/overdue), schedule, last/next run, result or error, the off reason with a link to its setting, and a confirmed "Run now" only for runnable routines (T-263)
 
 ## v0.5.20 (2026-12-16)
 - Faster merge verify: `limits.verify_cpus` (default half the cores) sets the verify container CPUs, pytest verify commands use xdist `-n` when installed (serial fallback) and run the related tests first (`git.verify_related_first`) (T-269)
