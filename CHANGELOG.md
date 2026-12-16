@@ -2,6 +2,8 @@
 
 ## Unreleased
 - `koi jobs list` shows all routines with status chip and off reasons (`--json`), `koi jobs show NAME` adds history; `koi doctor` warns and the digest lists overdue, never-ran or failing routines (T-262).
+
+## v0.5.21 (2026-12-16)
 - Dashboard Home: a status card (running / paused / waiting and why, next up, last release), agents shown as small swimming koi with role, ticket and elapsed time, Needs you always visible with a lily-pad empty state, and the idea box, sweeps, events and add-repo moved to a side column; all motion is CSS only and off under reduced motion (T-257)
 
 ## v0.5.20 (2026-12-16)
