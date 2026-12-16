@@ -3,6 +3,8 @@
 ## Unreleased
 - The turn cap of a run is learned per role and complexity (`limits.learn_turns`, `limits.max_turns_cap`; role `max_turns` is the floor, a stage `max_turns` wins); out-of-turns runs no longer lower a model's score, a model that keeps running out of turns is not routed down to, and `koi models` shows the count (T-281).
 
+## v0.6.0 (2026-12-16)
+
 - Empty `git.check_command` is now auto: `koi ci-check` when CI is found, else `git.verify_command`; the merge skips its verify when the check ran it green (`covers`); exit 4/127 means parity not verified and never bounces the ticket (T-279).
 - Add `koi ci-check [--ref HEAD]` (`koi.ci_parity`): CI parity for any repo using `koi.ci.detect_ci`, one run per available runtime version, exit 4 when a CI runtime is missing; `scripts/ci_check.py` is now a wrapper.
 - New `koi.ci` detects CI test/install commands and runtime versions from GitHub/GitLab CI files without AI; `koi doctor` shows verify and check commands with their source and warns about missing CI runtimes; `Detected` gains `check_command`/`check_source` (T-277).
