@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi issues sync` pushes every ticket to the issue mirror now and prints counts; `koi doctor` has an `issues` check when the mirror is on; README documents the mirror, token scopes and labels (T-225).
 - `koi jobs list` shows all routines with status chip and off reasons (`--json`), `koi jobs show NAME` adds history; `koi doctor` warns and the digest lists overdue, never-ran or failing routines (T-262).
 
 ## v0.5.21 (2026-12-16)

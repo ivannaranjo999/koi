@@ -413,7 +413,7 @@ def check_sweep_lane(cfg: Config) -> list[Check]:
 
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_routines):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_routines, check_issues):
         checks.extend(fn(cfg))
     return checks
 
@@ -433,6 +433,28 @@ def check_routines(cfg: Config) -> list[Check]:
     if not bad:
         return []
     return [Check("routines", False, ", ".join(bad), "see `koi jobs list`; run one with `koi jobs run NAME`", required=False)]
+
+
+def check_issues(cfg: Config) -> list[Check]:
+    """Issue mirror: only when issues.mode is mirror. Never prints the token; a network failure is a warning."""
+    if cfg.issues.mode != "mirror":
+        return []
+    from koi.issues import setup
+    try:
+        provider, found, problem = setup.resolve(cfg)
+    except Exception as e:  # noqa: BLE001
+        return [Check("issues", False, f"could not read the git remote: {type(e).__name__}", required=False)]
+    if provider is None:
+        return [Check("issues", False, problem, "see README 'Issue mirror'", required=False)]
+    where = f"{found[0]} {found[2]}"
+    try:
+        ok, msg = provider.check()
+    except Exception as e:  # noqa: BLE001
+        return [Check("issues", False, f"{where}: token set, check failed ({type(e).__name__})",
+                      "network or host problem; the mirror retries by itself", required=False)]
+    if not ok:
+        return [Check("issues", False, f"{where}: token set, {msg}", "check the token scope (issues write)", required=False)]
+    return [Check("issues", True, f"{where}: token set, {msg}")]
 
 
 def doctor(cfg: Config) -> tuple[str, int]:
