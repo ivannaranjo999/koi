@@ -81,6 +81,7 @@
         <button data-tab="summary" role="tab" aria-selected="false">Project summary</button>
       </div>
       <div id="boardTop"></div>
+      <div class="stagebar" hidden><label for="stageSel">Stage</label><select id="stageSel" aria-describedby="stageHelp"></select><span id="stageHelp" class="muted small">Swipe the board or pick a stage</span></div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
       <div id="tab-runs" hidden><div id="overheadPanel" class="card" hidden></div><div id="runsTable"></div></div>
@@ -212,6 +213,23 @@ function prioOf(t){ return Number(t.priority)||3; }
 function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
 function byPriority(a,b){ return (prioOf(a)-prioOf(b)) || (ticketNum(a.id)-ticketNum(b.id)); }
 function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n} ${PRIORITIES[n]||""}`.trim()); }
+// Plain stage names for cards and the phone Stage selector (filled from the board's columns on each render).
+const STAGE_NAMES = {};
+function stageLabel(st){ return STAGE_NAMES[st] || st; }
+// The Stage selector lists the board's columns. Rebuild its options only when the list changes, so an open picker isn't reset every refresh.
+function fillStageSelect(board){
+  const sel = $("#stageSel");
+  const ids = [...board.querySelectorAll(".col")].map(c=>c.dataset.st);
+  const key = ids.join(",");
+  if (sel.dataset.ids === key) return;
+  sel.dataset.ids = key;
+  sel.replaceChildren(...ids.map(st=>el("option",{value:st}, stageLabel(st))));
+}
+// Jump to a stage: the board snaps to that column. Reduced-motion users get an instant jump.
+$("#stageSel").addEventListener("change", e=>{
+  const col = document.querySelector(`#tab-board .col[data-st="${CSS.escape(e.target.value)}"]`);
+  if (col) col.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline:"start", block:"nearest"});
+});
 
 function bytes(n){ const u=["B","KB","MB","GB","TB"]; let v=n||0, i=0; while(v>=1024 && i<u.length-1){ v/=1024; i++; } return (i?v.toFixed(1):String(v))+" "+u[i]; }
 
@@ -301,6 +319,23 @@ function openSettingsFor(key){
 }
 const LILY_SVG = '<svg class="lilysvg" viewBox="0 0 64 40" focusable="false" aria-hidden="true"><ellipse class="leaf" cx="32" cy="28" rx="26" ry="9"/><path class="st" d="M32 28l16-10" stroke-width="3"/><circle class="p" cx="32" cy="14" r="6"/><circle class="c" cx="32" cy="14" r="2.4"/></svg>';
 function lilyPad(){ const e = el("span",{class:"lilypad","aria-hidden":"true"}); e.innerHTML = LILY_SVG; return e; }
+// Shared list rows (T-259): one component for Runs, History, Models, Maintenance. koi.css shows a table at >= 768px
+// and stacked, labelled rows below; each cell carries its column name in data-label for the stacked layout.
+// Columns in WIDE_COLS take a full line in the stacked layout (long text).
+const WIDE_COLS = new Set(["message","why","result","runs (judged/total)"]);
+function rowsTable(heads, rows, label, emptyText){
+  if (!rows.length) return emptyState(emptyText || "Nothing to show yet.", true);
+  const tb = el("tbody",{}, ...rows);
+  for (const tr of tb.children) [...tr.children].forEach((td,i)=>{ if (heads[i]){ td.setAttribute("data-label", heads[i]); if (WIDE_COLS.has(heads[i])) td.classList.add("wide"); } else td.classList.add("act"); });
+  return el("div",{class:"rowswrap"}, el("table",{class:"rows","aria-label":label||null}, el("thead",{}, el("tr",{}, ...heads.map(h=>el("th",{scope:"col"}, h||el("span",{class:"sr"},"actions"))))), tb));
+}
+// Empty state: a lily pad (or ripples) and one plain sentence.
+function emptyState(text, ripple){ return el("div",{class:"empty lily"}, ripple ? el("span",{class:"ripples","aria-hidden":"true"}) : lilyPad(), el("p",{}, text)); }
+// A small meter whose fill grows as it scrolls into view (CSS only: .fillview); the number stays readable next to it.
+function miniMeter(frac, label){
+  const pct = Math.max(0, Math.min(100, Math.round((frac||0)*100)));
+  return el("span",{class:"mini"}, el("span",{class:"mbar fillview",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":pct,"aria-label":label}, el("i",{style:`width:${pct}%`})), el("span",{class:"mval"}, pct+"%"));
+}
 // An original little koi (body, tail, fin, eye). The swimming is CSS only (.pondfish).
 const FISH_SVG = '<svg class="fishsvg" viewBox="0 0 64 32" focusable="false" aria-hidden="true"><path class="f" d="M4 16c8-12 26-14 38-4l16-8-4 12 4 12-16-8C30 30 12 28 4 16z"/><path class="p" d="M20 9c6 2 9 6 9 7s-3 5-9 7" opacity=".35"/><circle class="w" cx="12" cy="14" r="2"/></svg>';
 function pondFish(i){ const e = el("span",{class:"pondfish","aria-hidden":"true",style:`--i:${i}`}); e.innerHTML = FISH_SVG; return e; }
@@ -354,7 +389,7 @@ async function loadTranscript(project, id, pre, follow){
 function renderDeps(name, d){
   const box = $("#tab-deps"); const g = d.deps; const keep = box.querySelector(".dg"); const keepLeft = keep ? keep.scrollLeft : 0;
   box.replaceChildren();
-  if (!g.nodes.length){ box.append(el("div",{class:"empty"},"No tickets yet.")); return; }
+  if (!g.nodes.length){ box.append(emptyState("No tickets yet.")); return; }
   const cp = g.critical_path;
   const nDone = g.nodes.filter(n=>n.status==="done").length;
   const cb = el("input",{type:"checkbox",id:"depsShowDone",onchange:e=>{state.depsShowDone=e.target.checked; renderDeps(name,d);}}); cb.checked = !!state.depsShowDone;
@@ -423,14 +458,16 @@ async function renderProject(){
     `Hide koi-autogenerated tickets (${auto})`)));
   if (auto && state.hideAuto) d = {...d, tickets:d.tickets.filter(t=>!t.autogenerated)};
   const lists = {};
-  for (const {id:st,title:label} of (d.columns||COLS.map(([id,title])=>({id,title})))){
+  const columns = d.columns||COLS.map(([id,title])=>({id,title}));
+  for (const c of columns) STAGE_NAMES[c.id] = c.title;
+  for (const {id:st,title:label} of columns){
     let ts = d.tickets.filter(t=>t.status===st);
     if (!ts.length && (st==="paused"||st==="needs_human"||st==="split")) continue;
     if (st==="done") ts = ts.slice(-12).reverse();
     else ts = [...ts].sort(byPriority);
     if (st==="done" && !state.doneOpen) ts = [];   // collapsed: count and link only
     const cards = el("div",{class:"cards", "data-st":st});
-    const col = el("div",{class:"col"}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
+    const col = el("div",{class:"col","data-st":st}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
     lists[st] = cards;
     if (st==="done"){   // collapsed to the count so every column fits; the link shows the latest 12
       const n = d.tickets.filter(t=>t.status==="done").length;
@@ -438,18 +475,22 @@ async function renderProject(){
       if (n) col.append(el("button",{class:"ghost",type:"button","aria-expanded":String(!!state.doneOpen),onclick:()=>{ state.doneOpen=!state.doneOpen; renderProject(); }}, state.doneOpen ? "Hide done" : `Show latest ${Math.min(n,12)}`));
     }
     for (const t of ts){
-      cards.append(el("div",{class:"tk",tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
-        el("div",{class:"id"}, t.id),
+      const blocked = !!(t.blocked || t.status==="needs_human");
+      cards.append(el("div",{class:"tk"+(blocked?" blk":""),tabindex:0,role:"button",onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
+        el("div",{class:"idline"}, el("span",{class:"id"}, t.id), el("span",{class:"stage"}, stageLabel(t.status))),
         el("div",{class:"t"}, t.autogenerated ? [el("span",{class:"tag auto",title:"Filed by koi itself from project signals"}, "auto"), " ", t.title.replace(/^koi-autogenerated:\s*/, "")] : t.title),
         t.split_summary ? el("div",{class:"muted small"}, t.split_summary) : null,
         el("div",{class:"tags"},
           prioTag(t),
+          blocked ? el("span",{class:"tag blk"}, "blocked") : null,
           t.status==="needs_human" ? el("span",{class:"tag warn"}, "waiting for you") : null,
           t.role_tag ? el("span",{class:"tag"+(t.run?" live":"")}, t.role_tag) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
           t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,
           t.cost ? el("span",{class:"tag"}, money(t.cost)) : null,
           t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
+          t.merge_stage ? el("span",{class:"tag merge-"+t.merge_stage.stage, title:"Merge queue"}, t.merge_stage.label) : null,
+          t.merge_stage && t.merge_stage.no_ai ? el("span",{class:"tag"}, "no AI") : null,
           t.replans ? el("span",{class:"tag"}, `re-planned ${t.replans}×`) : null)));
     }
     if (!ts.length && !(st==="done" && d.tickets.some(t=>t.status==="done"))) cards.append(el("div",{class:"muted small"},"—"));
@@ -457,16 +498,16 @@ async function renderProject(){
   }
   for (const [st,c] of Object.entries(lists)) c.scrollTop = keepTop[st] || 0;
   board.scrollLeft = keepLeft;
+  fillStageSelect(board);
   renderDeps(name, d);
   // runs
   if (state.tab==="runs") loadOverhead(name);
   const runs = $("#runsTable"); runs.replaceChildren();
-  const tb = el("tbody");
-  for (const r of d.runs) tb.append(el("tr",{},
+  const runRows = d.runs.map(r=>el("tr",{},
     el("td",{}, r.id), el("td",{}, r.ticket), el("td",{}, r.role), el("td",{title:r.model_reason||""}, r.model), el("td",{}, r.outcome||r.status),
     el("td",{}, money(r.cost)), el("td",{}, r.turns), el("td",{}, relEl(r.started)),
-    el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(name,r)},"transcript"))));
-  runs.append(el("table",{}, el("thead",{}, el("tr",{}, ...["run","ticket","role","model","outcome","cost","turns","age",""].map(h=>el("th",{},h)))), tb));
+    el("td",{}, el("button",{class:"ghost","aria-label":`transcript of run ${r.id}`,onclick:()=>openRun(name,r)},"transcript"))));
+  runs.append(runRows.length ? rowsTable(["run","ticket","role","model","outcome","cost","turns","age",""], runRows, "Agent runs") : emptyState("No agent runs yet.", true));
   // release
   const rl = d.release || {unreleased:[]};
   $("#relTab").textContent = rl.unreleased.length ? `Release (${rl.unreleased.length})` : "Release";
@@ -481,10 +522,10 @@ async function renderProject(){
       ? `Last release check (${fmtTime(rl.decision.at)}): ${rl.decision.action} — ${rl.decision.reason}` + (rl.rules ? ` · rules: ${rl.rules.mode}, release_every ${rl.rules.release_every}` : "")
       : "No release check yet."),
     rl.failed ? el("div",{class:"idlebox",role:"alert"}, "Last automatic release attempt: "+rl.failed) : null,
-    none ? el("div",{class:"empty"},"Nothing merged since the last release.")
+    none ? emptyState("Nothing merged since the last release.")
          : el("ul",{id:"unreleased","aria-label":"Unreleased tickets"}, ...rl.unreleased.map(t=>el("li",{}, el("b",{},t.id), t.title))));
   // summary
-  $("#tab-summary").replaceChildren(d.summary ? el("pre",{style:"max-height:none"}, d.summary) : el("div",{class:"empty"},"The planner writes this the first time it plans."));
+  $("#tab-summary").replaceChildren(d.summary ? el("pre",{style:"max-height:none"}, d.summary) : emptyState("The planner writes this the first time it plans."));
   // events
   const ev = $("#events"); ev.replaceChildren();
   for (const e of d.events) ev.append(el("div",{class:"ev "+e.kind}, el("div",{class:"k"}, relEl(e.ts), ` · ${e.kind}${e.ticket?" · "+e.ticket:""}`), el("div",{}, e.message.split("\n")[0])));
@@ -567,16 +608,16 @@ async function renderHistory(name){
     ...(h.inflight||[]).map(b=>el("span",{class:"tag"}, `${b.name} @ ${b.sha.slice(0,7)}`)),
     ...(h.tags||[]).slice(-8).map(t=>el("span",{class:"tag"}, `🏷 ${t.name}`)));
   const warn = h.note ? el("div",{class:"empty"}, h.note) : null;
-  if (!h.commits.length){ box.replaceChildren(...[info, el("div",{class:"empty"}, h.note || "No commits yet.")].slice(h.source==="none"?1:0)); state.seenCommits=seenSet; return; }
-  const tb = el("tbody",{});
+  if (!h.commits.length){ box.replaceChildren(...[info, emptyState(h.note || "No commits yet.", true)].slice(h.source==="none"?1:0)); state.seenCommits=seenSet; return; }
+  const tr = [];
   for (const c of h.commits){
     const fresh = !first && !seenSet.has(c.sha); seenSet.add(c.sha);
-    tb.append(el("tr",{class:fresh?"fresh":"",tabindex:0,role:"button",onclick:()=>openCommit(name,c.sha),onkeydown:e=>{if(e.key==="Enter")openCommit(name,c.sha);}},
+    tr.push(el("tr",{class:fresh?"fresh":"",tabindex:0,role:"button",onclick:()=>openCommit(name,c.sha),onkeydown:e=>{if(e.key==="Enter")openCommit(name,c.sha);}},
       el("td",{}, c.short), el("td",{}, c.subject, ...c.refs.map(r=>el("span",{class:"tag",style:"margin-left:6px"}, r))),
       el("td",{}, c.author), el("td",{}, relEl(c.ts))));
   }
   state.seenCommits = seenSet;
-  box.replaceChildren(info, ...(warn?[warn]:[]), el("table",{}, el("thead",{}, el("tr",{}, ...["commit","message","author","age"].map(x=>el("th",{},x)))), tb));
+  box.replaceChildren(info, ...(warn?[warn]:[]), rowsTable(["commit","message","author","age"], tr, "Commits"));
 }
 async function openCommit(project, sha){
   let c; try{ c = await api(`/api/projects/${project}/commits/${sha}`); }catch(e){ toast(e.message,true); return; }
@@ -617,6 +658,7 @@ async function loadOverhead(name){
   if (!s){ box.hidden = true; return; }
   const o = d.report.overlap;
   box.replaceChildren(el("h2",{},"Multi-agent overhead, last 7 days"),
+    s.reread_share==null ? null : el("div",{class:"ohmeter"}, el("span",{class:"muted small"},"Re-read share"), miniMeter(s.reread_share, "re-read share of input tokens")),
     el("div",{class:"tags"},
       el("span",{class:"tag"}, `${s.tickets} tickets · ${s.runs} runs`),
       el("span",{class:"tag"}, `${s.tokens} tokens`),
@@ -632,7 +674,7 @@ async function loadOverhead(name){
 async function loadModels(){
   const pane = $("#tab-models"); if (!state.selected) return;
   let d; try{ d = await api(`/api/projects/${state.selected}/models`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load model scores: "+e.message)); return; }
-  if (!d.rows.length){ pane.replaceChildren(el("div",{class:"empty"},"No data yet: scores appear once agent runs have been judged.")); return; }
+  if (!d.rows.length){ pane.replaceChildren(emptyState("No data yet: scores appear once agent runs have been judged.")); return; }
   const min = d.min_samples;
   const unused = d.rows.filter(r=>!r.judged).length;
   const rows = state.modelsShowUnused ? d.rows : d.rows.filter(r=>r.judged>0);
@@ -641,34 +683,40 @@ async function loadModels(){
     el("p",{class:"muted small"},"A run is \"judged\" when a reviewer or tester gave a verdict on it. Only judged runs count towards a model's score."+(min?` A model needs at least ${min} judged runs before koi trusts its score.`:"")),
     el("label",{class:"small"}, cb, ` show unused (${unused} rows with no judged runs hidden by default)`));
   const pct = x=> x==null ? "-" : Math.round(x*100)+"%";
-  const th = a=>el("thead",{}, el("tr",{}, ...a.map(h=>el("th",{},h))));
-  const scores = el("table",{}, th(["role","tool","model","complexity","risk","runs (judged/total)","success","avg cost","avg tokens"]),
-    el("tbody",{}, ...rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.tool), el("td",{},r.model), el("td",{},r.complexity||"-"), el("td",{},r.risk||"-"),
-      el("td",{},r.judged<min ? `${r.judged} of ${min} judged runs needed (too few samples; ${r.total} total)` : `${r.judged}/${r.total}`), el("td",{},pct(r.success_rate)), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens)))));
-  const picks = el("table",{}, th(["role","complexity","risk","would pick now","why"]),
-    el("tbody",{}, ...d.picks.map(p=>el("tr",{}, el("td",{},p.role), el("td",{},p.complexity||"-"), el("td",{},p.risk||"-"), el("td",{},p.model), el("td",{},p.reason)))));
+  const scores = rowsTable(["role","tool","model","complexity","risk","runs (judged/total)","success","avg cost","avg tokens"],
+    rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.tool), el("td",{},r.model), el("td",{},r.complexity||"-"), el("td",{},r.risk||"-"),
+      el("td",{},r.judged<min ? `${r.judged} of ${min} judged runs needed (too few samples; ${r.total} total)` : `${r.judged}/${r.total}`), el("td",{},r.success_rate==null?pct(r.success_rate):miniMeter(r.success_rate, `success rate of ${r.model} for ${r.role}`)), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens))), "Model scores", "No judged runs yet. Tick \"show unused\" to see every row.");
+  const picks = rowsTable(["role","complexity","risk","would pick now","why"],
+    d.picks.map(p=>el("tr",{}, el("td",{},p.role), el("td",{},p.complexity||"-"), el("td",{},p.risk||"-"), el("td",{},p.model), el("td",{},p.reason))), "Models koi would pick now", "No picks yet.");
   pane.replaceChildren(el("h2",{},"Scores"), intro, scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
 }
 
-// ---- Maintenance tab: idle jobs from /api/projects/<n>/jobs, "Run now" posts to .../jobs/<name>/run.
+// ---- Maintenance tab: every routine from /api/projects/<n>/jobs (routines.overview), "Run now" posts to .../jobs/<name>/run.
+const CHIP_CLASS = {ok:"ok", off:"", failing:"bad", "never ran":"warn", overdue:"warn"};
 async function loadMaintenance(msg){
   const pane = $("#tab-maintenance"); if (!state.selected) return;
-  let d; try{ d = await api(`/api/projects/${state.selected}/jobs`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load jobs: "+e.message)); return; }
-  if (!d.jobs.length){ pane.replaceChildren(el("div",{class:"empty"},"No idle jobs to show (or the repository is not visible from here).")); return; }
-  const th = el("thead",{}, el("tr",{}, ...["job","schedule","last run","next run","result",""].map(h=>el("th",{},h))));
-  const rows = d.jobs.map(j=>{
-    const btn = el("button",{class:"fit",disabled:!j.enabled||j.running,onclick:async()=>{
-      btn.disabled = true; btn.textContent = "Running...";
+  let d; try{ d = await api(`/api/projects/${state.selected}/jobs`); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load routines: "+e.message)); return; }
+  if (!d.jobs.length){ pane.replaceChildren(emptyState("No routines to show (or the repository is not visible from here).", true)); return; }
+  const cards = d.jobs.map(j=>{
+    const chip = j.chip || (j.enabled ? "ok" : "off");
+    const run = j.runnable ? el("button",{class:"fit",disabled:!j.enabled||j.running,onclick:async()=>{
+      if (!confirm(`Run "${j.title||j.name}" now?`)) return;
+      run.disabled = true; run.textContent = "Running...";
       try{ const r = await api(`/api/projects/${state.selected}/jobs/${encodeURIComponent(j.name)}/run`, {}); loadMaintenance(r.message||"done"); }
       catch(e){ loadMaintenance("Not run: "+e.message); }
-    }},"Run now");
-    const next = !j.enabled ? "disabled" : j.running ? "running" : (j.next_run ? [fmtTime(j.next_run)," (",relTime(j.next_run),")"].join("") : "-");
-    return el("tr",{}, el("td",{title:j.title||""},j.name), el("td",{},j.schedule||"-"),
-      el("td",{}, j.last_run ? relEl(j.last_run) : "never"), el("td",{},next),
-      el("td",{}, (j.last_ok===false?"FAILED: ":"")+(j.last_result||"-")), el("td",{},btn));
+    }},"Run now") : null;
+    const next = !j.enabled ? "-" : j.running ? "running now" : (j.next_run ? `${fmtTime(j.next_run)} (${relTime(j.next_run)})` : "-");
+    const line = (k,v)=>el("div",{class:"mrow"}, el("span",{class:"muted small"},k), el("span",{},v));
+    const why = j.reason ? el("div",{class:"small muted"}, j.reason, j.setting ? [" · setting ", el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openSettingsFor(j.setting); }}, j.setting)] : "") : null;
+    return el("li",{class:"mcard"},
+      el("div",{class:"mhead"}, el("strong",{title:j.name}, j.title||j.name), el("span",{class:"tag "+(CHIP_CLASS[chip]||"")}, chip), run),
+      el("div",{class:"small muted"}, j.schedule||""), why,
+      line("Last run", j.last_run ? relEl(j.last_run) : "never"), line("Next run", next),
+      j.last_ok===false && j.last_error ? el("div",{class:"mfail small"}, "Error: "+j.last_error)
+        : j.last_result ? line("Result", j.last_result) : null);
   });
-  pane.replaceChildren(el("p",{class:"muted small"},"Free housekeeping koi does when no agent is running."),
-    msg ? el("p",{},msg) : "", el("table",{}, th, el("tbody",{}, ...rows)));
+  pane.replaceChildren(el("p",{class:"muted small"},"Everything koi does by itself, with no AI tokens. \"Run now\" appears only where it is safe."),
+    msg ? el("p",{role:"status"},msg) : "", el("ul",{class:"mlist"}, ...cards));
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
@@ -1375,7 +1423,8 @@ function decisionList(list, withTicket){
     relEl(d.ts), " ",
     withTicket && d.ticket_id ? el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(d.project, d.ticket_id); }}, d.ticket_id) : null,
     withTicket && d.ticket_id ? " " : "",
-    el("span",{class:"tag"}, d.kind), " ", `${d.choice} - ${d.reason}`)));
+    el("span",{class:"tag"}, d.kind), " ", `${d.choice} - ${d.reason}`,
+    d.timing ? el("div",{class:"muted small"}, d.timing) : null)));
 }
 async function loadDecisions(){
   const box = $("#decisionsList");
@@ -1527,6 +1576,7 @@ function applyRoute(focus){
   if (place!=="home"){
     for (const t of ALL_TABS) $("#tab-"+t).hidden = (t!==tab);
     $("#boardTop").hidden = (tab!=="board");
+    document.querySelector(".stagebar").hidden = $("#tab-board").hidden;
     if (routed && (state.tab!==tab || focus!==undefined)) showTab(tab);
     state.tab = tab;
   }

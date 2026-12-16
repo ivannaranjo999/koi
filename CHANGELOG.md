@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v0.6.9 (2026-12-16)
+- Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
+- Merging cards on the dashboard show the merge queue stage (preparing, tests running, waiting for resolver, landing) and a "no AI" tag while no resolver or programmer took part; the engine marks the ticket being pushed in `state.json` ([T-294]).
+- The turn cap of a run is learned per role and complexity (`limits.learn_turns`, `limits.max_turns_cap`; role `max_turns` is the floor, a stage `max_turns` wins); out-of-turns runs no longer lower a model's score, a model that keeps running out of turns is not routed down to, and `koi models` shows the count (T-281).
+- Board on a phone shows one stage at a time (swipe or the Stage selector); cards show the stage name and a blocked marker (T-258).
+- Merge step timings (`fetch_merge`, `verify`, `push`) are recorded in the merge decision and shown by `koi why` and the dashboard drawer; `koi cost --overhead` reports the verify minutes saved by reusing a koi check (`verify_saved_min` in JSON) (T-270)
+- Dashboard Maintenance tab lists every routine as a card with a status chip (ok/off/failing/never ran/overdue), schedule, last/next run, result or error, the off reason with a link to its setting, and a confirmed "Run now" only for runnable routines (T-263)
+
 ## v0.6.8 (2026-12-16)
 - T-297: tighter week pacing: `billing.pace_week_full` (0.05) and `billing.pace_week_slow` (0.10) replace `pace_margin_week` (still read); `koi usage` shows `week: 38% used, 14% passed, 24 ahead (limit +10)`.
 
