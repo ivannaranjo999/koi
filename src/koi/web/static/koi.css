@@ -387,7 +387,7 @@ body[data-place=settings] :is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintena
 .sethd label.name,.setf .sethd .name{margin:0}
 .setf .name{font-weight:600;font-size:var(--fs-md)}
 .setf .details code.key{font-family:var(--mono);font-size:var(--fs-xs);background:none;border:0;padding:0;color:var(--muted)}
-.setf .help{color:var(--text);opacity:.85}
+.setf .help{color:var(--text)}
 #tab-settings>.setbar{position:sticky;top:var(--hdr,76px);z-index:2;padding:10px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);box-shadow:var(--shadow)}
 .setstate{flex:1 1 100%;font-size:var(--fs-sm);color:var(--ok);min-height:1em}
 .setstate:empty{display:none}

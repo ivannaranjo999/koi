@@ -175,3 +175,8 @@ def test_settings_view_markup_t260():
     assert "body[data-place=settings] #projPanel{height:auto" in css
     assert ":is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance) :is(button,select,input" in css
     assert "min-height:var(--tap)" in css
+    save = html[html.index("async function saveSettings"):html.index("async function saveSettings")+2500]
+    generic = save[save.index("else { toast(e.message, true);"):]
+    generic = generic[:generic.index("\n  }\n}")]
+    assert "renderSettings()" not in generic  # a failed save keeps the typed values
+    assert 'getElementById("setState")' in generic

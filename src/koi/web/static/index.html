@@ -796,7 +796,8 @@ async function saveSettings(extraChanges, reset, okMsg){
     SET.saved = {msg:"Not saved: "+e.message, bad:true};
     if (e.errors){ SET.errors = e.errors; toast(e.message, true); renderSettings();
       const bad = document.querySelector('#tab-settings [aria-invalid="true"]'); if (bad) bad.focus(); }
-    else { toast(e.message, true); renderSettings(); }
+    else { toast(e.message, true);  // keep what the user typed: update only the status line
+      const st = document.getElementById("setState"); if (st){ st.textContent = SET.saved.msg; st.classList.add("bad"); } }
   }
 }
 
