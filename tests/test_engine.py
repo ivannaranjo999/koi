@@ -1727,3 +1727,63 @@ def test_unknown_reset_warns_once_until_known_again(cfg):
     u.session.resets = None
     e.note_gate(budget.gate())
     assert len(timing_events()) == 2
+
+
+def _finish_first_setup(cfg):
+    cfg.git.auto_merge = True
+    cfg.limits.conflict_resolver = True
+    cfg.billing.max_parallel = 1
+    e = make_engine(cfg, happy_agent, FixedBudget(1))
+    m = e.board.create("Merging one", status="ready_to_merge", role="programmer", branch="koi/m")
+    new = e.board.create("New build", status="planned", role="programmer", priority=1)
+    e._parked_merge[m.id] = {"why": "no free slot"}
+    return e, m, new
+
+
+def test_finish_first_resolver_starts_before_higher_priority_build(cfg):
+    e, m, new = _finish_first_setup(cfg)
+    merged = []
+    e.merge = lambda t: (merged.append(t.id), e._unpark_merge(t.id))
+    e.schedule()
+    assert merged == [m.id]
+
+
+def test_finish_first_reserves_slot_while_resolver_waits(cfg):
+    e, m, new = _finish_first_setup(cfg)
+    e._resolver_blocker = lambda active=None: "no free resolver slot"
+    e.merge = lambda t: None
+    tried = []
+    e.try_start = lambda t, role: tried.append(t.id) or True
+    e.schedule()
+    assert tried == [] and e.store.get("resolver_reserved") == m.id
+    cfg.billing.max_parallel = 2  # a second slot is free for others
+    e.budget.allowed = 2
+    e.schedule()
+    assert tried == [new.id]
+
+
+def test_max_merging_blocks_new_builds_but_not_planning(cfg):
+    cfg.billing.max_parallel = 3
+    cfg.limits.max_merging = 1
+    cfg.limits.plan_ahead = 10
+    e = make_engine(cfg, happy_agent, FixedBudget(3))
+    for n in range(2):
+        e.board.create(f"M{n}", status="ready_to_merge", role="programmer", branch=f"koi/m{n}")
+    build = e.board.create("Build", status="planned", role="programmer")
+    idea = e.board.create("Idea", status="backlog", role="planner")
+    ids = [t.id for t, _ in e.candidates()]
+    assert build.id not in ids and idea.id in ids
+    cfg.limits.max_merging = 2
+    assert build.id in [t.id for t, _ in e.candidates()]
+
+
+def test_paused_gate_starts_nothing_then_resolver_first(cfg):
+    e, m, new = _finish_first_setup(cfg)
+    merged = []
+    e.merge = lambda t: (merged.append(t.id), e._unpark_merge(t.id))
+    e.store.set("paused", "1")
+    e.schedule()
+    assert merged == []
+    e.store.set("paused", None)
+    e.schedule()
+    assert merged == [m.id]
