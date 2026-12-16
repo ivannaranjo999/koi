@@ -33,6 +33,7 @@
 - Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245). On a fresh install the section shows the bundled default (uiux: `ui-ux-pro-max`) that runs get; a body without `skills` is refused instead of clearing the role (T-245).
 
 
+- Board on a phone shows one stage at a time (swipe or the Stage selector); cards show the stage name and a blocked marker (T-258).
 ## v0.6.0 (2026-12-16)
 
 - Empty `git.check_command` is now auto: `koi ci-check` when CI is found, else `git.verify_command`; the merge skips its verify when the check ran it green (`covers`); exit 4/127 means parity not verified and never bounces the ticket (T-279).
