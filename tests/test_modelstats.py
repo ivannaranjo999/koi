@@ -4,7 +4,7 @@ import datetime as dt
 import sqlite3
 
 from koi import modelstats
-from koi.config import LearningConfig
+from koi.config import LearningConfig, ModelsConfig
 from koi.store import Store
 from test_engine import happy_agent, make_engine, run_until_quiet
 
@@ -272,7 +272,7 @@ def test_model_that_runs_out_of_turns_is_not_routed_down_to(tmp_path):
     table = modelstats.scores(s, NOW, 30)
     c = modelstats.choose(table, "claude", "programmer", "medium", "normal", MODELS, 1, LearningConfig(), 1.0, 0, stuck)
     assert c.tier == 1 and "skipped haiku: ran out of turns" in c.reason
-    rep = modelstats.report(s, type("C", (), {"models": __import__("koi.config", fromlist=["x"]).ModelsConfig(),
+    rep = modelstats.report(s, type("C", (), {"models": ModelsConfig(),
                                               "roles": {}})(), NOW)
     assert any(r["model"] == "haiku" and r["out_of_turns"] == 12 for r in rep["rows"])
     assert "no turns" in modelstats.report_text(rep)

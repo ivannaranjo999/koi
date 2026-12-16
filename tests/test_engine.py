@@ -1727,3 +1727,46 @@ def test_unknown_reset_warns_once_until_known_again(cfg):
     u.session.resets = None
     e.note_gate(budget.gate())
     assert len(timing_events()) == 2
+
+
+def _cap_engine(cfg, seen):
+    def script(role, spec):
+        seen.append(spec.max_turns)
+        happy_agent(role, spec)
+    return make_engine(cfg, script)
+
+
+def _started_event(e):
+    return " | ".join(" ".join(str(x) for x in tuple(ev)) for ev in e.store.events() if "turns" in " ".join(str(x) for x in tuple(ev)))
+
+
+def test_start_run_turn_cap_learned_stage_and_fixed(cfg):
+    import dataclasses
+
+    # no history: floor x complexity factor, shown in the run_started event
+    seen = []
+    e = _cap_engine(cfg, seen)
+    base = cfg.roles["programmer"].max_turns
+    _planned(e)
+    e.tick()
+    assert seen[-1] >= base and seen[-1] <= 3 * base
+    assert f"{seen[-1]} turns" in str(_started_event(e))
+
+    # an explicit stage max_turns wins verbatim
+    seen = []
+    e = _cap_engine(cfg, seen)
+    orig = e._stage
+    e._stage = lambda t, role=None: dataclasses.replace(orig(t, role), max_turns=7)
+    _planned(e)
+    e.tick()
+    assert seen[-1] == 7 and "stage max_turns" in str(_started_event(e))
+
+
+def test_start_run_learn_turns_false_uses_role_cap(cfg):
+    seen = []
+    cfg.limits.learn_turns = False
+    e = _cap_engine(cfg, seen)
+    _planned(e)
+    e.tick()
+    assert seen == [cfg.roles["programmer"].max_turns]
+    assert "fixed role cap" in str(_started_event(e))
