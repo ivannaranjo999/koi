@@ -1123,7 +1123,9 @@ class Engine:
             self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
         if gate.reason != self._last_gate_reason:
             self.store.event("budget", gate.reason)
-            self._decide("pacing", f"{gate.allowed} slot(s)", gate.reason)
+            text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, len(self.store.active_runs())),
+                                 with_resume=False, with_setting=False)
+            self._decide("pacing", f"{gate.allowed} slot(s)", text or gate.reason)
             self._last_gate_reason = gate.reason
         self._note_timing()
         for warning in getattr(self.budget, "warnings", lambda: [])():

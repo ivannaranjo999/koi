@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The slow-down text matches what is running: `Slowed to A of M agents: …` while the running agents fit, `Slowing down: R agents running, no new agent starts until N finish …` when more run than allowed, `Pausing: the R running agents finish, then koi waits until …` at zero allowed, `Paused: …` when idle; same wording in `koi status`, the dashboard, Telegram `/status` and the pacing decision (T-298)
 
 ## v0.6.6 (2026-12-16)
 - koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get an `auto` badge and a remembered hide filter above the board (T-267)

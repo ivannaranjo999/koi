@@ -52,3 +52,28 @@ def test_gate_line_resume_time():
 def test_html_has_gate_line_and_settings_link(web):
     html = (server.STATIC / "index.html").read_text()
     assert 'id="gateLine"' in html and "openSettingsFor" in html
+
+
+def _g(allowed, **kw):
+    return {"kind": "session_pace", "allowed": allowed, "max": 3, "message": "Paused: old", "numbers": "session 52% used, 41% of the window passed", **kw}
+
+
+def test_gate_text_cases():
+    n = "session 52% used, 41% of the window passed"
+    assert ops.gate_text(_g(2), running=2) == f"Slowed to 2 of 3 agents: {n}"
+    assert ops.gate_text(_g(1), running=0) == f"Slowed to 1 of 3 agents: {n}"
+    assert ops.gate_text(_g(1), running=2) == f"Slowing down: 2 agents running, no new agent starts until 1 finishes (limit now 1 of 3: {n})"
+    assert ops.gate_text(_g(1), running=3) == f"Slowing down: 3 agents running, no new agent starts until 2 finish (limit now 1 of 3: {n})"
+    assert ops.gate_text(_g(0), running=2) == "Pausing: the 2 running agents finish, then koi waits"
+    assert ops.gate_text(_g(0), running=1) == "Pausing: the 1 running agent finishes, then koi waits"
+    assert ops.gate_text(_g(0), running=0) == "Paused: old"
+
+
+def test_gate_text_resume_and_old_state():
+    resume = "2026-12-16T20:00:00+00:00"
+    assert ops.gate_text(_g(0, resume_at=resume), running=2).startswith("Pausing: the 2 running agents finish, then koi waits until ")
+    assert "back to full about" in ops.gate_text(_g(2, resume_at=resume), running=1)
+    old = {"kind": "slow_band", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: x"}
+    assert ops.gate_text(old) == "Slowed to 1 of 3 agents: x"
+    assert ops.gate_text(old, running=2) == "Slowed to 1 of 3 agents: x"  # no numbers: old message
+    assert ops.gate_text({**_g(1), "running": 2}).startswith("Slowing down: 2 agents running")

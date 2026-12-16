@@ -421,7 +421,8 @@ class Supervisor:
         return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
                 "message": message, "reason": gate.reason,
                 "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
-                "setting": getattr(gate, "setting", None)}
+                "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
+                "running": sum(len(e.store.active_runs()) for e in self.engines.values())}
 
     def write_state(self, running: bool = True) -> None:
         usage = self.sub_budget._cache if self.sub_budget else None
