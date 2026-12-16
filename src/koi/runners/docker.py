@@ -107,7 +107,31 @@ def agent_image_hash() -> str:
     return h.hexdigest()[:16]
 
 
-def build_image(tag: str, browser: bool = True) -> int:
-    return subprocess.call(["docker", "build", "--label", f"koi.code={agent_image_hash()}",
-                            "--label", f"koi.browser={1 if browser else 0}",
-                            "--build-arg", f"KOI_BROWSER={1 if browser else 0}", "-t", tag, str(image_dir())])
+IMAGE_TOOLS = ("claude", "codex")  # agent CLIs the Dockerfile can install (`KOI_TOOLS`)
+
+
+def parse_tools(value: str | list[str] | None) -> list[str] | None:
+    """`--tools claude,codex` -> ["claude", "codex"]; None/empty = the Dockerfile default (claude only).
+    Raises ValueError for a tool the image cannot install."""
+    if value is None:
+        return None
+    items = value.split(",") if isinstance(value, str) else list(value)
+    tools = [t.strip() for t in items if t and t.strip()]
+    bad = [t for t in tools if t not in IMAGE_TOOLS]
+    if bad:
+        raise ValueError(f"unknown image tool {bad[0]!r} (use {', '.join(IMAGE_TOOLS)})")
+    return list(dict.fromkeys(tools)) or None
+
+
+def build_command(tag: str, browser: bool = True, tools: list[str] | None = None) -> list[str]:
+    """The `docker build` argv. Without `tools` it is exactly the old command (Dockerfile default: claude)."""
+    cmd = ["docker", "build", "--label", f"koi.code={agent_image_hash()}",
+           "--label", f"koi.browser={1 if browser else 0}",
+           "--build-arg", f"KOI_BROWSER={1 if browser else 0}"]
+    if tools:  # the label lets `koi update` rebuild with the same tools
+        cmd += ["--build-arg", f"KOI_TOOLS={','.join(tools)}", "--label", f"koi.tools={','.join(tools)}"]
+    return cmd + ["-t", tag, str(image_dir())]
+
+
+def build_image(tag: str, browser: bool = True, tools: list[str] | None = None) -> int:
+    return subprocess.call(build_command(tag, browser, tools))
