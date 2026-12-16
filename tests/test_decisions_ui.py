@@ -87,3 +87,17 @@ def test_cli_why(home, tmp_path, capsys):
     assert "merge: merged - checks passed" in capsys.readouterr().out
     assert cli.main(["-p", "webby", "why", t.id.lower()]) == 0
     assert "merge: merged - checks passed" in capsys.readouterr().out
+
+
+def test_cli_why_release_shows_input(home, tmp_path, capsys):
+    from koi import cli
+    from test_supervisor_web import make_repo
+    from koi import projects
+    projects.init_project(make_repo(tmp_path, "webby2"), "webby2")
+    cfg = load_project("webby2")
+    st = Store(cfg.db_path)
+    st.decision("release", "wait", "T-1 belongs to T-0", None, {"tickets": ["T-1 x"], "lines": ["- a"], "open_children": {"T-0": ["T-2"]}})
+    st.decision("release", "release", "small model: yes, ok", None, {"prompt": "PROMPT line1\nline2"})
+    assert cli.main(["-p", "webby2", "why", "release"]) == 0
+    out = capsys.readouterr().out
+    assert "PROMPT line1" in out and "the model was not asked" in out and "T-0" in out

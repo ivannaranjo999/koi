@@ -3320,11 +3320,10 @@ class Engine:
         except Exception:
             return None
 
-    def _ask_release_model(self, tickets: list, lines: list[str]) -> tuple[bool, str]:
+    def _ask_release_model(self, tickets: list, lines: list[str], prompt: str) -> tuple[bool, str]:
         """Ask the small model (injectable: `self.release_model_fn(prompt, model) -> text`). Any failure: no."""
         from koi import release as release_mod
 
-        prompt = release_mod.release_prompt([f"{t.id} {t.title}" for t in tickets], lines)
         try:
             fn = self.release_model_fn or release_mod.ask_model
             answer = release_mod.parse_answer(fn(prompt, self.cfg.models.small))
@@ -3352,9 +3351,15 @@ class Engine:
             return self._apply_max_wait(d), False
         d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
                                idle, blocked_long, settled, g.release_debounce_minutes)
+        data: dict[str, Any] = {"tickets": [f"{t.id} {t.title}" for t in tickets], "lines": lines[:40],
+                                "open_children": open_children, "commits": commits}
         if d.action == "unsure":
-            if g.release == "auto" and g.release_ask_model:
-                yes, why = self._ask_release_model(tickets, lines)
+            if not lines:
+                d = release_mod.Decision("wait", "no unreleased changelog lines to judge (not asking the model)", True)
+            elif g.release == "auto" and g.release_ask_model:
+                prompt = release_mod.release_prompt(data["tickets"], lines)
+                data["prompt"] = prompt
+                yes, why = self._ask_release_model(tickets, lines, prompt)
                 d = release_mod.Decision("release" if yes else "wait", f"small model: {'yes' if yes else 'no'}, {why}",
                                          not yes)
             else:
@@ -3363,7 +3368,7 @@ class Engine:
         self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason,
                                                             "blocked": d.blocked}))
         self.store.event("release_check", f"{d.action}: {d.reason}")
-        self._decide("release", d.action, d.reason)
+        self._decide("release", d.action, d.reason, data=data)
         return self._apply_max_wait(d), True
 
     def _release_settled(self) -> bool:

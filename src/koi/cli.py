@@ -465,6 +465,9 @@ def cmd_show(args) -> int:
 def cmd_why(args) -> int:
     cfg = _cfg(args)
     store, board = _stores(cfg)
+    if (args.id or "").lower() == "release":
+        print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
+        return 0
     tid = _pick_ticket(args, board, "why")
     if tid is None:
         return 1
