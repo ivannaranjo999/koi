@@ -405,6 +405,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `limits.max_bounces` | int | `3` | ≥ 0 | no | project and machine-wide | review/test rejections before re-planning |
 | `limits.max_conflict_retries` | int | `3` | ≥ 0 | no | project and machine-wide | merge conflicts sent back for a rebase before a human is asked |
 | `limits.max_background` | int | `2` | ≥ 1 | no | project and machine-wide | non-AI commands (tests, rule commands) running at once in the background |
+| `limits.verify_cpus` | str | `""` |  | no | project and machine-wide | CPUs of the merge verify run (empty: half the machine's cores); pytest commands use xdist -n when installed |
 | `limits.conflict_resolver` | bool | `true` |  | no | project and machine-wide | on a merge conflict try automatic rules, then a small resolver agent, before the programmer |
 | `limits.max_replans` | int | `1` | ≥ 0 | no | project and machine-wide | times the planner re-plans a stuck ticket before a human is asked |
 | `limits.plan_ahead` | int | `1` | ≥ 1 | no | project and machine-wide | planned-but-not-started tickets per project |
@@ -427,6 +428,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `git.verify_command` | str | `null` | or null | no | project and machine-wide | run on the merged code before pushing (null: skip) |
 | `git.co_author` | str | `null` | or null | no | project and machine-wide | Co-authored-by credit on commits: "Name <email>" (e.g. a GitHub noreply address) instead of the requester's git identity, or off for none (null: the requester) |
 | `git.commit_identity` | enum | `human-author` | human-author \| koi-author \| off | no | project and machine-wide | who authors commits: human-author (the requester or git.co_author authors, koi is co-author), koi-author (koi authors, requester co-authors), off (no credit) |
+| `git.verify_related_first` | bool | `true` |  | no | project and machine-wide | pytest verify: run the tests related to the change first (a failure stops at once); the full suite always follows |
 | `git.verify_timeout_min` | int | `20` | ≥ 1 | no | project and machine-wide | minutes the verify command may run |
 | `git.check_command` | str | `""` |  | no | project and machine-wide | full check koi runs once on the ticket branch after the tester passes, without AI (empty: verify_command; off: none; a different command means merge verifies again) |
 | `git.check_timeout_min` | int | `0` | ≥ 0 | no | project and machine-wide | minutes the check may run (0: verify_timeout_min) |

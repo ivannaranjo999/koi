@@ -174,3 +174,56 @@ def summary_lines(d: Detected) -> list[str]:
 
 LOCAL_NOTE = ("Docker was not found or is not running. The local runner runs agents directly on your machine "
               "without isolation; Docker isolates them.")
+
+
+_PYTEST_START = re.compile(r"^\s*(python3? -m pytest|pytest)(?=\s|$)")
+_HAS_N = re.compile(r"(^|\s)(-n\s*\S+|--numprocesses\b)")
+
+
+def verify_cpu_count(setting: str = "", cores: int | None = None) -> str:
+    """`limits.verify_cpus`: the setting, or half the machine's cores (at least 1) when empty."""
+    if str(setting).strip():
+        return str(setting).strip()
+    import os
+    n = cores if cores is not None else (os.cpu_count() or 2)
+    return str(max(1, n // 2))
+
+
+def is_pytest(cmd: str) -> bool:
+    return bool(_PYTEST_START.match(cmd or ""))
+
+
+def parallel_verify(cmd: str, cpus: str | int) -> str:
+    """Run a pytest verify command with xdist (`-n <cpus>`) when the package is installed, serially otherwise.
+    Other commands, and pytest commands that already have `-n`, are returned unchanged."""
+    cmd = (cmd or "").strip()
+    if not is_pytest(cmd) or _HAS_N.search(cmd):
+        return cmd
+    return f"if python3 -c 'import xdist' 2>/dev/null; then {cmd} -n {cpus}; else {cmd}; fi"
+
+
+def related_tests(changed: list[str], test_files: list[str]) -> list[str]:
+    """Test files related to the changed files: a changed `tests/test_*.py` itself, and for `src/<pkg>/mod.py`
+    every `tests/test_mod*.py` (test_files: the repo's test files, relative paths)."""
+    out: list[str] = []
+    for f in changed:
+        name = f.rsplit("/", 1)[-1]
+        if f in test_files and name.startswith("test_") and f not in out:
+            out.append(f)
+        if name.endswith(".py") and not name.startswith("test_") and name != "__init__.py":
+            stem = name[:-3]
+            for t in test_files:
+                tn = t.rsplit("/", 1)[-1]
+                if tn.startswith(f"test_{stem}") and t not in out:
+                    out.append(t)
+    return sorted(out)
+
+
+def related_first(cmd: str, related: list[str], full: str | None = None) -> str:
+    """`pytest -q <related>` before the full command `full` (default cmd); `&&`: a related failure stops at once."""
+    full = full or cmd
+    if not related or not is_pytest(cmd):
+        return full
+    import shlex
+    prefix = _PYTEST_START.match(cmd).group(1)
+    return f"{prefix} -q {' '.join(shlex.quote(r) for r in related)} && {full}"
