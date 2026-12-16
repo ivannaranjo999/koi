@@ -386,7 +386,8 @@ def ticket_detail(name: str, tid: str) -> dict:
                  "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
                 for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"], []),
             "decisions": _part(warnings, "decisions", lambda: [
-                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False)} for d in store.decisions(t.id, 20)], []),
+                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False),
+                 "timing": ops.merge_timing_text(d)} for d in store.decisions(t.id, 20)], []),
             "warnings": warnings}
 
 

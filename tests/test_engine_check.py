@@ -34,6 +34,8 @@ def test_check_runs_in_koi_then_merge_reuses_it(cfg):
     why = " ".join(d["reason"] for d in e.store.decisions(t.id))
     assert "verify reused from koi check 1" in why and "full check passed" in why
     assert e.store.get(f"check_result:{t.id}") is None and e.store.get(f"check:{t.id}") is None
+    m = next(d for d in e.store.decisions(t.id) if d["kind"] == "merge")["data"]
+    assert m["verify"] == "reused" and m["saved_s"] == 0 and "push" in m["timings"] and "verify" not in m["timings"]
 
 
 def test_check_failure_bounces_with_output(cfg):

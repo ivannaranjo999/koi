@@ -123,6 +123,30 @@ def decision_text(d: dict, ticket: bool = True) -> str:
     return f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
 
 
+_STEP_ORDER = {"fetch_merge": 0, "verify": 1, "push": 2, "release": 3}  # stored JSON may sort keys
+
+
+def merge_timing_text(d: dict) -> str:
+    """`Merge timing: fetch_merge 3s, verify 41s, push 2s (verify ran)` from a merge decision; "" for old
+    decisions without `timings` (or any malformed data)."""
+    if not isinstance(d, dict) or d.get("kind") != "merge":
+        return ""
+    data = d.get("data")
+    tm = data.get("timings") if isinstance(data, dict) else None
+    if not isinstance(tm, dict):
+        return ""
+    parts = [f"{k} {v:.0f}s" if v >= 1 else f"{k} <1s" for k, v in sorted(tm.items(), key=lambda kv: _STEP_ORDER.get(kv[0], 9)) if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    if not parts:
+        return ""
+    note = ""
+    if data.get("verify") == "reused":
+        saved = data.get("saved_s")
+        note = " (verify reused" + (f", saved ~{saved / 60:.1f} min" if isinstance(saved, (int, float)) and saved else "") + ")"
+    elif data.get("verify") == "ran":
+        note = " (verify ran)"
+    return "Merge timing: " + ", ".join(parts) + note
+
+
 def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: str | None = None) -> str:
     """`kind="release"`: release decisions only, each followed by its exact input (model prompt, tickets, lines)."""
     rows = store.decisions(tid, limit if not kind else 500)
@@ -131,7 +155,12 @@ def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: 
     if not rows:
         return f"no decisions recorded for {tid} yet" if tid else "no decisions recorded yet"
     if not kind:
-        return "\n".join(decision_text(d, ticket=tid is None) for d in rows)
+        lines = []
+        for d in rows:
+            lines.append(decision_text(d, ticket=tid is None))
+            if tid and (mt := merge_timing_text(d)):
+                lines.append("    " + mt)
+        return "\n".join(lines)
     out = []
     for d in rows:
         out.append(decision_text(d, ticket=False))

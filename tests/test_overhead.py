@@ -161,3 +161,35 @@ def test_overlap_real_shared_file_without_changelog(env, tmp_path, use_repo):
     run(store, b, "programmer", 1, 10, 40)
     o = overhead.overlaps(overhead._runs(store, None), board, store, repo=repo)
     assert o["pairs"] == [{"tickets": [a, b], "shared": ["src/x.py"]}]
+
+
+def test_verify_saved_minutes_sum_and_missing_data(env):
+    store, board = env
+    store.decision("merge", "merged", "old merge", "T-1", None)  # old decision without data
+    store.decision("merge", "merged", "ran", "T-2", {"verify": "ran", "timings": {"verify": 60.0}})
+    store.decision("merge", "merged", "reused", "T-3", {"verify": "reused", "saved_s": 90.0, "timings": {}})
+    store.decision("merge", "merged", "reused", "T-4", {"verify": "reused", "saved_s": 30.0})
+    rep = overhead.report(store, board)
+    assert rep["verify_saved_min"] == 2.0
+    assert "minutes saved" in overhead.report_text(rep)
+    assert overhead.verify_saved_min(store, "2999-01-01T00:00:00+00:00") == 0.0
+
+
+def test_merge_timing_text_and_why(env):
+    from koi import ops
+    store, _ = env
+    store.decision("merge", "merged", "old", "T-1", None)
+    store.decision("merge", "merged", "new", "T-2", {"verify": "reused", "saved_s": 120.0,
+                                                    "timings": {"fetch_merge": 3.2, "push": 1.0}})
+    assert ops.merge_timing_text(store.decisions("T-1")[0]) == ""
+    out = ops.decisions_text(store, "T-2")
+    assert "Merge timing: fetch_merge 3s, push 1s (verify reused, saved ~2.0 min)" in out
+    assert "Merge timing" not in ops.decisions_text(store, "T-1")
+    assert ops.merge_timing_text({"kind": "merge", "data": {"timings": "bad"}}) == ""
+
+
+def test_merge_timing_text_orders_steps_and_marks_sub_second():
+    from koi.ops import merge_timing_text
+    d = {"kind": "merge", "data": {"timings": {"push": 0.3, "verify": 41.2, "fetch_merge": 2.4}, "verify": "ran"}}
+    assert merge_timing_text(d) == "Merge timing: fetch_merge 2s, verify 41s, push <1s (verify ran)"
+    assert merge_timing_text("not a dict") == "" and merge_timing_text({"kind": "merge"}) == ""

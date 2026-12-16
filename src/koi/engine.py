@@ -2584,7 +2584,8 @@ class Engine:
         ws = self._adopt_ws(t, ws)
         members = ctx.pop("members", None) or [t]
         self._merges[t.id] = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote,
-                              "members": [m.id for m in members], "base": self._prep_base.get(t.id), **ctx}
+                              "members": [m.id for m in members], "base": self._prep_base.get(t.id),
+                              "verify_t0": time.monotonic(), **ctx}
         cmd, cpus = self._verify_plan(ws, related=kind == "merge")
         timeout = g.verify_timeout_min * 60
         runner = self.runner
@@ -2640,7 +2641,9 @@ class Engine:
                                       ctx.get("tries", 0))
                     else:
                         self._complete_merge(t, members, ws, ctx["info"], ctx["remote"], ctx["resolved"], code,
-                                             output, tries=ctx.get("tries", 0))
+                                             output, tries=ctx.get("tries", 0),
+                                             timings={**(ctx.get("timings") or {}),
+                                                      "verify": time.monotonic() - ctx.get("verify_t0", time.monotonic())})
             except gitops.GitError as e:
                 self.notify(f"{ctx['ticket']}: auto-merge failed, will retry: {e}", ctx["ticket"], kind="error")
             except Exception as e:  # noqa: BLE001 - one bad merge must not stop the loop
@@ -2667,6 +2670,7 @@ class Engine:
         it ends (`_finish_resolver`), then the programmer handoff (`_conflict`, not a bounce). `resolved` maps
         member id -> how its conflict was resolved ({"how": "auto"|"resolver", "extra": [...], "diff": ...})."""
         g, repo = self.cfg.git, self.cfg.repo
+        t0 = time.monotonic()  # per call, so a resumed merge after a resolver doesn't count the resolver's time
         grouped = len(members) > 1
         info = gitops.git("rev-parse", "HEAD", cwd=ws)
         for i in range(start, len(members)):
@@ -2693,18 +2697,41 @@ class Engine:
             gitops.abort_merge(ws)
             self._conflict_to_programmer(m, members, i, files)
             return False
+        timings: dict[str, float] = {}
+        timings["fetch_merge"] = time.monotonic() - t0
         reused = self._reusable_check(members, ws, resolved)
         if reused:
-            return self._complete_merge(t, members, ws, info, remote, resolved, 0, "", reused=reused)
+            return self._complete_merge(t, members, ws, info, remote, resolved, 0, "", reused=reused, timings=timings)
         if g.verify_command:
-            if self._submit_verify("merge", t, ws, remote, members=members, info=info, resolved=resolved):
+            if self._submit_verify("merge", t, ws, remote, members=members, info=info, resolved=resolved,
+                                   timings=timings):
                 return False  # tests run in the background; `_complete_merge` finishes the merge
+            v0 = time.monotonic()
             with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
                 cmd, cpus = self._verify_plan(ws)
                 code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
+            timings["verify"] = time.monotonic() - v0
         else:
             code, output = 0, ""
-        return self._complete_merge(t, members, ws, info, remote, resolved, code, output)
+        return self._complete_merge(t, members, ws, info, remote, resolved, code, output, timings=timings)
+
+    def _verify_saved_s(self) -> float:
+        """Median seconds of the last 5 verifies that ran (earlier merge decisions); 0 when none."""
+        import statistics
+        durs: list[float] = []
+        try:
+            for d in self.store.decisions(None, 300):
+                data = d.get("data") or {}
+                if d.get("kind") != "merge" or data.get("verify") != "ran":
+                    continue
+                v = (data.get("timings") or {}).get("verify")
+                if isinstance(v, (int, float)):
+                    durs.append(float(v))
+                if len(durs) >= 5:
+                    break
+        except Exception:  # noqa: BLE001 - a statistic must not stop a merge
+            return 0.0
+        return round(statistics.median(durs), 1) if durs else 0.0
 
     def _remerge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
                  resolved: dict[str, dict], old_base: str, tries: int = 0) -> bool:
@@ -2772,7 +2799,8 @@ class Engine:
             return 0
 
     def _complete_merge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
-                        resolved: dict[str, dict], code: int, output: str, reused: int = 0, tries: int = 0) -> bool:
+                        resolved: dict[str, dict], code: int, output: str, reused: int = 0, tries: int = 0,
+                        timings: dict[str, float] | None = None) -> bool:
         """The merge in ws is verified (`code`/`output` of the verify command): record a failure, or publish.
         A rejected push (the tip moved) goes through `_remerge`, like a base that moved during the tests."""
         g, repo = self.cfg.git, self.cfg.repo
@@ -2798,6 +2826,7 @@ class Engine:
                     f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
             self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
             return False
+        p0 = time.monotonic()
         self._landing = t.id
         try:
             gitops.publish_merge(repo, ws, info, remote, g.work_branch)
@@ -2812,6 +2841,13 @@ class Engine:
             return self._remerge(t, members, ws, info, remote, resolved, old, tries)
         finally:
             self._landing = None
+        timings = {**(timings or {}), "push": time.monotonic() - p0}
+        timings = {k: round(v, 1) for k, v in timings.items()}
+        extra_data: dict = {"timings": timings}
+        if g.verify_command:
+            extra_data["verify"] = "reused" if reused else "ran"
+            if reused:
+                extra_data["saved_s"] = self._verify_saved_s()
         ids = [m.id for m in members]
         for m in members:
             self.store.set(f"resolver:{m.id}", None)
@@ -2831,7 +2867,7 @@ class Engine:
             self._decide("merge", "merged", (f"verify reused from koi check {reused}, " if reused else "checks passed, ")
                          + f"merged into {g.work_branch}{together}", m.id,
                          {"sha": info[:12], "conflict": resolved.get(m.id, {}).get("how", "none"),
-                          **({"verify_reused": reused} if reused else {})})
+                          **({"verify_reused": reused} if reused else {}), **extra_data})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
         if grouped:

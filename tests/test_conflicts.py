@@ -190,6 +190,26 @@ def test_real_conflict_is_fixed_by_the_resolver_then_verified_and_pushed(cfg, tm
     assert not (agent.seen[0].workdir / "repo").exists()  # workspace cleaned up
 
 
+def test_fetch_merge_timing_after_a_resolver_counts_only_the_resumed_call(cfg, tmp_path, monkeypatch):
+    # T-270: the resolver's time (here a clock jump of 1e6 s while it runs) must not end up in fetch_merge
+    import time as time_mod
+    from koi import engine as engine_mod
+    cfg.git.verify_command = "make test"
+    e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
+                             {"app.py": _replace(1, "feature\n")})
+    assert e.merge(t) is False  # the first _merge_from call stops at the conflict
+    real = time_mod.monotonic
+    monkeypatch.setattr(engine_mod.time, "monotonic", lambda: real() + 1e6)
+    settle(e)
+    e.check_runs()
+    settle(e)
+    settle(e)
+    assert e.board.get(t.id).status == "done"
+    m = next(d for d in e.store.decisions(t.id) if d["kind"] == "merge")["data"]
+    assert 0 <= m["timings"]["fetch_merge"] < 60
+    assert m["verify"] == "ran" and 0 <= m["timings"]["verify"] < 60
+
+
 def test_resolver_human_actions_are_recorded_on_the_ticket(cfg, tmp_path):
     action = {"what": "Confirm the merged API wording", "why": "both sides rename the same field",
               "how": "read app.py", "blocking": False}
