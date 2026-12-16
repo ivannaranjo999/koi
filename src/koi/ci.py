@@ -58,9 +58,20 @@ def _classify(script: str, info: CiInfo) -> None:
                     info.test.append(part)
 
 
+class _Loader(yaml.SafeLoader):
+    """SafeLoader without the float resolver, so an unquoted `3.10` stays "3.10" (not 3.1)."""
+
+
+# New dict with new lists: SafeLoader's shared table stays untouched for the rest of the process.
+_Loader.yaml_implicit_resolvers = {
+    ch: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:float"]
+    for ch, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
+}
+
+
 def _load(path: Path):
     try:
-        return yaml.safe_load(path.read_text(errors="replace"))
+        return yaml.load(path.read_text(errors="replace"), Loader=_Loader)
     except (OSError, yaml.YAMLError, ValueError):
         return None
 

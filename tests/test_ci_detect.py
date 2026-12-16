@@ -112,3 +112,30 @@ def test_fallback_keeps_install_and_labels_ci_file(tmp_path):
     i = detect_ci(tmp_path)
     assert not i.found and i.install == ["pip install -e ."]
     assert "(no CI file)" not in i.source
+
+
+def test_unquoted_versions_stay_strings(tmp_path):
+    wf(tmp_path, """
+jobs:
+  t:
+    strategy:
+      matrix:
+        python-version: [3.10, 3.12]
+        node-version: [18, 20]
+    steps:
+      - uses: actions/setup-go@v5
+        with:
+          go-version: 1.20
+      - run: pytest
+""")
+    i = detect_ci(tmp_path)
+    assert i.runtimes == {"python": ["3.10", "3.12"], "node": ["18", "20"], "go": ["1.20"]}
+
+
+def test_global_safe_loader_untouched():
+    import yaml
+
+    import koi.ci  # noqa: F401
+
+    assert yaml.safe_load("v: 3.10")["v"] == 3.1
+    assert yaml.safe_load("v: 1")["v"] == 1
