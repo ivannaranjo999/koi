@@ -12,7 +12,7 @@
 <body data-place="home">
 <a class="skip" id="skipLink" href="#main">Skip to content</a>
 <header>
-  <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0b2a33"/><path d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z" fill="#ff8a5b"/><circle cx="24" cy="31" r="2" fill="#0b2a33"/><path d="M30 27c3 2 3 6 0 8" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
+  <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle class="w" cx="32" cy="32" r="30"/><path class="f" d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z"/><circle class="w" cx="24" cy="31" r="2"/><path class="l" d="M30 27c3 2 3 6 0 8" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
   <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
   <label class="projsel"><span class="muted small">Project</span> <select id="projSel" aria-label="Project"></select></label>
   <button id="themeBtn" class="ghost themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">◐</button>
@@ -299,10 +299,10 @@ function openSettingsFor(key){
   go("settings","settings");
   setTimeout(()=>{ const f = document.querySelector(`#tab-settings input[data-key="${key}"], #tab-settings select[data-key="${key}"], #tab-settings [data-key="${key}"] input`); if (f){ f.scrollIntoView({block:"center"}); if (f.focus) f.focus(); } }, 400);
 }
-const LILY_SVG = '<svg viewBox="0 0 64 40" focusable="false" aria-hidden="true"><ellipse cx="32" cy="28" rx="26" ry="9" fill="#2f7a62"/><path d="M32 28l16-10" stroke="#0b2a33" stroke-width="3"/><circle cx="32" cy="14" r="6" fill="#ffc19c"/><circle cx="32" cy="14" r="2.4" fill="#ff8a5b"/></svg>';
+const LILY_SVG = '<svg class="lilysvg" viewBox="0 0 64 40" focusable="false" aria-hidden="true"><ellipse class="leaf" cx="32" cy="28" rx="26" ry="9"/><path class="st" d="M32 28l16-10" stroke-width="3"/><circle class="p" cx="32" cy="14" r="6"/><circle class="c" cx="32" cy="14" r="2.4"/></svg>';
 function lilyPad(){ const e = el("span",{class:"lilypad","aria-hidden":"true"}); e.innerHTML = LILY_SVG; return e; }
 // An original little koi (body, tail, fin, eye). The swimming is CSS only (.pondfish).
-const FISH_SVG = '<svg viewBox="0 0 64 32" focusable="false" aria-hidden="true"><path d="M4 16c8-12 26-14 38-4l16-8-4 12 4 12-16-8C30 30 12 28 4 16z" fill="#ff8a5b"/><path d="M20 9c6 2 9 6 9 7s-3 5-9 7" fill="#fff" opacity=".35"/><circle cx="12" cy="14" r="2" fill="#0b2a33"/></svg>';
+const FISH_SVG = '<svg class="fishsvg" viewBox="0 0 64 32" focusable="false" aria-hidden="true"><path class="f" d="M4 16c8-12 26-14 38-4l16-8-4 12 4 12-16-8C30 30 12 28 4 16z"/><path class="p" d="M20 9c6 2 9 6 9 7s-3 5-9 7" opacity=".35"/><circle class="w" cx="12" cy="14" r="2"/></svg>';
 function pondFish(i){ const e = el("span",{class:"pondfish","aria-hidden":"true",style:`--i:${i}`}); e.innerHTML = FISH_SVG; return e; }
 function roleWord(r){ return r.role ? r.role : "agent"; }
 function renderHome(o){

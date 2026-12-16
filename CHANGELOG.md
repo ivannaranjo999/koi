@@ -2,6 +2,7 @@
 
 ## Unreleased
 - koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get an `auto` badge and a remembered hide filter above the board (T-267)
+- Dashboard palette is now really the pastel koi carp one in both themes: soft navy pond, pastel coral, gold, cream and jade (dark); off-white paper with a navy top bar and side menu (light); no raw colours left in components or logo SVGs, all text pairs AA and test-checked; the favicon uses the palette, done tickets use a `--done-text` colour instead of opacity (AA), and the light-theme header project picker is readable again (T-276).
 
 ## v0.6.4 (2026-12-16)
 - T-290: model escalation is per stage and role and decays one tier per success; re-plans floor only the failing role after a model-quality failure; escalated and out-of-turns runs no longer teach the learned stats; model reasons name the real cause; `koi cost --overhead` shows opus share and escalation cost.
