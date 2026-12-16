@@ -100,7 +100,7 @@ textarea{resize:vertical;min-height:84px}
   *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
 /* ---------- page rules (moved from index.html) ---------- */
-header{display:flex;align-items:center;gap:18px;padding:16px 24px;border-bottom:1px solid var(--line);background:var(--hdr-bg);backdrop-filter:blur(6px);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header{display:flex;align-items:center;gap:14px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--hdr-bg);backdrop-filter:blur(6px);position:sticky;top:0;z-index:5;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:.5px}
 .brand small{font-weight:400;color:var(--muted);font-size:13px}
 .dot{width:10px;height:10px;flex:0 0 10px!important;border-radius:50%;display:inline-block;background:var(--muted)}
@@ -113,7 +113,7 @@ header{display:flex;align-items:center;gap:18px;padding:16px 24px;border-bottom:
 .bar{position:relative;height:8px;border-radius:6px;background:var(--inset2);overflow:hidden;border:1px solid var(--line)}
 .bar>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad));}
 .bar>b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.6}
-main{padding:20px 24px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;max-width:1600px;margin:0 auto}
+main{padding:20px 24px 20px calc(24px + var(--nav-w,0px));display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;max-width:1600px;margin:0 auto}
 @media (min-width:701px){.gate-compact{display:none}}
 @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
 .card{background:linear-gradient(180deg,var(--card),var(--card-end));border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
@@ -196,12 +196,12 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px
 .ev.done .k,.ev.ready_to_merge .k{color:var(--ok)}
 .ev.idle .k{color:var(--idle)}
 .decfeed{list-style:none;margin:0;padding:0;font-size:13px}.decfeed li{padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);visibility:hidden;transition:transform .2s,visibility .2s;display:flex;flex-direction:column;box-shadow:-20px 0 40px rgba(0,0,0,.35)}
 .shots{display:flex;flex-wrap:wrap;gap:8px}
 .shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
 .shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .shots img{display:block;width:100%;max-width:160px;height:auto}
-.drawer.open{transform:none}
+.drawer.open{transform:none;visibility:visible}
 .drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
 .drawer .bd{padding:16px 18px;overflow:auto;flex:1}
 details{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--panel)}
@@ -294,8 +294,45 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 .qr svg{display:block;width:184px;height:184px}
 .devtab{width:100%;border-collapse:collapse;font-size:13px}
 .devtab th,.devtab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+/* ---------- shell (T-256): five places; sidebar >=1100px, rail 701-1099px, bottom bar <=700px ---------- */
+.skip{position:absolute;left:12px;top:-60px;z-index:var(--z-toast);padding:10px 14px;border-radius:var(--r-sm);background:var(--koi);color:var(--on-koi);font-weight:600;text-decoration:none}
+.skip:focus{top:8px}
+.projsel{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.projsel select{min-width:120px;max-width:200px}
+.placeh{grid-column:1/-1;margin:0;font-size:var(--fs-xl);font-weight:700;outline:none}
+main:focus{outline:none}
+nav.shell{position:fixed;z-index:4;display:flex;background:var(--hdr-bg);backdrop-filter:blur(6px);border:solid var(--line);border-width:0}
+nav.shell a{display:flex;align-items:center;gap:10px;min-height:var(--tap);padding:8px 12px;color:var(--muted);text-decoration:none;border-radius:var(--r-sm);font-weight:600;font-size:var(--fs-md)}
+nav.shell a:hover{color:var(--text);background:var(--panel2)}
+nav.shell a[aria-current=page]{color:var(--koi-ink);background:var(--panel);box-shadow:inset 3px 0 0 var(--koi)}
+nav.shell a:focus-visible{outline:2px solid var(--koi-ink);outline-offset:-2px}
+nav.shell svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (min-width:701px){
+  :root{--nav-w:72px}
+  nav.shell{left:0;top:var(--hdr,56px);bottom:0;width:var(--nav-w);flex-direction:column;gap:4px;padding:12px 8px;border-right-width:1px}
+  nav.shell a{flex-direction:column;justify-content:center;gap:2px;padding:6px 2px;font-size:var(--fs-xs);text-align:center}
+}
+@media (min-width:1100px){
+  :root{--nav-w:200px}
+  nav.shell a{flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 12px;font-size:var(--fs-md);text-align:left}
+}
+/* Home keeps the overview panels; every other place shows the selected project's panel. */
+body:not([data-place=home]) .home-only{display:none}
+body[data-place=home] #projPanel{display:none}
+body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
+.tabs button[hidden]{display:none}
+.tabs{overflow-x:auto}
+@media (max-width:700px){
+  :root{--nav-w:0px}
+  nav.shell{left:0;right:0;bottom:0;top:auto;justify-content:space-around;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top-width:1px}
+  nav.shell a{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;font-size:var(--fs-xs);min-height:var(--tap)}
+  nav.shell a[aria-current=page]{box-shadow:inset 0 3px 0 var(--koi)}
+  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .projsel select{max-width:150px}
+}
 @media (max-width: 700px){
   header{padding:12px 14px;gap:12px}
+  .row>#projMeta{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
   .meters{margin-left:0}
   main{padding:14px}
   .board{scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
