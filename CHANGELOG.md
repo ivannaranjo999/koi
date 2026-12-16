@@ -3,6 +3,9 @@
 ## Unreleased
 - Idle koi files ideas from project signals once an hour: brain warnings, tickets stuck in needs_human, expensive runs and bounce areas, merge-conflict hot spots; done ideas are not re-filed (T-266)
 
+## v0.6.1 (2026-12-16)
+- Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245). On a fresh install the section shows the bundled default (uiux: `ui-ux-pro-max`) that runs get; a body without `skills` is refused instead of clearing the role (T-245).
+
 ## v0.6.0 (2026-12-16)
 
 - Empty `git.check_command` is now auto: `koi ci-check` when CI is found, else `git.verify_command`; the merge skips its verify when the check ran it green (`covers`); exit 4/127 means parity not verified and never bounces the ticket (T-279).
@@ -48,7 +51,6 @@
 - Dashboard design system: one stylesheet `koi.css` (tokens, light + dark with a theme toggle, base components, pure-CSS motion presets) shared by the dashboard and the pair page (T-255)
 
 ## v0.5.11 (2026-12-15)
-- Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245). On a fresh install the section shows the bundled default (uiux: `ui-ux-pro-max`) that runs get; a body without `skills` is refused instead of clearing the role (T-245).
 - Test sweeps run in the background pool, one at a time, so a long sweep no longer blocks the engine loop (T-253).
 
 ## v0.5.10 (2026-12-15)
