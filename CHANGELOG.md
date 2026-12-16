@@ -3,6 +3,7 @@
 ## Unreleased
 - Idle koi files ideas from project signals once an hour: brain warnings, tickets stuck in needs_human, expensive runs and bounce areas, merge-conflict hot spots; done ideas are not re-filed (T-266)
 
+- Empty `git.check_command` is now auto: `koi ci-check` when CI is found, else `git.verify_command`; the merge skips its verify when the check ran it green (`covers`); exit 4/127 means parity not verified and never bounces the ticket (T-279).
 - Add `koi ci-check [--ref HEAD]` (`koi.ci_parity`): CI parity for any repo using `koi.ci.detect_ci`, one run per available runtime version, exit 4 when a CI runtime is missing; `scripts/ci_check.py` is now a wrapper.
 - New `koi.ci` detects CI test/install commands and runtime versions from GitHub/GitLab CI files without AI; `koi doctor` shows verify and check commands with their source and warns about missing CI runtimes; `Detected` gains `check_command`/`check_source` (T-277).
 - Fix: a run that runs out of turns (any role, with or without commits) is continued by a fresh run of the same role and model instead of failing; no attempt is counted and the tier does not rise, until 3 continuations or 2 without progress (T-280)

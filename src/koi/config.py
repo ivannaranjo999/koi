@@ -140,7 +140,7 @@ class GitConfig:
     verify_command: str | None = None  # run on the merged result before pushing, e.g. "python3 -m pytest -q"
     verify_timeout_min: int = 20
     verify_related_first: bool = True  # pytest verify: run the tests related to the change first, then the full suite
-    check_command: str = ""  # full check koi runs once after the tester passes; "" = verify_command
+    check_command: str = ""  # full check koi runs once after the tester passes; "" = auto: `koi ci-check` when CI is found, else verify_command; "off" = none
     check_timeout_min: int = 0  # 0 = verify_timeout_min
     co_author: str | None = None  # "Name <email>" replaces the ticket requester in Co-authored-by trailers; "off" = none
     commit_identity: str = "human-author"  # human-author | koi-author | off: who authors commits (see coauthor.py)

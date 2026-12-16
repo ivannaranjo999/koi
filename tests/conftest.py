@@ -164,6 +164,8 @@ class FakeRunner:
         self.verified.append(command)
         if self.command_gate is not None:
             self.command_gate.wait(10)
+        if callable(self.verify_result):
+            return self.verify_result(command)
         return self.verify_result
 
 
