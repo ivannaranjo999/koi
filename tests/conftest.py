@@ -160,7 +160,7 @@ class FakeRunner:
         if self.command_gate is not None:
             self.command_gate.set()
 
-    def run_command(self, repo, command, timeout_s, name=None):
+    def run_command(self, repo, command, timeout_s, name=None, cpus=None):
         self.verified.append(command)
         if self.command_gate is not None:
             self.command_gate.wait(10)

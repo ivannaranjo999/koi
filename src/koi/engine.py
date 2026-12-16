@@ -2257,6 +2257,25 @@ class Engine:
         self._conflict_to_programmer(m, members, at, files)
         return False
 
+    def _verify_plan(self, ws: Path, related: bool = True) -> tuple[str, str]:
+        """(command, cpus) of a merge verify: pytest gets xdist when installed and, with `git.verify_related_first`,
+        its related tests first (`related && full`, one background job). Other commands run as configured."""
+        from koi import detect
+        g = self.cfg.git
+        cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
+        cmd = g.verify_command or ""
+        if not detect.is_pytest(cmd):
+            return cmd, cpus
+        rel: list[str] = []
+        if related and g.verify_related_first:
+            try:
+                changed = gitops.git("diff", "--name-only", "HEAD^1", "HEAD", cwd=ws).splitlines()
+                tests = [f for f in gitops.git("ls-files", "*test_*.py", cwd=ws).splitlines()]
+                rel = detect.related_tests(changed, tests)
+            except gitops.GitError:
+                rel = []
+        return detect.related_first(cmd, rel, detect.parallel_verify(cmd, cpus)), cpus
+
     def _submit_verify(self, kind: str, t: Ticket, ws: Path, remote: str | None, **ctx) -> bool:
         """Run `verify_command` in ws on the background pool; `poll_background` completes the merge later.
         False when it cannot (another merge is pending): the caller then verifies synchronously."""
@@ -2268,9 +2287,10 @@ class Engine:
         members = ctx.pop("members", None) or [t]
         self._merge_ctx = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote,
                            "members": [m.id for m in members], **ctx}
-        cmd, timeout = g.verify_command, g.verify_timeout_min * 60
+        cmd, cpus = self._verify_plan(ws, related=kind == "merge")
+        timeout = g.verify_timeout_min * 60
         runner = self.runner
-        if not self.background.submit(f"merge:{t.id}", lambda: runner.run_command(ws, cmd, timeout, name=name),
+        if not self.background.submit(f"merge:{t.id}", lambda: runner.run_command(ws, cmd, timeout, name=name, cpus=cpus),
                                       label=f"{kind} tests", ticket_id=t.id):
             self._merge_ctx = None
             return False
@@ -2374,7 +2394,8 @@ class Engine:
             if self._submit_verify("merge", t, ws, remote, members=members, info=info, resolved=resolved):
                 return False  # tests run in the background; `_complete_merge` finishes the merge
             with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
-                code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
+                cmd, cpus = self._verify_plan(ws)
+                code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
         else:
             code, output = 0, ""
         return self._complete_merge(t, members, ws, info, remote, resolved, code, output)
@@ -2503,7 +2524,8 @@ class Engine:
         if g.verify_command:
             if self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version):
                 return False  # tests run in the background; `_complete_hotfix` finishes the release
-            code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
+            cmd, cpus = self._verify_plan(ws, related=False)
+            code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
         else:
             code, output = 0, ""
         return self._complete_hotfix(t, ws, remote, rel, tag, version, code, output)

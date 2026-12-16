@@ -75,14 +75,15 @@ class DockerRunner:
         """Kill the container of a `run_command(..., name=name)` job."""
         subprocess.run(["docker", "rm", "-f", self._command_container(name)], capture_output=True)
 
-    def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None) -> tuple[int, str]:
+    def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None,
+                    cpus: str | None = None) -> tuple[int, str]:
         """Run a shell command (e.g. the test suite) in a throwaway agent container. No credentials.
         `name` makes the container unique per job (so `stop_command(name)` can kill it)."""
         name = (self._command_container(name) if name
                 else f"koi-verify-{os.getpid()}-{abs(hash(str(repo))) % 10**8}")
         args = ["docker", "run", "--rm", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
                 "-v", f"{repo}:{ROOT}/repo", "-w", f"{ROOT}/repo", "-e", "HOME=/tmp",
-                "--cpus", self.cfg.cpus, "--memory", self.cfg.memory, self.cfg.image, "bash", "-lc", command]
+                "--cpus", cpus or self.cfg.cpus, "--memory", self.cfg.memory, self.cfg.image, "bash", "-lc", command]
         try:
             proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout_s)
             return proc.returncode, (proc.stdout + proc.stderr)[-6000:]

@@ -215,6 +215,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                                  {"min": 0}),
         "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background",
                            {"min": 1}),
+        "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
+                        "commands use xdist -n when installed", {}),
         "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
                               "before the programmer", {}),
         "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",
@@ -251,6 +253,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "commit_identity": ("enum", "git", "who authors commits: human-author (the requester or git.co_author authors, "
                             "koi is co-author), koi-author (koi authors, requester co-authors), off (no credit)",
                             {"choices": ("human-author", "koi-author", "off")}),
+        "verify_related_first": ("bool", "git", "pytest verify: run the tests related to the change first (a failure "
+                                 "stops at once); the full suite always follows", {}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
         "check_command": ("str", "git", "full check koi runs once on the ticket branch after the tester passes, "
                           "without AI (empty: verify_command; off: none; a different command means merge verifies again)", {}),
