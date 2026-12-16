@@ -2,6 +2,8 @@
 
 ## Unreleased
 - `koi jobs list` shows all routines with status chip and off reasons (`--json`), `koi jobs show NAME` adds history; `koi doctor` warns and the digest lists overdue, never-ran or failing routines (T-262).
+
+## v0.5.20 (2026-12-16)
 - Faster merge verify: `limits.verify_cpus` (default half the cores) sets the verify container CPUs, pytest verify commands use xdist `-n` when installed (serial fallback) and run the related tests first (`git.verify_related_first`) (T-269)
 
 ## v0.5.19 (2026-12-16)
