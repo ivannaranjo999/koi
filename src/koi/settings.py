@@ -221,6 +221,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                            {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
+        "max_merging": ("int", "limits", "tickets waiting in Merging above which no new programmer/uiux run starts "
+                        "(finish before starting)", {"min": 0}),
         "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
                               "before the programmer", {}),
         "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",

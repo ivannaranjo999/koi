@@ -3,6 +3,7 @@
 ## Unreleased
 
 - T-297: tighter week pacing: `billing.pace_week_full` (0.05) and `billing.pace_week_slow` (0.10) replace `pace_margin_week` (still read); `koi usage` shows `week: 38% used, 14% passed, 24 ahead (limit +10)`.
+- T-300: finish before starting: parked conflict resolvers are retried before any new start and reserve the next free slot; `limits.max_merging` (default 2) holds new builds while more tickets wait in Merging; an integrate conflict on a ticket in Merging starts the resolver path at once.
 
 ## v0.6.6 (2026-12-16)
 - koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get an `auto` badge and a remembered hide filter above the board (T-267)
