@@ -162,17 +162,22 @@ HOTSPOT_MIN = 3  # merge conflicts in one file
 SCAN_INTERVAL_S = 3600
 
 
+def _append_only_note(name: str) -> bool:
+    """True for the append-only brain notes: Log, its monthly `Log YYYY-MM` archives, Decisions."""
+    return name in ("Log", "Decisions") or name.startswith("Log ")
+
+
 def brain_findings(oversize: list[str], broken: list[str], stale: list[tuple[str, int]]) -> list[Finding]:
     """Brain warnings -> priority 4. `oversize` note names, `broken` as `Note: [[Target]]`,
-    `stale` = (ticket id, days) of pending notes that never got applied. Log and Decisions are skipped."""
+    `stale` = (ticket id, days) of pending notes that never got applied. Log, Log YYYY-MM archives and Decisions are skipped."""
     out: list[Finding] = []
     for n in oversize:
-        if n in ("Log", "Decisions"):
+        if _append_only_note(n):
             continue
         out.append(Finding("brain", f"brain:oversize:{n}", f"Split the brain note {n}",
                            f"The note `{n}` is near or over its line limit.", f"brain note {n}", "chore", "quality"))
     for b in broken:
-        if b.split(":", 1)[0] in ("Log", "Decisions"):
+        if _append_only_note(b.split(":", 1)[0]):
             continue
         out.append(Finding("brain", f"brain:broken:{b}", f"Fix a broken brain link ({b})",
                            f"A brain note links to a note that does not exist: {b}.", b.split(":", 1)[0], "chore", "quality"))

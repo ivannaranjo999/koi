@@ -182,3 +182,9 @@ def test_done_hotspot_local_time_west_of_utc(cfg, monkeypatch):
     finally:
         monkeypatch.setenv("TZ", "UTC")
         time.tzset()
+
+
+def test_log_archive_skipped():
+    assert autoideas.brain_findings(["Log 2026-11"], ["Log 2026-11: [[Nope]]"], []) == []
+    out = autoideas.brain_findings(["Log 2026-11", "Map - Engine"], ["Log 2026-11: [[Nope]]"], [])
+    assert [f.key for f in out] == ["brain:oversize:Map - Engine"]
