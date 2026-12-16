@@ -99,9 +99,9 @@ def update_command(method: str, url: str, ref: str, home: Path | None = None) ->
 
 
 # ------------------------------------------------------------------ images
-def image_label(image: str, run=subprocess.run) -> str | None:
-    """The image's koi.code label; None if the image does not exist."""
-    p = run(["docker", "image", "inspect", "-f", '{{ index .Config.Labels "koi.code" }}', image],
+def image_label(image: str, run=subprocess.run, key: str = "koi.code") -> str | None:
+    """The image's label `key` (default koi.code); None if the image does not exist."""
+    p = run(["docker", "image", "inspect", "-f", '{{ index .Config.Labels "%s" }}' % key, image],
             capture_output=True, text=True)
     return (p.stdout or "").strip() if p.returncode == 0 else None
 
@@ -202,7 +202,11 @@ def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
         raise RuntimeError(f"{image}: could not probe the image for koi-shot (docker error); image kept, will retry")
     browser = st["browser"]
     tmp = f"{image}-new" if ":" in image else f"{image}:new"
-    if build(tmp, browser) != 0:
+    try:
+        tools = docker_runner.parse_tools(image_label(image, run, "koi.tools") or None)
+    except ValueError:
+        tools = None  # a label koi does not know: rebuild with the default (claude only)
+    if (build(tmp, browser, tools=tools) if tools else build(tmp, browser)) != 0:
         raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi image build` to see why)")
     p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
     if p.returncode != 0:
@@ -246,7 +250,11 @@ def rebuild_agent_images(run=subprocess.run, build=None, say=print) -> list[str]
             say(f"agent image {tag}: up to date")
             continue
         say(f"agent image {tag}: rebuilding (agent_image/ changed)")
-        if build(tag) != 0:
+        try:
+            tools = docker_runner.parse_tools(image_label(tag, run, "koi.tools") or None)
+        except ValueError:
+            tools = None  # a label koi does not know: rebuild with the default (claude only)
+        if (build(tag, tools=tools) if tools else build(tag)) != 0:
             say(f"agent image {tag}: build failed; run `koi image build --tag {tag}`")
         else:
             rebuilt.append(tag)
