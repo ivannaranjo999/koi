@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from koi import paths, settings
+from koi import config as config_mod, paths, settings
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 PAGE = pathlib.Path(__file__).resolve().parents[1] / "src/koi/web/static/index.html"
@@ -35,8 +35,38 @@ def test_machine_view_lists_bundled_skills_and_roles(web):
     by = {s["name"]: s for s in d["skills"]}
     assert by["ui-ux-pro-max"]["source"] == "bundled" and by["ui-ux-pro-max"]["approx_tokens"] > 0
     assert by["ui-ux-pro-max"]["description"]
-    assert "uiux" in {r["name"] for r in d["roles"]}
+    assert role(d, "uiux")["skills"] == ["ui-ux-pro-max"]
     assert d["own"] == {} and d["unknown"] == [] and d["problems"] == []
+
+
+def test_fresh_install_shows_the_bundled_default_the_runtime_uses(web):
+    # No skills.roles in the file: runs still get ui-ux-pro-max for uiux, so the section must show it (not "no skills").
+    d = get(web, "/api/skills")[1]
+    uiux = role(d, "uiux")
+    assert uiux["skills"] == ["ui-ux-pro-max"] and uiux["set_here"] is False and uiux["inherited"] is None
+    assert d["own"] == {}
+    assert config_mod._build_skills(None).roles == {"uiux": ["ui-ux-pro-max"]}  # the runtime agrees with the view
+
+
+def test_fresh_install_project_inherits_the_bundled_default(web):
+    uiux = role(get(web, "/api/projects/webby/skills")[1], "uiux")
+    assert uiux["skills"] == ["ui-ux-pro-max"] and uiux["set_here"] is False and uiux["inherited"] == ["ui-ux-pro-max"]
+
+
+def test_explicit_empty_uiux_shows_none(web):
+    status, body = post(web, "/api/skills/roles", {"role": "uiux", "skills": []})
+    assert status == 200 and body["changed"]
+    assert settings.get("global_default", None, "skills.roles")["value"] == {"uiux": []}
+    uiux = role(get(web, "/api/skills")[1], "uiux")
+    assert uiux["skills"] == [] and uiux["set_here"] is True
+    assert role(get(web, "/api/projects/webby/skills")[1], "uiux")["inherited"] == []
+
+
+def test_body_without_skills_or_clear_is_refused_not_a_clear(web):
+    post(web, "/api/skills/roles", {"role": "reviewer", "skills": ["ui-ux-pro-max"]})
+    assert post(web, "/api/skills/roles", {"role": "reviewer"})[0] == 400
+    assert post(web, "/api/skills/roles", {"role": "reviewer", "skills": None})[0] == 400
+    assert role(get(web, "/api/skills")[1], "reviewer")["skills"] == ["ui-ux-pro-max"]
 
 
 def test_user_skill_and_broken_folder_are_listed(web):

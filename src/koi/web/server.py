@@ -909,7 +909,7 @@ def save_skill_role(project: str | None, body: dict) -> dict:
     except ValueError as e:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
     clear = body.get("clear") is True
-    names = body.get("skills", [])
+    names = body.get("skills")  # a body with neither `skills` nor `clear` is refused, never read as a clear
     if not clear:
         if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
             raise ApiError(HTTPStatus.BAD_REQUEST, "skills must be a list of skill names")
@@ -943,17 +943,20 @@ def skills_view(project: str | None) -> dict:
     replaces the machine-wide one. Read-only: a save goes through the settings endpoint for `skills.roles`
     (the whole map of this scope). File add/remove stays in the CLI."""
     _skills_project(project)
+    known = skills_mod.discover()
     machine_cur = settings_mod.get("global_default", None, "skills.roles")
+    machine_own = _role_map(machine_cur["value"]) if machine_cur["set"] else {}
+    # What runs get machine-wide: the bundled default per role (as config._build_skills), then the file's roles.
+    machine_effective = {**config_mod.default_skill_roles(known), **machine_own}
     if project is None:
-        own = _role_map(machine_cur["value"]) if machine_cur["set"] else {}
-        effective = _role_map(machine_cur["value"])
+        own = machine_own
+        effective = machine_effective
         inherited: dict[str, list[str]] = {}
     else:
         proj_cur = settings_mod.get("project", project, "skills.roles")
         own = _role_map(proj_cur["value"]) if proj_cur["set"] else {}
-        inherited = _role_map(machine_cur["value"])
+        inherited = machine_effective
         effective = {**inherited, **own}
-    known = skills_mod.discover()
     names = set(prompts.builtin_roles()) | set(effective) | set(own)
     if project is not None:
         names |= {n for n, _ in prompts.list_roles(paths.project_roles_dir(project))}

@@ -192,6 +192,11 @@ class McpConfig:
 DEFAULT_SKILL_ROLES = {"uiux": ["ui-ux-pro-max"]}  # bundled default; a project clears it with `uiux: []`
 
 
+def default_skill_roles(known) -> dict:
+    """The bundled default roles whose skills all exist in `known` (names): what runs get without `skills.roles`."""
+    return {r: list(n) for r, n in DEFAULT_SKILL_ROLES.items() if all(x in known for x in n)}
+
+
 @dataclass
 class SkillsConfig:
     roles: dict = field(default_factory=dict)  # role -> skill names copied into that role's runs (see koi.skills)
@@ -314,8 +319,7 @@ def _build_skills(raw: Any) -> SkillsConfig:
     if s.roles is None:
         s.roles = {}
     if isinstance(s.roles, dict):
-        known = skills_mod.discover()
-        defaults = {r: n for r, n in DEFAULT_SKILL_ROLES.items() if all(x in known for x in n)}
+        defaults = default_skill_roles(skills_mod.discover())
         s.roles = {**defaults, **s.roles}  # a role set by the user (even `[]`) replaces the default
     errors = skills_mod.check_roles(s.roles)
     if errors:

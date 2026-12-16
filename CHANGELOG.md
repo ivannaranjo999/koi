@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245).
+- Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245). On a fresh install the section shows the bundled default (uiux: `ui-ux-pro-max`) that runs get; a body without `skills` is refused instead of clearing the role (T-245).
 - Test sweeps run in the background pool, one at a time, so a long sweep no longer blocks the engine loop (T-253).
 
 ## v0.5.10 (2026-12-15)
