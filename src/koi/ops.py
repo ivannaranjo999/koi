@@ -161,6 +161,9 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         st = lifecycle.image_state(cfg.runner.image)
         if st["exists"] and (st["stale"] or st.get("label_missing")):
             lines.append(f"  ⚠ {lifecycle.STALE_IMAGE_TEXT if st['stale'] else lifecycle.STALE_LABEL_TEXT}")
+    from koi import autoideas
+    for a in autoideas.cached_alerts(store)[:5]:  # koi's own problems: alerts, never tickets (T-267)
+        lines.append(f"  ⚠ koi health: {a['text']}")
     if usage and usage_mod.any_reset_unknown(usage):  # the supervisor's last reading; only when a reset is missing
         lines.append(f"  usage: {usage.summary()}")
     active = {r["ticket_id"]: r for r in store.active_runs()}

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.6.6 (2026-12-16)
+- koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get an `auto` badge and a remembered hide filter above the board (T-267)
+- Merge queue landing: when the base tip moved (or a push was rejected as non-fast-forward) koi re-merges on the new tip without AI; if the files it changes do not overlap what landed meanwhile (or the merged tree equals the tested one) the green test result is reused, otherwise the tests run again, and the resolver is called only on a real new conflict. Never pushes an untested tree ([T-293]).
+- Ready tickets are prepared for merging in parallel (up to `limits.max_background`, and not on an overloaded machine): each merges the base tip in its own workspace and runs its verify in its own container; pushes still happen one at a time, and a prepared merge whose base moved is prepared again ([T-292]).
+
 ## v0.6.5 (2026-12-16)
 - Dashboard palette is now really the pastel koi carp one in both themes: soft navy pond, pastel coral, gold, cream and jade (dark); off-white paper with a navy top bar and side menu (light); no raw colours left in components or logo SVGs, all text pairs AA and test-checked; the favicon uses the palette, done tickets use a `--done-text` colour instead of opacity (AA), and the light-theme header project picker is readable again (T-276).
 - Dashboard Settings views restyled for phones (T-260): plain labels first with the raw key in a "Details" line, the origin badge next to the label, a save bar that stays in view (desktop) plus a Save at the end of the form, a visible saved or error line, 44 px controls at every width, the Settings place scrolls as one page, Phone access is the last section, and clearing a secret or revoking a phone asks first.
