@@ -655,7 +655,7 @@ async function loadMaintenance(msg){
 }
 
 // ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
-const SET = {overriding:new Set(), showAll:false, scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
+const SET = {saved:null, overriding:new Set(), showAll:false, scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
 const setUrl = scope => scope==="global" ? "/api/settings" : `/api/projects/${scope}/settings`;
 function setScopeNow(){
   const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
@@ -666,7 +666,7 @@ async function loadSettings(keepErrors){
   const pane = $("#tab-settings"); const scope = setScopeNow();
   try{ SET.data = await api(setUrl(scope)); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load settings: "+e.message)); return; }
   SKL.scope = scope; SKL.data = await api(skillsUrl(scope)).catch(e=>({error:e.message}));
-  if (!keepErrors) SET.errors = {};
+  if (!keepErrors){ SET.errors = {}; SET.saved = null; }
   renderSettings();
   if (LOCAL_PAGE) loadDevices();
 }
@@ -677,8 +677,9 @@ function setHidden(s){
 }
 function machineField(s){
   const v = s.type==="bool" ? (s.value?"on":"off") : (setText(s.value)||"none");
-  return el("div",{class:"setf"}, el("div",{class:"name"}, s.label||s.key, el("span",{class:"key",style:"margin-left:8px;font-weight:400;color:var(--muted);font-family:ui-monospace,monospace;font-size:11px"},s.key)),
-    el("div",{class:"ro"}, v, s.is_default?" (default)":""), s.help?el("div",{class:"help"},s.help+(s.readonly?" (read-only here; change it under Machine-wide, applies after a restart)":"")):"");
+  return el("div",{class:"setf"}, el("div",{class:"name"}, s.label||s.key),
+    el("div",{class:"ro"}, v, s.is_default?" (default)":""), s.help?el("div",{class:"help"},s.help+(s.readonly?" (read-only here; change it under Machine-wide, applies after a restart)":"")):"",
+    el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key)));
 }
 function setField(s){
   const id = "set-"+s.key.replace(/[^a-z0-9]/gi,"-");
@@ -686,13 +687,14 @@ function setField(s){
   const err = SET.errors[s.key];
   const describe = [id+"-help"].concat(err?[id+"-err"]:[]).join(" ");
   const ctl = el("div",{class:"ctl"});
-  wrap.append(el("label",{class:"name",for:id}, s.label||s.key, el("span",{class:"key"},s.key)));
+  const head = el("div",{class:"sethd"}, el("label",{class:"name",for:id}, s.label||s.key));  // plain words first; the raw key is in Details
+  wrap.append(head);
   if (s.secret){
     const status = el("span",{class:"badge "+(s.set?"ok":"warn"),id:id+"-state"}, s.set?"set":"not set");
     const input = el("input",{type:"password",id,autocomplete:"new-password","data-secret":s.key,"aria-describedby":describe,
       placeholder:s.set?"type a new value to replace it":"paste the value",value:""});
     ctl.append(status,input);
-    if (s.set) ctl.append(el("button",{type:"button",class:"danger",onclick:()=>saveSettings({[s.key]:""}, [], `${s.key} cleared`)},"Clear"));
+    if (s.set) ctl.append(el("button",{type:"button",class:"danger",onclick:()=>{ if (confirm(`Clear ${s.label||s.key}? koi forgets the stored value.`)) saveSettings({[s.key]:""}, [], `${s.key} cleared`); }},"Clear"));
   } else {
     let input;
     if (s.type==="bool"){ input = el("input",{type:"checkbox",id,"aria-describedby":describe}); input.checked = !!s.value; }
@@ -702,7 +704,7 @@ function setField(s){
     input.dataset.key = s.key; input.dataset.orig = s.type==="bool" ? String(!!s.value) : setText(s.value); input.dataset.type = s.type;
     const inherited = !!s.origin && s.set_in_project===false && !SET.overriding.has(s.key);  // project page, value not set here
     if (inherited) input.disabled = true; else if (SET.overriding.has(s.key)) input.dataset.force = "1";
-    if (s.origin) ctl.append(el("span",{class:"badge "+(s.origin==="project"?"ok":""),id:id+"-origin"},
+    if (s.origin) head.append(el("span",{class:"badge "+(s.origin==="project"?"ok":""),id:id+"-origin"},
       s.origin==="project"?"project":s.origin==="machine-wide"?(s.set_in_project===undefined?"machine-wide":"machine-wide (inherited)"):"built-in default"));
     if (err) input.setAttribute("aria-invalid","true");
     ctl.append(input);
@@ -716,13 +718,14 @@ function setField(s){
   wrap.append(ctl);
   if (s.help) wrap.append(el("div",{class:"help",id:id+"-help"}, s.help+(s.restart?" (applies after a restart)":"")));
   else wrap.append(el("div",{class:"help",id:id+"-help"}, s.restart?"Applies after a restart.":""));
+  const bits = [];
   if (!s.secret){
-    const bits = [s.is_default?"default":"default: "+(setText(s.default)||"none")];
+    bits.push(s.is_default?"default":"default: "+(setText(s.default)||"none"));
     if (s.min!==null&&s.min!==undefined) bits.push("min "+s.min);
     if (s.max!==null&&s.max!==undefined) bits.push("max "+s.max);
     if (s.type.startsWith("list")) bits.push("comma-separated");
-    wrap.append(el("div",{class:"hint"},bits.join(" · ")));
   }
+  wrap.append(el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key), bits.length?" · "+bits.join(" · "):""));
   if (s.overridden_by && s.overridden_by.length) wrap.append(el("div",{class:"hint",id:id+"-over"},"overridden in project"+(s.overridden_by.length>1?"s":"")+": "+s.overridden_by.join(", ")));
   if (err) wrap.append(el("div",{class:"err",id:id+"-err",role:"alert"},err));
   return wrap;
@@ -734,8 +737,9 @@ function renderSettings(){
   const bar = el("div",{class:"setbar"}, el("label",{for:"setScope",class:"sr"},"Settings scope"), sw,
     el("span",{class:"grow muted small"}, SET.scope==="global" ? "Applies to every project on this machine." : `Only for ${SET.scope}. Machine-wide values are listed at the bottom.`),
     SET.scope!=="global" && SET.data.billing_mode ? el("label",{class:"setshow"}, el("input",{type:"checkbox",id:"setShowAll",checked:SET.showAll,onchange:e=>{ SET.showAll=e.target.checked; renderSettings(); }}), `Show all (hiding ${SET.data.billing_mode==="api"?"subscription":"API"}-only fields)`) : "",
-    el("button",{type:"button",class:"primary",id:"setSave",onclick:()=>saveSettings()},"Save changes"));
-  const kids = LOCAL_PAGE ? [phoneCard(), bar] : [bar];
+    el("button",{type:"button",class:"primary",id:"setSave",onclick:()=>saveSettings()},"Save changes"),
+    el("div",{class:"setstate"+(SET.saved&&SET.saved.bad?" bad":""),id:"setState",role:"status"}, SET.saved?SET.saved.msg:""));
+  const kids = [bar];
   if (SET.restart.size){
     kids.push(el("div",{class:"restart",role:"status"},
       el("b",{},"Restart koi to apply. "), `Changed: ${[...SET.restart].join(", ")}. Run `, el("code",{},d.restart_command||SET.cmd), " in a terminal. koi never restarts by itself."));
@@ -766,6 +770,8 @@ function renderSettings(){
     mg.append(el("button",{type:"button",class:"ghost",onclick:()=>{ SET.scope="global"; SET.errors={}; loadSettings(); }},"Edit machine-wide settings"));
     kids.push(mg);
   }
+  kids.push(el("div",{class:"setfoot"}, el("button",{type:"button",class:"primary",onclick:()=>saveSettings()},"Save changes")));  // second Save at the end of the form
+  if (LOCAL_PAGE) kids.push(phoneCard());  // last section; the LAN page never shows it (a phone cannot manage devices)
   pane.replaceChildren(...kids);
 }
 async function saveSettings(extraChanges, reset, okMsg){
@@ -783,12 +789,14 @@ async function saveSettings(extraChanges, reset, okMsg){
     const r = await api(setUrl(setScopeNow()), {changes, reset:reset||[]});
     SET.errors = {}; SET.overriding.clear(); for (const k of r.restart_needed||[]) SET.restart.add(k);
     SET.data = r.settings; if (r.restart_command) SET.cmd = r.restart_command;
-    toast(r.changed ? (okMsg||"Saved. Restart koi to apply.") : "No change.");
+    const msg = r.changed ? (okMsg||"Saved. Restart koi to apply.") : "No change.";
+    SET.saved = {msg: r.changed ? "✓ "+msg : msg}; toast(msg);
     renderSettings();
   }catch(e){
+    SET.saved = {msg:"Not saved: "+e.message, bad:true};
     if (e.errors){ SET.errors = e.errors; toast(e.message, true); renderSettings();
       const bad = document.querySelector('#tab-settings [aria-invalid="true"]'); if (bad) bad.focus(); }
-    else toast(e.message, true);
+    else { toast(e.message, true); renderSettings(); }
   }
 }
 
@@ -910,7 +918,7 @@ async function loadDevices(){
   catch(e){ LAN.devices = LAN.devices || []; PHONE.err = "Could not load paired phones: " + e.message; }
   redrawPhone();
 }
-async function revokeOne(d){ await act(`/api/devices/${encodeURIComponent(d.id)}/revoke`, {}, "Phone signed out"); await loadDevices(); }
+async function revokeOne(d){ if (!confirm(`Sign out ${d.label||"this phone"}?`)) return; await act(`/api/devices/${encodeURIComponent(d.id)}/revoke`, {}, "Phone signed out"); await loadDevices(); }
 async function revokeAll(){
   if (!confirm("Sign out every paired phone?")) return;
   await act("/api/devices/revoke-all", {}, "All phones signed out"); await loadDevices();
