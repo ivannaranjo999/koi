@@ -376,6 +376,33 @@ aside>.card{margin:0}
 .skopts{display:flex;flex-wrap:wrap;gap:4px 12px}
 .skopt{display:inline-flex;gap:6px;align-items:center;min-height:44px}
 .skopt input{width:20px;height:20px;accent-color:var(--koi)}
+/* Settings place (T-260): forms scroll with the page (no nested scroll box), 44px targets at every width,
+   label row = plain label + origin badge, raw key in a muted "Details" line, save bar stays in view. */
+body[data-place=settings] #projPanel{height:auto;min-height:0}
+body[data-place=settings] :is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance,#tab-summary){overflow:visible}
+:is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance) :is(button,select,input:not([type=checkbox]):not([type=radio])){min-height:var(--tap)}
+:is(#tab-settings,#tab-workflow,#tab-mcp) input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--koi)}
+:is(#tab-settings,#tab-workflow,#tab-mcp) label:has(>input[type=checkbox]){min-height:var(--tap)}
+.sethd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
+.sethd label.name,.setf .sethd .name{margin:0}
+.setf .name{font-weight:600;font-size:var(--fs-md)}
+.setf .details code.key{font-family:var(--mono);font-size:var(--fs-xs);background:none;border:0;padding:0;color:var(--muted)}
+.setf .help{color:var(--text)}
+#tab-settings>.setbar{position:sticky;top:var(--hdr,76px);z-index:2;padding:10px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);box-shadow:var(--shadow)}
+.setstate{flex:1 1 100%;font-size:var(--fs-sm);color:var(--ok);min-height:1em}
+.setstate:empty{display:none}
+.setstate.bad{color:var(--bad)}
+#tab-settings>.phone{margin-top:14px}
+.setfoot{display:flex;justify-content:flex-end;margin:0 0 14px}
+@media (max-width:700px){.setfoot button{flex:1 1 100%}}
+@media (max-width:700px){
+  #tab-settings>.setbar{position:static;box-shadow:none}
+  .setbar select,.setbar #setSave{flex:1 1 100%;width:100%}
+  .setbar .grow{flex:1 1 100%}
+  .setf .ctl input:not([type=checkbox]),.setf .ctl select{max-width:none;min-width:0;flex:1 1 100%}
+  fieldset.setg{padding:8px 10px 4px}
+  .devtab td:last-child{text-align:right}
+}
 .tag.auto{color:var(--koi-ink);border-color:var(--koi);font-weight:600;margin-right:2px;white-space:nowrap}
 .boardbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
 .boardbar .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:13px;cursor:pointer}
