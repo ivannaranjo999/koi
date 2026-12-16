@@ -499,12 +499,18 @@ def conflict_lines(store: Store, since_iso: str) -> list[str]:
         f"  {k:<10} merges={v['count']:<4} ${v['cost']:7.2f}" for k, v in tot.items()]
 
 
-def usage_text(u: usage_mod.Usage | None, full: bool = False) -> str:
+def usage_text(u: usage_mod.Usage | None, full: bool = False, cfg=None) -> str:
     if not u:
         return "Could not read subscription usage (API key login, or the /usage format changed)."
     text = u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()
     if usage_mod.any_reset_unknown(u):  # the raw /usage text has no reset time for that window: say so
         text += f"\n{u.summary()}"
+    if cfg is not None:
+        from koi import budget as budget_mod
+
+        lines = budget_mod.pace_lines(u, cfg)
+        if lines:
+            text += "\n" + "\n".join(lines)
     return text
 
 
