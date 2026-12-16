@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- Idle koi files ideas from project signals once an hour: brain warnings, tickets stuck in needs_human, expensive runs and bounce areas, merge-conflict hot spots (T-266)
+- Idle koi files ideas from project signals once an hour: brain warnings, tickets stuck in needs_human, expensive runs and bounce areas, merge-conflict hot spots; done ideas are not re-filed (T-266)
 - `koi jobs list` shows all routines with status chip and off reasons (`--json`), `koi jobs show NAME` adds history; `koi doctor` warns and the digest lists overdue, never-ran or failing routines (T-262).
 
 ## v0.5.21 (2026-12-16)

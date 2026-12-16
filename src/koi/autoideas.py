@@ -205,11 +205,14 @@ def overhead_findings(runs: list[dict], tickets: list) -> list[Finding]:
     """`runs` = [{id, ticket_id, role, cost}]. A run costing >= OUTLIER_FACTOR x the median, and tickets
     sharing a `touches` entry with >= BOUNCE_AREA_MIN bounces together (open tickets only) -> priority 4."""
     out: list[Finding] = []
+    filed = set().union(*(idea_ids(t.body) for t in tickets))  # a run's cost never changes: one idea per run, ever
     costs = sorted(float(r["cost"] or 0) for r in runs)
     if len(costs) >= OUTLIER_MIN_RUNS:
         med = costs[len(costs) // 2]
         for r in runs:
             c = float(r["cost"] or 0)
+            if f"overhead:run:{r['id']}" in filed:
+                continue
             if c >= OUTLIER_MIN_COST and c > OUTLIER_FACTOR * med:
                 out.append(Finding("overhead", f"overhead:run:{r['id']}",
                                    f"Find out why run #{r['id']} ({r['ticket_id']}) cost so much",
