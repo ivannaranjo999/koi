@@ -1,10 +1,12 @@
 # Changelog
 
 ## Unreleased
+
+## v0.6.4 (2026-12-16)
 - T-290: model escalation is per stage and role and decays one tier per success; re-plans floor only the failing role after a model-quality failure; escalated and out-of-turns runs no longer teach the learned stats; model reasons name the real cause; `koi cost --overhead` shows opus share and escalation cost.
+- Idle koi files ideas from project signals once an hour: brain warnings, tickets stuck in needs_human, expensive runs and bounce areas, merge-conflict hot spots; done ideas are not re-filed (T-266)
 
 ## v0.6.3 (2026-12-16)
-- Idle koi files ideas from project signals once an hour: brain warnings, tickets stuck in needs_human, expensive runs and bounce areas, merge-conflict hot spots; done ideas are not re-filed (T-266)
 - A merge that waits for the AI conflict resolver (paused, no slot, budget) is parked and no longer blocks other ready tickets: bugs/hotfixes merge first, then clean merges, then conflicted ones; `koi status` shows the wait and logs say "merged while T-x waits" ([T-291]).
 
 ## v0.6.2 (2026-12-16)
