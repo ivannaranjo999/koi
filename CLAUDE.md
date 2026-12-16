@@ -11,7 +11,7 @@ python3 -m venv .venv && .venv/bin/pip install -e '.[dev]'
 
 Inside the koi agent container, `pytest` and `PyYAML` are preinstalled. There, `pip install -e . --break-system-packages` (or `python3 -m pytest` with `PYTHONPATH=src`) is enough.
 
-`python3 scripts/ci_check.py` reproduces the GitHub CI job (clean clone of committed HEAD, fresh venv, `pip install -e '.[dev]'`, scrubbed env, pytest command read from `.github/workflows/`). koi itself runs it (the full suite and CI parity, once, in the background, after the tester passes); agents (programmer, tester) run only the tests related to their change and do not run it.
+`python3 scripts/ci_check.py` (thin wrapper of `koi ci-check`, `src/koi/ci_parity.py`) reproduces the GitHub CI job (clean clone of committed HEAD, fresh venv, `pip install -e '.[dev]'`, scrubbed env, pytest command read from `.github/workflows/`). koi itself runs it (the full suite and CI parity, once, in the background, after the tester passes); agents (programmer, tester) run only the tests related to their change and do not run it.
 
 Tests run hermetically (tmp HOME, no global git config, TZ=UTC) through the autouse fixture in `tests/conftest.py`, so new tests must not rely on the developer machine.
 
