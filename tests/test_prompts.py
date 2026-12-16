@@ -124,3 +124,12 @@ def test_engine_browser_flag(monkeypatch):
     e.runner.kind = "docker"
     monkeypatch.setattr(lifecycle, "image_state", lambda image: 1 / 0)
     assert Engine._image_browser(e) is None
+
+
+def test_turn_budget_asks_for_a_progress_note_and_marks_continued_runs():
+    base = dict(role="programmer", ticket_id="T-1", root="/work", handoffs=[], has_summary=False,
+                branch="b", has_diff=False, max_turns=30)
+    p = prompts.user_prompt(**base)
+    assert "You have 30 turns" in p and "last 2 turns" in p and "progress note" in p
+    assert "continued run" not in p
+    assert "continued run" in prompts.user_prompt(**base, continued=True)
