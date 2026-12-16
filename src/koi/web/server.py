@@ -27,7 +27,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.workflow import Workflow
-from koi import __version__, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, yamledit
+from koi import __version__, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, skills as skills_mod, yamledit
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -708,6 +708,11 @@ def post_action(path: str, body: dict, method: str = "POST") -> dict:
         if m.group(3):
             return reset_role(m.group(1), unquote(m.group(2)))
         return save_role(m.group(1), unquote(m.group(2)), body)
+    if path == "/api/skills/roles":
+        return save_skill_role(None, body)
+    m = re.fullmatch(r"/api/projects/([^/]+)/skills/roles", path)
+    if m:
+        return save_skill_role(m.group(1), body)
     if path == "/api/settings":
         return save_settings(None, body)
     m = re.fullmatch(r"/api/projects/([^/]+)/settings", path)
@@ -874,6 +879,105 @@ def save_settings(project: str | None, body: dict) -> dict:
     restart = [k for k in plan if known[k].restart] if written else []
     return {"ok": True, "changed": written, "restart_needed": restart, "restart_command": RESTART_COMMAND,
             "settings": settings_view(project)}
+
+
+# --------------------------------------------------------------------- Skills (T-245)
+def _role_map(value: Any) -> dict[str, list[str]]:
+    """A `skills.roles` value as {role: [names]} (entries that are not lists are ignored)."""
+    if not isinstance(value, dict):
+        return {}
+    return {str(r): list(n) for r, n in value.items() if isinstance(n, list)}
+
+
+def _skills_project(name: str | None) -> None:
+    """404 for an unknown project. Unlike load_project this does not validate the whole config: a stale skill name
+    in it is exactly what the Skills section has to show and fix."""
+    if name is not None and (not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", name) or not config_mod.exists(name)):
+        raise ApiError(HTTPStatus.NOT_FOUND, "no such project")
+
+
+def save_skill_role(project: str | None, body: dict) -> dict:
+    """POST {role, skills}: set one role's list at this scope (machine-wide, or the project); `skills: []` = none.
+    POST {role, clear: true}: drop this scope's list for the role (a project then follows the machine-wide one).
+    Writes only that key, comments kept, checked like the file loader: the same as `koi skills assign`."""
+    _skills_project(project)
+    role = body.get("role")
+    if not isinstance(role, str):
+        raise ApiError(HTTPStatus.BAD_REQUEST, "role must be a role name")
+    try:
+        prompts.check_role_name(role)
+    except ValueError as e:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
+    clear = body.get("clear") is True
+    names = body.get("skills")  # a body with neither `skills` nor `clear` is refused, never read as a clear
+    if not clear:
+        if not isinstance(names, list) or not all(isinstance(n, str) for n in names):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "skills must be a list of skill names")
+        errs = skills_mod.check_names(f"skills.roles.{role}", list(dict.fromkeys(names)))
+        if errs:
+            raise ApiError(HTTPStatus.BAD_REQUEST, "; ".join(errs))
+    scope, pname = ("project", project) if project is not None else ("global_default", None)
+    path = _SKILL_ROLES_PATH[scope]
+    try:
+        text = settings_mod._read(scope, pname)
+        present, cur = settings_mod.read_path(scope, pname, path)
+        if clear:
+            new = text if not (present and isinstance(cur, dict) and role in cur) else \
+                settings_mod._prune_empty(yamledit.delete_key(text, [*path, role]), path)
+        else:
+            new = yamledit.set_value(text, [*path, role], list(dict.fromkeys(names)))
+        settings_mod.check_text(scope, pname, new)
+    except ValueError as e:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
+    changed = new != text
+    if changed:
+        settings_mod.write_file(scope, pname, new)
+    return {"ok": True, "changed": changed, **skills_view(project)}
+
+
+_SKILL_ROLES_PATH = {"global_default": ["defaults", "skills", "roles"], "project": ["skills", "roles"]}
+
+
+def skills_view(project: str | None) -> dict:
+    """Skills and their role assignment for one scope: machine-wide (`defaults:`), or a project whose list for a role
+    replaces the machine-wide one. Read-only: a save goes through the settings endpoint for `skills.roles`
+    (the whole map of this scope). File add/remove stays in the CLI."""
+    _skills_project(project)
+    known = skills_mod.discover()
+    machine_cur = settings_mod.get("global_default", None, "skills.roles")
+    machine_own = _role_map(machine_cur["value"]) if machine_cur["set"] else {}
+    # What runs get machine-wide: the bundled default per role (as config._build_skills), then the file's roles.
+    machine_effective = {**config_mod.default_skill_roles(known), **machine_own}
+    if project is None:
+        own = machine_own
+        effective = machine_effective
+        inherited: dict[str, list[str]] = {}
+    else:
+        proj_cur = settings_mod.get("project", project, "skills.roles")
+        own = _role_map(proj_cur["value"]) if proj_cur["set"] else {}
+        inherited = machine_effective
+        effective = {**inherited, **own}
+    names = set(prompts.builtin_roles()) | set(effective) | set(own)
+    if project is not None:
+        names |= {n for n, _ in prompts.list_roles(paths.project_roles_dir(project))}
+    roles = [{"name": r, "skills": list(effective.get(r, [])), "set_here": r in own,
+              "inherited": list(inherited.get(r, [])) if project is not None else None}
+             for r in sorted(names)]
+    skills = []
+    for s in sorted(known.values(), key=lambda x: x.name):
+        md = s.path / "SKILL.md"
+        skills.append({"name": s.name, "source": s.source, "description": s.description,
+                       "approx_tokens": (md.stat().st_size // 4) if md.is_file() else 0})
+    user = skills_mod.user_dir()
+    problems = []
+    if user.is_dir():
+        for folder in sorted(user.iterdir()):
+            if folder.name.startswith(".") or not folder.is_dir():
+                continue
+            problems += skills_mod.problems(folder)
+    assigned = {n for lst in effective.values() for n in lst}
+    return {"scope": "project" if project is not None else "global", "project": project, "skills": skills,
+            "roles": roles, "own": own, "unknown": sorted(assigned - set(known)), "problems": problems}
 
 
 # --------------------------------------------------------------------- MCP servers (T-194)
@@ -1330,6 +1434,8 @@ GETS = [
     (re.compile(r"/api/projects/([^/]+)/roles"), lambda m: roles_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/roles/([^/]+)/diff"), lambda m: role_diff(m.group(1), unquote(m.group(2)))),
     (re.compile(r"/api/projects/([^/]+)/roles/([^/]+)"), lambda m: role_view(m.group(1), unquote(m.group(2)))),
+    (re.compile(r"/api/skills"), lambda m: skills_view(None)),
+    (re.compile(r"/api/projects/([^/]+)/skills"), lambda m: skills_view(m.group(1))),
     (re.compile(r"/api/settings"), lambda m: settings_view(None)),
     (re.compile(r"/api/projects/([^/]+)/settings"), lambda m: settings_view(m.group(1))),
     (re.compile(r"/api/overview"), lambda m: overview()),
