@@ -635,7 +635,9 @@ def _jobs_engine(cfg):
 
 
 def cmd_jobs(args) -> int:
-    from koi import jobs
+    import json as _json
+
+    from koi import routines
 
     e = _jobs_engine(_cfg(args))
     if args.action == "run":
@@ -643,7 +645,7 @@ def cmd_jobs(args) -> int:
             print("koi jobs run: which job? (see `koi jobs list`)", file=sys.stderr)
             return 2
         try:
-            res = jobs.run_now(e, args.name)
+            res = routines.run(e, args.name)
             print(res)
             if res.startswith(f"{args.name}: failed"):
                 return 1
@@ -654,18 +656,36 @@ def cmd_jobs(args) -> int:
             print(f"koi jobs run: {args.name} failed: {ex}", file=sys.stderr)
             return 1
         return 0
-    rows = jobs.status(e)
+    rows = routines.overview(e)
+    if args.action == "show":
+        row = next((r for r in rows if r["name"] == args.name), None)
+        if row is None:
+            print(f"koi jobs show: {'which job?' if not args.name else 'unknown routine ' + repr(args.name)} (see `koi jobs list`)", file=sys.stderr)
+            return 2 if not args.name else 1
+        hist = routines.history(e, args.name)
+        if args.json:
+            print(_json.dumps({**row, "history": hist}, indent=2))
+            return 0
+        for k in ("name", "title", "kind", "chip", "schedule", "reason", "last_run", "next_run", "last_result", "last_error", "duration_s"):
+            print(f"{k + ':':<13} {row.get(k) if row.get(k) is not None else '-'}")
+        print("history:" + ("" if hist else " none"))
+        for h in hist:
+            print(f"  {h['ts'][:19]}  {h['message']}")
+        return 0
+    if args.json:
+        print(_json.dumps(rows, indent=2))
+        return 0
     if not rows:
         print("no jobs")
         return 0
-    print(f"{'name':<18} {'schedule':<16} {'last run':<17} {'next run':<17} result")
+    print(f"{'name':<18} {'status':<10} {'schedule':<16} {'last run':<17} {'next run':<17} result")
     for r in rows:
-        nxt = "disabled" if not r["enabled"] else ("running" if r["running"] else (r["next_run"] or "-"))
+        nxt = "-" if not r["enabled"] else ("running" if r["running"] else (r["next_run"] or "-"))
         last = r["last_run"] or "never"
-        res = r["last_result"] or "-"
+        res = r["reason"] if not r["enabled"] else (r["last_result"] or "-")
         if r["last_ok"] is False:
             res = "FAILED: " + res
-        print(f"{r['name']:<18} {r['schedule']:<16} {last[:16]:<17} {nxt[:16]:<17} {res}")
+        print(f"{r['name']:<18} {r['chip']:<10} {r['schedule']:<16} {last[:16]:<17} {nxt[:16]:<17} {res}")
     return 0
 
 
@@ -1358,6 +1378,7 @@ def cmd_workflow(args) -> int:
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "brain": {"action": {"maintain": "fix map notes, refresh code outlines, list what needs attention (no AI)"}},
     "jobs": {"action": {"list": "show idle jobs with last and next run",
+                        "show": "one routine's details and history: koi jobs show NAME",
                         "run": "run one now, ignoring its schedule: koi jobs run NAME"}},
     "actions": {"action": {"list": "show open human actions (default)",
                            "resolve": "mark one done: koi actions resolve T-012 A1",
@@ -1659,9 +1680,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--mark", action="store_true", help="remember now as the start of the next digest")
     s.set_defaults(fn=cmd_digest)
 
-    s = sub.add_parser("jobs", help="idle housekeeping jobs: list them or run one now (free)")
-    s.add_argument("action", choices=["list", "run"])
-    s.add_argument("name", nargs="?", help="job name (for run)")
+    s = sub.add_parser("jobs", help="routines (idle jobs and other recurring work): list, show or run one now (free)")
+    s.add_argument("action", choices=["list", "show", "run"])
+    s.add_argument("name", nargs="?", help="routine name (for show and run)")
+    s.add_argument("--json", action="store_true", help="machine-readable output (list, show)")
     s.set_defaults(fn=cmd_jobs)
 
     s = sub.add_parser("models", help="learned model scores per role and what koi would pick now, plus the overhead section (free; the overhead section ignores --role)")

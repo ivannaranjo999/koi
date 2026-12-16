@@ -27,6 +27,7 @@ class Digest:
     week_pct: float | None = None
     week_projected: float | None = None
     usage_known: bool = False
+    routines: list[dict] = field(default_factory=list)  # {name, chip}: overdue, never ran or failing
 
 
 def _aware(s: str | None) -> dt.datetime | None:
@@ -96,7 +97,20 @@ def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, sinc
         if week:
             d.week_pct = week.pct
             d.week_projected = forecast(week.pct, week.resets, now)
+    d.routines = attention_routines(cfg, store, board, now)
     return d
+
+
+def attention_routines(cfg, store, board, now: dt.datetime) -> list[dict]:
+    """Enabled routines that are overdue, never ran or fail. Empty when all is fine (or unreadable)."""
+    from types import SimpleNamespace
+
+    from koi import routines
+    try:
+        rows = routines.overview(SimpleNamespace(cfg=cfg, store=store, board=board), now)
+    except Exception:  # noqa: BLE001  a digest never fails because of this
+        return []
+    return [{"name": r["name"], "chip": r["chip"]} for r in rows if r["chip"] in ("overdue", "never ran", "failing")]
 
 
 def _short(s: str, n: int = 70) -> str:
@@ -131,4 +145,7 @@ def render(d: Digest) -> str:
     else:
         note = " (limit hits first)" if d.week_projected > 100 else ""
         L.append(f"Usage: week {d.week_pct:.0f}% used, ~{d.week_projected:.0f}% by reset{note}")
+    if d.routines:
+        L.append(f"Routines needing attention ({len(d.routines)}):")
+        L += [f"  {r['name']}: {r['chip']}" for r in d.routines[:MAX_ITEMS]]
     return "\n".join(L)[:3400]
