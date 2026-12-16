@@ -31,6 +31,8 @@ class Detected:
     docker: bool = False
     runner: str = "local"  # suggested runner
     issue_tracker: str | None = None  # host hint only (github/gitlab)
+    check_command: str | None = None  # proposed CI-parity command: `koi ci-check` when CI was found, else the verify command
+    check_source: str | None = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -144,6 +146,15 @@ def detect(repo: Path, which=shutil.which, run=subprocess.run) -> Detected:
     try:
         d.verify_command, d.verify_source = detect_verify_source(repo)
     except Exception:  # detection must never stop setup
+        pass
+    try:
+        from koi.ci import detect_ci
+        ci = detect_ci(repo)
+        if ci.found:
+            d.check_command, d.check_source = "koi ci-check", "CI file found: " + ci.source
+        elif d.verify_command:
+            d.check_command, d.check_source = d.verify_command, d.verify_source
+    except Exception:  # noqa: BLE001
         pass
     d.git_host = host_of(_git(repo, "remote", "get-url", "origin", run=run))
     d.issue_tracker = d.git_host if d.git_host in ("github", "gitlab") else None
