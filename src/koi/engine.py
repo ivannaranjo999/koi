@@ -1501,8 +1501,7 @@ class Engine:
             if out_of_turns is True:
                 self._cleanup(run)
                 return
-            if out_of_turns:  # a reason: no progress, fall through to the normal failure path
-                result = {"status": "failed", "summary": out_of_turns}
+            # a reason: no progress, fall through to the normal failure path (keep the run's own result)
         if timed_out:
             outcome, reason = "timeout", f"timed out after {self.cfg.limits.run_timeout_min} min"
         elif not result:
