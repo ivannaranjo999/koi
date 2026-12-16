@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard palette is now really the pastel koi carp one in both themes: soft navy pond, pastel coral, gold, cream and jade (dark); off-white paper with a navy top bar and side menu (light); no raw colours left in components or logo SVGs, all text pairs AA and test-checked; the favicon uses the palette, done tickets use a `--done-text` colour instead of opacity (AA), and the light-theme header project picker is readable again (T-276).
+- `koi image build --tools claude,codex` installs only the listed agent CLIs (`KOI_TOOLS` build arg, default claude); `koi workflow edit --stage ID --tool NAME` sets a stage's tool; the dashboard Workflow page has a Tool dropdown per stage, `koi workflow show` a TOOL column ([T-099]).
 
 ## v0.6.1 (2026-12-16)
 - Dashboard Settings has a **Skills** section: each skill (source, description, tokens) and each role's list, machine-wide or per project, saved one role at a time (`GET /api/skills`, `POST /api/skills/roles`); the raw `skills.roles` map no longer shows as a text field (T-245). On a fresh install the section shows the bundled default (uiux: `ui-ux-pro-max`) that runs get; a body without `skills` is refused instead of clearing the role (T-245).

@@ -41,6 +41,19 @@ def test_stale_builds_temp_tag_then_retags():
     assert "rebuilt" in out
 
 
+def test_rebuild_keeps_koi_tools_label():
+    base = fake_docker("old|0", [])
+
+    def run(cmd, **kw):
+        if cmd[:3] == ["docker", "image", "inspect"] and "koi.tools" in cmd[4]:
+            return SimpleNamespace(returncode=0, stdout="claude,codex")
+        return base(cmd, **kw)
+    built = []
+    lifecycle.rebuild_stale_image("koi-agent:latest", run,
+                                  lambda tag, browser, tools=None: built.append((tag, browser, tools)) or 0)
+    assert built == [("koi-agent:latest-new", False, ["claude", "codex"])]
+
+
 def test_failed_build_keeps_old_tag():
     calls = []
     with pytest.raises(RuntimeError):

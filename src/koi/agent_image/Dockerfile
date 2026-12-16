@@ -21,10 +21,18 @@ RUN if [ "$KOI_BROWSER" = "1" ]; then \
     fi \
  && rm -f /tmp/koi-shot
 
+# Agent CLIs: only the tools listed in KOI_TOOLS (comma-separated: claude, codex). Default: claude only.
+# Pick with: koi image build --tools claude,codex
+ARG KOI_TOOLS=claude
 # Official Claude Code CLI, unmodified, pinned so every install builds the same image.
 # Bump with: docker build --build-arg CLAUDE_CODE_VERSION=<version> ... (or edit the default).
 ARG CLAUDE_CODE_VERSION=2.1.337
-RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force
+RUN case ",$KOI_TOOLS," in *,claude,*) \
+      npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force ;; esac
+# OpenAI Codex CLI (only with KOI_TOOLS containing codex). Bump with --build-arg CODEX_VERSION=<version>.
+ARG CODEX_VERSION=latest
+RUN case ",$KOI_TOOLS," in *,codex,*) \
+      npm install -g @openai/codex@${CODEX_VERSION} && npm cache clean --force ;; esac
 
 # NOTE: `koi ci-check` (default check when CI is found) needs `koi` and the CI runtimes (e.g. python3.13) in the image; without them the check reports "parity not verified" and merge verifies. Extend this image for projects that need more.
 # Handy for Python projects (koi itself); `uv` provides `uvx` for stdio MCP servers (node/npx come with the base image). Projects can install more in their own steps.
