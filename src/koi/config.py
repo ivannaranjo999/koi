@@ -113,6 +113,7 @@ class LimitsConfig:
     max_bounces: int = 3  # review/test rejections before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_background: int = 2  # non-AI commands (tests, rule commands) that may run at once in the background pool
+    verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
     conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
@@ -138,6 +139,7 @@ class GitConfig:
     auto_merge: bool = False  # merge into the base branch by itself once review and tests pass
     verify_command: str | None = None  # run on the merged result before pushing, e.g. "python3 -m pytest -q"
     verify_timeout_min: int = 20
+    verify_related_first: bool = True  # pytest verify: run the tests related to the change first, then the full suite
     check_command: str = ""  # full check koi runs once after the tester passes; "" = verify_command
     check_timeout_min: int = 0  # 0 = verify_timeout_min
     co_author: str | None = None  # "Name <email>" replaces the ticket requester in Co-authored-by trailers; "off" = none
@@ -692,6 +694,7 @@ limits:
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
   max_background: 2         # long non-AI commands (tests, git refresh) running at once beside the agents (min 1)
+  verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
   plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
   max_same_file: 3          # most in-flight tickets that may touch the same file; they merge later (CHANGELOG.md never counts)
@@ -709,6 +712,7 @@ git:
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
   verify_command: {verify}   # run on the merged code before pushing; empty = skip
+  verify_related_first: true # pytest verify: run tests related to the change first (fail fast), the full suite always follows
   open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a compare link
   integrate_early: true      # after each merge, merge work_branch into the other in-flight ticket branches
   # conflict_rules:          # generated files: on a merge conflict take the base version and rebuild it
