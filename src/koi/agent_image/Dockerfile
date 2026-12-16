@@ -26,6 +26,7 @@ RUN if [ "$KOI_BROWSER" = "1" ]; then \
 ARG CLAUDE_CODE_VERSION=2.1.337
 RUN npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force
 
+# NOTE: `koi ci-check` (default check when CI is found) needs `koi` and the CI runtimes (e.g. python3.13) in the image; without them the check reports "parity not verified" and merge verifies. Extend this image for projects that need more.
 # Handy for Python projects (koi itself); `uv` provides `uvx` for stdio MCP servers (node/npx come with the base image). Projects can install more in their own steps.
 RUN pip3 install --no-cache-dir --break-system-packages pytest pytest-xdist PyYAML uv
 
