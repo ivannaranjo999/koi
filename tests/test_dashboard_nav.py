@@ -55,3 +55,9 @@ def test_shell_css_layouts():
     assert ".skip:focus" in CSS
     # a closed drawer is not focusable and casts no shadow
     assert "visibility:hidden" in CSS and ".drawer.open{transform:none;visibility:visible}" in CSS
+
+
+def test_project_meta_wraps_on_phone():
+    # `.row>.fit` never shrinks; on a 390px screen the project line must wrap, not run past the card.
+    phone = CSS[CSS.index("@media (max-width: 700px)"):]
+    assert ".row>#projMeta{flex:1 1 100%;min-width:0" in phone
