@@ -464,3 +464,14 @@ def test_pace_lines(cfg):
     now = _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.86)
     u = usage.Usage(session=None, weeks=[usage.Window(38, _WEND), usage.Window(5, None)], subscription=True)
     assert pace_lines(u, cfg, now) == ["week: 38% used, 14% passed, 24 ahead (limit +10)"]
+
+
+def test_status_text_shows_week_line(cfg, tmp_path):
+    from koi import ops
+    from koi.board import Board
+    now = dt.datetime.now(dt.timezone.utc)
+    resets = now + dt.timedelta(seconds=WEEK_SECONDS * 0.86)
+    u = usage.Usage(session=None, weeks=[usage.Window(38, resets)], subscription=True)
+    store = Store(tmp_path / "s.db")
+    text = ops.status_text(cfg, store, Board(tmp_path / "board"), True, usage=u)
+    assert "week: 38% used, 14% passed" in text and "(limit +10)" in text

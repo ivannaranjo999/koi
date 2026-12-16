@@ -166,6 +166,10 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         lines.append(f"  ⚠ koi health: {a['text']}")
     if usage and usage_mod.any_reset_unknown(usage):  # the supervisor's last reading; only when a reset is missing
         lines.append(f"  usage: {usage.summary()}")
+    if usage:
+        from koi import budget as budget_mod
+        for pl in budget_mod.pace_lines(usage, cfg):
+            lines.append(f"  {pl}")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
     _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead)
