@@ -100,3 +100,67 @@ def test_light_token_copies_cannot_drift():
     start = CSS.index(":root:not([data-theme=dark]){")
     auto = CSS[start:CSS.index("/* ---------- base components")]
     assert _decls(forced) and _decls(forced) == _decls(auto)
+
+
+# T-276: the pastel koi carp palette. Mirrors the brain note "Map - Design System".
+PALETTE = {
+    "dark": {"--bg": "#24344d", "--card": "#2d3f5c", "--koi": "#f2a093", "--text": "#f4efe6", "--koi2": "#f5e6cc",
+             "--warn": "#f0cd8c", "--ok": "#8fd0b9"},
+    "light": {"--bg": "#faf6ee", "--card": "#fffdf8", "--koi": "#e8907f", "--text": "#232a35", "--navy": "#2f4566",
+              "--koi-ink": "#a8473a", "--ok": "#28705b"},
+}
+# pre-T-255 and T-255 values that looked unchanged to the owner
+OLD = {"--bg": {"#071b21", "#0d2330", "#f6f2ea"}, "--card": {"#16394a", "#fffdf9"}, "--koi": {"#ff8a5b", "#ff9b73", "#e0673a"}}
+
+
+def _themes():
+    return {"dark": _tokens(CSS[CSS.index(":root{"):CSS.index(":root[data-theme=light]")]),
+            "light": _tokens(CSS[CSS.index(":root[data-theme=light]"):CSS.index("@media (prefers-color-scheme:light)")])}
+
+
+def test_palette_is_the_documented_pastel_koi_palette_not_the_old_one():
+    for name, t in _themes().items():
+        for tok, val in PALETTE[name].items():
+            assert t[tok] == val, (name, tok, t[tok])
+        for tok, old in OLD.items():
+            assert t[tok] not in old, (name, tok, t[tok])
+
+
+def test_every_text_surface_pair_meets_aa_in_both_themes():
+    fgs = ("--text", "--muted", "--ok", "--warn", "--bad", "--info", "--idle", "--run", "--koi-ink", "--koi2", "--navy", "--done-text")
+    for name, t in _themes().items():
+        for surface in ("--bg", "--bg2", "--card", "--card2", "--inset", "--inset2"):
+            for fg in fgs:
+                assert _ratio(t[fg], t[surface]) >= 4.5, (name, fg, surface, _ratio(t[fg], t[surface]))
+        assert _ratio(t["--on-koi"], t["--koi"]) >= 4.5, name
+        # header and nav re-scope text tokens onto the --hdr-bg layer (soft navy in light)
+        hdr = "#" + "".join(f"{int(x):02x}" for x in re.search(
+            r"--hdr-bg:rgba\((\d+),(\d+),(\d+)", CSS[CSS.index(":root{" if name == "dark" else ":root[data-theme=light]"):]).groups())
+        for fg in ("--nav-text", "--nav-muted", "--nav-ink", "--nav-ok", "--nav-warn", "--nav-bad"):
+            for surface in (hdr, t["--nav-btn"]):
+                assert _ratio(t[fg], surface) >= 4.5, (name, fg, surface)
+
+
+def test_components_use_tokens_not_raw_colours():
+    rules = re.sub(r"/\*.*?\*/", "", CSS[CSS.index("/* ---------- base components"):], flags=re.S)
+    rules = rules.replace(".qr{background:#fff;", ".qr{")  # a QR code needs pure white to scan
+    assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", rules)
+    assert not re.search(r"(fill|stroke)=\"#(?!000\")", INDEX + PAIR)  # QR modules stay black
+
+
+def test_done_tickets_use_a_token_colour_not_opacity():
+    rule = re.search(r"\.tk\.done\{([^}]*)\}", CSS).group(1)
+    assert "opacity" not in rule and "var(--done-text)" in rule
+
+
+def test_favicon_uses_only_the_koi_palette():
+    svg = (server.STATIC / "favicon.svg").read_text()
+    hexes = {h.lower() for h in re.findall(r"#[0-9a-fA-F]{6}\b", svg)}
+    allowed = {v for theme in PALETTE.values() for v in theme.values()}
+    old = {v for vals in OLD.values() for v in vals} | {"#0b2a33"}
+    assert hexes and hexes <= allowed and not hexes & old, hexes
+
+
+def test_header_inputs_sit_on_the_nav_layer():
+    # light header text is cream; an input on --inset (paper) would hide it (T-276)
+    assert "--inset:var(--nav-btn)" in re.search(r"header,nav\.shell\{([^}]*)\}", CSS).group(1)
