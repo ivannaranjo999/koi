@@ -18,9 +18,10 @@ def test_every_tab_button_has_a_pane_that_the_switcher_hides():
     buttons = re.findall(r'<button[^>]*data-tab="(\w+)"', HTML)
     assert buttons, "tab buttons not found"
     # the switcher sets `hidden` on every pane whose name it lists; the board pane is one of them
-    loop = re.search(r'for \(const t of \[([^\]]*)\]\) \$\("#tab-"\+t\)\.hidden', HTML)
-    assert loop, "tab switcher loop not found"
-    listed = re.findall(r'"(\w+)"', loop.group(1))
+    assert re.search(r'for \(const t of ALL_TABS\) \$\("#tab-"\+t\)\.hidden', HTML), "tab switcher loop not found"
+    arr = re.search(r'const ALL_TABS = \[([^\]]*)\]', HTML)
+    assert arr, "ALL_TABS not found"
+    listed = re.findall(r'"(\w+)"', arr.group(1))
     assert sorted(listed) == sorted(buttons)
     for name in buttons:
         assert f'id="tab-{name}"' in HTML, f"no pane for tab {name}"
@@ -31,7 +32,7 @@ def test_every_tab_button_has_a_pane_that_the_switcher_hides():
 def test_switcher_hides_the_board_pane_when_another_tab_is_chosen():
     # the pane hidden for non-board tabs is the same element that holds the kanban
     assert 'id="tab-board" class="board"' in HTML
-    assert '$("#tab-"+t).hidden = (t!==b.dataset.tab)' in HTML
+    assert '$("#tab-"+t).hidden = (t!==tab)' in HTML
 
 
 def test_release_tab_shows_the_last_release_decision():
