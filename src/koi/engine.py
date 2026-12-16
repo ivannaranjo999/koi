@@ -973,7 +973,10 @@ class Engine:
         return nxt is None or (now or jobs.utcnow()) >= nxt or bool(jobs.load_state(self, job.name).get("running"))
 
     def candidates(self) -> list[tuple[Ticket, str]]:
-        """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets."""
+        """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets.
+
+        Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
+        starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         if self.store.get("paused") == "1":
             return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
@@ -1006,6 +1009,8 @@ class Engine:
                     return True
             return False
 
+        merging = sum(1 for x in tickets if x.status == "ready_to_merge")
+        wip_full = merging > max(0, int(getattr(self.cfg.limits, "max_merging", 2)))
         out = []
         # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
         remaining = [t for t in tickets if t.id not in busy and not self.store.get(f"check:{t.id}")
@@ -1022,6 +1027,10 @@ class Engine:
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
+                continue
+            if wip_full and role in CODING_ROLES:
+                self._decide("start", "wait", f"build waits: {merging} tickets wait in Merging "
+                             f"(limits.max_merging={self.cfg.limits.max_merging})", t.id, once=True)
                 continue
             if self.image_rebuild_holds(role):
                 self._decide("start", "wait", f"{role} waits: the agent image is stale and is being rebuilt",
@@ -1150,6 +1159,7 @@ class Engine:
         """Single-project scheduling (the supervisor does this across projects)."""
         self._close_split_parents()
         self._settle_brain_pending()
+        reserved = self._finish_first()
         candidates = self.candidates()
         if not candidates:
             return
@@ -1184,12 +1194,45 @@ class Engine:
                 self._pause_for(gate.reason, gate.resume_at)
             return
         self.note_gate(gate)
-        slots = min(self.cfg.billing.max_parallel, gate.allowed) - len(self.store.active_runs())
+        slots = min(self.cfg.billing.max_parallel, gate.allowed) - len(self.store.active_runs()) - len(reserved)
         for t, role in candidates:
             if slots <= 0:
                 break
             if self.try_start(t, role):
                 slots -= 1
+
+    def _finish_first(self) -> list[str]:
+        """Finish before starting (T-300): retry merges parked for the conflict resolver (oldest first) before
+        any new start, then return the parked ids whose next free slot stays reserved for the resolver."""
+        if not self._parked_merge or not (self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver):
+            return []
+        waiting = []
+        for tid in sorted(self._parked_merge, key=lambda i: (len(i), i)):
+            try:
+                t = self.board.get(tid)
+            except (KeyError, BrokenTicketError):
+                continue
+            if t.status != "ready_to_merge" or not t.meta.get("branch"):
+                continue
+            if self._resolver_blocker() is None and self.store.get("paused") != "1":
+                others = [c for c, _ in self.candidates() if c.id != tid]
+                self.merge(t)
+                if tid not in self._parked_merge and others:
+                    self._decide("resolver", "start", f"resolver for {tid} starts before {others[0].id} "
+                                 "(finish before starting)", tid)
+            try:
+                if self.board.get(tid).status == "ready_to_merge" and tid in self._parked_merge:
+                    waiting.append(tid)
+            except (KeyError, BrokenTicketError):
+                pass
+        room = self.cfg.roles["resolver"].max_parallel - sum(
+            r["role"] == "resolver" for r in self.store.active_runs())
+        waiting = waiting[:max(0, room)]
+        if waiting:
+            self.store.set("resolver_reserved", ",".join(waiting))
+        elif self.store.get("resolver_reserved"):
+            self.store.set("resolver_reserved", None)
+        return waiting
 
     def _close_split_parents(self) -> None:
         """A split parent becomes done once every child is done or dropped (once: it leaves `split`)."""
@@ -3308,6 +3351,11 @@ class Engine:
                 self.board.update(t.id, conflict_with_base=True,
                                   log=f"branch conflicts with {g.work_branch} ({files}); left unchanged")
                 self.store.event("integrate_conflict", f"{branch} conflicts with {g.work_branch}: {files}", t.id)
+            if t.status == "ready_to_merge" and g.auto_merge and self.cfg.limits.conflict_resolver:
+                try:
+                    self.merge(self.board.get(t.id))  # resolver now, or parked: schedule() then goes first
+                except Exception as e:  # noqa: BLE001
+                    self.store.event("error", f"merge after integrate conflict failed: {e}", t.id)
             return status
         changes = {"conflict_with_base": False} if t.meta.get("conflict_with_base") else {}
         if status == "uptodate":
