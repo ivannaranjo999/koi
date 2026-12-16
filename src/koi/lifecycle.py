@@ -202,7 +202,11 @@ def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
         raise RuntimeError(f"{image}: could not probe the image for koi-shot (docker error); image kept, will retry")
     browser = st["browser"]
     tmp = f"{image}-new" if ":" in image else f"{image}:new"
-    if build(tmp, browser) != 0:
+    try:
+        tools = docker_runner.parse_tools(image_label(image, run, "koi.tools") or None)
+    except ValueError:
+        tools = None  # a label koi does not know: rebuild with the default (claude only)
+    if (build(tmp, browser, tools=tools) if tools else build(tmp, browser)) != 0:
         raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi image build` to see why)")
     p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
     if p.returncode != 0:
