@@ -9,10 +9,12 @@
 <link rel="stylesheet" href="/koi.css">
 
 </head>
-<body>
+<body data-place="home">
+<a class="skip" id="skipLink" href="#main">Skip to content</a>
 <header>
   <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0b2a33"/><path d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z" fill="#ff8a5b"/><circle cx="24" cy="31" r="2" fill="#0b2a33"/><path d="M30 27c3 2 3 6 0 8" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
   <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
+  <label class="projsel"><span class="muted small">Project</span> <select id="projSel" aria-label="Project"></select></label>
   <button id="themeBtn" class="ghost themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">◐</button>
   <div class="meters" id="meters" aria-label="Claude usage"></div>
   <span id="lan" class="pill lanbadge" hidden></span>
@@ -20,24 +22,33 @@
   <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
 </header>
 
-<main>
+<nav class="shell" id="shell" aria-label="Places">
+  <a href="#/home" data-place="home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></a>
+  <a href="#/board" data-place="board"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/></svg><span>Board</span></a>
+  <a href="#/activity" data-place="activity"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Activity</span></a>
+  <a href="#/insights" data-place="insights"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Insights</span></a>
+  <a href="#/settings" data-place="settings"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Settings</span></a>
+</nav>
+
+<main id="main" tabindex="-1">
+  <h1 id="placeH" class="placeh" tabindex="-1">Home</h1>
   <section>
-    <div class="card needsyou" id="needs" aria-labelledby="needs-h" hidden>
+    <div class="card needsyou home-only" id="needs" aria-labelledby="needs-h" hidden>
       <h2 id="needs-h">Needs you <span id="needsN" class="pill"></span></h2>
       <div id="needsList"></div>
     </div>
 
-    <div class="card" id="sweeps" aria-labelledby="sweeps-h" hidden>
+    <div class="card home-only" id="sweeps" aria-labelledby="sweeps-h" hidden>
       <h2 id="sweeps-h">Test sweeps</h2>
       <div id="sweepsList"></div>
     </div>
 
-    <div class="card" id="decisions" aria-labelledby="decisions-h">
+    <div class="card home-only" id="decisions" aria-labelledby="decisions-h">
       <h2 id="decisions-h">Decisions</h2>
       <div id="decisionsList"><p class="muted small">No decisions recorded yet.</p></div>
     </div>
 
-    <div class="card idea" aria-labelledby="idea-h">
+    <div class="card idea home-only" aria-labelledby="idea-h">
       <h2 id="idea-h">Give the team an idea</h2>
       <div class="row">
         <select id="ideaProject" aria-label="Project"></select>
@@ -52,7 +63,7 @@
       </div>
     </div>
 
-    <div class="projects" id="projects" aria-label="Projects"></div>
+    <div class="projects home-only" id="projects" aria-label="Projects"></div>
 
     <div class="card" style="margin-top:20px" id="projPanel" hidden>
       <div class="row" style="margin-bottom:12px">
@@ -61,18 +72,18 @@
         <button class="fit" id="projPause">Pause</button>
         <button class="fit danger" id="projStop">Stop runs</button>
       </div>
-      <div class="tabs" role="tablist">
-        <button class="on" data-tab="board" role="tab">Board</button>
-        <button data-tab="deps" role="tab">Dependencies</button>
-        <button data-tab="runs" role="tab">Runs</button>
-        <button data-tab="models" role="tab">Models</button>
-        <button data-tab="maintenance" role="tab">Maintenance</button>
-        <button data-tab="release" role="tab" id="relTab">Release</button>
-        <button data-tab="history" role="tab">History</button>
-        <button data-tab="summary" role="tab">Project summary</button>
-        <button data-tab="settings" role="tab">Settings</button>
-        <button data-tab="workflow" role="tab">Workflow</button>
-        <button data-tab="mcp" role="tab">MCP</button>
+      <div class="tabs" role="tablist" aria-label="Views in this place">
+        <button data-tab="board" role="tab" aria-selected="false">Board</button>
+        <button data-tab="deps" role="tab" aria-selected="false">Dependencies</button>
+        <button data-tab="runs" role="tab" aria-selected="false">Runs</button>
+        <button data-tab="history" role="tab" aria-selected="false">History</button>
+        <button data-tab="release" role="tab" aria-selected="false" id="relTab">Release</button>
+        <button data-tab="models" role="tab" aria-selected="false">Models</button>
+        <button data-tab="settings" role="tab" aria-selected="false">Settings</button>
+        <button data-tab="workflow" role="tab" aria-selected="false">Workflow</button>
+        <button data-tab="mcp" role="tab" aria-selected="false">MCP</button>
+        <button data-tab="maintenance" role="tab" aria-selected="false">Maintenance</button>
+        <button data-tab="summary" role="tab" aria-selected="false">Project summary</button>
       </div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
@@ -88,7 +99,7 @@
     </div>
   </section>
 
-  <aside>
+  <aside class="home-only">
     <div class="card">
       <h2>Agents in the pond</h2>
       <div id="gateLine" class="small muted" style="margin-bottom:8px" hidden></div>
@@ -277,7 +288,7 @@ function gateEl(o){
   return wrap;
 }
 function openSettingsFor(key){
-  const b = document.querySelector('.tabs button[data-tab="settings"]'); if (b) b.click();
+  go("settings","settings");
   setTimeout(()=>{ const f = document.querySelector(`#tab-settings input[data-key="${key}"], #tab-settings select[data-key="${key}"], #tab-settings [data-key="${key}"] input`); if (f){ f.scrollIntoView({block:"center"}); if (f.focus) f.focus(); } }, 400);
 }
 function renderAgents(o){
@@ -1043,12 +1054,20 @@ function roleEditor(){
   }
   return box;
 }
+function renderShellSelect(o){
+  const sel = $("#projSel"); if (document.activeElement===sel) return;
+  const names = o.projects.map(p=>p.name); sel.hidden = sel.parentElement.hidden = !names.length;
+  if (sel.dataset.names!==names.join("\n")){ sel.dataset.names = names.join("\n"); sel.replaceChildren(...names.map(n=>el("option",{value:n},n))); }
+  sel.value = state.selected||"";
+}
+$("#projSel").addEventListener("change", e=>selectProject(e.target.value));
 function closeDrawer(){ $("#drawer").classList.remove("open"); state.drawer=null; }
 
 function selectProject(name){
   state.selected=name; localStorage.setItem("koi.project",name);
   // Bring the board into view under the sticky header (instant, so reduced-motion users get the same).
-  refresh().then(()=>{ const p=$("#projPanel"); if (!p.hidden) p.scrollIntoView({block:"start", behavior:"auto"}); });
+  if (parseRoute().place==="home") go("board");
+  refresh().then(()=>{ const p=$("#projPanel"); if (!p.hidden && p.offsetParent) p.scrollIntoView({block:"start", behavior:"auto"}); });
 }
 
 // ---- MCP tab (T-195): servers + per-stage assignment via /api/mcp*. Secret values are write-only: never rendered, never pre-filled.
@@ -1200,7 +1219,7 @@ async function refresh(){
   try{
     const o = await api("/api/overview"); state.overview = o;
     if (!state.selected && o.projects.length) state.selected = o.projects[0].name;
-    renderHeader(o); renderProjects(o); renderAgents(o);
+    renderHeader(o); renderShellSelect(o); renderProjects(o); renderAgents(o);
     if (document.activeElement!==$("#ideaProject")) renderIdeaSelect(o);
     for (const r of o.requests||[]) if (!seen.has(r.request)){ seen.add(r.request); if (booted) toast(r.message, !r.ok); }
     booted = true;
@@ -1341,11 +1360,55 @@ $("#addBtn").addEventListener("click", ()=>{ const repo=$("#addRepo").value.trim
 $("#stopall").addEventListener("click", ()=>{ if (confirm("Stop every running agent and pause all projects? Work is kept.")) act("/api/stop"); });
 $("#projPause").addEventListener("click", ()=>{ const p = state.overview.projects.find(x=>x.name===state.selected); act(`/api/projects/${state.selected}/${p.paused?"resume":"pause"}`, p.paused?{force:true}:{}); });
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
-document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{
-  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on", x===b));
-  for (const t of ["board","deps","runs","models","maintenance","release","history","summary","settings","workflow","mcp"]) $("#tab-"+t).hidden = (t!==b.dataset.tab);
-  state.tab = b.dataset.tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance(); if (state.tab==="runs" && state.selected) loadOverhead(state.selected);
-}));
+// ---- Shell routing (T-256): five places, hash routes #/<place>[/<view>]. Every old tab lives in exactly one place.
+const PLACES = {
+  home:{title:"Home", tabs:[]},
+  board:{title:"Board", tabs:["board","deps"]},
+  activity:{title:"Activity", tabs:["runs","history","release"]},
+  insights:{title:"Insights", tabs:["models"]},
+  settings:{title:"Settings", tabs:["settings","workflow","mcp","maintenance","summary"]},
+};
+const ALL_TABS = ["board","deps","runs","models","maintenance","release","history","summary","settings","workflow","mcp"];
+function parseRoute(){
+  const [pl, sub] = location.hash.replace(/^#\/?/,"").split("/");
+  const place = PLACES[pl] ? pl : "home";
+  const tabs = PLACES[place].tabs;
+  return {place, tab: tabs.includes(sub) ? sub : (tabs[0]||state.tab)};
+}
+function applyRoute(focus){
+  const {place, tab} = parseRoute();
+  const placeChanged = document.body.dataset.place !== place;
+  document.body.dataset.place = place;
+  document.title = PLACES[place].title + " · koi";
+  $("#placeH").textContent = PLACES[place].title;
+  document.querySelectorAll("#shell a").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  document.querySelectorAll(".tabs button").forEach(b=>{
+    const here = PLACES[place].tabs.includes(b.dataset.tab), on = here && b.dataset.tab===tab;
+    b.hidden = !here || PLACES[place].tabs.length<2; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on?0:-1;
+  });
+  if (place!=="home"){
+    for (const t of ALL_TABS) $("#tab-"+t).hidden = (t!==tab);
+    if (routed && (state.tab!==tab || focus!==undefined)) showTab(tab);
+    state.tab = tab;
+  }
+  if (focus && placeChanged) { const h = $("#placeH"); h.focus({preventScroll:true}); window.scrollTo(0,0); }
+}
+function go(place, tab){ location.hash = "#/"+place+(tab?"/"+tab:""); }
+let routed = false;
+window.addEventListener("hashchange", ()=>{ applyRoute(true); });
+// Skip link: focus <main> without touching the hash (a "#main" hash is not a route and would send the user Home).
+$("#skipLink").addEventListener("click", e=>{ e.preventDefault(); const m=$("#main"); m.focus(); m.scrollIntoView(); });
+document.querySelectorAll(".tabs button").forEach(b=>{
+  b.addEventListener("click",()=>go(parseRoute().place, b.dataset.tab));
+  b.addEventListener("keydown",e=>{
+    if (e.key!=="ArrowRight" && e.key!=="ArrowLeft") return;
+    const vis = [...document.querySelectorAll(".tabs button")].filter(x=>!x.hidden); const i = vis.indexOf(b); if (i<0) return;
+    const n = vis[(i+(e.key==="ArrowRight"?1:vis.length-1))%vis.length]; e.preventDefault(); go(parseRoute().place, n.dataset.tab); n.focus();
+  });
+});
+function showTab(tab){
+  state.tab = tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance(); if (state.tab==="runs" && state.selected) loadOverhead(state.selected);
+}
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
 
@@ -1354,7 +1417,7 @@ const hdrEl = document.querySelector("header");
 const setHdrVar = () => document.documentElement.style.setProperty("--hdr", hdrEl.offsetHeight+"px");
 if (typeof ResizeObserver === "function") new ResizeObserver(setHdrVar).observe(hdrEl); else setHdrVar();
 
-refresh(); setInterval(refresh, 4000);
+applyRoute(false); refresh().then(()=>{ routed = true; const r = parseRoute(); if (r.place!=="home") showTab(r.tab); }); setInterval(refresh, 4000);
 </script>
 </body>
 </html>
