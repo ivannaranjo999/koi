@@ -468,3 +468,13 @@ table.rows td.act{text-align:right;white-space:nowrap}
 #overheadPanel{margin-bottom:16px}
 #overheadPanel h2{margin-top:0}
 .empty.lily .ripples{display:block;margin:0 auto 10px;width:48px;height:48px}
+/* Maintenance tab: one card per routine (T-263) */
+.mlist{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+.mcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.mhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mhead strong{flex:1 1 140px}
+.mrow{display:flex;gap:8px;justify-content:space-between}
+.mrow>span:first-child{flex:none}.mrow>span:last-child{text-align:right}
+.mfail{color:var(--bad)}
+.tag.bad{color:var(--bad);border-color:var(--bad-line)}
+.tag.ok{color:var(--ok);border-color:var(--ok-line)}

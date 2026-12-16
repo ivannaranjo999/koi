@@ -427,21 +427,21 @@ def _jobs_engine(cfg):
 
 def jobs_view(name: str) -> dict:
     """Idle jobs status (T-166); an empty list when the repo can't be read from here."""
-    from koi import jobs
+    from koi import routines
 
     cfg = load_project(name)
     try:
-        return {"jobs": jobs.status(_jobs_engine(cfg))}
+        return {"jobs": routines.overview(_jobs_engine(cfg))}
     except Exception:
         return {"jobs": []}
 
 
 def run_job(name: str, job: str) -> dict:
-    from koi import jobs
+    from koi import routines
 
     cfg = load_project(name)
     try:
-        res = jobs.run_now(_jobs_engine(cfg), job)
+        res = routines.run(_jobs_engine(cfg), job)
         return {"ok": not res.startswith(f"{job}: failed"), "message": res}
     except ValueError as e:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
