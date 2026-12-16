@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import fnmatch
+import hashlib
 import json
 import random
 import re
@@ -29,6 +30,7 @@ from koi import mcp as mcp_mod, skills as skills_mod
 from koi import modelstats, overhead
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton, stagectx
+from koi import transcript
 from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts, routines
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
@@ -99,7 +101,7 @@ def parse_stream(path: Path) -> StreamStats:
     return parse_stream_json(path)
 
 
-MAX_CONTINUATIONS = 2  # runs per stage that hit max_turns but left a handoff and commits: continued, not failed
+MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
 MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
 
 
@@ -1263,6 +1265,9 @@ class Engine:
         default = self._tier_index(t, role)
         default_model = m.model(TIERS[default])
         reason = f"default routing: {role} {complexity}/{risk} → {default_model}"
+        if self._failures(t, role) and t.meta.get("last_failure") and \
+                default > TIERS.index(m.routing.get(role, {}).get(complexity, "medium")):
+            reason = f"failed -> escalated to {default_model} because {t.meta['last_failure']}"
         lc = m.learning
         if not lc.enabled:
             return default_model, reason
@@ -1429,6 +1434,7 @@ class Engine:
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     skills=[(s.name, s.description) for s in run_skills], browser=browser,
                                     followups=prompts.is_last_ai_stage(self.cfg.workflow, stage.id),
+                                    continued=bool(t.meta.get("continuations")),
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
@@ -1517,7 +1523,14 @@ class Engine:
         # Keep any code the agent wrote, whatever happened.
         repo = workdir / "repo"
         branch = t.meta.get("branch")
+        start_head = ""  # the branch tip this run started from (before its harvest), for the progress check
         if role in CODING_ROLES and branch and repo.exists():
+            try:
+                start_head = gitops.git("rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                                        cwd=self.cfg.repo, check=False).strip() \
+                    or gitops.git("rev-parse", "--verify", "-q", self._base_ref(t), cwd=self.cfg.repo, check=False).strip()
+            except gitops.GitError:
+                start_head = ""
             try:
                 gitops.commit_leftovers(repo, f"{tid}: work in progress ({role}, run {run['id']})")
                 gitops.harvest(self.cfg.repo, repo, branch)
@@ -1560,24 +1573,21 @@ class Engine:
             return
 
         ok = not stats.is_error and result.get("status") == "success"
-        if (not ok and not timed_out and role in CODING_ROLES and stats.subtype == "error_max_turns"
-                and handoff.exists() and handoff.read_text().strip() and repo.exists()
-                and self._has_commits(repo, t)):
-            n = int(t.meta.get("continuations") or 0)
-            if n < MAX_CONTINUATIONS:  # ran out of turns but left commits and a handoff: carry on, no failed attempt
-                self.store.update_run(run["id"], status="finished", outcome="max_turns_continue")
-                self.store.event("run_finished", f"{role} run {run['id']}: max_turns_continue (${stats.cost_usd:.2f})", tid)
-                self.board.update(tid, continuations=n + 1,
-                                  log=f"{role}: run {run['id']} used all its turns; continuing from its handoff "
-                                      f"({n + 1}/{MAX_CONTINUATIONS})")
+        out_of_turns = False
+        if not ok and not timed_out and stats.subtype == "error_max_turns":
+            out_of_turns = self._out_of_turns(t, role, run, stats, out, repo, handoff, start_head)
+            if out_of_turns is True:
                 self._cleanup(run)
                 return
+            # a reason: no progress, fall through to the normal failure path (keep the run's own result)
         if timed_out:
             outcome, reason = "timeout", f"timed out after {self.cfg.limits.run_timeout_min} min"
         elif not result:
             outcome, reason = "no_result", f"no result.json ({stats.subtype or 'no output'})"
         else:
             outcome, reason = str(result.get("status")), str(result.get("summary") or "")
+        if out_of_turns:
+            outcome, reason = "max_turns", str(out_of_turns)
         self.store.update_run(run["id"], status="finished" if ok else "failed", outcome=outcome)
         self.store.event("run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid)
 
@@ -1593,6 +1603,8 @@ class Engine:
         elif not ok:
             self._fail(t, role, reason)
         else:
+            if t.meta.get("continuations") or t.meta.get("stalled"):
+                self.board.update(tid, continuations=0, stalled=0)  # a passing stage starts the next one fresh
             self.stage_brain(tid, out / "brain", role)
             stage = self._stage(t)
             if role in CODING_ROLES:
@@ -1809,6 +1821,45 @@ class Engine:
             return int(gitops.git("rev-list", "--count", f"{base}..refs/heads/{branch}", cwd=self.cfg.repo) or 0) > 0
         except gitops.GitError:
             return False
+
+    def _out_of_turns(self, t: Ticket, role: str, run: dict, stats: Any, out: Path, repo: Path,
+                      handoff: Path, start_head: str = "") -> bool | str:
+        """A run ended with error_max_turns. True: continued (no failed attempt, same tier). A string: no
+        progress too often, the reason for the normal failure path (`_fail`). Progress: new handoff text, or
+        (coding roles) a branch head that moved since this run started (`start_head`, read before the harvest)."""
+        tid = t.id
+        text = handoff.read_text().strip() if handoff.exists() else ""
+        digest = hashlib.sha1(text.encode()).hexdigest()[:12] if text else ""
+        head = ""
+        if role in CODING_ROLES and repo.exists():
+            try:
+                head = gitops.git("rev-parse", "HEAD", cwd=repo).strip()
+            except gitops.GitError:
+                head = ""
+        progress = bool((digest and digest != t.meta.get("last_handoff_hash"))
+                        or (head and start_head and head != start_head))
+        stalled = 0 if progress else int(t.meta.get("stalled") or 0) + 1
+        n = int(t.meta.get("continuations") or 0)
+        if n >= MAX_CONTINUATIONS or stalled >= 2:
+            self.board.update(tid, continuations=0, stalled=0)
+            return f"out of turns {n + 1} times without progress" if stalled >= 2 else \
+                f"out of turns {n + 1} times (limit {MAX_CONTINUATIONS} continuations)"
+        if not text:
+            try:
+                tail = "\n".join(transcript.render(out / "stream.jsonl").splitlines()[-40:])
+            except Exception:
+                tail = ""
+            self.board.add_handoff(tid, "coordinator", (
+                f"# {tid} · coordinator\n## The previous {role} run ran out of turns and left no handoff\n"
+                f"Check the branch and the earlier handoffs, then carry on. Last steps of its transcript:\n\n"
+                f"```\n{tail}\n```\n"))
+        self.store.update_run(run["id"], status="finished", outcome="max_turns_continue")
+        self.store.event("run_finished", f"{role} run {run['id']}: max_turns_continue (${stats.cost_usd:.2f})", tid)
+        self.board.update(tid, continuations=n + 1, stalled=stalled, last_handoff_hash=digest or t.meta.get("last_handoff_hash") or "",
+                          log=f"{role}: run {run['id']} out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})")
+        self._decide("continue", f"out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})",
+                     f"{role} run {run['id']} used all its turns; same role and model run again", tid, {"role": role})
+        return True
 
     def _after_coding(self, t: Ticket, result: dict, workdir: Path) -> None:
         if t.meta.get("continuations"):
@@ -2091,6 +2142,7 @@ class Engine:
         self._judge(t.id, role, 0)
         t = self.board.get(t.id)
         attempts = int(t.meta.get("attempts") or 0) + 1
+        self.board.update(t.id, last_failure=str(reason)[:200])
         if attempts >= self.cfg.limits.max_attempts:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed: {reason}")
             if role == "planner":
@@ -2099,7 +2151,9 @@ class Engine:
                 self._replan(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
         else:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed ({reason}); retrying")
-            self._decide("retry", f"attempt {attempts + 1}", f"{role} failed: {reason}", t.id, {"role": role})
+            nxt = self.choose_model(self.board.get(t.id), role)[0]
+            self._decide("retry", f"attempt {attempts + 1}", f"{role} failed: {reason}"
+                         + (f" -> escalated to {nxt}" if nxt != self.model_for(t, role) else ""), t.id, {"role": role})
 
     def _replan(self, t: Ticket, why: str) -> None:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
@@ -2118,7 +2172,7 @@ class Engine:
             "branch is kept; say what to keep or undo.\n"))
         role = t.role if t.role in self.cfg.roles else "programmer"
         kept = TIERS[self._tier_index(t, role)]  # keep the escalated tier across the replan
-        self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0,
+        self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0, stalled=0,
                           replans=replans + 1,
                           min_tier=kept,
                           log=f"back to the planner: {why}")
