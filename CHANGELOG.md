@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
+- New `koi.ci` detects CI test/install commands and runtime versions from GitHub/GitLab CI files without AI; `koi doctor` shows verify and check commands with their source and warns about missing CI runtimes; `Detected` gains `check_command`/`check_source` (T-277).
 
 ## v0.5.23 (2026-12-16)
 - Fix auto-release: a ticket whose parent still has open tickets waits without asking the small model (bugs and idle still release), the model sees only the `## Unreleased` lines and is never asked with none, and `koi why release` shows the exact input of each release check.
