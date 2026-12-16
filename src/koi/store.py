@@ -316,6 +316,11 @@ class Store:
     def events(self, limit: int = 20) -> list[sqlite3.Row]:
         return self.db.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
 
+    def events_of_kind(self, kind: str, limit: int = 500) -> list[sqlite3.Row]:
+        """Newest `kind` events only, so busy projects do not push them out of a fixed window (T-267)."""
+        return self.db.execute("SELECT * FROM events WHERE kind = ? ORDER BY id DESC LIMIT ?",
+                               (kind, limit)).fetchall()
+
     # decisions ----------------------------------------------------------
     def decision(self, kind: str, choice: str, reason: str, ticket_id: str | None = None,
                  data: dict[str, Any] | None = None) -> None:

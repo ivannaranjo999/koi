@@ -156,10 +156,11 @@ def cached_alerts(store: Any) -> list[dict]:
         return []
 
 
-def filed_ideas(store: Any, since: str, limit: int = 200) -> list[dict]:
-    """`idea_filed` events at or after `since` (ISO UTC): `{ticket, text}`."""
+def filed_ideas(store: Any, since: str, limit: int = 500) -> list[dict]:
+    """`idea_filed` events at or after `since` (ISO UTC): `{ticket, text}`. Selected by kind first, so other
+    events never crowd them out of the window."""
     try:
-        rows = store.events(limit)
+        rows = store.events_of_kind("idea_filed", limit)
     except Exception:  # noqa: BLE001
         return []
     return [{"ticket": r["ticket_id"], "text": r["message"]} for r in rows
