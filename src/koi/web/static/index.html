@@ -150,9 +150,6 @@ document.getElementById("themeBtn").addEventListener("click", () => {
 });
 let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
 
-// Static trusted markup only (never user data): the koi drawn in SVG, same as favicon.svg.
-const KOI_SVG = '<svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#0b2a33"/><path d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z" fill="#ff8a5b"/><circle cx="24" cy="31" r="2" fill="#0b2a33"/><path d="M30 27c3 2 3 6 0 8" stroke="#fff" stroke-width="2" fill="none" opacity=".7"/></svg>';
-function koiIcon(cls){ const e = el("span",{class:cls,"aria-hidden":"true"}); e.innerHTML = KOI_SVG; return e; }
 function el(tag, attrs={}, ...kids){
   const e = document.createElement(tag);
   for (const [k,v] of Object.entries(attrs)){
