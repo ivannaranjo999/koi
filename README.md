@@ -501,6 +501,12 @@ Each finding has a stable `idea-id:` (for example `stuck:T-012`), so a second sc
 
 With `issues.mode: mirror` koi keeps one issue per ticket current on your git host (GitHub, Gitea/Forgejo or GitLab): it is created with the ticket, updated on each status change, run start, merge, release and `needs_human`, and closed when the ticket is done. `issues.events` limits which events update the issue. The host and provider are detected from the git remote (`issues.provider`, `issues.base_url` override); the token comes from `GITHUB_TOKEN`, `GITEA_TOKEN` or `GITLAB_TOKEN` (env or koi's `.env` files, minimal scope: issues write on this repo). Without a provider or token koi logs one `issues` event and stays off. Mirror failures never change a ticket. Default `off`: no HTTP call, nothing stored.
 
+What is mirrored: one issue per ticket (title `T-nnn: title`, a status/summary body with the branch and PR when known), labels `<prefix>:<status>`, `<prefix>:<kind>` and so on, and a hidden marker `koi:ticket=T-nnn` in the body. koi only edits issues that carry its marker and that it created; your own issues are never touched. Token scopes: GitHub fine-grained token with Issues read/write on this repo (classic: `repo`/`public_repo`); Gitea/Forgejo `write:issue` (and `write:repository` for labels); GitLab `api`.
+
+- `koi issues sync [-p project]` pushes every ticket now (ignores debounce and backoff, waits for the host) and prints created / updated / unchanged / failed counts. It says so when `issues.mode` is off or the provider or token is missing.
+- `koi doctor` shows an `issues` line only when `issues.mode: mirror`: provider and repo, whether a token is set (never its value) and the host's answer. A missing token or a network failure is a warning, never a failure.
+- Importing issues labelled `koi-idea` into tickets is future work.
+
 ### Where koi keeps things
 
 Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every path comes from `src/koi/paths.py`.
