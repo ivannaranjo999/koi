@@ -227,7 +227,7 @@ Every commit koi makes for a ticket (agent commits, leftovers, merge commits, co
 
 ## CI parity check
 
-`python3 scripts/ci_check.py` reproduces the GitHub CI job locally: it clones the committed branch (uncommitted or untracked files fail the check), builds a fresh venv for each Python found (current, 3.11, 3.13), installs `.[dev]` and runs the pytest command from `.github/workflows/` with a scrubbed environment. Exit 0 = pass, 1 = failure, 3 = install failed (parity not verified). koi runs it, not an agent: set `git.check_command: python3 scripts/ci_check.py` (see the full check below).
+`koi ci-check [--ref HEAD] [--repo .]` replays the repo's CI locally (`src/koi/ci_parity.py`, commands and versions from `koi.ci.detect_ci`; without CI it runs the detected verify command). It clones the committed ref (uncommitted or untracked files fail the check), runs CI's install then test commands with a scrubbed environment, in a fresh venv per Python version CI lists (node/go: directly with the tool on PATH). A runtime CI needs but the machine lacks is named in the output and gives exit 4, never skipped. Exit 0 = pass, 1 = tests failed or dirty tree, 3 = install failed, 4 = runtime missing (parity not verified). `python3 scripts/ci_check.py` is a thin wrapper around it. koi runs it, not an agent: set `git.check_command: python3 scripts/ci_check.py` (see the full check below).
 
 ## Update
 
