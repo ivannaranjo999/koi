@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get a 🤖 badge and a hide filter (T-267)
+- koi's own problems (failed doctor checks, stale agent image, usage format) are alerts in `koi status`, `koi doctor` and the dashboard, never tickets on your project; only koi's own repo files them as ideas (doctor failure priority 2, warning 3). Digest and doctor list the ideas filed; board cards get an `auto` badge and a remembered hide filter above the board (T-267)
 
 ## v0.6.4 (2026-12-16)
 - T-290: model escalation is per stage and role and decays one tier per success; re-plans floor only the failing role after a model-quality failure; escalated and out-of-turns runs no longer teach the learned stats; model reasons name the real cause; `koi cost --overhead` shows opus share and escalation cost.
