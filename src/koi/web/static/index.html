@@ -326,7 +326,7 @@ function renderHome(o){
   if (planned) nx.append(el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(d.name, planned.id); }}, planned.id), " ", planned.title);
   else nx.append(d ? "Nothing is ready to start." : "…");
   const r = d && d.release;
-  if (r && r.last_tag) rl.append(r.last_tag, r.last_date ? [" · ", relEl(r.last_date)] : "");
+  if (r && r.last_tag) rl.append(r.last_tag, ...(r.last_date ? [" · ", relEl(r.last_date)] : []));
   else rl.append(d ? "No release yet." : "…");
 }
 function renderAgents(o){

@@ -40,3 +40,8 @@ def test_status_words_and_empty_states():
 def test_home_cards_reveal_in_css_only():
     assert HTML.count("reveal") >= 3
     assert "IntersectionObserver" not in HTML
+
+
+def test_last_release_append_spreads_its_kids():
+    assert "rl.append(r.last_tag, ...(" in HTML
+    assert "rl.append(r.last_tag, r.last_date ? [" not in HTML
