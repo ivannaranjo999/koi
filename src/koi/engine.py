@@ -2189,7 +2189,6 @@ class Engine:
         remote = g.remote if gitops.has_remote(repo, g.remote) else None
         ws = self.cfg.runs_dir / f"merge-{t.id}"
         shutil.rmtree(ws, ignore_errors=True)
-        self._merge_t0 = time.monotonic()
         try:
             if remote:
                 gitops.fetch_remote(repo, remote)
@@ -2364,6 +2363,7 @@ class Engine:
         it ends (`_finish_resolver`), then the programmer handoff (`_conflict`, not a bounce). `resolved` maps
         member id -> how its conflict was resolved ({"how": "auto"|"resolver", "extra": [...], "diff": ...})."""
         g, repo = self.cfg.git, self.cfg.repo
+        t0 = time.monotonic()  # per call, so a resumed merge after a resolver doesn't count the resolver's time
         grouped = len(members) > 1
         info = gitops.git("rev-parse", "HEAD", cwd=ws)
         for i in range(start, len(members)):
@@ -2391,9 +2391,7 @@ class Engine:
             self._conflict_to_programmer(m, members, i, files)
             return False
         timings: dict[str, float] = {}
-        t0 = getattr(self, "_merge_t0", None)
-        if t0 is not None:
-            timings["fetch_merge"] = time.monotonic() - t0
+        timings["fetch_merge"] = time.monotonic() - t0
         reused = self._reusable_check(members, ws, resolved)
         if reused:
             return self._complete_merge(t, members, ws, info, remote, resolved, 0, "", reused=reused, timings=timings)
