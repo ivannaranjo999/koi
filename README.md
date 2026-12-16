@@ -406,7 +406,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `limits.max_attempts` | int | `2` | ≥ 1 | no | project and machine-wide | failed runs per stage before a human is asked |
 | `limits.max_bounces` | int | `3` | ≥ 0 | no | project and machine-wide | review/test rejections before re-planning |
 | `limits.max_conflict_retries` | int | `3` | ≥ 0 | no | project and machine-wide | merge conflicts sent back for a rebase before a human is asked |
-| `limits.max_background` | int | `2` | ≥ 1 | no | project and machine-wide | non-AI commands (tests, rule commands) running at once in the background; also the number of ready tickets prepared for merging at once (each in its own workspace and verify container; landing is one at a time; if the tip moved meanwhile or a push is rejected, the merge is redone on the new tip without AI, reusing the test result when the changed files do not overlap what landed, else re-running the tests) |
+| `limits.max_background` | int | `2` | ≥ 1 | no | project and machine-wide | non-AI commands (tests, rule commands) running at once in the background; also the number of ready tickets prepared for merging at once (each in its own workspace and verify container; landing is one at a time) |
 | `limits.verify_cpus` | str | `""` |  | no | project and machine-wide | CPUs of the merge verify run (empty: half the machine's cores); pytest commands use xdist -n when installed |
 | `limits.conflict_resolver` | bool | `true` |  | no | project and machine-wide | on a merge conflict try automatic rules, then a small resolver agent, before the programmer |
 | `limits.max_replans` | int | `1` | ≥ 0 | no | project and machine-wide | times the planner re-plans a stuck ticket before a human is asked |
