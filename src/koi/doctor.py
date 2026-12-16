@@ -281,7 +281,7 @@ def check_tickets(cfg: Config) -> list[Check]:
     from koi.board import Board
     if not cfg.board_dir.exists():
         return []
-    bad = Board(cfg.board_dir).broken()
+    bad = Board.for_config(cfg).broken()
     if not bad:
         return [Check("ticket files", True, "all headers parse")]
     return [Check("ticket files", False, "; ".join(b.describe() for b in bad),
@@ -324,7 +324,7 @@ def check_brain_pending(cfg: Config) -> list[Check]:
         return []
     if not cfg.brain.enabled:
         return [Check("brain pending notes", True, "brain is off", required=False)]
-    ids = [t.id for t in ops.settled_pending(cfg, Board(cfg.board_dir))]
+    ids = [t.id for t in ops.settled_pending(cfg, Board.for_config(cfg))]
     if not ids:
         return [Check("brain pending notes", True, "none left over", required=False)]
     return [Check("brain pending notes", False, "notes of finished tickets not applied: " + ", ".join(ids),
@@ -413,9 +413,26 @@ def check_sweep_lane(cfg: Config) -> list[Check]:
 
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_routines):
         checks.extend(fn(cfg))
     return checks
+
+
+def check_routines(cfg: Config) -> list[Check]:
+    """Warning (never a failure) for routines that are overdue or never ran; silent otherwise."""
+    import datetime as dt
+
+    from koi import digest
+    from koi.board import Board
+    from koi.store import Store
+    try:
+        rows = digest.attention_routines(cfg, Store(cfg.db_path), Board.for_config(cfg), dt.datetime.now(dt.timezone.utc))
+    except Exception:  # noqa: BLE001
+        return []
+    bad = [f"{r['name']} ({r['chip']})" for r in rows if r["chip"] in ("overdue", "never ran")]
+    if not bad:
+        return []
+    return [Check("routines", False, ", ".join(bad), "see `koi jobs list`; run one with `koi jobs run NAME`", required=False)]
 
 
 def doctor(cfg: Config) -> tuple[str, int]:
