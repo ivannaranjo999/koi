@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Dashboard Home: a status card (running / paused / waiting and why, next up, last release), agents shown as small swimming koi with role, ticket and elapsed time, Needs you always visible with a lily-pad empty state, and the idea box, sweeps, events and add-repo moved to a side column; all motion is CSS only and off under reduced motion (T-257)
 
 ## v0.5.16 (2026-12-16)
 - Dashboard shell: the 11 project tabs and the long main page are regrouped into five places (Home, Board, Activity, Insights, Settings) with a sidebar (wide), a rail (tablet) or a bottom tab bar (phone), hash links like `#/board` or `#/activity/runs`, a project selector in the header and a skip link; the closed run drawer is no longer reachable with Tab (T-256)
