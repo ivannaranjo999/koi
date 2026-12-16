@@ -1148,6 +1148,32 @@ def _phased_script(phases):
     return script
 
 
+def test_max_turns_no_progress_on_branch_with_earlier_commits(cfg):
+    """The branch already has commits from an earlier stage; a run that adds none and writes no handoff is
+    no progress, even on its first continuation."""
+    stall = _max_turns_script(commit=False, handoff=False)
+
+    def script(role, spec):
+        return happy_agent(role, spec) if role == "programmer" else stall(role, spec)
+
+    e = make_engine(cfg, script)
+    t = _planned(e)
+    e.board.update(t.id, then_roles=["uiux"])
+    e.tick()
+    e.tick()  # programmer passes with a commit, uiux starts
+    t = e.board.get(t.id)
+    assert t.role == "uiux"
+    e.tick()  # uiux run 1: out of turns, nothing new
+    t = e.board.get(t.id)
+    assert e.store.runs(t.id)[1]["outcome"] == "max_turns_continue"
+    assert int(t.meta.get("stalled") or 0) == 1
+    e.tick()  # uiux run 2: still nothing -> normal failure path
+    t = e.board.get(t.id)
+    assert e.store.runs(t.id)[1]["outcome"] == "max_turns"
+    assert int(t.meta.get("attempts") or 0) == 1
+    assert "without progress" in str(t.meta.get("last_failure"))
+
+
 def test_progress_resets_the_stalled_counter(cfg):
     e = make_engine(cfg, _phased_script(["stall", "progress", "progress"]))
     t = _planned(e)

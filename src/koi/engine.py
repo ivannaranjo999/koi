@@ -1452,7 +1452,14 @@ class Engine:
         # Keep any code the agent wrote, whatever happened.
         repo = workdir / "repo"
         branch = t.meta.get("branch")
+        start_head = ""  # the branch tip this run started from (before its harvest), for the progress check
         if role in CODING_ROLES and branch and repo.exists():
+            try:
+                start_head = gitops.git("rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                                        cwd=self.cfg.repo, check=False).strip() \
+                    or gitops.git("rev-parse", "--verify", "-q", self._base_ref(t), cwd=self.cfg.repo, check=False).strip()
+            except gitops.GitError:
+                start_head = ""
             try:
                 gitops.commit_leftovers(repo, f"{tid}: work in progress ({role}, run {run['id']})")
                 gitops.harvest(self.cfg.repo, repo, branch)
@@ -1497,7 +1504,7 @@ class Engine:
         ok = not stats.is_error and result.get("status") == "success"
         out_of_turns = False
         if not ok and not timed_out and stats.subtype == "error_max_turns":
-            out_of_turns = self._out_of_turns(t, role, run, stats, out, repo, handoff)
+            out_of_turns = self._out_of_turns(t, role, run, stats, out, repo, handoff, start_head)
             if out_of_turns is True:
                 self._cleanup(run)
                 return
@@ -1745,9 +1752,10 @@ class Engine:
             return False
 
     def _out_of_turns(self, t: Ticket, role: str, run: dict, stats: Any, out: Path, repo: Path,
-                      handoff: Path) -> bool | str:
+                      handoff: Path, start_head: str = "") -> bool | str:
         """A run ended with error_max_turns. True: continued (no failed attempt, same tier). A string: no
-        progress too often, the reason for the normal failure path (`_fail`)."""
+        progress too often, the reason for the normal failure path (`_fail`). Progress: new handoff text, or
+        (coding roles) a branch head that moved since this run started (`start_head`, read before the harvest)."""
         tid = t.id
         text = handoff.read_text().strip() if handoff.exists() else ""
         digest = hashlib.sha1(text.encode()).hexdigest()[:12] if text else ""
@@ -1758,8 +1766,7 @@ class Engine:
             except gitops.GitError:
                 head = ""
         progress = bool((digest and digest != t.meta.get("last_handoff_hash"))
-                        or (head and head != t.meta.get("last_head")
-                            and (t.meta.get("last_head") or self._has_commits(repo, t))))
+                        or (head and start_head and head != start_head))
         stalled = 0 if progress else int(t.meta.get("stalled") or 0) + 1
         n = int(t.meta.get("continuations") or 0)
         if n >= MAX_CONTINUATIONS or stalled >= 2:
@@ -1778,7 +1785,6 @@ class Engine:
         self.store.update_run(run["id"], status="finished", outcome="max_turns_continue")
         self.store.event("run_finished", f"{role} run {run['id']}: max_turns_continue (${stats.cost_usd:.2f})", tid)
         self.board.update(tid, continuations=n + 1, stalled=stalled, last_handoff_hash=digest or t.meta.get("last_handoff_hash") or "",
-                          last_head=head or t.meta.get("last_head") or "",
                           log=f"{role}: run {run['id']} out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})")
         self._decide("continue", f"out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})",
                      f"{role} run {run['id']} used all its turns; same role and model run again", tid, {"role": role})

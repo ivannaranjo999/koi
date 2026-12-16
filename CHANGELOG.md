@@ -2,7 +2,6 @@
 
 ## Unreleased
 - New `koi.ci` detects CI test/install commands and runtime versions from GitHub/GitLab CI files without AI; `koi doctor` shows verify and check commands with their source and warns about missing CI runtimes; `Detected` gains `check_command`/`check_source` (T-277).
-
 - Fix: a run that runs out of turns (any role, with or without commits) is continued by a fresh run of the same role and model instead of failing; no attempt is counted and the tier does not rise, until 3 continuations or 2 without progress (T-280)
 
 ## v0.5.23 (2026-12-16)
