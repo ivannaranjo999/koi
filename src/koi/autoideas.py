@@ -117,3 +117,35 @@ def is_koi_project(cfg: Any) -> bool:
         return Path(out.stdout.strip()).resolve() == Path(cfg.repo).expanduser().resolve()
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+FOLLOWUP_MAX = 5
+_FOLLOWUP_CLIP = {"title": 120, "why": 500, "where": 200}
+
+
+def normalize_followups(raw: Any) -> list[dict]:
+    """Valid `followups` of a result.json: `{title, why, where, kind: bug|quality, severity: high|medium|low}`.
+    Malformed entries are dropped, lengths clipped, at most FOLLOWUP_MAX kept."""
+    out: list[dict] = []
+    if not isinstance(raw, list):
+        return out
+    for e in raw:
+        if not isinstance(e, dict):
+            continue
+        d = {k: " ".join(str(e.get(k) or "").split())[:n] for k, n in _FOLLOWUP_CLIP.items()}
+        kind, sev = str(e.get("kind") or "").lower(), str(e.get("severity") or "").lower()
+        if not d["title"] or not d["why"] or kind not in ("bug", "quality") or sev not in ("high", "medium", "low"):
+            continue
+        out.append({**d, "kind": kind, "severity": sev})
+        if len(out) >= FOLLOWUP_MAX:
+            break
+    return out
+
+
+def followup_finding(e: dict, run_id: int | None) -> Finding:
+    """A normalized followup as a Finding (source `followup`). Never priority 1."""
+    bug = e["kind"] == "bug"
+    sev = "doctor" if bug and e["severity"] == "high" else "flaky" if bug else "quality" if e["severity"] != "low" else "cleanup"
+    key = "followup:" + re.sub(r"\s+", " ", f"{e['title']}|{e['where']}").lower()
+    return Finding(source="followup", key=key, title=e["title"], why=e["why"], where=e["where"],
+                   kind="bug" if bug else "chore", severity=sev, run_id=run_id)

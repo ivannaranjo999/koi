@@ -106,6 +106,12 @@ def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command:
     return "\n".join(lines) + "\n"
 
 
+def is_last_ai_stage(workflow, stage_id: str) -> bool:
+    """True when `stage_id` is the last stage of the workflow that runs an AI (not human, automatic or command)."""
+    ai = [s for s in workflow.stages if s.kind == "agent" and s.tool != "command"]
+    return bool(ai) and ai[-1].id == stage_id
+
+
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
                 branch: str | None, has_diff: bool, has_brain: bool = False,
                 brain_missing: bool = False, has_staged_brain: bool = False,
@@ -113,7 +119,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 has_skeleton: bool = False, has_attention: bool = False,
                 has_stages: bool = False, has_code_skeleton: bool = False,
                 mcp_servers: Sequence[tuple[str, str]] = (), solo: bool = False,
-                skills: Sequence[tuple[str, str]] = (), browser: bool | None = None) -> str:
+                skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
+                followups: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -175,6 +182,11 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     elif browser is False:
         lines += ["", "This agent image has no `koi-shot`: do not plan or promise screenshot checks; "
                       "raise one human action for a visual check."]
+    if followups:  # only for the last AI stage: other prompts stay byte for byte
+        lines += ["", "Optional: if you saw real problems in the project's code outside this ticket, list them as "
+                      "`followups` in result.json: up to 5 of `{\"title\", \"why\", \"where\", \"kind\": "
+                      "\"bug\"|\"quality\", \"severity\": \"high\"|\"medium\"|\"low\"}`. Report only real "
+                      "problems, never block on them and do not fix them here."]
     if max_turns:
         stop = math.ceil(0.8 * max_turns)
         lines += ["", f"You have {max_turns} turns. At turn {stop} stop new work: commit what works, write "
