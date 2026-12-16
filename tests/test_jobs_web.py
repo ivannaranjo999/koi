@@ -44,3 +44,12 @@ def test_errors_and_token(web):
 def test_unreadable_repo_gives_empty_list(web, monkeypatch):
     monkeypatch.setattr(jobs, "status", lambda *a: 1 / 0)
     assert json.loads(call(web + "/api/projects/webby/jobs")[1]) == {"jobs": []}
+
+
+def test_failing_chip_and_error(web):
+    def boom(e, d):
+        raise RuntimeError("disk full")
+    jobs.register(jobs.Job("boom", "Boom", "every", boom, every_hours=2))
+    call(web + "/api/projects/webby/jobs/boom/run", {})
+    j = next(x for x in json.loads(call(web + "/api/projects/webby/jobs")[1])["jobs"] if x["name"] == "boom")
+    assert j["last_ok"] is False and j["chip"] == "failing" and "disk full" in j["last_error"]
