@@ -368,3 +368,11 @@ aside>.card{margin:0}
 .lily p{margin:0}
 @media (prefers-reduced-motion:reduce){.pondfish,.pulse{animation:none!important}}
 .pill:empty{display:none}
+/* Settings: skills section (T-245) */
+.sklist{list-style:none;margin:4px 0 10px;padding:0;display:grid;gap:6px}
+.sklist li{font-size:13px}
+.skrole{padding:10px 0;border-bottom:1px solid var(--line)}
+.skrole .name{font-weight:600;margin-bottom:6px;font-size:13.5px}
+.skopts{display:flex;flex-wrap:wrap;gap:4px 12px}
+.skopt{display:inline-flex;gap:6px;align-items:center;min-height:44px}
+.skopt input{width:20px;height:20px;accent-color:var(--koi)}
