@@ -95,7 +95,8 @@ class LocalRunner:
             except (ProcessLookupError, PermissionError):
                 pass
 
-    def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None) -> tuple[int, str]:
+    def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None,
+                    cpus: str | None = None) -> tuple[int, str]:
         env = {k: v for k, v in os.environ.items()
                if k not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")}
         proc = subprocess.Popen(["bash", "-lc", command], cwd=repo, env=env, stdout=subprocess.PIPE,
