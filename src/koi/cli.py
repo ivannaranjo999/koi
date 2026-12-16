@@ -576,7 +576,11 @@ def cmd_usage(args) -> int:
     from koi import usage
 
     u = usage.fetch()
-    print(ops.usage_text(u, args.full))
+    try:
+        cfg = _cfg(args)
+    except (Exception, SystemExit):  # no project in this folder: show usage without the pace line
+        cfg = None
+    print(ops.usage_text(u, args.full, cfg))
     return 0 if u else 1
 
 
