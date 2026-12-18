@@ -7,6 +7,7 @@ import os
 import subprocess
 from pathlib import Path
 
+from koi import runner_health
 from koi.config import RunnerConfig
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
 
@@ -60,6 +61,10 @@ class DockerRunner:
         args += [self.cfg.image, "bash", f"{ROOT}/ctx/run.sh"]
         proc = subprocess.run(args, capture_output=True, text=True)
         if proc.returncode != 0:
+            subprocess.run(["docker", "rm", "-f", name], capture_output=True, text=True)  # a failed start leaves `Created`
+            problem = runner_health.classify(proc.stderr)
+            if problem:
+                raise runner_health.InfraError(problem, f"docker run failed: {proc.stderr.strip()}")
             raise RuntimeError(f"docker run failed: {proc.stderr.strip()}")
         return name
 

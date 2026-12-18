@@ -170,17 +170,17 @@ def _fake_uv(monkeypatch, find_ok_after_install=True, install_rc=0, raise_timeou
 
 def test_uv_installs_missing_python(monkeypatch):
     calls = _fake_uv(monkeypatch)
-    assert cp._resolve_python("3.13") == "/uv/py3.13"
+    assert cp._resolve_python("3.99") == "/uv/py3.99"
     assert [c[1:3] for c in calls] == [["python", "find"], ["python", "install"], ["python", "find"]]
 
 
 def test_uv_failure_keeps_missing(monkeypatch):
     _fake_uv(monkeypatch, install_rc=1)
-    assert cp._resolve_python("3.13") is None
+    assert cp._resolve_python("3.99") is None
     _fake_uv(monkeypatch, raise_timeout=True)
-    assert cp._resolve_python("3.13") is None
+    assert cp._resolve_python("3.99") is None
     monkeypatch.setattr(cp.shutil, "which", lambda n: None)  # no uv at all
-    assert cp._resolve_python("3.13") is None
+    assert cp._resolve_python("3.99") is None
 
 
 def test_uv_resolves_matrix_version(tmp_path, monkeypatch):
