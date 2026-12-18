@@ -15,8 +15,9 @@ def test_infra_result():
     assert runner_health.infra_result(125, "unknown flag: --bogus") is None
 
 
-def _count(e, kind):
-    return e.store.con.execute("SELECT COUNT(*) FROM events WHERE kind = ?", (kind,)).fetchone()[0]
+def _closed(e):
+    """How many times the gate closed (one alert each); other runner_gate events are only log lines."""
+    return sum(ev["kind"] == "runner_gate" and ev["message"].startswith("closed:") for ev in e.store.events(200))
 
 
 def test_merge_waits_while_docker_is_broken_then_succeeds(cfg, tmp_path):
@@ -31,6 +32,7 @@ def test_merge_waits_while_docker_is_broken_then_succeeds(cfg, tmp_path):
     assert cur.status == "ready_to_merge" and not e._merges
     assert int(cur.meta.get("bounces") or 0) == 0 and int(cur.meta.get("attempts") or 0) == 0
     assert runner_health.load_gate()["closed"] and git("rev-parse", "main", cwd=remote) == before
+    assert _closed(e) == 1
     ran = len(e.runner.verified)
     assert e.merge(e.board.get(t.id)) is False and len(e.runner.verified) == ran  # gate closed: no new test run
     runner_health.open_gate()
@@ -64,3 +66,50 @@ def test_hotfix_waits_on_docker_failure(cfg, tmp_path):
         settle(e)
     assert e.board.get(t.id).status == "ready_to_merge"
     assert git("tag", "-l", "v0.1.1", cwd=remote) == "" and runner_health.load_gate()["closed"]
+
+
+def test_check_job_waits_on_docker_failure_then_reruns(cfg):
+    import json
+    from test_engine_check import _flow
+    cfg.runner.kind = "docker"
+    e, t = _flow(cfg, auto_merge=False)
+    e.runner.verify_result = (125, VETH)
+    for _ in range(12):
+        e.tick()
+        settle(e)
+        if e.runner.verified:
+            break
+    assert e.runner.verified == ["make test"]
+    cur = e.board.get(t.id)
+    assert cur.status == "testing" and int(cur.meta.get("bounces") or 0) == 0
+    st = json.loads(e.store.get(f"check:{t.id}"))
+    assert st["tries"] == 0 and runner_health.load_gate()["closed"]
+    assert _closed(e) == 1
+    st["after"] = 0
+    e.store.set(f"check:{t.id}", json.dumps(st))
+    e.tick()
+    settle(e)
+    assert e.runner.verified == ["make test"]  # gate closed: no rerun
+    runner_health.open_gate()
+    e.runner.verify_result = (0, "ok")
+    e.tick()
+    settle(e)
+    assert e.runner.verified == ["make test", "make test"]
+    assert e.board.get(t.id).status == "ready_to_merge" and e.store.get(f"check:{t.id}") is None
+
+
+def test_release_stops_on_docker_failure_without_tag(cfg, tmp_path):
+    import json
+    import pytest
+    from koi import release as rel
+    from test_engine import happy_agent, make_engine
+    from test_release import _dev_setup
+    cfg.runner.kind = "docker"
+    remote = _dev_setup(cfg, tmp_path)
+    cfg.git.verify_command = "pytest"
+    e = make_engine(cfg, happy_agent)
+    e.store.set("unreleased_tickets", json.dumps(["T-404"]))
+    e.runner.verify_result = (125, VETH)
+    with pytest.raises(rel.ReleaseError, match="Docker cannot start containers"):
+        e.release()
+    assert git("tag", "--list", cwd=remote) == "" and runner_health.load_gate()["closed"]

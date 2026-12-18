@@ -3777,8 +3777,8 @@ class Engine:
                     raise release_mod.ReleaseError(f"could not merge {work} into {rel} for the release: {info}")
             if g.verify_command:
                 code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
-                if code != 0 and runner_health.infra_result(code, output) and self.cfg.runner.kind == "docker":
-                    problem = runner_health.infra_result(code, output)
+                problem = runner_health.infra_result(code, output) if code != 0 and self.cfg.runner.kind == "docker" else None
+                if problem is not None:
                     self._runner_infra(problem, None)
                     raise release_mod.ReleaseError(f"Docker cannot start containers: {problem.reason}")
                 if code != 0:

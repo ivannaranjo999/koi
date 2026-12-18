@@ -23,3 +23,5 @@ gate closes (one alert), the ticket stays `ready_to_merge` (or `testing` for the
 no counter change, and the merge workspace is removed. While the gate is closed no merge, hotfix or full check
 starts; they resume after the probe opens the gate. `koi release` stops with "Docker cannot start containers: ..."
 and creates no tag. Exit 1 or an exit 125 without a Docker message stay ordinary test failures.
+Merge-conflict rule commands (`merge.rules`) are not covered: when one fails, for Docker or otherwise, its
+files stay unresolved and go to the resolver as usual.
