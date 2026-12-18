@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-305: koi alerts when a routine (e.g. the full check, "CI parity not verified") ends unverified/skipped/failed `auto_ideas.outcome_streak` (3) times in a row (health alert; ticket on koi's own repo only); `koi doctor` smokes the `koi ci-check` command where koi runs it.
 
 ## v0.6.11 (2026-12-18)
 - The full check (`koi ci-check`) really runs on the docker runner: koi mounts its own package read-only into the check container and runs `python3 -m koi.ci_parity` (LocalRunner falls back to it when `koi` is not on PATH); a CI Python the machine lacks is fetched with `uv python install` when `uv` and the network are available, else exit 4 as before (T-304).

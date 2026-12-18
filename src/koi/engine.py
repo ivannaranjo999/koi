@@ -589,6 +589,7 @@ class Engine:
                 return
             self.store.set("health_scan_t", now.isoformat())
             alerts = autoideas.health_alerts(self.cfg)
+            alerts += autoideas.outcome_alerts(self.store, getattr(self.cfg.auto_ideas, "outcome_streak", 3))
             self.store.set(autoideas.HEALTH_KEY, json.dumps(alerts))
             if alerts and self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
                 for a in alerts:
@@ -2124,6 +2125,7 @@ class Engine:
             self.store.event("check", f"parity not verified (exit {code})", tid)
             self._decide("check", "unverified", f"CI parity not verified ({why}); merge will run verify", tid,
                          {"exit": code})
+            routines.report(self, "full_check", False, f"CI parity not verified ({why})", kind="unverified")
             self._pass(t, "tester", f"tests passed; CI parity not verified ({why}); merge verifies")
             return
         self.store.set(f"check:{tid}", None)
@@ -2145,6 +2147,7 @@ class Engine:
                 rec["covers"] = covers
             self.store.set(f"check_result:{tid}", json.dumps(rec))
             self.store.event("check", f"passed (check {n})", tid)
+            routines.report(self, "full_check", True, f"passed (check {n})")
             self._decide("check", "passed", f"full check passed on tree {st['tree'][:12]} (koi check {n})", tid,
                          {"n": n, "tree": st["tree"][:12]})
             self._pass(t, "tester", f"full check passed (koi check {n})")

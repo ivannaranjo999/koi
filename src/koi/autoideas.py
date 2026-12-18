@@ -141,6 +141,32 @@ def health_alerts(cfg: Any, checks: list | None = None) -> list[dict]:
         return [{"key": "health:scan", "text": f"health scan failed: {type(e).__name__}", "severity": "overdue"}]
 
 
+def outcome_alerts(store: Any, limit: int) -> list[dict]:
+    """Routines whose last `limit` outcomes in a row were unverified/skipped/failed (T-305): `{key, text, severity}`.
+    The full check reads "full check not running: <why>"."""
+    import json
+    from koi import routines
+    out = []
+    for name in routines.BY_NAME:
+        try:
+            d = json.loads(store.get(routines.OUTCOME_PREFIX + name) or "{}")
+        except (ValueError, TypeError):
+            continue
+        if isinstance(d, dict) and int(d.get("n") or 0) >= limit:
+            title = routines.BY_NAME[name].title if name in routines.BY_NAME else name
+            lead = "full check not running" if name == "full_check" else f"{title}: {d.get('kind')} {d['n']} times in a row"
+            out.append({"key": f"outcome:{name}", "text": f"{lead}: {d.get('why') or 'no reason recorded'}",
+                        "severity": "overdue"})
+    return out
+
+
+def drop_alert(store: Any, key: str) -> None:
+    """Remove one alert from the stored health scan (a success clears it at once)."""
+    import json
+    v = [a for a in cached_alerts(store) if a.get("key") != key]
+    store.set(HEALTH_KEY, json.dumps(v))
+
+
 def health_finding(a: dict) -> Finding:
     return Finding(source="health", key=a["key"], title=f"koi health: {a['text'][:90]}", why=a["text"],
                    kind="bug", severity=a["severity"])

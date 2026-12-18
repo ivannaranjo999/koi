@@ -95,6 +95,8 @@ ROUTINES: list[Routine] = [
             interval_fn=lambda cfg: cfg.sweep.interval_h),
     Routine("fallback_tool", "Fallback tool while the usage gate is closed", "when the primary tool's usage "
             "gate is closed", _fallback),
+    Routine("full_check", "Full check after the tester passed", "after the tester passes a ticket (CI parity or "
+            "the verify command)", _on("always on", None), kinds=("check",)),
     Routine("issue_mirror", "Issue mirror", "n/a", _mirror),
     Routine("image_rebuild_after_release", "Hold browser roles while a stale agent image is rebuilt",
             "when uiux/tester would start on a stale image", _image),
@@ -131,8 +133,44 @@ def load_state(engine, name: str) -> dict:
     return d if isinstance(d, dict) else {}
 
 
-def report(engine, name: str, ok: bool, result: str = "", duration_s: float | None = None, now=None) -> None:
-    """Record that routine `name` ran. Never raises."""
+OUTCOME_KINDS = ("ok", "unverified", "skipped", "failed")
+BAD_OUTCOMES = ("unverified", "skipped", "failed")
+OUTCOME_PREFIX = "outcome:"  # store key per routine: {"kind", "n" (bad in a row), "why"}
+
+
+def outcome(engine, name: str, kind: str, why: str = "") -> None:
+    """Streak of bad outcomes (`unverified`/`skipped`/`failed`) per routine, no AI (T-305). A bad outcome adds one;
+    `ok` resets the streak and drops the routine's health alert. At `auto_ideas.outcome_streak` in a row the next health
+    scan raises the alert (`autoideas.outcome_alerts`); that scan is forced now. Never raises."""
+    try:
+        key = OUTCOME_PREFIX + name
+        try:
+            old = json.loads(engine.store.get(key) or "{}")
+        except (ValueError, TypeError):
+            old = {}
+        n = int(old.get("n") or 0) if isinstance(old, dict) else 0
+        why = " ".join(str(why).split())[:200]
+        if kind in BAD_OUTCOMES:
+            n += 1
+            engine.store.set(key, json.dumps({"kind": kind, "n": n, "why": why}))
+            limit = max(1, int(getattr(engine.cfg.auto_ideas, "outcome_streak", 3)))
+            if n == limit:
+                engine.store.set("health_scan_t", None)
+        elif n:
+            engine.store.set(key, json.dumps({"kind": "ok", "n": 0, "why": ""}))
+            from koi import autoideas
+            autoideas.drop_alert(engine.store, f"outcome:{name}")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def report(engine, name: str, ok: bool, result: str = "", duration_s: float | None = None, now=None,
+           kind: str | None = None) -> None:
+    """Record that routine `name` ran, and its outcome kind (`ok`, or `unverified`/`skipped`/`failed`; default: failed
+    when not ok, skipped when the result starts with "skipped", else ok). Never raises."""
+    if kind is None:
+        kind = "failed" if not ok else ("skipped" if str(result).lower().startswith("skipped") else "ok")
+    outcome(engine, name, kind, result)
     try:
         st = {"last_run": _iso(_now(now)), "last_ok": bool(ok), "duration_s": duration_s,
               "last_result": " ".join(str(result).split())[:300] if ok else load_state(engine, name).get("last_result"),
