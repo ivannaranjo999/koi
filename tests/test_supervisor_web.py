@@ -782,3 +782,116 @@ def test_gate_info_message_uses_max_agents_total_cap(home):
              message="Slowed to 1 of 3 agents: usage high (billing.slow_band)")
     gi = sup._gate_info(g, 3)
     assert gi["max"] == 2 and "1 of 2 agents" in gi["message"] and gi["setting"] == "billing.slow_band"
+
+
+# ---- T-323: finish-before-starting (T-300) must hold on the supervisor path `koi up` uses
+
+def _fin_sup(home, tmp_path, names=("alpha",), total=1, max_parallel=1):
+    from koi.board import Board
+
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text(f"max_agents_total: {total}\n")
+    for n in names:
+        projects.init_project(make_repo(tmp_path, n), n)
+    sup, _ = supervisor()
+    sup.refresh_projects()
+    started, merged = [], []
+    for e in sup.engines.values():
+        busy = []  # a started resolver occupies a slot, like a real run
+        real = e.store.active_runs
+        e.store.active_runs = lambda real=real, busy=busy: real() + busy
+        e.cfg.git.auto_merge = True
+        e.cfg.limits.conflict_resolver = True
+        e.cfg.billing.max_parallel = max_parallel
+        e.try_start = lambda t, role, e=e: started.append((e.cfg.name, t.id, role)) or True
+
+        def merge(t, e=e):
+            merged.append((e.cfg.name, t.id))
+            busy.append({"role": "resolver", "ticket_id": t.id})
+            e._unpark_merge(t.id)
+        e.merge = merge
+    return sup, started, merged
+
+
+def _park(e, title="Merging one"):
+    m = e.board.create(title, status="ready_to_merge", role="programmer", branch="koi/m")
+    e._parked_merge[m.id] = {"why": "no free slot"}
+    return m
+
+
+def test_supervisor_parked_merge_resolver_starts_before_reviewer(home, tmp_path):
+    sup, started, merged = _fin_sup(home, tmp_path)
+    e = sup.engines["alpha"]
+    m = _park(e)
+    e.board.create("Review me", status="in_review", role="reviewer", priority=1)
+    e.board.create("Build me", status="planned", role="programmer", priority=1)
+    sup.schedule()
+    assert merged == [("alpha", m.id)]
+    assert started == []  # the only slot went to the resolver (now "running" only in the fake merge)
+
+
+def test_supervisor_blocked_resolver_reserves_slot(home, tmp_path):
+    sup, started, merged = _fin_sup(home, tmp_path, total=2, max_parallel=2)
+    e = sup.engines["alpha"]
+    m = _park(e)
+    e._resolver_blocker = lambda active=None: "no free resolver slot"
+    e.board.create("One", status="planned", role="programmer", priority=1)
+    e.board.create("Two", status="planned", role="programmer", priority=1, touches=["x"])
+    sup.schedule()
+    assert merged == []
+    assert e.store.get("resolver_reserved") == m.id
+    assert len(started) == 1  # one of two slots is held for the resolver
+
+
+def test_supervisor_reserved_slot_not_counted_twice_once_resolver_runs(home, tmp_path):
+    sup, started, merged = _fin_sup(home, tmp_path, total=2, max_parallel=2)
+    e = sup.engines["alpha"]
+    _park(e)
+    e.board.create("One", status="planned", role="programmer", priority=1)
+    sup.schedule()  # resolver starts (fake merge unparks): nothing reserved, the build gets a slot
+    assert len(merged) == 1 and len(started) == 1
+    assert e.store.get("resolver_reserved") is None
+
+
+def test_supervisor_max_merging_holds_builds_not_planning(home, tmp_path):
+    sup, started, merged = _fin_sup(home, tmp_path, total=3, max_parallel=3)
+    e = sup.engines["alpha"]
+    e.cfg.limits.max_merging = 0
+    e.cfg.limits.plan_ahead = 10
+    e.board.create("Merging", status="ready_to_merge", role="programmer", branch="koi/m")
+    e.board.create("Build", status="planned", role="programmer", priority=1)
+    e.board.create("Idea", status="backlog", priority=3)
+    sup.schedule()
+    roles = [s[2] for s in started]
+    assert "planner" in roles and "programmer" not in roles
+
+
+def test_supervisor_two_projects_global_cap_reserved_for_resolver(home, tmp_path):
+    sup, started, merged = _fin_sup(home, tmp_path, names=("alpha", "beta"), total=1)
+    a, b = sup.engines["alpha"], sup.engines["beta"]
+    _park(a)
+    a._resolver_blocker = lambda active=None: "no free resolver slot"
+    b.board.create("B build", status="planned", role="programmer", priority=1)
+    sup.schedule()
+    assert started == []  # A's resolver holds the only global slot
+    a._resolver_blocker = lambda active=None: None
+    sup.schedule()
+    assert [m[0] for m in merged] == ["alpha"] and started == []
+
+
+def test_supervisor_resolver_waits_when_global_cap_full(home, tmp_path):
+    sup, started, merged = _fin_sup(home, tmp_path, names=("alpha", "beta"), total=1)
+    a, b = sup.engines["alpha"], sup.engines["beta"]
+    _park(a)
+    b.store.active_runs = lambda: [{"role": "programmer", "ticket_id": "T-001"}]
+    sup.schedule()
+    assert merged == [] and started == []  # max_agents_total already full: the resolver does not start
+
+
+def test_supervisor_bug_ranks_before_higher_priority_feature(home, tmp_path):
+    sup, started, merged = _fin_sup(home, tmp_path)
+    e = sup.engines["alpha"]
+    e.board.create("Feature", status="planned", role="programmer", priority=1)
+    bug = e.board.create("Bug", status="planned", role="programmer", priority=2, kind="bug")
+    sup.schedule()
+    assert [s[1] for s in started] == [bug.id]

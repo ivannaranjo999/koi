@@ -174,6 +174,7 @@ class Engine:
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
+        self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()
@@ -200,6 +201,7 @@ class Engine:
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
         self._merges: dict[str, dict] = {}
+        self._kept_resolution: set[str] = set()  # ticket ids whose resolved merge survived a moved base
         self._landing: str | None = None  # ticket whose merge is being pushed right now (memory only, for the dashboard)
         self._prep_base: dict[str, str | None] = {}  # ticket id -> base sha its merge workspace started from
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
@@ -1214,9 +1216,7 @@ class Engine:
 
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
-        self._close_split_parents()
-        self._settle_brain_pending()
-        reserved = self._finish_first()
+        reserved = self.prepare_schedule()
         candidates = self.candidates()
         if not candidates:
             return
@@ -1257,6 +1257,13 @@ class Engine:
                 break
             if self.try_start(t, role):
                 slots -= 1
+
+    def prepare_schedule(self) -> list[str]:
+        """Steps before any start, shared by Engine.schedule and Supervisor.schedule (T-323): close split
+        parents, settle brain notes, finish-first. Returns the ids whose slot stays reserved for the resolver."""
+        self._close_split_parents()
+        self._settle_brain_pending()
+        return self._finish_first()
 
     def _finish_first(self) -> list[str]:
         """Finish before starting (T-300): retry merges parked for the conflict resolver (oldest first) before
@@ -2112,12 +2119,21 @@ class Engine:
         return True
 
     def resume_checks(self) -> None:
-        """Submit the pending full checks that are not running (also after a restart). Idempotent."""
+        """Submit the pending full checks that are not running (also after a restart). Idempotent.
+
+        At most `limits.max_checks` run at once (the others wait their turn, no AI is spent): checks that share
+        the machine slow each other down until they time out. Each gets the merge verify's CPUs
+        (`limits.verify_cpus`), not an agent container's."""
         import time as _time
+        from koi import detect
+        cap = max(1, int(getattr(self.cfg.limits, "max_checks", 1) or 1))
+        cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
         for t in self.board.tickets():
             raw = self.store.get(f"check:{t.id}")
             if not raw or t.id in self._checks:
                 continue
+            if len(self._checks) >= cap:
+                break
             try:
                 st = json.loads(raw)
             except ValueError:
@@ -2130,16 +2146,18 @@ class Engine:
                 continue
             g, runner, repo = self.cfg.git, self.runner, self.cfg.repo
             branch, cmd = t.meta.get("branch"), st["cmd"]
+            if cmd.split()[:2] == ["koi", "ci-check"] and "--cpus" not in cmd.split():
+                cmd = f"{cmd} --cpus {cpus}"  # shared by the CI versions, which run side by side
             timeout = (g.check_timeout_min or g.verify_timeout_min) * 60
             ws = self.cfg.runs_dir / f"check-{t.id}"
             sha = st["sha"]
 
-            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, tid=t.id):
+            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, tid=t.id, cpus=cpus):
                 shutil.rmtree(ws, ignore_errors=True)
                 try:
                     gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), branch)
                     gitops.git("checkout", "-q", "--detach", sha, cwd=ws)
-                    return runner.run_command(ws, cmd, timeout, name=f"check-{tid}")
+                    return runner.run_command(ws, cmd, timeout, name=f"check-{tid}", cpus=cpus)
                 finally:
                     shutil.rmtree(ws, ignore_errors=True)
 
@@ -2163,6 +2181,21 @@ class Engine:
             self.store.event("check_stale", "branch moved or ticket left testing while the check ran; discarded", tid)
             return
         code, output = (1, f"the check could not run: {fin.error}") if fin.error is not None else fin.result
+        if code == 124:  # timed out: the machine was busy or the check is too slow, not failing tests; no AI
+            st["tries"] = int(st.get("tries") or 0) + 1
+            mins = self.cfg.git.check_timeout_min or self.cfg.git.verify_timeout_min
+            if st["tries"] >= 3:
+                self.store.set(f"check:{tid}", None)
+                self._needs_human(t, f"the full check timed out 3 times (limit {mins} min, git.check_timeout_min): "
+                                     "a test may hang, or the check needs more time or CPUs (limits.verify_cpus)")
+                return
+            import time as _time
+            st["after"] = _time.time() + 60
+            self.store.set(f"check:{tid}", json.dumps(st))
+            self.store.event("check", f"timed out after {mins} min, retrying without AI ({st['tries']}/3)", tid)
+            self._decide("check", "timeout", f"full check timed out ({mins} min); retried later, not sent to the "
+                         "programmer (no AI)", tid, {"tries": st["tries"]})
+            return
         if code == 3:  # install failed (e.g. no network): infrastructure, not the ticket's fault
             st["tries"] = int(st.get("tries") or 0) + 1
             if st["tries"] >= 3:
@@ -2515,6 +2548,7 @@ class Engine:
         g, repo = self.cfg.git, self.cfg.repo
         if t.id in self._merges or not self._merge_slot_free():
             return False  # already prepared (its verify runs in the background), or no room for another
+        self._kept_resolution.discard(t.id)  # a merge starting from scratch carries no earlier kept resolution
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
             self._needs_human(t, "ready to merge but its branch is missing")
@@ -2809,6 +2843,8 @@ class Engine:
         if remote:
             gitops.fetch_remote(repo, remote)
         new_base = self._base_sha()
+        if resolved and tries < 3 and new_base and old_base:
+            return self._keep_resolved(t, members, ws, info, remote, resolved, old_base, new_base, tries)
         if resolved or tries >= 3 or not new_base or not old_base:
             self.store.event("merge", f"base moved ({old_base[:8]}): preparing the merge again", t.id)
             shutil.rmtree(ws, ignore_errors=True)
@@ -2845,6 +2881,47 @@ class Engine:
             cmd, cpus = self._verify_plan(ws)
             code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
         return self._complete_merge(t, members, ws, info2, remote, {}, code, output, tries=tries + 1)
+
+    def _keep_resolved(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
+                       resolved: dict[str, dict], old_base: str, new_base: str, tries: int) -> bool:
+        """The base moved after a conflict was resolved and tested: merge the new base INTO the resolved merge
+        (no resolver). A conflict starts over with `merge`. No overlap with the files that landed -> the test
+        result is reused, else the tests run again."""
+        repo, g = self.cfg.repo, self.cfg.git
+        try:
+            mine = gitops.changed_files(ws, old_base, info)
+            landed = gitops.changed_files(repo, old_base, new_base)
+            gitops.git("fetch", "-q", str(repo), f"+{gitops.base_ref(repo, g.remote, g.work_branch)}"
+                       ":refs/remotes/origin/main", cwd=ws)
+            author, tr = self._identity(members)
+            gitops.set_trailers(ws, tr)
+            gitops.set_author(ws, author)
+            ok, res = gitops.merge_keep_conflict(ws, new_base,
+                                                 f"{t.id}: update merge onto {g.work_branch} (merged by koi)")
+        except gitops.GitError:
+            ok, res = False, []
+        if not ok:
+            gitops.abort_merge(ws)
+            self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): "
+                                      "base moved: new conflict on the resolved merge", t.id)
+            shutil.rmtree(ws, ignore_errors=True)
+            return self.merge(t)
+        info2 = str(res)
+        self._prep_base[t.id] = new_base
+        self._kept_resolution.add(t.id)
+        if not (mine & landed):
+            self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): resolved merge kept, "
+                                      "no overlap, test result reused (no AI)", t.id)
+            return self._complete_merge(t, members, ws, info2, remote, resolved, 0, "", tries=tries + 1)
+        self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): resolved merge kept, "
+                                  "files overlap, running the tests again (no AI)", t.id)
+        if self._submit_verify("merge", t, ws, remote, members=members, info=info2, resolved=resolved,
+                               tries=tries + 1):
+            return False
+        with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
+            cmd, cpus = self._verify_plan(ws)
+            code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
+        return self._complete_merge(t, members, ws, info2, remote, resolved, code, output, tries=tries + 1)
 
     def _reusable_check(self, members: list[Ticket], ws: Path, resolved: dict[str, dict]) -> int:
         """The number of the koi check whose result covers this merge, else 0. Strict: one ticket, no conflict,
@@ -2930,12 +3007,18 @@ class Engine:
             if reused:
                 self.store.event("check", f"verify reused from koi check {reused}", m.id)
             self.store.set(f"check_result:{m.id}", None)
+            kept = t.id in self._kept_resolution
             self._decide("merge", "merged", (f"verify reused from koi check {reused}, " if reused else "checks passed, ")
-                         + f"merged into {g.work_branch}{together}", m.id,
+                         + f"merged into {g.work_branch}{together}"
+                         + (", resolved merge kept after the base moved (no AI)" if kept else ""), m.id,
                          {"sha": info[:12], "conflict": resolved.get(m.id, {}).get("how", "none"),
+                          **({"kept_resolution": True} if kept else {}),
                           **({"verify_reused": reused} if reused else {}), **extra_data})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
+        for m in members:
+            self._kept_resolution.discard(m.id)
+        self._kept_resolution.discard(t.id)
         if grouped:
             self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
         else:
@@ -3106,6 +3189,8 @@ class Engine:
             return "no free resolver slot"
         if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
             return "no free slot or budget"
+        if self.global_free is not None and self.global_free() <= 0:
+            return "no free slot (max_agents_total)"
         return None
 
     def _park_merge(self, t: Ticket, why: str) -> None:
@@ -3947,6 +4032,10 @@ class Engine:
         checkout, so it may happen while agents run. A failure is retried after `remote_sync_minutes` and notified
         once per distinct error."""
         g = self.cfg.git
+        if self._merges or self._landing:
+            ids = sorted(self._merges) or [str(self._landing)]
+            routines.report(self, "auto_release", True, f"waiting: merge in flight ({', '.join(ids)})")
+            return
         try:
             d, changed = self._decide_release()
         except (gitops.GitError, OSError) as e:
