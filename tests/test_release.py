@@ -529,3 +529,20 @@ def test_release_inputs_count_tickets_merged_per_git(cfg, tmp_path):
     t = e.board.create("Fix the thing", status="done")
     _commit(cfg.repo, {"g.py": "g = 1\n"}, f"{t.id}: work (merged by koi)")
     assert [x.id for x in e._release_inputs()[0]] == [t.id]
+
+
+def test_auto_release_waits_for_a_merge_in_flight(cfg):
+    e = _make_engine(cfg, lambda *a, **k: None)
+    called = []
+    monkey = e._decide_release
+    e._decide_release = lambda: called.append(1) or monkey()
+    e._merges["T-001"] = {"members": []}
+    e.auto_release()
+    assert called == []
+    e._merges.clear()
+    e._landing = "T-001"
+    e.auto_release()
+    assert called == []
+    e._landing = None
+    e.auto_release()
+    assert called == [1]

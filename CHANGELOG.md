@@ -3,6 +3,10 @@
 ## Unreleased
 - T-305: koi alerts when a routine (e.g. the full check, "CI parity not verified") ends unverified/skipped/failed `auto_ideas.outcome_streak` (3) times in a row (health alert; ticket on koi's own repo only); `koi doctor` smokes the `koi ci-check` command where koi runs it. The alert is checked every tick, also while koi runs (not only when paused).
 
+## v0.6.14 (2026-12-18)
+- Fix: a resolved, tested merge survives a moved base (the new base is merged into it, no second resolver run, tests re-run only on overlapping files), and auto-release waits while a merge is in flight (T-318).
+- Fix: finish-before-starting (T-300) now runs under `koi up`: the supervisor scheduler retries parked merges and reserves the resolver's slot (across projects, within `max_agents_total`) before any other start, uses the same bug-first order as a single project, and a test guards that `Engine.schedule` and `Supervisor.schedule` keep the same steps (T-323).
+
 ## v0.6.13 (2026-12-18)
 - A broken Docker no longer fails tickets: an `InfraError` on run start records the run as `infra`, keeps the ticket untouched, closes the machine-wide Docker gate (no starts on any project, one alert, shown in `koi status`/dashboard), probes with backoff (1, 2, 4, 8, then 15 min) and resumes by itself with one notice; see `docs/docker-gate.md` (T-321).
 
