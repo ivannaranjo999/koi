@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.6.17 (2026-12-18)
 - Docker failing inside a test command (`docker run` exit 125 with a daemon error) no longer bounces the ticket: merge, hotfix and full-check runs close the Docker gate, keep the ticket where it is and wait for the gate to open; `koi release` fails with "Docker cannot start containers" and makes no tag (T-322).
 
 ## v0.6.16 (2026-12-18)
