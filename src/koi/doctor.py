@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import shutil
 import stat
+import sys
 import json
 import subprocess
 from dataclasses import dataclass
@@ -86,6 +87,16 @@ def check_runner(cfg: Config) -> list[Check]:
         st = lifecycle.image_state(cfg.runner.image)
         current = not st["stale"] and not st.get("label_missing")
         detail = "matches the code" if current else (lifecycle.STALE_IMAGE_TEXT if st["stale"] else lifecycle.STALE_LABEL_TEXT)
+        from koi import runner_health
+        started, why = runner_health.probe(cfg.runner.image)
+        problem = None if started else runner_health.classify(why)
+        fix = "" if started else (runner_health.hint_for(problem) if problem
+                                  else f"check `docker run --rm {cfg.runner.image} true`")
+        out.append(Check("container start", started, "a test container starts" if started else why, fix))
+        if sys.platform.startswith("linux"):
+            km = runner_health.kernel_mismatch()
+            out.append(Check("kernel modules", km is None, km or "match the running kernel", "reboot the machine",
+                             required=False))
         out.append(Check("agent image current", current, detail, "run `koi image build`", required=False))
         ver = _claude_version(["docker", "run", "--rm", "--entrypoint", "claude", cfg.runner.image, "--version"], 60)
         out.append(Check("claude version", ver is not None, ver or "could not be read from the image",

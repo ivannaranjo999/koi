@@ -318,3 +318,19 @@ def test_check_routines_silent_and_warns(cfg, monkeypatch):
     c = doctor.check_routines(cfg)
     assert len(c) == 1 and not c[0].ok and not c[0].required
     assert "sweep (overdue)" in c[0].detail and "dig (never ran)" in c[0].detail and "failing" not in c[0].detail
+
+
+def test_container_start_and_kernel_modules(cfg, monkeypatch):
+    from koi import runner_health
+    monkeypatch.setattr(doctor.subprocess, "run", fake_run(0))
+    monkeypatch.setattr(runner_health, "probe", lambda image, **kw: (False, "failed to set up container networking: veth"))
+    monkeypatch.setattr(runner_health, "kernel_mismatch", lambda *a, **k: "running kernel 7.3.8 has no modules: reboot")
+    monkeypatch.setattr(doctor.sys, "platform", "linux")
+    c = {x.name: x for x in doctor.check_runner(cfg)}
+    assert not c["container start"].ok and c["container start"].required
+    assert "reboot" in c["container start"].fix
+    assert not c["kernel modules"].ok and not c["kernel modules"].required
+    monkeypatch.setattr(runner_health, "probe", lambda image, **kw: (True, "ok"))
+    monkeypatch.setattr(runner_health, "kernel_mismatch", lambda *a, **k: None)
+    c = {x.name: x for x in doctor.check_runner(cfg)}
+    assert c["container start"].ok and c["kernel modules"].ok

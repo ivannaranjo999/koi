@@ -151,3 +151,8 @@ def ensure_secret_file(path: Path, text: str = "") -> Path:
             f.write(text)
     path.chmod(0o600)
     return path
+
+
+def runner_gate_json() -> Path:
+    """Machine-wide Docker health gate (closed while containers cannot start). Only runner_health.py uses it."""
+    return state_dir() / "runner-gate.json"
