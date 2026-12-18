@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.6.10 (2026-12-18)
+- Fixed: `koi --version` and the dashboard header show the real version (read from `pyproject.toml`, the only file a release bumps), and the ticket drawer no longer shows "null": it has a summary of the set fields and a collapsed raw ticket without empty header keys; the drawer, Release tab and overhead panel no longer print "null" for empty parts (new `fill()` helper) (T-139).
+
 ## v0.6.9 (2026-12-16)
 - Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
 - Merging cards on the dashboard show the merge queue stage (preparing, tests running, waiting for resolver, landing) and a "no AI" tag while no resolver or programmer took part; the engine marks the ticket being pushed in `state.json` ([T-294]).
