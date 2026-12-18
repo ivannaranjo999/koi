@@ -33,3 +33,15 @@ def test_related_first_composes_and_skips():
     assert out == f"pytest -q tests/test_a.py && {full}"
     assert detect.related_first("pytest -q", [], full) == full
     assert detect.related_first("npm test", ["tests/test_a.py"]) == "npm test"
+
+
+def test_env_prefixed_pytest_is_recognised():
+    from koi import detect
+    cmd = "PYTHONPATH=src python3 -m pytest -q"
+    assert detect.is_pytest(cmd) and detect.is_pytest("A=1 B=x/y pytest")
+    assert not detect.is_pytest("PYTHONPATH=src make test")
+    assert detect.parallel_verify(cmd, 8) == (
+        "if python3 -c 'import xdist' 2>/dev/null; then PYTHONPATH=src python3 -m pytest -q -n 8; "
+        "else PYTHONPATH=src python3 -m pytest -q; fi")
+    assert detect.related_first(cmd, ["tests/test_a.py"]).startswith(
+        "PYTHONPATH=src python3 -m pytest -q tests/test_a.py && ")
