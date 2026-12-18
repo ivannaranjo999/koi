@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.6.13 (2026-12-18)
 - A broken Docker no longer fails tickets: an `InfraError` on run start records the run as `infra`, keeps the ticket untouched, closes the machine-wide Docker gate (no starts on any project, one alert, shown in `koi status`/dashboard), probes with backoff (1, 2, 4, 8, then 15 min) and resumes by itself with one notice; see `docs/docker-gate.md` (T-321).
 
 ## v0.6.12 (2026-12-18)
