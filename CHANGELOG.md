@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docker infrastructure failures are told apart from ticket failures (`src/koi/runner_health.py`): `DockerRunner.start` removes the `Created` container of a failed start and raises `InfraError` for daemon, networking, image, disk, permission, cgroup or runtime errors; a probe, a cleanup of failed koi containers and a machine-wide gate file (`state/runner-gate.json`) are ready for the engine; `koi doctor` gains `container start` and `kernel modules` checks (T-320).
 
 ## v0.6.11 (2026-12-18)
 - The full check (`koi ci-check`) really runs on the docker runner: koi mounts its own package read-only into the check container and runs `python3 -m koi.ci_parity` (LocalRunner falls back to it when `koi` is not on PATH); a CI Python the machine lacks is fetched with `uv python install` when `uv` and the network are available, else exit 4 as before (T-304).
