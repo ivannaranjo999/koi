@@ -32,6 +32,7 @@ from koi import modelstats, overhead
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton, stagectx
 from koi import transcript
+from koi import runner_health
 from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts, routines
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
@@ -314,6 +315,7 @@ class Engine:
         self.poll_background()
         self.resume_checks()
         self.sync_remote()
+        self.runner_gate_tick()
         self.schedule()
         self._mirror_flush()
         if self.is_paused():
@@ -840,6 +842,9 @@ class Engine:
             return "working", "merging " + ", ".join(
                 f"{c['ticket']}: {'resolving conflicts' if c['kind'] == 'rules' else 'running tests'}"
                 for c in self._merges.values())
+        if self._runner_gate_closed():
+            g = runner_health.load_gate()
+            return "paused", f"Docker cannot start containers: {g.get('reason', '?')}. Likely fix: {g.get('hint', '?')}"
         if self.store.get("paused") == "1":
             return "paused", "paused by you"
         tickets = self.board.tickets()
@@ -980,6 +985,8 @@ class Engine:
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         if self.store.get("paused") == "1":
             return []
+        if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
+            return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
         tickets = self.board.tickets()
         active = self.store.active_runs()
@@ -1110,10 +1117,59 @@ class Engine:
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
             self._needs_human(t, str(e))
             return False
+        except runner_health.InfraError as e:  # Docker is broken, not the ticket: no attempt, no escalation
+            self._runner_infra(e.problem, t.id)
+            return False
         except Exception as e:
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
             self._fail(t, role, f"could not start: {e}")
             return False
+
+    # ------------------------------------------------------------ docker gate (T-321)
+    def _runner_gate_closed(self) -> bool:
+        return self.cfg.runner.kind == "docker" and bool(runner_health.load_gate().get("closed"))
+
+    def _runner_infra(self, problem, tid: str | None = None) -> None:
+        """A run could not start because Docker is broken: close the machine-wide gate; the first to see it
+        notifies (once), the others only log."""
+        now = dt.datetime.now(dt.timezone.utc)
+        hint = runner_health.hint_for(problem)
+        if runner_health.close_gate(problem, now):
+            self.notify(f"Docker cannot start containers: {problem.reason}. Likely fix: {hint}. koi stopped "
+                        "starting runs and retries by itself.", tid, kind="infra")
+            self.store.event("runner_gate", f"closed: {problem.kind}: {problem.reason}", tid)
+            self._decide("start", "wait", f"Docker cannot start containers: {problem.reason}", tid)
+            try:
+                n = len(runner_health.cleanup_failed())
+                self.store.event("runner_gate", f"removed {n} failed container(s)", tid)
+            except Exception as e:  # noqa: BLE001
+                self.store.event("runner_gate", f"cleanup failed: {e}", tid)
+        else:
+            self.store.event("runner_gate", f"still closed: {problem.kind}", tid)
+
+    def runner_gate_tick(self) -> None:
+        """While the gate is closed and a probe is due, probe Docker; reopen when it works. Never raises."""
+        try:
+            if not self._runner_gate_closed():
+                return
+            now = dt.datetime.now(dt.timezone.utc)
+            state = runner_health.load_gate()
+            if not runner_health.probe_due(state, now):
+                return
+            ok, detail = runner_health.probe(self.cfg.runner.image, timeout=30)
+            if ok:
+                if runner_health.open_gate():
+                    self.notify("Docker works again: koi resumes runs.", kind="resume")
+                    self.store.event("runner_gate", "opened: probe succeeded")
+                    n = len(runner_health.cleanup_failed())
+                    self.store.event("runner_gate", f"removed {n} failed container(s)")
+            else:
+                if detail:
+                    state["reason"] = str(detail)[:200]
+                runner_health.note_probe_failed(state, now)
+                self.store.event("runner_gate", f"probe failed, next at {state.get('next_probe')}")
+        except Exception as e:  # noqa: BLE001
+            self.store.event("runner_gate", f"probe error: {type(e).__name__}: {e}")
 
     def note_gate(self, gate) -> None:
         """Record a budget gate evaluation: events on reason changes, and the usage-read warning.
@@ -1546,8 +1602,9 @@ class Engine:
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
-        except Exception:
-            self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
+        except Exception as e:
+            self.store.update_run(run_id, status="failed", ended_at=_now(),
+                                  outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed",
                                   workdir=str(workdir))
             raise
         self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
