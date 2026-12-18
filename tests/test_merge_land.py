@@ -126,3 +126,17 @@ def test_resolved_merge_kept_with_overlap_retests_without_resolver(cfg, tmp_path
     assert len(e.runner.started) == 1
     assert len(e.runner.verified) == 2
     assert "other" in git("show", "main:app.py", cwd=remote) and "feature" in git("show", "main:app.py", cwd=remote)
+
+
+def test_kept_flag_does_not_leak_into_a_later_clean_merge(cfg, tmp_path, monkeypatch):
+    cfg.git.verify_command = "make test"
+    e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
+                        {"app.py": _replace(1, "feature\n")})
+    _race_once(cfg, monkeypatch, {"other.txt": "x\n"})
+    e.merge(t)
+    settle(e)
+    e.check_runs()
+    for _ in range(8):
+        settle(e)
+    assert e.board.get(t.id).status == "done"
+    assert t.id not in e._kept_resolution

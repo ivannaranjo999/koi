@@ -2459,6 +2459,7 @@ class Engine:
         g, repo = self.cfg.git, self.cfg.repo
         if t.id in self._merges or not self._merge_slot_free():
             return False  # already prepared (its verify runs in the background), or no room for another
+        self._kept_resolution.discard(t.id)  # a merge starting from scratch carries no earlier kept resolution
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
             self._needs_human(t, "ready to merge but its branch is missing")
@@ -2926,6 +2927,9 @@ class Engine:
                           **({"verify_reused": reused} if reused else {}), **extra_data})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
+        for m in members:
+            self._kept_resolution.discard(m.id)
+        self._kept_resolution.discard(t.id)
         if grouped:
             self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
         else:
