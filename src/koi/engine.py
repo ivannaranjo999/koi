@@ -321,6 +321,7 @@ class Engine:
         self._weekly_overhead_safe()
         self.run_idle_jobs()
         self.auto_release()
+        self._scan_outcomes()
         self._idle_work()
         self.report_broken()
         self.update_state()
@@ -578,6 +579,28 @@ class Engine:
         except Exception as e:  # idle work must never stop the loop
             self.store.event("sweep_error", f"sweep failed: {e}")
             routines.report(self, "test_sweep", False, f"sweep failed: {e}")
+
+    def _scan_outcomes(self) -> None:
+        """Every tick, paused or not: refresh the routine-outcome alerts (T-305) in the stored health scan so
+        `koi status` and the dashboard show "full check not running: <why>" without waiting for the paused-only
+        doctor scan. Store reads only (no doctor, no docker). Doctor alerts already stored are kept. A new alert
+        files a koi-repo ticket. Never raises."""
+        try:
+            limit = max(1, int(getattr(self.cfg.auto_ideas, "outcome_streak", 3)))
+            fresh = autoideas.outcome_alerts(self.store, limit)
+            cached = autoideas.cached_alerts(self.store)
+            old = [a for a in cached if str(a.get("key", "")).startswith("outcome:")]
+            if fresh == old:
+                return
+            keep = [a for a in cached if not str(a.get("key", "")).startswith("outcome:")]
+            self.store.set(autoideas.HEALTH_KEY, json.dumps(keep + fresh))
+            known = {a.get("key") for a in old}
+            if self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
+                for a in fresh:
+                    if a["key"] not in known:
+                        self.file_idea(autoideas.health_finding(a))
+        except Exception as e:
+            self.store.event("idea_error", f"outcome scan failed: {e}")
 
     def _scan_health(self) -> None:
         """koi's own problems (doctor checks) become alerts, stored for `koi status` and the dashboard, at most
@@ -3914,7 +3937,8 @@ class Engine:
             routines.report(self, "auto_release", True, f"released v{version}")
         except (ReleaseError, gitops.GitError) as e:
             msg = str(e)
-            routines.report(self, "auto_release", False, msg)
+            routines.report(self, "auto_release", False, msg,
+                            kind="code" if isinstance(e, ReleaseError) else None)  # a refused release is not an outage
             same = msg == self.store.get("release_failed_msg")
             if not same:  # log once per state change, not on every retry
                 self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})

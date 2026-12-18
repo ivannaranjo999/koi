@@ -140,8 +140,9 @@ OUTCOME_PREFIX = "outcome:"  # store key per routine: {"kind", "n" (bad in a row
 
 def outcome(engine, name: str, kind: str, why: str = "") -> None:
     """Streak of bad outcomes (`unverified`/`skipped`/`failed`) per routine, no AI (T-305). A bad outcome adds one;
-    `ok` resets the streak and drops the routine's health alert. At `auto_ideas.outcome_streak` in a row the next health
-    scan raises the alert (`autoideas.outcome_alerts`); that scan is forced now. Never raises."""
+    `ok` resets the streak and drops the routine's health alert. Kind `code` (a failure caused by the
+    project's code, not by koi) leaves the streak alone. At `auto_ideas.outcome_streak` in a row the engine's per-tick
+    outcome scan (`Engine._scan_outcomes`) raises the alert (`autoideas.outcome_alerts`). Never raises."""
     try:
         key = OUTCOME_PREFIX + name
         try:
@@ -153,9 +154,8 @@ def outcome(engine, name: str, kind: str, why: str = "") -> None:
         if kind in BAD_OUTCOMES:
             n += 1
             engine.store.set(key, json.dumps({"kind": kind, "n": n, "why": why}))
-            limit = max(1, int(getattr(engine.cfg.auto_ideas, "outcome_streak", 3)))
-            if n == limit:
-                engine.store.set("health_scan_t", None)
+        elif kind == "code":
+            pass  # a code-caused failure (e.g. a release refused by its checks): leaves the streak as it is
         elif n:
             engine.store.set(key, json.dumps({"kind": "ok", "n": 0, "why": ""}))
             from koi import autoideas

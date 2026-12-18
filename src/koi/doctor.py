@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import secrets
 import re
 import shutil
 import stat
@@ -434,7 +436,7 @@ def smoke_check_command(cfg: Config, runner=None) -> tuple[bool, str]:
         if runner is None:
             from koi import runners
             runner = runners.make(cfg)
-        code, out = runner.run_command(cfg.repo, "koi ci-check --help", 60, name="doctor-smoke")
+        code, out = runner.run_command(cfg.repo, "koi ci-check --help", 60, name=f"doctor-smoke-{os.getpid()}-{secrets.token_hex(3)}")  # unique: overlapping smokes must not collide
     except Exception as e:  # noqa: BLE001
         return False, f"{type(e).__name__}: {e}"[:200]
     if code == 0:
