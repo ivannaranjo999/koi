@@ -1131,6 +1131,17 @@ class Engine:
     def _runner_gate_closed(self) -> bool:
         return self.cfg.runner.kind == "docker" and bool(runner_health.load_gate().get("closed"))
 
+    def _infra_command(self, code: int, output: str, tid: str | None = None) -> bool:
+        """A test command's result that is Docker's failure, not the ticket's (exit 125 + daemon error): close the
+        gate and return True; the caller keeps the ticket where it is and retries once the gate opens."""
+        if self.cfg.runner.kind != "docker":
+            return False
+        problem = runner_health.infra_result(code, output)
+        if problem is None:
+            return False
+        self._runner_infra(problem, tid)
+        return True
+
     def _runner_infra(self, problem, tid: str | None = None) -> None:
         """A run could not start because Docker is broken: close the machine-wide gate; the first to see it
         notifies (once), the others only log."""
@@ -2125,6 +2136,8 @@ class Engine:
         the machine slow each other down until they time out. Each gets the merge verify's CPUs
         (`limits.verify_cpus`), not an agent container's."""
         import time as _time
+        if self._runner_gate_closed():
+            return  # Docker is broken: no new check runs until the probe opens the gate
         from koi import detect
         cap = max(1, int(getattr(self.cfg.limits, "max_checks", 1) or 1))
         cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
@@ -2181,6 +2194,12 @@ class Engine:
             self.store.event("check_stale", "branch moved or ticket left testing while the check ran; discarded", tid)
             return
         code, output = (1, f"the check could not run: {fin.error}") if fin.error is not None else fin.result
+        if self._infra_command(code, output, tid):  # Docker, not the ticket: keep the marker, retry after the gate opens
+            import time as _time
+            st["after"] = _time.time() + 60
+            self.store.set(f"check:{tid}", json.dumps(st))
+            self.store.event("check", "could not start (Docker); retrying after the gate opens", tid)
+            return
         if code == 124:  # timed out: the machine was busy or the check is too slow, not failing tests; no AI
             st["tries"] = int(st.get("tries") or 0) + 1
             mins = self.cfg.git.check_timeout_min or self.cfg.git.verify_timeout_min
@@ -2546,7 +2565,7 @@ class Engine:
         A conflict escalates cheaply (see `_merge_from`): automatic rules, then a resolver agent (the merge
         then finishes when its run ends), then the programmer."""
         g, repo = self.cfg.git, self.cfg.repo
-        if t.id in self._merges or not self._merge_slot_free():
+        if t.id in self._merges or not self._merge_slot_free() or self._runner_gate_closed():
             return False  # already prepared (its verify runs in the background), or no room for another
         self._kept_resolution.discard(t.id)  # a merge starting from scratch carries no earlier kept resolution
         branch = t.meta.get("branch")
@@ -2948,6 +2967,9 @@ class Engine:
         A rejected push (the tip moved) goes through `_remerge`, like a base that moved during the tests."""
         g, repo = self.cfg.git, self.cfg.repo
         grouped = len(members) > 1
+        if code != 0 and self._infra_command(code, output, t.id):
+            self.store.event("runner_gate", "merge tests could not start (Docker); the merge waits", t.id)
+            return False  # stays ready_to_merge; no bounce, no counters; `merge` waits for the gate
         if code != 0:
             by_agent = [mid for mid, r in resolved.items() if r.get("how") == "resolver"]
             if by_agent:  # the resolution may be what broke it: never pushed, next tier or the programmer
@@ -3095,6 +3117,9 @@ class Engine:
 
         g, repo, branch = self.cfg.git, self.cfg.repo, t.meta["branch"]
         changelog = ws / "CHANGELOG.md"
+        if code != 0 and self._infra_command(code, output, t.id):
+            self.store.event("runner_gate", "hotfix tests could not start (Docker); the hotfix waits", t.id)
+            return False
         if code != 0:
             self._judge(t.id, "reviewer", 0)
             self._judge(t.id, CODING_ROLES, 0)
@@ -3781,6 +3806,10 @@ class Engine:
                 # agent's CPUs this took ~9 min on koi itself
                 cmd, cpus = self._verify_plan(ws, related=False)
                 code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
+                problem = runner_health.infra_result(code, output) if code != 0 and self.cfg.runner.kind == "docker" else None
+                if problem is not None:
+                    self._runner_infra(problem, None)
+                    raise release_mod.ReleaseError(f"Docker cannot start containers: {problem.reason}")
                 if code != 0:
                     raise release_mod.ReleaseError(f"`{g.verify_command}` failed on the release (exit {code}); "
                                                    f"nothing was published.\n{output[-1500:]}")
