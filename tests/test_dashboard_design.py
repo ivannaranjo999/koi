@@ -133,7 +133,7 @@ def test_every_text_surface_pair_meets_aa_in_both_themes():
             for fg in fgs:
                 assert _ratio(t[fg], t[surface]) >= 4.5, (name, fg, surface, _ratio(t[fg], t[surface]))
         assert _ratio(t["--on-koi"], t["--koi"]) >= 4.5, name
-        # header and nav re-scope text tokens onto the --hdr-bg layer (soft navy in light)
+        # header and nav re-scope text tokens onto the --hdr-bg layer (frosted navy in dark, cream in light)
         hdr = "#" + "".join(f"{int(x):02x}" for x in re.search(
             r"--hdr-bg:rgba\((\d+),(\d+),(\d+)", CSS[CSS.index(":root{" if name == "dark" else ":root[data-theme=light]"):]).groups())
         for fg in ("--nav-text", "--nav-muted", "--nav-ink", "--nav-ok", "--nav-warn", "--nav-bad"):
@@ -164,3 +164,22 @@ def test_favicon_uses_only_the_koi_palette():
 def test_header_inputs_sit_on_the_nav_layer():
     # light header text is cream; an input on --inset (paper) would hide it (T-276)
     assert "--inset:var(--nav-btn)" in re.search(r"header,nav\.shell\{([^}]*)\}", CSS).group(1)
+
+
+def test_light_header_and_nav_are_light_not_navy():
+    """T-314: in light mode the top bar and side menu use the paper surfaces; --nav-* equal the normal light tokens."""
+    forced = CSS[CSS.index(":root[data-theme=light]"):CSS.index("@media (prefers-color-scheme:light)")]
+    auto = CSS[CSS.index(":root:not([data-theme=dark]){"):CSS.index("/* ---------- base components")]
+    for block in (forced, auto):
+        t = _tokens(block)
+        r, g, b = (int(x) for x in re.search(r"--hdr-bg:rgba\((\d+),(\d+),(\d+)", block).groups())
+        assert _lum(f"#{r:02x}{g:02x}{b:02x}") > 0.7
+        for nav, normal in (("--nav-text", "--text"), ("--nav-muted", "--muted"), ("--nav-ink", "--koi-ink"),
+                            ("--nav-line", "--line"), ("--nav-btn", "--card2"), ("--nav-ok", "--ok"),
+                            ("--nav-warn", "--warn"), ("--nav-bad", "--bad")):
+            assert t[nav] == t[normal], (nav, t[nav], t[normal])
+    assert t["--nav-btn"] == t["--card2"]
+    for nav, normal in (("--nav-panel", "--panel"), ("--nav-panel2", "--panel2")):
+        for block in (forced, auto):
+            assert re.search(nav + r":(rgba\([^)]*\))", block).group(1) == re.search(normal + r":(rgba\([^)]*\))", block).group(1)
+    assert "--hdr-bg:rgba(36,52,77,.82)" in CSS[CSS.index(":root{"):CSS.index(":root[data-theme=light]")]

@@ -41,8 +41,8 @@
   --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
   --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
   --inset:#fffdf8; --inset2:#f3e8d3; --code:#f5ecdc; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
-  --hdr-bg:rgba(47,69,102,.97); --nav-text:#f4efe6; --nav-muted:#cdd5e0; --nav-ink:#f6b3a7; --nav-line:#4f6688; --nav-btn:#34496b;
-  --nav-ok:#8fd0b9; --nav-warn:#f0cd8c; --nav-bad:#f7a6ad; --nav-panel:rgba(255,253,248,.12); --nav-panel2:rgba(255,253,248,.07);
+  --hdr-bg:rgba(255,253,248,.86); --nav-text:#232a35; --nav-muted:#525d6b; --nav-ink:#a8473a; --nav-line:#c9b99c; --nav-btn:#f5ead6;
+  --nav-ok:#28705b; --nav-warn:#85601c; --nav-bad:#a83a40; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
   --edge:rgba(35,42,53,.18); --ripple:rgba(232,144,127,.28);
   --ok-glow:rgba(47,127,104,.18); --koi-glow:rgba(232,144,127,.35); --fresh:rgba(240,205,140,.45);
   --logo-water:#24344d; --logo-line:#f5e6cc;
@@ -59,8 +59,8 @@
     --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
     --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
     --inset:#fffdf8; --inset2:#f3e8d3; --code:#f5ecdc; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
-    --hdr-bg:rgba(47,69,102,.97); --nav-text:#f4efe6; --nav-muted:#cdd5e0; --nav-ink:#f6b3a7; --nav-line:#4f6688; --nav-btn:#34496b;
-    --nav-ok:#8fd0b9; --nav-warn:#f0cd8c; --nav-bad:#f7a6ad; --nav-panel:rgba(255,253,248,.12); --nav-panel2:rgba(255,253,248,.07);
+    --hdr-bg:rgba(255,253,248,.86); --nav-text:#232a35; --nav-muted:#525d6b; --nav-ink:#a8473a; --nav-line:#c9b99c; --nav-btn:#f5ead6;
+    --nav-ok:#28705b; --nav-warn:#85601c; --nav-bad:#a83a40; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
     --edge:rgba(35,42,53,.18); --ripple:rgba(232,144,127,.28);
     --ok-glow:rgba(47,127,104,.18); --koi-glow:rgba(232,144,127,.35); --fresh:rgba(240,205,140,.45);
     --logo-water:#24344d; --logo-line:#f5e6cc;
@@ -69,7 +69,7 @@
   }
 }
 /* ---------- base components ---------- */
-/* header and nav sit on the --hdr-bg layer (soft navy in light): re-scope text tokens so everything inside stays AA */
+/* header and nav sit on the --hdr-bg layer (frosted navy in dark, frosted cream in light; in light the --nav-* tokens equal the normal light tokens): re-scope text tokens so everything inside stays AA */
 header,nav.shell{--text:var(--nav-text);--inset:var(--nav-btn);--muted:var(--nav-muted);--koi-ink:var(--nav-ink);--line:var(--nav-line);--card2:var(--nav-btn);--ok:var(--nav-ok);--warn:var(--nav-warn);--bad:var(--nav-bad);--panel:var(--nav-panel);--panel2:var(--nav-panel2);color:var(--text)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
