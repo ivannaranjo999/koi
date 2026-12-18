@@ -78,3 +78,43 @@ def test_script_disables_co_authored_by_trailer(tmp_path):
     assert settings["attribution"]["pr"] == ""
     assert settings["includeCoAuthoredBy"] is False
     assert args.index("--settings") < args.index("--allowedTools")  # variadic flag must come after
+
+
+def _docker_verify_argv(tmp_path, monkeypatch, command):
+    calls = []
+
+    def run(args, **kw):
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+
+    monkeypatch.setattr(docker_mod.subprocess, "run", run)
+    docker_mod.DockerRunner(RunnerConfig()).run_command(tmp_path, command, 60, name="x")
+    return calls[0]
+
+
+def test_docker_ci_check_mounts_koi_readonly(tmp_path, monkeypatch):
+    args = _docker_verify_argv(tmp_path, monkeypatch, "koi ci-check --ref HEAD")
+    pkg = Path(koi.__file__).resolve().parent
+    assert f"{pkg}:/opt/koi-src/koi:ro" in args
+    assert "PYTHONPATH=/opt/koi-src" in args
+    assert args[-3:] == ["bash", "-lc", "python3 -m koi.ci_parity --ref HEAD"]
+    assert args.index("PYTHONPATH=/opt/koi-src") < args.index(RunnerConfig().image)
+    assert not any("TOKEN" in a or "API_KEY" in a for a in args)
+
+
+def test_docker_other_commands_unchanged(tmp_path, monkeypatch):
+    args = _docker_verify_argv(tmp_path, monkeypatch, "make test")
+    assert args[-3:] == ["bash", "-lc", "make test"]
+    assert not any("koi-src" in a for a in args)
+    assert docker_mod._container_command("koi ci-checker") == ("koi ci-checker", [])
+    assert docker_mod._container_command("koi ci-check")[0] == "python3 -m koi.ci_parity"
+
+
+def test_local_ci_check_falls_back_to_module(monkeypatch):
+    import sys
+
+    monkeypatch.setattr(local_mod.shutil, "which", lambda n: None)
+    assert local_mod._local_command("koi ci-check --ref X") == f"{shlex.quote(sys.executable)} -m koi.ci_parity --ref X"
+    assert local_mod._local_command("make test") == "make test"
+    monkeypatch.setattr(local_mod.shutil, "which", lambda n: "/usr/bin/koi")
+    assert local_mod._local_command("koi ci-check") == "koi ci-check"
