@@ -78,3 +78,51 @@ def test_rejected_push_is_remerged_not_redone(cfg, tmp_path, monkeypatch):
     assert e.board.get(t.id).status == "done"
     assert len(e.runner.verified) == 1 and e.runner.started == []  # no second test run, no resolver
     assert "other.txt" in git("ls-tree", "-r", "--name-only", "main", cwd=remote)
+
+
+def _race_once(cfg, monkeypatch, change):
+    from koi import gitops
+    real, calls = gitops.publish_merge, []
+
+    def racing(host, ws, sha, rem, branch):
+        if not calls:
+            calls.append(1)
+            _commit(cfg.repo, change, "elsewhere")
+            git("push", "-q", "origin", "main", cwd=cfg.repo)
+        return real(host, ws, sha, rem, branch)
+
+    monkeypatch.setattr(gitops, "publish_merge", racing)
+
+
+def test_resolved_merge_is_kept_when_the_base_moves(cfg, tmp_path, monkeypatch):
+    cfg.git.verify_command = "make test"
+    e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
+                             {"app.py": _replace(1, "feature\n")})
+    _race_once(cfg, monkeypatch, {"other.txt": "x\n"})
+    assert e.merge(t) is False  # the resolver runs
+    settle(e)
+    e.check_runs()
+    for _ in range(8):
+        settle(e)
+    assert e.board.get(t.id).status == "done"
+    assert len(e.runner.started) == 1  # the resolver ran once, not again
+    assert len(e.runner.verified) == 1  # no re-test: no overlap
+    assert "resolved merge kept" in " ".join(_events(e, t.id))
+    assert "other.txt" in git("ls-tree", "-r", "--name-only", "main", cwd=remote)
+    assert "base and feature" in git("show", "main:app.py", cwd=remote)
+
+
+def test_resolved_merge_kept_with_overlap_retests_without_resolver(cfg, tmp_path, monkeypatch):
+    cfg.git.verify_command = "make test"
+    e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
+                             {"app.py": _replace(1, "feature\n")})
+    _race_once(cfg, monkeypatch, {"app.py": _replace(9, "other\n")})
+    assert e.merge(t) is False  # the resolver runs
+    settle(e)
+    e.check_runs()
+    for _ in range(8):
+        settle(e)
+    assert e.board.get(t.id).status == "done"
+    assert len(e.runner.started) == 1
+    assert len(e.runner.verified) == 2
+    assert "other" in git("show", "main:app.py", cwd=remote) and "feature" in git("show", "main:app.py", cwd=remote)

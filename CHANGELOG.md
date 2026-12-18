@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: a resolved, tested merge survives a moved base (the new base is merged into it, no second resolver run, tests re-run only on overlapping files), and auto-release waits while a merge is in flight (T-318).
 
 ## v0.6.10 (2026-12-18)
 - Fixed: `koi --version` and the dashboard header show the real version (read from `pyproject.toml`, the only file a release bumps), and the ticket drawer no longer shows "null": it has a summary of the set fields and a collapsed raw ticket without empty header keys; the drawer, Release tab and overhead panel no longer print "null" for empty parts (new `fill()` helper) (T-139).
