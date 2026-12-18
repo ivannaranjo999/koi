@@ -2,6 +2,8 @@
 
 ## Unreleased
 - T-305: koi alerts when a routine (e.g. the full check, "CI parity not verified") ends unverified/skipped/failed `auto_ideas.outcome_streak` (3) times in a row (health alert; ticket on koi's own repo only); `koi doctor` smokes the `koi ci-check` command where koi runs it.
+
+## v0.6.12 (2026-12-18)
 - Docker infrastructure failures are told apart from ticket failures (`src/koi/runner_health.py`): `DockerRunner.start` removes the `Created` container of a failed start and raises `InfraError` for daemon, networking, image, disk, permission, cgroup or runtime errors; a probe, a cleanup of failed koi containers and a machine-wide gate file (`state/runner-gate.json`) are ready for the engine; `koi doctor` gains `container start` and `kernel modules` checks (T-320).
 
 ## v0.6.11 (2026-12-18)
