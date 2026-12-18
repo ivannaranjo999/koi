@@ -161,6 +161,8 @@ function el(tag, attrs={}, ...kids){
   for (const k of kids.flat()) if (k!==null && k!==undefined && k!==false) e.append(k instanceof Node?k:document.createTextNode(String(k)));
   return e;
 }
+// Replace a node's children, dropping null/undefined/false (replaceChildren would print them as "null").
+function fill(node, ...kids){ node.replaceChildren(...kids.flat().filter(k=>k!==null && k!==undefined && k!==false)); return node; }
 // Ticket drawer helpers (T-139): never render null/undefined/empty values.
 function cleanTicketText(text){
   const lines = String(text==null?"":text).split("\n");
@@ -538,7 +540,7 @@ async function renderProject(){
   $("#relTab").textContent = rl.unreleased.length ? `Release (${rl.unreleased.length})` : "Release";
   const none = !rl.unreleased.length;
   if (state.tab==="history") await renderHistory(name);
-  $("#tab-release").replaceChildren(
+  fill($("#tab-release"),
     el("div",{class:"relhead"},
       el("div",{class:"muted small"}, `Last release: ${rl.last_tag ? rl.last_tag+(rl.last_date?" ("+fmtTime(rl.last_date)+")":"") : "none yet"} · ${rl.work_branch||"?"} → ${rl.release_branch||"?"}${rl.mode==="auto"?" · releases automatically":""}`),
       rl.blocked_since ? el("div",{class:"muted small"}, `Release blocked since ${fmtTime(rl.blocked_since)}`+(rl.max_wait_days?` · forced after ${rl.max_wait_days} days`:" · never forced")) : null,
@@ -605,7 +607,7 @@ async function openTicket(project, id){
     prio = el("div",{class:"row"}, sel, el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/priority`,{priority:Number(sel.value)})},"Set priority"));
   }
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model, r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
-  $("#dBody").replaceChildren(
+  fill($("#dBody"),
     el("div",{class:"tags",style:"margin-bottom:10px"}, el("span",{class:"pill "+t.status}, t.status), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t), el("span",{class:"tag"}, money(t.cost)), t.branch?el("span",{class:"tag"}, t.branch):null, t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
     t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null,
     requestedBy(t.requested_by),
@@ -683,7 +685,7 @@ async function loadOverhead(name){
   if (name!==state.selected) return;
   if (!s){ box.hidden = true; return; }
   const o = d.report.overlap;
-  box.replaceChildren(el("h2",{},"Multi-agent overhead, last 7 days"),
+  fill(box, el("h2",{},"Multi-agent overhead, last 7 days"),
     s.reread_share==null ? null : el("div",{class:"ohmeter"}, el("span",{class:"muted small"},"Re-read share"), miniMeter(s.reread_share, "re-read share of input tokens")),
     el("div",{class:"tags"},
       el("span",{class:"tag"}, `${s.tickets} tickets · ${s.runs} runs`),
