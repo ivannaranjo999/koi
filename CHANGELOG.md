@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docker failing inside a test command (`docker run` exit 125 with a daemon error) no longer bounces the ticket: merge, hotfix and full-check runs close the Docker gate, keep the ticket where it is and wait for the gate to open; `koi release` fails with "Docker cannot start containers" and makes no tag (T-322).
 
 ## v0.6.13 (2026-12-18)
 - A broken Docker no longer fails tickets: an `InfraError` on run start records the run as `infra`, keeps the ticket untouched, closes the machine-wide Docker gate (no starts on any project, one alert, shown in `koi status`/dashboard), probes with backoff (1, 2, 4, 8, then 15 min) and resumes by itself with one notice; see `docs/docker-gate.md` (T-321).

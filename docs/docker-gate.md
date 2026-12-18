@@ -14,3 +14,12 @@ starts are removed, and the next scheduling pass starts runs again. No action is
 
 The gate lives in `~/.koi/state/runner-gate.json`. Deleting the file forces a fresh start (gate open). It only
 applies to `runner.kind: docker`; the local runner ignores it. See also `koi doctor` (`container start`).
+
+## Merges, checks and releases also wait
+
+Test commands run through `docker run`. When `docker run` itself fails (exit 125 and a Docker daemon error in
+the output, see `runner_health.infra_result`), koi treats it as infrastructure, not as failing tests: the
+gate closes (one alert), the ticket stays `ready_to_merge` (or `testing` for the full check) with no bounce and
+no counter change, and the merge workspace is removed. While the gate is closed no merge, hotfix or full check
+starts; they resume after the probe opens the gate. `koi release` stops with "Docker cannot start containers: ..."
+and creates no tag. Exit 1 or an exit 125 without a Docker message stay ordinary test failures.
