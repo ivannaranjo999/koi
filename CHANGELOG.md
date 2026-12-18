@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.6.11 (2026-12-18)
 - The full check (`koi ci-check`) really runs on the docker runner: koi mounts its own package read-only into the check container and runs `python3 -m koi.ci_parity` (LocalRunner falls back to it when `koi` is not on PATH); a CI Python the machine lacks is fetched with `uv python install` when `uv` and the network are available, else exit 4 as before (T-304).
 
 ## v0.6.10 (2026-12-18)
