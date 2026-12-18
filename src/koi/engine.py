@@ -3777,7 +3777,10 @@ class Engine:
                 if not ok:
                     raise release_mod.ReleaseError(f"could not merge {work} into {rel} for the release: {info}")
             if g.verify_command:
-                code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
+                # same CPUs and xdist as a merge verify (the whole suite, not related-first): serial on an
+                # agent's CPUs this took ~9 min on koi itself
+                cmd, cpus = self._verify_plan(ws, related=False)
+                code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
                 if code != 0:
                     raise release_mod.ReleaseError(f"`{g.verify_command}` failed on the release (exit {code}); "
                                                    f"nothing was published.\n{output[-1500:]}")
