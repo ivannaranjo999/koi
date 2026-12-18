@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Add: koi remembers tested conflict resolutions with git rerere (per-project `rr-cache` under `~/.koi/state/projects/<p>/`) and replays them without the resolver when a merge is redone; `koi cost --overhead` shows "Resolver runs saved" (T-319).
 
 ## v0.6.14 (2026-12-18)
 - Fix: a resolved, tested merge survives a moved base (the new base is merged into it, no second resolver run, tests re-run only on overlapping files), and auto-release waits while a merge is in flight (T-318).

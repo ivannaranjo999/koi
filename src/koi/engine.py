@@ -2549,6 +2549,7 @@ class Engine:
                 return self._merge_hotfix(t, ws, remote)
             base = gitops.base_ref(repo, g.remote, g.work_branch)
             gitops.prepare_workspace(repo, ws, base, None)
+            gitops.enable_rerere(ws, paths.rerere_dir(self.cfg.name))
             self._prep_base[t.id] = self._base_sha()  # what this merge is prepared on
             return self._merge_from(t, members, ws, 0, remote, {})
         except gitops.GitError as e:
@@ -2754,9 +2755,12 @@ class Engine:
             author, tr = self._identity([m])
             gitops.set_trailers(ws, tr)  # the hook also covers conclude_merge for this member
             gitops.set_author(ws, author)
-            ok, res = gitops.merge_keep_conflict(ws, mb, f"{m.id}: {m.title} (merged by koi)")
+            ok, res, replayed = gitops.merge_with_memory(ws, mb, f"{m.id}: {m.title} (merged by koi)")
             if ok:
                 info = str(res)
+                if replayed:
+                    resolved[m.id] = {"how": "replayed", "files": replayed}
+                    self.store.event("merge", "resolution replayed from memory (no AI)", m.id)
                 continue
             files = list(res)
             if self.cfg.limits.conflict_resolver:
@@ -2828,33 +2832,39 @@ class Engine:
         tested = gitops.tree_id(ws, info)
         shutil.rmtree(ws, ignore_errors=True)
         gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), None)
+        gitops.enable_rerere(ws, paths.rerere_dir(self.cfg.name))
         self._prep_base[t.id] = new_base
         info2 = gitops.git("rev-parse", "HEAD", cwd=ws)
+        replay: dict[str, dict] = {}
         for m in members:
             mb = m.meta["branch"]
             gitops.git("fetch", "-q", str(repo), f"+refs/heads/{mb}:refs/heads/{mb}", cwd=ws)
             author, tr = self._identity([m])
             gitops.set_trailers(ws, tr)
             gitops.set_author(ws, author)
-            ok, res = gitops.merge_keep_conflict(ws, mb, f"{m.id}: {m.title} (merged by koi)")
+            ok, res, replayed = gitops.merge_with_memory(ws, mb, f"{m.id}: {m.title} (merged by koi)")
+            if ok and replayed:
+                replay[m.id] = {"how": "replayed", "files": replayed}
+                self.store.event("merge", "resolution replayed from memory (no AI)", m.id)
             if not ok:  # a real new conflict: the normal path (rules, resolver)
                 gitops.abort_merge(ws)
                 self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): new conflict", t.id)
                 shutil.rmtree(ws, ignore_errors=True)
                 return self.merge(t)
             info2 = str(res)
-        if not (mine & landed) or gitops.tree_id(ws, "HEAD") == tested:
+        if not replay and (not (mine & landed) or gitops.tree_id(ws, "HEAD") == tested):
             self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): no overlap, "
                                       "test result reused", t.id)
             return self._complete_merge(t, members, ws, info2, remote, {}, 0, "", tries=tries + 1)
         self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): files overlap, "
                                   "running the tests again", t.id)
-        if self._submit_verify("merge", t, ws, remote, members=members, info=info2, resolved={}, tries=tries + 1):
+        if self._submit_verify("merge", t, ws, remote, members=members, info=info2, resolved=replay,
+                               tries=tries + 1):
             return False
         with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
             cmd, cpus = self._verify_plan(ws)
             code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
-        return self._complete_merge(t, members, ws, info2, remote, {}, code, output, tries=tries + 1)
+        return self._complete_merge(t, members, ws, info2, remote, replay, code, output, tries=tries + 1)
 
     def _keep_resolved(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
                        resolved: dict[str, dict], old_base: str, new_base: str, tries: int) -> bool:
@@ -2923,6 +2933,11 @@ class Engine:
         g, repo = self.cfg.git, self.cfg.repo
         grouped = len(members) > 1
         if code != 0:
+            if any(r.get("how") == "replayed" for r in resolved.values()):
+                shutil.rmtree(paths.rerere_dir(self.cfg.name), ignore_errors=True)
+                self.store.event("merge", "replayed resolution failed the tests; memory cleared", t.id)
+                self.merge(self.board.get(t.id))  # the normal path: rules, then the resolver
+                return False
             by_agent = [mid for mid, r in resolved.items() if r.get("how") == "resolver"]
             if by_agent:  # the resolution may be what broke it: never pushed, next tier or the programmer
                 for mid in by_agent:
@@ -2943,6 +2958,10 @@ class Engine:
                     f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
             self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
             return False
+        try:  # only tested resolutions are remembered
+            gitops.save_rerere(ws, paths.rerere_dir(self.cfg.name))
+        except OSError:
+            pass
         p0 = time.monotonic()
         self._landing = t.id
         try:
@@ -2984,9 +3003,12 @@ class Engine:
             kept = t.id in self._kept_resolution
             self._decide("merge", "merged", (f"verify reused from koi check {reused}, " if reused else "checks passed, ")
                          + f"merged into {g.work_branch}{together}"
-                         + (", resolved merge kept after the base moved (no AI)" if kept else ""), m.id,
+                         + (", resolved merge kept after the base moved (no AI)" if kept else "")
+                         + (", resolution replayed from memory (no AI)"
+                            if resolved.get(m.id, {}).get("how") == "replayed" else ""), m.id,
                          {"sha": info[:12], "conflict": resolved.get(m.id, {}).get("how", "none"),
                           **({"kept_resolution": True} if kept else {}),
+                          **({"replayed": True} if resolved.get(m.id, {}).get("how") == "replayed" else {}),
                           **({"verify_reused": reused} if reused else {}), **extra_data})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")

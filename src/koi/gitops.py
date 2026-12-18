@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import re
 import shlex
+import shutil
 import subprocess
 import urllib.error
 import urllib.request
@@ -344,6 +345,51 @@ def merge_keep_conflict(ws: Path, ref: str, message: str) -> tuple[bool, str | l
         git("merge", "--abort", cwd=ws, check=False)
         raise GitError(f"git merge {ref}: {proc.stderr.strip() or proc.stdout.strip()}")
     return False, files
+
+
+def enable_rerere(ws: Path, cache: Path) -> None:
+    """Turn on git rerere in ws and seed its rr-cache from the project cache dir (a COPY: the resolver commits
+    inside a container where a host path would not exist)."""
+    git("config", "rerere.enabled", "true", cwd=ws)
+    git("config", "rerere.autoupdate", "true", cwd=ws)
+    if cache.is_dir():
+        shutil.copytree(cache, ws / ".git" / "rr-cache", dirs_exist_ok=True)
+
+
+def save_rerere(ws: Path, cache: Path) -> None:
+    """Copy the resolutions recorded in ws into the project cache dir (only call for tested merges)."""
+    src = ws / ".git" / "rr-cache"
+    if src.is_dir():
+        cache.mkdir(parents=True, exist_ok=True)
+        shutil.copytree(src, cache, dirs_exist_ok=True)
+
+
+def _has_markers(ws: Path, path: str) -> bool:
+    try:
+        text = (ws / path).read_text(errors="replace")
+    except OSError:
+        return False
+    return any(line.startswith(("<<<<<<< ", ">>>>>>> ")) for line in text.splitlines())
+
+
+def merge_with_memory(ws: Path, ref: str, message: str) -> tuple[bool, str | list[str], list[str]]:
+    """Like `merge_keep_conflict`, but a conflict that git rerere fully replays from memory is concluded.
+
+    Returns (True, sha, replayed files) (replayed is empty for a clean merge), or (False, conflicted files, []).
+    A partial replay (some files still conflicted) returns (False, remaining files, [])."""
+    proc = subprocess.run(["git", "-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "-m", message, ref],
+                          cwd=ws, capture_output=True, text=True)
+    if proc.returncode == 0:
+        return True, git("rev-parse", "HEAD", cwd=ws), []
+    files = unmerged_files(ws)
+    if files:
+        return False, files, []
+    if merging(ws) and not git("rerere", "remaining", cwd=ws, check=False).strip():
+        replayed = re.findall(r"(?:Resolved|Staged) '(.+?)' using previous resolution", proc.stdout + proc.stderr)
+        if not any(_has_markers(ws, f) for f in replayed):
+            return True, conclude_merge(ws), replayed or ["(unknown)"]
+    git("merge", "--abort", cwd=ws, check=False)
+    raise GitError(f"git merge {ref}: {proc.stderr.strip() or proc.stdout.strip()}")
 
 
 def unmerged_files(ws: Path) -> list[str]:
