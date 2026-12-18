@@ -173,6 +173,7 @@ class Engine:
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
+        self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()
@@ -1158,9 +1159,7 @@ class Engine:
 
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
-        self._close_split_parents()
-        self._settle_brain_pending()
-        reserved = self._finish_first()
+        reserved = self.prepare_schedule()
         candidates = self.candidates()
         if not candidates:
             return
@@ -1201,6 +1200,13 @@ class Engine:
                 break
             if self.try_start(t, role):
                 slots -= 1
+
+    def prepare_schedule(self) -> list[str]:
+        """Steps before any start, shared by Engine.schedule and Supervisor.schedule (T-323): close split
+        parents, settle brain notes, finish-first. Returns the ids whose slot stays reserved for the resolver."""
+        self._close_split_parents()
+        self._settle_brain_pending()
+        return self._finish_first()
 
     def _finish_first(self) -> list[str]:
         """Finish before starting (T-300): retry merges parked for the conflict resolver (oldest first) before
@@ -3049,6 +3055,8 @@ class Engine:
             return "no free resolver slot"
         if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
             return "no free slot or budget"
+        if self.global_free is not None and self.global_free() <= 0:
+            return "no free slot (max_agents_total)"
         return None
 
     def _park_merge(self, t: Ticket, why: str) -> None:
