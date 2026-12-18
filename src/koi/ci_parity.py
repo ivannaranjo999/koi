@@ -3,6 +3,8 @@
 Uses `koi.ci.detect_ci` for the commands and versions. No AI, stdlib only. Commands run through an injectable
 `runner` (same call shape as `subprocess.run`), so tests never install anything.
 Exit codes: 0 pass, 1 tests failed / dirty tree / bad ref, 3 install failed, 4 a CI runtime is missing.
+Speed: the CI runtime versions (e.g. python 3.11 and 3.13) run side by side, each in its own clone, and a pytest
+test command gets xdist (`-n <cpus>`) when the project installs it, with `--cpus` shared between the versions.
 """
 
 from __future__ import annotations
@@ -18,7 +20,10 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from concurrent.futures import ThreadPoolExecutor
+
 from koi.ci import CiInfo, detect_ci
+from koi.detect import parallel_verify, verify_cpu_count
 
 KEEP_ENV = ("PATH", "LANG", "LC_ALL", "TERM", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE",
             "PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "PIP_CERT", "HTTP_PROXY", "HTTPS_PROXY",
@@ -119,19 +124,31 @@ def _uv_python(version: str, timeout_s: int = 600) -> str | None:
     return find() if p.returncode == 0 else None
 
 
-def _commands(cmds: list[str], cwd: Path, env: dict[str, str], runner) -> tuple[list[str], str]:
-    """Run shell commands in order. Returns (commands that passed, output of the first failure or '')."""
+def _commands(cmds: list[str], cwd: Path, env: dict[str, str], runner, wrap=None) -> tuple[list[str], str]:
+    """Run shell commands in order (`wrap(c)` is what runs, e.g. pytest with xdist; `c` is what is reported).
+    Returns (commands that passed, output of the first failure or '')."""
     ok: list[str] = []
     for c in cmds:
-        r = runner(["sh", "-c", c], cwd, env)
+        r = runner(["sh", "-c", wrap(c) if wrap else c], cwd, env)
         if r.returncode:
             return ok, f"$ {c}\n{r.stdout}{r.stderr}"
         ok.append(c)
     return ok, ""
 
 
+_N_AUTO = re.compile(r"(^|\s)(-n\s*|--numprocesses[=\s])(auto|logical)(?=\s|$)")
+
+
+def _xdist(cmd: str, cpus: int) -> str:
+    """A pytest command with xdist on this check's CPU share: `-n auto` becomes `-n <cpus>` (auto would count the
+    whole machine in every version running at once); without `-n` it gets one when xdist is installed."""
+    if _N_AUTO.search(cmd):
+        return _N_AUTO.sub(lambda m: f"{m.group(1)}{m.group(2)}{cpus}", cmd)
+    return parallel_verify(cmd, cpus)
+
+
 def _check_env(label: str, env: dict[str, str], clone: Path, info: CiInfo, runner, res: Result,
-               setup=None) -> tuple[int, list[str]]:
+               setup=None, cpus: int = 1) -> tuple[int, list[str]]:
     """Install then test in one environment. Returns (0 | 1 test fail | 3 install fail, green test commands)."""
     res.lines.append(f"== {label}: install {info.install or '-'}, test {info.test}")
     if setup:
@@ -143,7 +160,8 @@ def _check_env(label: str, env: dict[str, str], clone: Path, info: CiInfo, runne
     if err:
         res.lines += ["INSTALL FAILED", tail(err)]
         return 3, []
-    green, err = _commands(info.test, clone, env, runner)
+    wrap = (lambda c: _xdist(c, cpus)) if cpus > 1 else None
+    green, err = _commands(info.test, clone, env, runner, wrap)
     if err:
         res.lines += ["FAIL (tests)", tail(err)]
         return 1, green
@@ -162,10 +180,11 @@ def _clone(repo: Path, ref: str, dest: Path) -> str:
 
 
 def run(repo: Path, ref: str = "HEAD", info: CiInfo | None = None, runner=subprocess.run,
-        pythons: list[str] | None = None) -> Result:
+        pythons: list[str] | None = None, cpus: int | None = None) -> Result:
     """Replay CI for `ref` of `repo`. `runner(cmd, cwd, env)` must return an object with returncode/stdout/stderr.
 
     The default `runner` is a real subprocess call; pass `pythons` to override the versions taken from CI.
+    `cpus`: CPUs for the whole check (default half the machine's cores), shared by the versions that run at once.
     """
     repo = Path(repo).resolve()
     res = Result()
@@ -202,22 +221,47 @@ def run(repo: Path, ref: str = "HEAD", info: CiInfo | None = None, runner=subpro
         other = [k for k in _TOOL if k in info.runtimes]
         use_python = bool(versions) or (not other and bool(_PYISH.search(cmds_text)))
         if use_python:
+            envs = []  # (version, python): resolved one by one (a missing one may be installed with uv)
             for v in versions or [None]:
                 py = _resolve_python(v)
                 if not py:
                     res.missing.append(f"python {v}")
                     res.lines.append(f"MISSING: python {v} ({_python_for(v)} not on PATH)")
                     continue
+                envs.append((v, py))
+            total = max(1, int(cpus) if cpus else int(verify_cpu_count("")))
+            share = max(1, total // max(1, len(envs)))
+
+            def one(v, py, k):
+                part = Result()
+                # each version gets its own clone: tests may write into the tree, and they run at the same time
+                where = clone if k == 0 else tmp / f"clone-{k}"
+                if k:
+                    err = _clone(repo, ref, where)
+                    if err:
+                        part.lines.append(f"== python {v or 'current'}: cannot clone ref {ref} {err}")
+                        return f"python {v}", 1, [], part
+                    for c in git_config_lines(where / ".github" / "workflows"):
+                        subprocess.run(shlex.split(c), cwd=where, env=env, capture_output=True)
                 venv = tmp / f"venv-{v or 'current'}"
                 venv_env = dict(env, PATH=str(venv / "bin") + os.pathsep + env.get("PATH", ""),
                                 VIRTUAL_ENV=str(venv))
 
-                def setup(_e, py=py, venv=venv):
-                    r = runner([py, "-m", "venv", str(venv)], clone, env)
+                def setup(_e, py=py, venv=venv, where=where):
+                    r = runner([py, "-m", "venv", str(venv)], where, env)
                     return (r.stdout + r.stderr) or "venv failed" if r.returncode else ""
 
-                code, green = _check_env(f"python {v or 'current'}", venv_env, clone, info, runner, res, setup)
-                runs.append((f"python {v}", code, green))
+                code, green = _check_env(f"python {v or 'current'}", venv_env, where, info, runner, part, setup,
+                                         cpus=share)
+                return f"python {v}", code, green, part
+
+            if len(envs) > 1:
+                res.lines.append(f"note: {len(envs)} python versions run side by side, {share} CPU(s) each")
+            with ThreadPoolExecutor(max_workers=max(1, len(envs))) as pool:
+                done = list(pool.map(lambda a: one(*a), [(v, py, k) for k, (v, py) in enumerate(envs)]))
+            for name, code, green, part in done:  # report in CI order
+                res.lines += part.lines
+                runs.append((name, code, green))
         else:
             for lang in other or [None]:
                 tool = _TOOL.get(lang) if lang else None
@@ -260,8 +304,11 @@ def main(argv: list[str] | None = None, runner=subprocess.run) -> int:
     ap.add_argument("--ref", default="HEAD", help="committed ref to check (default HEAD)")
     ap.add_argument("--repo", default=".", help="repository (default: current directory)")
     ap.add_argument("--python", action="append", dest="pythons", help="python version/executable override (repeatable)")
+    ap.add_argument("--cpus", type=int, default=None,
+                    help="CPUs for the whole check, shared by the versions that run at once (default: half the "
+                         "machine's cores); a pytest command gets xdist -n when the project installs it; 1 = serial")
     args = ap.parse_args(argv)
-    res = run(Path(args.repo), args.ref, runner=runner, pythons=args.pythons)
+    res = run(Path(args.repo), args.ref, runner=runner, pythons=args.pythons, cpus=args.cpus)
     print(res.output)
     if res.covers:  # machine-readable, last line: koi's engine reads it to skip a verify the check already ran
         print(COVERS_PREFIX + json.dumps(res.covers))

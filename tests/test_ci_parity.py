@@ -71,7 +71,7 @@ def test_matrix_one_run_per_version_and_missing_is_exit_4(tmp_path, monkeypatch)
     monkeypatch.setattr(cp.shutil, "which", lambda n: None)
     info = CiInfo(install=["pip install -e ."], test=["pytest -q"], runtimes={"python": [CUR, "2.6"]}, found=True)
     fake = Fake()
-    res = cp.run(tmp_path, info=info, runner=fake)
+    res = cp.run(tmp_path, info=info, runner=fake, cpus=1)  # 1 CPU: commands run as written
     assert res.code == 4 and res.missing == ["python 2.6"]
     assert "python 2.6" in res.output and "MISSING" in res.output
     venvs = [c for c, _ in fake.calls if c[1:3] == ["-m", "venv"]]
@@ -93,8 +93,8 @@ def test_matrix_all_available(tmp_path, monkeypatch):
 def test_test_failure_and_install_failure(tmp_path):
     make_repo(tmp_path)
     info = CiInfo(install=["pip install x"], test=["pytest -q"], runtimes={"python": [CUR]}, found=True)
-    assert cp.run(tmp_path, info=info, runner=Fake(lambda c: c[-1] == "pytest -q")).code == 1
-    res = cp.run(tmp_path, info=info, runner=Fake(lambda c: c[-1] == "pip install x"))
+    assert cp.run(tmp_path, info=info, runner=Fake(lambda c: c[-1] == "pytest -q"), cpus=1).code == 1
+    res = cp.run(tmp_path, info=info, runner=Fake(lambda c: c[-1] == "pip install x"), cpus=1)
     assert res.code == 3 and res.covers == []
 
 
@@ -192,3 +192,41 @@ def test_uv_resolves_matrix_version(tmp_path, monkeypatch):
     res = cp.run(tmp_path, info=info, runner=fake)
     assert res.code == 0, res.output
     assert "/uv/py3.99" in [c[0] for c, _ in fake.calls if c[1:3] == ["-m", "venv"]]
+
+
+def test_versions_run_side_by_side_with_a_cpu_share(tmp_path, monkeypatch):
+    import threading
+    make_repo(tmp_path)
+    monkeypatch.setattr(cp.shutil, "which", lambda n: "/usr/bin/" + n)
+    info = CiInfo(test=["pytest -q", "python -m pytest -n auto tests/x"], runtimes={"python": ["3.8", "3.9"]},
+                  found=True)
+    both = threading.Barrier(2, timeout=5)  # each version's first test waits for the other: they must overlap
+    seen, lock = [], threading.Lock()
+
+    def runner(cmd, cwd, env):
+        with lock:
+            seen.append((list(cmd), str(cwd)))
+        if cmd[0] == "sh" and "pytest -q" in cmd[2]:
+            both.wait()
+        return R(0)
+
+    res = cp.run(tmp_path, info=info, runner=runner, cpus=8)
+    assert res.code == 0 and res.covers == ["pytest -q", "python -m pytest -n auto tests/x"]
+    tests = [c[2] for c, _ in seen if c[0] == "sh"]
+    assert tests.count("if python3 -c 'import xdist' 2>/dev/null; then pytest -q -n 4; else pytest -q; fi") == 2
+    assert tests.count("python -m pytest -n 4 tests/x") == 2  # -n auto would count the whole machine twice
+    assert len({cwd for c, cwd in seen if c[0] == "sh"}) == 2  # one clone per version
+    out = res.output
+    assert "side by side, 4 CPU(s) each" in out and out.index("== python 3.8") < out.index("== python 3.9")
+
+
+def test_cpus_flag(tmp_path, monkeypatch):
+    seen = {}
+
+    def fake_run(repo, ref, runner, pythons, cpus):
+        seen["cpus"] = cpus
+        return cp.Result()
+
+    monkeypatch.setattr(cp, "run", fake_run)
+    cp.main(["--repo", str(tmp_path), "--cpus", "6"])
+    assert seen["cpus"] == 6
