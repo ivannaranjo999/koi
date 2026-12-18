@@ -161,6 +161,31 @@ function el(tag, attrs={}, ...kids){
   for (const k of kids.flat()) if (k!==null && k!==undefined && k!==false) e.append(k instanceof Node?k:document.createTextNode(String(k)));
   return e;
 }
+// Ticket drawer helpers (T-139): never render null/undefined/empty values.
+function cleanTicketText(text){
+  const lines = String(text==null?"":text).split("\n");
+  if (lines[0]!=="---") return lines.join("\n");
+  const end = lines.indexOf("---", 1);
+  if (end<0) return lines.join("\n");
+  const empty = /^\w[\w-]*:\s*(null|~|''|""|\[\])\s*$/;
+  return [...lines.slice(0,end).filter(l=>!empty.test(l)), ...lines.slice(end)].join("\n");
+}
+function ticketSummaryItems(t){
+  const has = v => v!==null && v!==undefined && v!=="" && !(Array.isArray(v) && !v.length);
+  const items = [];
+  for (const [label,key] of [["Status","status"],["Priority","priority"],["Kind","kind"],["Parent","parent"],["Depends on","depends_on"],["Branch","branch"],["PR","pr"]]){
+    const v = t[key];
+    if (has(v)) items.push([label, Array.isArray(v)?v.join(", "):String(v), key]);
+  }
+  return items;
+}
+function ticketSummary(t){
+  const items = ticketSummaryItems(t);
+  if (!items.length) return null;
+  return el("dl",{class:"muted small",style:"display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px"},
+    ...items.flatMap(([label,v,key])=>[el("dt",{},label),
+      el("dd",{style:"margin:0"}, key==="pr" && /^https?:/.test(v) ? el("a",{href:v,target:"_blank",rel:"noopener"},v) : v)]));
+}
 function requestOpts(body, method){
   return body===undefined ? {} : {method:method||"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
 }
@@ -587,7 +612,8 @@ async function openTicket(project, id){
     blocked, actions, prio, kindRow,
     ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
     ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w)),
-    el("h2",{style:"margin-top:18px"},"Ticket"), el("pre",{}, t.text),
+    el("h2",{style:"margin-top:18px"},"Ticket"), ticketSummary(t),
+    el("details",{}, el("summary",{},"Raw ticket"), el("pre",{}, cleanTicketText(t.text))),
     el("h2",{style:"margin-top:18px"},`Handoffs (${t.handoffs.length})`),
     ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text))),
     el("h2",{style:"margin-top:18px"},`Decisions (${(t.decisions||[]).length})`),
@@ -1423,7 +1449,7 @@ function decisionList(list, withTicket){
     relEl(d.ts), " ",
     withTicket && d.ticket_id ? el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(d.project, d.ticket_id); }}, d.ticket_id) : null,
     withTicket && d.ticket_id ? " " : "",
-    el("span",{class:"tag"}, d.kind), " ", `${d.choice} - ${d.reason}`,
+    el("span",{class:"tag"}, d.kind), " ", [d.choice, d.reason].filter(Boolean).join(" - "),
     d.timing ? el("div",{class:"muted small"}, d.timing) : null)));
 }
 async function loadDecisions(){

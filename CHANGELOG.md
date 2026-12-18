@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: `koi --version` and the dashboard header show the real version (read from `pyproject.toml`, the only file a release bumps), and the ticket drawer no longer shows "null": it has a summary of the set fields and a collapsed raw ticket without empty header keys (T-139).
 
 ## v0.6.9 (2026-12-16)
 - Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
