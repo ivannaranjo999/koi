@@ -89,7 +89,34 @@ def _resolve_python(version: str | None) -> str | None:
     exe = _python_for(version)
     if exe == f"python{cur}" and sys.executable:
         return sys.executable
-    return shutil.which(exe)
+    return shutil.which(exe) or _uv_python(version)
+
+
+def _uv_python(version: str, timeout_s: int = 600) -> str | None:
+    """A CI python the machine lacks, via `uv` when it is on PATH: `uv python find`, else install then find.
+    Install needs the network; any failure or timeout returns None (exit 4, parity not verified)."""
+    uv = shutil.which("uv")
+    m = re.match(r"^(\d+\.\d+(?:\.\d+)?)", version)
+    if not uv or not m:
+        return None
+    v = m.group(1)
+
+    def find() -> str | None:
+        try:
+            p = subprocess.run([uv, "python", "find", v], capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+        path = (p.stdout or "").strip().splitlines()
+        return path[-1].strip() if p.returncode == 0 and path else None
+
+    found = find()
+    if found:
+        return found
+    try:
+        p = subprocess.run([uv, "python", "install", v], capture_output=True, text=True, timeout=timeout_s)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return find() if p.returncode == 0 else None
 
 
 def _commands(cmds: list[str], cwd: Path, env: dict[str, str], runner) -> tuple[list[str], str]:
@@ -239,3 +266,7 @@ def main(argv: list[str] | None = None, runner=subprocess.run) -> int:
     if res.covers:  # machine-readable, last line: koi's engine reads it to skip a verify the check already ran
         print(COVERS_PREFIX + json.dumps(res.covers))
     return res.code
+
+
+if __name__ == "__main__":  # `python3 -m koi.ci_parity` = `koi ci-check` (used where `koi` is not installed)
+    raise SystemExit(main())

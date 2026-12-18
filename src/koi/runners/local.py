@@ -9,12 +9,23 @@ ANTHROPIC_API_KEY from the secrets files (spec.secret_env).
 from __future__ import annotations
 
 import os
+import shlex
+import shutil
 import signal
 import subprocess
+import sys
 import threading
 from pathlib import Path
 
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
+
+
+def _local_command(command: str) -> str:
+    """`koi ci-check [args]` runs as `<this python> -m koi.ci_parity [args]` when `koi` is not on PATH."""
+    if command.split()[:2] != ["koi", "ci-check"] or shutil.which("koi"):
+        return command
+    rest = command.strip()[len("koi"):].lstrip()[len("ci-check"):]
+    return f"{shlex.quote(sys.executable)} -m koi.ci_parity{rest}"
 
 
 class LocalRunner:
@@ -99,7 +110,7 @@ class LocalRunner:
                     cpus: str | None = None) -> tuple[int, str]:
         env = {k: v for k, v in os.environ.items()
                if k not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")}
-        proc = subprocess.Popen(["bash", "-lc", command], cwd=repo, env=env, stdout=subprocess.PIPE,
+        proc = subprocess.Popen(["bash", "-lc", _local_command(command)], cwd=repo, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, start_new_session=True)
         key = name or f"anon-{proc.pid}"
         with self._cmd_lock:

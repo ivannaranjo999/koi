@@ -2120,7 +2120,7 @@ class Engine:
         if code in (4, 127) and st["cmd"].startswith("koi ci-check"):
             # parity not verified (a CI runtime or `koi` is missing here): not the ticket's fault; the merge verifies
             self.store.set(f"check:{tid}", None)
-            why = "a CI runtime is missing" if code == 4 else "`koi` is not available where the check ran"
+            why = "a CI runtime is missing" if code == 4 else "the check runner (python -m koi.ci_parity) is missing"
             self.store.event("check", f"parity not verified (exit {code})", tid)
             self._decide("check", "unverified", f"CI parity not verified ({why}); merge will run verify", tid,
                          {"exit": code})

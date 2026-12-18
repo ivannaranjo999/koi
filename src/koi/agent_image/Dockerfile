@@ -34,7 +34,7 @@ ARG CODEX_VERSION=latest
 RUN case ",$KOI_TOOLS," in *,codex,*) \
       npm install -g @openai/codex@${CODEX_VERSION} && npm cache clean --force ;; esac
 
-# NOTE: `koi ci-check` (default check when CI is found) needs `koi` and the CI runtimes (e.g. python3.13) in the image; without them the check reports "parity not verified" and merge verifies. Extend this image for projects that need more.
+# NOTE: `koi ci-check` (default check when CI is found) runs here as `python3 -m koi.ci_parity`: koi mounts its own package read-only at /opt/koi-src (PYTHONPATH). CI Pythons the image lacks (e.g. 3.13) come from `uv python install` when the network allows; otherwise the check reports "parity not verified" and merge verifies. Extend this image for projects that need more runtimes.
 # Handy for Python projects (koi itself); `uv` provides `uvx` for stdio MCP servers (node/npx come with the base image). Projects can install more in their own steps.
 RUN pip3 install --no-cache-dir --break-system-packages pytest pytest-xdist PyYAML uv
 

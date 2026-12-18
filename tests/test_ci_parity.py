@@ -129,7 +129,66 @@ def test_wrapper_script_and_cli(tmp_path):
     make_repo(tmp_path)
     (tmp_path / "x").write_text("")
     for argv in ([sys.executable, str(ROOT / "scripts" / "ci_check.py"), "--repo", str(tmp_path)],
-                 [sys.executable, "-c", "import sys; from koi.cli import main; sys.exit(main())", "ci-check", "--repo", str(tmp_path)]):
+                 [sys.executable, "-c", "import sys; from koi.cli import main; sys.exit(main())", "ci-check", "--repo", str(tmp_path)],
+                 [sys.executable, "-m", "koi.ci_parity", "--repo", str(tmp_path)]):
         r = subprocess.run(argv, capture_output=True, text=True, cwd=ROOT,
                            env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(ROOT / "src"), "HOME": str(tmp_path)})
         assert r.returncode == 1 and "not clean" in r.stdout, r.stderr
+
+
+def test_module_entry_point_runs_matrix(tmp_path):
+    """`python -m koi.ci_parity` (used in the agent container) behaves like `koi ci-check`: missing runtime = exit 4."""
+    make_repo(tmp_path, {".github/workflows/ci.yml": (
+        "jobs:\n  t:\n    strategy:\n      matrix:\n        python-version: ['%s', '2.6']\n"
+        "    steps:\n      - uses: actions/setup-python@v5\n        with:\n          python-version: ${{ matrix.python-version }}\n"
+        "      - run: python -m pytest --version || true\n" % CUR)})
+    r = subprocess.run([sys.executable, "-m", "koi.ci_parity", "--repo", str(tmp_path)], capture_output=True, text=True,
+                       env={"PATH": "/usr/bin:/bin", "PYTHONPATH": str(ROOT / "src"), "HOME": str(tmp_path)}, timeout=300)
+    assert r.returncode == 4, r.stdout + r.stderr
+    assert f"python {CUR}" in r.stdout and "PASS" in r.stdout
+    assert "python 2.6" in r.stdout and "MISSING" in r.stdout
+
+
+def _fake_uv(monkeypatch, find_ok_after_install=True, install_rc=0, raise_timeout=False):
+    calls, installed = [], []
+    monkeypatch.setattr(cp.shutil, "which", lambda n: "/x/uv" if n == "uv" else None)
+
+    def run(cmd, **kw):
+        calls.append(cmd)
+        assert kw.get("timeout")
+        if raise_timeout:
+            raise subprocess.TimeoutExpired(cmd, kw["timeout"])
+        if cmd[2] == "install":
+            installed.append(cmd[3])
+            return subprocess.CompletedProcess(cmd, install_rc, "", "")
+        ok = installed and find_ok_after_install
+        return subprocess.CompletedProcess(cmd, 0 if ok else 2, f"/uv/py{cmd[3]}\n" if ok else "", "")
+
+    monkeypatch.setattr(cp.subprocess, "run", run)
+    return calls
+
+
+def test_uv_installs_missing_python(monkeypatch):
+    calls = _fake_uv(monkeypatch)
+    assert cp._resolve_python("3.13") == "/uv/py3.13"
+    assert [c[1:3] for c in calls] == [["python", "find"], ["python", "install"], ["python", "find"]]
+
+
+def test_uv_failure_keeps_missing(monkeypatch):
+    _fake_uv(monkeypatch, install_rc=1)
+    assert cp._resolve_python("3.13") is None
+    _fake_uv(monkeypatch, raise_timeout=True)
+    assert cp._resolve_python("3.13") is None
+    monkeypatch.setattr(cp.shutil, "which", lambda n: None)  # no uv at all
+    assert cp._resolve_python("3.13") is None
+
+
+def test_uv_resolves_matrix_version(tmp_path, monkeypatch):
+    make_repo(tmp_path)
+    info = CiInfo(test=["pytest -q"], runtimes={"python": [CUR, "3.99"]}, found=True)
+    fake = Fake()
+    monkeypatch.setattr(cp, "_uv_python", lambda v: f"/uv/py{v}")
+    monkeypatch.setattr(cp.shutil, "which", lambda n: None)
+    res = cp.run(tmp_path, info=info, runner=fake)
+    assert res.code == 0, res.output
+    assert "/uv/py3.99" in [c[0] for c, _ in fake.calls if c[1:3] == ["-m", "venv"]]
