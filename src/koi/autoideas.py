@@ -177,9 +177,20 @@ def cached_alerts(store: Any) -> list[dict]:
     import json
     try:
         v = json.loads(store.get(HEALTH_KEY) or "[]")
-        return [a for a in v if isinstance(a, dict) and a.get("text")]
+        found = [a for a in v if isinstance(a, dict) and a.get("text")]
     except (ValueError, TypeError):
-        return []
+        found = []
+    try:  # T-321: a closed Docker gate is shown without waiting for a doctor scan (cheap file read)
+        from koi import runner_health
+        g = runner_health.load_gate()
+        if g.get("closed"):
+            found = [a for a in found if a.get("key") != "health:runner"]
+            found.insert(0, {"key": "health:runner", "severity": "doctor",
+                             "text": f"Docker cannot start containers: {g.get('reason', '?')}. "
+                                     f"Likely fix: {g.get('hint', '?')}"})
+    except Exception:  # noqa: BLE001
+        pass
+    return found
 
 
 def filed_ideas(store: Any, since: str, limit: int = 500) -> list[dict]:
