@@ -2119,12 +2119,21 @@ class Engine:
         return True
 
     def resume_checks(self) -> None:
-        """Submit the pending full checks that are not running (also after a restart). Idempotent."""
+        """Submit the pending full checks that are not running (also after a restart). Idempotent.
+
+        At most `limits.max_checks` run at once (the others wait their turn, no AI is spent): checks that share
+        the machine slow each other down until they time out. Each gets the merge verify's CPUs
+        (`limits.verify_cpus`), not an agent container's."""
         import time as _time
+        from koi import detect
+        cap = max(1, int(getattr(self.cfg.limits, "max_checks", 1) or 1))
+        cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
         for t in self.board.tickets():
             raw = self.store.get(f"check:{t.id}")
             if not raw or t.id in self._checks:
                 continue
+            if len(self._checks) >= cap:
+                break
             try:
                 st = json.loads(raw)
             except ValueError:
@@ -2137,16 +2146,18 @@ class Engine:
                 continue
             g, runner, repo = self.cfg.git, self.runner, self.cfg.repo
             branch, cmd = t.meta.get("branch"), st["cmd"]
+            if cmd.split()[:2] == ["koi", "ci-check"] and "--cpus" not in cmd.split():
+                cmd = f"{cmd} --cpus {cpus}"  # shared by the CI versions, which run side by side
             timeout = (g.check_timeout_min or g.verify_timeout_min) * 60
             ws = self.cfg.runs_dir / f"check-{t.id}"
             sha = st["sha"]
 
-            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, tid=t.id):
+            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, tid=t.id, cpus=cpus):
                 shutil.rmtree(ws, ignore_errors=True)
                 try:
                     gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), branch)
                     gitops.git("checkout", "-q", "--detach", sha, cwd=ws)
-                    return runner.run_command(ws, cmd, timeout, name=f"check-{tid}")
+                    return runner.run_command(ws, cmd, timeout, name=f"check-{tid}", cpus=cpus)
                 finally:
                     shutil.rmtree(ws, ignore_errors=True)
 
@@ -2170,6 +2181,21 @@ class Engine:
             self.store.event("check_stale", "branch moved or ticket left testing while the check ran; discarded", tid)
             return
         code, output = (1, f"the check could not run: {fin.error}") if fin.error is not None else fin.result
+        if code == 124:  # timed out: the machine was busy or the check is too slow, not failing tests; no AI
+            st["tries"] = int(st.get("tries") or 0) + 1
+            mins = self.cfg.git.check_timeout_min or self.cfg.git.verify_timeout_min
+            if st["tries"] >= 3:
+                self.store.set(f"check:{tid}", None)
+                self._needs_human(t, f"the full check timed out 3 times (limit {mins} min, git.check_timeout_min): "
+                                     "a test may hang, or the check needs more time or CPUs (limits.verify_cpus)")
+                return
+            import time as _time
+            st["after"] = _time.time() + 60
+            self.store.set(f"check:{tid}", json.dumps(st))
+            self.store.event("check", f"timed out after {mins} min, retrying without AI ({st['tries']}/3)", tid)
+            self._decide("check", "timeout", f"full check timed out ({mins} min); retried later, not sent to the "
+                         "programmer (no AI)", tid, {"tries": st["tries"]})
+            return
         if code == 3:  # install failed (e.g. no network): infrastructure, not the ticket's fault
             st["tries"] = int(st.get("tries") or 0) + 1
             if st["tries"] >= 3:

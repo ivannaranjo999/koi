@@ -222,6 +222,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                            "number of ready tickets prepared for merging at once (each in its own workspace and "
                            "verify container; landing is one at a time)",
                            {"min": 1}),
+        "max_checks": ("int", "limits", "full checks (after the tester) running at once; the others wait their turn "
+                       "without AI. Each uses verify_cpus; several at once slow each other down until they time out",
+                       {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
         "max_merging": ("int", "limits", "tickets waiting in Merging above which no new programmer/uiux run starts "

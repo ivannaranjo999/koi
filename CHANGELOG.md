@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Faster full check: one at a time (`limits.max_checks`, default 1) with the merge verify's CPUs instead of an agent's 2; `koi ci-check` runs the CI python versions side by side and uses pytest-xdist when installed (`--cpus N`); a timed-out check is retried without AI instead of going back to the programmer. koi's own CI and dev extras use pytest-xdist (`-n auto`).
 
 ## v0.6.14 (2026-12-18)
 - Fix: a resolved, tested merge survives a moved base (the new base is merged into it, no second resolver run, tests re-run only on overlapping files), and auto-release waits while a merge is in flight (T-318).
