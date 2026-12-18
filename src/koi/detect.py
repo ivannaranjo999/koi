@@ -187,7 +187,8 @@ LOCAL_NOTE = ("Docker was not found or is not running. The local runner runs age
               "without isolation; Docker isolates them.")
 
 
-_PYTEST_START = re.compile(r"^\s*(python3? -m pytest|pytest)(?=\s|$)")
+# pytest, also after leading env assignments (`PYTHONPATH=src python3 -m pytest -q`); group 1 is the whole start
+_PYTEST_START = re.compile(r"^\s*((?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*(?:python3? -m pytest|pytest))(?=\s|$)")
 _HAS_N = re.compile(r"(^|\s)(-n\s*\S+|--numprocesses\b)")
 
 

@@ -3,6 +3,10 @@
 ## Unreleased
 
 - Light mode: top bar and side menu are light (frosted cream, ink text, coral active item) instead of navy (T-314).
+## v0.6.16 (2026-12-18)
+- Fix: a test command with leading env assignments (`PYTHONPATH=src python3 -m pytest -q`) is recognised as pytest, so merge verifies and releases use xdist and related-first for it too (koi's own merges ran serially).
+- Faster releases: the release's test run gets the merge verify's CPUs (`limits.verify_cpus`) and pytest-xdist when installed, instead of running serially on an agent's CPUs (~9 min on koi itself).
+
 ## v0.6.15 (2026-12-18)
 - Faster full check: one at a time (`limits.max_checks`, default 1) with the merge verify's CPUs instead of an agent's 2; `koi ci-check` runs the CI python versions side by side and uses pytest-xdist when installed (`--cpus N`); a timed-out check is retried without AI instead of going back to the programmer. koi's own CI and dev extras use pytest-xdist (`-n auto`).
 
