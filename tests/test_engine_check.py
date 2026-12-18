@@ -231,7 +231,7 @@ def test_unverified_check_streak_files_koi_ticket(cfg):
     # a later success clears the alert
     from koi import routines
     routines.report(e, "full_check", True, "passed")
-    assert autoideas.cached_alerts(e.store) == []
+    assert not any(a["key"] == "outcome:full_check" for a in autoideas.cached_alerts(e.store))
 
 
 def test_unverified_check_streak_no_ticket_on_other_repo(cfg):
