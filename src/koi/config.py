@@ -777,6 +777,7 @@ telegram:
 #   enabled: false           # false = never file any (on by default)
 #   max_open: 10             # stop filing while this many are open
 #   max_per_day: 5
+#   outcome_streak: 3        # alert after this many unverified/skipped/failed routine outcomes in a row
 
 # roles:                     # override models, limits or tools per role
 #   programmer: {{ model: opus, max_parallel: 1 }}
