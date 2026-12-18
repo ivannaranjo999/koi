@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.6.16 (2026-12-18)
 - Fix: a test command with leading env assignments (`PYTHONPATH=src python3 -m pytest -q`) is recognised as pytest, so merge verifies and releases use xdist and related-first for it too (koi's own merges ran serially).
 - Faster releases: the release's test run gets the merge verify's CPUs (`limits.verify_cpus`) and pytest-xdist when installed, instead of running serially on an agent's CPUs (~9 min on koi itself).
 
