@@ -11,6 +11,20 @@ from koi.config import RunnerConfig
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
 
 ROOT = "/work"
+KOI_SRC = "/opt/koi-src"
+
+
+def _container_command(command: str) -> tuple[str, list[str]]:
+    """`koi ci-check [args]` -> `python3 -m koi.ci_parity [args]` plus docker args that mount the installed koi
+    package read-only and put it on PYTHONPATH (the agent image has no `koi`). Other commands pass unchanged."""
+    if command.split()[:2] != ["koi", "ci-check"]:
+        return command, []
+    import koi
+
+    rest = command.strip()[len("koi"):].lstrip()[len("ci-check"):]
+    pkg = Path(koi.__file__).resolve().parent
+    return ("python3 -m koi.ci_parity" + rest,
+            ["-v", f"{pkg}:{KOI_SRC}/koi:ro", "-e", f"PYTHONPATH={KOI_SRC}"])
 
 
 class DockerRunner:
@@ -81,8 +95,9 @@ class DockerRunner:
         `name` makes the container unique per job (so `stop_command(name)` can kill it)."""
         name = (self._command_container(name) if name
                 else f"koi-verify-{os.getpid()}-{abs(hash(str(repo))) % 10**8}")
+        command, extra = _container_command(command)
         args = ["docker", "run", "--rm", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
-                "-v", f"{repo}:{ROOT}/repo", "-w", f"{ROOT}/repo", "-e", "HOME=/tmp",
+                "-v", f"{repo}:{ROOT}/repo", "-w", f"{ROOT}/repo", "-e", "HOME=/tmp", *extra,
                 "--cpus", cpus or self.cfg.cpus, "--memory", self.cfg.memory, self.cfg.image, "bash", "-lc", command]
         try:
             proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout_s)

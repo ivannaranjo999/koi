@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The full check (`koi ci-check`) really runs on the docker runner: koi mounts its own package read-only into the check container and runs `python3 -m koi.ci_parity` (LocalRunner falls back to it when `koi` is not on PATH); a CI Python the machine lacks is fetched with `uv python install` when `uv` and the network are available, else exit 4 as before (T-304).
 
 ## v0.6.9 (2026-12-16)
 - Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
