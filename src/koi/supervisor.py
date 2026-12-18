@@ -191,6 +191,8 @@ class Supervisor:
             self._guard(e, e.sync_remote, "updating in-flight branches")
             self._guard(e, e._close_split_parents, "closing split parents")
             self._guard(e, e._settle_brain_pending, "settling brain notes")
+        for e in self.engines.values():
+            self._guard(e, getattr(e, "runner_gate_tick", lambda: None), "probing Docker")
         self.last_gate_info = None  # set again by schedule() only while a gate applies (no stale pause)
         self.schedule()
         for e in self.engines.values():
