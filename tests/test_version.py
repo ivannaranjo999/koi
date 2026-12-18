@@ -6,6 +6,7 @@ from pathlib import Path
 
 import koi
 from koi import release
+from test_supervisor_web import home, web  # noqa: F401  (fixtures)
 
 ROOT = Path(koi.__file__).resolve().parents[2]
 
@@ -42,6 +43,17 @@ def test_foreign_pyproject_is_ignored_and_import_never_fails(tmp_path, monkeypat
     assert _load(tmp_path / "src/koi/__init__.py").__version__ == "0+unknown"
 
 
-def test_dashboard_and_server_use_the_same_version():
+def test_dashboard_api_and_cli_report_the_same_version(web, capsys):
+    import json
+    from koi import cli
     from koi.web import server
-    assert server.__version__ == koi.__version__
+    from test_supervisor_web import call
+    status, text = call(web + "/api/overview")
+    assert status == 200
+    assert json.loads(text)["version"] == koi.__version__
+    assert server.overview()["version"] == koi.__version__
+    try:
+        cli.main(["--version"])
+    except SystemExit:
+        pass
+    assert koi.__version__ in capsys.readouterr().out
