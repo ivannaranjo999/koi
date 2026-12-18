@@ -68,6 +68,12 @@ def classify(text: str) -> InfraProblem | None:
     return InfraProblem(kind, reason[:160], hint)
 
 
+def infra_result(code: int, output: str) -> InfraProblem | None:
+    """A test command's result is infra only when `docker run` itself failed: exit 125 (docker's own error exit;
+    126/127 and others belong to the command) and the output names a Docker problem. Failing tests never are."""
+    return classify(output) if code == 125 else None
+
+
 def kernel_mismatch(release: str | None = None, modules_root: Path = Path("/lib/modules")) -> str | None:
     if not sys.platform.startswith("linux"):
         return None
