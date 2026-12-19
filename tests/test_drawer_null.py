@@ -15,9 +15,9 @@ TEXT = "---\nid: T-1\nbranch: null\npr: null\nreturn_to: ~\nlast_failure: ''\nde
 
 
 def test_openticket_uses_the_helpers_not_the_raw_text():
-    assert "cleanTicketText(t.text)" in OPEN and "ticketSummary(t)" in OPEN
+    assert "cleanTicketText(front)" in OPEN and "ticketSummaryItems(t)" in OPEN
     assert 'el("pre",{}, t.text)' not in OPEN
-    assert "Raw ticket" in OPEN
+    assert '"Details"' in OPEN  # raw front matter lives in the Details fold (T-286)
     assert "${d.choice}" not in HTML
 
 

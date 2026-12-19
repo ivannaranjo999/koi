@@ -189,7 +189,8 @@ def merge_timing_text(d: dict) -> str:
     return "Merge timing: " + ", ".join(parts) + note
 
 
-def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: str | None = None) -> str:
+def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: str | None = None,
+                   resolver: str | None = None) -> str:
     """`kind="release"`: release decisions only, each followed by its exact input (model prompt, tickets, lines)."""
     rows = store.decisions(tid, limit if not kind else 500)
     if kind:
@@ -202,6 +203,8 @@ def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: 
             lines.append(decision_text(d, ticket=tid is None))
             if tid and (mt := merge_timing_text(d)):
                 lines.append("    " + mt)
+        if tid and resolver:
+            lines.append(resolver)
         return "\n".join(lines)
     out = []
     for d in rows:
