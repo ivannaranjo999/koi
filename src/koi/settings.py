@@ -231,6 +231,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                         "(finish before starting)", {"min": 0}),
         "conflict_resolver": ("bool", "limits", "on a merge conflict try automatic rules, then a small resolver agent, "
                               "before the programmer", {}),
+        "max_resolver_runs": ("int", "limits", "conflict resolver runs per ticket, successful ones included, never "
+                              "reset; at the limit the ticket merges first without a resolver and a remaining "
+                              "conflict goes to a human (0 = unlimited)", {"min": 0}),
         "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",
                         {"min": 0}),
         "plan_ahead": ("int", "limits", "planned-but-not-started tickets per project", {"min": 1}),
