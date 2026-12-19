@@ -309,29 +309,40 @@ class Engine:
         self.notify(f"{self.cfg.name}: settings reloaded from koi.yaml", push=False)
         return True
 
+    def tick_steps(self, phase: str) -> list[tuple]:
+        """This project's steps of one loop turn, as (callable, activity) pairs, shared by `Engine.tick` and
+        `Supervisor.tick` (`koi up`) so the two loops cannot drift apart: phase "before" runs before scheduling,
+        "after" after it. Add a new per-tick step here, never to one loop only."""
+        if phase == "before":
+            return [(self.reload_config, "reloading config"),
+                    (lambda: routines.watch(self), "watching routines"),
+                    (self.ensure_work_branch, "updating in-flight branches"),
+                    (self._defaults_notice, None),
+                    (self._poll_bot, "reading Telegram"),
+                    (self.check_runs, "checking runs"),
+                    (self.poll_background, "finishing merges"),
+                    (self.resume_checks, "starting full checks"),
+                    (self.sync_remote, "updating in-flight branches"),
+                    (self.runner_gate_tick, "probing Docker")]
+        if phase == "after":
+            return [(self._mirror_flush, "syncing issues"),
+                    (lambda: self.brain_housekeeping() if self.is_paused() else None, "brain upkeep"),
+                    (self._weekly_overhead_safe, None),
+                    (self.run_idle_jobs, "running idle jobs"),
+                    (self.auto_release, "checking for a release"),
+                    (self._scan_outcomes, "checking outcomes"),
+                    (self._idle_work, None),
+                    (self.report_broken, None),
+                    (self.update_state, None),
+                    (self.maybe_daily_digest, "daily digest")]
+        raise ValueError(f"unknown tick phase {phase!r}")
+
     def tick(self) -> None:
-        self.reload_config()
-        routines.watch(self)
-        self.ensure_work_branch()
-        self._defaults_notice()
-        self._poll_bot()
-        self.check_runs()
-        self.poll_background()
-        self.resume_checks()
-        self.sync_remote()
-        self.runner_gate_tick()
+        for step, _ in self.tick_steps("before"):
+            step()
         self.schedule()
-        self._mirror_flush()
-        if self.is_paused():
-            self.brain_housekeeping()
-        self._weekly_overhead_safe()
-        self.run_idle_jobs()
-        self.auto_release()
-        self._scan_outcomes()
-        self._idle_work()
-        self.report_broken()
-        self.update_state()
-        self.maybe_daily_digest()
+        for step, _ in self.tick_steps("after"):
+            step()
 
     # ------------------------------------------------------------ issue mirror (T-224)
     def _get_mirror(self):

@@ -1,11 +1,14 @@
 # Changelog
 
 ## Unreleased
+
+## v0.7.1 (2026-12-19)
+- Fix: `koi up` (the supervisor loop) skipped 12 of the per-project loop steps: waiting full checks only started when another tester passed (Testing piled up), and config reload, Telegram commands, outcome alerts, the issue mirror, idle work, broken-ticket reports and the daily digest never ran. Both loops now run one shared step list (`Engine.tick_steps`), with a guard test.
 - T-305: koi alerts when a routine (e.g. the full check, "CI parity not verified") ends unverified/skipped/failed `auto_ideas.outcome_streak` (3) times in a row (health alert; ticket on koi's own repo only); `koi doctor` smokes the `koi ci-check` command where koi runs it. The alert is checked every tick, also while koi runs (not only when paused).
+- The conflict resolver starts only for the ticket at the head of the merge queue (never from a branch refresh), and each ticket gets at most `limits.max_resolver_runs` (default 3, 0 = unlimited) resolver runs, successful ones included; at the limit it merges first without one and a remaining conflict goes to a human (T-307).
 
 ## v0.7.0 (2026-12-19)
 - Add: koi remembers tested conflict resolutions with git rerere (per-project `rr-cache` under `~/.koi/state/projects/<p>/`) and replays them without the resolver when a merge is redone; `koi cost --overhead` shows "Resolver runs saved" (T-319).
-- The conflict resolver starts only for the ticket at the head of the merge queue (never from a branch refresh), and each ticket gets at most `limits.max_resolver_runs` (default 3, 0 = unlimited) resolver runs, successful ones included; at the limit it merges first without one and a remaining conflict goes to a human (T-307).
 - The slow-down text matches what is running: `Slowed to A of M agents: …` while the running agents fit, `Slowing down: R agents running, no new agent starts until N finish …` when more run than allowed, `Pausing: the R running agents finish, then koi waits until …` at zero allowed, `Paused: …` when idle; same wording in `koi status`, the dashboard, Telegram `/status` and the pacing decision; R counts agents across all projects sharing the subscription budget (T-298)
 
 - Light mode: top bar and side menu are light (frosted cream, ink text, coral active item) instead of navy (T-314).
