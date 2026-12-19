@@ -91,26 +91,68 @@ def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
             for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
-def gate_line(gate_info, with_resume: bool = True, with_setting: bool = True) -> str:
+def _when(iso) -> str:
+    try:
+        return dt.datetime.fromisoformat(iso).astimezone().strftime("%a %H:%M")
+    except (TypeError, ValueError):
+        return ""
+
+
+def gate_text(gate_info, running: int | None = None, with_resume: bool = True, with_setting: bool = True) -> str:
     """One muted sentence on why koi runs fewer agents than max_parallel; "" at full capacity or without info.
 
-    Shared by `koi status` and the dashboard (/api/overview `gate_line`) so the wording is identical.
+    The gate only limits new starts, so the wording depends on how many agents R run now vs. allowed A (max M):
+    R <= A: `Slowed to A of M agents: ...`; R > A >= 1: `Slowing down: ...`; A == 0, R > 0: `Pausing: ...`;
+    A == 0, R == 0: `Paused: ...`. Unknown R (old state.json) keeps the old message.
+    Shared by `koi status`, the dashboard, Telegram and the pacing decision record.
     """
     if not isinstance(gate_info, dict) or not gate_info.get("message"):
         return ""
     allowed, mx = gate_info.get("allowed"), gate_info.get("max")
     if gate_info.get("kind") in ("", "full", None) or (isinstance(allowed, int) and isinstance(mx, int) and allowed >= mx):
         return ""
+    if running is None:
+        running = gate_info.get("running")
+    if not isinstance(running, int) or isinstance(running, bool):
+        running = None
+    numbers = str(gate_info.get("numbers") or "")
+    when = _when(gate_info.get("resume_at")) if gate_info.get("resume_at") else ""
     text = str(gate_info["message"]).rstrip(".")
-    if with_resume and gate_info.get("resume_at"):
-        try:
-            when = dt.datetime.fromisoformat(gate_info["resume_at"]).astimezone().strftime("%a %H:%M")
-            text += f"; back to full about {when}"
-        except (TypeError, ValueError):
-            pass
+    resume_added = False
+    if isinstance(allowed, int) and isinstance(mx, int) and running is not None:
+        if allowed == 0 and running > 0:
+            # "until <time>" is part of the Pausing sentence, so it stays even with with_resume=False
+            text = (f"Pausing: the {running} running agent{'s' if running != 1 else ''} "
+                    f"{'finishes' if running == 1 else 'finish'}, then koi waits" + (f" until {when}" if when else ""))
+            resume_added = True
+        elif allowed >= 1 and running > allowed and numbers:
+            n = running - allowed
+            text = (f"Slowing down: {running} agent{'s' if running != 1 else ''} running, no new agent starts until "
+                    f"{n} finish{'es' if n == 1 else ''} (limit now {allowed} of {mx}: {numbers})")
+        elif allowed >= 1 and numbers:
+            text = f"Slowed to {allowed} of {mx} agents: {numbers}"
+    if with_resume and when and not resume_added:
+        text += f"; back to full about {when}"
     if with_setting and gate_info.get("setting"):
         text += f" (your setting: {gate_info['setting']})"
     return text
+
+
+def gate_line(gate_info, running: int | None = None, with_resume: bool = True, with_setting: bool = True) -> str:
+    """Alias of `gate_text` kept for the dashboard and `koi status` callers."""
+    return gate_text(gate_info, running, with_resume, with_setting)
+
+
+def gate_info_of(gate, max_parallel: int, running: int) -> dict:
+    """Structured gate (same keys as the supervisor's `gate_info`) for callers without a supervisor (Telegram, engine).
+
+    `max` is this project's `max_parallel`; the supervisor's own `_gate_info` uses the global cap instead.
+    `running` should be `Engine.running_for_gate()` (all projects when the subscription budget is shared).
+    """
+    return {"kind": gate.kind or ("full" if gate.allowed >= max_parallel else ""), "allowed": min(gate.allowed, max_parallel),
+            "max": max_parallel, "message": gate.message or gate.reason, "reason": gate.reason, "numbers": gate.numbers,
+            "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
+            "setting": getattr(gate, "setting", None), "running": running}
 
 
 def decision_text(d: dict, ticket: bool = True) -> str:
@@ -183,7 +225,10 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         until = dt.datetime.fromisoformat(store.get("paused_until")).astimezone().strftime("%a %H:%M")
         state += f", waiting until {until}"
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
-    if gl := gate_line(gate_info):
+    gr = gate_info.get("running") if isinstance(gate_info, dict) else None
+    if not isinstance(gr, int) or isinstance(gr, bool):  # old state.json or no supervisor: this project's runs
+        gr = len(store.active_runs())
+    if gl := gate_text(gate_info, running=gr):
         lines.append(f"  {gl}")
     if cfg.runner.kind == "docker":
         from koi import lifecycle
