@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.7.2 (2026-12-19)
 - Fix: the dashboard shows the real koi version instead of v0+unknown (the image gets a `_version.txt`), and a release that only bumps the version rebuilds the dashboard image (T-333).
 
 ## v0.7.1 (2026-12-19)
