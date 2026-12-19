@@ -193,3 +193,15 @@ def test_merge_timing_text_orders_steps_and_marks_sub_second():
     d = {"kind": "merge", "data": {"timings": {"push": 0.3, "verify": 41.2, "fetch_merge": 2.4}, "verify": "ran"}}
     assert merge_timing_text(d) == "Merge timing: fetch_merge 2s, verify 41s, push <1s (verify ran)"
     assert merge_timing_text("not a dict") == "" and merge_timing_text({"kind": "merge"}) == ""
+
+
+def test_resolver_runs_saved_counts_replayed_and_kept(env):
+    store, board = env
+    store.decision("merge", "merged", "a", "T-1", {"conflict": "replayed"})
+    store.decision("merge", "merged", "b", "T-2", {"conflict": "resolver", "kept_resolution": True})
+    store.decision("merge", "merged", "c", "T-3", {"conflict": "resolver"})
+    store.decision("merge", "merged", "d", "T-4", None)
+    rep = overhead.report(store, board)
+    assert rep["resolver_runs_saved"] == 2
+    assert "Resolver runs saved: 2" in overhead.report_text(rep)
+    assert overhead.resolver_runs_saved(store, "2999-01-01T00:00:00+00:00") == 0

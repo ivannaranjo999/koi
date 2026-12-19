@@ -128,6 +128,11 @@ def project_state_dir(name: str) -> Path:
     return state_dir() / "projects" / name
 
 
+def rerere_dir(name: str) -> Path:
+    """git rerere memory (tested conflict resolutions) of a project; survives merge workspaces."""
+    return project_state_dir(name) / "rr-cache"
+
+
 def history_json(name: str) -> Path:
     """The supervisor's git snapshot for the dashboard (which cannot see the repo from Docker)."""
     return project_state_dir(name) / "history.json"
