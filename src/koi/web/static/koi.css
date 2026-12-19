@@ -541,3 +541,5 @@ table.rows td.act{text-align:right;white-space:nowrap}
 .qhome{margin:0;padding-left:1.4em}
 .qhome li{margin:4px 0;overflow-wrap:anywhere}
 @media (max-width:700px){.qrow .qt{flex-basis:100%}}
+.qrow>summary::before{content:"▸";color:var(--muted);flex:none}
+.qrow[open]>summary::before{content:"▾"}

@@ -28,7 +28,7 @@ def test_queue_loads_on_refresh_from_api():
 
 def test_queue_three_parts_and_detail():
     js = _queue_js()
-    for word in ("qnow", "qstrip", "Running now", "Next up", "Waiting", "<details" if False else '"details"',
+    for word in ("qnow", "qstrip", "Running now", "Next up", "Waiting", '"details"',
                  "Lost to", "Q_RULE", "Starts when", "no AI"):
         assert word in js, word
     assert "bug fixes first, then priority" in js
@@ -54,3 +54,9 @@ def test_queue_css_uses_tokens_and_no_motion():
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", block)
     assert "animation" not in block and "transition" not in block
     assert "overflow-x:auto" in block
+
+
+def test_queue_keeps_open_rows_on_rerender():
+    js = _queue_js()
+    assert '"data-id":e.id' in js
+    assert 'details.qrow[open]' in js and "d.open = true" in js

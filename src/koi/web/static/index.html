@@ -500,14 +500,17 @@ function qDetail(e){
 }
 function qRow(name, e, lead, ...after){
   const open = (ev)=>{ ev.preventDefault(); ev.stopPropagation(); openTicket(name, e.id); };
-  return el("details",{class:"qrow"},
+  return el("details",{class:"qrow","data-id":e.id},
     el("summary",{}, lead||null, el("a",{class:"id",href:"#",onclick:open}, e.id), " ", el("span",{class:"qt"}, e.title||""), " ",
       e.role ? el("span",{class:"tag"}, e.role) : null,
       ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)), ...after),
     el("div",{class:"qdet"}, ...qDetail(e)));
 }
 function renderQueue(name, snap){
-  const box = $("#tab-queue"); box.replaceChildren();
+  const box = $("#tab-queue");
+  // Polling re-renders every few seconds: keep the rows the user opened.
+  const wasOpen = new Set([...box.querySelectorAll("details.qrow[open]")].map(d=>d.dataset.id));
+  box.replaceChildren();
   if (!snap){ box.append(emptyState("No queue yet. It appears after koi's next tick.")); return; }
   const now = snap.now || {};
   box.append(el("p",{class:"qnow"}, qNowSentence(now), now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
@@ -538,6 +541,7 @@ function renderQueue(name, snap){
       ...es.map(e=>qRow(name, e, null))));
   }
   box.append(sec3);
+  for (const d of box.querySelectorAll("details.qrow")) if (wasOpen.has(d.dataset.id)) d.open = true;
 }
 function renderHomeQueue(snap){
   const box = $("#homeQueue"); box.replaceChildren();
