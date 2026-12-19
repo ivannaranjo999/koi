@@ -101,3 +101,8 @@ def test_front_matter_moves_to_details_fold():
     what = body[body.index('sec("What and why"'):body.index('sec("Status')]
     assert "front" not in what
     assert "cleanTicketText(front)" in body[body.index('class:"sec details"'):]
+
+
+def test_sheet_note_field_keeps_its_width_on_phones():
+    # the retry note shares a wrapping row with buttons; it must not shrink to a sliver
+    assert ".sheet .row input{flex:1 1 180px;min-width:0}" in CSS
