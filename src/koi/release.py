@@ -5,8 +5,12 @@ The git side (merge-back of hotfixes, fast-forward, tag, push) lives in `Engine.
 
 from __future__ import annotations
 
+import datetime as _dt
 import json
+import os
 import re
+import socket
+import uuid
 import shutil
 import subprocess
 from dataclasses import dataclass, field
@@ -19,6 +23,97 @@ MINOR_WORDS = re.compile(r"^(add(s|ed)?|new|feat(ure)?s?|support(s|ed)?|introduc
 
 class ReleaseError(RuntimeError):
     pass
+
+
+class ReleaseBusy(ReleaseError):
+    """Another release holds the lock."""
+
+
+class ReleaseLock:
+    """One release at a time per project: a lock file created atomically (works across processes).
+
+    Stale when the holder's pid is dead (same host), when it is older than `max_age_s`, or when it is
+    unreadable and over a minute old. A busy lock raises `ReleaseBusy`; nobody waits.
+    """
+
+    def __init__(self, path: Path, by: str, max_age_s: float) -> None:
+        self.path, self.by, self.max_age_s = Path(path), by, max_age_s
+        self.token = uuid.uuid4().hex
+        self.stale_reason: str | None = None
+        self._held = False
+
+    def _stale(self) -> str | None:
+        try:
+            raw = self.path.read_text()
+            mtime = self.path.stat().st_mtime
+        except OSError:
+            return "gone"  # vanished: just retry
+        try:
+            info = json.loads(raw)
+            pid, started = int(info["pid"]), _dt.datetime.fromisoformat(info["started"])
+        except (ValueError, KeyError, TypeError):
+            import time
+            return "unreadable lock file" if time.time() - mtime > 60 else None
+        age = (_dt.datetime.now(_dt.timezone.utc) - started).total_seconds()
+        if age > self.max_age_s:
+            return f"lock from pid {pid} ({info.get('by')}) is {int(age // 60)} min old"
+        if info.get("host") == socket.gethostname() and pid != os.getpid():
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return f"pid {pid} ({info.get('by')}) is gone"
+            except PermissionError:
+                pass
+        return None
+
+    def _busy(self) -> ReleaseBusy:
+        try:
+            i = json.loads(self.path.read_text())
+            return ReleaseBusy(f"a release is already running (started {i.get('started')} by {i.get('by')}, "
+                               f"pid {i.get('pid')}); try again when it has finished")
+        except (OSError, ValueError, AttributeError):
+            return ReleaseBusy("a release is already running; try again when it has finished")
+
+    def acquire(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        data = json.dumps({"pid": os.getpid(), "host": socket.gethostname(), "by": self.by, "token": self.token,
+                           "started": _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")})
+        for _ in range(3):
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)
+            except FileExistsError:
+                reason = self._stale()
+                if reason is None:
+                    raise self._busy() from None
+                if reason != "gone":
+                    self.stale_reason = reason
+                    try:
+                        self.path.unlink()
+                    except FileNotFoundError:
+                        pass
+                continue
+            with os.fdopen(fd, "w") as f:
+                f.write(data)
+            self._held = True
+            return
+        raise self._busy()
+
+    def release(self) -> None:
+        if not self._held:
+            return
+        self._held = False
+        try:
+            if json.loads(self.path.read_text()).get("token") == self.token:  # never delete someone else's lock
+                self.path.unlink()
+        except (OSError, ValueError, AttributeError):
+            pass
+
+    def __enter__(self) -> "ReleaseLock":
+        self.acquire()
+        return self
+
+    def __exit__(self, *exc) -> None:
+        self.release()
 
 
 def parse_version(text: str | None) -> tuple[int, int, int] | None:

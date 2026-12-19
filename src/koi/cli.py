@@ -765,7 +765,7 @@ def cmd_release(args) -> int:
     cfg = _cfg_ask(args)
     store = Store(cfg.db_path)
     e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
-    text = e.release_text(args.version)
+    text = e.release_text(args.version, by="cli")
     print(text)
     if not text.startswith("released"):
         return 1
