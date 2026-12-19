@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.7.0 (2026-12-19)
 - Add: koi remembers tested conflict resolutions with git rerere (per-project `rr-cache` under `~/.koi/state/projects/<p>/`) and replays them without the resolver when a merge is redone; `koi cost --overhead` shows "Resolver runs saved" (T-319).
 - The slow-down text matches what is running: `Slowed to A of M agents: …` while the running agents fit, `Slowing down: R agents running, no new agent starts until N finish …` when more run than allowed, `Pausing: the R running agents finish, then koi waits until …` at zero allowed, `Paused: …` when idle; same wording in `koi status`, the dashboard, Telegram `/status` and the pacing decision; R counts agents across all projects sharing the subscription budget (T-298)
 
