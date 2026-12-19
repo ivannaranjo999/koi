@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.7.5 (2026-12-19)
+- Internal: one scheduler loop: removed the unused single-project loop (`Engine.run_forever`, the `Engine.schedule` duplicate); `Engine.tick` now runs a one-project `koi up` tick so tests exercise the real path (T-339).
+
 ## v0.7.4 (2026-12-19)
 - Fix: infrastructure failures (could not start, Docker down, run lost 3x to a restart) never count as model failures: no attempt, no escalation, no kept floor; 3 in a row ask a human (never the planner); on start koi drops floors that came only from such failures; `koi why` shows both (T-335).
 - Light mode: top bar and side menu are light (frosted cream, ink text, coral active item) instead of navy (T-314).

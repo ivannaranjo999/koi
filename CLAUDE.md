@@ -15,7 +15,7 @@ Inside the koi agent container, `pytest` and `PyYAML` are preinstalled. There, `
 
 Tests run hermetically (tmp HOME, no global git config, TZ=UTC) through the autouse fixture in `tests/conftest.py`, so new tests must not rely on the developer machine.
 
-The related tests must pass before you finish (koi runs the full suite afterwards). Add tests for every change. `tests/test_engine.py` shows how to drive the engine with `FakeRunner`. No test may call the real `claude` CLI, Docker or the network.
+The related tests must pass before you finish (koi runs the full suite afterwards). Add tests for every change. `tests/test_engine.py` shows how to drive the engine with `FakeRunner`. `Engine.tick()` / `Engine.schedule()` run a one-project `Supervisor` (`Supervisor.solo`), so tests exercise the real `koi up` loop; there is no other loop (`tests/test_one_loop.py`). No test may call the real `claude` CLI, Docker or the network.
 
 ## Layout
 
