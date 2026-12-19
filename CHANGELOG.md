@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: the dashboard shows the real koi version instead of v0+unknown (the image gets a `_version.txt`), and a release that only bumps the version rebuilds the dashboard image (T-333).
 
 ## v0.7.0 (2026-12-19)
 - Add: koi remembers tested conflict resolutions with git rerere (per-project `rr-cache` under `~/.koi/state/projects/<p>/`) and replays them without the resolver when a merge is redone; `koi cost --overhead` shows "Resolver runs saved" (T-319).
