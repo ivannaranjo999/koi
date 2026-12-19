@@ -31,6 +31,7 @@ class Gate:
     kind: str = ""  # session_pace | week_pace | slow_band | stop_line | usage_unknown | api_cap | full
     message: str = ""  # short text with the numbers and the setting to change
     setting: str | None = None  # settings key that limited this gate (e.g. `billing.pace`), None if none
+    numbers: str = ""  # the numbers behind a slow-down, comma style ("session 52% used, 41% of the window passed")
 
 
 def pace_lines(u: usage_mod.Usage, cfg: Config, now: dt.datetime | None = None) -> list[str]:
@@ -72,7 +73,8 @@ class SubscriptionBudget:
         u = self.usage(fresh)
         if u is None:
             return Gate(1, "usage unknown: running 1 agent at a time to be safe", kind="usage_unknown",
-                        message="Slowed to 1 agent: koi could not read your Claude usage, so it plays safe")
+                        message="Slowed to 1 agent: koi could not read your Claude usage, so it plays safe",
+                        numbers="koi could not read your Claude usage, so it plays safe")
         stop_at = (1 - b.reserve_for_me) * 100
         slow_at = max(stop_at - b.slow_band * 100, 0)
         over = [w for w in u.windows if w.pct >= stop_at]
@@ -82,7 +84,8 @@ class SubscriptionBudget:
             return Gate(0, f"usage {u.summary()} reached the {stop_at:.0f}% line", resume, "stop_line",
                         f"Paused: usage {u.summary()} reached the {stop_at:.0f}% line "
                         f"(billing.reserve_for_me: {b.reserve_for_me * 100:.0f}% kept for you)",
-                        setting="billing.reserve_for_me")
+                        setting="billing.reserve_for_me",
+                        numbers=f"usage {u.summary()} reached the {stop_at:.0f}% line")
         paced, covered = self._pace_gate(u)
         if paced and paced.allowed == 0:
             return paced
@@ -92,7 +95,8 @@ class SubscriptionBudget:
             return Gate(1, f"usage {u.summary()}: slowing to 1 agent", kind="slow_band",
                         message=f"Slowed to 1 of {b.max_parallel} agents: usage {u.summary()} is within "
                                 f"{b.slow_band * 100:.0f}% of the {stop_at:.0f}% line (billing.slow_band)",
-                        setting="billing.slow_band")
+                        setting="billing.slow_band",
+                        numbers=f"usage {u.summary()} is within {b.slow_band * 100:.0f}% of the {stop_at:.0f}% line")
         if paced:
             return paced
         return Gate(b.max_parallel, f"usage {u.summary()}", kind="full",
@@ -115,6 +119,7 @@ class SubscriptionBudget:
                                   kind="session_pace",
                                   message=f"Slowed to 1 of {b.max_parallel} agents: session {w.pct:.0f}% used and "
                                           f"the reset time is unknown (billing.pace: {b.pace})",
+                                  numbers=f"session {w.pct:.0f}% used, reset time unknown",
                                   setting="billing.pace"))
             else:
                 g, known = self._pace_window("session", "window", w, SESSION_SECONDS, PACE_MARGIN,
@@ -150,20 +155,23 @@ class SubscriptionBudget:
             return None, True
         text = f"{name} {w.pct:.0f}% used but {elapsed:.0f}% of the {noun} has passed"
         setting = "billing.pace"
+        numbers = f"{name} {w.pct:.0f}% used, {elapsed:.0f}% of the {noun} passed"
         if kind == "week_pace":
             text += f", {w.pct - elapsed:.0f} ahead (limit +{slow * 100:.0f})"
+            numbers += f", {w.pct - elapsed:.0f} ahead (limit +{slow * 100:.0f})"
             setting = "billing.pace_week_slow"
         if w.pct <= elapsed + slow * 100:
             return Gate(1, f"{text}: pacing to 1 agent", kind=kind,
                         message=f"Slowed to 1 of {self.cfg.billing.max_parallel} agents: {text} "
-                                f"(billing.pace: {self.cfg.billing.pace})", setting=setting), True
+                                f"(billing.pace: {self.cfg.billing.pace})", setting=setting,
+                        numbers=numbers), True
         # wait until elapsed catches up enough to be only "slightly ahead" again (never past the reset)
         need = w.pct - slow * 100
         resume = w.resets - dt.timedelta(seconds=length_s * (1 - min(need, 100) / 100))
         resume = min(max(resume, now + dt.timedelta(minutes=1)), w.resets)
         return Gate(0, f"{text}: pacing, waiting for the {noun} to catch up", resume, kind,
                     f"Paused: {text}; waiting for the {noun} to catch up (billing.pace: {self.cfg.billing.pace})",
-                    setting=setting), True
+                    setting=setting, numbers=numbers), True
 
     @staticmethod
     def _named(u: usage_mod.Usage) -> list[tuple[str, usage_mod.Window]]:

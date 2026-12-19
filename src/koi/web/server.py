@@ -269,7 +269,7 @@ def overview() -> dict:
             except (OSError, json.JSONDecodeError):
                 pass
     gi = state.get("gate_info") if isinstance(state.get("gate_info"), dict) else None
-    if not ops.gate_line(gi) or not (state.get("supervisor") or {}).get("running"):
+    if not ops.gate_text(gi) or not (state.get("supervisor") or {}).get("running"):
         gi = None  # full capacity, no info or an old state.json: nothing to show
     try:
         ist = lifecycle.image_state(f"{lifecycle.AGENT_IMAGE_REPO}:latest")
@@ -279,7 +279,7 @@ def overview() -> dict:
     image = {"stale": bool(needs_rebuild), "browser": ist["browser"],
              "warning": (lifecycle.STALE_IMAGE_TEXT if ist["stale"] else lifecycle.STALE_LABEL_TEXT) if needs_rebuild else None}
     return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_line(gi, with_resume=False, with_setting=False),
+            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False),
             "projects": projects, "requests": results, "disk": disk_usage(),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 
