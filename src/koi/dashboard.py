@@ -9,10 +9,11 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from koi import config as config_mod, lan, paths
+from koi import __version__, config as config_mod, lan, paths
 
 CONTAINER = "koi-dash"
 PACKAGE = Path(__file__).resolve().parent
+VERSION_FILE = "_version.txt"  # written into the image: it has no pyproject and no install metadata
 
 DOCKERFILE = """\
 FROM python:3.12-slim
@@ -27,6 +28,7 @@ CMD ["python", "-m", "koi", "dash", "--serve", "--host", "0.0.0.0", "--port", "7
 
 def code_hash() -> str:
     h = hashlib.sha256()
+    h.update(f"version={__version__}".encode())
     for path in sorted(PACKAGE.rglob("*")):
         if path.is_file() and "__pycache__" not in path.parts and path.suffix in (".py", ".html", ".svg", ".md"):
             h.update(str(path.relative_to(PACKAGE)).encode())
@@ -46,7 +48,8 @@ def image_code(image: str) -> str | None:
 def build(image: str) -> None:
     code = code_hash()
     with tempfile.TemporaryDirectory(prefix="koi-dash-") as tmp:
-        shutil.copytree(PACKAGE, Path(tmp) / "koi", ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        shutil.copytree(PACKAGE, Path(tmp) / "koi", ignore=shutil.ignore_patterns("__pycache__", "*.pyc", VERSION_FILE))
+        (Path(tmp) / "koi" / VERSION_FILE).write_text(__version__, encoding="utf-8")
         (Path(tmp) / "Dockerfile").write_text(DOCKERFILE.format(code=code))
         p = subprocess.run(["docker", "build", "-q", "-t", image, tmp], capture_output=True, text=True)
         if p.returncode != 0:
