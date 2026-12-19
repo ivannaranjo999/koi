@@ -105,6 +105,9 @@ def parse_stream(path: Path) -> StreamStats:
 
 MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
 MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
+MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never the planner, never a bigger model)
+# Run outcomes that say nothing about the model: they never count for attempts, escalation or a kept floor.
+INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential"})
 
 
 def read_result(out: Path) -> dict[str, Any]:
@@ -196,6 +199,7 @@ class Engine:
         self._timing_warned: dict[str, bool] = {}  # warning kind -> currently flagged
         self._usage_warned = False  # the "can't read your usage" warning is out and not yet resolved
         self._work_branch_checked = False
+        self._floors_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
@@ -259,6 +263,46 @@ class Engine:
         except gitops.GitError as e:
             self.notify(f"could not prepare work branch {g.work_branch}: {e}", kind="error")
 
+    def drop_infra_floors(self) -> None:
+        """Once per process: drop kept tier floors that came only from infrastructure failures (T-335)."""
+        if self._floors_checked:
+            return
+        self._floors_checked = True
+        try:
+            for t in self.board.tickets():
+                if t.status == "done":
+                    continue
+                floors = t.meta.get("min_tiers")
+                roles = set(floors) if isinstance(floors, dict) else set()
+                if t.meta.get("min_tier") in TIERS and t.role:
+                    roles.add(t.role)
+                if not roles:
+                    continue
+                runs = self.store.runs(t.id, limit=500)
+                for role in sorted(roles):
+                    mine = [r for r in runs if r["role"] == role]
+                    failed = [r for r in mine if r["status"] == "failed"]
+                    # A finished run (e.g. a bounced one: success, quality 0) or a non-infra failure may be the
+                    # floor's real origin; look at outcome/status, not quality (old start failures were judged 0).
+                    if (not failed or any(r["outcome"] not in INFRA_OUTCOMES for r in failed)
+                            or any(r["status"] == "finished" for r in mine)):
+                        continue  # unknown or real origin: keep it
+                    cur = self.board.get(t.id)
+                    kept = dict(cur.meta.get("min_tiers") or {})
+                    tier = kept.pop(role, None)
+                    fields: dict = {"min_tiers": kept}
+                    if role == cur.role and cur.meta.get("min_tier"):
+                        tier = tier or cur.meta.get("min_tier")
+                        fields["min_tier"] = ""
+                    if not tier:
+                        continue
+                    msg = f"dropped the {tier} floor of {role}: it came only from infrastructure failures"
+                    self.board.update(t.id, log=msg, **fields)
+                    self.store.event("floor_dropped", msg, t.id)
+                    self._decide("model", "floor_dropped", msg, t.id, {"role": role})
+        except Exception as e:
+            self.store.event("floor_cleanup_error", describe_error(e))
+
     def _cfg_stamp(self) -> int | None:
         try:
             return self.cfg.config_path.stat().st_mtime_ns
@@ -317,6 +361,7 @@ class Engine:
             return [(self.reload_config, "reloading config"),
                     (lambda: routines.watch(self), "watching routines"),
                     (self.ensure_work_branch, "updating in-flight branches"),
+                    (self.drop_infra_floors, None),
                     (self._defaults_notice, None),
                     (self._poll_bot, "reading Telegram"),
                     (self.check_runs, "checking runs"),
@@ -1161,7 +1206,7 @@ class Engine:
             return False
         except Exception as e:
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
-            self._fail(t, role, f"could not start: {e}")
+            self._infra_fail(t, role, f"could not start: {e}")
             return False
 
     # ------------------------------------------------------------ docker gate (T-321)
@@ -1790,6 +1835,12 @@ class Engine:
             self._cleanup(run)
             return
 
+        if lost and not timed_out:  # lost again and again: still the machine's fault, not the model's
+            self.store.update_run(run["id"], status="failed", outcome="host_restart")
+            self._infra_fail(t, role, f"run killed from outside {MAX_HOST_RESTARTS} times (machine or container stopped)")
+            self._cleanup(run)
+            return
+
         limit_hit = stats.is_error and (LIMIT_TEXT.search(stats.text) or LIMIT_TEXT.search(_tail(out / "stderr.log")))
         if interrupted or limit_hit:
             self.store.update_run(run["id"], status="interrupted", outcome="limit" if limit_hit else "stopped")
@@ -1819,6 +1870,8 @@ class Engine:
         self.store.update_run(run["id"], status="finished" if ok else "failed", outcome=outcome)
         self.store.event("run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid)
 
+        if t.meta.get("infra_failures"):
+            self.board.update(t.id, infra_failures=0)
         self._record_human_actions(t, role, result)
         self._file_followups(run["id"], result)
         if result.get("status") == "needs_human":
@@ -2445,6 +2498,18 @@ class Engine:
             self.board.update(t.id, status="in_progress", conflicts=n, attempts=0,
                               log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'} to rebase")
 
+    def _infra_fail(self, t: Ticket, role: str, reason: str) -> None:
+        """The agent never ran properly (Docker, start error, machine): no attempt, no judging, no escalation, no replan."""
+        t = self.board.get(t.id)
+        n = int(t.meta.get("infra_failures") or 0) + 1
+        self.board.update(t.id, infra_failures=n, last_failure=f"infra: {reason}"[:200],
+                          log=f"{role} could not run ({reason}); not counted as a failure ({n}/{MAX_INFRA_FAILURES})")
+        self._decide("retry", "infra", f"{role} could not run ({reason}); not counted as a failure, model unchanged",
+                     t.id, {"role": role, "infra_failures": n})
+        if n >= MAX_INFRA_FAILURES:
+            self._needs_human(self.board.get(t.id), f"could not start {n} times in a row (infrastructure, not the model): "
+                              f"{reason}", return_to=t.status)
+
     def _fail(self, t: Ticket, role: str, reason: str) -> None:
         self._judge(t.id, role, 0)
         t = self.board.get(t.id)
@@ -2467,7 +2532,8 @@ class Engine:
         """Was a failure about the model's work (rejections, failed checks) and not about turns, time, usage, conflicts or docs?"""
         w = why.lower()
         return not any(x in w for x in ("out of turns", "timed out", "timeout", "stall", "usage", "rate limit",
-                                        "conflict", "docs only", "no branch", "without any commits"))
+                                        "conflict", "docs only", "no branch", "without any commits",
+                                        "could not start:", "machine or container stopped"))
 
     def _replan(self, t: Ticket, why: str, floor_role: str | None = None) -> None:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
@@ -2490,7 +2556,7 @@ class Engine:
             floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}
             floors[role] = TIERS[self._tier_index(t, role)]
         self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0, stalled=0,
-                          replans=replans + 1,
+                          replans=replans + 1, infra_failures=0,
                           min_tiers=floors, min_tier="",
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)
