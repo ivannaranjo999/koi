@@ -442,15 +442,16 @@ def test_result_without_exit_code_is_not_lost(cfg):
     assert e.store.runs(t.id)[-1]["outcome"] != "host_restart"
 
 
-def test_repeated_host_restarts_become_a_failure(cfg):
+def test_repeated_host_restarts_are_an_infra_failure_not_an_attempt(cfg):
     e = _lost_engine(cfg)
     t = _planned(e)
     for _ in range(10):
         e.tick()
     outcomes = [r["outcome"] for r in reversed(e.store.runs(t.id))]
     assert outcomes[:3] == ["host_restart"] * 3
-    assert outcomes[3] == "no_result"
+    assert outcomes[3] == "host_restart"  # still the machine's fault (T-335): no attempt, no escalation
     assert [r["status"] for r in reversed(e.store.runs(t.id))][3] == "failed"
+    assert not e.board.get(t.id).meta.get("attempts")
 
 
 def test_local_runner_ignores_reused_pid(tmp_path, monkeypatch):
