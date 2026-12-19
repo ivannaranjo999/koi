@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Show resolver effort: `koi why` and board cards print `resolver runs N of M ($cost)`, and `koi cost --overhead` plus the dashboard overhead panel show weekly resolver spend and redone resolutions (T-309).
 - One ticket sheet for tickets, runs and commits: plain-word sections, a Details fold for ids, a scroll-progress line, a focus trap, and focus returned on close (T-258, T-286)
 - Add ping-pong guard: tickets that conflict twice on the same files land together or back-to-back, and new work on those files waits (T-308).
 ## v0.8.0 (2026-12-19)

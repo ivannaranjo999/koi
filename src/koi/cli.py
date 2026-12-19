@@ -471,7 +471,10 @@ def cmd_why(args) -> int:
     tid = _pick_ticket(args, board, "why")
     if tid is None:
         return 1
-    print(ops.decisions_text(store, normalize_id(tid), max(1, args.limit)))
+    from koi import overhead
+    tid = normalize_id(tid)
+    res = overhead.ticket_resolver(store, tid, cfg.limits.max_resolver_runs)
+    print(ops.decisions_text(store, tid, max(1, args.limit), resolver=res and res["text"]))
     return 0
 
 

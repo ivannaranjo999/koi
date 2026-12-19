@@ -205,3 +205,38 @@ def test_resolver_runs_saved_counts_replayed_and_kept(env):
     assert rep["resolver_runs_saved"] == 2
     assert "Resolver runs saved: 2" in overhead.report_text(rep)
     assert overhead.resolver_runs_saved(store, "2999-01-01T00:00:00+00:00") == 0
+
+
+def test_ticket_resolver_counter_and_fallback(env):
+    store, _ = env
+    assert overhead.ticket_resolver(store, "T-1", 3) is None
+    run(store, "T-1", "resolver", 0.10, 0, 5)
+    run(store, "T-1", "resolver", 0.20, 10, 15)
+    run(store, "T-1", "programmer", 1.0, 20, 30)
+    r = overhead.ticket_resolver(store, "T-1", 3)  # no counter key: counts runs rows
+    assert r["text"] == "resolver runs 2 of 3 ($0.30)"
+    store.set("resolver_runs:T-1", json.dumps({"runs": 3, "cost": 0.5}))
+    assert overhead.ticket_resolver(store, "T-1", 0)["text"] == "resolver runs 3 of unlimited ($0.50)"
+
+
+def test_resolver_block_weekly_spend_and_redone(env):
+    store, _ = env
+    run(store, "T-1", "resolver", 0.25, 0, 5)
+    for _ in range(3):
+        store.event("conflict", "resolution=resolver files=a.py", "T-1")
+    store.event("conflict", "resolution=resolver files=a.py", "T-2")
+    store.event("conflict", "resolution=auto files=a.py", "T-3")
+    b = overhead.resolver_block(store, now=T0 + dt.timedelta(days=1))
+    assert b == {"weekly_cost": 0.25, "redone_resolutions": 2}
+    assert overhead.resolver_block(store, now=T0 + dt.timedelta(days=9))["weekly_cost"] == 0
+    assert "Resolver spend (7 days): $0.25; redone resolutions: 2" in overhead.report_text(
+        {"stages": [], "resolver_runs_saved": 0, "resolver": b})
+
+
+def test_why_shows_resolver_line(env):
+    from koi import ops
+    store, _ = env
+    store.decision("merge", "merged", "x", "T-1", None)
+    out = ops.decisions_text(store, "T-1", resolver="resolver runs 1 of 3 ($0.10)")
+    assert out.endswith("resolver runs 1 of 3 ($0.10)")
+    assert "resolver runs" not in ops.decisions_text(store, "T-1")
