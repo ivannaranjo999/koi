@@ -189,8 +189,8 @@ class Supervisor:
             self._guard(e, e.check_runs, "checking runs")
             self._guard(e, getattr(e, "poll_background", lambda: None), "finishing merges")
             self._guard(e, e.sync_remote, "updating in-flight branches")
-            self._guard(e, e._close_split_parents, "closing split parents")
-            self._guard(e, e._settle_brain_pending, "settling brain notes")
+        for e in self.engines.values():
+            self._guard(e, getattr(e, "runner_gate_tick", lambda: None), "probing Docker")
         self.last_gate_info = None  # set again by schedule() only while a gate applies (no stale pause)
         self.schedule()
         for e in self.engines.values():
@@ -216,7 +216,23 @@ class Supervisor:
 
     # ------------------------------------------------------------- scheduling
     def schedule(self) -> None:
-        pending: list[tuple[int, int, int, Engine, object, str]] = []
+        pending: list[tuple[bool, int, int, int, Engine, object, str]] = []
+        reserved: dict[str, list[str]] = {}
+
+        def global_free() -> float:
+            total = self.gcfg.max_agents_total
+            if total is None:
+                return float("inf")
+            return total - sum(len(x.store.active_runs()) for x in self.engines.values()) \
+                - sum(len(v) for v in reserved.values())
+
+        for e in self.engines.values():  # finish before starting, in every project, before any other start
+            e.global_free = global_free
+            try:
+                reserved[e.cfg.name] = e.prepare_schedule()
+            except Exception:
+                reserved[e.cfg.name] = []
+                e.notify(f"{e.cfg.name}: scheduling error: {traceback.format_exc(limit=3)}", kind="error")
         for order, e in enumerate(self.engines.values()):
             try:
                 cands = e.candidates()
@@ -224,29 +240,32 @@ class Supervisor:
                 e.notify(f"{e.cfg.name}: scheduling error: {traceback.format_exc(limit=3)}", kind="error")
                 continue
             for k, (t, role) in enumerate(cands):
-                pending.append((t.priority, k, order, e, t, role))  # fair: interleave projects at equal priority
+                pending.append((t.kind != "bug", t.priority, k, order, e, t, role))  # fair: interleave projects at equal priority
         if not pending:
             return
-        pending.sort(key=lambda p: p[:3])
+        pending.sort(key=lambda p: p[:4])  # bugs first, then priority (as Engine.candidates)
 
         active = {name: len(e.store.active_runs()) for name, e in self.engines.items()}
         total = self.gcfg.max_agents_total
         free = float("inf") if total is None else total - sum(active.values())
+        free -= sum(len(v) for v in reserved.values())  # a reserved slot goes to no other start
+        for name, v in reserved.items():
+            active[name] += len(v)
         if free <= 0:
             return
 
-        for p in [p for p in pending if p[3].is_command_role(p[5])]:  # shell commands: no budget gate
+        for p in [p for p in pending if p[4].is_command_role(p[6])]:  # shell commands: no budget gate
             pending.remove(p)
-            if free > 0 and active[p[3].cfg.name] < p[3].cfg.billing.max_parallel and p[3].try_start(p[4], p[5]):
+            if free > 0 and active[p[4].cfg.name] < p[4].cfg.billing.max_parallel and p[4].try_start(p[5], p[6]):
                 free -= 1
-                active[p[3].cfg.name] += 1
+                active[p[4].cfg.name] += 1
         if not pending:
             return
-        for p in [p for p in pending if p[3].is_unmetered_by_claude(p[4], p[5])]:  # codex etc.: own caps, no /usage gate
+        for p in [p for p in pending if p[4].is_unmetered_by_claude(p[5], p[6])]:  # codex etc.: own caps, no /usage gate
             pending.remove(p)
-            if free > 0 and active[p[3].cfg.name] < p[3].cfg.billing.max_parallel and p[3].try_start_unmetered(p[4], p[5]):
+            if free > 0 and active[p[4].cfg.name] < p[4].cfg.billing.max_parallel and p[4].try_start_unmetered(p[5], p[6]):
                 free -= 1
-                active[p[3].cfg.name] += 1
+                active[p[4].cfg.name] += 1
         if not pending:
             return
 
@@ -257,25 +276,25 @@ class Supervisor:
                 if e in handled:
                     continue
                 handled.add(e)
-                mine = [(p[4], p[5]) for p in pending if p[3] is e]
+                mine = [(p[5], p[6]) for p in pending if p[4] is e]
                 room = min(e.cfg.billing.max_parallel - active[e.cfg.name], free)
                 n = e.start_fallbacks(mine, int(room)) if mine and room > 0 else 0
                 free -= n
                 active[e.cfg.name] += n
                 busy = {r["ticket_id"] for r in e.store.active_runs()}
-                pending = [p for p in pending if p[3] is not e or p[4].id not in busy]
+                pending = [p for p in pending if p[4] is not e or p[5].id not in busy]
 
         handled: set = set()
         sub_free = None
         sub_engines = [e for e in self.engines.values() if e.budget is self.sub_budget and self.sub_budget]
-        if self.sub_budget and any(p[3] in sub_engines for p in pending):
+        if self.sub_budget and any(p[4] in sub_engines for p in pending):
             gate = self.sub_budget.gate()
             self.last_gate_info = self._gate_info(gate, sub_engines[0].cfg.billing.max_parallel)
             if gate.allowed == 0:
                 fallbacks(sub_engines)
                 if not any(e.usage_paused() for e in sub_engines):  # already paused: don't notify every tick
                     self._pause_subscription(sub_engines, gate)
-                pending = [p for p in pending if p[3] not in sub_engines]
+                pending = [p for p in pending if p[4] not in sub_engines]
             else:
                 sub_engines[0].note_gate(gate)  # every tick: the usage-read warning counts reads
                 self.last_gate = gate.reason
@@ -303,9 +322,9 @@ class Supervisor:
             self.last_gate_info = api_info  # report the gate that actually limits koi
         fallbacks([e for e in self.engines.values() if e.usage_paused()])
         # a paused engine's candidates are fallback-only: never start them on the primary tool
-        pending = [p for p in pending if p[3].is_command_role(p[5]) or not p[3].usage_paused()]
+        pending = [p for p in pending if p[4].is_command_role(p[6]) or not p[4].usage_paused()]
 
-        for _, _, _, e, t, role in pending:
+        for _, _, _, _, e, t, role in pending:
             if free <= 0:
                 break
             name = e.cfg.name

@@ -6,7 +6,7 @@ import json
 import pytest
 
 from conftest import git
-from koi import gitops, release as rel
+from koi import detect, gitops, release as rel
 from test_autonomy import _with_remote
 from test_engine import happy_agent, make_engine as _make_engine, run_until_quiet
 
@@ -113,10 +113,15 @@ def test_release_fast_forwards_main_tags_and_pushes(cfg, tmp_path):
     cfg.git.commit_identity = "koi-author"  # the pre-T-208 behaviour
     remote = _dev_setup(cfg, tmp_path, "- Add f.py\n")
     cfg.git.verify_command = "pytest"
+    cfg.limits.verify_cpus = "5"
     e = make_engine(cfg, happy_agent)
+    seen_cpus = []
+    real = e.runner.run_command
+    e.runner.run_command = lambda ws, c, to, name=None, cpus=None: seen_cpus.append(cpus) or real(ws, c, to, name, cpus)
     e.store.set("unreleased_tickets", json.dumps(["T-404"]))
     assert e.release_text() == "released v0.1.0"
-    assert e.runner.verified == ["pytest"]
+    assert seen_cpus == ["5"]  # the release verify gets the merge verify's CPUs, not an agent's
+    assert e.runner.verified == [detect.parallel_verify("pytest", detect.verify_cpu_count(cfg.limits.verify_cpus))]
     main, dev = git("rev-parse", "main", cwd=remote), git("rev-parse", "dev", cwd=remote)
     assert main == dev
     assert git("log", "-1", "--format=%s", "main", cwd=remote) == "Release v0.1.0"
@@ -206,7 +211,7 @@ def test_main_moved_meanwhile_is_refused_not_forced(cfg, tmp_path):
     for k, v in (("user.name", "t"), ("user.email", "t@t")):
         git("config", k, v, cwd=hot)
 
-    def sneaky(repo, command, timeout_s):
+    def sneaky(repo, command, timeout_s, name=None, cpus=None):
         _commit(hot, {"late.py": "late\n"}, "late")
         git("push", "-q", "origin", "main", cwd=hot)
         return 0, "ok"
@@ -529,3 +534,20 @@ def test_release_inputs_count_tickets_merged_per_git(cfg, tmp_path):
     t = e.board.create("Fix the thing", status="done")
     _commit(cfg.repo, {"g.py": "g = 1\n"}, f"{t.id}: work (merged by koi)")
     assert [x.id for x in e._release_inputs()[0]] == [t.id]
+
+
+def test_auto_release_waits_for_a_merge_in_flight(cfg):
+    e = _make_engine(cfg, lambda *a, **k: None)
+    called = []
+    monkey = e._decide_release
+    e._decide_release = lambda: called.append(1) or monkey()
+    e._merges["T-001"] = {"members": []}
+    e.auto_release()
+    assert called == []
+    e._merges.clear()
+    e._landing = "T-001"
+    e.auto_release()
+    assert called == []
+    e._landing = None
+    e.auto_release()
+    assert called == [1]

@@ -318,13 +318,21 @@ def test_supervisor_tick_closes_split_parents(home):
 
     class E:
         self_updated = False
+        cfg = type("C", (), {"name": "koi"})()
 
         def __getattr__(self, name):
             return lambda *a, **k: calls.append(name)
 
+        def candidates(self):
+            return []
+
+        def prepare_schedule(self):
+            calls.append("prepare_schedule")
+            return []
+
     sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), smoke_fn=SMOKE_OK)
     sup.engines = {"koi": E()}
-    sup.process_requests = sup.refresh_projects = sup.schedule = sup.write_state = lambda *a, **k: None
+    sup.process_requests = sup.refresh_projects = sup.write_state = lambda *a, **k: None
     sup.write_history = lambda e: None
     sup.tick()
-    assert "_close_split_parents" in calls
+    assert "prepare_schedule" in calls  # includes _close_split_parents

@@ -34,6 +34,8 @@ def test_check_runs_in_koi_then_merge_reuses_it(cfg):
     why = " ".join(d["reason"] for d in e.store.decisions(t.id))
     assert "verify reused from koi check 1" in why and "full check passed" in why
     assert e.store.get(f"check_result:{t.id}") is None and e.store.get(f"check:{t.id}") is None
+    m = next(d for d in e.store.decisions(t.id) if d["kind"] == "merge")["data"]
+    assert m["verify"] == "reused" and m["saved_s"] == 0 and "push" in m["timings"] and "verify" not in m["timings"]
 
 
 def test_check_failure_bounces_with_output(cfg):
@@ -179,7 +181,7 @@ def test_ci_check_covering_verify_is_reused(cfg):
     e.runner.verify_result = (0, 'CI parity OK: python 3.11\nkoi-ci-covers: ["make test"]')
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
-    assert e.runner.verified == ["koi ci-check"]  # merge did not verify again
+    assert [c.split(" --cpus ")[0] for c in e.runner.verified] == ["koi ci-check"]  # merge did not verify again
 
 
 def test_ci_check_not_covering_verify_verifies_again(cfg):
@@ -187,7 +189,7 @@ def test_ci_check_not_covering_verify_verifies_again(cfg):
     e, t = _flow(cfg)
     e.runner.verify_result = (0, 'CI parity OK\nkoi-ci-covers: ["make other"]')
     run_until_quiet(e)
-    assert e.runner.verified == ["koi ci-check", "make test"]
+    assert [c.split(" --cpus ")[0] for c in e.runner.verified] == ["koi ci-check", "make test"]
 
 
 def test_old_record_without_covers_needs_same_cmd(cfg):
@@ -195,14 +197,70 @@ def test_old_record_without_covers_needs_same_cmd(cfg):
     e, t = _flow(cfg)
     e.runner.verify_result = (0, "CI parity OK")  # no covers line
     run_until_quiet(e)
-    assert e.runner.verified == ["koi ci-check", "make test"]
+    assert [c.split(" --cpus ")[0] for c in e.runner.verified] == ["koi ci-check", "make test"]
 
 
 def test_exit_4_does_not_bounce(cfg):
     _add_ci(cfg)
     e, t = _flow(cfg)
-    e.runner.verify_result = lambda c: (4, "MISSING: python 3.13") if c == "koi ci-check" else (0, "")
+    e.runner.verify_result = lambda c: (4, "MISSING: python 3.13") if c.startswith("koi ci-check") else (0, "")
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
-    assert e.runner.verified == ["koi ci-check", "make test"]
+    assert [c.split(" --cpus ")[0] for c in e.runner.verified] == ["koi ci-check", "make test"]
     assert "parity not verified" in " ".join(d["reason"] for d in e.store.decisions(t.id))
+
+
+def test_ci_check_gets_the_verify_cpus(cfg):
+    _add_ci(cfg)
+    cfg.limits.verify_cpus = "6"
+    e, t = _flow(cfg)
+    e.runner.verify_result = (0, 'CI parity OK\nkoi-ci-covers: ["make test"]')
+    run_until_quiet(e)
+    assert e.runner.verified == ["koi ci-check --cpus 6"]  # CI versions share 6 CPUs, not an agent's 2
+
+
+def test_timeout_retries_without_ai_then_needs_human(cfg):
+    e, t = _flow(cfg, auto_merge=False)
+    e.runner.verify_result = (124, "timed out after 1200s")
+    for _ in range(8):
+        e.tick(); settle(e)
+        if e.store.get(f"check:{t.id}"):
+            break
+    roles = [r for r, _ in e.runner.started]
+    for i in range(3):
+        st = json.loads(e.store.get(f"check:{t.id}") or "null")
+        if st is None:
+            break
+        assert e.board.get(t.id).status == "testing"
+        st["after"] = 0
+        e.store.set(f"check:{t.id}", json.dumps(st))
+        e.tick(); settle(e)
+    assert e.board.get(t.id).status == "needs_human"
+    assert e.runner.verified.count("make test") == 3
+    assert [r for r, _ in e.runner.started] == roles  # never sent back to the programmer
+    assert any(d["kind"] == "check" and "timed out" in d["reason"] for d in e.store.decisions(t.id))
+
+
+def test_one_check_at_a_time(cfg):
+    import threading
+    cfg.limits.max_checks = 1
+    e, t = _flow(cfg, auto_merge=False)
+    u = e.board.create("Second")
+    e.runner.command_gate = threading.Event()
+    for tk in (t, u):
+        e.board.update(tk.id, status="testing")
+        e.store.set(f"check:{tk.id}", json.dumps({"sha": "x", "tree": "y", "cmd": "make test", "tries": 0,
+                                                    "after": 0}))
+    e.resume_checks()
+    assert len(e._checks) == 1  # the other waits its turn
+    e.runner.command_gate.set()
+    settle(e)
+    cfg.limits.max_checks = 2
+    e.store.set(f"check:{t.id}", json.dumps({"sha": "x", "tree": "y", "cmd": "make test", "tries": 0, "after": 0}))
+    e.store.set(f"check:{u.id}", json.dumps({"sha": "x", "tree": "y", "cmd": "make test", "tries": 0, "after": 0}))
+    e.runner.command_gate = threading.Event()
+    e._checks.clear()
+    e.resume_checks()
+    assert len(e._checks) == 2
+    e.runner.command_gate.set()
+    settle(e)

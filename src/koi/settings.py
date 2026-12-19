@@ -101,7 +101,7 @@ class Setting:
 # billing-mode relevance (default "both"); LABELS override the generated label (key -> text)
 APPLIES_TO = {
     "billing.reserve_for_me": "subscription", "billing.pace": "subscription",
-    "billing.pace_margin_week": "subscription", "billing.slow_band": "subscription",
+    "billing.pace_week_full": "subscription", "billing.pace_week_slow": "subscription", "billing.slow_band": "subscription",
     "CLAUDE_CODE_OAUTH_TOKEN": "subscription",
     "billing.per_ticket_usd": "api", "billing.per_day_usd": "api", "billing.per_month_usd": "api",
     "billing.warn_at": "api", "ANTHROPIC_API_KEY": "api",
@@ -113,7 +113,7 @@ LABELS = {
     "dashboard_device_days": "Paired device days", "tick_seconds": "Seconds between ticks",
     "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
-    "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.pace_margin_week": "Weekly pace margin", "billing.slow_band": "Slow-down band",
+    "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.pace_week_full": "Week: full speed up to", "billing.pace_week_slow": "Week: wait beyond", "billing.slow_band": "Slow-down band",
     "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
     "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
@@ -191,8 +191,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                            {"min": 0, "max": 1}),
         "pace": ("enum", "billing", "subscription: even spreads the 5-hour session and the week, session or week paces only that one, burst uses it as fast as possible",
                  {"choices": ("even", "session", "week", "burst")}),
-        "pace_margin_week": ("float", "billing", "subscription: the week may run this far ahead of its elapsed share before koi slows down",
-                             {"min": 0, "max": 1}),
+        "pace_week_full": ("float", "billing", "pocket money for 7 days: full speed while the week's usage is at most this many points ahead of the days that have passed (0.05 = 5 points)",
+                           {"min": 0, "max": 1}),
+        "pace_week_slow": ("float", "billing", "pocket money for 7 days: 1 agent while usage is up to this many points ahead (at least the full-speed value); further ahead koi waits until the week catches up",
+                           {"min": 0, "max": 1}),
         "slow_band": ("float", "billing", "subscription: drop to 1 agent this far below the stop line",
                       {"min": 0, "max": 1}),
         "per_ticket_usd": ("float", "billing", "api mode: spending cap per ticket (USD)", {"min": 0}),
@@ -213,10 +215,16 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",
                                  {"min": 0}),
+        "learn_turns": ("bool", "limits", "size each run's turn cap from past runs of the same role and complexity "
+                        "(the role's max_turns is the floor); off = fixed cap", {}),
+        "max_turns_cap": ("int", "limits", "highest learned turn cap (0 = 3x the role's max_turns)", {"min": 0}),
         "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background; also the "
                            "number of ready tickets prepared for merging at once (each in its own workspace and "
                            "verify container; landing is one at a time)",
                            {"min": 1}),
+        "max_checks": ("int", "limits", "full checks (after the tester) running at once; the others wait their turn "
+                       "without AI. Each uses verify_cpus; several at once slow each other down until they time out",
+                       {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
         "max_merging": ("int", "limits", "tickets waiting in Merging above which no new programmer/uiux run starts "

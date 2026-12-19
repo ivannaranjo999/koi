@@ -32,6 +32,7 @@ from koi import modelstats, overhead
 from koi import brain as brain_mod
 from koi import brainmaint, skeleton, stagectx
 from koi import transcript
+from koi import runner_health
 from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts, routines
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
@@ -173,6 +174,7 @@ class Engine:
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
+        self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()
@@ -199,6 +201,8 @@ class Engine:
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
         self._merges: dict[str, dict] = {}
+        self._kept_resolution: set[str] = set()  # ticket ids whose resolved merge survived a moved base
+        self._landing: str | None = None  # ticket whose merge is being pushed right now (memory only, for the dashboard)
         self._prep_base: dict[str, str | None] = {}  # ticket id -> base sha its merge workspace started from
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
         self.issue_provider = None  # tests inject a provider; None = built from issues.* and the git remote
@@ -313,6 +317,7 @@ class Engine:
         self.poll_background()
         self.resume_checks()
         self.sync_remote()
+        self.runner_gate_tick()
         self.schedule()
         self._mirror_flush()
         if self.is_paused():
@@ -839,6 +844,9 @@ class Engine:
             return "working", "merging " + ", ".join(
                 f"{c['ticket']}: {'resolving conflicts' if c['kind'] == 'rules' else 'running tests'}"
                 for c in self._merges.values())
+        if self._runner_gate_closed():
+            g = runner_health.load_gate()
+            return "paused", f"Docker cannot start containers: {g.get('reason', '?')}. Likely fix: {g.get('hint', '?')}"
         if self.store.get("paused") == "1":
             return "paused", "paused by you"
         tickets = self.board.tickets()
@@ -979,6 +987,8 @@ class Engine:
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         if self.store.get("paused") == "1":
             return []
+        if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
+            return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
         tickets = self.board.tickets()
         active = self.store.active_runs()
@@ -1109,10 +1119,70 @@ class Engine:
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
             self._needs_human(t, str(e))
             return False
+        except runner_health.InfraError as e:  # Docker is broken, not the ticket: no attempt, no escalation
+            self._runner_infra(e.problem, t.id)
+            return False
         except Exception as e:
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
             self._fail(t, role, f"could not start: {e}")
             return False
+
+    # ------------------------------------------------------------ docker gate (T-321)
+    def _runner_gate_closed(self) -> bool:
+        return self.cfg.runner.kind == "docker" and bool(runner_health.load_gate().get("closed"))
+
+    def _infra_command(self, code: int, output: str, tid: str | None = None) -> bool:
+        """A test command's result that is Docker's failure, not the ticket's (exit 125 + daemon error): close the
+        gate and return True; the caller keeps the ticket where it is and retries once the gate opens."""
+        if self.cfg.runner.kind != "docker":
+            return False
+        problem = runner_health.infra_result(code, output)
+        if problem is None:
+            return False
+        self._runner_infra(problem, tid)
+        return True
+
+    def _runner_infra(self, problem, tid: str | None = None) -> None:
+        """A run could not start because Docker is broken: close the machine-wide gate; the first to see it
+        notifies (once), the others only log."""
+        now = dt.datetime.now(dt.timezone.utc)
+        hint = runner_health.hint_for(problem)
+        if runner_health.close_gate(problem, now):
+            self.notify(f"Docker cannot start containers: {problem.reason}. Likely fix: {hint}. koi stopped "
+                        "starting runs and retries by itself.", tid, kind="infra")
+            self.store.event("runner_gate", f"closed: {problem.kind}: {problem.reason}", tid)
+            self._decide("start", "wait", f"Docker cannot start containers: {problem.reason}", tid)
+            try:
+                n = len(runner_health.cleanup_failed())
+                self.store.event("runner_gate", f"removed {n} failed container(s)", tid)
+            except Exception as e:  # noqa: BLE001
+                self.store.event("runner_gate", f"cleanup failed: {e}", tid)
+        else:
+            self.store.event("runner_gate", f"still closed: {problem.kind}", tid)
+
+    def runner_gate_tick(self) -> None:
+        """While the gate is closed and a probe is due, probe Docker; reopen when it works. Never raises."""
+        try:
+            if not self._runner_gate_closed():
+                return
+            now = dt.datetime.now(dt.timezone.utc)
+            state = runner_health.load_gate()
+            if not runner_health.probe_due(state, now):
+                return
+            ok, detail = runner_health.probe(self.cfg.runner.image, timeout=30)
+            if ok:
+                if runner_health.open_gate():
+                    self.notify("Docker works again: koi resumes runs.", kind="resume")
+                    self.store.event("runner_gate", "opened: probe succeeded")
+                    n = len(runner_health.cleanup_failed())
+                    self.store.event("runner_gate", f"removed {n} failed container(s)")
+            else:
+                if detail:
+                    state["reason"] = str(detail)[:200]
+                runner_health.note_probe_failed(state, now)
+                self.store.event("runner_gate", f"probe failed, next at {state.get('next_probe')}")
+        except Exception as e:  # noqa: BLE001
+            self.store.event("runner_gate", f"probe error: {type(e).__name__}: {e}")
 
     def note_gate(self, gate) -> None:
         """Record a budget gate evaluation: events on reason changes, and the usage-read warning.
@@ -1159,9 +1229,7 @@ class Engine:
 
     def schedule(self) -> None:
         """Single-project scheduling (the supervisor does this across projects)."""
-        self._close_split_parents()
-        self._settle_brain_pending()
-        reserved = self._finish_first()
+        reserved = self.prepare_schedule()
         candidates = self.candidates()
         if not candidates:
             return
@@ -1202,6 +1270,13 @@ class Engine:
                 break
             if self.try_start(t, role):
                 slots -= 1
+
+    def prepare_schedule(self) -> list[str]:
+        """Steps before any start, shared by Engine.schedule and Supervisor.schedule (T-323): close split
+        parents, settle brain notes, finish-first. Returns the ids whose slot stays reserved for the resolver."""
+        self._close_split_parents()
+        self._settle_brain_pending()
+        return self._finish_first()
 
     def _finish_first(self) -> list[str]:
         """Finish before starting (T-300): retry merges parked for the conflict resolver (oldest first) before
@@ -1357,8 +1432,9 @@ class Engine:
                 table = modelstats.scores(self.store, half_life_days=lc.half_life_days)
                 names = [m.model(x) for x in TIERS]
                 roll = self._explore_roll()
-                choice = modelstats.choose(table, "claude", role, complexity, risk, names, default, lc, roll, failures)
-                base_choice = modelstats.choose(table, "claude", role, complexity, risk, names, plain, lc, roll, 0)
+                stuck = modelstats.out_of_turns(self.store)
+                choice = modelstats.choose(table, "claude", role, complexity, risk, names, default, lc, roll, failures, stuck=stuck)
+                base_choice = modelstats.choose(table, "claude", role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck)
             except Exception as e:  # learning must never stop a run from starting
                 self.store.event("learning_error", f"model learning failed: {e}", t.id)
                 choice = base_choice = None
@@ -1510,11 +1586,19 @@ class Engine:
                 mcp_rules = mcp_mod.tool_rules(allowed, stage)
                 secrets += [n for n in mcp_mod.secret_names(allowed, stage) if n not in secrets]
                 (ctx / "mcp.json").write_text(json.dumps(mcp_doc, indent=2) + "\n")
+            if stage.max_turns:  # an explicit stage cap is used verbatim
+                max_turns, cap_why = stage.max_turns, "stage max_turns"
+            else:
+                try:
+                    max_turns, cap_why = modelstats.turn_cap(self.store, role, self._complexity(t),
+                                                             self.cfg.roles[role].max_turns, self.cfg.limits)
+                except Exception as e:  # learning must never stop a run from starting
+                    max_turns, cap_why = self.cfg.roles[role].max_turns, f"role cap ({e})"
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
                 tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
-                max_turns=stage.max_turns or self.cfg.roles[role].max_turns, tool=tool,
+                max_turns=max_turns, tool=tool,
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
                 secret_env=secrets,
@@ -1538,8 +1622,9 @@ class Engine:
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
-        except Exception:
-            self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
+        except Exception as e:
+            self.store.update_run(run_id, status="failed", ended_at=_now(),
+                                  outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed",
                                   workdir=str(workdir))
             raise
         self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
@@ -1549,7 +1634,7 @@ class Engine:
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
         self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)
-        self.store.event("run_started", f"{role} run {run_id} ({model})", t.id)
+        self.store.event("run_started", f"{role} run {run_id} ({model}, {max_turns} turns: {cap_why})", t.id)
         return run_id
 
     def check_runs(self) -> None:
@@ -2047,12 +2132,23 @@ class Engine:
         return True
 
     def resume_checks(self) -> None:
-        """Submit the pending full checks that are not running (also after a restart). Idempotent."""
+        """Submit the pending full checks that are not running (also after a restart). Idempotent.
+
+        At most `limits.max_checks` run at once (the others wait their turn, no AI is spent): checks that share
+        the machine slow each other down until they time out. Each gets the merge verify's CPUs
+        (`limits.verify_cpus`), not an agent container's."""
         import time as _time
+        if self._runner_gate_closed():
+            return  # Docker is broken: no new check runs until the probe opens the gate
+        from koi import detect
+        cap = max(1, int(getattr(self.cfg.limits, "max_checks", 1) or 1))
+        cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
         for t in self.board.tickets():
             raw = self.store.get(f"check:{t.id}")
             if not raw or t.id in self._checks:
                 continue
+            if len(self._checks) >= cap:
+                break
             try:
                 st = json.loads(raw)
             except ValueError:
@@ -2065,16 +2161,18 @@ class Engine:
                 continue
             g, runner, repo = self.cfg.git, self.runner, self.cfg.repo
             branch, cmd = t.meta.get("branch"), st["cmd"]
+            if cmd.split()[:2] == ["koi", "ci-check"] and "--cpus" not in cmd.split():
+                cmd = f"{cmd} --cpus {cpus}"  # shared by the CI versions, which run side by side
             timeout = (g.check_timeout_min or g.verify_timeout_min) * 60
             ws = self.cfg.runs_dir / f"check-{t.id}"
             sha = st["sha"]
 
-            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, tid=t.id):
+            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, tid=t.id, cpus=cpus):
                 shutil.rmtree(ws, ignore_errors=True)
                 try:
                     gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), branch)
                     gitops.git("checkout", "-q", "--detach", sha, cwd=ws)
-                    return runner.run_command(ws, cmd, timeout, name=f"check-{tid}")
+                    return runner.run_command(ws, cmd, timeout, name=f"check-{tid}", cpus=cpus)
                 finally:
                     shutil.rmtree(ws, ignore_errors=True)
 
@@ -2098,6 +2196,27 @@ class Engine:
             self.store.event("check_stale", "branch moved or ticket left testing while the check ran; discarded", tid)
             return
         code, output = (1, f"the check could not run: {fin.error}") if fin.error is not None else fin.result
+        if self._infra_command(code, output, tid):  # Docker, not the ticket: keep the marker, retry after the gate opens
+            import time as _time
+            st["after"] = _time.time() + 60
+            self.store.set(f"check:{tid}", json.dumps(st))
+            self.store.event("check", "could not start (Docker); retrying after the gate opens", tid)
+            return
+        if code == 124:  # timed out: the machine was busy or the check is too slow, not failing tests; no AI
+            st["tries"] = int(st.get("tries") or 0) + 1
+            mins = self.cfg.git.check_timeout_min or self.cfg.git.verify_timeout_min
+            if st["tries"] >= 3:
+                self.store.set(f"check:{tid}", None)
+                self._needs_human(t, f"the full check timed out 3 times (limit {mins} min, git.check_timeout_min): "
+                                     "a test may hang, or the check needs more time or CPUs (limits.verify_cpus)")
+                return
+            import time as _time
+            st["after"] = _time.time() + 60
+            self.store.set(f"check:{tid}", json.dumps(st))
+            self.store.event("check", f"timed out after {mins} min, retrying without AI ({st['tries']}/3)", tid)
+            self._decide("check", "timeout", f"full check timed out ({mins} min); retried later, not sent to the "
+                         "programmer (no AI)", tid, {"tries": st["tries"]})
+            return
         if code == 3:  # install failed (e.g. no network): infrastructure, not the ticket's fault
             st["tries"] = int(st.get("tries") or 0) + 1
             if st["tries"] >= 3:
@@ -2112,7 +2231,7 @@ class Engine:
         if code in (4, 127) and st["cmd"].startswith("koi ci-check"):
             # parity not verified (a CI runtime or `koi` is missing here): not the ticket's fault; the merge verifies
             self.store.set(f"check:{tid}", None)
-            why = "a CI runtime is missing" if code == 4 else "`koi` is not available where the check ran"
+            why = "a CI runtime is missing" if code == 4 else "the check runner (python -m koi.ci_parity) is missing"
             self.store.event("check", f"parity not verified (exit {code})", tid)
             self._decide("check", "unverified", f"CI parity not verified ({why}); merge will run verify", tid,
                          {"exit": code})
@@ -2448,8 +2567,9 @@ class Engine:
         A conflict escalates cheaply (see `_merge_from`): automatic rules, then a resolver agent (the merge
         then finishes when its run ends), then the programmer."""
         g, repo = self.cfg.git, self.cfg.repo
-        if t.id in self._merges or not self._merge_slot_free():
+        if t.id in self._merges or not self._merge_slot_free() or self._runner_gate_closed():
             return False  # already prepared (its verify runs in the background), or no room for another
+        self._kept_resolution.discard(t.id)  # a merge starting from scratch carries no earlier kept resolution
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
             self._needs_human(t, "ready to merge but its branch is missing")
@@ -2585,7 +2705,8 @@ class Engine:
         ws = self._adopt_ws(t, ws)
         members = ctx.pop("members", None) or [t]
         self._merges[t.id] = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote,
-                              "members": [m.id for m in members], "base": self._prep_base.get(t.id), **ctx}
+                              "members": [m.id for m in members], "base": self._prep_base.get(t.id),
+                              "verify_t0": time.monotonic(), **ctx}
         cmd, cpus = self._verify_plan(ws, related=kind == "merge")
         timeout = g.verify_timeout_min * 60
         runner = self.runner
@@ -2641,7 +2762,9 @@ class Engine:
                                       ctx.get("tries", 0))
                     else:
                         self._complete_merge(t, members, ws, ctx["info"], ctx["remote"], ctx["resolved"], code,
-                                             output, tries=ctx.get("tries", 0))
+                                             output, tries=ctx.get("tries", 0),
+                                             timings={**(ctx.get("timings") or {}),
+                                                      "verify": time.monotonic() - ctx.get("verify_t0", time.monotonic())})
             except gitops.GitError as e:
                 self.notify(f"{ctx['ticket']}: auto-merge failed, will retry: {e}", ctx["ticket"], kind="error")
             except Exception as e:  # noqa: BLE001 - one bad merge must not stop the loop
@@ -2656,7 +2779,9 @@ class Engine:
         merges = [{"kind": c["kind"], "ticket": c["ticket"],
                    "state": "resolving conflicts" if c["kind"] == "rules" else "running tests"}
                   for c in self._merges.values()]
-        return merges + checks
+        landing = [{"kind": "landing", "ticket": self._landing, "state": "pushing to the base branch"}] \
+            if self._landing else []
+        return merges + landing + checks
 
     def _merge_from(self, t: Ticket, members: list[Ticket], ws: Path, start: int, remote: str | None,
                     resolved: dict[str, dict]) -> bool:
@@ -2666,6 +2791,7 @@ class Engine:
         it ends (`_finish_resolver`), then the programmer handoff (`_conflict`, not a bounce). `resolved` maps
         member id -> how its conflict was resolved ({"how": "auto"|"resolver", "extra": [...], "diff": ...})."""
         g, repo = self.cfg.git, self.cfg.repo
+        t0 = time.monotonic()  # per call, so a resumed merge after a resolver doesn't count the resolver's time
         grouped = len(members) > 1
         info = gitops.git("rev-parse", "HEAD", cwd=ws)
         for i in range(start, len(members)):
@@ -2692,18 +2818,41 @@ class Engine:
             gitops.abort_merge(ws)
             self._conflict_to_programmer(m, members, i, files)
             return False
+        timings: dict[str, float] = {}
+        timings["fetch_merge"] = time.monotonic() - t0
         reused = self._reusable_check(members, ws, resolved)
         if reused:
-            return self._complete_merge(t, members, ws, info, remote, resolved, 0, "", reused=reused)
+            return self._complete_merge(t, members, ws, info, remote, resolved, 0, "", reused=reused, timings=timings)
         if g.verify_command:
-            if self._submit_verify("merge", t, ws, remote, members=members, info=info, resolved=resolved):
+            if self._submit_verify("merge", t, ws, remote, members=members, info=info, resolved=resolved,
+                                   timings=timings):
                 return False  # tests run in the background; `_complete_merge` finishes the merge
+            v0 = time.monotonic()
             with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
                 cmd, cpus = self._verify_plan(ws)
                 code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
+            timings["verify"] = time.monotonic() - v0
         else:
             code, output = 0, ""
-        return self._complete_merge(t, members, ws, info, remote, resolved, code, output)
+        return self._complete_merge(t, members, ws, info, remote, resolved, code, output, timings=timings)
+
+    def _verify_saved_s(self) -> float:
+        """Median seconds of the last 5 verifies that ran (earlier merge decisions); 0 when none."""
+        import statistics
+        durs: list[float] = []
+        try:
+            for d in self.store.decisions(None, 300):
+                data = d.get("data") or {}
+                if d.get("kind") != "merge" or data.get("verify") != "ran":
+                    continue
+                v = (data.get("timings") or {}).get("verify")
+                if isinstance(v, (int, float)):
+                    durs.append(float(v))
+                if len(durs) >= 5:
+                    break
+        except Exception:  # noqa: BLE001 - a statistic must not stop a merge
+            return 0.0
+        return round(statistics.median(durs), 1) if durs else 0.0
 
     def _remerge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
                  resolved: dict[str, dict], old_base: str, tries: int = 0) -> bool:
@@ -2715,6 +2864,8 @@ class Engine:
         if remote:
             gitops.fetch_remote(repo, remote)
         new_base = self._base_sha()
+        if resolved and tries < 3 and new_base and old_base:
+            return self._keep_resolved(t, members, ws, info, remote, resolved, old_base, new_base, tries)
         if resolved or tries >= 3 or not new_base or not old_base:
             self.store.event("merge", f"base moved ({old_base[:8]}): preparing the merge again", t.id)
             shutil.rmtree(ws, ignore_errors=True)
@@ -2752,6 +2903,47 @@ class Engine:
             code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
         return self._complete_merge(t, members, ws, info2, remote, {}, code, output, tries=tries + 1)
 
+    def _keep_resolved(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
+                       resolved: dict[str, dict], old_base: str, new_base: str, tries: int) -> bool:
+        """The base moved after a conflict was resolved and tested: merge the new base INTO the resolved merge
+        (no resolver). A conflict starts over with `merge`. No overlap with the files that landed -> the test
+        result is reused, else the tests run again."""
+        repo, g = self.cfg.repo, self.cfg.git
+        try:
+            mine = gitops.changed_files(ws, old_base, info)
+            landed = gitops.changed_files(repo, old_base, new_base)
+            gitops.git("fetch", "-q", str(repo), f"+{gitops.base_ref(repo, g.remote, g.work_branch)}"
+                       ":refs/remotes/origin/main", cwd=ws)
+            author, tr = self._identity(members)
+            gitops.set_trailers(ws, tr)
+            gitops.set_author(ws, author)
+            ok, res = gitops.merge_keep_conflict(ws, new_base,
+                                                 f"{t.id}: update merge onto {g.work_branch} (merged by koi)")
+        except gitops.GitError:
+            ok, res = False, []
+        if not ok:
+            gitops.abort_merge(ws)
+            self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): "
+                                      "base moved: new conflict on the resolved merge", t.id)
+            shutil.rmtree(ws, ignore_errors=True)
+            return self.merge(t)
+        info2 = str(res)
+        self._prep_base[t.id] = new_base
+        self._kept_resolution.add(t.id)
+        if not (mine & landed):
+            self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): resolved merge kept, "
+                                      "no overlap, test result reused (no AI)", t.id)
+            return self._complete_merge(t, members, ws, info2, remote, resolved, 0, "", tries=tries + 1)
+        self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): resolved merge kept, "
+                                  "files overlap, running the tests again (no AI)", t.id)
+        if self._submit_verify("merge", t, ws, remote, members=members, info=info2, resolved=resolved,
+                               tries=tries + 1):
+            return False
+        with self._busy(f"running merge tests for {', '.join(x.id for x in members)}"):
+            cmd, cpus = self._verify_plan(ws)
+            code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
+        return self._complete_merge(t, members, ws, info2, remote, resolved, code, output, tries=tries + 1)
+
     def _reusable_check(self, members: list[Ticket], ws: Path, resolved: dict[str, dict]) -> int:
         """The number of the koi check whose result covers this merge, else 0. Strict: one ticket, no conflict,
         the verify command is the command that ran (or one the CI check ran green: `covers`), and the merged tree (computed here, by koi) is the tree
@@ -2771,11 +2963,15 @@ class Engine:
             return 0
 
     def _complete_merge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
-                        resolved: dict[str, dict], code: int, output: str, reused: int = 0, tries: int = 0) -> bool:
+                        resolved: dict[str, dict], code: int, output: str, reused: int = 0, tries: int = 0,
+                        timings: dict[str, float] | None = None) -> bool:
         """The merge in ws is verified (`code`/`output` of the verify command): record a failure, or publish.
         A rejected push (the tip moved) goes through `_remerge`, like a base that moved during the tests."""
         g, repo = self.cfg.git, self.cfg.repo
         grouped = len(members) > 1
+        if code != 0 and self._infra_command(code, output, t.id):
+            self.store.event("runner_gate", "merge tests could not start (Docker); the merge waits", t.id)
+            return False  # stays ready_to_merge; no bounce, no counters; `merge` waits for the gate
         if code != 0:
             by_agent = [mid for mid, r in resolved.items() if r.get("how") == "resolver"]
             if by_agent:  # the resolution may be what broke it: never pushed, next tier or the programmer
@@ -2797,6 +2993,8 @@ class Engine:
                     f"## Next step\nRebase onto {g.work_branch} (in your workspace it is also called `origin/main`) and fix the failures.\n"))
             self._bounce(self.board.get(members[-1].id), f"`{g.verify_command}` failed on the merged code")
             return False
+        p0 = time.monotonic()
+        self._landing = t.id
         try:
             gitops.publish_merge(repo, ws, info, remote, g.work_branch)
         except gitops.GitError:
@@ -2808,6 +3006,15 @@ class Engine:
                 raise
             self.store.event("merge", f"push rejected, base moved ({old[:8]} -> {now[:8]})", t.id)
             return self._remerge(t, members, ws, info, remote, resolved, old, tries)
+        finally:
+            self._landing = None
+        timings = {**(timings or {}), "push": time.monotonic() - p0}
+        timings = {k: round(v, 1) for k, v in timings.items()}
+        extra_data: dict = {"timings": timings}
+        if g.verify_command:
+            extra_data["verify"] = "reused" if reused else "ran"
+            if reused:
+                extra_data["saved_s"] = self._verify_saved_s()
         ids = [m.id for m in members]
         for m in members:
             self.store.set(f"resolver:{m.id}", None)
@@ -2824,12 +3031,18 @@ class Engine:
             if reused:
                 self.store.event("check", f"verify reused from koi check {reused}", m.id)
             self.store.set(f"check_result:{m.id}", None)
+            kept = t.id in self._kept_resolution
             self._decide("merge", "merged", (f"verify reused from koi check {reused}, " if reused else "checks passed, ")
-                         + f"merged into {g.work_branch}{together}", m.id,
+                         + f"merged into {g.work_branch}{together}"
+                         + (", resolved merge kept after the base moved (no AI)" if kept else ""), m.id,
                          {"sha": info[:12], "conflict": resolved.get(m.id, {}).get("how", "none"),
-                          **({"verify_reused": reused} if reused else {})})
+                          **({"kept_resolution": True} if kept else {}),
+                          **({"verify_reused": reused} if reused else {}), **extra_data})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
+        for m in members:
+            self._kept_resolution.discard(m.id)
+        self._kept_resolution.discard(t.id)
         if grouped:
             self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
         else:
@@ -2906,6 +3119,9 @@ class Engine:
 
         g, repo, branch = self.cfg.git, self.cfg.repo, t.meta["branch"]
         changelog = ws / "CHANGELOG.md"
+        if code != 0 and self._infra_command(code, output, t.id):
+            self.store.event("runner_gate", "hotfix tests could not start (Docker); the hotfix waits", t.id)
+            return False
         if code != 0:
             self._judge(t.id, "reviewer", 0)
             self._judge(t.id, CODING_ROLES, 0)
@@ -3000,6 +3216,8 @@ class Engine:
             return "no free resolver slot"
         if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
             return "no free slot or budget"
+        if self.global_free is not None and self.global_free() <= 0:
+            return "no free slot (max_agents_total)"
         return None
 
     def _park_merge(self, t: Ticket, why: str) -> None:
@@ -3586,7 +3804,14 @@ class Engine:
                 if not ok:
                     raise release_mod.ReleaseError(f"could not merge {work} into {rel} for the release: {info}")
             if g.verify_command:
-                code, output = self.runner.run_command(ws, g.verify_command, g.verify_timeout_min * 60)
+                # same CPUs and xdist as a merge verify (the whole suite, not related-first): serial on an
+                # agent's CPUs this took ~9 min on koi itself
+                cmd, cpus = self._verify_plan(ws, related=False)
+                code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
+                problem = runner_health.infra_result(code, output) if code != 0 and self.cfg.runner.kind == "docker" else None
+                if problem is not None:
+                    self._runner_infra(problem, None)
+                    raise release_mod.ReleaseError(f"Docker cannot start containers: {problem.reason}")
                 if code != 0:
                     raise release_mod.ReleaseError(f"`{g.verify_command}` failed on the release (exit {code}); "
                                                    f"nothing was published.\n{output[-1500:]}")
@@ -3841,6 +4066,10 @@ class Engine:
         checkout, so it may happen while agents run. A failure is retried after `remote_sync_minutes` and notified
         once per distinct error."""
         g = self.cfg.git
+        if self._merges or self._landing:
+            ids = sorted(self._merges) or [str(self._landing)]
+            routines.report(self, "auto_release", True, f"waiting: merge in flight ({', '.join(ids)})")
+            return
         try:
             d, changed = self._decide_release()
         except (gitops.GitError, OSError) as e:

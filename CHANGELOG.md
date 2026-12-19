@@ -3,6 +3,43 @@
 ## Unreleased
 - The slow-down text matches what is running: `Slowed to A of M agents: …` while the running agents fit, `Slowing down: R agents running, no new agent starts until N finish …` when more run than allowed, `Pausing: the R running agents finish, then koi waits until …` at zero allowed, `Paused: …` when idle; same wording in `koi status`, the dashboard, Telegram `/status` and the pacing decision (T-298)
 
+## v0.6.17 (2026-12-18)
+- Docker failing inside a test command (`docker run` exit 125 with a daemon error) no longer bounces the ticket: merge, hotfix and full-check runs close the Docker gate, keep the ticket where it is and wait for the gate to open; `koi release` fails with "Docker cannot start containers" and makes no tag (T-322).
+
+## v0.6.16 (2026-12-18)
+- Fix: a test command with leading env assignments (`PYTHONPATH=src python3 -m pytest -q`) is recognised as pytest, so merge verifies and releases use xdist and related-first for it too (koi's own merges ran serially).
+- Faster releases: the release's test run gets the merge verify's CPUs (`limits.verify_cpus`) and pytest-xdist when installed, instead of running serially on an agent's CPUs (~9 min on koi itself).
+
+## v0.6.15 (2026-12-18)
+- Faster full check: one at a time (`limits.max_checks`, default 1) with the merge verify's CPUs instead of an agent's 2; `koi ci-check` runs the CI python versions side by side and uses pytest-xdist when installed (`--cpus N`); a timed-out check is retried without AI instead of going back to the programmer. koi's own CI and dev extras use pytest-xdist (`-n auto`).
+
+## v0.6.14 (2026-12-18)
+- Fix: a resolved, tested merge survives a moved base (the new base is merged into it, no second resolver run, tests re-run only on overlapping files), and auto-release waits while a merge is in flight (T-318).
+- Fix: finish-before-starting (T-300) now runs under `koi up`: the supervisor scheduler retries parked merges and reserves the resolver's slot (across projects, within `max_agents_total`) before any other start, uses the same bug-first order as a single project, and a test guards that `Engine.schedule` and `Supervisor.schedule` keep the same steps (T-323).
+
+## v0.6.13 (2026-12-18)
+- A broken Docker no longer fails tickets: an `InfraError` on run start records the run as `infra`, keeps the ticket untouched, closes the machine-wide Docker gate (no starts on any project, one alert, shown in `koi status`/dashboard), probes with backoff (1, 2, 4, 8, then 15 min) and resumes by itself with one notice; see `docs/docker-gate.md` (T-321).
+
+## v0.6.12 (2026-12-18)
+- Docker infrastructure failures are told apart from ticket failures (`src/koi/runner_health.py`): `DockerRunner.start` removes the `Created` container of a failed start and raises `InfraError` for daemon, networking, image, disk, permission, cgroup or runtime errors; a probe, a cleanup of failed koi containers and a machine-wide gate file (`state/runner-gate.json`) are ready for the engine; `koi doctor` gains `container start` and `kernel modules` checks (T-320).
+
+## v0.6.11 (2026-12-18)
+- The full check (`koi ci-check`) really runs on the docker runner: koi mounts its own package read-only into the check container and runs `python3 -m koi.ci_parity` (LocalRunner falls back to it when `koi` is not on PATH); a CI Python the machine lacks is fetched with `uv python install` when `uv` and the network are available, else exit 4 as before (T-304).
+
+## v0.6.10 (2026-12-18)
+- Fixed: `koi --version` and the dashboard header show the real version (read from `pyproject.toml`, the only file a release bumps), and the ticket drawer no longer shows "null": it has a summary of the set fields and a collapsed raw ticket without empty header keys; the drawer, Release tab and overhead panel no longer print "null" for empty parts (new `fill()` helper) (T-139).
+
+## v0.6.9 (2026-12-16)
+- Dashboard Runs, History, Models and Maintenance share one list-row component: tables at 768 px and up, stacked labelled rows on phones; success and re-read meters fill on view; pond-shaped empty states (T-259).
+- Merging cards on the dashboard show the merge queue stage (preparing, tests running, waiting for resolver, landing) and a "no AI" tag while no resolver or programmer took part; the engine marks the ticket being pushed in `state.json` ([T-294]).
+- The turn cap of a run is learned per role and complexity (`limits.learn_turns`, `limits.max_turns_cap`; role `max_turns` is the floor, a stage `max_turns` wins); out-of-turns runs no longer lower a model's score, a model that keeps running out of turns is not routed down to, and `koi models` shows the count (T-281).
+- Board on a phone shows one stage at a time (swipe or the Stage selector); cards show the stage name and a blocked marker (T-258).
+- Merge step timings (`fetch_merge`, `verify`, `push`) are recorded in the merge decision and shown by `koi why` and the dashboard drawer; `koi cost --overhead` reports the verify minutes saved by reusing a koi check (`verify_saved_min` in JSON) (T-270)
+- Dashboard Maintenance tab lists every routine as a card with a status chip (ok/off/failing/never ran/overdue), schedule, last/next run, result or error, the off reason with a link to its setting, and a confirmed "Run now" only for runnable routines (T-263)
+
+## v0.6.8 (2026-12-16)
+- T-297: tighter week pacing: `billing.pace_week_full` (0.05) and `billing.pace_week_slow` (0.10) replace `pace_margin_week` (still read); `koi usage` shows `week: 38% used, 14% passed, 24 ahead (limit +10)`.
+
 ## v0.6.7 (2026-12-16)
 
 - T-300: finish before starting: parked conflict resolvers are retried before any new start and reserve the next free slot; `limits.max_merging` (default 2) holds new builds while more tickets wait in Merging; an integrate conflict on a ticket in Merging starts the resolver path at once.

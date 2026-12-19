@@ -90,7 +90,8 @@ class BillingConfig:
     max_parallel: int = 2
     reserve_for_me: float = 0.3  # subscription: share of each limit window left for interactive use
     pace: str = "even"  # subscription: even (session and week) | session | week | burst (use it as fast as possible)
-    pace_margin_week: float = 0.1  # subscription: the week may run this far ahead of its elapsed share
+    pace_week_full: float = 0.05  # subscription: full speed while the week is at most this far ahead of its elapsed share
+    pace_week_slow: float = 0.10  # ...1 agent up to this far ahead (total), wait beyond
     slow_band: float = 0.2  # subscription: drop to 1 agent this far below the stop line
     per_ticket_usd: float = 5.0  # api mode caps
     per_day_usd: float = 30.0
@@ -113,12 +114,15 @@ class LimitsConfig:
     max_bounces: int = 3  # review/test rejections before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_background: int = 2  # non-AI commands (tests, rule commands) that may run at once in the background pool
+    max_checks: int = 1  # full checks (after the tester) that run at once; the others wait their turn (no AI)
     verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
     max_merging: int = 2  # more tickets than this waiting in Merging hold new programmer/uiux starts (finish before starting)
     conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
     max_same_file: int = 3  # most in-flight tickets that may touch the same file (touches is a preference, not a lock)
+    learn_turns: bool = True  # size each run's turn cap from past turns of this role and complexity (role max_turns is the floor)
+    max_turns_cap: int = 0  # highest learned turn cap (0 = 3x the role's max_turns)
     tick_seconds: int = 5
     remote_sync_minutes: int = 5
 
@@ -362,6 +366,19 @@ def _build_workflow(raw: Any, servers: dict | None = None, skills: Any = None) -
     return wf
 
 
+def _legacy_billing(data: Any) -> Any:
+    """`billing.pace_margin_week` (before T-297) maps to pace_week_full=margin, pace_week_slow=margin+0.05."""
+    if not isinstance(data, dict) or "pace_margin_week" not in data:
+        return data
+    data = dict(data)
+    m = data.pop("pace_margin_week")
+    if isinstance(m, bool) or not isinstance(m, (int, float)) or not 0 <= m <= 1:
+        raise ValueError("billing.pace_margin_week must be a number between 0 and 1")
+    data.setdefault("pace_week_full", m)
+    data.setdefault("pace_week_slow", min(m + 0.05, 1))
+    return data
+
+
 def _build(cls, data: dict[str, Any] | None):
     data = data or {}
     known = {f.name for f in fields(cls)}
@@ -578,7 +595,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         repo=Path(proj["repo"]).expanduser(),
         dir=paths.project_dir(name),
         state_dir=paths.project_state_dir(name),
-        billing=_build(BillingConfig, raw.get("billing")),
+        billing=_build(BillingConfig, _legacy_billing(raw.get("billing"))),
         runner=_build(RunnerConfig, raw.get("runner")),
         limits=_build(LimitsConfig, raw.get("limits")),
         git=_build(GitConfig, raw.get("git")),
@@ -605,9 +622,12 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("billing.mode must be 'subscription' or 'api'")
     if cfg.billing.pace not in ("even", "session", "week", "burst"):
         raise ValueError("billing.pace must be 'even', 'session', 'week' or 'burst'")
-    if not isinstance(cfg.billing.pace_margin_week, (int, float)) or isinstance(cfg.billing.pace_margin_week, bool) \
-            or not 0 <= cfg.billing.pace_margin_week <= 1:
-        raise ValueError("billing.pace_margin_week must be a number between 0 and 1")
+    full, slow = cfg.billing.pace_week_full, cfg.billing.pace_week_slow
+    for k, v in (("pace_week_full", full), ("pace_week_slow", slow)):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1:
+            raise ValueError(f"billing.{k} must be a number between 0 and 1")
+    if full > slow:
+        raise ValueError("billing.pace_week_full must not be larger than billing.pace_week_slow")
     if cfg.runner.kind not in ("docker", "local"):
         raise ValueError("runner.kind must be 'docker' or 'local'")
     if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
@@ -699,11 +719,14 @@ limits:
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
   max_background: 2         # long non-AI commands (tests, git refresh) running at once beside the agents (min 1)
+  max_checks: 1             # full checks running at once (each uses verify_cpus); more slow each other down until they time out
   verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
   max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
   plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
   max_same_file: 3          # most in-flight tickets that may touch the same file; they merge later (CHANGELOG.md never counts)
+  learn_turns: true         # size each run's turn cap from past runs (role max_turns is the floor; false = fixed cap)
+  max_turns_cap: 0          # highest learned turn cap (0 = 3x the role's max_turns)
 
 git:
   remote: origin
