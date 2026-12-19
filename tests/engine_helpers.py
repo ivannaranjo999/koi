@@ -1,0 +1,56 @@
+"""Shared helpers for the tests/test_engine*.py files."""
+
+from koi.budget import Gate
+from koi.engine import Engine
+from koi.store import Store
+
+from conftest import FakeRunner, git, settle, write_result
+
+
+class FixedBudget:
+    def __init__(self, allowed=2, resume_at=None):
+        self.allowed, self.resume_at = allowed, resume_at
+
+    def gate(self, fresh=False):
+        return Gate(self.allowed, "test", self.resume_at)
+
+    def ticket_over_budget(self, tid):
+        return False
+
+    def run_budget_usd(self, tid):
+        return None
+
+
+def make_engine(cfg, script, budget=None):
+    store = Store(cfg.db_path)
+    return Engine(cfg, runner=FakeRunner(script), budget=budget or FixedBudget(),
+                  notifier=lambda *a, **k: store.event("notice", a[0]), store=store)
+
+
+def happy_agent(role, spec, verdicts=None):
+    repo = spec.workdir / "repo"
+    if role == "planner":
+        write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan"}, "# plan\nstep 1\n")
+    elif role == "programmer":
+        (repo / "feature.py").write_text(f"print('hi')  # run {spec.run_id}\n")
+        git("add", ".", cwd=repo)
+        git("commit", "-q", "-m", f"{spec.ticket_id}: feature", cwd=repo)
+        write_result(spec, {"status": "success", "summary": "built"})
+    elif role == "reviewer":
+        assert "feature.py" in (spec.workdir / "ctx" / "diff.patch").read_text()
+        verdict = verdicts.pop(0) if verdicts else "approve"
+        write_result(spec, {"status": "success", "verdict": verdict, "summary": "reviewed"})
+    elif role == "tester":
+        write_result(spec, {"status": "success", "verdict": "pass", "summary": "tested"})
+
+
+def run_until_quiet(engine, ticks=20):
+    for _ in range(ticks):
+        engine.tick()
+        settle(engine)
+
+
+def _planned(e):
+    t = e.board.create("Job")
+    e.board.update(t.id, status="planned", role="programmer")
+    return t
