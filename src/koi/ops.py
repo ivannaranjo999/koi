@@ -121,6 +121,7 @@ def gate_text(gate_info, running: int | None = None, with_resume: bool = True, w
     resume_added = False
     if isinstance(allowed, int) and isinstance(mx, int) and running is not None:
         if allowed == 0 and running > 0:
+            # "until <time>" is part of the Pausing sentence, so it stays even with with_resume=False
             text = (f"Pausing: the {running} running agent{'s' if running != 1 else ''} "
                     f"{'finishes' if running == 1 else 'finish'}, then koi waits" + (f" until {when}" if when else ""))
             resume_added = True
@@ -143,7 +144,11 @@ def gate_line(gate_info, running: int | None = None, with_resume: bool = True, w
 
 
 def gate_info_of(gate, max_parallel: int, running: int) -> dict:
-    """Structured gate (same keys as the supervisor's `gate_info`) for callers without a supervisor (Telegram, engine)."""
+    """Structured gate (same keys as the supervisor's `gate_info`) for callers without a supervisor (Telegram, engine).
+
+    `max` is this project's `max_parallel`; the supervisor's own `_gate_info` uses the global cap instead.
+    `running` should be `Engine.running_for_gate()` (all projects when the subscription budget is shared).
+    """
     return {"kind": gate.kind or ("full" if gate.allowed >= max_parallel else ""), "allowed": min(gate.allowed, max_parallel),
             "max": max_parallel, "message": gate.message or gate.reason, "reason": gate.reason, "numbers": gate.numbers,
             "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
@@ -220,7 +225,10 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         until = dt.datetime.fromisoformat(store.get("paused_until")).astimezone().strftime("%a %H:%M")
         state += f", waiting until {until}"
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
-    if gl := gate_text(gate_info, running=len(store.active_runs())):
+    gr = gate_info.get("running") if isinstance(gate_info, dict) else None
+    if not isinstance(gr, int) or isinstance(gr, bool):  # old state.json or no supervisor: this project's runs
+        gr = len(store.active_runs())
+    if gl := gate_text(gate_info, running=gr):
         lines.append(f"  {gl}")
     if cfg.runner.kind == "docker":
         from koi import lifecycle

@@ -475,3 +475,31 @@ def test_status_text_shows_week_line(cfg, tmp_path):
     store = Store(tmp_path / "s.db")
     text = ops.status_text(cfg, store, Board(tmp_path / "board"), True, usage=u)
     assert "week: 38% used, 14% passed" in text and "(limit +10)" in text
+
+
+# --- T-298: Gate.numbers (comma style, for the "Slowed to A of M agents: <numbers>" wording) ------------------
+def test_gate_numbers_for_each_slowdown_kind(cfg, tmp_path):
+    g = _paced(cfg, tmp_path, 25, 10).gate()  # session pace, slightly ahead
+    assert g.kind == "session_pace" and g.numbers == "session 25% used, 10% of the window passed"
+    assert _paced(cfg, tmp_path, 41, 10).gate().numbers == "session 41% used, 10% of the window passed"
+    assert _paced(cfg, tmp_path, 35, 0, resets=None).gate().numbers == "session 35% used, reset time unknown"
+    cfg.billing.max_parallel = 3
+    g = _sub(cfg, tmp_path, 55, 20).gate()
+    assert g.kind == "slow_band" and g.numbers.startswith("usage ") and "% line" in g.numbers
+    g = _sub(cfg, tmp_path, 40, 71).gate()
+    assert g.kind == "stop_line" and g.numbers.startswith("usage ") and "reached the" in g.numbers
+    g = SubscriptionBudget(cfg, Store(tmp_path / "db2.sqlite"), fetch=lambda: None).gate()
+    assert g.kind == "usage_unknown" and g.numbers
+
+
+def test_gate_numbers_week_pace_has_ahead(cfg, tmp_path):
+    from koi.budget import WEEK_SECONDS
+    resets = _END
+    now = resets - dt.timedelta(seconds=WEEK_SECONDS * 0.8)  # 20% of the week passed
+    u = usage.Usage(session=usage.Window(1, now + dt.timedelta(hours=4)), weeks=[usage.Window(40, resets)],
+                    subscription=True)
+    cfg.billing.max_parallel = 3
+    cfg.billing.pace = "even"
+    g = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: u, clock=lambda: now).gate()
+    assert g.kind == "week_pace", g
+    assert g.numbers.startswith("week 40% used, 20% of the week passed, 20 ahead (limit +")

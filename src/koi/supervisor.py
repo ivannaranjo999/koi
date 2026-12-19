@@ -228,6 +228,8 @@ class Supervisor:
 
         for e in self.engines.values():  # finish before starting, in every project, before any other start
             e.global_free = global_free
+            # one subscription budget limits every project, so its gate counts agents across all of them
+            e.running_total = self.running_total if self.sub_budget is not None and getattr(e, "budget", None) is self.sub_budget else None
             try:
                 reserved[e.cfg.name] = e.prepare_schedule()
             except Exception:
@@ -441,7 +443,11 @@ class Supervisor:
                 "message": message, "reason": gate.reason,
                 "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
-                "running": sum(len(e.store.active_runs()) for e in self.engines.values())}
+                "running": self.running_total()}
+
+    def running_total(self) -> int:
+        """Agents running across all projects (the shared subscription gate counts these)."""
+        return sum(len(e.store.active_runs()) for e in self.engines.values())
 
     def write_state(self, running: bool = True) -> None:
         usage = self.sub_budget._cache if self.sub_budget else None

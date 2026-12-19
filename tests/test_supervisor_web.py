@@ -895,3 +895,25 @@ def test_supervisor_bug_ranks_before_higher_priority_feature(home, tmp_path):
     bug = e.board.create("Bug", status="planned", role="programmer", priority=2, kind="bug")
     sup.schedule()
     assert [s[1] for s in started] == [bug.id]
+
+
+def test_gate_running_is_counted_across_projects(home, tmp_path):
+    """T-298: one subscription budget limits every project, so its gate counts runs in all of them."""
+    from koi.budget import Gate
+    for name in ("alpha", "beta"):
+        projects.init_project(make_repo(tmp_path, name), name)
+    sup, _ = supervisor()
+    sup.refresh_projects()
+    a, b = sup.engines["alpha"], sup.engines["beta"]
+    a.store.add_run("T-001", "programmer", "sonnet")
+    b.store.add_run("T-001", "programmer", "sonnet")
+    b.store.add_run("T-002", "programmer", "sonnet")
+    assert sup.running_total() == 3
+    gi = sup._gate_info(Gate(1, "why", kind="slow_band", message="m", numbers="n"), 3)
+    assert gi["running"] == 3 and gi["numbers"] == "n"
+    assert a.running_for_gate() == 1  # before schedule(): this project only
+    sup.schedule()
+    assert a.running_total is not None and a.running_for_gate() == 3 and b.running_for_gate() == 3
+    a.note_gate(Gate(1, "slow now", kind="slow_band", message="Slowed to 1 of 3 agents: m", numbers="n"))
+    d = [x for x in a.store.decisions() if x["kind"] == "pacing"][0]
+    assert d["reason"].startswith("Slowing down: 3 agents running, no new agent starts until 2 finish")

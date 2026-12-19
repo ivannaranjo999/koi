@@ -175,6 +175,8 @@ class Engine:
                  bot=None):
         self.cfg = cfg
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
+        # set by the Supervisor on engines sharing its subscription budget: agents running across all projects
+        self.running_total: Callable[[], int] | None = None
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()
@@ -1184,6 +1186,12 @@ class Engine:
         except Exception as e:  # noqa: BLE001
             self.store.event("runner_gate", f"probe error: {type(e).__name__}: {e}")
 
+    def running_for_gate(self) -> int:
+        """Running agents the budget gate counts: all projects when the budget is shared, else this project."""
+        if self.running_total is not None:
+            return self.running_total()
+        return len(self.store.active_runs())
+
     def note_gate(self, gate) -> None:
         """Record a budget gate evaluation: events on reason changes, and the usage-read warning.
 
@@ -1202,7 +1210,7 @@ class Engine:
             self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
         if gate.reason != self._last_gate_reason:
             self.store.event("budget", gate.reason)
-            text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, len(self.store.active_runs())),
+            text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
                                  with_resume=False, with_setting=False)
             self._decide("pacing", f"{gate.allowed} slot(s)", text or gate.reason)
             self._last_gate_reason = gate.reason
