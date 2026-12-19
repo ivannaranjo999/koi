@@ -1423,6 +1423,7 @@ class Engine:
         """Steps before any start, run by Supervisor.schedule (T-323): close split
         parents, settle brain notes, finish-first. Returns the ids whose slot stays reserved for the resolver."""
         self.reasons.clear()
+        self.ranked = []  # paused ticks return before candidates() sets it (no stale rank)
         self.started_tick = []
         self._close_split_parents()
         self._settle_brain_pending()

@@ -246,7 +246,8 @@ class Supervisor:
         total = self.gcfg.max_agents_total
         used = sum(len(x.store.active_runs()) for x in self.engines.values())
         for e, t in self._cands:
-            if any(r["ticket_id"] == t.id for r in e.store.active_runs()) or e.reasons.for_ticket(t.id):
+            if (t.id in e.started_tick or any(r["ticket_id"] == t.id for r in e.store.active_runs())
+                    or e.reasons.for_ticket(t.id)):
                 continue
             n = len(e.store.active_runs())
             if e.usage_paused() and not e.is_command_role(e.role_for(t)):

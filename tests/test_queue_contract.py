@@ -137,7 +137,7 @@ def test_snapshot_shape_and_rank(cfg):
     entry = snap["waiting"][0]["entries"][0]
     assert entry["id"] == "T-002" and entry["rank"] == 2
     assert entry["lost_to"]["part"] == "number" and entry["lost_to"]["ticket"] == "T-001"
-    assert "P3" in entry["tags"] or any(t.startswith("P") for t in entry["tags"])
+    assert any(t.startswith("P") for t in entry["tags"])
 
 
 def test_snapshot_error_never_stops_the_tick(cfg, monkeypatch):
@@ -159,3 +159,13 @@ def test_unknown_code_gets_generic_info():
     assert [r.code for r in c.for_ticket("T-1")] == ["b", "a"] and len(c.all()) == 2
     c.clear()
     assert c.all() == []
+
+
+def test_paused_tick_keeps_no_stale_rank(cfg):
+    e, _ = s_no_slot(cfg)
+    e.tick()
+    assert any(en["rank"] for g in _snap(e)["waiting"] for en in g["entries"])
+    e.store.set("paused", "1")
+    e.tick()
+    snap = _snap(e)
+    assert all(en["rank"] is None for g in snap["waiting"] for en in g["entries"])
