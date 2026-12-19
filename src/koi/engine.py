@@ -2389,6 +2389,7 @@ class Engine:
             self.store.event("learning_error", f"could not record run quality: {e}", tid)
 
     def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress") -> None:
+        self._clear_merge_ctx(t.id)
         self._judge(t.id, CODING_ROLES, 0)
         bounces = int(t.meta.get("bounces") or 0) + 1
         extra: dict = {}
@@ -2603,7 +2604,7 @@ class Engine:
         g, repo = self.cfg.git, self.cfg.repo
         if t.id in self._merges or not self._merge_slot_free() or self._runner_gate_closed():
             return False  # already prepared (its verify runs in the background), or no room for another
-        self._kept_resolution.discard(t.id)  # a merge starting from scratch carries no earlier kept resolution
+        self._clear_merge_ctx(t.id)  # a merge starting from scratch carries no earlier kept resolution
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
             self._needs_human(t, "ready to merge but its branch is missing")
@@ -2631,7 +2632,7 @@ class Engine:
             base = gitops.base_ref(repo, g.remote, g.work_branch)
             gitops.prepare_workspace(repo, ws, base, None)
             gitops.enable_rerere(ws, paths.rerere_dir(self.cfg.name))
-            self._prep_base[t.id] = self._base_sha()  # what this merge is prepared on
+            self._set_merge_ctx(t.id, base=self._base_sha())  # what this merge is prepared on
             return self._merge_from(t, members, ws, 0, remote, {})
         except gitops.GitError as e:
             self.notify(f"{t.id}: auto-merge failed, will retry: {e}", t.id, kind="error")
@@ -2651,6 +2652,47 @@ class Engine:
             return os.getloadavg()[0] <= 2 * (os.cpu_count() or 1)
         except (OSError, AttributeError):
             return True
+
+    def _merge_ctx(self, tid: str) -> dict:
+        """What the keep path needs of a prepared merge: {"base": sha, "kept": bool}. Memory first, else the store
+        (it survives a koi restart); {} when unknown."""
+        if tid in self._prep_base or tid in self._kept_resolution:
+            return {"base": self._prep_base.get(tid), "kept": tid in self._kept_resolution}
+        try:
+            v = json.loads(self.store.get(f"merge_ctx:{tid}") or "null")
+        except ValueError:
+            v = None
+        return v if isinstance(v, dict) else {}
+
+    def _set_merge_ctx(self, tid: str, base: str | None, kept: bool | None = None) -> None:
+        if kept is None:
+            kept = tid in self._kept_resolution or bool(self._merge_ctx(tid).get("kept"))
+        self._prep_base[tid] = base
+        if kept:
+            self._kept_resolution.add(tid)
+        else:
+            self._kept_resolution.discard(tid)
+        self.store.set(f"merge_ctx:{tid}", json.dumps({"base": base, "kept": bool(kept)}))
+
+    def _clear_merge_ctx(self, tid: str) -> None:
+        self._prep_base.pop(tid, None)
+        self._kept_resolution.discard(tid)
+        if self.store.get(f"merge_ctx:{tid}"):
+            self.store.set(f"merge_ctx:{tid}", None)
+
+    def _merges_in_flight(self) -> list[str]:
+        """Ids of every merge in flight in any form: preparing/verifying (`_merges`), pushing, parked for the
+        conflict resolver, or a resolver run active (also after a restart, from the store)."""
+        ids = set(self._merges) | set(self._parked_merge)
+        if self._landing:
+            ids.add(str(self._landing))
+        ids |= {str(r["ticket_id"]) for r in self.store.active_runs() if r["role"] == "resolver" and r["ticket_id"]}
+        try:
+            ids |= {t.id for t in self.board.tickets() if t.status == "ready_to_merge"
+                    and self.store.get(f"merge_parked:{t.id}")}
+        except Exception:
+            pass
+        return sorted(ids, key=lambda i: (len(i), i))
 
     def _base_sha(self) -> str | None:
         g = self.cfg.git
@@ -2740,7 +2782,7 @@ class Engine:
         ws = self._adopt_ws(t, ws)
         members = ctx.pop("members", None) or [t]
         self._merges[t.id] = {"kind": kind, "ticket": t.id, "ws": ws, "remote": remote,
-                              "members": [m.id for m in members], "base": self._prep_base.get(t.id),
+                              "members": [m.id for m in members], "base": self._merge_ctx(t.id).get("base"),
                               "verify_t0": time.monotonic(), **ctx}
         cmd, cpus = self._verify_plan(ws, related=kind == "merge")
         timeout = g.verify_timeout_min * 60
@@ -2914,7 +2956,7 @@ class Engine:
         shutil.rmtree(ws, ignore_errors=True)
         gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), None)
         gitops.enable_rerere(ws, paths.rerere_dir(self.cfg.name))
-        self._prep_base[t.id] = new_base
+        self._set_merge_ctx(t.id, base=new_base)
         info2 = gitops.git("rev-parse", "HEAD", cwd=ws)
         replay: dict[str, dict] = {}
         for m in members:
@@ -2972,8 +3014,7 @@ class Engine:
             shutil.rmtree(ws, ignore_errors=True)
             return self.merge(t)
         info2 = str(res)
-        self._prep_base[t.id] = new_base
-        self._kept_resolution.add(t.id)
+        self._set_merge_ctx(t.id, base=new_base, kept=True)
         if not (mine & landed):
             self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): resolved merge kept, "
                                       "no overlap, test result reused (no AI)", t.id)
@@ -3051,13 +3092,23 @@ class Engine:
         try:
             gitops.publish_merge(repo, ws, info, remote, g.work_branch)
         except gitops.GitError:
-            old = self._prep_base.get(t.id)
+            old = self._merge_ctx(t.id).get("base")
             if remote:
                 gitops.fetch_remote(repo, remote)
             now = self._base_sha()
+            recovered = False
+            if not old and now:  # the context was lost (koi restarted): the merge itself says what it was built on
+                try:
+                    gitops.git("fetch", "-q", str(repo), f"+{gitops.base_ref(repo, g.remote, g.work_branch)}"
+                               ":refs/remotes/origin/main", cwd=ws)
+                    old = gitops.merge_base(ws, info, now)
+                    recovered = True
+                except gitops.GitError:
+                    old = None
             if not (old and now and now != old):
                 raise
-            self.store.event("merge", f"push rejected, base moved ({old[:8]} -> {now[:8]})", t.id)
+            self.store.event("merge", f"push rejected, base moved ({old[:8]} -> {now[:8]})"
+                             + ("; base recovered from the merge" if recovered else ""), t.id)
             return self._remerge(t, members, ws, info, remote, resolved, old, tries)
         finally:
             self._landing = None
@@ -3084,7 +3135,7 @@ class Engine:
             if reused:
                 self.store.event("check", f"verify reused from koi check {reused}", m.id)
             self.store.set(f"check_result:{m.id}", None)
-            kept = t.id in self._kept_resolution
+            kept = bool(self._merge_ctx(t.id).get("kept"))
             self._decide("merge", "merged", (f"verify reused from koi check {reused}, " if reused else "checks passed, ")
                          + f"merged into {g.work_branch}{together}"
                          + (", resolved merge kept after the base moved (no AI)" if kept else "")
@@ -3097,8 +3148,8 @@ class Engine:
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
         for m in members:
-            self._kept_resolution.discard(m.id)
-        self._kept_resolution.discard(t.id)
+            self._clear_merge_ctx(m.id)
+        self._clear_merge_ctx(t.id)
         if grouped:
             self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
         else:
@@ -4122,8 +4173,7 @@ class Engine:
         checkout, so it may happen while agents run. A failure is retried after `remote_sync_minutes` and notified
         once per distinct error."""
         g = self.cfg.git
-        if self._merges or self._landing:
-            ids = sorted(self._merges) or [str(self._landing)]
+        if (ids := self._merges_in_flight()):
             routines.report(self, "auto_release", True, f"waiting: merge in flight ({', '.join(ids)})")
             return
         try:
