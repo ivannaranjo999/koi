@@ -410,7 +410,7 @@ class Supervisor:
             from koi.release import ReleaseError
 
             try:
-                return f"{name}: released v{self.engines[name].release(req.get('version') or None)}"
+                return f"{name}: released v{self.engines[name].release(req.get('version') or None, by='dashboard')}"
             except (ReleaseError, GitError) as e:
                 raise ValueError(f"{name}: release failed: {e}") from None
         if kind == "self_update":  # a release made by `koi release` (another process): restart on it

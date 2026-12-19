@@ -17,6 +17,7 @@ import shutil
 import threading
 import time
 import traceback
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, fields as dc_fields
 from pathlib import Path
@@ -1086,6 +1087,17 @@ class Engine:
                     return True
             return False
 
+        pairs = self._pingpong_pairs()
+
+        def pp_hold(t: Ticket) -> str:
+            """The pair (as 'A+B') whose files this new, `touches`-declaring ticket overlaps, else ''."""
+            if not pairs or not t.touches or t.meta.get("branch"):
+                return ""
+            for a, b, fl in pairs:
+                if t.id not in (a, b) and touches_overlap(ops.effective_touches(self.cfg.repo, t), fl):
+                    return f"{a}+{b}"
+            return ""
+
         merging = sum(1 for x in tickets if x.status == "ready_to_merge")
         wip_full = merging > max(0, int(getattr(self.cfg.limits, "max_merging", 2)))
         out = []
@@ -1114,6 +1126,10 @@ class Engine:
                              t.id, once=True)
                 if routines.load_state(self, "image_rebuild_after_release").get("last_result") != f"{role} held":
                     routines.report(self, "image_rebuild_after_release", True, f"{role} held")
+                continue
+            if held_by := pp_hold(t):
+                self._decide("start", "wait", f"{role} waits: its files overlap the ping-pong pair {held_by} "
+                             "(they conflicted twice); it starts when both landed", t.id, once=True)
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
@@ -2520,6 +2536,39 @@ class Engine:
                     kind="needs_human")
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to or t.status})
 
+    # ------------------------------------------------------------ ping-pong (T-308)
+    def _pairs_state(self) -> dict:
+        try:
+            return json.loads(self.store.get("conflict_pairs") or "{}")
+        except ValueError:
+            return {}
+
+    def _record_pair(self, tid: str, base_ids: list[str], files: list[str]) -> None:
+        """A conflict of `tid` with the base-side tickets `base_ids` was resolved: count the pairs."""
+        others = [b for b in base_ids if b != tid]
+        if not others:
+            return
+        state = self._pairs_state()
+        before = {(a, b) for a, b, _ in conflicts.pingpong(state)}
+        for b in others:
+            state = conflicts.record_pair(state, tid, b, files)
+        self.store.set("conflict_pairs", json.dumps(state))
+        for a, b, fl in conflicts.pingpong(state):
+            if (a, b) not in before:
+                self._decide("conflict", "pingpong", f"{a} and {b} conflicted twice on {', '.join(fl)}: they land "
+                             "together or back-to-back, new work on those files waits", tid)
+
+    def _pingpong_pairs(self) -> list[tuple[str, str, list[str]]]:
+        """Flagged pairs; pairs with both members done or gone are cleared from the store."""
+        state = self._pairs_state()
+        if not state:
+            return []
+        open_ids = {t.id for t in self.board.tickets() if t.status != "done"}
+        kept = conflicts.prune_pairs(state, open_ids)
+        if kept != state:
+            self.store.set("conflict_pairs", json.dumps(kept) if kept else None)
+        return conflicts.pingpong(kept)
+
     # ------------------------------------------------------------ ship groups
     def ship_group(self, t: Ticket) -> tuple[list[Ticket], list[str]]:
         """The tickets that merge together with `t`: `ships_with` in both directions, transitively.
@@ -2528,9 +2577,16 @@ class Engine:
         tickets = {x.id: x for x in self.board.tickets()}
         tickets.setdefault(t.id, t)
         seen, missing, todo = {t.id}, set(), [t.id]
+        implicit: dict[str, set[str]] = {}
+        for a, b, _ in self._pingpong_pairs():  # ping-pong pairs ship together once both are ready (T-308)
+            if all(i in tickets and tickets[i].status == "ready_to_merge" and tickets[i].meta.get("branch")
+                   for i in (a, b)):
+                implicit.setdefault(a, set()).add(b)
+                implicit.setdefault(b, set()).add(a)
         while todo:
             cur = todo.pop()
-            links = set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with}
+            links = (set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with}
+                     | implicit.get(cur, set()))
             for pid in links - seen:
                 seen.add(pid)
                 if pid in tickets:
@@ -2765,7 +2821,9 @@ class Engine:
         """The rule commands ran in the mid-merge ws: conclude, or resolver, or the programmer."""
         m = members[at]
         if not rules.remaining:
+            base_ids = conflicts.base_ticket_ids(ws, files)  # needs MERGE_HEAD: before the merge is concluded
             gitops.conclude_merge(ws)
+            self._record_pair(m.id, base_ids, files)
             resolved[m.id] = {"how": "auto", "extra": []}
             self._conflict_event(m.id, "auto", files, ", ".join(sorted({r for _, r in rules.applied})))
             return self._merge_from(t, members, ws, at + 1, remote, resolved)
@@ -3600,6 +3658,7 @@ class Engine:
         resolved = dict(state.get("resolved") or {})
         resolved[t.id] = {"how": "resolver", "extra": extra, "diff": diff, "files": state.get("files") or [],
                           "base_ids": state.get("base_ids") or []}
+        self._record_pair(t.id, list(state.get("base_ids") or []), list(state.get("files") or []))
         self._conflict_event(t.id, "resolver", list(state.get("files") or []),
                              f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
                              f"tries={int(state.get('tries') or 0) + 1} extra={'yes' if extra else 'no'}")
@@ -3797,7 +3856,13 @@ class Engine:
             conflicted = (t.id in self._parked_merge
                           or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
             return (0 if urgent else 1) * 2 + (1 if conflicted else 0)
-        return sorted(ready, key=rank)
+        ordered = sorted(ready, key=rank)
+        for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back (T-308)
+            ids = [t.id for t in ordered]
+            if a in ids and b in ids:
+                i, j = sorted((ids.index(a), ids.index(b)))
+                ordered.insert(i + 1, ordered.pop(j))
+        return ordered
 
     def sync_remote(self, force: bool = False) -> None:
         now = dt.datetime.now(dt.timezone.utc)
@@ -3905,20 +3970,47 @@ class Engine:
                 out.append(t)
         return out
 
-    def release(self, version: str | None = None) -> str:
+    def release(self, version: str | None = None, by: str = "manual") -> str:
         """Release the work branch: merge back release-branch hotfixes, bump versions, roll the changelog,
         with a work branch: one `--no-ff` merge commit `Release vX.Y.Z` on the release branch, verify, tag, push both branches. Never forces.
 
         Everything happens in a fresh workspace; nothing is published unless every step succeeded.
+                Only one release runs per project (a lock file); a second caller gets release_mod.ReleaseBusy.
         Returns the version. Raises release_mod.ReleaseError or gitops.GitError.
         """
+        from koi import release as release_mod
+
+        g = self.cfg.git
+        lock = release_mod.ReleaseLock(self.cfg.release_lock_path, by, (g.verify_timeout_min + 30) * 60)
+        with lock:  # not held over the notify and the self-update (that may exec koi with this pid)
+            if lock.stale_reason:
+                self.store.event("release_lock_stale", lock.stale_reason)
+            new_version, tag, included = self._release_locked(version)
+        work, rel = g.work_branch, g.release_branch
+        ids = [t.id for t in self.unreleased_tickets() if t.id in included]
+        for i in ids:
+            self._mirror_notify(i, "released")
+        self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
+        self.store.set("release_failed_at", None)
+        self.store.set("release_failed_msg", None)
+        self.store.set("release_blocked_since", None)
+        where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
+        self.notify(f"{self.cfg.name} released {tag} ({where})"
+                    + (f": {', '.join(ids)}" if ids else ""), kind="release")
+        if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
+            self._self_update_after_release(tag)
+        return new_version
+
+    def _release_locked(self, version: str | None) -> tuple[str, str, list[str]]:
+        """The release itself, in a workspace of its own; the caller holds the release lock."""
         from koi import release as release_mod
 
         g, repo = self.cfg.git, self.cfg.repo
         work, rel = g.work_branch, g.release_branch
         remote = g.remote if gitops.has_remote(repo, g.remote) else None
-        ws = self.cfg.runs_dir / "release"
-        shutil.rmtree(ws, ignore_errors=True)
+        for old in [self.cfg.runs_dir / "release", *self.cfg.runs_dir.glob("release-*")]:
+            shutil.rmtree(old, ignore_errors=True)  # leftovers: only the lock holder releases
+        ws = self.cfg.runs_dir / f"release-{os.getpid()}-{uuid.uuid4().hex[:8]}"
         included = self._unreleased_ids()
         try:
             if remote:
@@ -4007,19 +4099,7 @@ class Engine:
             self._publish_release(ws, sha, tag, remote, [work] if work == rel else [rel, work])
         finally:
             shutil.rmtree(ws, ignore_errors=True)
-        ids = [t.id for t in self.unreleased_tickets() if t.id in included]
-        for i in ids:
-            self._mirror_notify(i, "released")
-        self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
-        self.store.set("release_failed_at", None)
-        self.store.set("release_failed_msg", None)
-        self.store.set("release_blocked_since", None)
-        where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
-        self.notify(f"{self.cfg.name} released {tag} ({where})"
-                    + (f": {', '.join(ids)}" if ids else ""), kind="release")
-        if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
-            self._self_update_after_release(tag)
-        return new_version
+        return new_version, tag, included
 
     def _partial_release_lines(self, included: list[str]) -> list[str]:
         """`part N of M of T-x` lines for released tickets whose parent idea still has open children."""
@@ -4061,23 +4141,24 @@ class Engine:
     def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str]) -> None:
         """Bring the release commit and tag into the host repo and move the branches; one atomic push."""
         repo = self.cfg.repo
-        gitops.git("fetch", "-q", str(ws), f"+{sha}:refs/koi/release", f"refs/tags/{tag}:refs/tags/{tag}", cwd=repo)
+        ref = f"refs/koi/publish/{tag}"  # per tag: never shared with another publish
+        gitops.git("fetch", "-q", str(ws), f"+{sha}:{ref}", f"refs/tags/{tag}:refs/tags/{tag}", cwd=repo)
         try:
             if remote:
                 # plain push (no +, no lease): the remote refuses anything but a fast-forward; all or nothing
                 gitops.git("push", "-q", "--atomic", remote,
-                           *[f"refs/koi/release:refs/heads/{b}" for b in branches], f"refs/tags/{tag}", cwd=repo)
+                           *[f"{ref}:refs/heads/{b}" for b in branches], f"refs/tags/{tag}", cwd=repo)
                 gitops.fetch_remote(repo, remote)
                 for b in branches:
                     gitops.fast_forward_checkout(repo, remote, b)
             else:
                 for b in branches:
-                    gitops.advance_local_branch(repo, b, "refs/koi/release")
+                    gitops.advance_local_branch(repo, b, ref)
         except gitops.GitError:
             gitops.git("tag", "-d", tag, cwd=repo, check=False)
             raise
         finally:
-            gitops.git("update-ref", "-d", "refs/koi/release", cwd=repo, check=False)
+            gitops.git("update-ref", "-d", ref, cwd=repo, check=False)
 
     def _release_idle(self, everything: list) -> tuple[bool, bool]:
         """(idle, blocked_long): no ticket in an open status; only needs_human ones left and the newest is old."""
@@ -4269,12 +4350,14 @@ class Engine:
         now = dt.datetime.now(dt.timezone.utc)
         if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
             return  # waiting to retry: keep the last (failing) report
-        from koi.release import ReleaseError
+        from koi.release import ReleaseBusy, ReleaseError
 
         try:
-            version = self.release()
+            version = self.release(by="auto")
             self._decide("release", "released", f"released v{version}: {d.reason}", None, {"version": version})
             routines.report(self, "auto_release", True, f"released v{version}")
+        except ReleaseBusy as e:  # another release (manual, button) is running: wait, do not fail
+            routines.report(self, "auto_release", True, f"waiting: {e}")
         except (ReleaseError, gitops.GitError) as e:
             msg = str(e)
             routines.report(self, "auto_release", False, msg,
@@ -4289,12 +4372,14 @@ class Engine:
                 self.notify(f"{self.cfg.name}: automatic release did not happen: {msg}", kind="release_failed",
                             push=not quiet)
 
-    def release_text(self, version: str | None = None) -> str:
+    def release_text(self, version: str | None = None, by: str = "manual") -> str:
         """For `koi release` and Telegram `/release`: release and say what happened, never raises."""
-        from koi.release import ReleaseError
+        from koi.release import ReleaseBusy, ReleaseError
 
         try:
-            return f"released v{self.release(version)}"
+            return f"released v{self.release(version, by=by)}"
+        except ReleaseBusy as e:
+            return f"release not started: {e}"
         except (ReleaseError, gitops.GitError) as e:
             self.store.event("release_failed", str(e)[:500])
             return f"release failed: {e}"

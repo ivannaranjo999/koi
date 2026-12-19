@@ -23,6 +23,7 @@ from pathlib import Path
 
 DB_NAME = "koi.db"
 PID_NAME = "koi.pid"
+RELEASE_LOCK_NAME = "release.lock"
 
 
 def home() -> Path:
