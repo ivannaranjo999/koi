@@ -53,3 +53,51 @@ def test_stage_names_come_from_board_columns():
 def test_stage_selector_follows_board_visibility():
     assert 'document.querySelector(".stagebar").hidden = $("#tab-board").hidden;' in INDEX
     assert "const ids = [...board.querySelectorAll(\".col\")].map(c=>c.dataset.st);" in INDEX
+
+
+def _open_ticket():
+    return INDEX[INDEX.index("async function openTicket"):INDEX.index("async function renderHistory")]
+
+
+def test_sheet_sections_in_order_and_details_fold():
+    body = _open_ticket()
+    titles = ["What and why", "Status and next step", "What it needs from me", "History and decisions", "Cost", '"Code"']
+    pos = [body.index(f'sec({t if t.startswith(chr(34)) else chr(34) + t + chr(34)}') for t in titles]
+    assert pos == sorted(pos)
+    assert body.index('class:"sec details"') > pos[-1]
+    assert "Nothing: no decision is waiting for you." in body
+    for keep in ("/retry", "/pause", "/resume", "/done", "/priority", "/kind", "blockedAnswer"):
+        assert keep in body
+    assert 'class:"scrollx"' in body
+
+
+def test_sheet_is_one_component_with_focus_return_and_trap():
+    assert INDEX.count('classList.add("open")') == 1
+    assert 'class="drawer sheet"' in INDEX and 'class="sheetprog"' in INDEX
+    for name in ("openTicket", "openCommit", "openRun"):
+        m = re.search(rf"function {name}\(.*?\n}}\n", INDEX, re.S)
+        assert "openSheet(" in m.group(0)
+    assert "sheetOpener = document.activeElement" in INDEX
+    assert "sheetOpener.focus()" in INDEX
+    assert 'e.key!=="Tab"' in INDEX and "e.shiftKey" in INDEX
+    assert 'e.key==="Escape"' in INDEX
+
+
+def test_sheet_progress_is_css_only_and_reduced_motion_safe():
+    assert "scroll-timeline:--sheet" in CSS and "timeline-scope:--sheet" in CSS
+    block = CSS[CSS.index("@media (prefers-reduced-motion:no-preference)"):]
+    block = block[:block.index("\n@media", 10)] if "\n@media" in block[10:] else block
+    assert ".sheetprog{animation:koi-progress linear both;animation-timeline:--sheet}" in block
+    static = re.search(r"\.sheetprog\{position:absolute[^}]*\}", CSS).group(0)
+    assert "scaleX(0)" in static and "animation" not in static
+    assert 'addEventListener("scroll"' not in INDEX
+    assert "@media (max-width:700px){\n  .drawer.sheet{width:100%;height:100dvh}" in CSS
+
+
+def test_front_matter_moves_to_details_fold():
+    body = _open_ticket()
+    assert "splitFront(t.text)" in body
+    assert "function splitFront" in INDEX
+    what = body[body.index('sec("What and why"'):body.index('sec("Status')]
+    assert "front" not in what
+    assert "cleanTicketText(front)" in body[body.index('class:"sec details"'):]

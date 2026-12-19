@@ -114,6 +114,7 @@ textarea{resize:vertical;min-height:84px}
     /* sticky header: frosted layer fades in and a thin coral line tracks page scroll */
     header::before{content:"";position:absolute;inset:0;z-index:-1;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;animation:koi-frost linear both;animation-timeline:scroll(root);animation-range:0 90px;pointer-events:none}
     header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);animation:koi-progress linear both;animation-timeline:scroll(root);pointer-events:none}
+    .sheetprog{animation:koi-progress linear both;animation-timeline:--sheet}
   }
 }
 @media (prefers-reduced-motion:reduce){
@@ -497,4 +498,23 @@ table.rows td.act{text-align:right;white-space:nowrap}
   .board{grid-auto-columns:100%;gap:0}
   .col{scroll-snap-stop:always}
   .tk{min-height:56px;padding:12px}
+}
+
+/* ticket sheet (T-258) */
+.sheet{timeline-scope:--sheet}
+.sheet .hd{position:relative}
+.sheet .bd{min-width:0;overflow-x:hidden;overflow-y:auto;scroll-timeline:--sheet block}
+.sheetprog{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);pointer-events:none}
+.sheet .sec{margin:0 0 20px;min-width:0}
+.sheet .sec h2{font-size:15px;margin:0 0 8px}
+.sheet .sec h3{font-size:13px;margin:14px 0 6px}
+.sheet .details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.sheet .details dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px}
+.sheet .details dd{margin:0;overflow-wrap:anywhere}
+.sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.sheet .row{flex-wrap:wrap}
+.sheet .scrollx{overflow-x:auto;max-width:100%}
+@media (max-width:700px){
+  .drawer.sheet{width:100%;height:100dvh}
+  .sheet button,.sheet select,.sheet summary{min-height:44px}
 }
