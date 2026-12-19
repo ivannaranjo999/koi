@@ -1,0 +1,61 @@
+# Queue reasons (T-329)
+
+Every rule that **orders, holds, skips or limits a start** records a structured reason for the tick it applies.
+At the end of each tick koi builds a **queue snapshot** from those reasons and saves it in the project's store
+under key `queue` (JSON). Plain code, no AI. Later tickets add merge-side reasons, `koi queue` / `/api/queue` and
+the dashboard on top of it.
+
+## Reason fields (`koi.queue.Reason`)
+
+| field | meaning |
+| --- | --- |
+| `code` | short id, e.g. `role_limit` (see table); `status:<status>` for a ticket in a status koi does not start |
+| `text` | one plain sentence |
+| `tickets` | tickets it holds; empty = global (holds every ticket) |
+| `blocks` | `start`, `merge` or `release` |
+| `clears_when` | plain text, may be empty |
+| `stage` | workflow status it holds the flow before (pipeline gate icon), or null |
+| `data` | extra facts (holders, deps, ...) |
+
+`to_dict()` also adds `title`, `group` and `icon` from the `CODES` registry. An unknown code is fine: `queue.info`
+returns a generic entry, never an error.
+
+## Snapshot
+
+`{"ts", "now": {"agents_used", "agents_max", "limit", "changes_at"}, "stages": [{status, count, gates}],
+"running", "next", "waiting", "unexplained"}`. Entries have `id, title, status, role, rank, tags, key, lost_to,
+reasons`. `key` holds the named parts of the scheduler sort key (bug, priority, depth, overlap, number);
+`lost_to` names the first part where the ticket lost to the one ranked above it. `running` entries carry
+`model` (`no AI` for command stages and full checks). `waiting` is grouped by the first reason code.
+`unexplained` lists tickets in an active status that are neither running nor started this tick and have no
+reason: it must stay empty (`tests/test_queue_contract.py`). Merge-ready tickets are not checked yet (merge-side
+reasons come later).
+
+## Adding a rule
+
+Where your rule holds or skips a start, call `self._hold(code, text, tid, clears_when=..., stage=...)` next to
+the existing `_decide(...)` (the decisions feed is separate and unchanged). Add the code to `queue.CODES` for a
+title and icon (optional). A rule that forgets to explain itself shows up as `unexplained`.
+
+## Known codes
+
+| code | holds |
+| --- | --- |
+| `paused` | koi is paused (global) |
+| `docker_gate` | Docker is down (global) |
+| `usage_gate` | waiting for tokens; only command stages run |
+| `tool_gate` | an unmetered tool (e.g. codex) reached its own cap |
+| `agents_total` | `max_agents_total` reached across projects |
+| `no_slot` | all `billing.max_parallel` agents in use |
+| `role_limit` | the role's `max_parallel` reached |
+| `resolver_reserved` | the free slot is kept for the conflict resolver |
+| `wip_full` | more than `limits.max_merging` tickets in Merging |
+| `depends_on` | open `depends_on` tickets |
+| `plan_ahead` | enough tickets planned ahead |
+| `same_files` | `limits.max_same_file` tickets already touch the same files |
+| `pingpong` | files of a pair that conflicted twice |
+| `image_rebuild` | the agent image is being rebuilt |
+| `ticket_budget` | the per-ticket budget is used up |
+| `check_running` | the full check runs in the background |
+| `no_role` | the stage has no agent |
+| `status:<status>` | e.g. `status:needs_human`: a person must move it on |

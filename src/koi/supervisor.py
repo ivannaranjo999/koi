@@ -215,6 +215,7 @@ class Supervisor:
         for e in self.engines.values():
             for step, what in e.tick_steps("after"):
                 self._guard(e, step, what)
+            self._guard(e, e.save_queue_snapshot, None)  # last: it describes the tick as it ended (T-329)
 
     def _guard(self, e: Engine, fn, activity: str | None = None) -> None:
         name = getattr(getattr(e, "cfg", None), "name", None)
@@ -230,6 +231,39 @@ class Supervisor:
 
     # ------------------------------------------------------------- scheduling
     def schedule(self) -> None:
+        self._cands: list[tuple[Engine, object]] = []
+        self._reserved: dict[str, list[str]] = {}
+        try:
+            self._schedule()
+        finally:
+            try:
+                self._explain_unstarted()
+            except Exception:
+                pass
+
+    def _explain_unstarted(self) -> None:
+        """Queue contract (T-329): every candidate that did not start gets a reason (the cap, the gate or no slot)."""
+        total = self.gcfg.max_agents_total
+        used = sum(len(x.store.active_runs()) for x in self.engines.values())
+        for e, t in self._cands:
+            if any(r["ticket_id"] == t.id for r in e.store.active_runs()) or e.reasons.for_ticket(t.id):
+                continue
+            n = len(e.store.active_runs())
+            if e.usage_paused() and not e.is_command_role(e.role_for(t)):
+                until = e.paused_until()
+                e._hold("usage_gate", "waiting for tokens", t.id,
+                        clears_when=f"at {until.astimezone().strftime('%a %H:%M')}" if until else "")
+            elif self._reserved.get(e.cfg.name):
+                e._hold("resolver_reserved", "the free slot is kept for the conflict resolver", t.id,
+                        clears_when="when the conflict resolver has started")
+            elif total is not None and used >= total:
+                e._hold("agents_total", f"{used} of {total} agents in use (all projects)", t.id,
+                        clears_when="when an agent finishes")
+            else:
+                e._hold("no_slot", f"{n} of {e.cfg.billing.max_parallel} agents in use", t.id,
+                        clears_when="when an agent finishes")
+
+    def _schedule(self) -> None:
         pending: list[tuple[bool, int, int, int, Engine, object, str]] = []
         reserved: dict[str, list[str]] = {}
 
@@ -259,10 +293,12 @@ class Supervisor:
                 if self.strict:
                     raise
                 continue
+            self._cands.extend((e, t) for t, _ in cands)
             for k, (t, role) in enumerate(cands):
                 pending.append((t.kind != "bug", t.priority, k, order, e, t, role))  # fair: interleave projects at equal priority
         if not pending:
             return
+        self._reserved = reserved
         pending.sort(key=lambda p: p[:4])  # bugs first, then priority (as Engine.candidates)
 
         active = {name: len(e.store.active_runs()) for name, e in self.engines.items()}
