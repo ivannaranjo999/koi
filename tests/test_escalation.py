@@ -156,3 +156,11 @@ def test_drop_infra_floors(cfg):
     e.store.update_run(rid, status="failed", outcome="infra")
     e.drop_infra_floors()  # once per process
     assert e.board.get(c.id).meta["min_tiers"] == {"programmer": "large"}
+
+
+def test_replan_keeps_floor_when_reason_mentions_docker(cfg):
+    e = _e(cfg)
+    t = e.board.create("X", complexity="small")
+    e.board.update(t.id, attempts=4, role="programmer")
+    e._replan(e.board.get(t.id), "reviewer rejected: docker image lacks git")
+    assert e.board.get(t.id).meta["min_tiers"]

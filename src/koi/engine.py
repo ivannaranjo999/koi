@@ -2517,8 +2517,7 @@ class Engine:
         w = why.lower()
         return not any(x in w for x in ("out of turns", "timed out", "timeout", "stall", "usage", "rate limit",
                                         "conflict", "docs only", "no branch", "without any commits",
-                                        "could not start", "infra", "docker", "machine or container stopped",
-                                        "install failed", "network"))
+                                        "could not start:", "machine or container stopped"))
 
     def _replan(self, t: Ticket, why: str, floor_role: str | None = None) -> None:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
