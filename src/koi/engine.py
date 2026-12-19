@@ -280,8 +280,12 @@ class Engine:
                     continue
                 runs = self.store.runs(t.id, limit=500)
                 for role in sorted(roles):
-                    failed = [r for r in runs if r["role"] == role and r["status"] == "failed"]
-                    if not failed or any(r["outcome"] not in INFRA_OUTCOMES for r in failed):
+                    mine = [r for r in runs if r["role"] == role]
+                    failed = [r for r in mine if r["status"] == "failed"]
+                    # A finished run (e.g. a bounced one: success, quality 0) or a non-infra failure may be the
+                    # floor's real origin; look at outcome/status, not quality (old start failures were judged 0).
+                    if (not failed or any(r["outcome"] not in INFRA_OUTCOMES for r in failed)
+                            or any(r["status"] == "finished" for r in mine)):
                         continue  # unknown or real origin: keep it
                     cur = self.board.get(t.id)
                     kept = dict(cur.meta.get("min_tiers") or {})

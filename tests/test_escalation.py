@@ -150,12 +150,38 @@ def test_drop_infra_floors(cfg):
     assert not e.board.get(a.id).meta["min_tiers"]
     assert e.board.get(b.id).meta["min_tiers"] == {"programmer": "large"}
     assert e.board.get(c.id).meta["min_tiers"] == {"programmer": "large"}
-    assert "floor dropped" in ops.decisions_text(e.store, a.id) or "dropped the large floor" in ops.decisions_text(e.store, a.id)
+    assert "dropped the large floor of programmer" in ops.decisions_text(e.store, a.id)
     e.board.update(c.id, min_tiers={"programmer": "large"})
     rid = e.store.add_run(c.id, "programmer", "sonnet")
     e.store.update_run(rid, status="failed", outcome="infra")
     e.drop_infra_floors()  # once per process
     assert e.board.get(c.id).meta["min_tiers"] == {"programmer": "large"}
+
+
+def test_drop_infra_floors_keeps_bounce_floor(cfg):
+    e = _e(cfg)
+    t = e.board.create("X", complexity="medium")
+    e.board.update(t.id, min_tiers={"programmer": "large"})
+    rid = e.store.add_run(t.id, "programmer", "sonnet")
+    e.store.update_run(rid, status="finished", outcome="success", quality=0)  # bounced run
+    rid = e.store.add_run(t.id, "programmer", "sonnet")
+    e.store.update_run(rid, status="failed", outcome="start_failed")
+    e.drop_infra_floors()
+    assert e.board.get(t.id).meta["min_tiers"] == {"programmer": "large"}
+
+
+def test_retry_resets_infra_failures(cfg):
+    e = _e(cfg)
+    _start_fails(e)
+    t = e.board.create("X", complexity="medium")
+    e.board.update(t.id, role="programmer", status="planned")
+    for _ in range(3):
+        e.try_start(e.board.get(t.id), "programmer")
+    assert e.board.get(t.id).status == "needs_human"
+    ops.retry(e.board, t.id)
+    e.try_start(e.board.get(t.id), "programmer")
+    t = e.board.get(t.id)
+    assert t.status == "planned" and int(t.meta["infra_failures"]) == 1
 
 
 def test_replan_keeps_floor_when_reason_mentions_docker(cfg):
