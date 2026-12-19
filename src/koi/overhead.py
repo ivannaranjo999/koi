@@ -229,10 +229,46 @@ def resolver_runs_saved(store, since_iso: str | None = None) -> int:
     return n
 
 
+def ticket_resolver(store, tid: str, max_runs: int = 0) -> dict | None:
+    """Resolver effort of one ticket (None without runs): counter `resolver_runs:<id>`, else resolver `runs` rows."""
+    import json
+    try:
+        data = json.loads(store.get(f"resolver_runs:{tid}") or "null")
+    except (TypeError, ValueError):
+        data = None
+    if isinstance(data, dict):
+        n, cost = int(data.get("runs") or 0), float(data.get("cost") or 0.0)
+    else:  # no counter key: count the runs rows
+        rows = store.db.execute("SELECT COUNT(*), COALESCE(SUM(cost_usd), 0) FROM runs WHERE ticket_id = ? AND role = 'resolver'",
+                                (tid,)).fetchone()
+        n, cost = int(rows[0]), float(rows[1])
+    if n <= 0:
+        return None
+    of = str(max_runs) if max_runs > 0 else "unlimited"
+    return {"runs": n, "max": max_runs, "cost": round(cost, 4),
+            "text": f"resolver runs {n} of {of} (${cost:.2f})"}
+
+
+def resolver_block(store, since_iso: str | None = None, now: dt.datetime | None = None) -> dict:
+    """Resolver spend of the last 7 days and redone resolutions (per ticket: resolver conflict events minus 1)."""
+    since = (now or dt.datetime.now(dt.timezone.utc)) - dt.timedelta(days=7)
+    cost = 0.0
+    for r in store.db.execute("SELECT started_at, cost_usd FROM runs WHERE role = 'resolver'").fetchall():
+        t = _parse(r["started_at"])
+        if t is not None and t >= since:
+            cost += float(r["cost_usd"] or 0)
+    per: dict[str, int] = {}
+    for e in store.db.execute("SELECT ticket_id FROM events WHERE kind = 'conflict' AND message LIKE 'resolution=resolver%'"):
+        if e["ticket_id"]:
+            per[e["ticket_id"]] = per.get(e["ticket_id"], 0) + 1
+    return {"weekly_cost": round(cost, 4), "redone_resolutions": sum(max(n - 1, 0) for n in per.values())}
+
+
 def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None, repo=None) -> dict:
     rows = _runs(store, since_iso)
     return {"verify_saved_min": verify_saved_min(store, since_iso),
-            "resolver_runs_saved": resolver_runs_saved(store, since_iso), "stages": stages(rows),
+            "resolver_runs_saved": resolver_runs_saved(store, since_iso), "resolver": resolver_block(store, since_iso),
+            "stages": stages(rows),
             "split": split_vs_unsplit(rows, board),
             "overlap": overlaps(rows, board, store, now, since_iso, repo), "models": models(rows)}
 
@@ -244,6 +280,9 @@ def _na(v, fmt="{}"):
 def report_text(rep: dict) -> str:
     saved = f"Merge verify minutes saved by reusing koi check results: {rep.get('verify_saved_min', 0)}"
     saved += f"\nResolver runs saved: {rep.get('resolver_runs_saved', 0)}"
+    if rep.get("resolver"):
+        saved += (f"\nResolver spend (7 days): ${rep['resolver']['weekly_cost']:.2f}; "
+                  f"redone resolutions: {rep['resolver']['redone_resolutions']}")
     if not rep["stages"]:
         return "Multi-agent overhead: no finished runs yet\n" + saved
     out = ["Multi-agent overhead (no AI; cache = cache-read share of input tokens, edit = turns before first edit)"]
