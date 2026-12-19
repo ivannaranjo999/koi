@@ -64,7 +64,7 @@ def test_parked_for_resolver(cfg):
     assert s["unexplained"] == [] and _codes(s, a.id) == ["parked_resolver"]
 
 
-def test_unexplained_when_merge_forgotten_and_fallback(cfg):
+def test_merge_retry_fallback(cfg):
     cfg.git.auto_merge = True
     e = make_engine(cfg, happy_agent)
     a = _ready(e)
@@ -80,3 +80,23 @@ def test_release_hold_is_global_and_does_not_leak_to_start(cfg):
     assert [r["code"] for r in s["release"]] == ["release_wait"]
     assert s["release"][0]["blocks"] == "release" and s["release"][0]["tickets"] == []
     assert s["now"]["limit"] is None
+
+
+def test_unexplained_when_no_merge_reason_at_all(cfg):
+    cfg.git.auto_merge = True
+    e = make_engine(cfg, happy_agent)
+    a = _ready(e)
+    e._merge_holds = lambda: None
+    assert _snap(e)["unexplained"] == [a.id]
+
+
+def test_release_in_flight_and_failed(cfg):
+    e = make_engine(cfg, happy_agent)
+    e.store.set("unreleased_tickets", json.dumps(["T-001"]))
+    e._merges["T-002"] = {"members": ["T-002"]}
+    e.store.set("release_failed_at", "2026-12-19T10:00:00")
+    e.store.set("release_failed_msg", "boom")
+    s = _snap(e)
+    codes = [r["code"] for r in s["release"]]
+    assert "release_merge_in_flight" in codes and "release_failed" in codes
+    assert all(r["blocks"] == "release" for r in s["release"])

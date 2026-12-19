@@ -207,14 +207,15 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
             continue
         own = reasons.for_ticket(t.id)
         e = _entry(t, ranked_by_id, reasons, above_of.get(t.id))
+        no_merge_reason = t.status == "ready_to_merge" and not any(r.blocks == "merge" for r in own)
         if own:
             waiting_by_code.setdefault(own[0].code, []).append(e)
-            if t.status == "ready_to_merge" and not any(r.blocks == "merge" for r in own):
+            if no_merge_reason:
                 unexplained.append(t.id)
         elif t.id not in started:
             if t.id in ranked_by_id:  # a candidate nothing held back; if it did not start, that is unexplained
                 nxt.append(e)
-            if t.status in active:
+            if t.status in active or no_merge_reason:
                 unexplained.append(t.id)
     waiting = [{"code": c, "title": info(c).title, "group": info(c).group, "icon": info(c).icon, "entries": es}
                for c, es in waiting_by_code.items()]
