@@ -4,6 +4,7 @@
 
 - Dashboard: a Queue tab next to Board and Dependencies (Now sentence, pipeline strip, running/next/waiting with reasons) and a "Now + next 3" card on Home.
 - Add `koi queue [--json]` and `GET /api/queue?project=<n>`: show the saved queue snapshot (running, next up, waiting with reasons) without AI.
+- Internal: engine split into `koi/engine_parts/` (T-311).
 - Queue snapshot: every `ready_to_merge` ticket now says why it is not merged (merge lane, slots, verify, resolver, `ships_with`, auto_merge off, Docker) and release holds appear as global `blocks: release` reasons (T-330).
 - Add the queue reason contract: every rule that holds, skips or limits a start records a structured reason, and koi saves a queue snapshot (rank and reasons per ticket) under store key `queue` every tick (T-329).
 ## v0.9.0 (2026-12-19)
