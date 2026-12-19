@@ -57,3 +57,34 @@ def test_dashboard_api_and_cli_report_the_same_version(web, capsys):
     except SystemExit:
         pass
     assert koi.__version__ in capsys.readouterr().out
+
+
+def test_version_file_is_the_last_fallback(tmp_path, monkeypatch):
+    (tmp_path / "koi").mkdir()
+    shutil.copy(ROOT / "src/koi/__init__.py", tmp_path / "koi/__init__.py")
+
+    def missing(name):
+        raise importlib.metadata.PackageNotFoundError(name)
+
+    monkeypatch.setattr(importlib.metadata, "version", missing)
+    assert _load(tmp_path / "koi/__init__.py").__version__ == "0+unknown"
+    (tmp_path / "koi/_version.txt").write_text("4.5.6\n")
+    assert _load(tmp_path / "koi/__init__.py").__version__ == "4.5.6"
+
+
+def test_dashboard_build_writes_version_and_hash_tracks_it(monkeypatch):
+    from koi import dashboard
+    seen = {}
+
+    def fake_run(argv, **kw):
+        ctx = Path(argv[-1])
+        seen["v"] = (ctx / "koi" / "_version.txt").read_text()
+        return __import__("subprocess").CompletedProcess(argv, 0, "", "")
+
+    monkeypatch.setattr(dashboard.subprocess, "run", fake_run)
+    dashboard.build("img")
+    assert seen["v"] == koi.__version__
+    before = dashboard.code_hash()
+    assert dashboard.code_hash() == before
+    monkeypatch.setattr(dashboard, "__version__", "99.0.0")
+    assert dashboard.code_hash() != before

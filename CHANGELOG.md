@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: the dashboard shows the real koi version instead of v0+unknown (the image gets a `_version.txt`), and a release that only bumps the version rebuilds the dashboard image (T-333).
 
 ## v0.7.1 (2026-12-19)
 - Fix: `koi up` (the supervisor loop) skipped 12 of the per-project loop steps: waiting full checks only started when another tester passed (Testing piled up), and config reload, Telegram commands, outcome alerts, the issue mirror, idle work, broken-ticket reports and the daily digest never ran. Both loops now run one shared step list (`Engine.tick_steps`), with a guard test.
