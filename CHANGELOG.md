@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.7.5 (2026-12-19)
 - Internal: one scheduler loop: removed the unused single-project loop (`Engine.run_forever`, the `Engine.schedule` duplicate); `Engine.tick` now runs a one-project `koi up` tick so tests exercise the real path (T-339).
 
 ## v0.7.4 (2026-12-19)
