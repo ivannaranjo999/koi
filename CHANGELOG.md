@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: two releases at once (manual `koi release` and the automatic one) no longer wipe each other: a release lock (second caller: "a release is already running"), a unique scratch checkout per release, stale locks cleared (T-338).
 
 ## v0.7.4 (2026-12-19)
 - Fix: infrastructure failures (could not start, Docker down, run lost 3x to a restart) never count as model failures: no attempt, no escalation, no kept floor; 3 in a row ask a human (never the planner); on start koi drops floors that came only from such failures; `koi why` shows both (T-335).

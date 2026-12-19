@@ -317,6 +317,10 @@ class Config:
     def pid_path(self) -> Path:
         return self.state_dir / paths.PID_NAME
 
+    @property
+    def release_lock_path(self) -> Path:
+        return self.state_dir / paths.RELEASE_LOCK_NAME
+
     def secret(self, key: str) -> str | None:
         """A secret for this project (see load_secrets for the precedence)."""
         return self.secrets.get(key) or os.environ.get(key) or None
