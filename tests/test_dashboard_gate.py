@@ -183,3 +183,52 @@ def test_dashboard_speed_markup():
                  "openSettingsFor(k)"):
         assert hook in html
     assert html.count('aria-controls="speedPanel"') == 3
+
+
+# --- T-299 review: the ceiling covers every project, not one project's max_parallel -----------------------
+
+def _fake_engine(budget, max_parallel, running):
+    from types import SimpleNamespace as NS
+    store = NS(active_runs=lambda: [{}] * running, get=lambda k: None)
+    return NS(cfg=NS(billing=NS(max_parallel=max_parallel)), budget=budget, store=store, file_capped=0)
+
+
+def _two_engine_sup(home, total=None, shared=False):
+    from types import SimpleNamespace as NS
+    from koi import paths
+    from test_supervisor_web import supervisor
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text(f"max_agents_total: {total}\n" if total else "")
+    sup, _ = supervisor()
+    sub = NS(cfg=NS(billing=NS(max_parallel=2)))
+    sup.sub_budget = sub if shared else None
+    sup.engines = {n: _fake_engine(sub if shared else object(), 2, 2) for n in ("alpha", "beta")}
+    return sup
+
+
+def test_speed_facts_sum_every_project(home):
+    f = _two_engine_sup(home).speed_facts()  # two own-budget projects, max_parallel 2 each, 4 running
+    assert f["running"] == 4 and f["max"] == 4
+    assert ops.speed_sentence(None, running=f["running"], mx=f["max"]) == "Full speed: 4 of 4 agents"
+    assert _two_engine_sup(home, total=3).speed_facts()["max"] == 3  # max_agents_total caps the sum
+    assert _two_engine_sup(home, shared=True).ceiling() == 2  # one subscription limits its projects together
+
+
+def test_overview_sums_max_parallel_for_old_state(home):
+    from unittest import mock
+    write_state(None, key=False)  # old state.json: no speed facts, so the ceiling comes from the projects
+    projs = {n: {"name": n, "max_parallel": 2, "active": [{}, {}], "paused": False, "counts": {}} for n in ("a", "b")}
+    with mock.patch.object(server.config_mod, "projects", return_value=list(projs)), \
+            mock.patch.object(server.config_mod, "load", side_effect=lambda n: n), \
+            mock.patch.object(server, "project_summary", side_effect=lambda n, st: projs[n]):
+        sp = server.overview()["speed"]
+    assert "4 of 4 agents" in sp["text"]
+
+
+def test_status_text_prefers_speed_facts_over_one_project_gate(cfg):
+    from koi.board import Board
+    from koi.store import Store
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    gi = {"kind": "full", "allowed": 2, "max": 2, "message": "Running all 2 agents", "running": 2}
+    text = ops.status_text(cfg, store, board, running=True, gate_info=gi, speed={"running": 4, "max": 4})
+    assert "Full speed: 4 of 4 agents" in text and "of 2 agents" not in text

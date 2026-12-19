@@ -455,12 +455,23 @@ class Supervisor:
     def speed_facts(self) -> dict:
         """What `ops.speed_sentence` needs besides the gate (T-299): agents running, the ceiling, pause, file cap."""
         engines = list(self.engines.values())
-        mx = max((e.cfg.billing.max_parallel for e in engines), default=0)
-        if self.gcfg.max_agents_total:
-            mx = min(mx, self.gcfg.max_agents_total)
-        return {"running": sum(len(e.store.active_runs()) for e in engines), "max": mx,
+        return {"running": sum(len(e.store.active_runs()) for e in engines), "max": self.ceiling(),
                 "paused": bool(engines) and all(e.store.get("paused") == "1" for e in engines),
                 "same_file": sum(int(getattr(e, "file_capped", 0) or 0) for e in engines)}
+
+    def ceiling(self) -> int:
+        """Most agents koi may run at once across every project (T-299): each project's max_parallel, summed;
+        the shared subscription budget caps its projects together at its own max_parallel; max_agents_total caps all."""
+        sub = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]
+        own = sum(e.cfg.billing.max_parallel for e in self.engines.values() if e not in sub)
+        if sub:
+            shared = getattr(getattr(self.sub_budget, "cfg", None), "billing", None)
+            cap = getattr(shared, "max_parallel", None)
+            total_sub = sum(e.cfg.billing.max_parallel for e in sub)
+            own += min(total_sub, cap) if isinstance(cap, int) and cap > 0 else total_sub
+        if self.gcfg.max_agents_total:
+            own = min(own, self.gcfg.max_agents_total)
+        return own
 
     def running_total(self) -> int:
         """Agents running across the projects on the shared subscription budget (API projects have their own gates)."""

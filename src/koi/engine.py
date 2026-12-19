@@ -1012,12 +1012,12 @@ class Engine:
 
         Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
+        self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         if self.store.get("paused") == "1":
             return []
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
             return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
-        self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         tickets = self.board.tickets()
         active = self.store.active_runs()
         busy = {r["ticket_id"] for r in active}

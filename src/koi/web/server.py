@@ -273,10 +273,10 @@ def overview() -> dict:
     if (state.get("supervisor") or {}).get("running"):  # T-299: one sentence on speed, always (old state.json too)
         sp = state.get("speed") if isinstance(state.get("speed"), dict) else {}
         sup = state.get("supervisor") or {}
-        mx = max([p.get("max_parallel") or 0 for p in projects] or [0]) or None
+        mx = sum(p.get("max_parallel") or 0 for p in projects) or None  # old state.json: every project's ceiling
         if mx and sup.get("max_agents_total"):
             mx = min(mx, sup["max_agents_total"])
-        mx = sp.get("max") or (gi or {}).get("max") or mx
+        mx = sp.get("max") or mx or (gi or {}).get("max")
         run = sp.get("running") if "running" in sp else sum(len(p.get("active") or []) for p in projects)
         speed = ops.speed_info(gi, running=run, mx=mx, paused=bool(sp.get("paused")) or (
             bool(projects) and all(p.get("paused") for p in projects)), same_file=sp.get("same_file") or 0)

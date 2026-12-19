@@ -323,12 +323,15 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         until = dt.datetime.fromisoformat(store.get("paused_until")).astimezone().strftime("%a %H:%M")
         state += f", waiting until {until}"
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
-    gr = gate_info.get("running") if isinstance(gate_info, dict) else None
-    if not isinstance(gr, int) or isinstance(gr, bool):  # old state.json or no supervisor: this project's runs
-        gr = len(store.active_runs())
     sp = speed if isinstance(speed, dict) else {}
-    mx = _int((gate_info or {}).get("max") if isinstance(gate_info, dict) else None) or _int(sp.get("max")) \
-        or cfg.billing.max_parallel
+    gi_ = gate_info if isinstance(gate_info, dict) else {}
+    # the supervisor's whole-koi facts first (every project, max_agents_total), then the gate, then this project
+    gr = _int(sp.get("running"))
+    if gr is None:
+        gr = _int(gi_.get("running"))
+    if gr is None:  # old state.json or no supervisor: this project's runs
+        gr = len(store.active_runs())
+    mx = _int(sp.get("max")) or _int(gi_.get("max")) or cfg.billing.max_parallel
     # T-299: always one sentence on speed (cause, numbers, effect, way back), "Full speed: 2 of 2 agents" too
     if running:  # a stopped koi runs nothing; the header already says so
         lines.append("  " + speed_sentence(gate_info, running=gr, mx=mx, paused=store.get("paused") == "1",

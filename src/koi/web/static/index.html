@@ -429,7 +429,7 @@ function renderHome(o){
   else if (runs) txt = `Running: ${runs} agent${runs===1?"":"s"} working.`;
   else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
   else txt = "Running: ready for work.";
-  if (on && need && cls !== "warn") txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
+  if (on && need && !txt.startsWith("Slower than full speed")) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
   st.className = "statline "+cls; st.textContent = txt;
   const d = state.project, nx = $("#homeNext"), rl = $("#homeRel");
   nx.replaceChildren(); rl.replaceChildren();
