@@ -65,6 +65,17 @@ CODES: dict[str, CodeInfo] = {
     "ticket_budget": CodeInfo("Ticket budget used up", "budget", "💰"),
     "check_running": CodeInfo("Full check running", "check", "🧪"),
     "no_role": CodeInfo("No agent for this stage", "other", "•"),
+    "merge_lane": CodeInfo("One merge lands at a time", "merge", "🔀"),
+    "merge_slots": CodeInfo("No free merge slot", "merge", "🔀"),
+    "merge_check": CodeInfo("Merge is being verified", "merge", "🧪"),
+    "parked_resolver": CodeInfo("Waiting for the conflict resolver", "merge", "🔧"),
+    "ships_with": CodeInfo("Waits for its ships_with partners", "merge", "🔗"),
+    "auto_merge_off": CodeInfo("Needs you to merge", "merge", "✋"),
+    "merge_retry": CodeInfo("Merge will be retried", "merge", "🔀"),
+    "no_branch": CodeInfo("Branch is missing", "merge", "⚠"),
+    "release_wait": CodeInfo("Release is waiting", "release", "🚀"),
+    "release_failed": CodeInfo("Last release attempt failed", "release", "🚀"),
+    "release_merge_in_flight": CodeInfo("Release waits for a merge", "release", "🚀"),
 }
 
 
@@ -100,7 +111,11 @@ class TickReasons:
         return [r for r in self._items if tid in r.tickets] + self.global_()
 
     def global_(self) -> list[Reason]:
-        return [r for r in self._items if not r.tickets]
+        """Reasons that hold every ticket's start (merge/release reasons without a ticket are not among them)."""
+        return [r for r in self._items if not r.tickets and r.blocks == "start"]
+
+    def release(self) -> list[Reason]:
+        return [r for r in self._items if r.blocks == "release"]
 
     def all(self) -> list[Reason]:
         return list(self._items)
@@ -192,12 +207,15 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
             continue
         own = reasons.for_ticket(t.id)
         e = _entry(t, ranked_by_id, reasons, above_of.get(t.id))
+        no_merge_reason = t.status == "ready_to_merge" and not any(r.blocks == "merge" for r in own)
         if own:
             waiting_by_code.setdefault(own[0].code, []).append(e)
+            if no_merge_reason:
+                unexplained.append(t.id)
         elif t.id not in started:
             if t.id in ranked_by_id:  # a candidate nothing held back; if it did not start, that is unexplained
                 nxt.append(e)
-            if t.status in active:
+            if t.status in active or no_merge_reason:
                 unexplained.append(t.id)
     waiting = [{"code": c, "title": info(c).title, "group": info(c).group, "icon": info(c).icon, "entries": es}
                for c, es in waiting_by_code.items()]
@@ -215,4 +233,5 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
     return {"ts": now,
             "now": {"agents_used": len(active_runs), "agents_max": limits.get("agents_max"),
                     "limit": top[0].to_dict() if top else None, "changes_at": limits.get("changes_at")},
-            "stages": stages, "running": running, "next": nxt, "waiting": waiting, "unexplained": unexplained}
+            "stages": stages, "running": running, "next": nxt, "waiting": waiting, "unexplained": unexplained,
+            "release": [r.to_dict() for r in reasons.release()]}

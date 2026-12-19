@@ -28,8 +28,8 @@ reasons`. `key` holds the named parts of the scheduler sort key (bug, priority, 
 `lost_to` names the first part where the ticket lost to the one ranked above it. `running` entries carry
 `model` (`no AI` for command stages and full checks). `waiting` is grouped by the first reason code.
 `unexplained` lists tickets in an active status that are neither running nor started this tick and have no
-reason: it must stay empty (`tests/test_queue_contract.py`). Merge-ready tickets are not checked yet (merge-side
-reasons come later).
+reason: it must stay empty (`tests/test_queue_contract.py`). Every `ready_to_merge` ticket must also have a reason with `blocks: merge` (T-330). `release` lists the
+global reasons with `blocks: release`.
 
 ## Adding a rule
 
@@ -59,3 +59,25 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `check_running` | the full check runs in the background |
 | `no_role` | the stage has no agent |
 | `status:<status>` | e.g. `status:needs_human`: a person must move it on |
+
+### Merge and release codes (T-330)
+
+Derived at the end of the tick from the merge path's state (`Engine._merge_holds`); they never change a merge.
+A ticket's merge reasons come in this order of checks.
+
+| code | holds |
+| --- | --- |
+| `no_branch` | ready to merge but no branch (blocks: merge) |
+| `merge_check` | its merge is prepared; the verify command runs in the background |
+| `merge_lane` | one lane: another ticket is landing or merging |
+| `parked_resolver` | conflict; waits for the conflict resolver (`clears_when` has the resolver blocker) |
+| `ships_with` | `ships_with` partners are not ready yet (`data.partners`) |
+| `auto_merge_off` | `git.auto_merge` is false: needs you to merge |
+| `docker_gate` | Docker is down: no merge can start (blocks: merge) |
+| `merge_slots` | `limits.max_background` merges (or machine load) in flight |
+| `merge_retry` | an earlier attempt did not finish; koi retries next tick |
+| `release_wait` | `blocks: release`, global: the release decision is wait (or `git.release` is manual) |
+| `release_failed` | `blocks: release`: the last release attempt failed |
+| `release_merge_in_flight` | `blocks: release`: a merge is in flight |
+
+Merges also run while koi is paused, so `paused` does not hold a merge (only a parked one: see `clears_when`).
