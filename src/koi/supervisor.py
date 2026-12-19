@@ -96,7 +96,19 @@ class Supervisor:
         self._hist: dict[str, tuple[str, float]] = {}  # project -> (refs fingerprint, last write)
         self._known_projects: set[str] = set()
         self.restart_requested = False
+        self.strict = False  # tests (Supervisor.solo): re-raise coordinator errors after notifying; koi up never does
         self._state_lock = threading.Lock()  # state.json: the heartbeat thread and write_state must not interleave
+
+    @classmethod
+    def solo(cls, engine: Engine) -> "Supervisor":
+        """A one-project supervisor around an existing engine: the one-project case of `koi up`, used by
+        `Engine.tick` / `Engine.schedule` (tests and helpers). Never reads ~/.koi; errors are re-raised."""
+        sup = cls(gcfg=config_mod.GlobalConfig(), smoke_fn=lambda *a, **k: None)
+        sup.engines = {engine.cfg.name: engine}
+        if engine.cfg.billing.mode == "subscription":
+            sup.sub_budget = engine.budget
+        sup.strict = True
+        return sup
 
     # ---------------------------------------------------------------- projects
     def refresh_projects(self) -> None:
@@ -184,7 +196,17 @@ class Supervisor:
     def tick(self) -> None:
         self.process_requests()  # first, so a project created from the dashboard joins this tick
         self.refresh_projects()
-        # the per-project steps are Engine.tick_steps, the same list Engine.tick runs (T-334: one loop, no drift)
+        self.tick_engines()
+        for e in self.engines.values():
+            self._guard(e, lambda e=e: self.write_history(e))
+        if self.sub_budget:
+            self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.
+        self.write_state()
+        if any(e.self_updated for e in self.engines.values()):
+            self.maybe_restart()
+
+    def tick_engines(self) -> None:
+        """The per-project part of a tick: Engine.tick_steps "before", schedule across projects, "after"."""
         for e in self.engines.values():
             for step, what in e.tick_steps("before"):
                 self._guard(e, step, what)
@@ -193,12 +215,6 @@ class Supervisor:
         for e in self.engines.values():
             for step, what in e.tick_steps("after"):
                 self._guard(e, step, what)
-            self._guard(e, lambda e=e: self.write_history(e))
-        if self.sub_budget:
-            self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.
-        self.write_state()
-        if any(e.self_updated for e in self.engines.values()):
-            self.maybe_restart()
 
     def _guard(self, e: Engine, fn, activity: str | None = None) -> None:
         name = getattr(getattr(e, "cfg", None), "name", None)
@@ -207,6 +223,8 @@ class Supervisor:
             fn()
         except Exception:
             e.notify(f"{e.cfg.name}: coordinator error: {traceback.format_exc(limit=3)}", kind="error")
+            if self.strict:
+                raise
         finally:
             self.activity = None
 
@@ -231,11 +249,15 @@ class Supervisor:
             except Exception:
                 reserved[e.cfg.name] = []
                 e.notify(f"{e.cfg.name}: scheduling error: {traceback.format_exc(limit=3)}", kind="error")
+                if self.strict:
+                    raise
         for order, e in enumerate(self.engines.values()):
             try:
                 cands = e.candidates()
             except Exception:
                 e.notify(f"{e.cfg.name}: scheduling error: {traceback.format_exc(limit=3)}", kind="error")
+                if self.strict:
+                    raise
                 continue
             for k, (t, role) in enumerate(cands):
                 pending.append((t.kind != "bug", t.priority, k, order, e, t, role))  # fair: interleave projects at equal priority

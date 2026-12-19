@@ -14,7 +14,6 @@ import os
 import random
 import re
 import shutil
-import signal
 import threading
 import time
 import traceback
@@ -219,22 +218,11 @@ class Engine:
         for stale in (list(cfg.runs_dir.glob("merge-*")) + list(cfg.runs_dir.glob("integrate-*"))
                       if cfg.runs_dir.is_dir() else []):
             shutil.rmtree(stale, ignore_errors=True)  # a merge or refresh cut short by a restart is redone
+        self._solo_sup = None
         self.busy: str | None = None  # what a long blocking step is doing (the supervisor heartbeat shows it)
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
     # ------------------------------------------------------------------ loop
-    def run_forever(self) -> None:
-        signal.signal(signal.SIGTERM, lambda *_: self.stop_event.set())
-        signal.signal(signal.SIGINT, lambda *_: self.stop_event.set())
-        self.notify(f"koi is up for {self.cfg.name} ({self.cfg.billing.mode}, {self.runner.kind} runner)", push=False)
-        while not self.stop_event.is_set():
-            try:
-                self.tick()
-            except Exception:
-                self.notify(f"coordinator error: {traceback.format_exc(limit=3)}", kind="error")
-            self.stop_event.wait(self.cfg.limits.tick_seconds)
-        self.shutdown()
-
     def _poll_bot(self) -> None:
         if not self.bot:
             return
@@ -383,11 +371,8 @@ class Engine:
         raise ValueError(f"unknown tick phase {phase!r}")
 
     def tick(self) -> None:
-        for step, _ in self.tick_steps("before"):
-            step()
-        self.schedule()
-        for step, _ in self.tick_steps("after"):
-            step()
+        """One turn of `koi up` for this project alone (a one-project Supervisor); used by tests and helpers."""
+        self._solo_supervisor().tick_engines()
 
     # ------------------------------------------------------------ issue mirror (T-224)
     def _get_mirror(self):
@@ -1315,52 +1300,19 @@ class Engine:
                 self.store.event("usage_timing", text.format(", ".join(names)))
             self._timing_warned[kind] = bool(names)
 
+    def _solo_supervisor(self):
+        """The one-project `koi up` supervisor around this engine (lazy: supervisor imports engine)."""
+        if self._solo_sup is None:
+            from koi.supervisor import Supervisor
+            self._solo_sup = Supervisor.solo(self)
+        return self._solo_sup
+
     def schedule(self) -> None:
-        """Single-project scheduling (the supervisor does this across projects)."""
-        reserved = self.prepare_schedule()
-        candidates = self.candidates()
-        if not candidates:
-            return
-        # shell-command stages cost nothing: no budget gate, only the parallel limit
-        cmds = [c for c in candidates if self.is_command_role(c[1])]
-        candidates = [c for c in candidates if c not in cmds]
-        free = self.cfg.billing.max_parallel - len(self.store.active_runs())
-        for t, role in cmds:
-            if free <= 0:
-                break
-            if self.try_start(t, role):
-                free -= 1
-        if not candidates:
-            return
-        # tools billed outside the Claude subscription skip its `/usage` gate; they have their own caps
-        ext = [c for c in candidates if self.is_unmetered_by_claude(*c)]
-        candidates = [c for c in candidates if c not in ext]
-        free = self.cfg.billing.max_parallel - len(self.store.active_runs())
-        for t, role in ext:
-            if free <= 0:
-                break
-            if self.try_start_unmetered(t, role):
-                free -= 1
-        if not candidates:
-            return
-        was_paused = self.usage_paused()
-        gate = self.budget.gate()
-        if gate.allowed == 0 or was_paused:
-            # Claude is waiting: only fallback-eligible stages (fallback_tool, T-176) may run, the rest pause
-            self.start_fallbacks(candidates, self.cfg.billing.max_parallel - len(self.store.active_runs()))
-            if gate.allowed == 0 and not was_paused:
-                self._pause_for(gate.reason, gate.resume_at)
-            return
-        self.note_gate(gate)
-        slots = min(self.cfg.billing.max_parallel, gate.allowed) - len(self.store.active_runs()) - len(reserved)
-        for t, role in candidates:
-            if slots <= 0:
-                break
-            if self.try_start(t, role):
-                slots -= 1
+        """One-project case of `Supervisor.schedule` (the only scheduler); used by tests and helpers."""
+        self._solo_supervisor().schedule()
 
     def prepare_schedule(self) -> list[str]:
-        """Steps before any start, shared by Engine.schedule and Supervisor.schedule (T-323): close split
+        """Steps before any start, run by Supervisor.schedule (T-323): close split
         parents, settle brain notes, finish-first. Returns the ids whose slot stays reserved for the resolver."""
         self._close_split_parents()
         self._settle_brain_pending()
