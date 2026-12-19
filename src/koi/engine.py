@@ -17,6 +17,7 @@ import shutil
 import threading
 import time
 import traceback
+import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, fields as dc_fields
 from pathlib import Path
@@ -3969,20 +3970,47 @@ class Engine:
                 out.append(t)
         return out
 
-    def release(self, version: str | None = None) -> str:
+    def release(self, version: str | None = None, by: str = "manual") -> str:
         """Release the work branch: merge back release-branch hotfixes, bump versions, roll the changelog,
         with a work branch: one `--no-ff` merge commit `Release vX.Y.Z` on the release branch, verify, tag, push both branches. Never forces.
 
         Everything happens in a fresh workspace; nothing is published unless every step succeeded.
+                Only one release runs per project (a lock file); a second caller gets release_mod.ReleaseBusy.
         Returns the version. Raises release_mod.ReleaseError or gitops.GitError.
         """
+        from koi import release as release_mod
+
+        g = self.cfg.git
+        lock = release_mod.ReleaseLock(self.cfg.release_lock_path, by, (g.verify_timeout_min + 30) * 60)
+        with lock:  # not held over the notify and the self-update (that may exec koi with this pid)
+            if lock.stale_reason:
+                self.store.event("release_lock_stale", lock.stale_reason)
+            new_version, tag, included = self._release_locked(version)
+        work, rel = g.work_branch, g.release_branch
+        ids = [t.id for t in self.unreleased_tickets() if t.id in included]
+        for i in ids:
+            self._mirror_notify(i, "released")
+        self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
+        self.store.set("release_failed_at", None)
+        self.store.set("release_failed_msg", None)
+        self.store.set("release_blocked_since", None)
+        where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
+        self.notify(f"{self.cfg.name} released {tag} ({where})"
+                    + (f": {', '.join(ids)}" if ids else ""), kind="release")
+        if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
+            self._self_update_after_release(tag)
+        return new_version
+
+    def _release_locked(self, version: str | None) -> tuple[str, str, list[str]]:
+        """The release itself, in a workspace of its own; the caller holds the release lock."""
         from koi import release as release_mod
 
         g, repo = self.cfg.git, self.cfg.repo
         work, rel = g.work_branch, g.release_branch
         remote = g.remote if gitops.has_remote(repo, g.remote) else None
-        ws = self.cfg.runs_dir / "release"
-        shutil.rmtree(ws, ignore_errors=True)
+        for old in [self.cfg.runs_dir / "release", *self.cfg.runs_dir.glob("release-*")]:
+            shutil.rmtree(old, ignore_errors=True)  # leftovers: only the lock holder releases
+        ws = self.cfg.runs_dir / f"release-{os.getpid()}-{uuid.uuid4().hex[:8]}"
         included = self._unreleased_ids()
         try:
             if remote:
@@ -4071,19 +4099,7 @@ class Engine:
             self._publish_release(ws, sha, tag, remote, [work] if work == rel else [rel, work])
         finally:
             shutil.rmtree(ws, ignore_errors=True)
-        ids = [t.id for t in self.unreleased_tickets() if t.id in included]
-        for i in ids:
-            self._mirror_notify(i, "released")
-        self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
-        self.store.set("release_failed_at", None)
-        self.store.set("release_failed_msg", None)
-        self.store.set("release_blocked_since", None)
-        where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
-        self.notify(f"{self.cfg.name} released {tag} ({where})"
-                    + (f": {', '.join(ids)}" if ids else ""), kind="release")
-        if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
-            self._self_update_after_release(tag)
-        return new_version
+        return new_version, tag, included
 
     def _partial_release_lines(self, included: list[str]) -> list[str]:
         """`part N of M of T-x` lines for released tickets whose parent idea still has open children."""
@@ -4125,23 +4141,24 @@ class Engine:
     def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str]) -> None:
         """Bring the release commit and tag into the host repo and move the branches; one atomic push."""
         repo = self.cfg.repo
-        gitops.git("fetch", "-q", str(ws), f"+{sha}:refs/koi/release", f"refs/tags/{tag}:refs/tags/{tag}", cwd=repo)
+        ref = f"refs/koi/publish/{tag}"  # per tag: never shared with another publish
+        gitops.git("fetch", "-q", str(ws), f"+{sha}:{ref}", f"refs/tags/{tag}:refs/tags/{tag}", cwd=repo)
         try:
             if remote:
                 # plain push (no +, no lease): the remote refuses anything but a fast-forward; all or nothing
                 gitops.git("push", "-q", "--atomic", remote,
-                           *[f"refs/koi/release:refs/heads/{b}" for b in branches], f"refs/tags/{tag}", cwd=repo)
+                           *[f"{ref}:refs/heads/{b}" for b in branches], f"refs/tags/{tag}", cwd=repo)
                 gitops.fetch_remote(repo, remote)
                 for b in branches:
                     gitops.fast_forward_checkout(repo, remote, b)
             else:
                 for b in branches:
-                    gitops.advance_local_branch(repo, b, "refs/koi/release")
+                    gitops.advance_local_branch(repo, b, ref)
         except gitops.GitError:
             gitops.git("tag", "-d", tag, cwd=repo, check=False)
             raise
         finally:
-            gitops.git("update-ref", "-d", "refs/koi/release", cwd=repo, check=False)
+            gitops.git("update-ref", "-d", ref, cwd=repo, check=False)
 
     def _release_idle(self, everything: list) -> tuple[bool, bool]:
         """(idle, blocked_long): no ticket in an open status; only needs_human ones left and the newest is old."""
@@ -4333,12 +4350,14 @@ class Engine:
         now = dt.datetime.now(dt.timezone.utc)
         if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
             return  # waiting to retry: keep the last (failing) report
-        from koi.release import ReleaseError
+        from koi.release import ReleaseBusy, ReleaseError
 
         try:
-            version = self.release()
+            version = self.release(by="auto")
             self._decide("release", "released", f"released v{version}: {d.reason}", None, {"version": version})
             routines.report(self, "auto_release", True, f"released v{version}")
+        except ReleaseBusy as e:  # another release (manual, button) is running: wait, do not fail
+            routines.report(self, "auto_release", True, f"waiting: {e}")
         except (ReleaseError, gitops.GitError) as e:
             msg = str(e)
             routines.report(self, "auto_release", False, msg,
@@ -4353,12 +4372,14 @@ class Engine:
                 self.notify(f"{self.cfg.name}: automatic release did not happen: {msg}", kind="release_failed",
                             push=not quiet)
 
-    def release_text(self, version: str | None = None) -> str:
+    def release_text(self, version: str | None = None, by: str = "manual") -> str:
         """For `koi release` and Telegram `/release`: release and say what happened, never raises."""
-        from koi.release import ReleaseError
+        from koi.release import ReleaseBusy, ReleaseError
 
         try:
-            return f"released v{self.release(version)}"
+            return f"released v{self.release(version, by=by)}"
+        except ReleaseBusy as e:
+            return f"release not started: {e}"
         except (ReleaseError, gitops.GitError) as e:
             self.store.event("release_failed", str(e)[:500])
             return f"release failed: {e}"

@@ -20,7 +20,7 @@ class FakeEngine:
         self.tags.append(tag)
         return self.ready
 
-    def release(self, version=None):
+    def release(self, version=None, by=""):
         self.self_updated = self.ready  # what Engine does after its own release
         return self.release_ret
 
@@ -54,7 +54,7 @@ def test_dashboard_release_request_flags_restart():
 
 def _cli(monkeypatch, home, *, alive, ready, self_update=True, text="released v0.3.0"):
     e = FakeEngine(self_update=self_update, ready=ready)
-    e.release_text = lambda version=None: text
+    e.release_text = lambda version=None, by="": text
     cfg = e.cfg
     cfg.db_path = home / "x.db"
     cfg.telegram = types.SimpleNamespace(chat_ids=[])

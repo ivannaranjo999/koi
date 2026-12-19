@@ -14,7 +14,7 @@ from pathlib import Path
 from . import gitops
 
 BRANCH_RE = re.compile(r"^koi/(T-\d+)(?:-.*)?$")
-SCRATCH_RE = re.compile(r"^(integrate-.+|merge-.+|release)$")
+SCRATCH_RE = re.compile(r"^(integrate-.+|merge-.+|release(-.+)?)$")
 STALE_SECONDS = 24 * 3600
 
 

@@ -3,6 +3,9 @@
 ## Unreleased
 
 - One ticket sheet for tickets, runs and commits: plain-word sections, a Details fold for ids, a scroll-progress line, a focus trap, and focus returned on close (T-258, T-286)- Add ping-pong guard: tickets that conflict twice on the same files land together or back-to-back, and new work on those files waits (T-308).
+## v0.8.0 (2026-12-19)
+- Fix: two releases at once (manual `koi release` and the automatic one) no longer wipe each other: a release lock (second caller: "a release is already running"), a unique scratch checkout per release, stale locks cleared (T-338).
+- Add ping-pong guard: tickets that conflict twice on the same files land together or back-to-back, and new work on those files waits (T-308).
 
 ## v0.7.5 (2026-12-19)
 - Internal: one scheduler loop: removed the unused single-project loop (`Engine.run_forever`, the `Engine.schedule` duplicate); `Engine.tick` now runs a one-project `koi up` tick so tests exercise the real path (T-339).
