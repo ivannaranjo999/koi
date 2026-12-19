@@ -121,7 +121,9 @@ class TelegramBot:
             cmd = ""
         rest = text.strip().split(None, 1)[1].strip() if len(text.split()) > 1 else ""
         if cmd == "status":
-            return ops.status_text(e.cfg, e.store, e.board, running=True)
+            g = e.budget.gate()
+            return ops.status_text(e.cfg, e.store, e.board, running=True,
+                                   gate_info=ops.gate_info_of(g, e.cfg.billing.max_parallel, e.running_for_gate()))
         if cmd == "goal":
             return ops.create_goal(e.board, rest, requested_by=coauthor.local_identity(e.cfg.repo)) if rest else "usage: /goal <what you want built>"
         if cmd == "show":

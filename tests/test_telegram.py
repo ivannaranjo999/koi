@@ -164,3 +164,16 @@ def test_release_command(env):
     e, tr, clock = env
     assert e.bot.handle("/release banana").startswith("release failed:")
     assert "/release" in e.bot.handle("/help")
+
+
+def test_status_slowing_down_counts_running_agents(env):
+    """T-298: /status says "Slowing down" when more agents run than the gate now allows."""
+    from koi.budget import Gate
+    e, _, _ = env
+    e.cfg.billing.max_parallel = 3
+    e.budget.gate = lambda fresh=False: Gate(1, "slow", kind="session_pace", message="Slowed to 1 of 3 agents: x",
+                                             numbers="session 52% used, 41% of the window passed")
+    e.running_total = lambda: 2
+    out = say(env, "/status")
+    assert ("Slowing down: 2 agents running, no new agent starts until 1 finishes "
+            "(limit now 1 of 3: session 52% used, 41% of the window passed)") in out
