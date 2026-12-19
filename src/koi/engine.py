@@ -309,28 +309,40 @@ class Engine:
         self.notify(f"{self.cfg.name}: settings reloaded from koi.yaml", push=False)
         return True
 
+    def tick_steps(self, phase: str) -> list[tuple]:
+        """This project's steps of one loop turn, as (callable, activity) pairs, shared by `Engine.tick` and
+        `Supervisor.tick` (`koi up`) so the two loops cannot drift apart: phase "before" runs before scheduling,
+        "after" after it. Add a new per-tick step here, never to one loop only."""
+        if phase == "before":
+            return [(self.reload_config, "reloading config"),
+                    (lambda: routines.watch(self), "watching routines"),
+                    (self.ensure_work_branch, "updating in-flight branches"),
+                    (self._defaults_notice, None),
+                    (self._poll_bot, "reading Telegram"),
+                    (self.check_runs, "checking runs"),
+                    (self.poll_background, "finishing merges"),
+                    (self.resume_checks, "starting full checks"),
+                    (self.sync_remote, "updating in-flight branches"),
+                    (self.runner_gate_tick, "probing Docker")]
+        if phase == "after":
+            return [(self._mirror_flush, "syncing issues"),
+                    (lambda: self.brain_housekeeping() if self.is_paused() else None, "brain upkeep"),
+                    (self._weekly_overhead_safe, None),
+                    (self.run_idle_jobs, "running idle jobs"),
+                    (self.auto_release, "checking for a release"),
+                    (self._scan_outcomes, "checking outcomes"),
+                    (self._idle_work, None),
+                    (self.report_broken, None),
+                    (self.update_state, None),
+                    (self.maybe_daily_digest, "daily digest")]
+        raise ValueError(f"unknown tick phase {phase!r}")
+
     def tick(self) -> None:
-        self.reload_config()
-        routines.watch(self)
-        self.ensure_work_branch()
-        self._defaults_notice()
-        self._poll_bot()
-        self.check_runs()
-        self.poll_background()
-        self.resume_checks()
-        self.sync_remote()
-        self.runner_gate_tick()
+        for step, _ in self.tick_steps("before"):
+            step()
         self.schedule()
-        self._mirror_flush()
-        if self.is_paused():
-            self.brain_housekeeping()
-        self._weekly_overhead_safe()
-        self.run_idle_jobs()
-        self.auto_release()
-        self._idle_work()
-        self.report_broken()
-        self.update_state()
-        self.maybe_daily_digest()
+        for step, _ in self.tick_steps("after"):
+            step()
 
     # ------------------------------------------------------------ issue mirror (T-224)
     def _get_mirror(self):
@@ -585,6 +597,28 @@ class Engine:
             self.store.event("sweep_error", f"sweep failed: {e}")
             routines.report(self, "test_sweep", False, f"sweep failed: {e}")
 
+    def _scan_outcomes(self) -> None:
+        """Every tick, paused or not: refresh the routine-outcome alerts (T-305) in the stored health scan so
+        `koi status` and the dashboard show "full check not running: <why>" without waiting for the paused-only
+        doctor scan. Store reads only (no doctor, no docker). Doctor alerts already stored are kept. A new alert
+        files a koi-repo ticket. Never raises."""
+        try:
+            limit = max(1, int(getattr(self.cfg.auto_ideas, "outcome_streak", 3)))
+            fresh = autoideas.outcome_alerts(self.store, limit)
+            cached = autoideas.cached_alerts(self.store)
+            old = [a for a in cached if str(a.get("key", "")).startswith("outcome:")]
+            if fresh == old:
+                return
+            keep = [a for a in cached if not str(a.get("key", "")).startswith("outcome:")]
+            self.store.set(autoideas.HEALTH_KEY, json.dumps(keep + fresh))
+            known = {a.get("key") for a in old}
+            if self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
+                for a in fresh:
+                    if a["key"] not in known:
+                        self.file_idea(autoideas.health_finding(a))
+        except Exception as e:
+            self.store.event("idea_error", f"outcome scan failed: {e}")
+
     def _scan_health(self) -> None:
         """koi's own problems (doctor checks) become alerts, stored for `koi status` and the dashboard, at most
         once an hour. Only the koi project's own repo gets tickets for them (T-267). Never raises."""
@@ -595,6 +629,7 @@ class Engine:
                 return
             self.store.set("health_scan_t", now.isoformat())
             alerts = autoideas.health_alerts(self.cfg)
+            alerts += autoideas.outcome_alerts(self.store, getattr(self.cfg.auto_ideas, "outcome_streak", 3))
             self.store.set(autoideas.HEALTH_KEY, json.dumps(alerts))
             if alerts and self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
                 for a in alerts:
@@ -2243,6 +2278,7 @@ class Engine:
             self.store.event("check", f"parity not verified (exit {code})", tid)
             self._decide("check", "unverified", f"CI parity not verified ({why}); merge will run verify", tid,
                          {"exit": code})
+            routines.report(self, "full_check", False, f"CI parity not verified ({why})", kind="unverified")
             self._pass(t, "tester", f"tests passed; CI parity not verified ({why}); merge verifies")
             return
         self.store.set(f"check:{tid}", None)
@@ -2264,6 +2300,7 @@ class Engine:
                 rec["covers"] = covers
             self.store.set(f"check_result:{tid}", json.dumps(rec))
             self.store.event("check", f"passed (check {n})", tid)
+            routines.report(self, "full_check", True, f"passed (check {n})")
             self._decide("check", "passed", f"full check passed on tree {st['tree'][:12]} (koi check {n})", tid,
                          {"n": n, "tree": st["tree"][:12]})
             self._pass(t, "tester", f"full check passed (koi check {n})")
@@ -2672,6 +2709,25 @@ class Engine:
             resolved[m.id] = {"how": "auto", "extra": []}
             self._conflict_event(m.id, "auto", files, ", ".join(sorted({r for _, r in rules.applied})))
             return self._merge_from(t, members, ws, at + 1, remote, resolved)
+        if self._resolver_budget_spent(m.id):
+            gitops.abort_merge(ws)
+            n = self.cfg.limits.max_resolver_runs
+            self._unpark_merge(t.id)
+            self.store.event("conflict", f"merge conflict in {', '.join(rules.remaining)}: resolver budget "
+                                         f"({n}) spent, a human resolves it", m.id)
+            self._needs_human(m, f"conflicts in {', '.join(rules.remaining)}; resolver budget {n} of {n} spent")
+            return False
+        if not self._is_merge_head(t, members):
+            if ws.exists():
+                gitops.abort_merge(ws)
+            if not self.store.get(f"merge_wait:{t.id}"):
+                self.store.set(f"merge_wait:{t.id}", "1")
+                text = (f"conflict in {', '.join(rules.remaining)}: waits for its turn to be resolved "
+                        "(resolver only at the head of the merge queue)")
+                self.board.update(t.id, log=f"merging: {text}")
+                self._decide("merge", "wait", text, t.id)
+            return False
+        self.store.set(f"merge_wait:{t.id}", None)
         state = self._start_resolver(t, members, at, ws, rules.remaining, resolved)
         if state == "started":
             return False  # the merge goes on in _finish_resolver
@@ -3279,6 +3335,7 @@ class Engine:
             return "later"
         model = self._resolver_model(m, tries)
         run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool)
+        self._count_resolver_run(m.id)  # every run counts toward limits.max_resolver_runs, whatever its outcome
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
         try:
             for sub in ("ctx", "out", "home"):
@@ -3321,6 +3378,38 @@ class Engine:
         self._decide("resolver", "start", f"merge conflict in {', '.join(files)}: try {tries + 1} of {RESOLVER_TRIES} "
                      f"on {model}", m.id, {"run": run_id})
         return "started"
+
+    def _resolver_runs(self, tid: str) -> dict:
+        """Resolver runs of a ticket so far (store `resolver_runs:<id>`, never reset): {"runs": n, "cost": usd}."""
+        try:
+            data = json.loads(self.store.get(f"resolver_runs:{tid}") or "{}")
+        except (TypeError, ValueError):
+            data = {}
+        return {"runs": int(data.get("runs") or 0), "cost": float(data.get("cost") or 0.0)}
+
+    def _count_resolver_run(self, tid: str, runs: int = 1, cost: float = 0.0) -> None:
+        data = self._resolver_runs(tid)
+        data["runs"] += runs
+        data["cost"] = round(data["cost"] + cost, 6)
+        self.store.set(f"resolver_runs:{tid}", json.dumps(data))
+
+    def _resolver_budget_spent(self, tid: str) -> bool:
+        """`limits.max_resolver_runs` reached (0 = unlimited): the ticket merges without a resolver."""
+        n = self.cfg.limits.max_resolver_runs
+        return n > 0 and self._resolver_runs(tid)["runs"] >= n
+
+    def _is_merge_head(self, t: Ticket, members: list[Ticket]) -> bool:
+        """Is this merge first in the merge queue (`_merge_order`)? Only the head may start a resolver.
+        Tickets that wait for ships_with partners cannot land and are skipped; a group is the head when any
+        member is."""
+        ids = {t.id} | {m.id for m in members}
+        for x in self._merge_order(self.cfg.git.work_branch):
+            if x.id in ids:
+                return True
+            if self.ship_state(x)[1]:
+                continue
+            return False
+        return True
 
     def _resolver_model(self, t: Ticket, tries: int) -> str:
         """Resolver tier: routing (small by default) plus one tier per failed try. A fixed role model wins."""
@@ -3421,6 +3510,7 @@ class Engine:
         self.store.update_run(run["id"], status="finished" if not problem else "failed",
                               outcome=outcome if ok and not problem else ("bad_resolution" if ok else outcome))
         self.store.event("run_finished", f"resolver run {run['id']}: {outcome} (${stats.cost_usd:.2f})", t.id)
+        self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0)
         self._record_human_actions(t, "resolver", result)
         self._file_followups(run["id"], result)
         members = []
@@ -3601,11 +3691,7 @@ class Engine:
                 self.board.update(t.id, conflict_with_base=True,
                                   log=f"branch conflicts with {g.work_branch} ({files}); left unchanged")
                 self.store.event("integrate_conflict", f"{branch} conflicts with {g.work_branch}: {files}", t.id)
-            if t.status == "ready_to_merge" and g.auto_merge and self.cfg.limits.conflict_resolver:
-                try:
-                    self.merge(self.board.get(t.id))  # resolver now, or parked: schedule() then goes first
-                except Exception as e:  # noqa: BLE001
-                    self.store.event("error", f"merge after integrate conflict failed: {e}", t.id)
+            # no merge from here (T-307): the resolver starts only when the ticket is the head of the merge queue
             return status
         changes = {"conflict_with_base": False} if t.meta.get("conflict_with_base") else {}
         if status == "uptodate":
@@ -3636,6 +3722,8 @@ class Engine:
             return ready
 
         def rank(t: Ticket) -> int:
+            if self._resolver_budget_spent(t.id):
+                return -1  # resolver budget spent: lands next, without a resolver (T-307)
             urgent = t.kind == "bug" or self._hotfix_lane(t)
             conflicted = (t.id in self._parked_merge
                           or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
@@ -4121,7 +4209,8 @@ class Engine:
             routines.report(self, "auto_release", True, f"released v{version}")
         except (ReleaseError, gitops.GitError) as e:
             msg = str(e)
-            routines.report(self, "auto_release", False, msg)
+            routines.report(self, "auto_release", False, msg,
+                            kind="code" if isinstance(e, ReleaseError) else None)  # a refused release is not an outage
             same = msg == self.store.get("release_failed_msg")
             if not same:  # log once per state change, not on every retry
                 self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})

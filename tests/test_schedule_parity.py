@@ -40,3 +40,24 @@ def test_engine_schedule_starts_with_the_shared_prepare_step():
     first = next(n for n in ast.walk(tree) if isinstance(n, ast.Call))
     assert first.func.attr == "prepare_schedule"
     assert "prepare_schedule" in _calls(Supervisor.schedule, False)
+
+
+def test_both_loops_run_the_shared_tick_steps():
+    """Guard (T-337): Supervisor.tick (`koi up`) skipped 12 of Engine.tick's steps, among them starting waiting
+    full checks, so Testing piled up. Both loops must run Engine.tick_steps and nothing per-project of their own."""
+    eng = _calls(Engine.tick, True)
+    assert eng <= {"tick_steps", "schedule"}, f"Engine.tick calls {sorted(eng - {'tick_steps', 'schedule'})} " \
+        "directly: put per-tick steps in Engine.tick_steps so `koi up` runs them too"
+    src = inspect.getsource(Supervisor.tick)
+    assert 'tick_steps("before")' in src and 'tick_steps("after")' in src
+
+
+def test_tick_steps_cover_the_known_steps(tmp_path):
+    names = set()
+    for phase in ("before", "after"):
+        for n in ast.walk(ast.parse(textwrap.dedent(inspect.getsource(Engine.tick_steps)))):
+            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self":
+                names.add(n.attr)
+    for step in ("resume_checks", "reload_config", "_poll_bot", "_scan_outcomes", "maybe_daily_digest",
+                 "auto_release", "run_idle_jobs", "update_state", "runner_gate_tick", "check_runs"):
+        assert step in names, step

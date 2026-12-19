@@ -330,9 +330,13 @@ def test_supervisor_tick_closes_split_parents(home):
             calls.append("prepare_schedule")
             return []
 
+        def tick_steps(self, phase):
+            return [(lambda: calls.append(f"{phase} step"), None)]
+
     sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), smoke_fn=SMOKE_OK)
     sup.engines = {"koi": E()}
     sup.process_requests = sup.refresh_projects = sup.write_state = lambda *a, **k: None
     sup.write_history = lambda e: None
     sup.tick()
     assert "prepare_schedule" in calls  # includes _close_split_parents
+    assert calls.index("before step") < calls.index("prepare_schedule") < calls.index("after step")
