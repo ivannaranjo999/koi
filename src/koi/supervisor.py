@@ -184,19 +184,15 @@ class Supervisor:
     def tick(self) -> None:
         self.process_requests()  # first, so a project created from the dashboard joins this tick
         self.refresh_projects()
+        # the per-project steps are Engine.tick_steps, the same list Engine.tick runs (T-334: one loop, no drift)
         for e in self.engines.values():
-            self._guard(e, e.ensure_work_branch, "updating in-flight branches")
-            self._guard(e, e.check_runs, "checking runs")
-            self._guard(e, getattr(e, "poll_background", lambda: None), "finishing merges")
-            self._guard(e, e.sync_remote, "updating in-flight branches")
-        for e in self.engines.values():
-            self._guard(e, getattr(e, "runner_gate_tick", lambda: None), "probing Docker")
+            for step, what in e.tick_steps("before"):
+                self._guard(e, step, what)
         self.last_gate_info = None  # set again by schedule() only while a gate applies (no stale pause)
         self.schedule()
         for e in self.engines.values():
-            self._guard(e, e.run_idle_jobs, "running idle jobs")
-            self._guard(e, e.auto_release, "checking for a release")
-            self._guard(e, e.update_state)
+            for step, what in e.tick_steps("after"):
+                self._guard(e, step, what)
             self._guard(e, lambda e=e: self.write_history(e))
         if self.sub_budget:
             self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.

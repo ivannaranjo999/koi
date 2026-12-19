@@ -327,3 +327,26 @@ def test_unverified_check_streak_no_ticket_on_other_repo(cfg):
     e, autoideas = _unverified_flow(cfg, False)
     assert any(a["text"].startswith("full check not running") for a in autoideas.cached_alerts(e.store))
     assert not any("koi health" in t.title for t in e.board.tickets())
+
+
+def test_koi_up_loop_starts_waiting_checks(cfg):
+    """T-337: under `koi up` (Supervisor.tick) a waiting full check starts without another tester passing."""
+    import threading
+    from koi import config as config_mod, supervisor
+    e, t = _flow(cfg, auto_merge=False)
+    e.runner.command_gate = threading.Event()
+    for _ in range(8):
+        e.tick()
+        if e.store.get(f"check:{t.id}"):
+            break
+    saved = e.store.get(f"check:{t.id}")
+    e.runner.command_gate.set(); settle(e)
+    # as after a restart (or while another check ran): the check waits, nothing else happens
+    e.board.update(t.id, status="testing")
+    e.store.set(f"check:{t.id}", saved)
+    sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), smoke_fn=lambda *a, **k: {"ok": True})
+    sup.engines = {cfg.name: e}
+    sup.process_requests = sup.refresh_projects = sup.write_state = lambda *a, **k: None
+    sup.write_history = lambda e: None
+    sup.tick(); settle(e)
+    assert e.runner.verified.count("make test") == 2 and e.board.get(t.id).status == "ready_to_merge"
