@@ -1,6 +1,6 @@
 """Escalation is local, decays, says its cause and does not teach modelstats (T-290)."""
 
-from koi import modelstats, overhead
+from koi import modelstats, ops, overhead
 from test_engine import happy_agent, make_engine
 
 
@@ -81,3 +81,112 @@ def test_reviewer_bounce_floors_programmer_not_reviewer(cfg):
     e._bounce(e.board.get(t.id), "reviewer rejected the work")
     mt = e.board.get(t.id).meta["min_tiers"]
     assert "programmer" in mt and "reviewer" not in mt
+
+
+# --- T-335: infrastructure failures are not model failures ---
+
+def _start_fails(e):
+    def boom(*a, **k):
+        raise RuntimeError("docker run failed")
+    e.runner.start = boom
+
+
+def test_could_not_start_twice_keeps_model(cfg):
+    e = _e(cfg)
+    _start_fails(e)
+    t = e.board.create("X", complexity="medium")
+    e.board.update(t.id, role="programmer", status="planned")
+    for _ in range(2):
+        e.try_start(e.board.get(t.id), "programmer")
+    t = e.board.get(t.id)
+    assert int(t.meta.get("attempts") or 0) == 0 and t.meta["infra_failures"] == 2
+    assert e.model_for(t, "programmer") == "sonnet" and not t.meta.get("min_tiers")
+    assert "not counted as a failure" in ops.decisions_text(e.store, t.id)
+
+
+def test_mixed_infra_and_real_failure_does_not_escalate(cfg):
+    e = _e(cfg)
+    _start_fails(e)
+    t = e.board.create("X", complexity="medium")
+    e.board.update(t.id, role="programmer", status="planned")
+    e.try_start(e.board.get(t.id), "programmer")
+    e._fail(e.board.get(t.id), "programmer", "agent said failed")
+    t = e.board.get(t.id)
+    assert t.meta["attempts"] == 1 and t.status != "backlog"
+    assert e.model_for(t, "programmer") == "sonnet"
+
+
+def test_three_start_failures_ask_a_human(cfg):
+    e = _e(cfg)
+    _start_fails(e)
+    t = e.board.create("X", complexity="medium")
+    e.board.update(t.id, role="programmer", status="planned")
+    for _ in range(3):
+        e.try_start(e.board.get(t.id), "programmer")
+    t = e.board.get(t.id)
+    assert t.status == "needs_human" and t.meta["return_to"] == "planned"
+    assert not t.meta.get("min_tiers") and not t.meta.get("replans")
+
+
+def test_replan_after_could_not_start_sets_no_floor(cfg):
+    e = _e(cfg)
+    t = e.board.create("X", complexity="medium")
+    e.board.update(t.id, attempts=2, role="programmer")
+    e._replan(e.board.get(t.id), "programmer failed 2 times; last: could not start: docker run failed")
+    assert not e.board.get(t.id).meta["min_tiers"]
+
+
+def test_drop_infra_floors(cfg):
+    e = _e(cfg)
+    a = e.board.create("A", complexity="medium")
+    b = e.board.create("B", complexity="medium")
+    c = e.board.create("C", complexity="medium")
+    for t in (a, b, c):
+        e.board.update(t.id, min_tiers={"programmer": "large"})
+    for tid, outcome in ((a.id, "start_failed"), (a.id, "infra"), (b.id, "start_failed"), (b.id, "no_result")):
+        rid = e.store.add_run(tid, "programmer", "sonnet")
+        e.store.update_run(rid, status="failed", outcome=outcome)
+    e.drop_infra_floors()
+    assert not e.board.get(a.id).meta["min_tiers"]
+    assert e.board.get(b.id).meta["min_tiers"] == {"programmer": "large"}
+    assert e.board.get(c.id).meta["min_tiers"] == {"programmer": "large"}
+    assert "dropped the large floor of programmer" in ops.decisions_text(e.store, a.id)
+    e.board.update(c.id, min_tiers={"programmer": "large"})
+    rid = e.store.add_run(c.id, "programmer", "sonnet")
+    e.store.update_run(rid, status="failed", outcome="infra")
+    e.drop_infra_floors()  # once per process
+    assert e.board.get(c.id).meta["min_tiers"] == {"programmer": "large"}
+
+
+def test_drop_infra_floors_keeps_bounce_floor(cfg):
+    e = _e(cfg)
+    t = e.board.create("X", complexity="medium")
+    e.board.update(t.id, min_tiers={"programmer": "large"})
+    rid = e.store.add_run(t.id, "programmer", "sonnet")
+    e.store.update_run(rid, status="finished", outcome="success", quality=0)  # bounced run
+    rid = e.store.add_run(t.id, "programmer", "sonnet")
+    e.store.update_run(rid, status="failed", outcome="start_failed")
+    e.drop_infra_floors()
+    assert e.board.get(t.id).meta["min_tiers"] == {"programmer": "large"}
+
+
+def test_retry_resets_infra_failures(cfg):
+    e = _e(cfg)
+    _start_fails(e)
+    t = e.board.create("X", complexity="medium")
+    e.board.update(t.id, role="programmer", status="planned")
+    for _ in range(3):
+        e.try_start(e.board.get(t.id), "programmer")
+    assert e.board.get(t.id).status == "needs_human"
+    ops.retry(e.board, t.id)
+    e.try_start(e.board.get(t.id), "programmer")
+    t = e.board.get(t.id)
+    assert t.status == "planned" and int(t.meta["infra_failures"]) == 1
+
+
+def test_replan_keeps_floor_when_reason_mentions_docker(cfg):
+    e = _e(cfg)
+    t = e.board.create("X", complexity="small")
+    e.board.update(t.id, attempts=4, role="programmer")
+    e._replan(e.board.get(t.id), "reviewer rejected: docker image lacks git")
+    assert e.board.get(t.id).meta["min_tiers"]

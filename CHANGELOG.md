@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## v0.7.4 (2026-12-19)
+- Fix: infrastructure failures (could not start, Docker down, run lost 3x to a restart) never count as model failures: no attempt, no escalation, no kept floor; 3 in a row ask a human (never the planner); on start koi drops floors that came only from such failures; `koi why` shows both (T-335).
+- Light mode: top bar and side menu are light (frosted cream, ink text, coral active item) instead of navy (T-314).
+
 ## v0.7.3 (2026-12-19)
 - Fix: a resolved merge survives a koi restart (no second resolver run), and automatic releases wait while a conflict resolver works or a merge is parked for it (T-336).
 
