@@ -1086,6 +1086,17 @@ class Engine:
                     return True
             return False
 
+        pairs = self._pingpong_pairs()
+
+        def pp_hold(t: Ticket) -> str:
+            """The pair (as 'A+B') whose files this new, `touches`-declaring ticket overlaps, else ''."""
+            if not pairs or not t.touches or t.meta.get("branch"):
+                return ""
+            for a, b, fl in pairs:
+                if t.id not in (a, b) and touches_overlap(ops.effective_touches(self.cfg.repo, t), fl):
+                    return f"{a}+{b}"
+            return ""
+
         merging = sum(1 for x in tickets if x.status == "ready_to_merge")
         wip_full = merging > max(0, int(getattr(self.cfg.limits, "max_merging", 2)))
         out = []
@@ -1114,6 +1125,10 @@ class Engine:
                              t.id, once=True)
                 if routines.load_state(self, "image_rebuild_after_release").get("last_result") != f"{role} held":
                     routines.report(self, "image_rebuild_after_release", True, f"{role} held")
+                continue
+            if held_by := pp_hold(t):
+                self._decide("start", "wait", f"{role} waits: its files overlap the ping-pong pair {held_by} "
+                             "(they conflicted twice); it starts when both landed", t.id, once=True)
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
                 continue
@@ -2520,6 +2535,39 @@ class Engine:
                     kind="needs_human")
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to or t.status})
 
+    # ------------------------------------------------------------ ping-pong (T-308)
+    def _pairs_state(self) -> dict:
+        try:
+            return json.loads(self.store.get("conflict_pairs") or "{}")
+        except ValueError:
+            return {}
+
+    def _record_pair(self, tid: str, base_ids: list[str], files: list[str]) -> None:
+        """A conflict of `tid` with the base-side tickets `base_ids` was resolved: count the pairs."""
+        others = [b for b in base_ids if b != tid]
+        if not others:
+            return
+        state = self._pairs_state()
+        before = {(a, b) for a, b, _ in conflicts.pingpong(state)}
+        for b in others:
+            state = conflicts.record_pair(state, tid, b, files)
+        self.store.set("conflict_pairs", json.dumps(state))
+        for a, b, fl in conflicts.pingpong(state):
+            if (a, b) not in before:
+                self._decide("conflict", "pingpong", f"{a} and {b} conflicted twice on {', '.join(fl)}: they land "
+                             "together or back-to-back, new work on those files waits", tid)
+
+    def _pingpong_pairs(self) -> list[tuple[str, str, list[str]]]:
+        """Flagged pairs; pairs with both members done or gone are cleared from the store."""
+        state = self._pairs_state()
+        if not state:
+            return []
+        open_ids = {t.id for t in self.board.tickets() if t.status != "done"}
+        kept = conflicts.prune_pairs(state, open_ids)
+        if kept != state:
+            self.store.set("conflict_pairs", json.dumps(kept) if kept else None)
+        return conflicts.pingpong(kept)
+
     # ------------------------------------------------------------ ship groups
     def ship_group(self, t: Ticket) -> tuple[list[Ticket], list[str]]:
         """The tickets that merge together with `t`: `ships_with` in both directions, transitively.
@@ -2528,9 +2576,16 @@ class Engine:
         tickets = {x.id: x for x in self.board.tickets()}
         tickets.setdefault(t.id, t)
         seen, missing, todo = {t.id}, set(), [t.id]
+        implicit: dict[str, set[str]] = {}
+        for a, b, _ in self._pingpong_pairs():  # ping-pong pairs ship together once both are ready (T-308)
+            if all(i in tickets and tickets[i].status == "ready_to_merge" and tickets[i].meta.get("branch")
+                   for i in (a, b)):
+                implicit.setdefault(a, set()).add(b)
+                implicit.setdefault(b, set()).add(a)
         while todo:
             cur = todo.pop()
-            links = set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with}
+            links = (set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with}
+                     | implicit.get(cur, set()))
             for pid in links - seen:
                 seen.add(pid)
                 if pid in tickets:
@@ -2765,7 +2820,9 @@ class Engine:
         """The rule commands ran in the mid-merge ws: conclude, or resolver, or the programmer."""
         m = members[at]
         if not rules.remaining:
+            base_ids = conflicts.base_ticket_ids(ws, files)  # needs MERGE_HEAD: before the merge is concluded
             gitops.conclude_merge(ws)
+            self._record_pair(m.id, base_ids, files)
             resolved[m.id] = {"how": "auto", "extra": []}
             self._conflict_event(m.id, "auto", files, ", ".join(sorted({r for _, r in rules.applied})))
             return self._merge_from(t, members, ws, at + 1, remote, resolved)
@@ -3600,6 +3657,7 @@ class Engine:
         resolved = dict(state.get("resolved") or {})
         resolved[t.id] = {"how": "resolver", "extra": extra, "diff": diff, "files": state.get("files") or [],
                           "base_ids": state.get("base_ids") or []}
+        self._record_pair(t.id, list(state.get("base_ids") or []), list(state.get("files") or []))
         self._conflict_event(t.id, "resolver", list(state.get("files") or []),
                              f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
                              f"tries={int(state.get('tries') or 0) + 1} extra={'yes' if extra else 'no'}")
@@ -3797,7 +3855,13 @@ class Engine:
             conflicted = (t.id in self._parked_merge
                           or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
             return (0 if urgent else 1) * 2 + (1 if conflicted else 0)
-        return sorted(ready, key=rank)
+        ordered = sorted(ready, key=rank)
+        for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back (T-308)
+            ids = [t.id for t in ordered]
+            if a in ids and b in ids:
+                i, j = sorted((ids.index(a), ids.index(b)))
+                ordered.insert(i + 1, ordered.pop(j))
+        return ordered
 
     def sync_remote(self, force: bool = False) -> None:
         now = dt.datetime.now(dt.timezone.utc)
