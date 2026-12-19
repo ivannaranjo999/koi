@@ -137,7 +137,7 @@ def test_snapshot_shape_and_rank(cfg):
     entry = snap["waiting"][0]["entries"][0]
     assert entry["id"] == "T-002" and entry["rank"] == 2
     assert entry["lost_to"]["part"] == "number" and entry["lost_to"]["ticket"] == "T-001"
-    assert any(t.startswith("P") for t in entry["tags"])
+    assert "P3" in entry["tags"], entry["tags"]
 
 
 def test_snapshot_error_never_stops_the_tick(cfg, monkeypatch):
