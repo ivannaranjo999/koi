@@ -33,6 +33,7 @@ from koi import brain as brain_mod
 from koi import brainmaint, skeleton, stagectx
 from koi import transcript
 from koi import runner_health
+from koi import queue as queue_mod
 from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts, routines
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
@@ -220,6 +221,9 @@ class Engine:
                       if cfg.runs_dir.is_dir() else []):
             shutil.rmtree(stale, ignore_errors=True)  # a merge or refresh cut short by a restart is redone
         self._solo_sup = None
+        self.reasons = queue_mod.TickReasons()  # why tickets do not start this tick (T-329)
+        self.ranked: list[dict] = []  # candidates in scheduler order with their named sort key
+        self.started_tick: list[str] = []
         self.busy: str | None = None  # what a long blocking step is doing (the supervisor heartbeat shows it)
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
@@ -1020,6 +1024,46 @@ class Engine:
             seen[(kind, tid)] = choice
         self.store.decision(kind, choice, reason, tid, data)
 
+    def _hold(self, code: str, text: str, tid: str | None = None, blocks: str = "start", clears_when: str = "",
+              stage: str | None = None, data: dict | None = None) -> None:
+        """Record why a rule holds, skips or limits a start this tick (the queue contract, docs/queue.md).
+        `tid` None = the reason holds every ticket. Never raises: an explanation must not change the flow."""
+        try:
+            self.reasons.add(code, text, [tid] if tid else [], blocks, clears_when, stage, data)
+        except Exception:
+            pass
+
+    def save_queue_snapshot(self) -> None:
+        """Build the queue snapshot (rank + reasons per ticket) and keep it under store key `queue`.
+        Plain code; an error logs one `queue_error` event and never stops the tick."""
+        try:
+            tickets = self.board.tickets()
+            runs = [{"ticket_id": r["ticket_id"], "role": r["role"], "since": r["started_at"],
+                     "model": "no AI" if self.is_command_role(r["role"]) else r["model"]}
+                    for r in self.store.active_runs()]
+            for t in tickets:  # a full check runs in the background pool: no AI, no run row
+                if self.store.get(f"check:{t.id}") and all(x["ticket_id"] != t.id for x in runs):
+                    runs.append({"ticket_id": t.id, "role": "check", "since": None, "model": "no AI"})
+            until = None
+            try:
+                until = self.paused_until()
+            except ValueError:
+                pass
+            now = dt.datetime.now(dt.timezone.utc).isoformat()
+            snap = queue_mod.snapshot(
+                tickets, runs, self.reasons, self.ranked, now,
+                {"agents_max": self.cfg.billing.max_parallel, "started": self.started_tick,
+                 "changes_at": until.isoformat() if until and until > dt.datetime.now(dt.timezone.utc) else None,
+                 "statuses": [s.id for s in self.cfg.workflow.stages if s.id != END],
+                 "active": self.active})
+            self.store.set("queue", json.dumps(snap))
+        except Exception as e:
+            self.store.event("queue_error", f"{type(e).__name__}: {e}")
+
+    def _first_coding_status(self) -> str | None:
+        wf = self.cfg.workflow
+        return next((s.id for s in wf.stages if any(r in CODING_ROLES for r in s.roles)), None)
+
     def _start_reason(self, t: Ticket, role: str) -> str:
         why = []
         if t.kind == "bug":
@@ -1054,8 +1098,11 @@ class Engine:
         Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         if self.store.get("paused") == "1":
+            self._hold("paused", "koi is paused: nothing starts", clears_when="until you resume (koi resume)")
             return []
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
+            self._hold("docker_gate", "Docker is not working: no run can start",
+                       clears_when="when Docker answers again")
             return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
         tickets = self.board.tickets()
@@ -1102,42 +1149,84 @@ class Engine:
         wip_full = merging > max(0, int(getattr(self.cfg.limits, "max_merging", 2)))
         out = []
         # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
-        remaining = [t for t in tickets if t.id not in busy and not self.store.get(f"check:{t.id}")
-                     and self.ready(t, tickets)]
+        remaining = []
+        status_of = {x.id: x.status for x in tickets}
+        for t in tickets:
+            if t.id in busy:
+                continue
+            if self.store.get(f"check:{t.id}"):
+                self._hold("check_running", "the full check is running; the ticket moves on when it ends",
+                           t.id, clears_when="when the check finishes")
+            elif self.ready(t, tickets):
+                remaining.append(t)
+            elif t.status in self.active:
+                open_deps = [d for d in t.depends_on if status_of.get(d) != "done"]
+                self._hold("depends_on", "waits for " + ", ".join(open_deps), t.id,
+                           clears_when="when " + ", ".join(open_deps) + " is done", data={"deps": open_deps})
+            elif t.status not in ("done", "dropped", "split", "ready_to_merge", END):
+                self._hold(f"status:{t.status}", f"is {t.status.replace('_', ' ')}: koi does not start it", t.id,
+                           clears_when="when a person moves it on" if t.status == NEEDS_HUMAN else "")
+        self.ranked = []
         while remaining:
             # order: bug fixes first, then priority (1 before 5), then closer to done (later workflow
             # stage), then fewer overlapping files (touches), then ticket number (T-232)
-            t = min(remaining, key=lambda t: (t.kind != "bug", t.priority,
-                                              -self.cfg.workflow.depth(t.status),
-                                              overlap_count(t) > 0, t.number))
+            keys = {x.id: {"bug": x.kind == "bug", "priority": x.priority,
+                           "depth": self.cfg.workflow.depth(x.status), "overlap": overlap_count(x) > 0,
+                           "number": x.number} for x in remaining}
+            t = min(remaining, key=lambda x: queue_mod.sort_tuple(keys[x.id]))
             remaining.remove(t)
             role = self.role_for(t)
-            if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
+            self.ranked.append({"id": t.id, "rank": len(self.ranked) + 1, "key": keys[t.id], "role": role})
+            if role is None:
+                self._hold("no_role", "no agent is set for this stage", t.id)
+                continue
+            if per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
+                self._hold("role_limit", f"{per_role.get(role, 0)} {role} run(s) already; limit is "
+                           f"{self._role_cfg(role).max_parallel}", t.id, clears_when=f"when a {role} run ends",
+                           data={"role": role})
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
+                until = self.paused_until()
+                self._hold("usage_gate", "waiting for tokens: only shell-command stages run", t.id,
+                           clears_when=f"at {until.astimezone().strftime('%a %H:%M')}" if until else "")
                 continue
             if wip_full and role in CODING_ROLES:
+                self._hold("wip_full", f"{merging} tickets wait in Merging (limit {self.cfg.limits.max_merging})",
+                           t.id, clears_when="when the Merging queue shrinks", stage=self._first_coding_status(),
+                           data={"merging": merging})
                 self._decide("start", "wait", f"build waits: {merging} tickets wait in Merging "
                              f"(limits.max_merging={self.cfg.limits.max_merging})", t.id, once=True)
                 continue
             if self.image_rebuild_holds(role):
+                self._hold("image_rebuild", f"{role} waits: the agent image is stale and is being rebuilt", t.id,
+                           clears_when="when the image rebuild ends")
                 self._decide("start", "wait", f"{role} waits: the agent image is stale and is being rebuilt",
                              t.id, once=True)
                 if routines.load_state(self, "image_rebuild_after_release").get("last_result") != f"{role} held":
                     routines.report(self, "image_rebuild_after_release", True, f"{role} held")
                 continue
             if held_by := pp_hold(t):
+                self._hold("pingpong", f"its files overlap the conflicting pair {held_by}", t.id,
+                           clears_when="when both landed", data={"pair": held_by})
                 self._decide("start", "wait", f"{role} waits: its files overlap the ping-pong pair {held_by} "
                              "(they conflicted twice); it starts when both landed", t.id, once=True)
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
+                self._hold("plan_ahead", f"enough tickets are planned ahead (limit {self.cfg.limits.plan_ahead})",
+                           t.id, clears_when="when a planned ticket starts building")
                 continue
             if self.budget.ticket_over_budget(t.id):
+                self._hold("ticket_budget", "the ticket budget is used up", t.id)
                 self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")
                 continue
             fresh = is_fresh(t)
             if fresh and at_cap(t):
+                held = sorted({hid for hid, ht in holders if hid != t.id
+                               and touches_overlap(ops.effective_touches(self.cfg.repo, t), ht)})
+                self._hold("same_files", f"{cap} tickets in flight already touch the same files: "
+                           + ", ".join(held), t.id, clears_when="when one of them merges",
+                           data={"holders": held, "cap": cap})
                 self._decide("start", "wait", f"{role} waits: max_same_file={cap} tickets in flight already "
                              "touch the same files", t.id, once=True)
                 continue
@@ -1165,6 +1254,8 @@ class Engine:
             if g.reason != self._tool_gate_reason.get(tool):
                 self._tool_gate_reason[tool] = g.reason
                 self.store.event("budget", g.reason)
+            self._hold("tool_gate", g.reason or f"the {tool} budget is used up", t.id,
+                       clears_when=f"at {g.resume_at.astimezone().strftime('%a %H:%M')}" if g.resume_at else "")
             return False
         self._tool_gate_reason.pop(tool, None)
         return self.try_start(t, role)
@@ -1197,6 +1288,7 @@ class Engine:
     def try_start(self, t: Ticket, role: str, tool_override: str | None = None) -> bool:
         try:
             self.start_run(t, role, tool_override)
+            self.started_tick.append(t.id)
             return True
         except (executors.UnknownExecutorError, executors.McpUnsupportedError) as e:  # a tool this koi cannot run: a human picks another one
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
@@ -1330,6 +1422,9 @@ class Engine:
     def prepare_schedule(self) -> list[str]:
         """Steps before any start, run by Supervisor.schedule (T-323): close split
         parents, settle brain notes, finish-first. Returns the ids whose slot stays reserved for the resolver."""
+        self.reasons.clear()
+        self.ranked = []  # paused ticks return before candidates() sets it (no stale rank)
+        self.started_tick = []
         self._close_split_parents()
         self._settle_brain_pending()
         return self._finish_first()

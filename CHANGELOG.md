@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add the queue reason contract: every rule that holds, skips or limits a start records a structured reason, and koi saves a queue snapshot (rank and reasons per ticket) under store key `queue` every tick (T-329).
 ## v0.9.0 (2026-12-19)
 
 - Show resolver effort: `koi why` and board cards print `resolver runs N of M ($cost)`, and `koi cost --overhead` plus the dashboard overhead panel show weekly resolver spend and redone resolutions (T-309).
