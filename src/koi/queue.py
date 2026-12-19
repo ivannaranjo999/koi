@@ -235,3 +235,70 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
                     "limit": top[0].to_dict() if top else None, "changes_at": limits.get("changes_at")},
             "stages": stages, "running": running, "next": nxt, "waiting": waiting, "unexplained": unexplained,
             "release": [r.to_dict() for r in reasons.release()]}
+
+
+def load(store) -> dict[str, Any] | None:
+    """The saved queue snapshot (store key `queue`); None when missing or not a JSON object."""
+    import json
+
+    try:
+        snap = json.loads(store.get("queue") or "")
+    except (ValueError, TypeError):
+        return None
+    return snap if isinstance(snap, dict) and snap else None
+
+
+def _g(d: Any, key: str, default: Any = None) -> Any:
+    return d.get(key, default) if isinstance(d, dict) else default
+
+
+def render_text(snap: dict[str, Any]) -> str:
+    """The snapshot in four plain parts: the Now sentence, the pipeline strip, RUNNING NOW, NEXT UP, WAITING."""
+    now = _g(snap, "now", {}) or {}
+    used, mx = _g(now, "agents_used", 0), _g(now, "agents_max")
+    line = f"{used} of {mx} agents in use" if mx is not None else f"{used} agents in use"
+    limit = _g(now, "limit")
+    if limit:
+        line += f"; limited by {_g(limit, 'text') or _g(limit, 'code') or 'a limit'}"
+    if _g(now, "changes_at"):
+        line += f"; changes {now['changes_at']}"
+    parts = []
+    for s in _g(snap, "stages", []) or []:
+        gates = "".join(" " + (_g(g, "icon") or info(str(_g(g, "code", ""))).icon) for g in _g(s, "gates", []) or [])
+        parts.append(f"{str(_g(s, 'status', '')).replace('_', ' ').capitalize()} {_g(s, 'count', 0)}{gates}")
+    out = [line, " › ".join(parts)] if parts else [line]
+
+    out += ["", "RUNNING NOW"]
+    run = _g(snap, "running", []) or []
+    for r in run:
+        out.append(f"  {_g(r, 'id')}  {_g(r, 'role') or '-'}  {_g(r, 'model') or 'no AI'}  since {_g(r, 'since') or '?'}")
+    if not run:
+        out.append("  nothing")
+
+    out += ["", "NEXT UP"]
+    nxt = _g(snap, "next", []) or []
+    for e in nxt:
+        tags = ", ".join(str(x) for x in _g(e, "tags", []) or [])
+        out.append(f"  {_g(e, 'rank', '-')}. {_g(e, 'id')}  {tags}".rstrip())
+    if not nxt:
+        out.append("  nothing")
+
+    out += ["", "WAITING"]
+    waiting = _g(snap, "waiting", []) or []
+    for grp in waiting:
+        code = str(_g(grp, "code", ""))
+        entries = _g(grp, "entries", []) or []
+        title = CODES[code].title if code in CODES else None
+        first = next((r for e in entries for r in _g(e, "reasons", []) or [] if _g(r, "code") == code), {})
+        head = title or (f"{code}: {_g(first, 'text')}" if _g(first, "text") else code)
+        out.append(f"  {_g(grp, 'icon') or info(code).icon} {head}")
+        for e in entries:
+            rs = [r for r in _g(e, "reasons", []) or [] if _g(r, "code") == code]
+            text = _g(rs[0], "text", "") if rs else ""
+            out.append(f"      {_g(e, 'id')}" + (f": {text}" if text else ""))
+        clears = _g(first, "clears_when")
+        if clears:
+            out.append(f"      starts when {clears}")
+    if not waiting:
+        out.append("  nothing")
+    return "\n".join(out)

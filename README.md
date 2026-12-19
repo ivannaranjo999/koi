@@ -256,6 +256,7 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 | `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for an existing repo: asks short questions, checks the setup, prints NEXT STEPS |
 | `koi dash [--local\|--stop]` | Dashboard |
 | `koi status` · `koi show T-3` · `koi logs T-3` | Board, one ticket, an agent's transcript |
+| `koi queue [--json]` · `GET /api/queue?project=<n>` | What runs now, what is next and what waits, each with its reason, from the queue snapshot koi saves every tick (no AI). `--json` prints the raw snapshot; see [docs/queue.md](docs/queue.md) |
 | `koi why release` | The latest release checks with their exact input (merged tickets, `## Unreleased` lines, the model prompt when it was asked) |
 | `koi why T-3` · Telegram `/why T-3` | Why koi did what it did: the latest decisions for a ticket in plain words (`koi show` and `koi status` also list the latest; the dashboard has a Decisions panel and a drawer section; `GET /api/decisions?project=&ticket=&limit=`) |
 | `koi retry T-3 [--note "…"]` · `koi done T-3` | Send a ticket back to work, or close it |

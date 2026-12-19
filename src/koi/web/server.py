@@ -407,6 +407,18 @@ def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
     return {"decisions": out[:limit]}
 
 
+def queue_view(project: str | None) -> dict:
+    """The project's saved queue snapshot (None before its first tick)."""
+    from koi import queue as queue_mod
+
+    if not project:
+        names = config_mod.projects()
+        if len(names) != 1:
+            raise ApiError(400, "project is required")
+        project = names[0]
+    return {"queue": queue_mod.load(Store(load_project(project).db_path))}
+
+
 def _part(warnings: list[str], label: str, fn, default):
     """Run one part of a ticket's detail. On failure: `default`, plus a message in `warnings`, never a 500."""
     try:
@@ -1646,6 +1658,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                     except ValueError:
                         lim = 30
                     return self._json(200, decisions_view((q.get("project") or [None])[0], (q.get("ticket") or [None])[0], lim))
+                if path == "/api/queue":
+                    q = parse_qs(urlparse(self.path).query)
+                    return self._json(200, queue_view((q.get("project") or [None])[0]))
                 if path == "/api/mcp":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, mcp_view((q.get("project") or [None])[0]))

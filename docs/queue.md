@@ -31,6 +31,15 @@ reasons`. `key` holds the named parts of the scheduler sort key (bug, priority, 
 reason: it must stay empty (`tests/test_queue_contract.py`). Every `ready_to_merge` ticket must also have a reason with `blocks: merge` (T-330). `release` lists the
 global reasons with `blocks: release`.
 
+## Reading the snapshot (T-331)
+
+`koi queue [-p project]` prints it in plain words: the Now sentence (`2 of 3 agents in use; limited by ...; changes ...`),
+the pipeline strip (`Backlog 3 › Building 2 🐳`, gate icons after the stage they hold), then `RUNNING NOW`
+(id, role, model or `no AI`, since), `NEXT UP` (rank, id, tags) and `WAITING` grouped by reason code with
+"starts when ...". `koi queue --json` prints the stored snapshot unchanged. Before the first tick it says
+`No queue yet`. `GET /api/queue?project=<n>` returns `{"queue": <snapshot or null>}` (`project` may be left out
+when koi has one project). An unknown code shows its plain `text`.
+
 ## Adding a rule
 
 Where your rule holds or skips a start, call `self._hold(code, text, tid, clears_when=..., stage=...)` next to

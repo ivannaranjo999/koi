@@ -478,6 +478,21 @@ def cmd_why(args) -> int:
     return 0
 
 
+def cmd_queue(args) -> int:
+    import json
+
+    from koi import queue as queue_mod
+
+    cfg = _cfg(args)
+    store, _ = _stores(cfg)
+    snap = queue_mod.load(store)
+    if snap is None:
+        print("No queue yet: koi has not run a tick for this project.")
+    else:
+        print(json.dumps(snap, indent=2) if args.json else queue_mod.render_text(snap))
+    return 0
+
+
 def cmd_set_status(args, status: str, note: str) -> int:
     cfg = _cfg(args)
     board = Board.for_config(cfg)
@@ -1728,6 +1743,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("id", nargs="?")
     s.add_argument("--limit", type=int, default=10, help="how many decisions (default 10)")
     s.set_defaults(fn=cmd_why)
+
+    s = sub.add_parser("queue", help="the queue: what runs now, what is next and what waits, with the reason", epilog=HINT)
+    s.add_argument("--json", action="store_true", help="print the saved queue snapshot as JSON")
+    s.set_defaults(fn=cmd_queue)
 
     s = sub.add_parser("actions", help="list or resolve what agents asked you to do (human_actions)")
     s.add_argument("action", choices=["list", "resolve", "apply"], nargs="?", default="list")
