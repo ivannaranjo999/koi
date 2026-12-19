@@ -218,3 +218,39 @@ def extra_changes(ws: Path, pre: dict, rev: str = "HEAD") -> list[str]:
         elif _blob(ws, rev, f) != (pre["staged"][f] if f in pre["staged"] else _blob(ws, base, f)):
             extra.append(f)
     return extra
+
+
+# ---- ping-pong between tickets (T-308): pure helpers over a JSON-able dict {"A|B": {"n": int, "files": [...]}}
+PINGPONG_AT = 2
+
+
+def pair_key(a: str, b: str) -> str:
+    return "|".join(sorted((a, b)))
+
+
+def record_pair(state: dict | None, a: str, b: str, files: list[str]) -> dict:
+    """Count one more conflict between tickets a and b on `files`; returns a new state. a == b is ignored."""
+    new = {k: {"n": int(v.get("n") or 0), "files": list(v.get("files") or [])} for k, v in (state or {}).items()}
+    if a == b or not files:
+        return new
+    cur = new.setdefault(pair_key(a, b), {"n": 0, "files": []})
+    if cur["n"] and not (set(cur["files"]) & set(files)):
+        cur["n"], cur["files"] = 0, []  # a different set of files: not the same fight, start over
+    cur["n"] += 1
+    cur["files"] = sorted(set(cur["files"]) | set(files))
+    return new
+
+
+def pingpong(state: dict | None) -> list[tuple[str, str, list[str]]]:
+    """Pairs that conflicted at least twice on overlapping files: (a, b, files)."""
+    out = []
+    for key, v in sorted((state or {}).items()):
+        a, _, b = key.partition("|")
+        if int(v.get("n") or 0) >= PINGPONG_AT and b:
+            out.append((a, b, list(v.get("files") or [])))
+    return out
+
+
+def prune_pairs(state: dict | None, open_ids: set[str]) -> dict:
+    """Drop pairs whose members are both done or gone (`open_ids` = ids of tickets not done)."""
+    return {k: v for k, v in (state or {}).items() if set(k.split("|")) & open_ids}
