@@ -89,7 +89,7 @@ With nothing found, defaults apply: current branch, no test command, runner dock
 
 ## The dashboard
 
-The dashboard has a light and a dark look in pastel koi carp colours: a soft navy pond with coral, gold, cream and jade in dark; off-white paper with a soft navy top bar and side menu in light. Every colour pair meets WCAG AA. It follows your system setting; the round button in the top bar switches it and remembers the choice in the browser. All styles live in one stylesheet, `src/koi/web/static/koi.css` (served at `/koi.css`); motion is pure CSS and switches off when your system asks for reduced motion.
+The dashboard has a light and a dark look in pastel koi carp colours: a soft navy pond with coral, gold, cream and jade in dark; off-white paper with a frosted cream top bar and side menu in light. Every colour pair meets WCAG AA. It follows your system setting; the round button in the top bar switches it and remembers the choice in the browser. All styles live in one stylesheet, `src/koi/web/static/koi.css` (served at `/koi.css`); motion is pure CSS and switches off when your system asks for reduced motion.
 
 **Home** answers "is koi OK, and what does it need from me?": a status line in plain words (running, paused, or waiting and why), the next ticket up and the last release; **Needs you** (blocking first, resolve inline, a lily pad when nothing is open); **Agents in the pond**, one small koi per running agent with its role, ticket and elapsed time; then decisions and projects. The idea box, test sweeps, recent events and *Add an existing repository* sit in a side column (below on a phone). The swimming koi, the live pulse and the cards' reveal are CSS only and stay still when your system asks for reduced motion.
 
