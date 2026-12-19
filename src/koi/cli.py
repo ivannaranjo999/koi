@@ -352,6 +352,18 @@ def _gate_info():
     return info if isinstance(info, dict) and (data.get("supervisor") or {}).get("running") and _pid_alive() else None
 
 
+def _speed_facts():
+    """`speed` facts (T-299) from the supervisor's state.json while it runs; None otherwise."""
+    import json
+
+    try:
+        data = json.loads(paths.state_json().read_text())
+    except (OSError, ValueError):
+        return None
+    sp = data.get("speed") if isinstance(data, dict) else None
+    return sp if isinstance(sp, dict) and (data.get("supervisor") or {}).get("running") and _pid_alive() else None
+
+
 def cmd_status(args) -> int:
     if not args.project and len(config_mod.projects()) > 1:
         try:
@@ -360,11 +372,11 @@ def cmd_status(args) -> int:
             for name in config_mod.projects():
                 cfg = config_mod.load(name)
                 store, board = _stores(cfg)
-                print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info()) + "\n")
+                print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info(), speed=_speed_facts()) + "\n")
             return 0
     cfg = _cfg(args)
     store, board = _stores(cfg)
-    print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info()))
+    print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info(), speed=_speed_facts()))
     return 0
 
 

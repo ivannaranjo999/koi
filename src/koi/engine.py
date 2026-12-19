@@ -177,6 +177,7 @@ class Engine:
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         # set by the Supervisor on engines sharing its subscription budget: agents running across all projects
         self.running_total: Callable[[], int] | None = None
+        self.file_capped = 0  # tickets the same-file cap held at the last candidates() (T-299)
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()
@@ -992,6 +993,7 @@ class Engine:
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
             return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
+        self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         tickets = self.board.tickets()
         active = self.store.active_runs()
         busy = {r["ticket_id"] for r in active}
@@ -1057,6 +1059,7 @@ class Engine:
                 continue
             fresh = is_fresh(t)
             if fresh and at_cap(t):
+                self.file_capped += 1
                 self._decide("start", "wait", f"{role} waits: max_same_file={cap} tickets in flight already "
                              "touch the same files", t.id, once=True)
                 continue

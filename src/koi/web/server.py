@@ -243,7 +243,7 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
         "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "billing_mode": cfg.billing.mode, "runner": cfg.runner.kind,
         "auto_merge": cfg.git.auto_merge, "enabled": cfg.enabled,
         "state": pstate.get("state"), "detail": pstate.get("detail"),
-        "paused": store.get("paused") == "1", "paused_until": _iso_local(store.get("paused_until")),
+        "paused": store.get("paused") == "1", "max_parallel": cfg.billing.max_parallel, "paused_until": _iso_local(store.get("paused_until")),
         "waiting_to_plan": len(_waiting_ids(cfg, tickets, {r["ticket_id"] for r in store.active_runs()})),
         "counts": counts, "open": sum(v for k, v in counts.items() if k != "done"),
         "active": [run_row(r) for r in store.active_runs()],
@@ -269,6 +269,17 @@ def overview() -> dict:
             except (OSError, json.JSONDecodeError):
                 pass
     gi = state.get("gate_info") if isinstance(state.get("gate_info"), dict) else None
+    speed = None
+    if (state.get("supervisor") or {}).get("running"):  # T-299: one sentence on speed, always (old state.json too)
+        sp = state.get("speed") if isinstance(state.get("speed"), dict) else {}
+        sup = state.get("supervisor") or {}
+        mx = max([p.get("max_parallel") or 0 for p in projects] or [0]) or None
+        if mx and sup.get("max_agents_total"):
+            mx = min(mx, sup["max_agents_total"])
+        mx = sp.get("max") or (gi or {}).get("max") or mx
+        run = sp.get("running") if "running" in sp else sum(len(p.get("active") or []) for p in projects)
+        speed = ops.speed_info(gi, running=run, mx=mx, paused=bool(sp.get("paused")) or (
+            bool(projects) and all(p.get("paused") for p in projects)), same_file=sp.get("same_file") or 0)
     if not ops.gate_text(gi) or not (state.get("supervisor") or {}).get("running"):
         gi = None  # full capacity, no info or an old state.json: nothing to show
     try:
@@ -279,7 +290,7 @@ def overview() -> dict:
     image = {"stale": bool(needs_rebuild), "browser": ist["browser"],
              "warning": (lifecycle.STALE_IMAGE_TEXT if ist["stale"] else lifecycle.STALE_LABEL_TEXT) if needs_rebuild else None}
     return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False),
+            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False), "speed": speed,
             "projects": projects, "requests": results, "disk": disk_usage(),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 

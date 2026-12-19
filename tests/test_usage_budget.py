@@ -503,3 +503,13 @@ def test_gate_numbers_week_pace_has_ahead(cfg, tmp_path):
     g = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: u, clock=lambda: now).gate()
     assert g.kind == "week_pace", g
     assert g.numbers.startswith("week 40% used, 20% of the week passed, 20 ahead (limit +")
+
+
+def test_gate_windows_and_cause_t299(cfg, tmp_path):
+    """T-299: every subscription gate carries its cause and one dict per window (used, passed, ahead, bands)."""
+    g = _paced(cfg, tmp_path, 25, 10).gate()
+    assert g.cause == "session_pace"
+    s = next(w for w in g.windows if w["name"] == "session")
+    assert (s["pct"], s["passed"], s["ahead"], s["full"], s["slow"]) == (25, 10, 15, 10, 30)
+    assert next(w for w in g.windows if w["name"] == "week")["passed"] is None  # unknown reset
+    assert _paced(cfg, tmp_path, 5, 10).gate().cause == ""  # full speed

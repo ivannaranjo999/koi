@@ -14,6 +14,7 @@
 <header>
   <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle class="w" cx="32" cy="32" r="30"/><path class="f" d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z"/><circle class="w" cx="24" cy="31" r="2"/><path class="l" d="M30 27c3 2 3 6 0 8" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
   <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
+  <button id="speedPill" class="pill speedpill" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
   <label class="projsel"><span class="muted small">Project</span> <select id="projSel" aria-label="Project"></select></label>
   <button id="themeBtn" class="ghost themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">◐</button>
   <div class="meters" id="meters" aria-label="Claude usage"></div>
@@ -21,6 +22,13 @@
   <span id="disk" class="muted small" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span>
   <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
 </header>
+
+<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH">
+  <div class="row"><h2 id="speedH" style="margin:0">Why this speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
+  <p id="speedText" class="speedtext"></p>
+  <div id="speedWins"></div>
+  <div id="speedSet"></div>
+</dialog>
 
 <nav class="shell" id="shell" aria-label="Places">
   <a href="#/home" data-place="home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></a>
@@ -36,7 +44,7 @@
     <div class="card statuscard home-only reveal" id="homeStatus" aria-labelledby="status-h">
       <h2 id="status-h">Is koi OK?</h2>
       <p class="statline" id="homeState">Checking…</p>
-      <div id="gateLine" class="small muted" hidden></div>
+      <button id="gateLine" class="speedline small" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
       <dl class="facts">
         <div><dt>Next up</dt><dd id="homeNext">…</dd></div>
         <div><dt>Last release</dt><dd id="homeRel">…</dd></div>
@@ -64,6 +72,7 @@
       <div class="row" style="margin-bottom:12px">
         <h2 style="margin:0" id="projTitle"></h2>
         <span class="fit muted small" id="projMeta"></span>
+        <button class="fit speedline small" id="boardSpeed" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
         <button class="fit" id="projPause">Pause</button>
         <button class="fit danger" id="projStop">Stop runs</button>
       </div>
@@ -267,7 +276,8 @@ function renderHeader(o){
   const act = on && (o.supervisor.activity || o.supervisor.busy) ? ` · busy: ${o.supervisor.activity || "working"}` : "";
   const sup = $("#sup");
   sup.className = on ? "muted small" : "supWarn";
-  sup.textContent = on ? `running${act} · ${o.supervisor.max_agents_total ? "up to " + o.supervisor.max_agents_total + " agents" : "no total agent cap"}` : "koi is not running: start it with koi up -d";
+  sup.textContent = on ? `running${act}` : "koi is not running: start it with koi up -d";
+  renderSpeed(o);
   const m = $("#meters"); m.replaceChildren();
   if (o.usage && o.usage.windows){
     const stop = (1-(o.usage.reserve_for_me||0))*100;
@@ -277,7 +287,6 @@ function renderHeader(o){
       m.append(el("div",{class:"meter"}, el("div",{class:"lbl"}, el("span",{}, w.name), el("span",{}, `${Math.round(w.pct)}%`+(w.resets?` · resets ${fmtTime(w.resets)}`:" · reset time unknown"))), bar));
     }
   } else m.append(el("span",{class:"muted small"}, o.gate || "usage: n/a"));
-  if (o.gate_line) m.append(el("span",{class:"muted small gate-compact",title:o.gate_info&&o.gate_info.reason||""}, o.gate_line));
   if (o.image && o.image.warning) m.append(el("span",{class:"tag warn small"}, "⚠ "+o.image.warning));
   if (o.gate) m.title = o.gate;
   const d = $("#disk");
@@ -333,12 +342,54 @@ function digestCard(d){
     d.first.length ? line("Runs first:", list(d.first)) : null);
 }
 
-function gateEl(o){
-  const g = o.gate_info; if (!g || !o.gate_line) return null;
-  const wrap = el("span",{title:g.reason||""}, o.gate_line);
-  if (g.resume_at) wrap.append("; back to full about ", relEl(g.resume_at));
-  if (g.setting) wrap.append(" (your setting: ", el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openSettingsFor(g.setting); }}, g.setting), ")");
-  return wrap;
+// Speed (T-299): one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
+// Shown in the top-bar pill, the Home card and the board header; each opens the #speedPanel details dialog.
+const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","same_file_cap"]);
+const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week koi still runs 1 agent",
+  "billing.pace_week_full":"how far ahead of the week koi runs at full speed","billing.reserve_for_me":"usage koi keeps for you",
+  "billing.slow_band":"the band before the usage line where koi slows to 1","billing.max_parallel":"agents at once in this project",
+  "limits.max_same_file":"in-flight tickets that may touch the same file","billing.per_day_usd":"API spending per day","billing.per_month_usd":"API spending per month"};
+function speedOf(o){ return o && o.supervisor && o.supervisor.running ? o.speed : null; }
+function renderSpeed(o){
+  const sp = speedOf(o), warn = sp && SPEED_WARN.has(sp.cause);
+  for (const [id, txt] of [["#speedPill", sp && sp.short], ["#gateLine", sp && sp.text], ["#boardSpeed", sp && sp.text]]){
+    const b = $(id); if (!b) continue;
+    b.hidden = !sp; b.textContent = txt || "";
+    b.classList.toggle("warn", !!warn);
+    if (sp){ b.title = sp.text + " (details)"; b.onclick = ()=>openSpeed(); }
+  }
+  const dlg = $("#speedPanel"); if (dlg && dlg.open) fillSpeed(sp);
+}
+function winRow(w, lead){
+  const n = w.name === "week" ? "Week (7 days)" : w.name === "session" ? "Session (5 hours)" : w.name;
+  const ahead = w.ahead == null ? "timing unknown" : `${w.ahead > 0 ? w.ahead + " points ahead" : w.ahead < 0 ? (-w.ahead) + " points behind" : "on pace"}`;
+  return el("tr",{class:lead?"lead":null}, el("th",{scope:"row"}, n), el("td",{}, `${w.pct}%`), el("td",{}, w.passed == null ? "?" : `${w.passed}%`),
+    el("td",{}, ahead), el("td",{}, `full speed up to +${w.full}, 1 agent up to +${w.slow}, then wait`), el("td",{}, w.resets ? fmtTime(w.resets) : "unknown"));
+}
+function fillSpeed(sp){
+  $("#speedText").textContent = sp ? sp.text + "." : "koi is not running.";
+  const wb = $("#speedWins"); wb.replaceChildren();
+  const ws = sp && sp.windows || [];
+  if (ws.length){
+    const leadName = sp.cause === "week_pace" ? "week" : sp.cause === "session_pace" ? "session" : "";
+    wb.append(el("h3",{}, "Usage windows"), el("div",{class:"rowswrap"}, el("table",{class:"rows speedwins","aria-label":"Usage windows"},
+      el("thead",{}, el("tr",{}, ...["window","used","time passed","pace","bands","resets"].map(h=>el("th",{scope:"col"}, h)))),
+      el("tbody",{}, ...ws.map(w=>winRow(w, w.name === leadName))))));
+    for (const tr of wb.querySelectorAll("tbody tr")) [...tr.children].forEach((td,i)=>td.setAttribute("data-label", ["window","used","time passed","pace","bands","resets"][i]));
+  } else if (sp) wb.append(el("p",{class:"muted small"}, "No usage window details yet (API billing, or koi has not read /usage)."));
+  if (sp && sp.also) wb.append(el("p",{class:"small"}, "Also limiting: " + sp.also + "."));
+  const sb = $("#speedSet"); sb.replaceChildren();
+  if (sp && sp.settings && sp.settings.length){
+    sb.append(el("h3",{}, "Settings that change this"), el("ul",{class:"speedsets"}, ...sp.settings.map(k=>el("li",{},
+      el("a",{href:"#/settings",onclick:ev=>{ ev.preventDefault(); $("#speedPanel").close(); openSettingsFor(k); }}, k),
+      SET_WHY[k] ? el("span",{class:"muted small"}, " · " + SET_WHY[k]) : null))));
+  }
+}
+function openSpeed(){
+  const dlg = $("#speedPanel"); fillSpeed(speedOf(state.overview));
+  $("#speedClose").onclick = ()=>dlg.close();
+  dlg.onclick = ev=>{ if (ev.target === dlg) dlg.close(); };  // a click on the backdrop closes it
+  if (!dlg.open) dlg.showModal();
 }
 function openSettingsFor(key){
   go("settings","settings");
@@ -374,11 +425,11 @@ function renderHome(o){
   let txt, cls = "ok";
   if (!on){ txt = "koi is not running. Start it with koi up -d."; cls = "bad"; }
   else if (o.projects.length && o.projects.every(p=>p.paused)){ txt = "Paused by you. Nothing new starts until you resume."; cls = "warn"; }
-  else if (o.gate_line){ txt = `Waiting: ${o.gate_line}.`; cls = "warn"; }
+  else if (speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap"){ txt = `Slower than full speed: ${o.speed.label.toLowerCase()}.`; cls = "warn"; }
   else if (runs) txt = `Running: ${runs} agent${runs===1?"":"s"} working.`;
   else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
   else txt = "Running: ready for work.";
-  if (on && need && !txt.startsWith("Waiting")) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
+  if (on && need && cls !== "warn") txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
   st.className = "statline "+cls; st.textContent = txt;
   const d = state.project, nx = $("#homeNext"), rl = $("#homeRel");
   nx.replaceChildren(); rl.replaceChildren();
@@ -390,7 +441,7 @@ function renderHome(o){
   else rl.append(d ? "No release yet." : "…");
 }
 function renderAgents(o){
-  const gl=$("#gateLine"), ge=gateEl(o); gl.replaceChildren(); gl.hidden=!ge; if (ge) gl.append(ge);
+  renderSpeed(o);
   renderHome(o);
   const box=$("#agents"); box.replaceChildren();
   const runs = o.projects.flatMap(p=>(p.active||[]).map(r=>({...r, project:p.name})));

@@ -498,3 +498,17 @@ table.rows td.act{text-align:right;white-space:nowrap}
   .col{scroll-snap-stop:always}
   .tk{min-height:56px;padding:12px}
 }
+/* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Home and the board header, details dialog. */
+.speedpill{cursor:pointer;background:transparent;font:inherit;font-size:12px;min-height:28px}
+.speedpill.warn,.speedline.warn{color:var(--warn);border-color:var(--warn-line)}
+.speedline{display:block;text-align:left;background:transparent;border:1px solid var(--line-soft);border-radius:8px;padding:6px 10px;color:var(--muted);font:inherit;font-size:13px;line-height:1.4;cursor:pointer;min-height:44px;width:100%;margin:6px 0}
+#projPanel .speedline{width:auto;max-width:48ch;margin:0}
+.speedpill:hover,.speedline:hover{border-color:var(--line)}
+.speedpanel{width:min(720px,calc(100% - 24px));max-height:calc(100% - 48px);overflow:auto;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow-drawer)}
+.speedpanel::backdrop{background:rgba(0,0,0,.45)}
+.speedpanel h3{font-size:13px;margin:14px 0 6px}
+.speedpanel .speedtext{font-size:15px;line-height:1.5;margin:10px 0}
+.speedpanel tr.lead th{color:var(--warn)}
+.speedpanel #speedClose{min-width:44px;min-height:44px}
+.speedsets{margin:0;padding-left:18px;line-height:1.9}
+@media (max-width:700px){.speedpill{max-width:60vw;overflow:hidden;text-overflow:ellipsis}#projPanel .speedline{max-width:none;width:100%}}

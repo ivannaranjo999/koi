@@ -152,7 +152,105 @@ def gate_info_of(gate, max_parallel: int, running: int) -> dict:
     return {"kind": gate.kind or ("full" if gate.allowed >= max_parallel else ""), "allowed": min(gate.allowed, max_parallel),
             "max": max_parallel, "message": gate.message or gate.reason, "reason": gate.reason, "numbers": gate.numbers,
             "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
-            "setting": getattr(gate, "setting", None), "running": running}
+            "setting": getattr(gate, "setting", None), "running": running,
+            "cause": getattr(gate, "cause", "") or _cause_of_kind(gate.kind),
+            "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", "")}
+
+
+def _cause_of_kind(kind) -> str:
+    from koi.budget import CAUSE_OF_KIND  # lazy: budget imports config only, keep ops light
+    return CAUSE_OF_KIND.get(kind or "", "")
+
+
+CAUSE_LABEL = {"week_pace": "Week pacing", "session_pace": "Session pacing", "usage_line": "Usage line",
+               "unknown_usage": "Usage unknown", "api_cap": "API budget", "paused": "Paused by you",
+               "same_file_cap": "Same-file cap", "no_work": "No ready work", "full": "Full speed"}
+_WAY_BACK = {"week_pace": "full speed again when the week catches up",
+             "session_pace": "full speed again when the session catches up",
+             "usage_line": "full speed again after the usage reset",
+             "unknown_usage": "full speed again once koi can read your Claude usage",
+             "api_cap": "full speed again when the spending cap resets"}
+
+
+def _int(v) -> int | None:
+    return v if isinstance(v, int) and not isinstance(v, bool) else None
+
+
+def speed_info(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
+               same_file: int = 0) -> dict:
+    """Why koi runs fewer agents than it may, as data (T-299): `cause`, `label`, `text` (one sentence, never empty),
+    `short` (top-bar pill), the agent numbers, the windows and the settings that change it.
+
+    Causes: paused (by you) > the gate's (week_pace | session_pace | usage_line | unknown_usage | api_cap) >
+    same_file_cap > no_work > full. Old state.json without `cause`/`windows` falls back to the gate's kind.
+    """
+    gi = gate_info if isinstance(gate_info, dict) else {}
+    running = _int(running) if running is not None else _int(gi.get("running"))
+    mx = _int(mx) or _int(gi.get("max"))
+    allowed = _int(gi.get("allowed"))
+    limited = bool(gi.get("message")) and gi.get("kind") not in ("", "full", None) and allowed is not None \
+        and mx is not None and allowed < mx
+    cause = "full"
+    if paused:
+        cause = "paused"
+    elif limited:
+        cause = gi.get("cause") or _cause_of_kind(gi.get("kind")) or "usage_line"
+    elif running is not None and mx is not None and running < mx:
+        cause = "same_file_cap" if same_file else "no_work"
+    agents = (f"{running} of {mx} agents" if running is not None and mx is not None
+              else f"up to {mx} agents" if mx is not None else "")
+    label = CAUSE_LABEL.get(cause, cause.replace("_", " ").capitalize())
+    when = _when(gi.get("resume_at")) if limited and gi.get("resume_at") else ""
+    if cause == "full":
+        text = f"Full speed: {agents}" if agents else "Full speed"
+    elif cause == "paused":
+        text = f"Paused by you: {agents or 'no new agents'}; resume (koi resume or Resume on the board) for full speed"
+    elif cause == "same_file_cap":
+        n = int(same_file)
+        text = (f"Same-file cap: {n} ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''} because in-flight "
+                f"tickets touch the same files (limits.max_same_file). {agents}; full speed again when those merge")
+    elif cause == "no_work":
+        text = f"No ready work: {agents}; the rest waits for dependencies, reviews or you"
+    else:
+        detail = str(gi.get("numbers") or gi.get("message") or "").rstrip(".")
+        if gi.get("also"):
+            detail += f"; also {gi['also']}"
+        eff = agents
+        if allowed is not None and running is not None and mx is not None:  # the effect, worded as in T-298
+            if allowed == 0 and running > 0:
+                eff = (f"Pausing: the {running} running agent{'s' if running != 1 else ''} "
+                       f"{'finishes' if running == 1 else 'finish'}, then koi waits")
+            elif allowed == 0:
+                eff = f"Paused: 0 of {mx} agents"
+            elif running > allowed:
+                n = running - allowed
+                eff = (f"Slowing down: {running} of {mx} agents running, no new agent starts until "
+                       f"{n} finish{'es' if n == 1 else ''} (limit {allowed})")
+            else:
+                eff = f"{agents} (limit {allowed})"
+        way = f"full speed again around {when}" if when else _WAY_BACK.get(cause, "full speed again later")
+        text = f"{label}: {detail}. {eff}; {way}" if detail else f"{label}. {eff}; {way}"
+        if gi.get("setting"):
+            text += f" (setting: {gi['setting']})"
+    short = label + (f" · {running}/{mx}" if running is not None and mx is not None else "")
+    settings = []
+    if cause in ("week_pace", "session_pace", "usage_line", "unknown_usage", "api_cap", "full", "no_work"):
+        for k in ([gi.get("setting")] if gi.get("setting") else []) + (
+                ["billing.pace", "billing.pace_week_slow", "billing.reserve_for_me"] if cause != "api_cap" else []) \
+                + ["billing.max_parallel"]:
+            if k and k not in settings:
+                settings.append(k)
+    elif cause == "same_file_cap":
+        settings = ["limits.max_same_file", "billing.max_parallel"]
+    return {"cause": cause, "label": label, "text": text, "short": short, "running": running, "max": mx,
+            "allowed": allowed if limited else mx, "windows": list(gi.get("windows") or []),
+            "also": gi.get("also") or "", "resume_at": gi.get("resume_at") if limited else None, "settings": settings}
+
+
+def speed_sentence(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
+                   same_file: int = 0) -> str:
+    """One plain sentence: root cause, numbers, effect, way back; `Full speed: 2 of 2 agents` when unrestricted."""
+    return speed_info(gate_info, running, mx, paused, same_file)["text"]
 
 
 def decision_text(d: dict, ticket: bool = True) -> str:
@@ -217,7 +315,7 @@ def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: 
 
 
 def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None,
-                gate_info=None) -> str:
+                gate_info=None, speed=None) -> str:
     state = "running" if running else "stopped"
     if store.get("paused") == "1":
         state += ", paused by you (koi resume)"
@@ -228,8 +326,13 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     gr = gate_info.get("running") if isinstance(gate_info, dict) else None
     if not isinstance(gr, int) or isinstance(gr, bool):  # old state.json or no supervisor: this project's runs
         gr = len(store.active_runs())
-    if gl := gate_text(gate_info, running=gr):
-        lines.append(f"  {gl}")
+    sp = speed if isinstance(speed, dict) else {}
+    mx = _int((gate_info or {}).get("max") if isinstance(gate_info, dict) else None) or _int(sp.get("max")) \
+        or cfg.billing.max_parallel
+    # T-299: always one sentence on speed (cause, numbers, effect, way back), "Full speed: 2 of 2 agents" too
+    if running:  # a stopped koi runs nothing; the header already says so
+        lines.append("  " + speed_sentence(gate_info, running=gr, mx=mx, paused=store.get("paused") == "1",
+                                           same_file=_int(sp.get("same_file")) or 0))
     if cfg.runner.kind == "docker":
         from koi import lifecycle
         st = lifecycle.image_state(cfg.runner.image)

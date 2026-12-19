@@ -94,7 +94,7 @@ def test_gate_info_of():
                                "session 52% used"), 3, 2)
     assert gi == {"kind": "session_pace", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: x",
                   "reason": "why", "numbers": "session 52% used", "resume_at": resume.isoformat(),
-                  "setting": "billing.pace", "running": 2}
+                  "setting": "billing.pace", "running": 2, "cause": "session_pace", "windows": [], "also": ""}
     assert ops.gate_info_of(Gate(5, "ok"), 3, 0)["kind"] == "full"
     assert ops.gate_text(gi).startswith("Slowing down: 2 agents running")
 
@@ -105,7 +105,81 @@ def test_status_text_prefers_supervisor_running_total(cfg):
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
     store.add_run("T-001", "programmer", "sonnet")  # 1 run in this project, 3 across projects
     text = ops.status_text(cfg, store, board, running=True, gate_info={**_g(1), "running": 3})
-    assert "Slowing down: 3 agents running, no new agent starts until 2 finish" in text
+    assert "Slowing down: 3 of 3 agents running, no new agent starts until 2 finish" in text
     old = {k: v for k, v in _g(1).items() if k != "running"}  # old state.json: this project's count
-    assert f"Slowed to 1 of 3 agents: " in ops.status_text(cfg, store, board, running=True, gate_info=old)
+    assert "1 of 3 agents (limit 1)" in ops.status_text(cfg, store, board, running=True, gate_info=old)
     assert "Slowing down" not in ops.status_text(cfg, store, board, running=True, gate_info=old)
+
+
+# --- T-299: one sentence on speed, always ---------------------------------------------------------------
+
+def _pace(cause, allowed=1, **kw):
+    return {"kind": cause, "cause": cause, "allowed": allowed, "max": 2, "message": "m", "running": 1,
+            "numbers": {"week_pace": "week 38% used, 14% of the week passed, 24 ahead (limit +10)",
+                        "session_pace": "session 52% used, 41% of the window passed"}.get(cause, "n"), **kw}
+
+
+def test_speed_week_pace():
+    t = ops.speed_sentence({**_pace("week_pace"), "resume_at": "2026-12-24T09:00:00+00:00"})
+    assert t.startswith("Week pacing: week 38% used, 14% of the week passed, 24 ahead (limit +10). 1 of 2 agents")
+    assert "full speed again around Thu 09:00" in t
+
+
+def test_speed_session_pace():
+    t = ops.speed_sentence(_pace("session_pace"))
+    assert t.startswith("Session pacing: session 52% used") and "when the session catches up" in t
+
+
+def test_speed_usage_line_and_unknown_usage_and_api_cap():
+    gi = {"kind": "stop_line", "allowed": 0, "max": 2, "message": "m", "numbers": "usage 80% reached the 70% line",
+          "running": 2}  # old state.json: no cause, mapped from kind
+    t = ops.speed_sentence(gi)
+    assert t.startswith("Usage line: usage 80% reached the 70% line. Pausing: the 2 running agents finish")
+    assert ops.speed_info({**gi, "kind": "usage_unknown"})["cause"] == "unknown_usage"
+    assert ops.speed_sentence({**gi, "kind": "api_cap", "running": 0}).startswith("API budget: usage 80%")
+
+
+def test_speed_paused_by_you():
+    assert ops.speed_sentence(None, 0, 2, paused=True).startswith("Paused by you: 0 of 2 agents")
+    assert ops.speed_info(_pace("week_pace"), paused=True)["cause"] == "paused"  # your pause wins
+
+
+def test_speed_no_work_and_same_file_cap():
+    assert ops.speed_sentence(None, 1, 2).startswith("No ready work: 1 of 2 agents")
+    t = ops.speed_sentence(None, 1, 2, same_file=2)
+    assert t.startswith("Same-file cap: 2 tickets wait") and "limits.max_same_file" in t
+    assert ops.speed_info(None, 1, 2, same_file=1)["settings"][0] == "limits.max_same_file"
+
+
+def test_speed_both_windows_limit():
+    t = ops.speed_sentence(_pace("week_pace", also="session 52% used, 41% of the window passed"))
+    assert t.index("week 38%") < t.index("; also session 52% used")
+
+
+def test_speed_full_speed_never_empty():
+    assert ops.speed_sentence(None, 2, 2) == "Full speed: 2 of 2 agents"
+    assert ops.speed_sentence({"kind": "full", "allowed": 2, "max": 2, "message": "m", "running": 2}) \
+        == "Full speed: 2 of 2 agents"
+    assert ops.speed_sentence(None) == "Full speed"
+    assert ops.speed_info(None, 2, 2)["short"] == "Full speed · 2/2"
+
+
+def test_overview_speed_old_and_new_state(web):
+    write_state(None, key=False)  # old state.json: no gate_info, no speed, no windows/cause
+    sp = overview(web)["speed"]
+    assert sp["text"] and sp["cause"] in ("full", "no_work")
+    write_state({**LIMITED, "running": 1})
+    sp = overview(web)["speed"]
+    assert sp["cause"] == "usage_line" and sp["windows"] == [] and "billing.slow_band" in sp["settings"]
+    write_state(LIMITED, running=False)
+    assert overview(web)["speed"] is None
+
+
+def test_dashboard_speed_markup():
+    from pathlib import Path
+    html = (Path(server.__file__).parent / "static" / "index.html").read_text()
+    assert "no total agent cap" not in html
+    for hook in ('id="speedPill"', 'id="boardSpeed"', 'id="gateLine"', '<dialog id="speedPanel"', "showModal()",
+                 "openSettingsFor(k)"):
+        assert hook in html
+    assert html.count('aria-controls="speedPanel"') == 3

@@ -443,7 +443,24 @@ class Supervisor:
                 "message": message, "reason": gate.reason,
                 "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
-                "running": running}
+                "running": running, "cause": getattr(gate, "cause", "") or budget_mod.CAUSE_OF_KIND.get(kind, ""),
+                "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", "")}
+
+    def _safe_speed(self) -> dict | None:
+        try:
+            return self.speed_facts()
+        except Exception:  # the state file must always be written
+            return None
+
+    def speed_facts(self) -> dict:
+        """What `ops.speed_sentence` needs besides the gate (T-299): agents running, the ceiling, pause, file cap."""
+        engines = list(self.engines.values())
+        mx = max((e.cfg.billing.max_parallel for e in engines), default=0)
+        if self.gcfg.max_agents_total:
+            mx = min(mx, self.gcfg.max_agents_total)
+        return {"running": sum(len(e.store.active_runs()) for e in engines), "max": mx,
+                "paused": bool(engines) and all(e.store.get("paused") == "1" for e in engines),
+                "same_file": sum(int(getattr(e, "file_capped", 0) or 0) for e in engines)}
 
     def running_total(self) -> int:
         """Agents running across the projects on the shared subscription budget (API projects have their own gates)."""
@@ -460,6 +477,7 @@ class Supervisor:
                            "max_parallel": self.gcfg.max_agents_total},
             "gate": self.last_gate,
             "gate_info": self.last_gate_info,
+            "speed": self._safe_speed(),
             "usage": None if not usage else {
                 "summary": usage.summary(),
                 "windows": [{"name": "session" if i == 0 and usage.session else "week", "pct": w.pct,
