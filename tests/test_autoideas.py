@@ -119,3 +119,39 @@ def test_spaced_test_id_dedupes(cfg):
     k2 = "sweep:dev:tests/x.py::test_q[c d]"
     e.board.create("Fix failing tests on dev", f"## Goal\nx\n\nsweep-id: {k2}\n")
     assert e.file_idea(fnd(key=k2)) is None and len(e.board.tickets()) == 2
+
+
+def test_outcome_streak_alert_and_clear(tmp_path):
+    from koi import autoideas, routines
+    from koi.store import Store
+
+    class Cfg:
+        class auto_ideas:
+            outcome_streak = 3
+
+    class E:
+        store = Store(tmp_path / "s.db")
+        cfg = Cfg
+
+    e = E()
+    for _ in range(2):
+        routines.report(e, "full_check", False, "CI parity not verified (x)", kind="unverified")
+    assert autoideas.outcome_alerts(e.store, 3) == []
+    routines.report(e, "full_check", False, "CI parity not verified (x)", kind="unverified")
+    a = autoideas.outcome_alerts(e.store, 3)
+    assert a and a[0]["text"].startswith("full check not running: CI parity not verified")
+    e.store.set(autoideas.HEALTH_KEY, __import__("json").dumps(a))
+    routines.report(e, "full_check", True, "passed")
+    assert autoideas.outcome_alerts(e.store, 3) == [] and autoideas.cached_alerts(e.store) == []
+
+
+def test_doctor_smoke_check_command(tmp_path):
+    from koi import doctor
+
+    class R:
+        def __init__(self, code): self.code = code
+        def run_command(self, *a, **k): return self.code, "boom"
+
+    assert doctor.smoke_check_command(type("C", (), {"repo": tmp_path}), R(0)) == (True, "")
+    ok, why = doctor.smoke_check_command(type("C", (), {"repo": tmp_path}), R(127))
+    assert not ok and "127" in why and "boom" in why

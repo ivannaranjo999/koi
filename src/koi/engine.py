@@ -327,6 +327,7 @@ class Engine:
         self._weekly_overhead_safe()
         self.run_idle_jobs()
         self.auto_release()
+        self._scan_outcomes()
         self._idle_work()
         self.report_broken()
         self.update_state()
@@ -585,6 +586,28 @@ class Engine:
             self.store.event("sweep_error", f"sweep failed: {e}")
             routines.report(self, "test_sweep", False, f"sweep failed: {e}")
 
+    def _scan_outcomes(self) -> None:
+        """Every tick, paused or not: refresh the routine-outcome alerts (T-305) in the stored health scan so
+        `koi status` and the dashboard show "full check not running: <why>" without waiting for the paused-only
+        doctor scan. Store reads only (no doctor, no docker). Doctor alerts already stored are kept. A new alert
+        files a koi-repo ticket. Never raises."""
+        try:
+            limit = max(1, int(getattr(self.cfg.auto_ideas, "outcome_streak", 3)))
+            fresh = autoideas.outcome_alerts(self.store, limit)
+            cached = autoideas.cached_alerts(self.store)
+            old = [a for a in cached if str(a.get("key", "")).startswith("outcome:")]
+            if fresh == old:
+                return
+            keep = [a for a in cached if not str(a.get("key", "")).startswith("outcome:")]
+            self.store.set(autoideas.HEALTH_KEY, json.dumps(keep + fresh))
+            known = {a.get("key") for a in old}
+            if self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
+                for a in fresh:
+                    if a["key"] not in known:
+                        self.file_idea(autoideas.health_finding(a))
+        except Exception as e:
+            self.store.event("idea_error", f"outcome scan failed: {e}")
+
     def _scan_health(self) -> None:
         """koi's own problems (doctor checks) become alerts, stored for `koi status` and the dashboard, at most
         once an hour. Only the koi project's own repo gets tickets for them (T-267). Never raises."""
@@ -595,6 +618,7 @@ class Engine:
                 return
             self.store.set("health_scan_t", now.isoformat())
             alerts = autoideas.health_alerts(self.cfg)
+            alerts += autoideas.outcome_alerts(self.store, getattr(self.cfg.auto_ideas, "outcome_streak", 3))
             self.store.set(autoideas.HEALTH_KEY, json.dumps(alerts))
             if alerts and self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
                 for a in alerts:
@@ -2243,6 +2267,7 @@ class Engine:
             self.store.event("check", f"parity not verified (exit {code})", tid)
             self._decide("check", "unverified", f"CI parity not verified ({why}); merge will run verify", tid,
                          {"exit": code})
+            routines.report(self, "full_check", False, f"CI parity not verified ({why})", kind="unverified")
             self._pass(t, "tester", f"tests passed; CI parity not verified ({why}); merge verifies")
             return
         self.store.set(f"check:{tid}", None)
@@ -2264,6 +2289,7 @@ class Engine:
                 rec["covers"] = covers
             self.store.set(f"check_result:{tid}", json.dumps(rec))
             self.store.event("check", f"passed (check {n})", tid)
+            routines.report(self, "full_check", True, f"passed (check {n})")
             self._decide("check", "passed", f"full check passed on tree {st['tree'][:12]} (koi check {n})", tid,
                          {"n": n, "tree": st["tree"][:12]})
             self._pass(t, "tester", f"full check passed (koi check {n})")
@@ -4121,7 +4147,8 @@ class Engine:
             routines.report(self, "auto_release", True, f"released v{version}")
         except (ReleaseError, gitops.GitError) as e:
             msg = str(e)
-            routines.report(self, "auto_release", False, msg)
+            routines.report(self, "auto_release", False, msg,
+                            kind="code" if isinstance(e, ReleaseError) else None)  # a refused release is not an outage
             same = msg == self.store.get("release_failed_msg")
             if not same:  # log once per state change, not on every retry
                 self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})
