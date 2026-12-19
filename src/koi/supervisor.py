@@ -291,7 +291,7 @@ class Supervisor:
         sub_engines = [e for e in self.engines.values() if e.budget is self.sub_budget and self.sub_budget]
         if self.sub_budget and any(p[4] in sub_engines for p in pending):
             gate = self.sub_budget.gate()
-            self.last_gate_info = self._gate_info(gate, sub_engines[0].cfg.billing.max_parallel)
+            self.last_gate_info = self._gate_info(gate, sub_engines[0].cfg.billing.max_parallel, self.running_total())
             if gate.allowed == 0:
                 fallbacks(sub_engines)
                 if not any(e.usage_paused() for e in sub_engines):  # already paused: don't notify every tick
@@ -309,7 +309,7 @@ class Supervisor:
             if e not in sub_engines:
                 g = e.budget.gate()
                 if api_info is None or (not api_limited and g.allowed < e.cfg.billing.max_parallel):
-                    api_info = self._gate_info(g, e.cfg.billing.max_parallel)  # first limiting gate wins
+                    api_info = self._gate_info(g, e.cfg.billing.max_parallel, len(e.store.active_runs()))  # first limiting gate wins
                     api_limited = g.allowed < e.cfg.billing.max_parallel
                 if g.allowed == 0:
                     paused = e.usage_paused()
@@ -430,7 +430,7 @@ class Supervisor:
         self._hist[name] = (fp, now)
         return True
 
-    def _gate_info(self, gate, max_parallel: int) -> dict:
+    def _gate_info(self, gate, max_parallel: int, running: int = 0) -> dict:
         """Structured gate for state.json: why koi runs fewer agents than allowed."""
         kind = gate.kind or ("full" if gate.allowed >= max_parallel else "")
         cap = min(max_parallel, self.gcfg.max_agents_total or max_parallel)
@@ -443,11 +443,12 @@ class Supervisor:
                 "message": message, "reason": gate.reason,
                 "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
-                "running": self.running_total()}
+                "running": running}
 
     def running_total(self) -> int:
-        """Agents running across all projects (the shared subscription gate counts these)."""
-        return sum(len(e.store.active_runs()) for e in self.engines.values())
+        """Agents running across the projects on the shared subscription budget (API projects have their own gates)."""
+        return sum(len(e.store.active_runs()) for e in self.engines.values()
+                   if self.sub_budget is not None and e.budget is self.sub_budget)
 
     def write_state(self, running: bool = True) -> None:
         usage = self.sub_budget._cache if self.sub_budget else None

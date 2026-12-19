@@ -909,7 +909,7 @@ def test_gate_running_is_counted_across_projects(home, tmp_path):
     b.store.add_run("T-001", "programmer", "sonnet")
     b.store.add_run("T-002", "programmer", "sonnet")
     assert sup.running_total() == 3
-    gi = sup._gate_info(Gate(1, "why", kind="slow_band", message="m", numbers="n"), 3)
+    gi = sup._gate_info(Gate(1, "why", kind="slow_band", message="m", numbers="n"), 3, sup.running_total())
     assert gi["running"] == 3 and gi["numbers"] == "n"
     assert a.running_for_gate() == 1  # before schedule(): this project only
     sup.schedule()
@@ -917,3 +917,22 @@ def test_gate_running_is_counted_across_projects(home, tmp_path):
     a.note_gate(Gate(1, "slow now", kind="slow_band", message="Slowed to 1 of 3 agents: m", numbers="n"))
     d = [x for x in a.store.decisions() if x["kind"] == "pacing"][0]
     assert d["reason"].startswith("Slowing down: 3 agents running, no new agent starts until 2 finish")
+
+
+def test_gate_running_ignores_api_projects(home, tmp_path):
+    """T-298: API-billed projects never use the subscription allowance, so their runs are not in its count."""
+    from koi.budget import Gate
+    for name in ("alpha", "beta"):
+        projects.init_project(make_repo(tmp_path, name), name)
+    sup, _ = supervisor()
+    sup.refresh_projects()
+    a, b = sup.engines["alpha"], sup.engines["beta"]
+    b.budget = object()  # beta is on API billing: a different budget than the shared subscription one
+    a.store.add_run("T-001", "programmer", "sonnet")
+    b.store.add_run("T-001", "programmer", "sonnet")
+    b.store.add_run("T-002", "programmer", "sonnet")
+    assert a.budget is sup.sub_budget
+    assert sup.running_total() == 1
+    sup.schedule()
+    assert a.running_for_gate() == 1 and b.running_for_gate() == 2  # b: its own count
+    assert sup._gate_info(Gate(1, "w"), 3, len(b.store.active_runs()))["running"] == 2
