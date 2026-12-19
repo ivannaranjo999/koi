@@ -3,8 +3,12 @@
 ## Unreleased
 - Always say why koi is not at full speed: one sentence with cause, numbers, effect and way back in the Home card, top-bar pill, board header, `koi status` and Telegram; click/tap opens a details panel with both usage windows and the settings to change; "no total agent cap" removed from the header (T-299).
 
+## v0.7.2 (2026-12-19)
+- Fix: the dashboard shows the real koi version instead of v0+unknown (the image gets a `_version.txt`), and a release that only bumps the version rebuilds the dashboard image (T-333).
+
 ## v0.7.1 (2026-12-19)
 - Fix: `koi up` (the supervisor loop) skipped 12 of the per-project loop steps: waiting full checks only started when another tester passed (Testing piled up), and config reload, Telegram commands, outcome alerts, the issue mirror, idle work, broken-ticket reports and the daily digest never ran. Both loops now run one shared step list (`Engine.tick_steps`), with a guard test.
+- Fix: a resolved merge survives a koi restart (no second resolver run), and automatic releases wait while a conflict resolver works or a merge is parked for it (T-336).
 - T-305: koi alerts when a routine (e.g. the full check, "CI parity not verified") ends unverified/skipped/failed `auto_ideas.outcome_streak` (3) times in a row (health alert; ticket on koi's own repo only); `koi doctor` smokes the `koi ci-check` command where koi runs it. The alert is checked every tick, also while koi runs (not only when paused).
 - The conflict resolver starts only for the ticket at the head of the merge queue (never from a branch refresh), and each ticket gets at most `limits.max_resolver_runs` (default 3, 0 = unlimited) resolver runs, successful ones included; at the limit it merges first without one and a remaining conflict goes to a human (T-307).
 

@@ -15,3 +15,4 @@ dist/
 
 # koi run artifacts (never commit)
 /out/
+src/koi/_version.txt
