@@ -177,7 +177,7 @@ def _int(v) -> int | None:
 
 
 def speed_info(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
-               same_file: int = 0) -> dict:
+               same_file: int = 0, uncapped: int | None = None) -> dict:
     """Why koi runs fewer agents than it may, as data (T-299): `cause`, `label`, `text` (one sentence, never empty),
     `short` (top-bar pill), the agent numbers, the windows and the settings that change it.
 
@@ -189,8 +189,12 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     mx = _int(mx) or _int(gi.get("max"))
     allowed = _int(gi.get("allowed"))
     gmax = _int(gi.get("max"))
-    if allowed is not None and gmax is not None and mx is not None and mx > gmax:
-        # the gate limits only its own scope (one project or one shared budget); the rest of koi keeps its slots
+    smax, sallowed, uncapped = _int(gi.get("scope_max")), _int(gi.get("scope_allowed")), _int(uncapped)
+    # the gate limits only its own scope (one project or one shared budget); the rest of koi keeps its slots
+    if smax is not None and sallowed is not None and uncapped is not None and mx is not None:
+        if uncapped > smax:  # unclamped sizes: max_agents_total caps the sum, not the scope's share
+            allowed = min(mx, sallowed + (uncapped - smax))
+    elif allowed is not None and gmax is not None and mx is not None and mx > gmax:  # old state.json / callers
         allowed = max(0, mx - (gmax - allowed))
     limited = bool(gi.get("message")) and gi.get("kind") not in ("", "full", None) and allowed is not None \
         and mx is not None and allowed < mx
@@ -252,9 +256,19 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
 
 
 def speed_sentence(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
-                   same_file: int = 0) -> str:
+                   same_file: int = 0, uncapped: int | None = None) -> str:
     """One plain sentence: root cause, numbers, effect, way back; `Full speed: 2 of 2 agents` when unrestricted."""
-    return speed_info(gate_info, running, mx, paused, same_file)["text"]
+    return speed_info(gate_info, running, mx, paused, same_file, uncapped)["text"]
+
+
+def all_projects_speed(gate_info, speed) -> str:
+    """The whole-koi speed sentence for `koi status` with several projects (T-299), from the supervisor's facts."""
+    sp = speed if isinstance(speed, dict) else {}
+    gi = gate_info if isinstance(gate_info, dict) else {}
+    running = _int(sp.get("running"))
+    return speed_sentence(gate_info, running=running if running is not None else _int(gi.get("running")),
+                          mx=_int(sp.get("max")) or _int(gi.get("max")), paused=bool(sp.get("paused")),
+                          same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"))
 
 
 def decision_text(d: dict, ticket: bool = True) -> str:
@@ -319,7 +333,7 @@ def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: 
 
 
 def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None,
-                gate_info=None, speed=None) -> str:
+                gate_info=None, speed=None, show_speed: bool = True) -> str:
     state = "running" if running else "stopped"
     if store.get("paused") == "1":
         state += ", paused by you (koi resume)"
@@ -337,9 +351,9 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         gr = len(store.active_runs())
     mx = _int(sp.get("max")) or _int(gi_.get("max")) or cfg.billing.max_parallel
     # T-299: always one sentence on speed (cause, numbers, effect, way back), "Full speed: 2 of 2 agents" too
-    if running:  # a stopped koi runs nothing; the header already says so
+    if running and show_speed:  # a stopped koi runs nothing; the header already says so
         lines.append("  " + speed_sentence(gate_info, running=gr, mx=mx, paused=store.get("paused") == "1",
-                                           same_file=_int(sp.get("same_file")) or 0))
+                                           same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped")))
     if cfg.runner.kind == "docker":
         from koi import lifecycle
         st = lifecycle.image_state(cfg.runner.image)

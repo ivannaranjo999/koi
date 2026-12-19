@@ -369,10 +369,14 @@ def cmd_status(args) -> int:
         try:
             config_mod.find_project(None)  # inside a project's repo: show just that one
         except SystemExit:
+            gi, sp, alive = _gate_info(), _speed_facts(), bool(_pid_alive())
             for name in config_mod.projects():
                 cfg = config_mod.load(name)
                 store, board = _stores(cfg)
-                print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info(), speed=_speed_facts()) + "\n")
+                print(ops.status_text(cfg, store, board, alive, args.all, usage=_digest_usage(), gate_info=gi,
+                                      speed=sp, show_speed=False) + "\n")
+            if alive:  # the sentence is about the whole koi: once, not under every project (T-299)
+                print("Speed (all projects): " + ops.all_projects_speed(gi, sp))
             return 0
     cfg = _cfg(args)
     store, board = _stores(cfg)

@@ -255,3 +255,30 @@ def test_speed_panel_backdrop_only_closes():
     assert '<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">' in html
     css = (static / "koi.css").read_text()
     assert ".speedpanel .speedbody{padding:16px}" in css and "gate-compact" not in css
+
+
+# --- T-299 review 3: max_agents_total caps the sum, not the gate's scope ------------------------------------
+
+def test_speed_scaling_with_max_agents_total():
+    # total 3, A and B each max_parallel 2 (uncapped 4); A's gate allows 0, B runs 2: limit 2, not slowing down
+    gi = {"kind": "api_cap", "cause": "api_cap", "allowed": 0, "max": 2, "message": "m", "numbers": "n",
+          "scope_max": 2, "scope_allowed": 0}
+    text = ops.speed_sentence(gi, running=2, mx=3, uncapped=4)
+    assert "2 of 3 agents (limit 2)" in text and "Slowing down" not in text and "Pausing" not in text
+    text = ops.speed_sentence(gi, running=3, mx=3, uncapped=4)
+    assert "Slowing down: 3 of 3 agents running, no new agent starts until 1 finishes (limit 2)" in text
+    # one project, max_parallel 4, total 2, the gate allows 3: the total is the real ceiling, not limited
+    one = {"kind": "session_pace", "cause": "session_pace", "allowed": 2, "max": 2, "message": "m",
+           "scope_max": 4, "scope_allowed": 3}
+    assert ops.speed_info(one, running=2, mx=2, uncapped=4)["cause"] == "full"
+    # without uncapped (old speed facts) the old formula still applies
+    assert "2 of 4 agents (limit 2)" in ops.speed_sentence(gi, running=2, mx=4)
+
+
+def test_gate_info_and_speed_facts_keep_unclamped_sizes(home):
+    from koi.budget import Gate
+    sup = _two_engine_sup(home, total=3)
+    f = sup.speed_facts()
+    assert f["max"] == 3 and f["uncapped"] == 4 and sup.ceiling(clamp=False) == 4
+    gi = sup._gate_info(Gate(4, "r", kind="session_pace", message="m"), 4)
+    assert gi["max"] == 3 and gi["allowed"] == 3 and gi["scope_max"] == 4 and gi["scope_allowed"] == 4

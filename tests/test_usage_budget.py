@@ -513,3 +513,10 @@ def test_gate_windows_and_cause_t299(cfg, tmp_path):
     assert (s["pct"], s["passed"], s["ahead"], s["full"], s["slow"]) == (25, 10, 15, 10, 30)
     assert next(w for w in g.windows if w["name"] == "week")["passed"] is None  # unknown reset
     assert _paced(cfg, tmp_path, 5, 10).gate().cause == ""  # full speed
+
+
+def test_both_windows_pace_stricter_leads_other_in_also(cfg, tmp_path):
+    # T-299: session 60% used one hour in (20% passed) and week 40% used at 2% passed: both pace
+    g = _weekly(cfg, tmp_path, 40, 2, session=60).gate()
+    assert g.allowed == 0 and g.cause == "week_pace"
+    assert g.also and "session" in g.also and "week" not in g.also

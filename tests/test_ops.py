@@ -289,3 +289,11 @@ def test_status_gate_line_right_after_header(env):
     full = ops.status_text(cfg, store, board, True, gate_info={**gi, "allowed": 3, "kind": "full"})
     assert "Usage line" not in full and "Usage line" not in ops.status_text(cfg, store, board, True)
     assert full.splitlines()[1].strip().startswith("No ready work: 0 of 3 agents")  # T-299: never silent
+
+
+def test_status_text_show_speed_false_and_all_projects_line(cfg):
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    sp = {"running": 4, "max": 4}
+    assert "Full speed: 4 of 4 agents" in ops.status_text(cfg, store, board, running=True, speed=sp)
+    assert "Full speed" not in ops.status_text(cfg, store, board, running=True, speed=sp, show_speed=False)
+    assert ops.all_projects_speed(None, sp) == "Full speed: 4 of 4 agents"
