@@ -2698,6 +2698,25 @@ class Engine:
             resolved[m.id] = {"how": "auto", "extra": []}
             self._conflict_event(m.id, "auto", files, ", ".join(sorted({r for _, r in rules.applied})))
             return self._merge_from(t, members, ws, at + 1, remote, resolved)
+        if self._resolver_budget_spent(m.id):
+            gitops.abort_merge(ws)
+            n = self.cfg.limits.max_resolver_runs
+            self._unpark_merge(t.id)
+            self.store.event("conflict", f"merge conflict in {', '.join(rules.remaining)}: resolver budget "
+                                         f"({n}) spent, a human resolves it", m.id)
+            self._needs_human(m, f"conflicts in {', '.join(rules.remaining)}; resolver budget {n} of {n} spent")
+            return False
+        if not self._is_merge_head(t, members):
+            if ws.exists():
+                gitops.abort_merge(ws)
+            if not self.store.get(f"merge_wait:{t.id}"):
+                self.store.set(f"merge_wait:{t.id}", "1")
+                text = (f"conflict in {', '.join(rules.remaining)}: waits for its turn to be resolved "
+                        "(resolver only at the head of the merge queue)")
+                self.board.update(t.id, log=f"merging: {text}")
+                self._decide("merge", "wait", text, t.id)
+            return False
+        self.store.set(f"merge_wait:{t.id}", None)
         state = self._start_resolver(t, members, at, ws, rules.remaining, resolved)
         if state == "started":
             return False  # the merge goes on in _finish_resolver
@@ -3305,6 +3324,7 @@ class Engine:
             return "later"
         model = self._resolver_model(m, tries)
         run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool)
+        self._count_resolver_run(m.id)  # every run counts toward limits.max_resolver_runs, whatever its outcome
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
         try:
             for sub in ("ctx", "out", "home"):
@@ -3347,6 +3367,38 @@ class Engine:
         self._decide("resolver", "start", f"merge conflict in {', '.join(files)}: try {tries + 1} of {RESOLVER_TRIES} "
                      f"on {model}", m.id, {"run": run_id})
         return "started"
+
+    def _resolver_runs(self, tid: str) -> dict:
+        """Resolver runs of a ticket so far (store `resolver_runs:<id>`, never reset): {"runs": n, "cost": usd}."""
+        try:
+            data = json.loads(self.store.get(f"resolver_runs:{tid}") or "{}")
+        except (TypeError, ValueError):
+            data = {}
+        return {"runs": int(data.get("runs") or 0), "cost": float(data.get("cost") or 0.0)}
+
+    def _count_resolver_run(self, tid: str, runs: int = 1, cost: float = 0.0) -> None:
+        data = self._resolver_runs(tid)
+        data["runs"] += runs
+        data["cost"] = round(data["cost"] + cost, 6)
+        self.store.set(f"resolver_runs:{tid}", json.dumps(data))
+
+    def _resolver_budget_spent(self, tid: str) -> bool:
+        """`limits.max_resolver_runs` reached (0 = unlimited): the ticket merges without a resolver."""
+        n = self.cfg.limits.max_resolver_runs
+        return n > 0 and self._resolver_runs(tid)["runs"] >= n
+
+    def _is_merge_head(self, t: Ticket, members: list[Ticket]) -> bool:
+        """Is this merge first in the merge queue (`_merge_order`)? Only the head may start a resolver.
+        Tickets that wait for ships_with partners cannot land and are skipped; a group is the head when any
+        member is."""
+        ids = {t.id} | {m.id for m in members}
+        for x in self._merge_order(self.cfg.git.work_branch):
+            if x.id in ids:
+                return True
+            if self.ship_state(x)[1]:
+                continue
+            return False
+        return True
 
     def _resolver_model(self, t: Ticket, tries: int) -> str:
         """Resolver tier: routing (small by default) plus one tier per failed try. A fixed role model wins."""
@@ -3447,6 +3499,7 @@ class Engine:
         self.store.update_run(run["id"], status="finished" if not problem else "failed",
                               outcome=outcome if ok and not problem else ("bad_resolution" if ok else outcome))
         self.store.event("run_finished", f"resolver run {run['id']}: {outcome} (${stats.cost_usd:.2f})", t.id)
+        self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0)
         self._record_human_actions(t, "resolver", result)
         self._file_followups(run["id"], result)
         members = []
@@ -3627,11 +3680,7 @@ class Engine:
                 self.board.update(t.id, conflict_with_base=True,
                                   log=f"branch conflicts with {g.work_branch} ({files}); left unchanged")
                 self.store.event("integrate_conflict", f"{branch} conflicts with {g.work_branch}: {files}", t.id)
-            if t.status == "ready_to_merge" and g.auto_merge and self.cfg.limits.conflict_resolver:
-                try:
-                    self.merge(self.board.get(t.id))  # resolver now, or parked: schedule() then goes first
-                except Exception as e:  # noqa: BLE001
-                    self.store.event("error", f"merge after integrate conflict failed: {e}", t.id)
+            # no merge from here (T-307): the resolver starts only when the ticket is the head of the merge queue
             return status
         changes = {"conflict_with_base": False} if t.meta.get("conflict_with_base") else {}
         if status == "uptodate":
@@ -3662,6 +3711,8 @@ class Engine:
             return ready
 
         def rank(t: Ticket) -> int:
+            if self._resolver_budget_spent(t.id):
+                return -1  # resolver budget spent: lands next, without a resolver (T-307)
             urgent = t.kind == "bug" or self._hotfix_lane(t)
             conflicted = (t.id in self._parked_merge
                           or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)

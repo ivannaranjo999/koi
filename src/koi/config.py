@@ -118,6 +118,7 @@ class LimitsConfig:
     verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
     max_merging: int = 2  # more tickets than this waiting in Merging hold new programmer/uiux starts (finish before starting)
     conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
+    max_resolver_runs: int = 3  # resolver runs per ticket (any outcome, never reset); then it merges without one (0 = unlimited)
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
     max_same_file: int = 3  # most in-flight tickets that may touch the same file (touches is a preference, not a lock)
@@ -724,6 +725,7 @@ limits:
   verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
   max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
+  max_resolver_runs: 3      # resolver runs per ticket (successes count too); then a conflict needs a human (0 = unlimited)
   plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
   max_same_file: 3          # most in-flight tickets that may touch the same file; they merge later (CHANGELOG.md never counts)
   learn_turns: true         # size each run's turn cap from past runs (role max_turns is the floor; false = fixed cap)
