@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Internal: one scheduler loop: removed the unused single-project loop (`Engine.run_forever`, the `Engine.schedule` duplicate); `Engine.tick` now runs a one-project `koi up` tick so tests exercise the real path (T-339).
 
 ## v0.7.3 (2026-12-19)
 - Fix: a resolved merge survives a koi restart (no second resolver run), and automatic releases wait while a conflict resolver works or a merge is parked for it (T-336).
