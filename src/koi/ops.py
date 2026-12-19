@@ -188,6 +188,10 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     running = _int(running) if running is not None else _int(gi.get("running"))
     mx = _int(mx) or _int(gi.get("max"))
     allowed = _int(gi.get("allowed"))
+    gmax = _int(gi.get("max"))
+    if allowed is not None and gmax is not None and mx is not None and mx > gmax:
+        # the gate limits only its own scope (one project or one shared budget); the rest of koi keeps its slots
+        allowed = max(0, mx - (gmax - allowed))
     limited = bool(gi.get("message")) and gi.get("kind") not in ("", "full", None) and allowed is not None \
         and mx is not None and allowed < mx
     cause = "full"

@@ -23,12 +23,12 @@
   <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
 </header>
 
-<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH">
+<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">
   <div class="row"><h2 id="speedH" style="margin:0">Why this speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
   <p id="speedText" class="speedtext"></p>
   <div id="speedWins"></div>
   <div id="speedSet"></div>
-</dialog>
+</div></dialog>
 
 <nav class="shell" id="shell" aria-label="Places">
   <a href="#/home" data-place="home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></a>
@@ -388,7 +388,7 @@ function fillSpeed(sp){
 function openSpeed(){
   const dlg = $("#speedPanel"); fillSpeed(speedOf(state.overview));
   $("#speedClose").onclick = ()=>dlg.close();
-  dlg.onclick = ev=>{ if (ev.target === dlg) dlg.close(); };  // a click on the backdrop closes it
+  dlg.onclick = ev=>{ if (ev.target === dlg) dlg.close(); };  // only the backdrop is the dialog itself (padding sits on .speedbody)
   if (!dlg.open) dlg.showModal();
 }
 function openSettingsFor(key){

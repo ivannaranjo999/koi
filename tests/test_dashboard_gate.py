@@ -232,3 +232,26 @@ def test_status_text_prefers_speed_facts_over_one_project_gate(cfg):
     gi = {"kind": "full", "allowed": 2, "max": 2, "message": "Running all 2 agents", "running": 2}
     text = ops.status_text(cfg, store, board, running=True, gate_info=gi, speed={"running": 4, "max": 4})
     assert "Full speed: 4 of 4 agents" in text and "of 2 agents" not in text
+
+
+# --- T-299 review 2: a gate limits only its own scope; the other projects keep their slots -----------------
+
+def test_speed_gate_scaled_to_whole_koi():
+    # project A's API budget allows 0 of its 2, project B runs 2 of 2: koi runs 2 of 4, it is not pausing
+    gi = {"kind": "api_cap", "cause": "api_cap", "allowed": 0, "max": 2, "message": "m", "numbers": "n"}
+    info = ops.speed_info(gi, running=2, mx=4)
+    assert info["allowed"] == 2
+    assert "2 of 4 agents (limit 2)" in info["text"] and "Pausing" not in info["text"]
+    # B running 3 against a whole-koi limit of 3 (gate allows 1 of 2, mx 4): limit 3, no slowing down
+    assert "3 of 4 agents (limit 3)" in ops.speed_sentence({**gi, "allowed": 1}, running=3, mx=4)
+    # one project only: the gate's numbers are the whole koi's numbers, unchanged
+    assert "Pausing" in ops.speed_sentence(gi, running=1, mx=2)
+
+
+def test_speed_panel_backdrop_only_closes():
+    from pathlib import Path
+    static = Path(server.__file__).parent / "static"
+    html = (static / "index.html").read_text()
+    assert '<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">' in html
+    css = (static / "koi.css").read_text()
+    assert ".speedpanel .speedbody{padding:16px}" in css and "gate-compact" not in css
