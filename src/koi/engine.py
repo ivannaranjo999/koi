@@ -45,136 +45,44 @@ from koi.runners import RunSpec
 from koi.store import Store
 from koi.workflow import END, NEEDS_HUMAN, Stage, Workflow, default_workflow
 from koi.telegram import TelegramBot, UrllibTransport, describe_error
-
-CODING_ROLES = ("programmer", "uiux")
-
-
-def active_statuses(wf: Workflow) -> tuple[str, ...]:
-    """Stages koi dispatches work for: agent stages and roleless automatic pick-up stages (not the end stage)."""
-    return tuple(s.id for s in wf.stages
-                 if s.id != END and (s.kind == "agent" or (s.kind == "automatic" and not s.roles)))
-
-
-def holding_statuses(wf: Workflow) -> tuple[str, ...]:
-    """Active stages whose ticket holds a branch in flight (everything except planning and pick-up)."""
-    return tuple(s.id for s in wf.stages if s.id != END and s.kind == "agent" and "planner" not in s.roles)
-
-
-def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
-    """Tickets whose branch koi brings up to date after each merge (integrate early); status never changes."""
-    return holding_statuses(wf) + tuple(s.id for s in wf.stages if s.kind == "human") + ("needs_human", "paused")
-
-
-# the default workflow's tuples (tests pin them to the historical values)
-ACTIVE_STATUSES = active_statuses(default_workflow())
-HOLDING_STATUSES = holding_statuses(default_workflow())
-INTEGRATE_STATUSES = integrate_statuses(default_workflow())
-DIGEST_HOUR = 8  # local hour from which the daily digest may go out (T-174)
-DIGEST_EVERY_H = 20
-USAGE_WARN_AFTER = 3  # consecutive failed reads of /usage before koi says it can't read your usage (T-119)
-RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the programmer rebases
-
-
-def _norm_path(p: str) -> str:
-    p = p.strip()
-    while p.startswith("./"):
-        p = p[2:]
-    return p.rstrip("/")
-
-
-def touches_overlap(a: list[str], b: list[str]) -> bool:
-    """True if any path/glob in a may match the same files as one in b (globs either way, directory prefixes)."""
-    for x in map(_norm_path, a):
-        for y in map(_norm_path, b):
-            if not x or not y:
-                continue
-            if (fnmatch.fnmatchcase(x, y) or fnmatch.fnmatchcase(y, x)
-                    or y.startswith(x + "/") or x.startswith(y + "/")):
-                return True
-    return False
-IDLE_STATES = ("idle", "blocked")
-LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|out of (?:extra )?usage|credit", re.I)
+from koi.engine_parts.common import (
+    ACTIVE_STATUSES,
+    CODING_ROLES,
+    DIGEST_EVERY_H,
+    DIGEST_HOUR,
+    HOLDING_STATUSES,
+    IDLE_STATES,
+    INFRA_OUTCOMES,
+    INTEGRATE_STATUSES,
+    LIMIT_TEXT,
+    MAX_CONTINUATIONS,
+    MAX_HOST_RESTARTS,
+    MAX_INFRA_FAILURES,
+    RESOLVER_TRIES,
+    RISKS,
+    StreamStats,
+    USAGE_WARN_AFTER,
+    _brain_areas,
+    _child_priority,
+    _coding_complexity,
+    _coding_roles,
+    _norm_path,
+    _now,
+    _pr_body,
+    _tail,
+    active_statuses,
+    holding_statuses,
+    integrate_statuses,
+    parse_stream,
+    read_result,
+    role_for,
+    touches_overlap,
+)  # noqa: F401  re-exports
+from koi.engine_parts.housekeeping import HousekeepingMixin
+from koi.engine_parts.idle import IdleMixin
 
 
-StreamStats = Usage  # kept for older callers
-
-
-def parse_stream(path: Path) -> StreamStats:
-    """Claude Code stream-json -> usage (thin wrapper over the claude executor)."""
-    return parse_stream_json(path)
-
-
-MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
-MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
-MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never the planner, never a bigger model)
-# Run outcomes that say nothing about the model: they never count for attempts, escalation or a kept floor.
-INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential"})
-
-
-def read_result(out: Path) -> dict[str, Any]:
-    try:
-        data = json.loads((out / "result.json").read_text())
-        return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError):
-        return {}
-
-
-def _coding_roles(raw: Any) -> list[str]:
-    """Valid coding roles from a list (or single value), in order, without duplicates."""
-    items = raw if isinstance(raw, list) else ([raw] if raw else [])
-    return list(dict.fromkeys(r for r in (str(x).strip() for x in items) if r in CODING_ROLES))
-
-
-def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
-    """The role whose run a ticket needs next, from its stage: the stage's first role (a coding role is the
-    ticket's own `role`); a roleless pick-up stage runs the ticket's coding role."""
-    stage = (wf or default_workflow()).get(t.status)
-    if stage is None or stage.id == END or stage.kind == "human":
-        return None
-    if stage.kind == "agent":
-        first = stage.roles[0] if stage.roles else None
-        if first is None and stage.tool == "command":
-            return "command"  # a shell-command stage has no role prompt
-        if first in CODING_ROLES:
-            return t.role if t.role in CODING_ROLES else first
-        return first
-    return t.role if t.role in CODING_ROLES else "programmer"
-
-
-def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
-    """Priority of a split child: the parent's, unless the planner gives a `priority_reason` (then its 1-5 value).
-
-    Returns (priority, log line or None). Without a valid reason the planner's `priority` is ignored.
-    """
-    reason = str(meta.get("priority_reason") or "").strip()
-    try:
-        value = int(meta.get("priority"))
-    except (TypeError, ValueError):
-        value = 0
-    if reason and 1 <= value <= 5:
-        return value, f"planner: priority {value} (parent P{parent.priority}): {reason}"
-    return parent.priority, None
-
-
-def _coding_complexity(role: str, complexity: str | None) -> str | None:
-    """Planner-set complexity for a coding ticket: `large` is for planning only, so it is stored as `medium`."""
-    return "medium" if role in CODING_ROLES and complexity == "large" else complexity
-
-
-def _brain_areas(raw: Any) -> list[str]:
-    """Area names (without `Map - `) from planner output; anything that is not a valid note name is dropped."""
-    if isinstance(raw, str):
-        raw = [raw]
-    if not isinstance(raw, list):
-        return []
-    names = [str(a).strip() for a in raw if isinstance(a, (str, int))]
-    return list(dict.fromkeys(n for n in names if brain_mod.valid_name(brain_mod.area_note(n))))
-
-
-RISKS = ("normal", "sensitive")
-
-
-class Engine:
+class Engine(IdleMixin, HousekeepingMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -379,202 +287,16 @@ class Engine:
         """One turn of `koi up` for this project alone (a one-project Supervisor); used by tests and helpers."""
         self._solo_supervisor().tick_engines()
 
-    # ------------------------------------------------------------ issue mirror (T-224)
-    def _get_mirror(self):
-        """The Mirror when issues.mode is mirror and a provider and token exist, else None. Never raises."""
-        cfg = self.cfg.issues
-        if cfg.mode != "mirror":
-            if self.mirror is not None:
-                self.mirror = None
-            self._mirror_off = False
-            return None
-        if self.mirror is not None:
-            return self.mirror
-        if self._mirror_off:
-            return None
-        try:
-            from koi.issues import mirror as mirror_mod, providers
 
-            provider = self.issue_provider
-            if provider is None:
-                remote = gitops.git("remote", "get-url", self.cfg.git.remote, cwd=self.cfg.repo, check=False)
-                found = providers.detect(remote, cfg.provider or None, cfg.base_url or None)
-                token = self.cfg.secret(providers.token_env(found[0])) if found else None
-                if not found or not token:
-                    self._mirror_off = True
-                    self.store.event("issues", "issues: no token/provider (issues.mode is mirror but "
-                                     + ("no provider detected from the git remote" if not found
-                                        else f"{providers.token_env(found[0])} is not set") + "); mirror stays off")
-                    return None
-                provider = providers.make(found[0], found[1], found[2], token)
-            self.mirror = mirror_mod.Mirror(self.store, provider, cfg.label_prefix)
-        except Exception as e:  # noqa: BLE001
-            self._mirror_off = True
-            try:
-                self.store.event("issues", f"issues: mirror could not start: {type(e).__name__}")
-            except Exception:  # noqa: BLE001
-                pass
-            return None
-        return self.mirror
 
-    def _mirror_notify(self, ticket_id: str, *events: str) -> None:
-        """Mark a ticket dirty when one of `events` is enabled in issues.events. Never raises."""
-        try:
-            if self.cfg.issues.mode != "mirror" or not set(events) & set(self.cfg.issues.events):
-                return
-            m = self._get_mirror()
-            if m is not None:
-                m.notify(ticket_id)
-        except Exception:  # noqa: BLE001
-            pass
 
-    def _board_changed(self, kind: str, t, changes: dict) -> None:
-        if self.cfg.issues.mode != "mirror":
-            return
-        if kind == "created":
-            self._mirror_notify(t.id, "created")
-            return
-        events = []
-        if "status" in changes:
-            events.append("status")
-            if changes["status"] == "needs_human":
-                events.append("needs_human")
-        if changes.get("log") == "merged" or changes.get("merged"):
-            events.append("merged")
-        if changes.get("released"):
-            events.append("released")
-        if events:
-            self._mirror_notify(t.id, *events)
 
-    def _mirror_flush(self) -> None:
-        try:
-            m = self._get_mirror()
-            if m is not None:
-                m.flush(self.board.tickets(), extras=lambda t: {k: t.meta[k] for k in ("branch", "pr")
-                                                                 if t.meta.get(k)})
-        except Exception:  # noqa: BLE001
-            pass
 
-    def _defaults_notice(self) -> None:
-        """Once per project: say that sweeps and the solo lane are now on by default (an event only; no ticket changes)."""
-        if self.store.get("defaults_notice_t254"):
-            return
-        try:
-            _, raw = config_mod.layers(self.cfg.name)
-        except Exception:
-            raw = {}
-        self.store.set("defaults_notice_t254", "1")
-        if isinstance(raw.get("sweep"), dict) and "enabled" in raw["sweep"]:
-            return
-        if isinstance(raw.get("lane"), dict) and "solo" in raw["lane"]:
-            return
-        self.store.event("defaults", "test sweeps and the solo lane are now on by default; turn them off with "
-                         "`sweep.enabled: false` and `lane.solo: false` in koi.yaml")
 
-    def build_digest(self, now: dt.datetime | None = None):
-        from koi import digest
-        from koi.cli import _digest_usage
-        try:
-            usage = _digest_usage()
-        except Exception:
-            usage = None
-        return digest.build(self.cfg, self.store, self.board, now=now, usage=usage)
 
-    def send_digest(self, now: dt.datetime | None = None) -> None:
-        """Push the digest (event + Telegram) and make now the start of the next one. Never raises."""
-        try:
-            from koi import digest
-            now = now or dt.datetime.now(dt.timezone.utc)
-            t0 = time.monotonic()
-            self.notify(digest.render(self.build_digest(now)), kind="digest")
-            self.store.set("digest_last", now.astimezone(dt.timezone.utc).isoformat())
-            routines.report(self, "daily_digest", True, "digest sent", time.monotonic() - t0)
-        except Exception as e:
-            self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
-            routines.report(self, "daily_digest", False, f"digest failed: {type(e).__name__}")
 
-    def maybe_daily_digest(self, now: dt.datetime | None = None) -> None:
-        """Once a day after DIGEST_HOUR (local), at most every 20 h, only when something happened."""
-        try:
-            now = now or dt.datetime.now(dt.timezone.utc)
-            if now.astimezone().hour < DIGEST_HOUR:
-                return
-            last = self.store.get("digest_last")
-            if last and now - dt.datetime.fromisoformat(last) < dt.timedelta(hours=DIGEST_EVERY_H):
-                return
-            d = self.build_digest(now)
-            if d.merged or d.cost > 0 or d.needs_you:
-                self.send_digest(now)
-        except Exception as e:
-            self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
-            routines.report(self, "daily_digest", False, f"digest failed: {type(e).__name__}")
 
-    def _weekly_overhead_safe(self) -> None:
-        """Every tick (paused or not, merges or not); a failure must never break the tick."""
-        if not self.cfg.brain.enabled:
-            return
-        try:
-            self.weekly_overhead(dt.datetime.now(dt.timezone.utc))
-        except Exception as e:
-            self.store.event("overhead_weekly_failed", f"weekly overhead failed: {type(e).__name__}")
-            routines.report(self, "weekly_overhead", False, f"failed: {type(e).__name__}")
 
-    def weekly_overhead(self, now: dt.datetime) -> bool:
-        """Once per 7 days append one overhead line (no AI) to the brain Log. True when written."""
-        last = self.store.get("overhead_weekly_at")
-        if last and now - dt.datetime.fromisoformat(last) < dt.timedelta(days=7):
-            return False
-        since = (now - dt.timedelta(days=7)).isoformat()
-        line = overhead.weekly_line(overhead.report(self.store, self.board, since, repo=self.cfg.repo))
-        if line:
-            brain_mod.record_note(self.cfg.brain_dir, line, now.date().isoformat())
-        self.store.set("overhead_weekly_at", now.isoformat())  # after the write: a failed write retries
-        routines.report(self, "weekly_overhead", True, "overhead line written" if line else "nothing to report")
-        return bool(line)
-
-    def brain_housekeeping(self, force: bool = False) -> dict[str, Any] | None:
-        """AI-free brain upkeep: fix and check the map notes, refresh the code skeleton, write the attention
-        file. Throttled (10 min, same HEAD skipped unless `force`). Never raises, never touches tickets."""
-        if not self.cfg.brain.enabled:
-            return None
-        try:
-            now = dt.datetime.now(dt.timezone.utc)
-            if not force:
-                last = self.store.get("brain_maint_at")
-                if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < 600:
-                    return None
-            # Weekly line first: an idle project (same HEAD) must still get it. Cheap: a stored marker.
-            self.weekly_overhead(now)
-            head = gitops.git("rev-parse", "HEAD", cwd=self.cfg.repo, check=False).strip()
-            if not force and head and head == self.store.get("brain_maint_sha"):
-                return None
-            self.store.set("brain_maint_at", now.isoformat())
-            t0 = time.monotonic()
-            day = now.date().isoformat()
-            bdir = self.cfg.brain_dir
-            fixed: list[str] = []
-            lines: list[str] = []
-            if bdir.is_dir():
-                fixed = brainmaint.fix(bdir, self.cfg.repo, day)
-                lines = brainmaint.attention(
-                    brainmaint.check(bdir, self.cfg.repo, self.cfg.brain.max_note_lines), bdir)
-            written: list[str] = []
-            if self.cfg.brain.skeleton:
-                written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
-            brainmaint.write_attention(self.cfg.dir / "brain-attention.md", lines)
-            self.store.set("brain_maint_sha", head)
-            self.store.event("brain_maint", f"fixed {len(fixed)}, attention {len(lines)}, "
-                                            f"skeleton rewritten {len(written)}")
-            routines.report(self, "brain_upkeep", True, f"fixed {len(fixed)}, attention {len(lines)}, "
-                                                         f"skeleton rewritten {len(written)}", time.monotonic() - t0)
-            return {"fixed": fixed, "attention": lines, "skeleton": written}
-        except Exception as e:  # housekeeping is a bonus, never a failure
-            try:
-                self.store.event("brain_error", f"brain housekeeping failed: {e}")
-                routines.report(self, "brain_upkeep", False, f"brain housekeeping failed: {e}")
-            except Exception:
-                pass
-            return None
 
     def _write_stage_context(self, t: Ticket, ctx: Path, repo: Path, base: str, tool: str) -> tuple[bool, bool]:
         """Write ctx/stages.md and ctx/skeleton.md (no AI, capped); returns which were written."""
@@ -617,294 +339,20 @@ class Engine:
                 total += size
         return total
 
-    # ------------------------------------------------------------- idle work
-    def _idle_work(self) -> None:
-        """Work that costs no AI tokens and runs only while paused with no agent active: idea scan, test sweeps."""
-        if not self.is_paused() or self.store.active_runs():
-            return
-        self._scan_health()
-        self._scan_ideas()
-        if not self.cfg.sweep.enabled:
-            return
-        try:
-            self._sweeps()
-        except Exception as e:  # idle work must never stop the loop
-            self.store.event("sweep_error", f"sweep failed: {e}")
-            routines.report(self, "test_sweep", False, f"sweep failed: {e}")
 
-    def _scan_outcomes(self) -> None:
-        """Every tick, paused or not: refresh the routine-outcome alerts (T-305) in the stored health scan so
-        `koi status` and the dashboard show "full check not running: <why>" without waiting for the paused-only
-        doctor scan. Store reads only (no doctor, no docker). Doctor alerts already stored are kept. A new alert
-        files a koi-repo ticket. Never raises."""
-        try:
-            limit = max(1, int(getattr(self.cfg.auto_ideas, "outcome_streak", 3)))
-            fresh = autoideas.outcome_alerts(self.store, limit)
-            cached = autoideas.cached_alerts(self.store)
-            old = [a for a in cached if str(a.get("key", "")).startswith("outcome:")]
-            if fresh == old:
-                return
-            keep = [a for a in cached if not str(a.get("key", "")).startswith("outcome:")]
-            self.store.set(autoideas.HEALTH_KEY, json.dumps(keep + fresh))
-            known = {a.get("key") for a in old}
-            if self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
-                for a in fresh:
-                    if a["key"] not in known:
-                        self.file_idea(autoideas.health_finding(a))
-        except Exception as e:
-            self.store.event("idea_error", f"outcome scan failed: {e}")
 
-    def _scan_health(self) -> None:
-        """koi's own problems (doctor checks) become alerts, stored for `koi status` and the dashboard, at most
-        once an hour. Only the koi project's own repo gets tickets for them (T-267). Never raises."""
-        try:
-            now = dt.datetime.now(dt.timezone.utc)
-            last = self.store.get("health_scan_t")
-            if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < autoideas.SCAN_INTERVAL_S:
-                return
-            self.store.set("health_scan_t", now.isoformat())
-            alerts = autoideas.health_alerts(self.cfg)
-            alerts += autoideas.outcome_alerts(self.store, getattr(self.cfg.auto_ideas, "outcome_streak", 3))
-            self.store.set(autoideas.HEALTH_KEY, json.dumps(alerts))
-            if alerts and self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
-                for a in alerts:
-                    self.file_idea(autoideas.health_finding(a))
-        except Exception as e:
-            self.store.event("idea_error", f"health scan failed: {e}")
 
-    def _scan_ideas(self) -> None:
-        """File ideas from the project's own signals (brain warnings, stuck tickets, expensive runs, conflict
-        hot spots), at most once an hour. Pure code; never raises."""
-        if not self.cfg.auto_ideas.enabled:
-            return
-        now = dt.datetime.now(dt.timezone.utc)
-        try:
-            last = self.store.get("ideas_scan_t")
-            if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < autoideas.SCAN_INTERVAL_S:
-                return
-            self.store.set("ideas_scan_t", now.isoformat())
-            tickets = self.board.tickets()
-            findings: list[autoideas.Finding] = []
-            for name, fn in (("brain", lambda: self._brain_signals(now)),
-                             ("stuck", lambda: autoideas.stuck_findings(tickets, dt.datetime.now())),
-                             ("overhead", lambda: self._overhead_signals(tickets)),
-                             ("conflicts", self._conflict_signals)):
-                try:
-                    findings += fn()
-                except Exception as e:  # one broken source must not hide the others
-                    self.store.event("idea_error", f"{name} scan failed: {e}")
-            for f in findings:
-                self.file_idea(f)
-        except Exception as e:
-            self.store.event("idea_error", f"idea scan failed: {e}")
 
-    def _brain_signals(self, now: dt.datetime) -> list[autoideas.Finding]:
-        bd, limit = self.cfg.brain_dir, self.cfg.brain.max_note_lines
-        oversize = [f.stem for f in sorted(bd.glob("*.md")) if f.name not in brain_mod.APPEND_ONLY
-                    and brain_mod.size_warning(f.read_text(), limit)] if bd.is_dir() else []
-        pend = self.cfg.brain_pending_dir
-        stale = []
-        if pend.is_dir():
-            for d in sorted(pend.iterdir()):
-                days = int((now.timestamp() - d.stat().st_mtime) // 86400)
-                if d.is_dir() and days > autoideas.STUCK_DAYS:
-                    stale.append((d.name, days))
-        return autoideas.brain_findings(oversize, brain_mod.broken_links(bd), stale)
 
-    def _overhead_signals(self, tickets: list) -> list[autoideas.Finding]:
-        since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=14)).isoformat()
-        rows = self.store.db.execute("SELECT id, ticket_id, role, cost_usd FROM runs WHERE status != 'running' "
-                                     "AND started_at >= ?", (since,)).fetchall()
-        runs = [{"id": r[0], "ticket_id": r[1], "role": r[2], "cost": r[3]} for r in rows]
-        return autoideas.overhead_findings(runs, tickets)
 
-    def _conflict_signals(self) -> list[autoideas.Finding]:
-        """Conflict files of the last CONFLICT_DAYS days. A file whose refactor idea is done only counts
-        conflicts recorded after that ticket was last updated, so a done idea is not filed again."""
-        since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=autoideas.CONFLICT_DAYS)).isoformat()
-        rows = self.store.db.execute("SELECT ts, message FROM events WHERE kind = 'conflict' AND ts >= ? "
-                                     "AND message LIKE 'resolution=%files=%'", (since,)).fetchall()
-        closed: dict[str, dt.datetime] = {}
-        for t in self.board.tickets():
-            if t.status == "done" and autoideas.is_autogenerated(t.title) and "idea-id: conflicts:hotspot:" in t.body:
-                f = t.body.split("idea-id: conflicts:hotspot:", 1)[1].split("\n", 1)[0].strip()
-                try:  # `updated` is local naive time (board.now_str); astimezone() reads it as local
-                    closed[f] = dt.datetime.fromisoformat(str(t.meta.get("updated")).strip()).astimezone(dt.timezone.utc)
-                except ValueError:
-                    pass
-        files = []
-        for ts, m in rows:
-            part = m.split(" files=", 1)[1].split(" ", 1)[0]
-            when = dt.datetime.fromisoformat(ts)  # store.utcnow: aware UTC
-            when = (when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc)).replace(second=0, microsecond=0)
-            files.append([x for x in part.split(",") if x and not (x in closed and when <= closed[x])])
-        return autoideas.hotspot_findings(files)
 
-    def _sweeps(self) -> None:
-        g, sc = self.cfg.git, self.cfg.sweep
-        command = g.verify_command
-        if not command:
-            from koi import detect
-            command = detect.detect_verify(self.cfg.repo)
-        if not command:
-            if self.store.get("sweep_no_command") != "1":
-                self.store.set("sweep_no_command", "1")
-                self.store.event("sweep_skipped", "no test command (set git.verify_command): sweeps skipped")
-                routines.report(self, "test_sweep", True, "skipped: no test command (set git.verify_command)")
-            return
-        self.store.set("sweep_no_command", None)
-        if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
-            return
-        for branch in dict.fromkeys([g.work_branch, g.release_branch]):
-            if not self.is_paused() or self.store.active_runs():
-                return
-            ref = gitops.base_ref(self.cfg.repo, g.remote, branch)
-            if not gitops.ref_exists(self.cfg.repo, ref):
-                continue
-            sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
-            last = (self.store.recent_sweeps(branch, 1) or [None])[0]
-            err_key = f"sweep_error_ts:{branch}"
-            # within interval_h: skip the sha swept last, and back off after a failed attempt;
-            # a new commit on the branch is swept right away
-            stamps = [x for x in (last["ts"] if last and last["sha"] == sha else None,
-                                  self.store.get(err_key)) if x]
-            if stamps:
-                age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(max(stamps))
-                if age < dt.timedelta(hours=sc.interval_h):
-                    continue
-            # one sweep at a time across branches: the heavy part runs in the background pool
-            key = f"sweep:{branch}"
-            self._sweep_jobs[key] = (sha, command, branch)
-            if self.background.submit(key, lambda: self._sweep_worker(ref, branch, command),
-                                      label=f"sweep {branch}"):
-                return
-            self._sweep_jobs.pop(key, None)
 
-    def _sweep_worker(self, ref: str, branch: str, command: str) -> Any:
-        """Background thread: check out the tip, run the tests, clean up. Never touches Board or Store."""
-        ws = self.cfg.runs_dir / f"sweep-{branch.replace('/', '_')}"
-        shutil.rmtree(ws, ignore_errors=True)
-        try:
-            gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
-            return sweep_mod.sweep(self.runner, ws, command, self.cfg.git.verify_timeout_min * 60,
-                                   self.cfg.sweep.reruns)
-        finally:
-            shutil.rmtree(ws, ignore_errors=True)
 
-    def _finish_sweep(self, fin: Any) -> None:
-        """Engine thread: record a finished sweep job (also when paused state changed meanwhile)."""
-        sha, command, branch = self._sweep_jobs.pop(fin.key, (None, None, fin.key.split(":", 1)[1]))
-        if fin.error is not None:
-            self.store.set(f"sweep_error_ts:{branch}", dt.datetime.now(dt.timezone.utc).isoformat())
-            self.store.event("sweep_error", f"sweep failed: {fin.error}")
-            routines.report(self, "test_sweep", False, f"{branch}: sweep failed: {str(fin.error)[:200]}")
-            return
-        res = fin.result
-        try:
-            self.store.add_sweep(branch, sha, res.ok, res.failing, res.flaky, res.duration_s, command)
-            self.store.event("sweep", f"{branch}@{sha[:8]}: {'ok' if res.ok else 'failing'}"
-                                      f" ({len(res.failing)} failing, {len(res.flaky)} flaky)")
-            routines.report(self, "test_sweep", True, f"{branch}: {'ok' if res.ok else 'failing'} "
-                            f"({len(res.failing)} failing, {len(res.flaky)} flaky)", res.duration_s)
-            self._sweep_tickets(branch, res)
-        except Exception as e:  # recording must never stop the loop
-            self.store.event("sweep_error", f"sweep failed: {e}")
 
-    def suppressed(self, key: str) -> bool:
-        """A dropped idea (store key `idea_suppressed:<key>`; the writer comes with the drop feature)."""
-        return bool(self.store.get(f"idea_suppressed:{key}"))
 
-    def file_idea(self, f: autoideas.Finding) -> Ticket | None:
-        """File one `koi-autogenerated: ` ticket for a finding (pure code). No-op when off, duplicate,
-        suppressed or over a cap. Never raises."""
-        try:
-            tickets = self.board.tickets()
-            sup = any(self.suppressed(k) for k in f.all_keys())
-            action, other = autoideas.decide(self.cfg, f, tickets, dt.date.today().isoformat(), sup)
-            if action == "off":
-                return None
-            if action == "dedupe":
-                self.board.update(other.id, log=f"koi saw this again ({f.source}): {f.key}")
-                return None
-            if action != "file":
-                self.store.event("idea_skipped", f"{action}: {f.key}")
-                return None
-            prio, reason = autoideas.priority(f)
-            t = self.board.create(autoideas.title_of(f), autoideas.body_of(f, reason, other.id if other else None),
-                                  kind=f.kind, priority=prio, requested_by="koi")
-            self.store.event("idea_filed", f"{f.key}: priority {prio} ({reason})", t.id)
-            return t
-        except Exception:
-            try:
-                self.store.event("idea_error", f"could not file {f.key}: {traceback.format_exc(limit=2)}")
-            except Exception:
-                pass
-            return None
 
-    def _sweep_tickets(self, branch: str, res: Any) -> None:
-        open_ = [t for t in self.board.tickets() if t.status != "done"]
-        if res.failing:
-            # ticket only the failing tests no open ticket already carries (partial overlap files the rest)
-            carried = set().union(*(autoideas.idea_ids(t.body) for t in open_)) if open_ else set()
-            fresh = [(i, sweep_mod.fingerprint(branch, i)) for i in res.failing]
-            fresh = [(i, fp) for i, fp in fresh if fp not in carried]
-            if fresh:
-                detail = ("Failing tests:\n" + "\n".join(f"- `{i}`" for i, _ in fresh)
-                          + f"\n\nOutput tail:\n```\n{res.output_tail[-1500:]}\n```")
-                t = self.file_idea(autoideas.Finding(
-                    source="sweep", key=fresh[0][1], keys=tuple(fp for _, fp in fresh),
-                    title=f"Fix failing tests on {branch}",
-                    why=f"The tests fail on `{branch}` (found by a test sweep, `{res.command}`).",
-                    where=branch, kind="bug", severity="failing_test", detail=detail))
-                if t:
-                    self.notify(f"sweep: tests fail on {branch}; created {t.id}", t.id, kind="sweep")
-        if res.flaky:
-            existing = next((t for t in open_ if t.title in (autoideas.PREFIX + "Stabilize flaky tests",
-                                                             "Stabilize flaky tests")), None)
-            if existing:
-                if not self.cfg.auto_ideas.enabled:
-                    return  # auto_ideas off: file nothing, not even an extension of an open ticket
-                new = [i for i in res.flaky if f"- `{i}`" not in existing.body]
-                if new:
-                    add = "".join(f"- `{i}`\n" for i in new)
-                    head, sep, tail = existing.body.partition("\n## Log")
-                    existing.body = head.rstrip("\n") + "\n" + add + (sep + tail if sep else "")
-                    existing.path.write_text(existing.text())
-                    self.board.update(existing.id, log=f"sweep on {branch}: new flaky tests: {', '.join(new)}")
-            else:
-                detail = "Flaky tests:\n" + "".join(f"- `{i}`\n" for i in res.flaky)
-                t = self.file_idea(autoideas.Finding(
-                    source="sweep", key="sweep:flaky", title="Stabilize flaky tests",
-                    why="These tests failed and then passed on rerun (found by test sweeps). Make them deterministic.",
-                    where=branch, kind="chore", severity="flaky", detail=detail))
-                if t:
-                    self.notify(f"sweep: flaky tests on {branch}; created {t.id}", t.id, kind="sweep")
 
-    def run_idle_jobs(self) -> None:
-        """Free housekeeping (koi.jobs) when nothing else is going on; never raises."""
-        try:
-            jobs.run_due(self)
-        except Exception:
-            self.notify(f"{self.cfg.name}: idle job error: {traceback.format_exc(limit=3)}", kind="error")
 
-    def report_broken(self) -> None:
-        """Tell the human once per broken ticket file (and again if it changes and is still broken)."""
-        try:
-            known = set(json.loads(self.store.get("broken_notified") or "[]"))
-        except (json.JSONDecodeError, TypeError):
-            known = set()
-        current = {}
-        for b in self.board.broken():
-            try:
-                mtime = b.path.stat().st_mtime_ns
-            except OSError:
-                mtime = 0
-            current[f"{b.file}@{mtime}"] = b
-        for key, b in current.items():
-            if key not in known:
-                self.notify(f"{b.describe()}. koi skips it until fixed: {b.HINT}.", kind="broken")
-        if set(current) != known:
-            self.store.set("broken_notified", json.dumps(sorted(current)))
 
     # ------------------------------------------------------------- state
     def project_state(self) -> tuple[str, str]:
@@ -4544,22 +3992,4 @@ class Engine:
     def retry(self, tid: str) -> Ticket:
         ops.retry(self.board, tid, workflow=self.cfg.workflow)
         return self.board.get(tid)
-
-
-def _now() -> str:
-    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-
-
-def _tail(path: Path, size: int = 4000) -> str:
-    try:
-        return path.read_text(errors="replace")[-size:]
-    except OSError:
-        return ""
-
-
-def _pr_body(t: Ticket, board: Board) -> str:
-    parts = [f"Ticket **{t.id}**: {t.title}", "", "Built by koi 🐟 (planner → programmer → reviewer → tester).", ""]
-    for h in board.handoffs(t.id)[-3:]:
-        parts += [f"<details><summary>{h.stem}</summary>", "", h.read_text()[:3000], "", "</details>"]
-    return "\n".join(parts)
 
