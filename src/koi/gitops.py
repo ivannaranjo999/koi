@@ -392,6 +392,11 @@ def merge_with_memory(ws: Path, ref: str, message: str) -> tuple[bool, str | lis
     raise GitError(f"git merge {ref}: {proc.stderr.strip() or proc.stdout.strip()}")
 
 
+def merge_base(ws: Path, a: str, b: str) -> str:
+    """The best common ancestor of two commits in ws (what a merge commit was built on)."""
+    return git("merge-base", a, b, cwd=ws).strip()
+
+
 def unmerged_files(ws: Path) -> list[str]:
     """Files still conflicted in the ws index."""
     return [f for f in git("diff", "--name-only", "--diff-filter=U", cwd=ws, check=False).splitlines() if f]
