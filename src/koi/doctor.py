@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+import secrets
 import re
 import shutil
 import stat
@@ -427,6 +429,22 @@ def _runtime_binary(name: str, ver: str) -> str:
     return {"python": f"python{ver}", "node": "node", "go": "go"}.get(name, name)
 
 
+def smoke_check_command(cfg: Config, runner=None) -> tuple[bool, str]:
+    """Start the CI parity runner (`koi ci-check --help`) where koi runs the check: the agent container in docker mode
+    (same mount and PYTHONPATH as the real check), the host in local mode. `(ok, reason)`; never raises (T-305)."""
+    try:
+        if runner is None:
+            from koi import runners
+            runner = runners.make(cfg)
+        code, out = runner.run_command(cfg.repo, "koi ci-check --help", 60, name=f"doctor-smoke-{os.getpid()}-{secrets.token_hex(3)}")  # unique: overlapping smokes must not collide
+    except Exception as e:  # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"[:200]
+    if code == 0:
+        return True, ""
+    tail = " ".join((out or "").split())[-160:]
+    return False, f"exit {code}" + (f": {tail}" if tail else "")
+
+
 def check_ci(cfg: Config) -> list[Check]:
     """Informational: the verify and check commands with their source, and the CI runtime versions."""
     from koi.ci import detect_ci
@@ -442,10 +460,16 @@ def check_ci(cfg: Config) -> list[Check]:
         out.append(Check("verify command", True, f"{g.verify_command} (setting git.verify_command)", required=False))
     elif det.verify_command:
         out.append(Check("verify command", True, f"{det.verify_command} (detected {det.verify_source})", required=False))
-    if g.check_command:
-        out.append(Check("check command", True, f"{g.check_command} (setting git.check_command)", required=False))
-    elif det.check_command:
-        out.append(Check("check command", True, f"{det.check_command} (detected: {det.check_source})", required=False))
+    cmd, src = ((g.check_command, "setting git.check_command") if g.check_command
+                else (det.check_command, f"detected: {det.check_source}") if det.check_command else ("", ""))
+    if cmd:
+        if cmd.split()[:2] == ["koi", "ci-check"]:
+            ok, why = smoke_check_command(cfg)
+            out.append(Check("check command", ok, f"{cmd} ({src})" + ("" if ok else f"; cannot start: {why}"),
+                             "" if ok else "run `koi image build` (docker) or reinstall koi so `python3 -m koi.ci_parity` "
+                             "starts where koi runs the check", required=False))
+        else:
+            out.append(Check("check command", True, f"{cmd} ({src})", required=False))
     if not info.found:
         out.append(Check("ci", False, f"no CI test command found ({info.source})", required=False))
     for name, vers in info.runtimes.items():
@@ -523,7 +547,7 @@ def _idea_lines(cfg: Config, checks: list[Check]) -> list[str]:
     out: list[str] = []
     try:
         store = Store(cfg.db_path)
-        alerts = autoideas.health_alerts(cfg, checks)
+        alerts = autoideas.health_alerts(cfg, checks) + autoideas.outcome_alerts(store, cfg.auto_ideas.outcome_streak)
         store.set(autoideas.HEALTH_KEY, json.dumps(alerts))  # what `koi status` and the dashboard show
         if alerts:
             out.append(f"{len(alerts)} koi health alert(s); " + (

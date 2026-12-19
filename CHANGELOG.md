@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-305: koi alerts when a routine (e.g. the full check, "CI parity not verified") ends unverified/skipped/failed `auto_ideas.outcome_streak` (3) times in a row (health alert; ticket on koi's own repo only); `koi doctor` smokes the `koi ci-check` command where koi runs it. The alert is checked every tick, also while koi runs (not only when paused).
 
 ## v0.7.0 (2026-12-19)
 - Add: koi remembers tested conflict resolutions with git rerere (per-project `rr-cache` under `~/.koi/state/projects/<p>/`) and replays them without the resolver when a merge is redone; `koi cost --overhead` shows "Resolver runs saved" (T-319).
