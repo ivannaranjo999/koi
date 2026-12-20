@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import datetime as dt
+import json
 import random
 from typing import Any
 
 from koi import ops, runner_health
+from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
 
 
@@ -116,7 +118,7 @@ class GateMixin:
                 self.store.event("usage_timing", text.format(", ".join(names)))
             self._timing_warned[kind] = bool(names)
 
-    def _pause_for(self, reason: str, resume_at: dt.datetime | None) -> None:
+    def _pause_for(self, reason: str, resume_at: dt.datetime | None, gate=None) -> None:
         resume_at = resume_at or dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=30)
         try:
             prev = self.paused_until()
@@ -124,6 +126,7 @@ class GateMixin:
             prev = None
         fresh = prev is None or prev <= dt.datetime.now(dt.timezone.utc)
         self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
+        self.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume_at)))  # T-365: why, for every surface
         local = resume_at.astimezone().strftime("%a %H:%M")
         self.notify(f"Pausing: {reason}. Resuming at {local}.", kind="pause")
         if fresh:
@@ -148,6 +151,7 @@ class GateMixin:
             return True
         if until:
             self.store.set("paused_until", None)
+            self.store.set("pause_info", None)
             self.notify("Resuming after the pause.", kind="resume")
         return False
 

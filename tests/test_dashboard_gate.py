@@ -142,7 +142,7 @@ def test_speed_usage_line_and_unknown_usage_and_api_cap():
 
 
 def test_speed_paused_by_you():
-    assert ops.speed_sentence(None, 0, 2, paused=True).startswith("Paused by you: 0 of 2 agents")
+    assert ops.speed_sentence(None, 0, 2, paused=True).startswith("Paused by you: resume with koi resume")
     assert ops.speed_info(_pace("week_pace"), paused=True)["cause"] == "paused"  # your pause wins
 
 
