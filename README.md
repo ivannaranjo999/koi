@@ -455,7 +455,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `models.large` | str | `opus` |  | no | project and machine-wide | model of the large tier |
 | `models.default_complexity` | enum | `medium` | small \| medium \| large | no | project and machine-wide | complexity of tickets the planner has not rated |
 | `models.escalate` | bool | `true` |  | no | project and machine-wide | failed attempts or rejections move the next run up a tier |
-| `models.escalate_after` | int | `2` | ≥ 1 | no | project and machine-wide | failures per tier step (1: one tier up per failure); whatever it says, the last allowed attempt (`limits.max_attempts`) always runs one tier up, and a run that ends out of turns without progress moves the next run one tier up (a re-plan caused by stalls keeps that floor; `koi why` says so) |
+| `models.escalate_after` | int | `2` | ≥ 1 | no | project and machine-wide | failures per tier step (1: one tier up per failure); the last allowed attempt always runs one tier up, and a stall (out of turns, no progress) moves the next run one tier up |
 | `brain.enabled` | bool | `true` |  | no | project and machine-wide | give agents the project brain and update it after merges |
 | `brain.path` | path | `null` | or null | no | project and machine-wide | where the notes live (null: projects/<n>/brain) |
 | `brain.max_note_lines` | int | `60` | ≥ 1 | no | project and machine-wide | longer notes are rejected |
