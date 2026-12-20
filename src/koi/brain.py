@@ -16,8 +16,9 @@ import tempfile
 from pathlib import Path
 
 FIXED_NAMES = ("Brief.md", "Map.md", "Decisions.md", "Log.md")
-_AREA = re.compile(r"^Map - ([A-Za-z0-9][A-Za-z0-9 _-]{0,60})\.md$")
-_LOG_ARCHIVE = re.compile(r"^Log (\d{4})-(\d{2})\.md$")
+_AREA = re.compile(r"^Map - ([A-Za-z0-9][A-Za-z0-9 _-]{0,149})\.md$")
+_BRIEF_PART = re.compile(r"^Brief - ([A-Za-z0-9][A-Za-z0-9 _-]{0,149})\.md$")
+_LOG_ARCHIVE = re.compile(r"^(Log|Decisions) (\d{4})-(\d{2})(?: part (\d{1,3}))?\.md$")
 _UPDATED = re.compile(r"^updated:\s*['\"]?\d{4}-\d{2}-\d{2}['\"]?\s*$", re.M)
 _FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\s*(?:\n|\Z)", re.S)
 _LOG_ENTRY = re.compile(r"^- (\d{4})-(\d{2})-\d{2} ")
@@ -40,10 +41,10 @@ def valid_name(name: str) -> bool:
     """Only the known note names; never a path."""
     if not name or "/" in name or "\\" in name or ".." in name:
         return False
-    if name in FIXED_NAMES or _AREA.match(name):
+    if name in FIXED_NAMES or _AREA.match(name) or _BRIEF_PART.match(name):
         return True
     m = _LOG_ARCHIVE.match(name)
-    return bool(m and 1 <= int(m.group(2)) <= 12)
+    return bool(m and 1 <= int(m.group(3)) <= 12)
 
 
 def area_note(area: str) -> str:
@@ -80,15 +81,15 @@ def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: in
     return copied
 
 
-def check_note(name: str, text: str, max_lines: int, append_only: tuple[str, ...] | list[str] = APPEND_ONLY
-               ) -> str | None:
+def check_note(name: str, text: str, max_lines: int, append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
+               check_size: bool = True) -> str | None:
     """Why the note is not acceptable, or None. Append-only notes are additions: no frontmatter or link needed."""
     if not valid_name(name):
-        return f"{name}: not an allowed note name (Brief, Map, Map - <Area>, Decisions, Log)"
+        return f"{name}: not an allowed note name (Brief, Brief - <Part>, Map, Map - <Area>, Decisions, Log, Log/Decisions YYYY-MM)"
     if name in append_only:
         text = _split_frontmatter(text)[1]
     lines = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
-    if lines > max_lines:
+    if check_size and lines > max_lines:
         return f"{name}: {lines} lines, over the {max_lines}-line limit; split it into smaller notes"
     fm = _FRONTMATTER.match(text)
     if name not in append_only and (not fm or not _UPDATED.search(fm.group(1))):
@@ -96,7 +97,7 @@ def check_note(name: str, text: str, max_lines: int, append_only: tuple[str, ...
     for pat in SECRET_PATTERNS:
         if pat.search(text):
             return f"{name}: looks like it contains a secret; not stored"
-    if not name.startswith("Log") and name not in NO_LINK_NEEDED and not _WIKILINK.search(text):
+    if not name.startswith(("Log", "Decisions")) and name not in NO_LINK_NEEDED and not _WIKILINK.search(text):
         return f"{name}: has no [[wikilink]]; link related notes, e.g. [[Map]] or [[Map - <Area>]]"
     return None
 
