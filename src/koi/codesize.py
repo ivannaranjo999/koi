@@ -3,8 +3,8 @@
 Advisory only: nothing here blocks a ticket or changes its status."""
 from __future__ import annotations
 
-import subprocess
 import fnmatch
+import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -53,6 +53,7 @@ def count_lines(text: str | bytes | None) -> int:
 
 
 def _show(repo: Path, rev: str, path: str) -> bytes | None:
+    # Plain subprocess, not gitops.git: a path missing at `rev` (new file) must give None, not raise.
     p = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=repo, capture_output=True)
     return p.stdout if p.returncode == 0 else None
 
@@ -61,7 +62,7 @@ def growth(repo: Path, base: str, head: str, cfg_code) -> list[Finding]:
     """Added or modified files of `base...head` that are now over their limit and grew."""
     if int(cfg_code.max_file_lines) <= 0:
         return []
-    out = gitops.git("diff", "--name-only", "--diff-filter=AM", f"{base}...{head}", cwd=repo)
+    out = gitops.git("diff", "--name-only", "--no-renames", "--diff-filter=AM", f"{base}...{head}", cwd=repo)
     found: list[Finding] = []
     for path in out.splitlines():
         limit = limit_for(path, cfg_code)

@@ -58,6 +58,18 @@ def test_growth(repo):
     assert codesize.growth(repo, "main", "refs/heads/t", CodeConfig(max_file_lines=0)) == []
 
 
+def test_growth_counts_moved_in_file_that_grew(repo):
+    c = CodeConfig(max_file_lines=10)
+    _commit(repo, "old/a.py", lines(8))
+    git("checkout", "-q", "-b", "t", cwd=repo)
+    git("mv", "old/a.py", "new_a.py", cwd=repo)
+    (repo / "new_a.py").write_text(lines(9) + "y\n" * 3)
+    git("add", ".", cwd=repo)
+    git("commit", "-q", "-m", "mv", cwd=repo)
+    found = codesize.growth(repo, "main", "refs/heads/t", c)
+    assert [(f.path, f.old, f.new) for f in found] == [("new_a.py", 0, 12)]
+
+
 def test_note_and_hotfix():
     f = [codesize.Finding("a.py", 300, 450, 400, True), codesize.Finding("b.py", 500, 520, 400, False)]
     text = codesize.note(f, False, "T-1")
