@@ -187,9 +187,9 @@ def cmd_move(args) -> int:
                                     default=opts.index(cur) if cur in opts else None)]
     if status not in board.statuses:
         titles = {s.id: s.title for s in cfg.workflow.stages}
-        legend = "\n".join(f"  {s:<14} {titles.get(s) or CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
+        legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
-        _SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
+        cli._SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
     print(ops.set_status(board, tid, status, f"moved to {status}"))
     return 0
 

@@ -6,7 +6,6 @@ from pathlib import Path
 
 from koi import ops
 from koi import prompt
-from koi import workflow as w
 from koi.board import Board
 from koi.board import normalize_id
 from koi import cli

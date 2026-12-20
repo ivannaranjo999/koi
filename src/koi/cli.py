@@ -7,10 +7,10 @@ import os
 import subprocess
 import sys
 import textwrap
-import time
+import time  # noqa: F401  (tests patch cli.time.sleep)
 from pathlib import Path
 
-from koi import __version__, config as config_mod, human_actions, ops, paths, prompt
+from koi import __version__, config as config_mod, ops, paths, prompt
 from koi import workflow as w
 from koi.board import STATUSES, Board
 from koi.commands.daemon import (  # noqa: E402,F401
