@@ -34,7 +34,7 @@ The brain is a small set of markdown notes about this project. If `ctx/brain/` e
 If the map was wrong, or a file moved or changed role, fix the note and write the whole corrected note to `out/brain/<same name>` (for a new area use `out/brain/Map - <Area>.md`). Note rules:
 
 - Frontmatter with `updated: YYYY-MM-DD` and `tags`; link other notes with `[[wikilinks]]`.
-- Under 60 lines. Split a big note into `Map - <Area>.md` notes and link them from `Map.md`.
+- Notes form a tree: `Map.md` is the root index. Open the index, follow `[[links]]` and read only the notes you need. Keep a note under 60 lines; when it is near full, add a sub-note `<Note> - <Topic>.md`, link it from the parent with one line and keep the parent short. A note over the limit is split by koi at `## ` headings, so nothing is lost. Never rewrite `Decisions`/`Log` (append only; older entries live in `Log YYYY-MM` / `Decisions YYYY-MM` archives).
 - Write facts and file paths, never copied code. Use absolute dates. Never put secrets in a note.
 - Area notes have a file table (path | purpose) and a "Status and gotchas" section, newest first.
 - Every note except `Log*` and `Decisions` must contain at least one `[[wikilink]]` to a related note (notes without one are dropped).

@@ -190,7 +190,13 @@ class HousekeepingMixin:
             bdir = self.cfg.brain_dir
             fixed: list[str] = []
             lines: list[str] = []
+            split: list[str] = []
             if bdir.is_dir():
+                split = brainmaint.split_oversize(bdir, self.cfg.brain.max_note_lines, day)
+                if split:
+                    text = "; ".join(split)
+                    self.store.event("brain_split", f"brain maintenance: {text}")
+                    self.store.decision("brain_split", f"{len(split)} oversize notes", text, None)
                 fixed = brainmaint.fix(bdir, self.cfg.repo, day)
                 lines = brainmaint.attention(
                     brainmaint.check(bdir, self.cfg.repo, self.cfg.brain.max_note_lines), bdir)
@@ -199,11 +205,11 @@ class HousekeepingMixin:
                 written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
             brainmaint.write_attention(self.cfg.dir / "brain-attention.md", lines)
             self.store.set("brain_maint_sha", head)
-            self.store.event("brain_maint", f"fixed {len(fixed)}, attention {len(lines)}, "
+            self.store.event("brain_maint", f"fixed {len(fixed)}, split {len(split)}, attention {len(lines)}, "
                                             f"skeleton rewritten {len(written)}")
-            routines.report(self, "brain_upkeep", True, f"fixed {len(fixed)}, attention {len(lines)}, "
+            routines.report(self, "brain_upkeep", True, f"fixed {len(fixed)}, split {len(split)}, attention {len(lines)}, "
                                                          f"skeleton rewritten {len(written)}", time.monotonic() - t0)
-            return {"fixed": fixed, "attention": lines, "skeleton": written}
+            return {"fixed": fixed, "split": split, "attention": lines, "skeleton": written}
         except Exception as e:  # housekeeping is a bonus, never a failure
             try:
                 self.store.event("brain_error", f"brain housekeeping failed: {e}")

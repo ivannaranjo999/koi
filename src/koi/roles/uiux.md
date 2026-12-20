@@ -32,7 +32,7 @@ Before you finish, write to `out/brain/` the area note(s) your change affects (w
 - update the file-table row (path | purpose) of every file you added, moved, removed or whose purpose changed;
 - add a dated line at the top of "Status and gotchas" (newest first, at most 2 lines) that mentions the ticket as `[[T-nnn]]` (the ticket id from your task);
 - link related notes with `[[wikilinks]]` (for example `[[Map]]` and neighbouring area notes);
-- keep each note short; when it nears 60 lines, split it into `Map - <Area>.md` notes and link them from `Map.md`.
+- keep each note short; when it nears 60 lines, add a sub-note `<Note> - <Topic>.md` and link it from the parent in one line (koi splits a note that goes over the limit at `## ` headings).
 
 If no note needs changing, write a line `Brain: unchanged because <reason>` in handoff.md. The reviewer requests changes when a code change has neither.
 

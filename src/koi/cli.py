@@ -753,7 +753,7 @@ def cmd_workflow(args) -> int:
 # What each choice of a positional argument means, shown after a usage error. Keyed by command, then
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
-    "brain": {"action": {"maintain": "fix map notes, refresh code outlines, list what needs attention (no AI)"}},
+    "brain": {"action": {"maintain": "split oversize notes into index + sub-notes, archive old Log/Decisions entries, fix map notes, refresh code outlines, list what needs attention (no AI)"}},
     "issues": {"action": {"sync": "create or update one issue per ticket now, ignoring debounce and backoff"}},
     "jobs": {"action": {"list": "show idle jobs with last and next run",
                         "show": "one routine's details and history: koi jobs show NAME",
@@ -1045,7 +1045,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cmd_usage)
 
     s = sub.add_parser("brain", help="brain upkeep without AI: `koi brain maintain`",
-                       description="`maintain` adds unlisted files to the map notes, refreshes the code skeleton "
+                       description="`maintain` splits oversize notes into an index plus sub-notes, archives old Log/Decisions entries, adds unlisted files to the map notes, refreshes the code skeleton "
                                    "(brain.skeleton) and lists what still needs a human. koi also does this "
                                    "on its own while paused and after merges.")
     s.add_argument("action", choices=["maintain"])
