@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Internal: koi.css split into `web/static/css/` (tokens, base, components, views), served as one bundle by `web/assets.py` (T-311)
 
 ## v0.10.1 (2026-12-20)
 - T-358: out of turns now escalates: the last allowed attempt of a stage always runs one tier up (any `max_attempts`/`escalate_after`), a stalled run (out of turns, no progress) moves the next run one tier up, a re-plan after stalls keeps that tier floor, and `koi why` says which happened.
