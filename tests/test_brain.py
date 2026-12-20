@@ -427,3 +427,15 @@ def test_ops_settle_brain(cfg):
     assert any(e["kind"] == "brain_skipped" for e in store.events(limit=50))
     cfg.brain.enabled = False
     ops.settle_brain(cfg, store, board.get(t.id))  # no-op, no raise
+
+
+def test_split_note_names_and_check_size():
+    for ok in ("Map - Engine - Scheduler.md", "Map - " + "a" * 150 + ".md", "Brief - Goals.md",
+               "Log 2026-11.md", "Log 2026-11 part 2.md", "Decisions 2026-11.md", "Decisions 2026-01 part 12.md"):
+        assert brain.valid_name(ok), ok
+    for bad in ("Map - " + "a" * 151 + ".md", "Brief - .md", "Log 2026-13.md", "Log 2026-11 part x.md",
+                "Decisions 2026-00.md", "Brief -/x.md"):
+        assert not brain.valid_name(bad), bad
+    big = "---\nupdated: 2026-12-01\n---\n[[Map]]\n" + "x\n" * 80
+    assert "lines" in brain.check_note("Map - X.md", big, 60)
+    assert brain.check_note("Map - X.md", big, 60, check_size=False) is None

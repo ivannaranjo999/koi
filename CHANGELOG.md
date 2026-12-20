@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-361: `src/koi/brainsplit.py` (pure, not wired in yet): `split_note` splits oversize brain notes into an index plus sub-notes, `archive` moves older Log/Decisions entries into dated archive notes, `fix_section_links` repoints `[[Note#Heading]]`; brain note names now allow `Brief - <Part>`, `Decisions YYYY-MM` archives, `... part N` and longer `Map - ...` names, and `check_note(check_size=False)`.
 
 - Dashboard: a Queue tab next to Board and Dependencies (Now sentence, pipeline strip, running/next/waiting with reasons) and a "Now + next 3" card on Home.
 - Add `koi queue [--json]` and `GET /api/queue?project=<n>`: show the saved queue snapshot (running, next up, waiting with reasons) without AI.
