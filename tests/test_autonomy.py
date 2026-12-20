@@ -12,7 +12,7 @@ def test_routing_by_complexity_and_escalation(cfg):
     assert e.model_for(t, "reviewer") == "haiku"
     assert e.model_for(t, "planner") == "sonnet"
     t = e.board.update(t.id, attempts=1)
-    assert e.model_for(t, "programmer") == "haiku"  # escalate_after 2: one failure is not enough
+    assert e.model_for(t, "programmer") == "sonnet"  # the last allowed attempt (max_attempts 2) always runs one tier up (T-358)
     t = e.board.update(t.id, attempts=2)
     assert e.model_for(t, "programmer") == "sonnet"
     t = e.board.update(t.id, attempts=1, bounces=3)
@@ -200,9 +200,9 @@ def test_escalate_after_defaults_and_overrides(cfg):
     assert cfg.models.escalate_after == 2
     e = make_engine(cfg, happy_agent)
     big = e.board.create("Big", complexity="large")
-    assert _tiers(e, big, "programmer") == ["sonnet", "sonnet", "opus", "opus", "opus"]
+    assert _tiers(e, big, "programmer") == ["sonnet", "opus", "opus", "opus", "opus"]  # T-358: the last allowed attempt is one up
     small = e.board.create("Small", complexity="small")
-    assert _tiers(e, small, "uiux") == ["haiku", "haiku", "sonnet", "sonnet", "opus"]
+    assert _tiers(e, small, "uiux") == ["haiku", "sonnet", "sonnet", "sonnet", "opus"]
     cfg.models.escalate_after = 1
     assert _tiers(e, small, "programmer") == ["haiku", "sonnet", "opus", "opus", "opus"]
     cfg.models.escalate = False
@@ -212,7 +212,7 @@ def test_escalate_after_defaults_and_overrides(cfg):
 def test_sensitive_floor_and_min_tier_with_slow_escalation(cfg):
     e = make_engine(cfg, happy_agent)
     s = e.board.create("Sens", complexity="small", risk="sensitive")
-    assert _tiers(e, s, "programmer", 4) == ["sonnet", "sonnet", "opus", "opus"]
+    assert _tiers(e, s, "programmer", 4) == ["sonnet", "opus", "opus", "opus"]
     k = e.board.create("Kept", complexity="small", min_tier="large")
     assert _tiers(e, k, "programmer", 2) == ["opus", "opus"]
 
