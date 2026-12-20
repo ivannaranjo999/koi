@@ -1,0 +1,16 @@
+# Architecture: the engine modules
+
+`src/koi/engine.py` is the hub: `class Engine` with `__init__`, config reload, `tick`, state and shutdown, `role_for`/`_stage`/`_decide`, and `retry`. Everything else lives in mixins under `src/koi/engine_parts/` (they never import `koi.engine`; shared helpers are in `common.py`). Guideline: about 400 lines per hand-written source file (`engine.py` at most 500; `tests/test_layout_engine.py` checks both).
+
+| path | purpose |
+| --- | --- |
+| `src/koi/engine.py` | hub: `Engine`, tick loop, state, shutdown, re-exports of `common.py` names |
+| `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
+| `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |
+| `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool` |
+| `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
+| `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `checks.py`, `verdicts.py` | run lifecycle, stage outcomes, full check, verdicts |
+| `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
+| `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
+| `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
+| `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
