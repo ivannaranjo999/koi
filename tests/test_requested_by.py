@@ -1,7 +1,7 @@
 """`requested_by` shown by `koi show` and in the dashboard ticket drawer (T-142)."""
+from koi.web.assets import page_source
 import json
 import re
-from pathlib import Path
 
 import pytest
 
@@ -11,7 +11,6 @@ from koi.store import Store
 
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
-INDEX = Path(__file__).resolve().parents[1] / "src/koi/web/static/index.html"
 
 
 @pytest.fixture
@@ -63,7 +62,7 @@ def test_names_with_markup_are_stored_and_returned_as_plain_strings(web):
 
 
 def test_drawer_renders_requested_by_with_text_nodes_and_email_tooltip():
-    src = INDEX.read_text()
+    src = page_source()
     fn = re.search(r"function requestedBy\(v\)\{.*?\n\}", src, re.S)
     assert fn, "requestedBy helper missing"
     body = fn.group(0)

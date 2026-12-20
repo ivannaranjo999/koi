@@ -1,11 +1,12 @@
 """T-257: Home overview (status, agents in the pond, needs you, secondary cards) is plain markup + CSS."""
 
 from koi.web import assets
+from koi.web.assets import page_source
 import re
 
 from koi.web import server
 
-HTML = (server.STATIC / "index.html").read_text()
+HTML = page_source()
 CSS = assets.css_bundle().decode()
 
 

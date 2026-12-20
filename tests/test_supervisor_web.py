@@ -15,6 +15,7 @@ from koi import projects, usage
 from koi.engine import Engine
 from koi.store import Store
 from koi.supervisor import Supervisor, submit_request
+from koi.web.assets import page_source
 
 from conftest import FakeRunner, git, write_result
 from test_engine import happy_agent
@@ -192,6 +193,7 @@ def test_page_embeds_token_and_lists_projects(web):
 
 def test_page_uses_inline_svg_koi_not_fish_emoji(web):
     status, html = call(web + "/")
+    html += call(web + "/app.js")[1]
     assert status == 200
     assert "\U0001F41F" not in html  # the fish emoji renders differently per OS
     brand = html[html.index('class="brand"'):html.index("</div>", html.index('class="brand"'))]
@@ -297,7 +299,7 @@ def test_set_ticket_priority_action(web, home):
 
 
 def test_page_has_priority_selector_not_urgent_checkbox(web):
-    html = call(web + "/")[1]
+    html = call(web + "/")[1] + call(web + "/app.js")[1]
     assert "ideaPriority" in html and "ideaUrgent" not in html
 
 
@@ -307,7 +309,7 @@ def test_board_sorts_by_priority_and_shows_it_on_cards_and_drawer(web):
         assert call(url, {"text": text, "priority": prio})[0] == 200
     tickets = json.loads(call(web + "/api/projects/webby")[1])["tickets"]
     assert {t["title"]: t["priority"] for t in tickets} == {"low": 5, "urgent": 1, "normal": 3}
-    html = call(web + "/")[1]
+    html = call(web + "/")[1] + call(web + "/app.js")[1]
     # column sort: priority ascending, then ticket number; done column keeps its newest-first order
     assert "function byPriority(a,b)" in html and "[...ts].sort(byPriority)" in html
     assert 'if (st==="done") ts = ts.slice(-12).reverse();' in html
@@ -319,7 +321,7 @@ def test_board_sorts_by_priority_and_shows_it_on_cards_and_drawer(web):
 
 
 def test_board_fits_the_window_and_long_columns_scroll_inside(web):
-    html = call(web + "/")[1]
+    html = call(web + "/")[1] + call(web + "/app.js")[1]
     css = call(web + "/koi.css")[1]
     # the panel is as tall as the window under the sticky header; only the card lists scroll
     assert "#projPanel{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,76px) - 20px)" in css
@@ -413,13 +415,13 @@ def test_answering_a_blocked_ticket_goes_through_retry_note(web):
 
 
 def test_page_has_blocked_panel(web):
-    html = call(web + "/")[1]
+    html = call(web + "/")[1] + call(web + "/app.js")[1]
     assert "Needs your decision" in html
     assert "Send answer & continue" in html and "waiting for you" in html
 
 
 def test_page_token_line_matches_client_refresh_regex(web):
-    # index.html's refreshToken() reads the token back from "/" with this same pattern.
+    # the dashboard's refreshToken() (static/js/core.js) reads the token back from "/" with this same pattern.
     import re
     status, html = call(web + "/")
     assert status == 200
@@ -441,8 +443,7 @@ def test_wrong_host_post_is_still_rejected(web, home):
 
 
 def test_front_end_refetches_token_once_on_403():
-    from pathlib import Path
-    html = (Path(__file__).parents[1] / "src/koi/web/static/index.html").read_text()
+    html = page_source()
     assert "let TOKEN" in html and "async function refreshToken" in html
     api_src = html[html.index("async function api("):html.index("function toast(")]
     assert api_src.count("refreshToken()") == 1 and api_src.count("fetch(path, requestOpts(body, method))") == 2
@@ -482,7 +483,7 @@ def test_gitops_log_show(tmp_path):
 
 
 def test_page_has_history_tab(web):
-    html = call(web + "/")[1]
+    html = call(web + "/")[1] + call(web + "/app.js")[1]
     assert 'data-tab="history"' in html and 'id="tab-history"' in html
 
 
@@ -537,7 +538,7 @@ def test_disk_walk_does_not_follow_symlinks_and_survives_missing_paths(home, tmp
 
 
 def test_header_shows_size_next_to_meters(web):
-    html = call(web + "/")[1]
+    html = call(web + "/")[1] + call(web + "/app.js")[1]
     assert 'id="disk"' in html and 'title="Size of ~/.koi' in html
     assert html.index('id="meters"') < html.index('id="disk"') < html.index('id="stopall"')
     assert "function bytes(n)" in html
@@ -609,7 +610,7 @@ def test_dashboard_serves_snapshot_without_repo(web, home, tmp_path, monkeypatch
 def test_no_dash_local_history_message():
     from pathlib import Path
     root = Path(__file__).parents[1] / "src/koi/web"
-    assert "dash --local" not in (root / "server.py").read_text() + (root / "static/index.html").read_text()
+    assert "dash --local" not in (root / "server.py").read_text() + page_source()
 
 
 def test_broken_ticket_does_not_break_dashboard(web, home):

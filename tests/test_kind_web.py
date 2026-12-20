@@ -3,6 +3,8 @@ import json
 
 import pytest
 
+from koi.web.assets import page_source
+
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 
@@ -45,7 +47,7 @@ def test_mark_as_bug_endpoint(web):
 
 
 def test_page_has_bug_checkbox_and_mark_button(web):
-    html = call(web + "/")[1]
+    html = page_source()
     assert 'id="ideaBug"' in html and "bug / hotfix" in html
     assert "Mark as bug" in html and "/kind`" in html
 

@@ -1660,6 +1660,8 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                     return self._send(200, assets.css_bundle(), "text/css; charset=utf-8")
                 if path == "/qr.js":  # client-side QR encoder for the Phone access card (no external requests)
                     return self._send(200, (STATIC / "qr.js").read_bytes(), "text/javascript; charset=utf-8")
+                if path == "/app.js":  # the page script bundle (static/js/*), after the pairing gate like /qr.js
+                    return self._send(200, assets.js_bundle(), "text/javascript; charset=utf-8")
                 m = SHOT_FILE.fullmatch(path)
                 if m:
                     body, ctype = shot_file(m.group(1), int(m.group(2)), unquote(m.group(3)))

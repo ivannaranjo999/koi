@@ -1,5 +1,6 @@
 """Run drawer screenshots (T-184): list and serve `out/shots/` images of a run."""
 
+from koi.web.assets import page_source
 import json
 import urllib.request
 
@@ -66,5 +67,5 @@ def test_symlink_is_not_served(web, home, tmp_path):
 
 def test_page_has_screenshots_section():
     from koi.web import server
-    html = (server.STATIC / "index.html").read_text()
+    html = page_source()
     assert "loadShots" in html and "Screenshots" in html
