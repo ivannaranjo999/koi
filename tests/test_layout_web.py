@@ -64,3 +64,31 @@ def test_js_bundle_passes_node_check(tmp_path):
     f.write_bytes(assets.js_bundle())
     r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+def test_view_modules_exist_and_are_small():
+    """T-351: the read views live in area modules, each within the line guide."""
+    from koi.web import api_activity, api_board, common
+    for mod in (common, api_board, api_activity):
+        assert len(open(mod.__file__).read().splitlines()) <= LINE_GUIDE, mod.__name__
+
+
+def test_moved_names_stay_reachable_from_server():
+    from koi.web import api_activity, api_board, common, server
+    moved = {
+        common: ["ApiError", "STATIC", "_now", "_pid_alive", "read_state", "load_project", "_iso_local", "_part", "_text"],
+        api_board: ["disk_usage", "_tree_bytes", "_disk_cache", "run_row", "role_tag", "merge_stage", "ticket_row", "board_columns",
+                    "project_summary", "overview", "release_info", "broken_row", "project_detail", "blocked_reason",
+                    "blocked_info", "ticket_detail"],
+        api_activity: ["decisions_view", "actions_view", "resolve_action", "jobs_view", "run_job", "sweeps_view", "models_view",
+                       "overhead_view", "transcript", "shots", "shot_file", "history", "commit_detail"],
+    }
+    for mod, names in moved.items():
+        for n in names:
+            assert getattr(server, n) is getattr(mod, n), n
+
+
+def test_new_modules_do_not_import_server():
+    from koi.web import api_activity, api_board, common
+    for mod in (common, api_board, api_activity):
+        assert "web.server" not in open(mod.__file__).read() and "import server" not in open(mod.__file__).read(), mod.__name__
