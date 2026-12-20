@@ -80,7 +80,7 @@ def test_no_replacechildren_call_can_receive_null():
             depth -= c == ")"
         if re.search(r"\bnull\b", "".join(top)):
             bad.append(HTML.count("\n", 0, m.start()) + 1)
-    assert not bad, f"replaceChildren with a possible null child at index.html lines {bad}"
+    assert not bad, f"replaceChildren with a possible null child at app.js bundle lines {bad}"
 
 
 def test_drawer_and_release_tab_use_fill():

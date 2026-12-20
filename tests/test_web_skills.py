@@ -2,7 +2,6 @@
 /api/projects/<n>/skills/roles) sets one role's list, like `koi skills assign`. No network, no browser."""
 
 import json
-import pathlib
 import shutil
 import subprocess
 
@@ -13,7 +12,6 @@ from koi.web import assets
 from koi.web.assets import page_source
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
-PAGE = pathlib.Path(__file__).resolve().parents[1] / "src/koi/web/static/index.html"
 
 
 def post(web, path, body):

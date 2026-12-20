@@ -1,9 +1,9 @@
-from koi.web.assets import page_source
 """Board card role tag (T-114): one tag, `role · model` while running, else the column's next role."""
 
 from types import SimpleNamespace
 
 from koi.web import server
+from koi.web.assets import page_source
 from koi.workflow import default_workflow
 
 

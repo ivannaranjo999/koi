@@ -178,7 +178,6 @@ def test_overview_speed_old_and_new_state(web):
 
 
 def test_dashboard_speed_markup():
-    from pathlib import Path
     html = page_source()
     assert "no total agent cap" not in html
     for hook in ('id="speedPill"', 'id="boardSpeed"', 'id="gateLine"', '<dialog id="speedPanel"', "showModal()",
@@ -251,8 +250,6 @@ def test_speed_gate_scaled_to_whole_koi():
 
 
 def test_speed_panel_backdrop_only_closes():
-    from pathlib import Path
-    static = Path(server.__file__).parent / "static"
     html = page_source()
     assert '<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">' in html
     css = assets.css_bundle().decode()

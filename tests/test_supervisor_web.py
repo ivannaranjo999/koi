@@ -421,7 +421,7 @@ def test_page_has_blocked_panel(web):
 
 
 def test_page_token_line_matches_client_refresh_regex(web):
-    # index.html's refreshToken() reads the token back from "/" with this same pattern.
+    # the dashboard's refreshToken() (static/js/core.js) reads the token back from "/" with this same pattern.
     import re
     status, html = call(web + "/")
     assert status == 200
