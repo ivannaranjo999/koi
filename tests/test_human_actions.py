@@ -7,7 +7,7 @@ from koi import cli, human_actions, ops
 from koi.board import Board
 from koi.engine import Engine
 from koi.store import Store
-from koi.web import server
+from koi.web import common as common_mod, server
 
 from conftest import FakeRunner, git, write_result
 from test_engine import FixedBudget, run_until_quiet
@@ -77,7 +77,7 @@ def test_stored_notified_once_and_blocks_done(cfg, monkeypatch):
     text = ops.status_text(cfg, e.store, e.board, False)
     assert "Needs you:" in text and f"{t.id} A1 [blocking] Add the API key" in text and "A2 Check the logo" in text
     monkeypatch.setattr(server.config_mod, "projects", lambda: [cfg.name])
-    monkeypatch.setattr(server, "load_project", lambda n: cfg)
+    monkeypatch.setattr(common_mod, "load_project", lambda n: cfg)
     assert server.actions_view()["actions"][0]["ticket"] == t.id
     # resolving the non-blocking one is not enough, the blocking one finishes it
     ops.resolve_human_action(e.board, t.id, "a2")

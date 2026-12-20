@@ -6,7 +6,7 @@ import datetime as dt
 import json
 
 from koi import ops
-from koi.web import server
+from koi.web import api_board, server
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 LIMITED = {"kind": "slow_band", "allowed": 1, "max": 3, "reason": "tech reason", "setting": "billing.slow_band",
@@ -221,7 +221,7 @@ def test_overview_sums_max_parallel_for_old_state(home):
     projs = {n: {"name": n, "max_parallel": 2, "active": [{}, {}], "paused": False, "counts": {}} for n in ("a", "b")}
     with mock.patch.object(server.config_mod, "projects", return_value=list(projs)), \
             mock.patch.object(server.config_mod, "load", side_effect=lambda n: n), \
-            mock.patch.object(server, "project_summary", side_effect=lambda n, st: projs[n]):
+            mock.patch.object(api_board, "project_summary", side_effect=lambda n, st: projs[n]):
         sp = server.overview()["speed"]
     assert "4 of 4 agents" in sp["text"]
 

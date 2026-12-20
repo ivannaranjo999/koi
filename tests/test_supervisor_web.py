@@ -490,11 +490,11 @@ def test_page_has_history_tab(web):
 # ------------------------------------------------------------ disk usage (top bar)
 @pytest.fixture
 def disk(monkeypatch):
-    from koi.web import server as srv
+    from koi.web import api_board, server as srv
 
     monkeypatch.setitem(srv._disk_cache, "home", None)  # no walk result carried over from another test
     clock = {"now": 1000.0}
-    monkeypatch.setattr(srv, "_clock", lambda: clock["now"])
+    monkeypatch.setattr(api_board, "_clock", lambda: clock["now"])  # disk_usage reads it in api_board (T-351)
     return srv, clock
 
 

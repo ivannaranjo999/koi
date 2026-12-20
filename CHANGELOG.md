@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Docs: README split into `docs/` pages (T-311)
+- T-351: web split 3/4: the dashboard read views moved out of `web/server.py` into `web/common.py`, `web/api_board.py` and `web/api_activity.py` (no behaviour change; names still importable from `koi.web.server`).
 
 ## v0.10.4 (2026-12-20)
 - T-365: a pause now says so everywhere: `koi status`, `koi queue`, `/api/queue`, `/api/overview` and the dashboard name the cause (week/session pacing, usage limit, API budget, you), its numbers and when it ends, also after a restart; `No ready work` only when no ticket is ready (otherwise `Held back`).
