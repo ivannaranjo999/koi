@@ -2,17 +2,16 @@
 /api/projects/<n>/skills/roles) sets one role's list, like `koi skills assign`. No network, no browser."""
 
 import json
-import pathlib
-import re
 import shutil
 import subprocess
 
 import pytest
 
 from koi import config as config_mod, paths, settings
+from koi.web import assets
+from koi.web.assets import page_source
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
-PAGE = pathlib.Path(__file__).resolve().parents[1] / "src/koi/web/static/index.html"
 
 
 def post(web, path, body):
@@ -154,7 +153,7 @@ def test_assigned_but_missing_name_is_reported_not_hidden(web):
 
 
 def test_page_renders_skills_section_not_a_generic_map_field():
-    html = PAGE.read_text()
+    html = page_source()
     assert "function skillsSection()" in html and 'g.id==="skills"' in html
     section = html.split("function skillsSection()")[1].split("// ---- Phone access")[0]
     assert "data-key" not in section  # the generic Save only collects data-key fields
@@ -163,8 +162,7 @@ def test_page_renders_skills_section_not_a_generic_map_field():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is needed for the page syntax check")
 def test_page_script_parses(tmp_path):
-    scripts = re.findall(r"<script>(.*?)</script>", PAGE.read_text(), re.S)
     f = tmp_path / "page.js"
-    f.write_text(max(scripts, key=len))
+    f.write_bytes(assets.js_bundle())
     r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-800:]

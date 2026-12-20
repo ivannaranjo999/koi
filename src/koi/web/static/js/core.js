@@ -1,0 +1,145 @@
+"use strict";
+const COLS = [["backlog","Ideas"],["planned","Ready"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["split","Split"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]]; // fallback only: same labels as workflow.LANES (test_web_static)
+const $ = s => document.querySelector(s);
+// light/dark: follows the system until the toggle is used; the choice is kept in localStorage
+function themeNow(){ return document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); }
+document.getElementById("themeBtn").addEventListener("click", () => {
+  const next = themeNow() === "light" ? "dark" : "light";
+  document.documentElement.dataset.theme = next; try { localStorage.setItem("koi.theme", next); } catch (e) {}
+});
+let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
+
+function el(tag, attrs={}, ...kids){
+  const e = document.createElement(tag);
+  for (const [k,v] of Object.entries(attrs)){
+    if (k==="class") e.className=v; else if (k.startsWith("on")) e.addEventListener(k.slice(2),v);
+    else if (v!==null && v!==undefined && v!==false) e.setAttribute(k, v===true?"":v);
+  }
+  for (const k of kids.flat()) if (k!==null && k!==undefined && k!==false) e.append(k instanceof Node?k:document.createTextNode(String(k)));
+  return e;
+}
+// Replace a node's children, dropping null/undefined/false (replaceChildren would print them as "null").
+function fill(node, ...kids){ node.replaceChildren(...kids.flat().filter(k=>k!==null && k!==undefined && k!==false)); return node; }
+// Ticket drawer helpers (T-139): never render null/undefined/empty values.
+function cleanTicketText(text){
+  const lines = String(text==null?"":text).split("\n");
+  if (lines[0]!=="---") return lines.join("\n");
+  const end = lines.indexOf("---", 1);
+  if (end<0) return lines.join("\n");
+  const empty = /^\w[\w-]*:\s*(null|~|''|""|\[\])\s*$/;
+  return [...lines.slice(0,end).filter(l=>!empty.test(l)), ...lines.slice(end)].join("\n");
+}
+function ticketSummaryItems(t){
+  const has = v => v!==null && v!==undefined && v!=="" && !(Array.isArray(v) && !v.length);
+  const items = [];
+  for (const [label,key] of [["Status","status"],["Priority","priority"],["Kind","kind"],["Parent","parent"],["Depends on","depends_on"],["Branch","branch"],["PR","pr"]]){
+    const v = t[key];
+    if (has(v)) items.push([label, Array.isArray(v)?v.join(", "):String(v), key]);
+  }
+  return items;
+}
+function ticketSummary(t){
+  const items = ticketSummaryItems(t);
+  if (!items.length) return null;
+  return el("dl",{class:"muted small",style:"display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px"},
+    ...items.flatMap(([label,v,key])=>[el("dt",{},label),
+      el("dd",{style:"margin:0"}, key==="pr" && /^https?:/.test(v) ? el("a",{href:v,target:"_blank",rel:"noopener"},v) : v)]));
+}
+// One ticket sheet (T-286): tickets, runs and commits all open through openSheet().
+let sheetOpener = null;
+function splitFront(text){
+  const lines = String(text==null?"":text).split("\n");
+  if (lines[0]!=="---") return ["", lines.join("\n")];
+  const end = lines.indexOf("---", 1);
+  if (end<0) return ["", lines.join("\n")];
+  return [lines.slice(0,end+1).join("\n"), lines.slice(end+1).join("\n").trim()];
+}
+function openSheet(title){
+  sheetOpener = document.activeElement;
+  $("#dTitle").textContent = title;
+  const d = $("#drawer"); d.querySelector(".bd").scrollTop = 0;
+  d.classList.add("open"); $("#dClose").focus();
+}
+function sec(title, ...kids){ return el("section",{class:"sec reveal"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
+const NEXT_STEP = {backlog:"Waiting in the backlog until it is planned.", planned:"Planned: it starts when an agent is free.", paused:"Paused: nothing happens until you resume it.",
+  blocked:"Blocked: it needs your decision (see below).", done:"Done: nothing more to do.", failed:"Failed: retry it, or read the history for why."};
+function nextStepText(t){ return NEXT_STEP[t.status] || `Now: ${t.status}. koi moves it on by itself.`; }
+$("#drawer").addEventListener("keydown", e=>{
+  if (e.key!=="Tab") return;
+  const f = [...$("#drawer").querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled && x.offsetParent!==null);
+  if (!f.length) return;
+  const first=f[0], last=f[f.length-1];
+  if (e.shiftKey && (document.activeElement===first || !$("#drawer").contains(document.activeElement))){ e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+});
+function requestOpts(body, method){
+  return body===undefined ? {} : {method:method||"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
+}
+// The token changes each time the dashboard restarts, so an open tab can hold a stale one.
+// Re-read it from the page (same origin, not cached). Returns false if that fails.
+async function refreshToken(){
+  try{
+    const r = await fetch("/", {cache:"no-store"});
+    if(!r.ok) return false;
+    const m = (await r.text()).match(/(?:const|let) TOKEN = "([^"]+)"/);
+    if(!m) return false;
+    TOKEN = m[1];
+    return true;
+  }catch(e){ return false; }
+}
+async function api(path, body, method){
+  let r = await fetch(path, requestOpts(body, method));
+  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body, method));
+  const data = await r.json().catch(()=>({error:r.statusText}));
+  if (!r.ok){ const err = new Error(data.error||r.statusText); if (data.errors) err.errors = data.errors; throw err; }
+  return data;
+}
+function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
+async function act(path, body, okMsg){ try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }catch(e){ toast(e.message, true); } }
+// One time format for the whole dashboard: the browser locale and time zone (a Spanish browser shows 24h, an English one 12h).
+// fmtTime = absolute date and time; relTime = "5 min. ago" (Intl, so it follows the same locale).
+const DT_ABS = new Intl.DateTimeFormat(undefined, {dateStyle:"medium", timeStyle:"short"});
+const DT_REL = new Intl.RelativeTimeFormat(undefined, {numeric:"auto", style:"short"});
+function parseTs(ts){ if(!ts) return null; const d=new Date(ts); return isNaN(d) ? null : d; }
+function fmtTime(ts){ const d=parseTs(ts); return d ? DT_ABS.format(d) : ""; }
+function relTime(ts){
+  const d=parseTs(ts); if(!d) return "";
+  const s=(d.getTime()-Date.now())/1000;
+  for (const [unit,secs] of [["day",86400],["hour",3600],["minute",60]]) if (Math.abs(s)>=secs) return DT_REL.format(Math.trunc(s/secs), unit);
+  return DT_REL.format(Math.trunc(s), "second");
+}
+// Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
+function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
+function money(v){ return "$"+(v||0).toFixed(2); }
+const SUB_COST_LABEL = "API-equivalent (included in your plan)";
+// "Name <email>" -> the name shown, the email as a tooltip (T-142). Text nodes only: the name is never parsed as HTML.
+function requestedBy(v){
+  if (!v) return null;
+  const m = /^(.*?)\s*<([^<>\s]+)>$/.exec(String(v));
+  const name = m && m[1] ? m[1] : String(v), email = m ? m[2] : null;
+  return el("p",{class:"muted"}, "requested by ", el("span",{id:"reqBy", title:email||null}, name));
+}
+// Priority 1 (most urgent) sorts first; a missing or bad value counts as 3 (normal). Ties: by ticket number.
+function prioOf(t){ return Number(t.priority)||3; }
+function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
+function byPriority(a,b){ return (prioOf(a)-prioOf(b)) || (ticketNum(a.id)-ticketNum(b.id)); }
+function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n} ${PRIORITIES[n]||""}`.trim()); }
+// Plain stage names for cards and the phone Stage selector (filled from the board's columns on each render).
+const STAGE_NAMES = {};
+function stageLabel(st){ return STAGE_NAMES[st] || st; }
+// The Stage selector lists the board's columns. Rebuild its options only when the list changes, so an open picker isn't reset every refresh.
+function fillStageSelect(board){
+  const sel = $("#stageSel");
+  const ids = [...board.querySelectorAll(".col")].map(c=>c.dataset.st);
+  const key = ids.join(",");
+  if (sel.dataset.ids === key) return;
+  sel.dataset.ids = key;
+  sel.replaceChildren(...ids.map(st=>el("option",{value:st}, stageLabel(st))));
+}
+// Jump to a stage: the board snaps to that column. Reduced-motion users get an instant jump.
+$("#stageSel").addEventListener("change", e=>{
+  const col = document.querySelector(`#tab-board .col[data-st="${CSS.escape(e.target.value)}"]`);
+  if (col) col.scrollIntoView({behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", inline:"start", block:"nearest"});
+});
+
+function bytes(n){ const u=["B","KB","MB","GB","TB"]; let v=n||0, i=0; while(v>=1024 && i<u.length-1){ v/=1024; i++; } return (i?v.toFixed(1):String(v))+" "+u[i]; }

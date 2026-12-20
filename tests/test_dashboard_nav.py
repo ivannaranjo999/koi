@@ -1,10 +1,11 @@
 """Dashboard shell (T-256): five places, hash routes, every old tab reachable."""
 from koi.web import assets
+from koi.web.assets import page_source
 import re
 
 from koi.web import server
 
-HTML = (server.STATIC / "index.html").read_text()
+HTML = page_source()
 CSS = assets.css_bundle().decode()
 PLACES = ["home", "board", "activity", "insights", "settings"]
 

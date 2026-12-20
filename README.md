@@ -72,6 +72,13 @@ Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`p
 
 Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
 
+
+## Code layout
+
+The default roles ask for modular code: one responsibility per file, new focused modules instead of growing big ones, and hand-written files under `code.max_file_lines` (400 lines by default; see the `code.*` settings in the settings table). The planner plans for it, programmer and uiux follow it, and the reviewer requests changes when a ticket breaks it (never on a hotfix). Projects can override any role as before (see above).
+
+koi also checks sizes itself (plain code and git, no AI; `src/koi/codesize.py`). After the last coding role and before review it counts the lines of the files the ticket added or changed (a moved file counts as added); for each file that is now over its limit and grew, the reviewer gets a coordinator handoff ("File size check") and a `size` decision is recorded (`koi why`). Test files use `code.max_test_file_lines` (800); lockfiles, vendored and generated code, markdown, json, csv and svg are skipped (`code.size_exclude`); `code.max_file_lines: 0` turns it off. It never blocks or changes a ticket's status (on a hotfix the note says it is informational only), and an error inside it is only logged (`size_check_error`). `koi doctor` also lists tracked files over the limit as a non-required `code size` warning, which feeds the health alerts.
+
 ## Bring your own setup
 
 `koi init` and `koi project add` look at your repository and machine (no network, no AI) and print a `Detected:` block. Interactive questions use these as defaults; `--yes` or a non-terminal uses them without asking. Explicit flags (`--verify`, `--branch`, `--runner`, `--name`) always win.
@@ -462,6 +469,9 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `brain.max_context_bytes` | int | `24000` | ≥ 0 | no | project and machine-wide | area notes stop being added to a run's context past this size |
 | `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | project and machine-wide | notes agents only add lines to |
 | `brain.skeleton` | bool | `true` |  | no | project and machine-wide | give agents code outlines per ticket area and refresh them while paused |
+| `code.max_file_lines` | int | `400` | ≥ 0 | no | project and machine-wide | files a ticket grows past this get a note for the reviewer (0 = off) |
+| `code.max_test_file_lines` | int | `800` | ≥ 0 | no | project and machine-wide | the same limit for test files (0 = no limit) |
+| `code.size_exclude` | list_str | `["*.lock", "**/*.lock", package-lock.json, "**/package-lock.json", "*.min.*", "**/*.min.*", vendor/**, "**/vendor/**", node_modules/**, dist/**, build/**, "**/migrations/**", "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"]` |  | no | project and machine-wide | globs the size check ignores (lockfiles, vendored code, markdown, json, ...) |
 | `mcp.servers` | map | `{}` |  | no | project and machine-wide | MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable NAMES, headers, secret_headers = header -> variable NAME, description, enabled, writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values stay in the .env files. A project's entry for a server name overrides the machine-wide one. Edit with `koi config edit` |
 | `skills.roles` | map | `{}` |  | no | project and machine-wide | skills per role: `<role>: [skill names]`; names are bundled skills or folders in config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's `skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one |
 | `lane.solo` | bool | `true` |  | no | project and machine-wide | a ticket rated `complexity: small` and `risk: normal` is built by one programmer run (plan, build, test) and the reviewer is skipped per solo_review; test and merge gates stay. Medium, large and sensitive tickets keep the full pipeline |

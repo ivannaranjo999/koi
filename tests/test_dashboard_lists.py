@@ -1,10 +1,11 @@
 """T-259: Activity and Insights views share one list-row component (table on wide screens, stacked rows on phones)."""
 from koi.web import assets
+from koi.web.assets import page_source
 import re
 
 from koi.web import server
 
-HTML = (server.STATIC / "index.html").read_text()
+HTML = page_source()
 CSS = assets.css_bundle().decode()
 
 

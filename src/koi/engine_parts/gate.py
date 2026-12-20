@@ -1,0 +1,154 @@
+"""Runner gate and pauses of Engine: infra failures, gate ticks, pause state."""
+
+from __future__ import annotations
+
+import datetime as dt
+import random
+from typing import Any
+
+from koi import ops, runner_health
+from koi.engine_parts.common import USAGE_WARN_AFTER
+
+
+class GateMixin:
+    def _runner_gate_closed(self) -> bool:
+        return self.cfg.runner.kind == "docker" and bool(runner_health.load_gate().get("closed"))
+
+    def _infra_command(self, code: int, output: str, tid: str | None = None) -> bool:
+        """A test command's result that is Docker's failure, not the ticket's (exit 125 + daemon error): close the
+        gate and return True; the caller keeps the ticket where it is and retries once the gate opens."""
+        if self.cfg.runner.kind != "docker":
+            return False
+        problem = runner_health.infra_result(code, output)
+        if problem is None:
+            return False
+        self._runner_infra(problem, tid)
+        return True
+
+    def _runner_infra(self, problem, tid: str | None = None) -> None:
+        """A run could not start because Docker is broken: close the machine-wide gate; the first to see it
+        notifies (once), the others only log."""
+        now = dt.datetime.now(dt.timezone.utc)
+        hint = runner_health.hint_for(problem)
+        if runner_health.close_gate(problem, now):
+            self.notify(f"Docker cannot start containers: {problem.reason}. Likely fix: {hint}. koi stopped "
+                        "starting runs and retries by itself.", tid, kind="infra")
+            self.store.event("runner_gate", f"closed: {problem.kind}: {problem.reason}", tid)
+            self._decide("start", "wait", f"Docker cannot start containers: {problem.reason}", tid)
+            try:
+                n = len(runner_health.cleanup_failed())
+                self.store.event("runner_gate", f"removed {n} failed container(s)", tid)
+            except Exception as e:  # noqa: BLE001
+                self.store.event("runner_gate", f"cleanup failed: {e}", tid)
+        else:
+            self.store.event("runner_gate", f"still closed: {problem.kind}", tid)
+
+    def runner_gate_tick(self) -> None:
+        """While the gate is closed and a probe is due, probe Docker; reopen when it works. Never raises."""
+        try:
+            if not self._runner_gate_closed():
+                return
+            now = dt.datetime.now(dt.timezone.utc)
+            state = runner_health.load_gate()
+            if not runner_health.probe_due(state, now):
+                return
+            ok, detail = runner_health.probe(self.cfg.runner.image, timeout=30)
+            if ok:
+                if runner_health.open_gate():
+                    self.notify("Docker works again: koi resumes runs.", kind="resume")
+                    self.store.event("runner_gate", "opened: probe succeeded")
+                    n = len(runner_health.cleanup_failed())
+                    self.store.event("runner_gate", f"removed {n} failed container(s)")
+            else:
+                if detail:
+                    state["reason"] = str(detail)[:200]
+                runner_health.note_probe_failed(state, now)
+                self.store.event("runner_gate", f"probe failed, next at {state.get('next_probe')}")
+        except Exception as e:  # noqa: BLE001
+            self.store.event("runner_gate", f"probe error: {type(e).__name__}: {e}")
+
+    def running_for_gate(self) -> int:
+        """Running agents the budget gate counts: all projects when the budget is shared, else this project."""
+        if self.running_total is not None:
+            return self.running_total()
+        return len(self.store.active_runs())
+
+    def note_gate(self, gate) -> None:
+        """Record a budget gate evaluation: events on reason changes, and the usage-read warning.
+
+        A single failed `/usage` read is normal (e.g. right after a reboot), so the warning waits for
+        USAGE_WARN_AFTER consecutive failed reads; the first readable result clears it.
+        """
+        unknown = "usage unknown" in gate.reason
+        misses = getattr(self.budget, "read_failures", 0)
+        if unknown and misses >= USAGE_WARN_AFTER and not self._usage_warned:
+            self._usage_warned = True
+            self.notify("Can't read your Claude usage (`koi usage` to check). Running 1 agent at a time "
+                        "without the reserve. Log in with `claude` on this machine so koi can see your limits.",
+                        kind="budget")
+        elif not unknown and self._usage_warned:
+            self._usage_warned = False
+            self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
+        if gate.reason != self._last_gate_reason:
+            self.store.event("budget", gate.reason)
+            text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
+                                 with_resume=False, with_setting=False)
+            self._decide("pacing", f"{gate.allowed} slot(s)", text or gate.reason)
+            self._last_gate_reason = gate.reason
+        self._note_timing()
+        for warning in getattr(self.budget, "warnings", lambda: [])():
+            key = f"warned:{dt.date.today()}:{warning.split()[0]}"
+            if not self.store.get(key):
+                self.store.set(key, "1")
+                self.notify(f"Budget warning: {warning}", kind="budget")
+
+    def _note_timing(self) -> None:
+        """Log one event when a usage window has no reset time (pacing falls to 1 agent) or its timing
+        looks inconsistent; again only after the condition cleared in between."""
+        check = getattr(self.budget, "unknown_reset_windows", None)
+        u = self.budget.usage() if check and hasattr(self.budget, "usage") else None
+        if u is None:
+            return
+        for kind, names, text in (
+                ("unknown", check(u), "usage reset time unknown for {}: pacing to 1 agent"),
+                ("inconsistent", self.budget.inconsistent_windows(u), "usage timing inconsistent for {}")):
+            if names and not self._timing_warned.get(kind):
+                self.store.event("usage_timing", text.format(", ".join(names)))
+            self._timing_warned[kind] = bool(names)
+
+    def _pause_for(self, reason: str, resume_at: dt.datetime | None) -> None:
+        resume_at = resume_at or dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=30)
+        try:
+            prev = self.paused_until()
+        except ValueError:
+            prev = None
+        fresh = prev is None or prev <= dt.datetime.now(dt.timezone.utc)
+        self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
+        local = resume_at.astimezone().strftime("%a %H:%M")
+        self.notify(f"Pausing: {reason}. Resuming at {local}.", kind="pause")
+        if fresh:
+            self._decide("pacing", "pause", f"{reason}; resuming at {local}")
+        if fresh:
+            self.send_digest()
+
+    # ------------------------------------------------------------------- runs
+
+    def paused_until(self) -> dt.datetime | None:
+        value = self.store.get("paused_until")
+        return dt.datetime.fromisoformat(value) if value else None
+
+    def is_paused(self) -> bool:
+        """Human pause or usage pause (both stop AI stages; only the human pause stops command stages too)."""
+        return self.store.get("paused") == "1" or self.usage_paused()
+
+    def usage_paused(self) -> bool:
+        """True while `paused_until` is in the future (waiting for tokens); an expired pause is cleared here."""
+        until = self.paused_until()
+        if until and dt.datetime.now(dt.timezone.utc) < until:
+            return True
+        if until:
+            self.store.set("paused_until", None)
+            self.notify("Resuming after the pause.", kind="resume")
+        return False
+
+    # ---------------------------------------------------------- workflow

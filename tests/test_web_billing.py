@@ -1,5 +1,6 @@
 """Subscription costs are labelled API-equivalent (T-115)."""
 
+from koi.web.assets import page_source
 import json
 
 from test_supervisor_web import call, home, web, make_repo  # noqa: F401  (fixtures)
@@ -19,6 +20,6 @@ def test_overview_exposes_billing_mode(web, home, tmp_path):
 
 
 def test_ui_labels_subscription_costs_only():
-    html = (server.STATIC / "index.html").read_text()
+    html = page_source()
     assert "API-equivalent (included in your plan)" in html
     assert 'billing_mode==="subscription"' in html

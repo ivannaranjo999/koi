@@ -1,12 +1,13 @@
 """Board on a phone (T-258): one stage at a time with a snap strip and a Stage selector; cards show the stage name and a blocked marker."""
 
 from koi.web import assets
+from koi.web.assets import page_source
 import re
 
 from koi.web import server
 
 CSS = assets.css_bundle().decode()
-INDEX = (server.STATIC / "index.html").read_text()
+INDEX = page_source()
 
 
 def phone_block(css):
