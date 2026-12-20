@@ -2,18 +2,21 @@
 
 ## Unreleased
 - Internal: koi.css split into `web/static/css/` (tokens, base, components, views), served as one bundle by `web/assets.py` (T-311); the page script moved from `index.html` into `web/static/js/` (core, home, board, ticket, settings, workflow, mcp, main), served as `/app.js` behind the pairing gate (T-350)
+- Engine split 6/6 (T-345): scheduler, model choice and runner gate moved into `engine_parts/schedule.py`, `models.py`, `gate.py`; `engine.py` is under 500 lines; new `docs/architecture.md` (no behaviour change).
+
+## v0.10.2 (2026-12-20)
 - Engine split 5/6 (T-344): run lifecycle, stage outcomes, checks and verdicts moved into `engine_parts/` mixins (no behaviour change).
 - Internal: koi.css split into `web/static/css/` (tokens, base, components, views), served as one bundle by `web/assets.py` (T-311)
 - T-348: CLI split 2/2: `koi config`, `koi role`, `koi workflow`/`mcp`/`skills` handlers and the argument parser moved into `koi/commands`; cli.py is a small hub (no behaviour change).
 - T-343: engine split 4/6: merge queue and merge completion moved verbatim into `engine_parts/merge.py` and `merge_complete.py` (no behaviour change).
 - T-363: `koi brain maintain` and the periodic brain upkeep split existing oversize notes (index + sub-notes) and archive old Log/Decisions entries without AI, report `split N` and record a `brain_split` event; role prompts explain the note tree.
+- T-362: brain notes are never rejected for size: a note over `brain.max_note_lines` is split into an index and sub-notes when staged (`brain_split` event, shown by `koi why`), `Log`/`Decisions` are archived to `Log YYYY-MM` / `Decisions YYYY-MM` after a merge (`brain_archived`), a re-split replaces its own earlier sub-notes and their descendants (staged and live; matched by the `split` tag and `Up:` line, never by name prefix alone), and agents get the sub-notes of their areas in `ctx/brain/`.
+- Internal: CLI handlers moved to `koi/commands/` (T-311, T-347); `koi.cli.cmd_*` still works.
 
 ## v0.10.1 (2026-12-20)
 - T-358: out of turns now escalates: the last allowed attempt of a stage always runs one tier up (any `max_attempts`/`escalate_after`), a stalled run (out of turns, no progress) moves the next run one tier up, a re-plan after stalls keeps that tier floor, and `koi why` says which happened.
-- T-362: brain notes are never rejected for size: a note over `brain.max_note_lines` is split into an index and sub-notes when staged (`brain_split` event, shown by `koi why`), `Log`/`Decisions` are archived to `Log YYYY-MM` / `Decisions YYYY-MM` after a merge (`brain_archived`), a re-split replaces its own earlier sub-notes and their descendants (staged and live; matched by the `split` tag and `Up:` line, never by name prefix alone), and agents get the sub-notes of their areas in `ctx/brain/`.
 - T-342: refactor only, no behaviour change: the conflict resolver, ship groups/publish/identity and hotfix lane methods of `Engine` moved into `engine_parts/resolver.py`, `shipping.py` and `hotfix.py`.
 
-- Internal: CLI handlers moved to `koi/commands/` (T-311, T-347); `koi.cli.cmd_*` still works.
 
 ## v0.10.0 (2026-12-20)
 - T-361: `src/koi/brainsplit.py` (pure, not wired in yet): `split_note` splits oversize brain notes into an index plus sub-notes, `archive` moves older Log/Decisions entries into dated archive notes, `fix_section_links` repoints `[[Note#Heading]]`; brain note names now allow `Brief - <Part>`, `Decisions YYYY-MM` archives, `... part N` and longer `Map - ...` names, and `check_note(check_size=False)`.

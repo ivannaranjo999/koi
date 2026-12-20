@@ -20,7 +20,7 @@ The related tests must pass before you finish (koi runs the full suite afterward
 ## Layout
 
 - `src/koi/engine.py`: coordinator state machine and scheduler. This is the only code that changes ticket status.
-- `src/koi/engine_parts/`: mixins of Engine, one per area (`common.py` shared helpers, `housekeeping.py`, `idle.py`); engine.py stays the hub and re-exports every name.
+- `src/koi/engine_parts/`: mixins of Engine, one per area (`common.py` shared helpers, `housekeeping.py`, `idle.py`); engine.py stays the hub and re-exports every name. Module table and the ~400-line guideline: `docs/architecture.md`.
 - `src/koi/board.py`: markdown tickets with YAML front matter.
 - `src/koi/store.py`: SQLite (runs, costs, events, state).
 - `src/koi/budget.py`, `src/koi/usage.py`: subscription (`claude -p "/usage"`) and API budgets.
