@@ -1,7 +1,6 @@
 """Dashboard Skills section (T-245): GET /api/skills and /api/projects/<n>/skills; POST /api/skills/roles (or
 /api/projects/<n>/skills/roles) sets one role's list, like `koi skills assign`. No network, no browser."""
 
-from koi.web.assets import page_source
 import json
 import pathlib
 import re
@@ -11,6 +10,8 @@ import subprocess
 import pytest
 
 from koi import config as config_mod, paths, settings
+from koi.web import assets
+from koi.web.assets import page_source
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 PAGE = pathlib.Path(__file__).resolve().parents[1] / "src/koi/web/static/index.html"
@@ -164,8 +165,7 @@ def test_page_renders_skills_section_not_a_generic_map_field():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is needed for the page syntax check")
 def test_page_script_parses(tmp_path):
-    scripts = re.findall(r"<script>(.*?)</script>", page_source(), re.S)
     f = tmp_path / "page.js"
-    f.write_text(max(scripts, key=len))
+    f.write_bytes(assets.js_bundle())
     r = subprocess.run(["node", "--check", str(f)], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-800:]
