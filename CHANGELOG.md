@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-342: refactor only, no behaviour change: the conflict resolver, ship groups/publish/identity and hotfix lane methods of `Engine` moved into `engine_parts/resolver.py`, `shipping.py` and `hotfix.py`.
 
 - Internal: CLI handlers moved to `koi/commands/` (T-311, T-347); `koi.cli.cmd_*` still works.
 
