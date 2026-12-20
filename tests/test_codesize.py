@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from conftest import git
+from conftest import git, write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from koi import codesize
 from koi.config import CodeConfig
@@ -75,19 +75,62 @@ def test_doctor_check(cfg):
     assert codesize.doctor_check(cfg) == []
 
 
-def test_engine_adds_size_note(cfg):
+def _big_engine(cfg, seen):
     def agent(role, spec, verdicts=None):
+        seen.append(role)
         if role == "programmer":
             _commit(spec.workdir / "repo", "big.py", lines(500), f"{spec.ticket_id}: big")
-            from conftest import write_result
             write_result(spec, {"status": "success", "summary": "built"})
         else:
             happy_agent(role, spec, verdicts)
-    e = make_engine(cfg, agent)
+    return make_engine(cfg, agent)
+
+
+def _notes(e, tid):
+    return list((e.board.handoffs_dir / tid).glob("*-coordinator.md"))
+
+
+def test_engine_adds_size_note(cfg):
+    seen = []
+    e = _big_engine(cfg, seen)
     t = e.board.create("Job")
     e.board.update(t.id, status="planned", role="programmer")
     run_until_quiet(e)
-    notes = list((e.board.handoffs_dir / t.id).glob("*-coordinator.md"))
+    notes = _notes(e, t.id)
     assert notes and "big.py" in notes[0].read_text()
     assert any(d["kind"] == "size" for d in e.store.decisions(t.id))
+    assert "reviewer" in seen
     assert e.board.get(t.id).status != "failed"
+
+
+def test_engine_hotfix_note_is_informational(cfg):
+    e = _big_engine(cfg, [])
+    t = e.board.create("Job", hotfix=True)
+    e.board.update(t.id, status="planned", role="programmer")
+    run_until_quiet(e)
+    notes = _notes(e, t.id)
+    assert notes and "informational" in notes[0].read_text().lower()
+    assert e.board.get(t.id).status != "failed"
+
+
+def test_engine_solo_lane_records_decision_without_handoff(cfg):
+    cfg.lane.solo = True
+    seen = []
+    e = _big_engine(cfg, seen)
+    t = e.board.create("Job", complexity="small")
+    e.board.update(t.id, status="planned", role="programmer")
+    run_until_quiet(e)
+    assert any(d["kind"] == "size" for d in e.store.decisions(t.id))
+    assert not _notes(e, t.id)
+
+
+def test_engine_size_check_error_never_blocks(cfg, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(codesize, "growth", boom)
+    e = _big_engine(cfg, [])
+    t = e.board.create("Job")
+    e.board.update(t.id, status="planned", role="programmer")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status != "failed"
+    assert any(ev["kind"] == "size_check_error" for ev in e.store.events_of_kind("size_check_error"))

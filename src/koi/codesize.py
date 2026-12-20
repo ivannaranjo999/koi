@@ -3,6 +3,7 @@
 Advisory only: nothing here blocks a ticket or changes its status."""
 from __future__ import annotations
 
+import subprocess
 import fnmatch
 from dataclasses import dataclass
 from pathlib import Path
@@ -52,7 +53,6 @@ def count_lines(text: str | bytes | None) -> int:
 
 
 def _show(repo: Path, rev: str, path: str) -> bytes | None:
-    import subprocess
     p = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=repo, capture_output=True)
     return p.stdout if p.returncode == 0 else None
 
@@ -88,7 +88,7 @@ def note(findings: list[Finding], hotfix: bool = False, tid: str = "") -> str:
 
 
 def over_limit(repo: Path, cfg_code) -> list[tuple[str, int, int]]:
-    """Tracked files at HEAD over their limit, largest first."""
+    """Tracked files (working tree) over their limit, largest first."""
     if int(cfg_code.max_file_lines) <= 0:
         return []
     res = []
