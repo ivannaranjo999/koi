@@ -21,6 +21,8 @@ MIXINS = {
     "resolver": "ResolverMixin",
     "shipping": "ShippingMixin",
     "hotfix": "HotfixMixin",
+    "merge": "MergeMixin",
+    "merge_complete": "MergeCompleteMixin",
 }
 REEXPORTS = (
     "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "
