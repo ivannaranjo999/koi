@@ -11,81 +11,29 @@ from pathlib import Path
 from koi import config as config_mod, paths, prompt
 from koi.board import STATUSES, Board  # noqa: F401  (tests use cli.STATUSES)
 from koi.commands.daemon import (  # noqa: E402,F401
-    cmd_init,
-    cmd_up,
-    cmd_service,
-    _start_dashboard,
-    _stop_dashboard,
-    cmd_down,
-    _dash_lan_info,
-    cmd_dash,
-    _dash_pair,
-    cmd_project,
-    _gate_info,
-    _speed_facts,
-    cmd_status,
+    cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, cmd_down, _dash_lan_info,
+    cmd_dash, _dash_pair, cmd_project, _gate_info, _speed_facts, cmd_status,
 )
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow,
-    cmd_goal,
-    cmd_new,
-    cmd_show,
-    cmd_why,
-    cmd_queue,
-    cmd_set_status,
-    cmd_actions,
-    cmd_retry,
-    cmd_move,
-    cmd_pause,
-    cmd_resume,
+    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, cmd_set_status, cmd_actions,
+    cmd_retry, cmd_move, cmd_pause, cmd_resume,
 )
 from koi.commands.reports import (  # noqa: E402,F401
-    cmd_usage,
-    cmd_cost,
-    _digest_usage,
-    cmd_digest,
-    cmd_issues,
-    _jobs_engine,
-    cmd_jobs,
-    cmd_models,
-    cmd_release,
-    cmd_brain,
-    cmd_logs,
+    cmd_usage, cmd_cost, _digest_usage, cmd_digest, cmd_issues, _jobs_engine, cmd_jobs, cmd_models,
+    cmd_release, cmd_brain, cmd_logs,
 )
 from koi.commands.maintenance import (  # noqa: E402,F401
-    cmd_smoke,
-    cmd_doctor,
-    cmd_ci_check,
-    cmd_image,
-    cmd_update,
-    cmd_uninstall,
+    cmd_smoke, cmd_doctor, cmd_ci_check, cmd_image, cmd_update, cmd_uninstall,
 )
 
 from koi.commands.config_cmd import (  # noqa: E402,F401
-    CONFIG_FILES,
-    _FILE_SCOPE,
-    _project_name,
-    _setting_scope,
-    _changed,
-    _secret_input,
-    _config_rows,
-    _config_list,
-    _config_edit,
-    _config_menu,
-    cmd_config,
+    CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input, _config_rows,
+    _config_list, _config_edit, _config_menu, cmd_config,
 )
 from koi.commands.role_cmd import _role_file, cmd_role  # noqa: E402,F401
 from koi.commands.workflow_cmd import (  # noqa: E402,F401
-    _workflow_problems,
-    _workflow_table,
-    cmd_workflow_show,
-    _workflow_removal,
-    _workflow_apply,
-    cmd_workflow_preset,
-    cmd_workflow_stage_tool,
-    cmd_workflow_edit,
-    cmd_workflow,
-    cmd_mcp,
+    _workflow_problems, _workflow_table, cmd_workflow_show, _workflow_removal, _workflow_apply,
+    cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
     cmd_skills,
 )
 from koi.commands.parser import _hint_for, _build_parser  # noqa: E402,F401
