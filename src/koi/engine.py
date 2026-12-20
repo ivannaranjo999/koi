@@ -1065,7 +1065,11 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in CODING_ROLES else 0
             step = max(1, m.escalate_after)
             # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
-            code_tier = tier + (nfail - docs) // step
+            plain_step = (nfail - docs) // step
+            # a stage always escalates at least once before it uses up its attempts (T-358)
+            attempts = int(t.meta.get("attempts") or 0)
+            last_chance = attempts >= 1 and attempts >= self.cfg.limits.max_attempts - 1
+            code_tier = tier + (max(plain_step, 1) if last_chance else plain_step)
             # docs-only bounces count too, but never lift the tier above medium
             docs_tier = min(tier + nfail // step, max(tier, TIERS.index("medium")))
             tier = min(max(code_tier, docs_tier) + extra, len(TIERS) - 1)
@@ -1073,6 +1077,13 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if kept is not None:
             tier = max(tier, kept)
         return tier
+
+    def _plain_steps(self, t: Ticket, role: str) -> int:
+        """Tiers the ordinary failure count alone would add (without the last-attempt rule)."""
+        nfail = self._failures(t, role)
+        docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in CODING_ROLES else 0
+        step = max(1, self.cfg.models.escalate_after)
+        return (nfail - docs) // step
 
     def choose_model(self, t: Ticket, role: str) -> tuple[str, str]:
         """(model, reason). A fixed ticket or role model wins; else default routing, refined by what the
@@ -1122,12 +1133,17 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             lower = m.model(TIERS[pick])
             if failures and self._tier_index(t, role, floor=False) > pick:
                 why = f"{failures} failure{'s' if failures != 1 else ''} of {lower} on this stage"
+                if self._tier_index(t, role, floor=False) > pick and self._plain_steps(t, role) == 0:
+                    why += "; the last allowed attempt runs one tier up"
                 last = t.meta.get("last_failure")
                 if last:
                     why += f" (last: {last})"
                 return m.model(TIERS[tier]), f"escalated to {m.model(TIERS[tier])}: {why}", True
+            fw = (t.meta.get("floor_why") or {}).get(role) if isinstance(t.meta.get("floor_why"), dict) else None
+            kept_why = fw or f"model-quality failures of this {role} stage"
             return (m.model(TIERS[tier]),
-                    f"escalated to {m.model(TIERS[tier])}: kept floor after a re-plan (model-quality failures of this {role} stage)", True)
+                    f"escalated to {m.model(TIERS[tier])}: kept floor"
+                    + (f" ({kept_why})" if fw else f" after a re-plan ({kept_why})"), True)
         if choice is not None and tier == choice.tier:
             return m.model(TIERS[tier]), choice.reason, False
         if tier == pick:
@@ -1703,6 +1719,9 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                         or (head and start_head and head != start_head))
         stalled = 0 if progress else int(t.meta.get("stalled") or 0) + 1
         n = int(t.meta.get("continuations") or 0)
+        up = self._stall_escalation(t, role, run) if (not progress and n < MAX_CONTINUATIONS) else None
+        if up:
+            stalled = 0
         if n >= MAX_CONTINUATIONS or stalled >= 2:
             self.board.update(tid, continuations=0, stalled=0)
             return f"out of turns {n + 1} times without progress" if stalled >= 2 else \
@@ -1720,9 +1739,33 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.store.event("run_finished", f"{role} run {run['id']}: max_turns_continue (${stats.cost_usd:.2f})", tid)
         self.board.update(tid, continuations=n + 1, stalled=stalled, last_handoff_hash=digest or t.meta.get("last_handoff_hash") or "",
                           log=f"{role}: run {run['id']} out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})")
+        if up:
+            self.board.update(tid, min_tiers=up[0], min_tier="", floor_why=up[1])
+            self._decide("continue", f"out of turns without progress -> escalated to {up[2]}",
+                         f"{role} run {run['id']} used all its turns without progress on {up[3]}; "
+                         f"the next run uses {up[2]}", tid, {"role": role})
+            return True
         self._decide("continue", f"out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})",
                      f"{role} run {run['id']} used all its turns; same role and model run again", tid, {"role": role})
         return True
+
+    def _stall_escalation(self, t: Ticket, role: str, run: dict) -> tuple[dict, dict, str, str] | None:
+        """A stalled run (out of turns, no progress) moves the next run of `role` one tier up (T-358).
+        (min_tiers, floor_why, next model, stalled model), or None: escalation off, fixed or unknown model, top tier."""
+        m = self.cfg.models
+        if not m.escalate:
+            return None
+        used = str(run["model"] or "")
+        idx = next((i for i, x in enumerate(TIERS) if m.model(x) == used), None)
+        if idx is None or idx >= len(TIERS) - 1:
+            return None
+        if str(t.meta.get("model") or "auto") != "auto" or self.cfg.roles[role].model != "auto":
+            return None
+        floors = dict(t.meta.get("min_tiers") or {})
+        floors[role] = TIERS[idx + 1]
+        fw = dict(t.meta.get("floor_why") or {}) if isinstance(t.meta.get("floor_why"), dict) else {}
+        fw[role] = "out of turns without progress"
+        return floors, fw, m.model(TIERS[idx + 1]), used
 
     def _after_coding(self, t: Ticket, result: dict, workdir: Path) -> None:
         if t.meta.get("continuations"):
@@ -1967,9 +2010,15 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if kept is None:
             return
         floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}
+        self._drop_floor_why(t, role)
         if kept - 1 > self._tier_index(t, role, failures=False, floor=False):
             floors[role] = TIERS[kept - 1]
         self.board.update(t.id, min_tiers=floors, min_tier="")
+
+    def _drop_floor_why(self, t: Ticket, role: str) -> None:
+        fw = t.meta.get("floor_why")
+        if isinstance(fw, dict) and role in fw:
+            self.board.update(t.id, floor_why={k: v for k, v in fw.items() if k != role})
 
     def _pass(self, t: Ticket, role: str, log: str, to_label: str = "", target: str | None = None) -> None:
         """Move a ticket to its stage's `on_pass`. The end stage (with a branch) goes through the merge flow."""
@@ -2134,12 +2183,20 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             "branch is kept; say what to keep or undo.\n"))
         role = floor_role or (t.role if t.role in self.cfg.roles else "programmer")
         floors: dict = {}  # normal routing again, unless the failure was about model quality: then floor that role only
-        if role != "planner" and self._quality_failure(why):
+        fwhy = dict(t.meta.get("floor_why") or {}) if isinstance(t.meta.get("floor_why"), dict) else {}
+        stall = "without progress" in why.lower()
+        if role != "planner" and (self._quality_failure(why) or stall):
             floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}
             floors[role] = TIERS[self._tier_index(t, role)]
+            if stall:
+                fwhy[role] = "out of turns without progress"
+            else:
+                fwhy.pop(role, None)
+        else:
+            fwhy.pop(role, None)
         self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0, stalled=0,
                           replans=replans + 1, infra_failures=0,
-                          min_tiers=floors, min_tier="",
+                          min_tiers=floors, min_tier="", floor_why=fwhy,
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
