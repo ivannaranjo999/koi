@@ -4,6 +4,7 @@
 - T-342: refactor only, no behaviour change: the conflict resolver, ship groups/publish/identity and hotfix lane methods of `Engine` moved into `engine_parts/resolver.py`, `shipping.py` and `hotfix.py`.
 - T-361: `src/koi/brainsplit.py` (pure, not wired in yet): `split_note` splits oversize brain notes into an index plus sub-notes, `archive` moves older Log/Decisions entries into dated archive notes, `fix_section_links` repoints `[[Note#Heading]]`; brain note names now allow `Brief - <Part>`, `Decisions YYYY-MM` archives, `... part N` and longer `Map - ...` names, and `check_note(check_size=False)`.
 
+- Dashboard: a Queue tab next to Board and Dependencies (Now sentence, pipeline strip, running/next/waiting with reasons) and a "Now + next 3" card on Home.
 - Add `koi queue [--json]` and `GET /api/queue?project=<n>`: show the saved queue snapshot (running, next up, waiting with reasons) without AI.
 - Internal: engine split into `koi/engine_parts/` (T-311, T-340, T-341).
 - Queue snapshot: every `ready_to_merge` ticket now says why it is not merged (merge lane, slots, verify, resolver, `ships_with`, auto_merge off, Docker) and release holds appear as global `blocks: release` reasons (T-330).
@@ -16,6 +17,7 @@
 ## v0.8.0 (2026-12-19)
 - Fix: two releases at once (manual `koi release` and the automatic one) no longer wipe each other: a release lock (second caller: "a release is already running"), a unique scratch checkout per release, stale locks cleared (T-338).
 - Add ping-pong guard: tickets that conflict twice on the same files land together or back-to-back, and new work on those files waits (T-308).
+- Always say why koi is not at full speed: one sentence with cause, numbers, effect and way back in the Home card, top-bar pill, board header, `koi status` and Telegram; click/tap opens a details panel with both usage windows and the settings to change; "no total agent cap" removed from the header (T-299).
 
 ## v0.7.5 (2026-12-19)
 - Internal: one scheduler loop: removed the unused single-project loop (`Engine.run_forever`, the `Engine.schedule` duplicate); `Engine.tick` now runs a one-project `koi up` tick so tests exercise the real path (T-339).

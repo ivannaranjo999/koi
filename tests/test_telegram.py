@@ -175,5 +175,5 @@ def test_status_slowing_down_counts_running_agents(env):
                                              numbers="session 52% used, 41% of the window passed")
     e.running_total = lambda: 2
     out = say(env, "/status")
-    assert ("Slowing down: 2 agents running, no new agent starts until 1 finishes "
-            "(limit now 1 of 3: session 52% used, 41% of the window passed)") in out
+    assert ("Session pacing: session 52% used, 41% of the window passed. Slowing down: 2 of 3 agents running, "
+            "no new agent starts until 1 finishes (limit 1)") in out  # T-299: speed_sentence

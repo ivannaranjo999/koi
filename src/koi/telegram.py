@@ -123,7 +123,8 @@ class TelegramBot:
         if cmd == "status":
             g = e.budget.gate()
             return ops.status_text(e.cfg, e.store, e.board, running=True,
-                                   gate_info=ops.gate_info_of(g, e.cfg.billing.max_parallel, e.running_for_gate()))
+                                   gate_info=ops.gate_info_of(g, e.cfg.billing.max_parallel, e.running_for_gate()),
+                                   speed={"same_file": getattr(e, "file_capped", 0)})
         if cmd == "goal":
             return ops.create_goal(e.board, rest, requested_by=coauthor.local_identity(e.cfg.repo)) if rest else "usage: /goal <what you want built>"
         if cmd == "show":

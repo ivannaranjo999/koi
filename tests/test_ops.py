@@ -265,7 +265,7 @@ def test_status_shows_usage_line_when_a_window_has_no_reset(env):
     cfg, store, board = env
     u = usage_mod.Usage(session=usage_mod.Window(40, None), subscription=True)
     lines = ops.status_text(cfg, store, board, True, usage=u).splitlines()
-    assert lines[1] == "  usage: session 40% (reset time unknown)"
+    assert "  usage: session 40% (reset time unknown)" in lines
 
 
 def test_status_has_no_usage_line_when_every_reset_is_known(env):
@@ -285,6 +285,15 @@ def test_status_gate_line_right_after_header(env):
     gi = {"kind": "slow_band", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: usage high",
           "setting": "billing.slow_band", "resume_at": None}
     lines = ops.status_text(cfg, store, board, True, gate_info=gi).splitlines()
-    assert lines[1].strip().startswith("Slowed to 1 of 3 agents") and "billing.slow_band" in lines[1]
+    assert lines[1].strip().startswith("Usage line: Slowed to 1 of 3 agents") and "billing.slow_band" in lines[1]
     full = ops.status_text(cfg, store, board, True, gate_info={**gi, "allowed": 3, "kind": "full"})
-    assert "Slowed" not in full and "Slowed" not in ops.status_text(cfg, store, board, True)
+    assert "Usage line" not in full and "Usage line" not in ops.status_text(cfg, store, board, True)
+    assert full.splitlines()[1].strip().startswith("No ready work: 0 of 3 agents")  # T-299: never silent
+
+
+def test_status_text_show_speed_false_and_all_projects_line(cfg):
+    store, board = Store(cfg.db_path), Board(cfg.board_dir)
+    sp = {"running": 4, "max": 4}
+    assert "Full speed: 4 of 4 agents" in ops.status_text(cfg, store, board, running=True, speed=sp)
+    assert "Full speed" not in ops.status_text(cfg, store, board, running=True, speed=sp, show_speed=False)
+    assert ops.all_projects_speed(None, sp) == "Full speed: 4 of 4 agents"
