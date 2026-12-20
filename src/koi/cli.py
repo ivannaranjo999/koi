@@ -171,52 +171,6 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
     return ts[i].id
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # What each choice of a positional argument means, shown after a usage error. Keyed by command, then
 # argument dest, then choice. tests/test_cli_errors.py fails when a choice here is missing.
 CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
@@ -338,10 +292,6 @@ class _KoiParser(argparse.ArgumentParser):
             lines += [f"  {c:<{width}}  {explained.get(c, '')}".rstrip() for c in a.choices]
         lines.append(f"More: koi {cmd} -h")
         return "\n".join(lines) + "\n"
-
-
-
-
 
 
 def main(argv: list[str] | None = None) -> int:
