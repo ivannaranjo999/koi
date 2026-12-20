@@ -3,6 +3,9 @@
 - common.py: module-level constants and helpers shared by Engine and the mixins.
 - housekeeping.py: HousekeepingMixin (mirror, digests, weekly overhead, brain housekeeping).
 - idle.py: IdleMixin (idle work: scans, sweeps, idle jobs, broken-ticket reports).
+- integrate.py: IntegrateMixin (integrate early, refresh in-flight, sync remote, conflicts).
+- releasing.py: ReleaseMixin (release, unreleased tickets, publish, self-update).
+- release_auto.py: AutoReleaseMixin (automatic release decision).
 
 Mixins never import koi.engine (cycle); they take shared helpers from common.py.
 """

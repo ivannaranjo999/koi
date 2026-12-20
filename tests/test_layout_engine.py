@@ -12,7 +12,13 @@ from koi.engine import Engine
 
 PARTS = Path(engine_mod.__file__).parent / "engine_parts"
 LINE_GUIDE = 400
-MIXINS = {"housekeeping": "HousekeepingMixin", "idle": "IdleMixin"}
+MIXINS = {
+    "housekeeping": "HousekeepingMixin",
+    "idle": "IdleMixin",
+    "integrate": "IntegrateMixin",
+    "releasing": "ReleaseMixin",
+    "release_auto": "AutoReleaseMixin",
+}
 REEXPORTS = (
     "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "
     "integrate_statuses _norm_path touches_overlap StreamStats parse_stream read_result _coding_roles role_for "
@@ -44,3 +50,14 @@ def test_parts_stay_small():
 def test_mixins_do_not_import_engine():
     for f in PARTS.glob("*.py"):
         assert "koi.engine import" not in f.read_text() and "from koi import engine" not in f.read_text()
+
+
+def test_no_two_mixins_define_the_same_method():
+    seen: dict[str, str] = {}
+    for mod, cls in MIXINS.items():
+        m = importlib.import_module(f"koi.engine_parts.{mod}")
+        for name in vars(getattr(m, cls)):
+            if name.startswith("__"):
+                continue
+            assert name not in seen, f"{name} defined in {seen[name]} and {mod}"
+            seen[name] = mod
