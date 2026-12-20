@@ -1,0 +1,99 @@
+"""Command handlers: koi smoke/doctor/ci-check/image/update/uninstall."""
+from __future__ import annotations
+
+import sys
+
+from koi import config as config_mod
+from koi import ops
+from koi import paths
+from koi import prompt
+from koi import cli
+
+
+
+def cmd_smoke(args) -> int:
+    import json
+
+    print(json.dumps({"projects": ops.smoke_probe()}))
+    return 0
+
+
+def cmd_doctor(args) -> int:
+    from koi import doctor, migrate
+
+    try:
+        cfg = cli._cfg(args)
+    except SystemExit:
+        if not migrate.detect():
+            raise
+        # old layout, nothing migrated yet: no project config to check, only report the leftovers
+        lines = ["koi doctor · old layout"] + [c.line() for c in doctor.check_layout(None)]
+        print("\n".join(lines))
+        return 0
+    text, code = doctor.doctor(cfg)
+    print(text)
+    return code
+
+
+def cmd_ci_check(args) -> int:
+    from koi import ci_parity
+
+    argv = ["--ref", args.ref, "--repo", args.repo]
+    for p in args.python or []:
+        argv += ["--python", p]
+    return ci_parity.main(argv)
+
+
+def cmd_image(args) -> int:
+    from koi.runners.docker import build_image, parse_tools
+
+    try:
+        tools = parse_tools(getattr(args, "tools", None))
+    except ValueError as e:
+        raise SystemExit(f"koi: --tools: {e}")
+    cfg = cli._cfg(args) if config_mod.projects() else None
+    kw = {"tools": tools} if tools else {}
+    return build_image(args.tag or (cfg.runner.image if cfg else "koi-agent:latest"),
+                       browser=not getattr(args, "no_browser", False), **kw)
+
+
+def cmd_update(args) -> int:
+    from koi import lifecycle
+
+    return lifecycle.update(version=args.version)
+
+
+def cmd_uninstall(args) -> int:
+    from koi import lifecycle
+
+    home = paths.home()
+    install = lifecycle.read_install()
+    found = lifecycle.discover()
+    if install is None:
+        print("koi was not installed by install.sh: the koi package itself is left alone "
+              f"(remove it yourself, e.g. `pip uninstall {lifecycle.PACKAGE_NAME}`).")
+    delete_home = False
+    if home.exists():
+        if args.purge:
+            delete_home = True
+            print(f"--purge: {home} will be deleted. Lost for good:")
+            for line in lifecycle.what_is_lost(home):
+                print(f"  - {line}")
+        elif not args.dry_run and prompt.interactive(args):
+            delete_home = prompt.confirm(f"Delete {home}? tickets, history and tokens in config/*.env will be lost", False)
+    steps = lifecycle.plan_uninstall(install, home, delete_home=delete_home, pid=cli._pid_alive(), **found)
+    if args.dry_run:
+        print("koi uninstall would:")
+        for i, step in enumerate(steps, 1):
+            print(f"  {i}. {step.description}")
+        return 0
+    failed = 0
+    for step in steps:
+        print(f"- {step.description}")
+        try:
+            step.action()
+        except Exception as e:  # keep going: a half-done uninstall is worse than a reported failure
+            failed += 1
+            print(f"  failed: {e}", file=sys.stderr)
+    print("koi is uninstalled." if not failed else f"koi uninstall finished with {failed} failed step(s).")
+    return 1 if failed else 0
