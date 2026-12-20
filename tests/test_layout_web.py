@@ -1,4 +1,6 @@
 """Web layout guard (T-349): koi.css and the page script are split into small parts served as bundles (/koi.css, /app.js)."""
+from pathlib import Path
+
 from koi.web import assets
 
 LINE_GUIDE = 400
@@ -70,7 +72,7 @@ def test_view_modules_exist_and_are_small():
     """T-351: the read views live in area modules, each within the line guide."""
     from koi.web import api_activity, api_board, common
     for mod in (common, api_board, api_activity):
-        assert len(open(mod.__file__).read().splitlines()) <= LINE_GUIDE, mod.__name__
+        assert len(Path(mod.__file__).read_text().splitlines()) <= LINE_GUIDE, mod.__name__
 
 
 def test_moved_names_stay_reachable_from_server():
@@ -91,4 +93,4 @@ def test_moved_names_stay_reachable_from_server():
 def test_new_modules_do_not_import_server():
     from koi.web import api_activity, api_board, common
     for mod in (common, api_board, api_activity):
-        assert "web.server" not in open(mod.__file__).read() and "import server" not in open(mod.__file__).read(), mod.__name__
+        assert "web.server" not in Path(mod.__file__).read_text() and "import server" not in Path(mod.__file__).read_text(), mod.__name__

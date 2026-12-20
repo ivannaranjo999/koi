@@ -41,61 +41,6 @@ MAX_BODY = 64 * 1024
 ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"}  # blocks DNS-rebinding pages from reading the API
 
 
-
-
-# ------------------------------------------------------------------ data layer
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def queue_view(project: str | None) -> dict:
     """The project's saved queue snapshot (None before its first tick)."""
     from koi import queue as queue_mod
@@ -108,41 +53,7 @@ def queue_view(project: str | None) -> dict:
     return {"queue": queue_mod.load(Store(load_project(project).db_path))}
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 # ------------------------------------------------------------------- actions
-
-
-
-
-
-
 
 
 def _kind(body: dict, required: bool = False) -> str:
