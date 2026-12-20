@@ -78,3 +78,18 @@ def earliest(pauses: list[dict | None]) -> dict | None:
         return None
     usage = sorted((p for p in pauses if p["by"] != "you" and p.get("until")), key=lambda p: p["until"])
     return usage[0] if usage else pauses[0]
+
+
+def overview_pause(sp: dict, projects: list[dict]) -> dict | None:
+    """The shared pause (T-365): the supervisor's own record, else (old state.json) built from every project's
+    `paused_until`; a project paused by you has no `paused_until`, so that case stays with `speed.paused`."""
+    if isinstance(sp.get("pause"), dict):
+        return sp["pause"]
+    now = dt.datetime.now(dt.timezone.utc)
+    try:
+        ends = [dt.datetime.fromisoformat(p.get("paused_until") or "") for p in projects]
+    except ValueError:
+        return None
+    if projects and all(e > now for e in ends) and not all(p.get("paused") for p in projects):
+        return {"by": "usage_pause", "cause": "usage_pause", "until": min(ends).isoformat(), "numbers": ""}
+    return None

@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.web import assets
 from koi.workflow import Workflow
-from koi import __version__, autoideas, executors, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, skills as skills_mod, yamledit
+from koi import __version__, autoideas, executors, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, pause as pause_mod, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, skills as skills_mod, yamledit
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -253,21 +253,6 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
     }
 
 
-def _overview_pause(sp: dict, projects: list[dict]) -> dict | None:
-    """The shared pause (T-365): the supervisor's own record, else (old state.json) built from every project's
-    `paused_until`; a project paused by you has no `paused_until`, so that case stays with `speed.paused`."""
-    if isinstance(sp.get("pause"), dict):
-        return sp["pause"]
-    now = dt.datetime.now(dt.timezone.utc)
-    try:
-        ends = [dt.datetime.fromisoformat(p.get("paused_until") or "") for p in projects]
-    except ValueError:
-        return None
-    if projects and all(e > now for e in ends) and not all(p.get("paused") for p in projects):
-        return {"by": "usage_pause", "cause": "usage_pause", "until": min(ends).isoformat(), "numbers": ""}
-    return None
-
-
 def overview() -> dict:
     state = read_state()
     projects = []
@@ -296,7 +281,7 @@ def overview() -> dict:
         run = sp.get("running") if "running" in sp else sum(len(p.get("active") or []) for p in projects)
         speed = ops.speed_info(gi, running=run, mx=mx, paused=bool(sp.get("paused")) or (
             bool(projects) and all(p.get("paused") for p in projects)), same_file=sp.get("same_file") or 0,
-            uncapped=sp.get("uncapped"), pause=_overview_pause(sp, projects), ready=sp.get("ready"))
+            uncapped=sp.get("uncapped"), pause=pause_mod.overview_pause(sp, projects), ready=sp.get("ready"))
     if not ops.gate_text(gi) or not (state.get("supervisor") or {}).get("running"):
         gi = None  # full capacity, no info or an old state.json: nothing to show
     try:

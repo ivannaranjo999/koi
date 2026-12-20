@@ -98,8 +98,8 @@ def test_resume_force_clears_pause_info(cfg):
 def test_overview_pause_fallback_for_old_state_json():
     from koi.web import server
     later = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).isoformat()
-    sp = server._overview_pause({}, [{"paused_until": later}, {"paused_until": later}])
+    sp = pause.overview_pause({}, [{"paused_until": later}, {"paused_until": later}])
     assert sp["by"] == "usage_pause" and "Paused for usage" in ops.speed_info(None, 0, 2, pause=sp)["text"]
-    assert server._overview_pause({}, [{"paused_until": later}, {"paused_until": None}]) is None
+    assert pause.overview_pause({}, [{"paused_until": later}, {"paused_until": None}]) is None
     given = {"by": "week_pace", "until": later, "numbers": "n", "cause": "week_pace"}
-    assert server._overview_pause({"pause": given}, []) is given
+    assert pause.overview_pause({"pause": given}, []) is given
