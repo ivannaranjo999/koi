@@ -1,0 +1,209 @@
+"""Command handlers: koi workflow, mcp, skills."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from koi import ops
+from koi import prompt
+from koi import workflow as w
+from koi import cli
+
+
+def _workflow_problems(raw) -> tuple[w.Workflow | None, list[str]]:
+    """(workflow, errors) for a project file's `workflow:` value (None = absent = standard)."""
+    try:
+        wf = w.parse_workflow(raw)
+    except ValueError as e:
+        return None, [str(e)]
+    return wf, w.validate(wf)
+
+
+def _workflow_table(wf: w.Workflow) -> str:
+    rows = [("STAGE", "LABEL", "TITLE", "KIND", "ROLES", "ON PASS", "ON FAIL", "MODEL", "TOOL")]
+    for s in wf.stages:
+        rows.append((s.id, w.lane_label(s.id, wf), s.title, s.kind, ",".join(s.roles) or "-", s.on_pass, s.on_fail, s.model,
+                     s.tool or "-"))
+    widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
+    return "\n".join("  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip() for r in rows)
+
+
+def cmd_workflow_show(args) -> int:
+    from koi import settings
+
+    name = cli._project_name(args)
+    present, raw = settings.read_path("project", name, ["workflow"])
+    if not present or raw is None:
+        source = "the default (standard; the file has no workflow: key)"
+    elif isinstance(raw, str):
+        source = f"the preset {raw}"
+    else:
+        source = "a list of stages in the project file"
+    wf, errors = _workflow_problems(raw if present else None)
+    print(f"project {name}: workflow is {source}")
+    if wf is not None:
+        print(_workflow_table(wf))
+    if errors:
+        print("validation: invalid", file=sys.stderr)
+        for e in errors:
+            print(f"  - {e}", file=sys.stderr)
+        return 1
+    print("validation: ok")
+    return 0
+
+
+def _workflow_removal(args, name: str, old_raw, wf_new: w.Workflow) -> tuple[list[str], list]:
+    """(removed stage ids, tickets to move); a refusal (nothing changed) exits with the message of ops.workflow_removal."""
+    old_wf, errors = _workflow_problems(old_raw)
+    if old_wf is None or errors:
+        raise SystemExit("koi: the current workflow is invalid, so removed stages cannot be checked: "
+                         "fix it first (`koi workflow show`, `koi config edit`)")
+    try:
+        return ops.workflow_removal(name, old_wf, wf_new, args.move_to, "--move-to STAGE")
+    except ValueError as e:
+        raise SystemExit(f"koi: {e}")
+
+
+def _workflow_apply(args, name: str, raw_new, wf_new: w.Workflow) -> int:
+    """Write a new `workflow:` value. Order: check the text (the whole project file must load), check removed
+    stages, move the tickets (one log line each), write the file. A failed check writes nothing."""
+    from koi import settings
+
+    present, old_raw = settings.read_path("project", name, ["workflow"])
+    text = settings.block_text("project", name, "workflow", raw_new)
+    target = settings.file_for("project", name)
+    if text == (target.read_text() if target.exists() else ""):
+        print("unchanged (already that workflow)")
+        return 0
+    settings.check_text("project", name, text)
+    removed, moving = _workflow_removal(args, name, old_raw if present else None, wf_new)
+    for tid in ops.workflow_move(name, wf_new, removed, moving, args.move_to):
+        print(f"moved {tid} to {args.move_to}")
+    cli._changed(settings.write_file("project", name, text), None, "project")
+    return 0
+
+
+def cmd_workflow_preset(args) -> int:
+    if args.arg not in w.PRESETS:
+        cli._missing("workflow", f"NAME (one of {', '.join(w.PRESETS)})")
+    return _workflow_apply(args, cli._project_name(args), args.arg, w.preset(args.arg))
+
+
+def cmd_workflow_stage_tool(args) -> int:
+    """`koi workflow edit --stage ID --tool NAME`: set one stage's `tool:` without an editor. A preset is written
+    out as its list of stages first. `--tool default` removes the key (the stage uses the project's `tool`)."""
+    from koi import executors, mcp_cli
+
+    name = cli._project_name(args)
+    try:
+        wf, raw = mcp_cli._workflow(name)
+    except ValueError as e:
+        raise SystemExit(f"koi: the current workflow is invalid: {e}")
+    stages = mcp_cli._materialize(wf, raw)
+    st = next((d for d in stages if isinstance(d, dict) and d.get("id") == args.stage), None)
+    if st is None:
+        raise SystemExit(f"koi: no stage {args.stage!r} (stages: {', '.join(wf.ids)})")
+    tool = args.tool.strip()
+    if tool == "default":
+        st.pop("tool", None)
+    elif tool not in executors.names() or tool == "human":
+        raise SystemExit(f"koi: unknown tool {tool!r} (use {', '.join(n for n in executors.names() if n != 'human')}, or default)")
+    else:
+        st["tool"] = tool
+    try:
+        wf_new, errors = _workflow_problems(stages)
+    except ValueError as e:
+        raise SystemExit(f"koi: {e}")
+    if errors:
+        raise SystemExit("koi: invalid workflow: " + "; ".join(errors))
+    try:
+        return _workflow_apply(args, name, stages, wf_new)
+    except ValueError as e:
+        print(f"koi: {e}", file=sys.stderr)
+        return 1
+
+
+def cmd_workflow_edit(args) -> int:
+    import shlex
+    import shutil
+    import tempfile
+
+    import yaml
+
+    from koi import settings
+
+    name = cli._project_name(args)
+    present, raw = settings.read_path("project", name, ["workflow"])
+    if not present or raw is None:
+        raw = "standard"
+    body = raw + "\n" if isinstance(raw, str) else yaml.safe_dump(raw, default_flow_style=False,
+                                                                 sort_keys=False, allow_unicode=True)
+    header = ("# koi workflow: a preset name (standard, solo, strict, docs-only) or a list of stages.\n"
+              "# Saved only when it is valid. Tickets in a stage you remove need --move-to STAGE.\n")
+    original = header + body
+    editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
+    tmpdir = tempfile.mkdtemp(prefix="koi-workflow-")  # the editor gets a private copy, removed afterwards
+    tmp = Path(tmpdir) / f"{name}-workflow.yaml"
+    try:
+        tmp.write_text(original)
+        while True:
+            rc = subprocess.call([*editor, str(tmp)])
+            text = tmp.read_text()
+            if rc != 0:
+                print(f"koi: the editor exited with {rc}; nothing was changed", file=sys.stderr)
+                return 1
+            if text == original:
+                print("no changes")
+                return 0
+            try:
+                value = yaml.safe_load(text)
+                if value is None:
+                    raise ValueError("the workflow is empty: write a preset name or a list of stages")
+                wf, errors = _workflow_problems(value)
+                if errors:
+                    raise ValueError("invalid workflow: " + "; ".join(errors))
+                return _workflow_apply(args, name, value, wf)
+            except yaml.YAMLError as e:
+                problem = f"not valid YAML: {e}"
+            except ValueError as e:
+                problem = str(e)
+            print(f"koi: {problem}", file=sys.stderr)
+            if not (prompt.interactive(args) and prompt.confirm("Edit again?", True)):
+                print("nothing was changed", file=sys.stderr)
+                return 1
+    except ValueError as e:  # the project file itself (read or write)
+        print(f"koi: {e}", file=sys.stderr)
+        return 1
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def cmd_workflow(args) -> int:
+    if args.action is None:
+        cli._missing("workflow", "action")
+    if args.action == "preset":
+        if not args.arg:
+            cli._missing("workflow", f"NAME (one of {', '.join(w.PRESETS)})")
+        return cmd_workflow_preset(args)
+    if args.arg:
+        cli._SUBS["workflow"].error(f"{args.action} takes no NAME")
+    if getattr(args, "stage", None) or getattr(args, "tool", None):
+        if args.action != "edit" or not (args.stage and args.tool):
+            cli._SUBS["workflow"].error("--stage and --tool go together, with edit: koi workflow edit --stage ID --tool NAME")
+        return cmd_workflow_stage_tool(args)
+    if args.action == "show":
+        return cmd_workflow_show(args)
+    return cmd_workflow_edit(args)
+
+
+def cmd_mcp(args) -> int:
+    from koi import mcp_cli
+
+    return mcp_cli.run(args)
+
+
+def cmd_skills(args) -> int:
+    from koi import skills_cli
+
+    return skills_cli.run(args)

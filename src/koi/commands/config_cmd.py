@@ -1,0 +1,302 @@
+"""Command handlers: koi config."""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+from pathlib import Path
+from koi import config as config_mod
+from koi import paths
+from koi import prompt
+from koi import cli
+
+
+# ------------------------------------------------------------------ koi config
+CONFIG_FILES = {
+    "project": "config/projects/<n>.yaml (default)",
+    "global": "config/koi.yaml",
+    "secrets": "config/secrets.env",
+    "project-secrets": "config/projects/<n>.env",
+}
+
+
+_FILE_SCOPE = {"project": "project", "global": "global", "secrets": "secret_shared",
+               "project-secrets": "secret_project"}
+
+
+def _project_name(args) -> str:
+    """The project for project settings, without loading its config (so a broken file can still be fixed)."""
+    cached = getattr(args, "_config_project", None)
+    if cached:
+        return cached
+    name = getattr(args, "project", None) or os.environ.get("KOI_PROJECT")
+    if name:
+        if not config_mod.exists(name):
+            raise SystemExit(f"koi: no project named {name!r} (run `koi init`)")
+    else:
+        name = config_mod.find_project(None).name
+    args._config_project = name
+    return name
+
+
+def _setting_scope(args, s) -> tuple[str, str | None]:
+    """Where a setting is read and written. Secrets go to the shared file unless -p/--project NAME (or
+    project-only). `--global` writes the machine-wide level: koi.yaml (`defaults:` for project keys) or secrets.env."""
+    from koi import settings
+
+    glob = getattr(args, "glob", False)
+    if glob and getattr(args, "project", None):
+        raise ValueError("--global and --project cannot be used together")
+    if s.scope == "global":
+        return "global", None
+    if s.secret:
+        if glob:
+            if s.scope == "secret_project":
+                raise ValueError(f"{s.key} is set per project only (use --project NAME)")
+            return "secret_shared", None
+        if s.scope == "secret_project" or getattr(args, "project", None):
+            return "secret_project", _project_name(args)
+        return "secret_shared", None
+    if glob:
+        if not settings.machine_wide_ok(s):
+            raise ValueError(f"{s.key} cannot be set machine-wide (per project only); use --project NAME")
+        return "global_default", None
+    return "project", _project_name(args)
+
+
+def _changed(path, s=None, scope: str = "project") -> None:
+    """`s`: the Setting changed (None: a whole file, e.g. `koi config edit` of `scope`)."""
+    if path is None:
+        print("unchanged (already that value)")
+        return
+    print(f"saved {path} (backup in {paths.config_backups_dir()})")
+    if cli._pid_alive():
+        if s is not None and not s.restart:
+            print("koi is running: applies live (picked up within a tick)")
+        elif s is None and scope == "project":
+            print("koi is running: project settings apply live; changes to repo, secrets or runner.kind "
+                  "need a restart (`koi down`, then `koi up`)")
+        else:
+            print("koi is running: restart koi to apply (`koi down`, then `koi up`)")
+    else:
+        print("applies the next time koi starts")
+
+
+def _secret_input(args, s) -> str | None:
+    import getpass
+
+    if args.stdin:
+        return sys.stdin.read().rstrip("\r\n")
+    if prompt.interactive(args):
+        try:
+            return getpass.getpass(f"{s.key} (hidden): ")
+        except (EOFError, KeyboardInterrupt):
+            prompt._cancel()
+    return None
+
+
+def _config_rows(args, group: str | None):
+    """(rows, skipped, with_origin). Origin (project / machine-wide / built-in default) is shown once a project is known."""
+    from koi import settings
+
+    try:
+        project = _project_name(args)
+    except SystemExit:
+        project = None
+    rows, skipped = [], False
+    for s in settings.all_settings(group):
+        if project is None and s.scope not in ("global", "secret_shared"):
+            skipped = True
+            continue
+        info = settings.resolve(project, s.key)
+        if s.secret:
+            value, default = ("set" if info["set"] else "not set"), "-"
+        else:
+            value = settings.show(info["value"])
+            default = "(required)" if s.key == "project.repo" else settings.show(s.default)
+        rows.append((s.key, value, default, "restart" if s.restart else "live", info["origin"]))
+    return rows, skipped, project is not None
+
+
+def _config_list(args) -> int:
+    from koi import settings
+
+    if args.group and args.group not in settings.GROUPS:
+        print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
+        return 2
+    rows, skipped, _ = _config_rows(args, args.group)
+    head = ("KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN")
+    n = 5
+    rows = [head, *rows]
+    widths = [max(len(r[i]) for r in rows) for i in range(n - 1)]
+    for r in rows:
+        print("  ".join(f"{c:<{widths[i]}}" if i < n - 1 else c for i, c in enumerate(r)))
+    if skipped:
+        print("(project settings not shown: pass -p NAME or run inside a project's repo)")
+    return 0
+
+
+def _config_edit(args) -> int:
+    import shlex
+    import shutil
+    import tempfile
+
+    from koi import settings
+
+    which = args.key or "project"
+    if which not in _FILE_SCOPE:
+        print(f"koi: edit one of: {', '.join(CONFIG_FILES)}", file=sys.stderr)
+        return 2
+    scope = _FILE_SCOPE[which]
+    name = _project_name(args) if scope in ("project", "secret_project") else None
+    path = settings.file_for(scope, name)
+    original = path.read_text() if path.exists() else ""
+    editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
+    tmpdir = tempfile.mkdtemp(prefix="koi-edit-")  # mode 700: the copy of a .env file stays private
+    tmp = Path(tmpdir) / path.name
+    try:
+        paths.ensure_secret_file(tmp, original)
+        while True:
+            rc = subprocess.call([*editor, str(tmp)])
+            text = tmp.read_text()
+            if rc != 0:
+                print(f"koi: the editor exited with {rc}; nothing was changed", file=sys.stderr)
+                return 1
+            if text == original:
+                print("no changes")
+                return 0
+            try:
+                settings.check_text(scope, name, text)
+                break
+            except ValueError as e:
+                print(f"koi: {e}", file=sys.stderr)
+                if prompt.interactive(args) and prompt.confirm("Edit again?", True):
+                    continue
+                print("nothing was changed", file=sys.stderr)
+                return 1
+        _changed(settings.write_file(scope, name, text), None, scope)
+        return 0
+    finally:
+        shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def _config_menu(args) -> int:
+    import getpass
+
+    from koi import settings
+
+    try:
+        project = _project_name(args)
+    except SystemExit:
+        project = None
+    while True:
+        groups = list(settings.GROUPS)
+        g = groups[prompt.choose("Which group?", [f"{k}: {v}" for k, v in settings.GROUPS.items()])]
+        items = [s for s in settings.all_settings(g) if project or s.scope in ("global", "secret_shared")]
+        if not items:
+            print("these are project settings: pass -p NAME or run inside a project's repo")
+            return 1
+        infos = [settings.get(*_setting_scope(args, s), s.key) for s in items]
+        labels = [f"{s.key} = {('set' if i['set'] else 'not set') if s.secret else settings.show(i['value'])}"
+                  for s, i in zip(items, infos)]
+        k = prompt.choose("Which setting?", labels)
+        s, info = items[k], infos[k]
+        scope, name = _setting_scope(args, s)
+        print(f"\n{s.key}: {s.help}")
+        if s.secret:
+            print(f"  currently {'set' if info['set'] else 'not set'} in {settings.file_for(scope, name)}")
+        else:
+            print(f"  current: {settings.show(info['value'])}   default: {settings.show(s.default)}")
+            allowed = settings._allowed(s).replace(" \\|", ",")
+            if allowed:
+                print(f"  allowed: {allowed}")
+        action = prompt.choose("What now?", ["set a new value", "reset to the default", "cancel"])
+        try:
+            if action == 0:
+                if s.secret:
+                    try:
+                        value = getpass.getpass("New value (hidden, empty = cancel): ")
+                    except (EOFError, KeyboardInterrupt):
+                        prompt._cancel()
+                    if value:
+                        _changed(settings.set_value(scope, name, s.key, value), s)
+                else:
+                    current = "" if info["value"] is None else settings.show(info["value"])
+                    text = prompt.ask("New value", current)
+                    if text != current:
+                        _changed(settings.set_value(scope, name, s.key, text), s)
+            elif action == 1:
+                _changed(settings.reset_to_default(scope, name, s.key), s)
+        except ValueError as e:
+            print(f"koi: {e}", file=sys.stderr)
+        if not prompt.confirm("Change another setting?", False):
+            return 0
+
+
+def cmd_config(args) -> int:
+    from koi import settings
+
+    action = args.action
+    if action is None:
+        if prompt.interactive(args):
+            return _config_menu(args)
+        cli._missing("config", "action")
+    try:
+        if action == "path":
+            if args.key:
+                s = settings.find(args.key)
+                print(settings.file_for(*_setting_scope(args, s)))
+                return 0
+            print(f"global:          {paths.global_config()}")
+            print(f"secrets:         {paths.secrets_env()}")
+            try:
+                name = _project_name(args)
+                print(f"project:         {paths.project_config(name)}")
+                print(f"project secrets: {paths.project_env(name)}")
+            except SystemExit:
+                pass
+            print(f"backups:         {paths.config_backups_dir()}")
+            return 0
+        if action == "list":
+            return _config_list(args)
+        if action == "edit":
+            return _config_edit(args)
+        if not args.key:
+            cli._missing("config", "KEY")
+        s = settings.find(args.key)
+        scope, name = _setting_scope(args, s)
+        if action == "get":
+            if scope in ("global_default", "secret_shared") and getattr(args, "glob", False):
+                info = settings.get(scope, name, s.key)  # --global: just the machine-wide level
+                origin = "machine-wide" if info["set"] else ("not set" if s.secret else "built-in default")
+            elif s.secret and not args.show_origin:
+                info = settings.get(scope, name, s.key)  # the level this flag selects (as before)
+                origin = ""
+            else:
+                info = settings.resolve(name if scope in ("project", "secret_project") else None, s.key)
+                origin = info["origin"]
+            text = ("set" if info["set"] else "not set") if s.secret else settings.show(info["value"])
+            print(f"{text}\t{origin}" if args.show_origin else text)
+            return 0
+        if action == "unset":
+            _changed(settings.reset_to_default(scope, name, s.key), s)
+            return 0
+        # set
+        value = args.value
+        if s.secret:
+            if value is not None:
+                print("koi: warning: a secret on the command line can end up in your shell history; "
+                      "use --stdin or leave the value out to be asked", file=sys.stderr)
+            else:
+                value = _secret_input(args, s)
+        elif value is None and args.stdin:
+            value = sys.stdin.read().strip()
+        elif value is None and prompt.interactive(args):
+            value = prompt.ask(f"{s.key}", settings.show(settings.get(scope, name, s.key)["value"]))
+        if value is None:
+            cli._missing("config", "VALUE")
+        _changed(settings.set_value(scope, name, s.key, value), s)
+        return 0
+    except ValueError as e:
+        print(f"koi: {e}", file=sys.stderr)
+        return 1
