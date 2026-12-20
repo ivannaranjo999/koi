@@ -1,6 +1,7 @@
 """T-221: why koi runs fewer agents: /api/overview gate_line, `koi status` line, hidden at full capacity."""
 
 from koi.web import assets
+from koi.web.assets import page_source
 import datetime as dt
 import json
 
@@ -51,7 +52,7 @@ def test_gate_line_resume_time():
 
 
 def test_html_has_gate_line_and_settings_link(web):
-    html = (server.STATIC / "index.html").read_text()
+    html = page_source()
     assert 'id="gateLine"' in html and "openSettingsFor" in html
 
 
@@ -178,7 +179,7 @@ def test_overview_speed_old_and_new_state(web):
 
 def test_dashboard_speed_markup():
     from pathlib import Path
-    html = (Path(server.__file__).parent / "static" / "index.html").read_text()
+    html = page_source()
     assert "no total agent cap" not in html
     for hook in ('id="speedPill"', 'id="boardSpeed"', 'id="gateLine"', '<dialog id="speedPanel"', "showModal()",
                  "openSettingsFor(k)"):
@@ -252,7 +253,7 @@ def test_speed_gate_scaled_to_whole_koi():
 def test_speed_panel_backdrop_only_closes():
     from pathlib import Path
     static = Path(server.__file__).parent / "static"
-    html = (static / "index.html").read_text()
+    html = page_source()
     assert '<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">' in html
     css = assets.css_bundle().decode()
     assert ".speedpanel .speedbody{padding:16px}" in css and "gate-compact" not in css

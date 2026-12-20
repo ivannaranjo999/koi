@@ -30,4 +30,4 @@ def test_latest_per_branch_with_trend(web, home):
 
 def test_index_has_panel(web, home):
     code, body = call(f"{web}/")
-    assert 'id="sweeps"' in body and "loadSweeps" in body
+    assert 'id="sweeps"' in body and "loadSweeps" in call(f"{web}/app.js")[1]

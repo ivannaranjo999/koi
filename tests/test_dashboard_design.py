@@ -1,12 +1,13 @@
 """Design system checks (T-255): koi.css is served, motion is pure CSS and guarded, themes exist."""
 
 from koi.web import assets
+from koi.web.assets import page_source
 import re
 
 from koi.web import server
 
 CSS = assets.css_bundle().decode()
-INDEX = (server.STATIC / "index.html").read_text()
+INDEX = page_source()
 PAIR = (server.STATIC / "pair.html").read_text()
 QR = (server.STATIC / "qr.js").read_text()
 

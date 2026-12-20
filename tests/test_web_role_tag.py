@@ -1,3 +1,4 @@
+from koi.web.assets import page_source
 """Board card role tag (T-114): one tag, `role · model` while running, else the column's next role."""
 
 from types import SimpleNamespace
@@ -29,6 +30,6 @@ def test_building_card_uses_the_planners_coding_role_and_done_has_none():
 
 
 def test_page_renders_only_the_computed_tag_and_collapses_done():
-    html = (server.STATIC / "index.html").read_text()
+    html = page_source()
     assert "t.role_tag" in html and 't.role && t.role!=="auto"' not in html
     assert "doneOpen" in html

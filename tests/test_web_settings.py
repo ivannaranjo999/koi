@@ -1,6 +1,7 @@
 """Dashboard Settings API and page (T-072)."""
 
 from koi.web import assets
+from koi.web.assets import page_source
 import json
 
 import pytest
@@ -113,7 +114,7 @@ def test_settings_post_body_must_be_well_formed(web):
 
 def test_page_has_settings_tab():
     from koi.web import server
-    html = (server.STATIC / "index.html").read_text()
+    html = page_source()
     assert 'data-tab="settings"' in html and 'id="tab-settings"' in html
     assert 'type:"password"' in html and "Reset to default" in html and "Restart koi to apply" in html
 
@@ -163,7 +164,7 @@ def test_settings_view_markup_t260():
     """T-260: plain label first, raw key in a Details line, saved state, confirms, phone card last, 44px targets."""
     from pathlib import Path
     static = Path(__file__).resolve().parents[1] / "src" / "koi" / "web" / "static"
-    html = (static / "index.html").read_text()
+    html = page_source()
     css = assets.css_bundle().decode()
     field = html[html.index("function setField"):html.index("function renderSettings")]
     assert 'el("span",{class:"key"},s.key)' not in field  # the key is no longer inside the label

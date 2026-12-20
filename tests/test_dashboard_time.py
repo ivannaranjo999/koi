@@ -1,5 +1,6 @@
 """One time format on the dashboard (T-113): browser locale via Intl, relative times on feeds."""
 
+from koi.web.assets import page_source
 import datetime as dt
 import json
 import os
@@ -11,7 +12,7 @@ import pytest
 
 from koi.web import server
 
-HTML = (server.STATIC / "index.html").read_text()
+HTML = page_source()
 BLOCK = HTML[HTML.index("// One time format for the whole dashboard"):HTML.index("function relEl(")]
 
 

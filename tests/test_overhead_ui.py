@@ -1,5 +1,6 @@
 """Overhead panel API and the weekly Log line (no AI, fake clock)."""
 
+from koi.web.assets import page_source
 import datetime as dt
 import json
 
@@ -29,7 +30,7 @@ def test_api_summary_with_runs_and_panel_in_page(web, home):
     s = d["summary"]
     assert (s["tickets"], s["runs"], s["tokens"], s["cost"], s["reread_share"]) == (1, 1, 450, 1.5, 0.75)
     assert "Weekly overhead" not in d["text"] and "Multi-agent overhead" in d["text"]
-    html = (server.STATIC / "index.html").read_text()
+    html = page_source()
     assert 'id="overheadPanel"' in html and "/overhead`" in html
     assert 'if (state.tab==="runs") loadOverhead(name)' in html  # fetched only on the Runs tab
 

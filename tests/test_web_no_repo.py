@@ -1,5 +1,6 @@
 """The web API never needs the project's repo (T-122): the Docker dashboard mounts only ~/.koi."""
 
+from koi.web.assets import page_source
 import json
 import shutil
 from types import SimpleNamespace
@@ -101,5 +102,5 @@ def test_history_falls_back_to_snapshot_when_git_cannot_read_repo(web, home, tmp
 def test_page_shows_ticket_warnings_in_drawer():
     from koi.web.server import STATIC
 
-    html = (STATIC / "index.html").read_text()
+    html = page_source()
     assert "t.warnings" in html

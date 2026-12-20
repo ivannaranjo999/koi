@@ -1,5 +1,6 @@
 """Dashboard "Needs you" panel (T-105): open human actions, blocking first, and the resolve endpoint."""
 
+from koi.web.assets import page_source
 import json
 import re
 
@@ -8,7 +9,7 @@ from koi.board import Board
 from koi.web import server
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
-HTML = (server.STATIC / "index.html").read_text()
+HTML = page_source()
 ACTIONS = "/api/actions"
 
 

@@ -1,4 +1,5 @@
 import json
+from koi.web.assets import page_source
 import re
 import shutil
 import subprocess
@@ -6,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-HTML = (Path(__file__).resolve().parents[1] / "src/koi/web/static/index.html").read_text()
+HTML = page_source()
 START = HTML.index("function cleanTicketText")
 BLOCK = HTML[START:HTML.index("function ticketSummary(", START)]
 OPEN = HTML[HTML.index("async function openTicket"):HTML.index("async function renderHistory")]
