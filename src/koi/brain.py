@@ -218,7 +218,7 @@ def stage(out_brain: Path, pending: Path, max_lines: int,
             for old in _own_subnotes(f.stem, pending):  # a re-run replaces its earlier sub-notes
                 if old.name not in keep:
                     old.unlink(missing_ok=True)
-            live_subs = {n.name for n in _own_subnotes(f.stem, brain_dir)} if brain_dir else set()
+            live_subs = {n.name for n in _own_subnotes(f.stem, brain_dir)}
             taken = {n.name for n in brain_dir.glob("*.md")} - live_subs if brain_dir and brain_dir.is_dir() else set()
             taken |= {n.name for n in pending.glob("*.md")}
             taken |= {c.name for c in ok}
@@ -239,19 +239,31 @@ def stage(out_brain: Path, pending: Path, max_lines: int,
     return staged, problems, sorted(dict.fromkeys(unstaged))
 
 
-def _own_subnotes(stem: str, directory: Path) -> list[Path]:
-    """Notes `<stem> - *.md` in `directory` that carry the `split` tag (made by a split of `<stem>`)."""
+def _own_subnotes(stem: str, directory: Path | None) -> list[Path]:
+    """Notes made by a split of `<stem>` in `directory`, with their own split descendants.
+
+    A child is `<stem> - *.md` with the `split` tag and the line `Up: [[<stem>]]` (brainsplit writes
+    both); a name prefix alone is not enough, since `Map - Engine - Part 1` starts with `Map - ` but
+    belongs to `Map - Engine`. Children of children are followed through their own `Up:` line."""
     out: list[Path] = []
-    if not directory.is_dir():
+    if directory is None or not directory.is_dir():
         return out
-    for n in sorted(directory.glob(f"{glob.escape(stem)} - *.md")):
-        if n.is_file() and not n.is_symlink() and valid_name(n.name):
+    seen: set[str] = set()
+    todo = [stem]
+    while todo:
+        parent = todo.pop()
+        up = f"Up: [[{parent}]]"
+        for n in sorted(directory.glob(f"{glob.escape(parent)} - *.md")):
+            if n.name in seen or not n.is_file() or n.is_symlink() or not valid_name(n.name):
+                continue
             try:
-                front = _split_frontmatter(n.read_text())[0]
+                front, body = _split_frontmatter(n.read_text())
             except (OSError, UnicodeDecodeError):
                 continue
-            if re.search(r"^tags:.*\bsplit\b", front, re.M):
+            if re.search(r"^tags:.*\bsplit\b", front, re.M) and up in (ln.strip() for ln in body.splitlines()):
+                seen.add(n.name)
                 out.append(n)
+                todo.append(n.name[:-3])
     return out
 
 

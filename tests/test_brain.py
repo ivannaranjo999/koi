@@ -528,3 +528,38 @@ def test_after_merge_archives_decisions_with_max_lines(tmp_path):
     assert any(a.startswith("Decisions:") for a in archived)
     assert len((b / "Decisions.md").read_text().splitlines()) <= 60
     assert len(list(b.glob("Decisions *.md"))) >= 1
+
+
+def _small_note(title="Map"):
+    return f"---\nupdated: 2026-12-01\n---\n# {title}\n\n- see [[Map - Engine]]\n"
+
+
+def test_sibling_stem_keeps_other_notes_sub_notes_on_stage_and_apply(tmp_path):
+    out, pending, live = tmp_path / "out", tmp_path / "pending", tmp_path / "live"
+    out.mkdir(), live.mkdir()
+    (out / "Map - Engine.md").write_text(_long_note())
+    staged, _, _ = brain.stage(out, pending, 60, brain_dir=live)
+    subs = [n for n in staged if n.startswith("Map - Engine - ")]
+    assert subs
+    (out / "Map.md").write_text(_small_note())  # a later run of the ticket writes a small Map.md
+    brain.stage(out, pending, 60, brain_dir=live)
+    assert all((pending / n).is_file() for n in subs)  # Map's stage did not drop Map - Engine's subs
+    brain.apply(pending, live)
+    assert all((live / n).is_file() for n in subs)
+    (out / "Map - Engine.md").unlink()
+    brain.stage(out, pending, 60, brain_dir=live)  # only Map.md this time
+    brain.apply(pending, live)
+    assert all((live / n).is_file() for n in subs)  # applying Map.md keeps live Map - Engine subs
+    assert brain.broken_links(live) == []
+
+
+def test_own_subnotes_follows_up_chain_to_grandchildren(tmp_path):
+    d = tmp_path / "b"
+    d.mkdir()
+    front = "---\ntags: [split]\nupdated: 2026-12-01\n---\n"
+    (d / "Map - Engine - Part 1.md").write_text(front + "# x\nUp: [[Map - Engine]]\n")
+    (d / "Map - Engine - Part 1 - A.md").write_text(front + "# y\nUp: [[Map - Engine - Part 1]]\n")
+    (d / "Map - Engine - Other.md").write_text(front + "# z\nUp: [[Brief]]\n")  # Up: points elsewhere
+    got = sorted(p.name for p in brain._own_subnotes("Map - Engine", d))
+    assert got == ["Map - Engine - Part 1 - A.md", "Map - Engine - Part 1.md"]
+    assert brain._own_subnotes("Map", d) == []  # prefix match alone is not enough
