@@ -1,6 +1,5 @@
 """Supervisor (many projects, shared limits, requests), project creation and the dashboard API."""
 
-from koi.web.assets import page_source
 import json
 import re
 import subprocess
@@ -16,6 +15,7 @@ from koi import projects, usage
 from koi.engine import Engine
 from koi.store import Store
 from koi.supervisor import Supervisor, submit_request
+from koi.web.assets import page_source
 
 from conftest import FakeRunner, git, write_result
 from test_engine import happy_agent
@@ -443,7 +443,6 @@ def test_wrong_host_post_is_still_rejected(web, home):
 
 
 def test_front_end_refetches_token_once_on_403():
-    from pathlib import Path
     html = page_source()
     assert "let TOKEN" in html and "async function refreshToken" in html
     api_src = html[html.index("async function api("):html.index("function toast(")]
@@ -611,7 +610,7 @@ def test_dashboard_serves_snapshot_without_repo(web, home, tmp_path, monkeypatch
 def test_no_dash_local_history_message():
     from pathlib import Path
     root = Path(__file__).parents[1] / "src/koi/web"
-    assert "dash --local" not in (root / "server.py").read_text() + (root / "static/index.html").read_text()
+    assert "dash --local" not in (root / "server.py").read_text() + page_source()
 
 
 def test_broken_ticket_does_not_break_dashboard(web, home):
