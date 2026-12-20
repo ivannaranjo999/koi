@@ -11,7 +11,7 @@ from koi import cli
 
 LINE_GUIDE = 400
 COMMANDS = Path(cli.__file__).parent / "commands"
-MODULES = ["daemon", "tickets", "reports", "maintenance"]
+MODULES = ["daemon", "tickets", "reports", "maintenance", "config_cmd", "role_cmd", "workflow_cmd", "parser"]
 
 
 @pytest.mark.parametrize("mod", MODULES)
@@ -54,3 +54,14 @@ def test_cli_patches_apply_to_cmd_status(monkeypatch):
     monkeypatch.setattr(cli, "_cfg", boom)
     with pytest.raises(Stop):
         cli.cmd_status(type("A", (), {"project": None, "config": None})())
+
+
+def test_cli_is_a_small_hub():
+    assert len(Path(cli.__file__).read_text().splitlines()) <= LINE_GUIDE
+
+
+def test_parser_names_are_reexported():
+    from koi.commands import parser
+
+    assert cli._build_parser is parser._build_parser
+    assert cli._hint_for is parser._hint_for
