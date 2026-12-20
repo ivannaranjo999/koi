@@ -352,19 +352,35 @@ def _gate_info():
     return info if isinstance(info, dict) and (data.get("supervisor") or {}).get("running") and _pid_alive() else None
 
 
+def _speed_facts():
+    """`speed` facts (T-299) from the supervisor's state.json while it runs; None otherwise."""
+    import json
+
+    try:
+        data = json.loads(paths.state_json().read_text())
+    except (OSError, ValueError):
+        return None
+    sp = data.get("speed") if isinstance(data, dict) else None
+    return sp if isinstance(sp, dict) and (data.get("supervisor") or {}).get("running") and _pid_alive() else None
+
+
 def cmd_status(args) -> int:
     if not args.project and len(config_mod.projects()) > 1:
         try:
             config_mod.find_project(None)  # inside a project's repo: show just that one
         except SystemExit:
+            gi, sp, alive = _gate_info(), _speed_facts(), bool(_pid_alive())
             for name in config_mod.projects():
                 cfg = config_mod.load(name)
                 store, board = _stores(cfg)
-                print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info()) + "\n")
+                print(ops.status_text(cfg, store, board, alive, args.all, usage=_digest_usage(), gate_info=gi,
+                                      speed=sp, show_speed=False) + "\n")
+            if alive:  # the sentence is about the whole koi: once, not under every project (T-299)
+                print("Speed (all projects): " + ops.all_projects_speed(gi, sp))
             return 0
     cfg = _cfg(args)
     store, board = _stores(cfg)
-    print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info()))
+    print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info(), speed=_speed_facts()))
     return 0
 
 

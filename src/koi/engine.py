@@ -92,6 +92,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         # set by the Supervisor on engines sharing its subscription budget: agents running across all projects
         self.running_total: Callable[[], int] | None = None
+        self.file_capped = 0  # tickets the same-file cap held at the last candidates() (T-299)
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()
@@ -609,6 +610,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
 
         Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
+        self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         if self.store.get("paused") == "1":
             self._hold("paused", "koi is paused: nothing starts", clears_when="until you resume (koi resume)")
             return []
@@ -739,6 +741,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                 self._hold("same_files", f"{cap} tickets in flight already touch the same files: "
                            + ", ".join(held), t.id, clears_when="when one of them merges",
                            data={"holders": held, "cap": cap})
+                self.file_capped += 1
                 self._decide("start", "wait", f"{role} waits: max_same_file={cap} tickets in flight already "
                              "touch the same files", t.id, once=True)
                 continue
