@@ -215,6 +215,7 @@ class Supervisor:
         for e in self.engines.values():
             for step, what in e.tick_steps("after"):
                 self._guard(e, step, what)
+            self._guard(e, e.save_queue_snapshot, None)  # last: it describes the tick as it ended (T-329)
 
     def _guard(self, e: Engine, fn, activity: str | None = None) -> None:
         name = getattr(getattr(e, "cfg", None), "name", None)
@@ -230,6 +231,40 @@ class Supervisor:
 
     # ------------------------------------------------------------- scheduling
     def schedule(self) -> None:
+        self._cands: list[tuple[Engine, object]] = []
+        self._reserved: dict[str, list[str]] = {}
+        try:
+            self._schedule()
+        finally:
+            try:
+                self._explain_unstarted()
+            except Exception:
+                pass
+
+    def _explain_unstarted(self) -> None:
+        """Queue contract (T-329): every candidate that did not start gets a reason (the cap, the gate or no slot)."""
+        total = self.gcfg.max_agents_total
+        used = sum(len(x.store.active_runs()) for x in self.engines.values())
+        for e, t in self._cands:
+            if (t.id in e.started_tick or any(r["ticket_id"] == t.id for r in e.store.active_runs())
+                    or e.reasons.for_ticket(t.id)):
+                continue
+            n = len(e.store.active_runs())
+            if e.usage_paused() and not e.is_command_role(e.role_for(t)):
+                until = e.paused_until()
+                e._hold("usage_gate", "waiting for tokens", t.id,
+                        clears_when=f"at {until.astimezone().strftime('%a %H:%M')}" if until else "")
+            elif self._reserved.get(e.cfg.name):
+                e._hold("resolver_reserved", "the free slot is kept for the conflict resolver", t.id,
+                        clears_when="when the conflict resolver has started")
+            elif total is not None and used >= total:
+                e._hold("agents_total", f"{used} of {total} agents in use (all projects)", t.id,
+                        clears_when="when an agent finishes")
+            else:
+                e._hold("no_slot", f"{n} of {e.cfg.billing.max_parallel} agents in use", t.id,
+                        clears_when="when an agent finishes")
+
+    def _schedule(self) -> None:
         pending: list[tuple[bool, int, int, int, Engine, object, str]] = []
         reserved: dict[str, list[str]] = {}
 
@@ -259,10 +294,12 @@ class Supervisor:
                 if self.strict:
                     raise
                 continue
+            self._cands.extend((e, t) for t, _ in cands)
             for k, (t, role) in enumerate(cands):
                 pending.append((t.kind != "bug", t.priority, k, order, e, t, role))  # fair: interleave projects at equal priority
         if not pending:
             return
+        self._reserved = reserved
         pending.sort(key=lambda p: p[:4])  # bugs first, then priority (as Engine.candidates)
 
         active = {name: len(e.store.active_runs()) for name, e in self.engines.items()}
@@ -458,10 +495,42 @@ class Supervisor:
         elif cap < max_parallel:  # slow_band / pace messages: show the real ceiling
             message = message.replace(f"of {max_parallel} agents", f"of {cap} agents", 1)
         return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
+                # unclamped by max_agents_total: ops.speed_info scales the gate's scope to whole-koi numbers with them
+                "scope_max": max_parallel, "scope_allowed": min(gate.allowed, max_parallel),
                 "message": message, "reason": gate.reason,
                 "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
-                "running": running}
+                "running": running, "cause": getattr(gate, "cause", "") or budget_mod.CAUSE_OF_KIND.get(kind, ""),
+                "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", "")}
+
+    def _safe_speed(self) -> dict | None:
+        try:
+            return self.speed_facts()
+        except Exception:  # the state file must always be written
+            return None
+
+    def speed_facts(self) -> dict:
+        """What `ops.speed_sentence` needs besides the gate (T-299): agents running, the ceiling, pause, file cap."""
+        engines = list(self.engines.values())
+        return {"running": sum(len(e.store.active_runs()) for e in engines), "max": self.ceiling(),
+                "uncapped": self.ceiling(clamp=False),
+                "paused": bool(engines) and all(e.store.get("paused") == "1" for e in engines),
+                "same_file": sum(int(getattr(e, "file_capped", 0) or 0) for e in engines)}
+
+    def ceiling(self, clamp: bool = True) -> int:
+        """Most agents koi may run at once across every project (T-299): each project's max_parallel, summed;
+        the shared subscription budget caps its projects together at its own max_parallel; max_agents_total caps all
+        (skipped with clamp=False)."""
+        sub = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]
+        own = sum(e.cfg.billing.max_parallel for e in self.engines.values() if e not in sub)
+        if sub:
+            shared = getattr(getattr(self.sub_budget, "cfg", None), "billing", None)
+            cap = getattr(shared, "max_parallel", None)
+            total_sub = sum(e.cfg.billing.max_parallel for e in sub)
+            own += min(total_sub, cap) if isinstance(cap, int) and cap > 0 else total_sub
+        if clamp and self.gcfg.max_agents_total:
+            own = min(own, self.gcfg.max_agents_total)
+        return own
 
     def running_total(self) -> int:
         """Agents running across the projects on the shared subscription budget (API projects have their own gates)."""
@@ -478,6 +547,7 @@ class Supervisor:
                            "max_parallel": self.gcfg.max_agents_total},
             "gate": self.last_gate,
             "gate_info": self.last_gate_info,
+            "speed": self._safe_speed(),
             "usage": None if not usage else {
                 "summary": usage.summary(),
                 "windows": [{"name": "session" if i == 0 and usage.session else "week", "pct": w.pct,

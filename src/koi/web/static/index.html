@@ -14,6 +14,7 @@
 <header>
   <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle class="w" cx="32" cy="32" r="30"/><path class="f" d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z"/><circle class="w" cx="24" cy="31" r="2"/><path class="l" d="M30 27c3 2 3 6 0 8" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
   <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
+  <button id="speedPill" class="pill speedpill" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
   <label class="projsel"><span class="muted small">Project</span> <select id="projSel" aria-label="Project"></select></label>
   <button id="themeBtn" class="ghost themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">◐</button>
   <div class="meters" id="meters" aria-label="Claude usage"></div>
@@ -21,6 +22,13 @@
   <span id="disk" class="muted small" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span>
   <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
 </header>
+
+<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">
+  <div class="row"><h2 id="speedH" style="margin:0">Why this speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
+  <p id="speedText" class="speedtext"></p>
+  <div id="speedWins"></div>
+  <div id="speedSet"></div>
+</div></dialog>
 
 <nav class="shell" id="shell" aria-label="Places">
   <a href="#/home" data-place="home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></a>
@@ -36,7 +44,8 @@
     <div class="card statuscard home-only reveal" id="homeStatus" aria-labelledby="status-h">
       <h2 id="status-h">Is koi OK?</h2>
       <p class="statline" id="homeState">Checking…</p>
-      <div id="gateLine" class="small muted" hidden></div>
+      <button id="gateLine" class="speedline small" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
+      <div id="homeQueue" class="homeq" aria-live="polite"><p class="muted small">No queue yet.</p></div>
       <dl class="facts">
         <div><dt>Next up</dt><dd id="homeNext">…</dd></div>
         <div><dt>Last release</dt><dd id="homeRel">…</dd></div>
@@ -64,12 +73,14 @@
       <div class="row" style="margin-bottom:12px">
         <h2 style="margin:0" id="projTitle"></h2>
         <span class="fit muted small" id="projMeta"></span>
+        <button class="fit speedline small" id="boardSpeed" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
         <button class="fit" id="projPause">Pause</button>
         <button class="fit danger" id="projStop">Stop runs</button>
       </div>
       <div class="tabs" role="tablist" aria-label="Views in this place">
         <button data-tab="board" role="tab" aria-selected="false">Board</button>
         <button data-tab="deps" role="tab" aria-selected="false">Dependencies</button>
+        <button data-tab="queue" role="tab" aria-selected="false">Queue</button>
         <button data-tab="runs" role="tab" aria-selected="false">Runs</button>
         <button data-tab="history" role="tab" aria-selected="false">History</button>
         <button data-tab="release" role="tab" aria-selected="false" id="relTab">Release</button>
@@ -84,6 +95,7 @@
       <div class="stagebar" hidden><label for="stageSel">Stage</label><select id="stageSel" aria-describedby="stageHelp"></select><span id="stageHelp" class="muted small">Swipe the board or pick a stage</span></div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
+      <div id="tab-queue" hidden></div>
       <div id="tab-runs" hidden><div id="overheadPanel" class="card" hidden></div><div id="runsTable"></div></div>
       <div id="tab-models" hidden></div>
       <div id="tab-maintenance" hidden></div>
@@ -294,7 +306,8 @@ function renderHeader(o){
   const act = on && (o.supervisor.activity || o.supervisor.busy) ? ` · busy: ${o.supervisor.activity || "working"}` : "";
   const sup = $("#sup");
   sup.className = on ? "muted small" : "supWarn";
-  sup.textContent = on ? `running${act} · ${o.supervisor.max_agents_total ? "up to " + o.supervisor.max_agents_total + " agents" : "no total agent cap"}` : "koi is not running: start it with koi up -d";
+  sup.textContent = on ? `running${act}` : "koi is not running: start it with koi up -d";
+  renderSpeed(o);
   const m = $("#meters"); m.replaceChildren();
   if (o.usage && o.usage.windows){
     const stop = (1-(o.usage.reserve_for_me||0))*100;
@@ -304,7 +317,6 @@ function renderHeader(o){
       m.append(el("div",{class:"meter"}, el("div",{class:"lbl"}, el("span",{}, w.name), el("span",{}, `${Math.round(w.pct)}%`+(w.resets?` · resets ${fmtTime(w.resets)}`:" · reset time unknown"))), bar));
     }
   } else m.append(el("span",{class:"muted small"}, o.gate || "usage: n/a"));
-  if (o.gate_line) m.append(el("span",{class:"muted small gate-compact",title:o.gate_info&&o.gate_info.reason||""}, o.gate_line));
   if (o.image && o.image.warning) m.append(el("span",{class:"tag warn small"}, "⚠ "+o.image.warning));
   if (o.gate) m.title = o.gate;
   const d = $("#disk");
@@ -360,12 +372,54 @@ function digestCard(d){
     d.first.length ? line("Runs first:", list(d.first)) : null);
 }
 
-function gateEl(o){
-  const g = o.gate_info; if (!g || !o.gate_line) return null;
-  const wrap = el("span",{title:g.reason||""}, o.gate_line);
-  if (g.resume_at) wrap.append("; back to full about ", relEl(g.resume_at));
-  if (g.setting) wrap.append(" (your setting: ", el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openSettingsFor(g.setting); }}, g.setting), ")");
-  return wrap;
+// Speed (T-299): one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
+// Shown in the top-bar pill, the Home card and the board header; each opens the #speedPanel details dialog.
+const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","same_file_cap"]);
+const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week koi still runs 1 agent",
+  "billing.pace_week_full":"how far ahead of the week koi runs at full speed","billing.reserve_for_me":"usage koi keeps for you",
+  "billing.slow_band":"the band before the usage line where koi slows to 1","billing.max_parallel":"agents at once in this project",
+  "limits.max_same_file":"in-flight tickets that may touch the same file","billing.per_day_usd":"API spending per day","billing.per_month_usd":"API spending per month"};
+function speedOf(o){ return o && o.supervisor && o.supervisor.running ? o.speed : null; }
+function renderSpeed(o){
+  const sp = speedOf(o), warn = sp && SPEED_WARN.has(sp.cause);
+  for (const [id, txt] of [["#speedPill", sp && sp.short], ["#gateLine", sp && sp.text], ["#boardSpeed", sp && sp.text]]){
+    const b = $(id); if (!b) continue;
+    b.hidden = !sp; b.textContent = txt || "";
+    b.classList.toggle("warn", !!warn);
+    if (sp){ b.title = sp.text + " (details)"; b.onclick = ()=>openSpeed(); }
+  }
+  const dlg = $("#speedPanel"); if (dlg && dlg.open) fillSpeed(sp);
+}
+function winRow(w, lead){
+  const n = w.name === "week" ? "Week (7 days)" : w.name === "session" ? "Session (5 hours)" : w.name;
+  const ahead = w.ahead == null ? "timing unknown" : `${w.ahead > 0 ? w.ahead + " points ahead" : w.ahead < 0 ? (-w.ahead) + " points behind" : "on pace"}`;
+  return el("tr",{class:lead?"lead":null}, el("th",{scope:"row"}, n), el("td",{}, `${w.pct}%`), el("td",{}, w.passed == null ? "?" : `${w.passed}%`),
+    el("td",{}, ahead), el("td",{}, `full speed up to +${w.full}, 1 agent up to +${w.slow}, then wait`), el("td",{}, w.resets ? fmtTime(w.resets) : "unknown"));
+}
+function fillSpeed(sp){
+  $("#speedText").textContent = sp ? sp.text + "." : "koi is not running.";
+  const wb = $("#speedWins"); wb.replaceChildren();
+  const ws = sp && sp.windows || [];
+  if (ws.length){
+    const leadName = sp.cause === "week_pace" ? "week" : sp.cause === "session_pace" ? "session" : "";
+    wb.append(el("h3",{}, "Usage windows"), el("div",{class:"rowswrap"}, el("table",{class:"rows speedwins","aria-label":"Usage windows"},
+      el("thead",{}, el("tr",{}, ...["window","used","time passed","pace","bands","resets"].map(h=>el("th",{scope:"col"}, h)))),
+      el("tbody",{}, ...ws.map(w=>winRow(w, w.name === leadName))))));
+    for (const tr of wb.querySelectorAll("tbody tr")) [...tr.children].forEach((td,i)=>td.setAttribute("data-label", ["window","used","time passed","pace","bands","resets"][i]));
+  } else if (sp) wb.append(el("p",{class:"muted small"}, "No usage window details yet (API billing, or koi has not read /usage)."));
+  if (sp && sp.also) wb.append(el("p",{class:"small"}, "Also limiting: " + sp.also + "."));
+  const sb = $("#speedSet"); sb.replaceChildren();
+  if (sp && sp.settings && sp.settings.length){
+    sb.append(el("h3",{}, "Settings that change this"), el("ul",{class:"speedsets"}, ...sp.settings.map(k=>el("li",{},
+      el("a",{href:"#/settings",onclick:ev=>{ ev.preventDefault(); $("#speedPanel").close(); openSettingsFor(k); }}, k),
+      SET_WHY[k] ? el("span",{class:"muted small"}, " · " + SET_WHY[k]) : null))));
+  }
+}
+function openSpeed(){
+  const dlg = $("#speedPanel"); fillSpeed(speedOf(state.overview));
+  $("#speedClose").onclick = ()=>dlg.close();
+  dlg.onclick = ev=>{ if (ev.target === dlg) dlg.close(); };  // only the backdrop is the dialog itself (padding sits on .speedbody)
+  if (!dlg.open) dlg.showModal();
 }
 function openSettingsFor(key){
   go("settings","settings");
@@ -401,11 +455,11 @@ function renderHome(o){
   let txt, cls = "ok";
   if (!on){ txt = "koi is not running. Start it with koi up -d."; cls = "bad"; }
   else if (o.projects.length && o.projects.every(p=>p.paused)){ txt = "Paused by you. Nothing new starts until you resume."; cls = "warn"; }
-  else if (o.gate_line){ txt = `Waiting: ${o.gate_line}.`; cls = "warn"; }
+  else if (speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap"){ txt = `Slower than full speed: ${o.speed.label.toLowerCase()}.`; cls = "warn"; }
   else if (runs) txt = `Running: ${runs} agent${runs===1?"":"s"} working.`;
   else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
   else txt = "Running: ready for work.";
-  if (on && need && !txt.startsWith("Waiting")) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
+  if (on && need && !txt.startsWith("Slower than full speed")) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
   st.className = "statline "+cls; st.textContent = txt;
   const d = state.project, nx = $("#homeNext"), rl = $("#homeRel");
   nx.replaceChildren(); rl.replaceChildren();
@@ -417,7 +471,7 @@ function renderHome(o){
   else rl.append(d ? "No release yet." : "…");
 }
 function renderAgents(o){
-  const gl=$("#gateLine"), ge=gateEl(o); gl.replaceChildren(); gl.hidden=!ge; if (ge) gl.append(ge);
+  renderSpeed(o);
   renderHome(o);
   const box=$("#agents"); box.replaceChildren();
   const runs = o.projects.flatMap(p=>(p.active||[]).map(r=>({...r, project:p.name})));
@@ -473,6 +527,85 @@ function renderDeps(name, d){
     grid.append(col);
   }
   box.append(grid); grid.scrollLeft = keepLeft;
+}
+// Queue (T-332): why tickets run or wait, from /api/queue. Text nodes only (server text is never parsed as markup).
+// Known codes get nicer titles/icons; any other code renders with a generic icon and the reason's own text.
+const Q_CODES = {paused:["⏸","Paused"], docker_gate:["🐳","Docker is down"], usage_gate:["⏳","Waiting for tokens"], no_slot:["🚦","All agent slots busy"], role_limit:["👥","Role limit reached"], depends_on:["🔗","Waiting on other tickets"], plan_ahead:["📋","Enough planned ahead"], same_files:["📄","Same files in use"], wip_full:["📦","Merging is full"]};
+const Q_RULE = "Order: bug fixes first, then priority, then closer to done, then fewer overlapping files, then ticket number.";
+const Q_PART = {bug:"bug fix", priority:"priority", depth:"closeness to done", overlap:"overlapping files", number:"ticket number"};
+function qInfo(code, r){ const k = Q_CODES[code]; return {icon: k ? k[0] : ((r && r.icon) || "•"), title: k ? k[1] : ((r && r.title) || code)}; }
+function qText(r){ return (r && (r.text || r.code)) || ""; }
+function qNowSentence(now){
+  now = now || {}; const used = now.agents_used || 0;
+  let t = now.agents_max!=null ? `${used} of ${now.agents_max} agents in use` : `${used} agent${used===1?"":"s"} in use`;
+  if (now.limit) t += `; limited by ${qText(now.limit)}`;
+  return t;
+}
+function qDetail(e){
+  const kids = [el("p",{class:"muted small"}, Q_RULE)];
+  const key = e.key || {}, parts = Object.keys(key).map(k=>`${Q_PART[k]||k}: ${key[k]}`);
+  if (parts.length) kids.push(el("p",{class:"small"}, "Key parts: " + parts.join(", ")));
+  if (e.lost_to){ const l = e.lost_to; kids.push(el("p",{class:"small"}, `Lost to ${l.ticket} on ${Q_PART[l.part]||l.part}: ${l.mine} vs ${l.theirs}`)); }
+  for (const r of e.reasons||[]){ const i = qInfo(r.code, r); kids.push(el("p",{class:"small qr"}, el("span",{class:"qicon","aria-hidden":"true"}, i.icon), " ", qText(r), r.clears_when ? ` (starts when ${r.clears_when})` : "")); }
+  return kids;
+}
+function qRow(name, e, lead, ...after){
+  const open = (ev)=>{ ev.preventDefault(); ev.stopPropagation(); openTicket(name, e.id); };
+  return el("details",{class:"qrow","data-id":e.id},
+    el("summary",{}, lead||null, el("a",{class:"id",href:"#",onclick:open}, e.id), " ", el("span",{class:"qt"}, e.title||""), " ",
+      e.role ? el("span",{class:"tag"}, e.role) : null,
+      ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)), ...after),
+    el("div",{class:"qdet"}, ...qDetail(e)));
+}
+function renderQueue(name, snap){
+  const box = $("#tab-queue");
+  // Polling re-renders every few seconds: keep the rows the user opened.
+  const wasOpen = new Set([...box.querySelectorAll("details.qrow[open]")].map(d=>d.dataset.id));
+  box.replaceChildren();
+  if (!snap){ box.append(emptyState("No queue yet. It appears after koi's next tick.")); return; }
+  const now = snap.now || {};
+  box.append(el("p",{class:"qnow"}, qNowSentence(now), now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
+  const strip = el("ol",{class:"qstrip","aria-label":"Pipeline"});
+  for (const s of snap.stages||[]){
+    const gates = s.gates||[];
+    strip.append(el("li",{class:"qstage"+(gates.length?" gated":"")}, el("span",{class:"qsn"}, stageLabel(s.status)), " ", el("span",{class:"pill"}, String(s.count||0)),
+      ...gates.map(g=>{ const i = qInfo(g.code, g); return el("span",{class:"qgate",title:qText(g)}, el("span",{"aria-hidden":"true"}, i.icon), el("span",{class:"small"}, ` ${qText(g)}`)); })));
+  }
+  box.append(strip);
+  const run = snap.running||[], nxt = snap.next||[], wait = snap.waiting||[];
+  const sec1 = el("section",{class:"qsec"}, el("h3",{}, "Running now"));
+  if (!run.length) sec1.append(el("p",{class:"muted small"}, "Nothing is running."));
+  for (const e of run) sec1.append(qRow(name, e, null, el("span",{class:"tag"}, e.model||"no AI"), e.since ? relEl(e.since) : null));
+  box.append(sec1);
+  const sec2 = el("section",{class:"qsec"}, el("h3",{}, "Next up"));
+  if (!nxt.length) sec2.append(el("p",{class:"muted small"}, "Nothing is ready to start."));
+  for (const e of nxt) sec2.append(qRow(name, e, el("span",{class:"qrank"}, String(e.rank==null?"-":e.rank))));
+  box.append(sec2);
+  const sec3 = el("section",{class:"qsec"}, el("h3",{}, "Waiting"));
+  if (!wait.length) sec3.append(el("p",{class:"muted small"}, "Nothing is waiting."));
+  for (const g of wait){
+    const es = g.entries||[], first = ((es[0]||{}).reasons||[]).find(r=>r.code===g.code) || {};
+    const known = !!Q_CODES[g.code], i = qInfo(g.code, g);
+    const title = known ? i.title : (first.text ? `${g.code}: ${first.text}` : g.code);
+    sec3.append(el("div",{class:"qgrp"}, el("h4",{}, el("span",{class:"qicon","aria-hidden":"true"}, known ? i.icon : (g.icon||"•")), " ", title, " ", el("span",{class:"pill"}, String(es.length))),
+      first.clears_when ? el("p",{class:"muted small"}, `Starts when ${first.clears_when}`) : null,
+      ...es.map(e=>qRow(name, e, null))));
+  }
+  box.append(sec3);
+  for (const d of box.querySelectorAll("details.qrow")) if (wasOpen.has(d.dataset.id)) d.open = true;
+}
+function renderHomeQueue(snap){
+  const box = $("#homeQueue"); box.replaceChildren();
+  if (!snap){ box.append(el("p",{class:"muted small"}, "No queue yet.")); return; }
+  box.append(el("p",{class:"qnow"}, qNowSentence(snap.now)));
+  const nxt = (snap.next||[]).slice(0,3);
+  box.append(nxt.length ? el("ol",{class:"qhome"}, ...nxt.map(e=>el("li",{}, el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openTicket(state.selected, e.id); }}, e.id), " ", e.title||"", " ", ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)))))
+                       : el("p",{class:"muted small"}, "Nothing is waiting to start."));
+}
+async function loadQueue(){
+  const name = state.selected; let snap = null;
+  if (name){ try{ snap = (await api("/api/queue?project="+encodeURIComponent(name))).queue || null; }catch(e){ snap = null; } }
+  state.queue = snap; renderHomeQueue(snap); renderQueue(name, snap);
 }
 async function renderProject(){
   const name = state.selected; const panel = $("#projPanel");
@@ -1478,6 +1611,7 @@ async function refresh(){
     await loadNeeds();
     await loadSweeps();
     await loadDecisions();
+    await loadQueue();
     await renderProject();
   }catch(e){ $("#sup").textContent = "dashboard can't reach its data: "+e.message; }
 }
@@ -1616,12 +1750,12 @@ $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running age
 // ---- Shell routing (T-256): five places, hash routes #/<place>[/<view>]. Every old tab lives in exactly one place.
 const PLACES = {
   home:{title:"Home", tabs:[]},
-  board:{title:"Board", tabs:["board","deps"]},
+  board:{title:"Board", tabs:["board","deps","queue"]},
   activity:{title:"Activity", tabs:["runs","history","release"]},
   insights:{title:"Insights", tabs:["models"]},
   settings:{title:"Settings", tabs:["settings","workflow","mcp","maintenance","summary"]},
 };
-const ALL_TABS = ["board","deps","runs","models","maintenance","release","history","summary","settings","workflow","mcp"];
+const ALL_TABS = ["board","deps","queue","runs","models","maintenance","release","history","summary","settings","workflow","mcp"];
 function parseRoute(){
   const [pl, sub] = location.hash.replace(/^#\/?/,"").split("/");
   const place = PLACES[pl] ? pl : "home";

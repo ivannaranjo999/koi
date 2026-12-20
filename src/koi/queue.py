@@ -1,0 +1,304 @@
+"""The queue reason contract (T-329): why a ticket is not started now, and the per-tick queue snapshot.
+
+Pure, stdlib only, no AI. Every rule that orders, holds, skips or limits a start records a `Reason` for the
+tick it applies (`Engine._hold`); the engine then builds `snapshot(...)` and saves it under store key `queue`.
+See docs/queue.md."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any
+
+BLOCKS = ("start", "merge", "release")
+
+# The scheduler sort key, best first. Each part is smaller = earlier (see `sort_tuple`).
+SORT_PARTS = ("bug", "priority", "depth", "overlap", "number")
+
+
+@dataclass
+class Reason:
+    code: str
+    text: str
+    tickets: list[str] = field(default_factory=list)  # empty = global (holds every ticket)
+    blocks: str = "start"
+    clears_when: str = ""
+    stage: str | None = None  # workflow status this reason holds the flow before (pipeline gate icon)
+    data: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        info_ = info(self.code)
+        return {"code": self.code, "title": info_.title, "group": info_.group, "icon": info_.icon,
+                "text": self.text, "tickets": list(self.tickets), "blocks": self.blocks,
+                "clears_when": self.clears_when, "stage": self.stage, "data": dict(self.data)}
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> "Reason":
+        return cls(code=str(d.get("code") or ""), text=str(d.get("text") or ""),
+                   tickets=[str(x) for x in d.get("tickets") or []], blocks=str(d.get("blocks") or "start"),
+                   clears_when=str(d.get("clears_when") or ""), stage=d.get("stage"),
+                   data=dict(d.get("data") or {}))
+
+
+@dataclass(frozen=True)
+class CodeInfo:
+    title: str
+    group: str
+    icon: str
+
+
+# Optional decoration for known codes; an unknown code gets a generic entry, never an error.
+CODES: dict[str, CodeInfo] = {
+    "paused": CodeInfo("Paused", "pause", "⏸"),
+    "docker_gate": CodeInfo("Docker unavailable", "gate", "🐳"),
+    "usage_gate": CodeInfo("Waiting for tokens", "gate", "⏳"),
+    "tool_gate": CodeInfo("Tool budget reached", "gate", "⏳"),
+    "agents_total": CodeInfo("All agents busy (all projects)", "capacity", "👥"),
+    "no_slot": CodeInfo("No free agent slot", "capacity", "👥"),
+    "role_limit": CodeInfo("Role limit reached", "capacity", "👥"),
+    "resolver_reserved": CodeInfo("Slot kept for the conflict resolver", "capacity", "🔧"),
+    "wip_full": CodeInfo("Too many tickets in Merging", "wip", "🚧"),
+    "depends_on": CodeInfo("Waiting for another ticket", "dependency", "🔗"),
+    "plan_ahead": CodeInfo("Enough tickets planned ahead", "wip", "📋"),
+    "same_files": CodeInfo("Same-file cap", "files", "📄"),
+    "pingpong": CodeInfo("Files of a conflicting pair", "files", "📄"),
+    "image_rebuild": CodeInfo("Agent image rebuilding", "gate", "🐳"),
+    "ticket_budget": CodeInfo("Ticket budget used up", "budget", "💰"),
+    "check_running": CodeInfo("Full check running", "check", "🧪"),
+    "no_role": CodeInfo("No agent for this stage", "other", "•"),
+    "merge_lane": CodeInfo("One merge lands at a time", "merge", "🔀"),
+    "merge_slots": CodeInfo("No free merge slot", "merge", "🔀"),
+    "merge_check": CodeInfo("Merge is being verified", "merge", "🧪"),
+    "parked_resolver": CodeInfo("Waiting for the conflict resolver", "merge", "🔧"),
+    "ships_with": CodeInfo("Waits for its ships_with partners", "merge", "🔗"),
+    "auto_merge_off": CodeInfo("Needs you to merge", "merge", "✋"),
+    "merge_retry": CodeInfo("Merge will be retried", "merge", "🔀"),
+    "no_branch": CodeInfo("Branch is missing", "merge", "⚠"),
+    "release_wait": CodeInfo("Release is waiting", "release", "🚀"),
+    "release_failed": CodeInfo("Last release attempt failed", "release", "🚀"),
+    "release_merge_in_flight": CodeInfo("Release waits for a merge", "release", "🚀"),
+}
+
+
+def info(code: str) -> CodeInfo:
+    """Decoration of a code; unknown codes (and `status:<status>`) get a generic entry. Never raises."""
+    if code in CODES:
+        return CODES[code]
+    if code.startswith("status:"):
+        return CodeInfo(code.split(":", 1)[1].replace("_", " ").capitalize(), "status", "✋")
+    return CodeInfo(code, "other", "•")
+
+
+class TickReasons:
+    """The reasons recorded during one tick. Duplicates (same code, tickets, blocks) are kept once."""
+
+    def __init__(self) -> None:
+        self._items: list[Reason] = []
+        self._seen: set[tuple] = set()
+
+    def add(self, code: str, text: str, tickets: list[str] | None = None, blocks: str = "start",
+            clears_when: str = "", stage: str | None = None, data: dict | None = None) -> Reason:
+        tickets = list(tickets or [])
+        key = (code, tuple(tickets), blocks)
+        if key in self._seen:
+            return next(r for r in self._items if (r.code, tuple(r.tickets), r.blocks) == key)
+        r = Reason(code, text, tickets, blocks, clears_when, stage, dict(data or {}))
+        self._seen.add(key)
+        self._items.append(r)
+        return r
+
+    def for_ticket(self, tid: str) -> list[Reason]:
+        """Own reasons first, then the global ones."""
+        return [r for r in self._items if tid in r.tickets] + self.global_()
+
+    def global_(self) -> list[Reason]:
+        """Reasons that hold every ticket's start (merge/release reasons without a ticket are not among them)."""
+        return [r for r in self._items if not r.tickets and r.blocks == "start"]
+
+    def release(self) -> list[Reason]:
+        return [r for r in self._items if r.blocks == "release"]
+
+    def all(self) -> list[Reason]:
+        return list(self._items)
+
+    def clear(self) -> None:
+        self._items.clear()
+        self._seen.clear()
+
+
+def sort_value(part: str, key: dict[str, Any]) -> Any:
+    """The comparable value of one named sort-key part (smaller starts first)."""
+    v = key.get(part)
+    if part == "bug":
+        return 0 if v else 1
+    if part == "depth":
+        return -int(v or 0)
+    if part == "overlap":
+        return 1 if v else 0
+    return v if v is not None else 0
+
+
+def sort_tuple(key: dict[str, Any]) -> tuple:
+    """The scheduler's sort key: bug fixes first, priority (1 before 5), closer to done, no overlap, number."""
+    return tuple(sort_value(p, key) for p in SORT_PARTS)
+
+
+def rank_tags(key: dict[str, Any]) -> list[str]:
+    """Short why-tags from the named sort-key parts."""
+    tags = []
+    if key.get("bug"):
+        tags.append("bug")
+    if key.get("priority") is not None:
+        tags.append(f"P{key['priority']}")
+    if int(key.get("depth") or 0) > 0:
+        tags.append("closer to done")
+    if "overlap" in key and not key["overlap"]:
+        tags.append("no overlap")
+    if key.get("older"):
+        tags.append("older")
+    return tags
+
+
+def lost_to(entry: dict[str, Any], above: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The first sort-key part where `entry` lost to the entry ranked right above it, else None."""
+    if not above:
+        return None
+    mine, theirs = entry.get("key") or {}, above.get("key") or {}
+    for part in SORT_PARTS:
+        if sort_value(part, mine) > sort_value(part, theirs):
+            return {"ticket": above.get("id"), "part": part, "mine": mine.get(part), "theirs": theirs.get(part)}
+    return None
+
+
+def _entry(t, ranked_by_id, reasons, above) -> dict[str, Any]:
+    r = ranked_by_id.get(t.id)
+    key = dict(r["key"]) if r else {}
+    e = {"id": t.id, "title": t.title, "status": t.status, "role": r.get("role") if r else None,
+         "rank": r["rank"] if r else None, "tags": rank_tags(key) if key else [], "key": key,
+         "lost_to": lost_to({"key": key}, above) if key and above else None,
+         "reasons": [x.to_dict() for x in reasons.for_ticket(t.id)]}
+    return e
+
+
+def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now: str,
+             limits: dict[str, Any]) -> dict[str, Any]:
+    """The queue as one JSON-able dict. `tickets`: Ticket objects; `active_runs`: dicts with ticket_id, role,
+    model, started (command roles and `check:<id>` entries use model "no AI"); `ranked`: [{id, rank, key, role}]
+    best first; `limits`: {agents_max, changes_at, statuses (workflow order), active (statuses koi dispatches
+    from), started (ids started this tick)}."""
+    by_id = {t.id: t for t in tickets}
+    ranked_by_id = {r["id"]: r for r in ranked}
+    above_of = {r["id"]: (ranked[i - 1] if i else None) for i, r in enumerate(ranked)}
+    running_ids = {r["ticket_id"] for r in active_runs}
+    started = set(limits.get("started") or ())
+    hidden = ("done", "dropped", "split")
+    live = [t for t in tickets if t.status not in hidden]
+
+    running = []
+    for r in active_runs:
+        t = by_id.get(r["ticket_id"])
+        running.append({"id": r["ticket_id"], "title": t.title if t else "", "status": t.status if t else "",
+                        "role": r.get("role"), "model": r.get("model") or "no AI", "since": r.get("since"),
+                        "rank": None, "tags": [], "key": {}, "lost_to": None,
+                        "reasons": [x.to_dict() for x in reasons.for_ticket(r["ticket_id"])]})
+    nxt, waiting_by_code, unexplained = [], {}, []
+    active = set(limits.get("active") or ())
+    for t in sorted(live, key=lambda t: (ranked_by_id.get(t.id, {}).get("rank", 10**9), t.number)):
+        if t.id in running_ids:
+            continue
+        own = reasons.for_ticket(t.id)
+        e = _entry(t, ranked_by_id, reasons, above_of.get(t.id))
+        no_merge_reason = t.status == "ready_to_merge" and not any(r.blocks == "merge" for r in own)
+        if own:
+            waiting_by_code.setdefault(own[0].code, []).append(e)
+            if no_merge_reason:
+                unexplained.append(t.id)
+        elif t.id not in started:
+            if t.id in ranked_by_id:  # a candidate nothing held back; if it did not start, that is unexplained
+                nxt.append(e)
+            if t.status in active or no_merge_reason:
+                unexplained.append(t.id)
+    waiting = [{"code": c, "title": info(c).title, "group": info(c).group, "icon": info(c).icon, "entries": es}
+               for c, es in waiting_by_code.items()]
+    stages = []
+    for s in limits.get("statuses") or []:
+        gates, seen = [], set()
+        for r in reasons.all():
+            if r.stage == s and r.code not in seen:
+                seen.add(r.code)
+                gates.append(r.to_dict())
+        stages.append({"status": s, "count": sum(1 for t in live if t.status == s), "gates": gates})
+    top = reasons.global_()
+    if not top:
+        top = [r for r in reasons.all() if r.code in ("no_slot", "agents_total")][:1]
+    return {"ts": now,
+            "now": {"agents_used": len(active_runs), "agents_max": limits.get("agents_max"),
+                    "limit": top[0].to_dict() if top else None, "changes_at": limits.get("changes_at")},
+            "stages": stages, "running": running, "next": nxt, "waiting": waiting, "unexplained": unexplained,
+            "release": [r.to_dict() for r in reasons.release()]}
+
+
+def load(store) -> dict[str, Any] | None:
+    """The saved queue snapshot (store key `queue`); None when missing or not a JSON object."""
+    import json
+
+    try:
+        snap = json.loads(store.get("queue") or "")
+    except (ValueError, TypeError):
+        return None
+    return snap if isinstance(snap, dict) and snap else None
+
+
+def _g(d: Any, key: str, default: Any = None) -> Any:
+    return d.get(key, default) if isinstance(d, dict) else default
+
+
+def render_text(snap: dict[str, Any]) -> str:
+    """The snapshot in four plain parts: the Now sentence, the pipeline strip, RUNNING NOW, NEXT UP, WAITING."""
+    now = _g(snap, "now", {}) or {}
+    used, mx = _g(now, "agents_used", 0), _g(now, "agents_max")
+    line = f"{used} of {mx} agents in use" if mx is not None else f"{used} agents in use"
+    limit = _g(now, "limit")
+    if limit:
+        line += f"; limited by {_g(limit, 'text') or _g(limit, 'code') or 'a limit'}"
+    if _g(now, "changes_at"):
+        line += f"; changes {now['changes_at']}"
+    parts = []
+    for s in _g(snap, "stages", []) or []:
+        gates = "".join(" " + (_g(g, "icon") or info(str(_g(g, "code", ""))).icon) for g in _g(s, "gates", []) or [])
+        parts.append(f"{str(_g(s, 'status', '')).replace('_', ' ').capitalize()} {_g(s, 'count', 0)}{gates}")
+    out = [line, " › ".join(parts)] if parts else [line]
+
+    out += ["", "RUNNING NOW"]
+    run = _g(snap, "running", []) or []
+    for r in run:
+        out.append(f"  {_g(r, 'id')}  {_g(r, 'role') or '-'}  {_g(r, 'model') or 'no AI'}  since {_g(r, 'since') or '?'}")
+    if not run:
+        out.append("  nothing")
+
+    out += ["", "NEXT UP"]
+    nxt = _g(snap, "next", []) or []
+    for e in nxt:
+        tags = ", ".join(str(x) for x in _g(e, "tags", []) or [])
+        out.append(f"  {_g(e, 'rank', '-')}. {_g(e, 'id')}  {tags}".rstrip())
+    if not nxt:
+        out.append("  nothing")
+
+    out += ["", "WAITING"]
+    waiting = _g(snap, "waiting", []) or []
+    for grp in waiting:
+        code = str(_g(grp, "code", ""))
+        entries = _g(grp, "entries", []) or []
+        title = CODES[code].title if code in CODES else None
+        first = next((r for e in entries for r in _g(e, "reasons", []) or [] if _g(r, "code") == code), {})
+        head = title or (f"{code}: {_g(first, 'text')}" if _g(first, "text") else code)
+        out.append(f"  {_g(grp, 'icon') or info(code).icon} {head}")
+        for e in entries:
+            rs = [r for r in _g(e, "reasons", []) or [] if _g(r, "code") == code]
+            text = _g(rs[0], "text", "") if rs else ""
+            out.append(f"      {_g(e, 'id')}" + (f": {text}" if text else ""))
+        clears = _g(first, "clears_when")
+        if clears:
+            out.append(f"      starts when {clears}")
+    if not waiting:
+        out.append("  nothing")
+    return "\n".join(out)

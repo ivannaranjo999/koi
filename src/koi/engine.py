@@ -33,6 +33,7 @@ from koi import brain as brain_mod
 from koi import brainmaint, skeleton, stagectx
 from koi import transcript
 from koi import runner_health
+from koi import queue as queue_mod
 from koi import coauthor, conflicts, executors, fallback, gitclean, gitops, human_actions, jobs, ops, paths, prompts, routines
 from koi import runners as runners_mod
 from koi.board import Board, BrokenTicketError, Ticket, normalize_kind, parse as parse_ticket
@@ -44,142 +45,54 @@ from koi.runners import RunSpec
 from koi.store import Store
 from koi.workflow import END, NEEDS_HUMAN, Stage, Workflow, default_workflow
 from koi.telegram import TelegramBot, UrllibTransport, describe_error
-
-CODING_ROLES = ("programmer", "uiux")
-
-
-def active_statuses(wf: Workflow) -> tuple[str, ...]:
-    """Stages koi dispatches work for: agent stages and roleless automatic pick-up stages (not the end stage)."""
-    return tuple(s.id for s in wf.stages
-                 if s.id != END and (s.kind == "agent" or (s.kind == "automatic" and not s.roles)))
-
-
-def holding_statuses(wf: Workflow) -> tuple[str, ...]:
-    """Active stages whose ticket holds a branch in flight (everything except planning and pick-up)."""
-    return tuple(s.id for s in wf.stages if s.id != END and s.kind == "agent" and "planner" not in s.roles)
-
-
-def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
-    """Tickets whose branch koi brings up to date after each merge (integrate early); status never changes."""
-    return holding_statuses(wf) + tuple(s.id for s in wf.stages if s.kind == "human") + ("needs_human", "paused")
-
-
-# the default workflow's tuples (tests pin them to the historical values)
-ACTIVE_STATUSES = active_statuses(default_workflow())
-HOLDING_STATUSES = holding_statuses(default_workflow())
-INTEGRATE_STATUSES = integrate_statuses(default_workflow())
-DIGEST_HOUR = 8  # local hour from which the daily digest may go out (T-174)
-DIGEST_EVERY_H = 20
-USAGE_WARN_AFTER = 3  # consecutive failed reads of /usage before koi says it can't read your usage (T-119)
-RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the programmer rebases
-
-
-def _norm_path(p: str) -> str:
-    p = p.strip()
-    while p.startswith("./"):
-        p = p[2:]
-    return p.rstrip("/")
-
-
-def touches_overlap(a: list[str], b: list[str]) -> bool:
-    """True if any path/glob in a may match the same files as one in b (globs either way, directory prefixes)."""
-    for x in map(_norm_path, a):
-        for y in map(_norm_path, b):
-            if not x or not y:
-                continue
-            if (fnmatch.fnmatchcase(x, y) or fnmatch.fnmatchcase(y, x)
-                    or y.startswith(x + "/") or x.startswith(y + "/")):
-                return True
-    return False
-IDLE_STATES = ("idle", "blocked")
-LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|out of (?:extra )?usage|credit", re.I)
+from koi.engine_parts.common import (
+    ACTIVE_STATUSES,
+    CODING_ROLES,
+    DIGEST_EVERY_H,
+    DIGEST_HOUR,
+    HOLDING_STATUSES,
+    IDLE_STATES,
+    INFRA_OUTCOMES,
+    INTEGRATE_STATUSES,
+    LIMIT_TEXT,
+    MAX_CONTINUATIONS,
+    MAX_HOST_RESTARTS,
+    MAX_INFRA_FAILURES,
+    RESOLVER_TRIES,
+    RISKS,
+    StreamStats,
+    USAGE_WARN_AFTER,
+    _brain_areas,
+    _child_priority,
+    _coding_complexity,
+    _coding_roles,
+    _norm_path,
+    _now,
+    _pr_body,
+    _tail,
+    active_statuses,
+    holding_statuses,
+    integrate_statuses,
+    parse_stream,
+    read_result,
+    role_for,
+    touches_overlap,
+)  # noqa: F401  re-exports
+from koi.engine_parts.housekeeping import HousekeepingMixin
+from koi.engine_parts.idle import IdleMixin
+from koi.engine_parts.integrate import IntegrateMixin
+from koi.engine_parts.release_auto import AutoReleaseMixin
+from koi.engine_parts.releasing import ReleaseMixin
 
 
-StreamStats = Usage  # kept for older callers
-
-
-def parse_stream(path: Path) -> StreamStats:
-    """Claude Code stream-json -> usage (thin wrapper over the claude executor)."""
-    return parse_stream_json(path)
-
-
-MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
-MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
-MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never the planner, never a bigger model)
-# Run outcomes that say nothing about the model: they never count for attempts, escalation or a kept floor.
-INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential"})
-
-
-def read_result(out: Path) -> dict[str, Any]:
-    try:
-        data = json.loads((out / "result.json").read_text())
-        return data if isinstance(data, dict) else {}
-    except (OSError, json.JSONDecodeError):
-        return {}
-
-
-def _coding_roles(raw: Any) -> list[str]:
-    """Valid coding roles from a list (or single value), in order, without duplicates."""
-    items = raw if isinstance(raw, list) else ([raw] if raw else [])
-    return list(dict.fromkeys(r for r in (str(x).strip() for x in items) if r in CODING_ROLES))
-
-
-def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
-    """The role whose run a ticket needs next, from its stage: the stage's first role (a coding role is the
-    ticket's own `role`); a roleless pick-up stage runs the ticket's coding role."""
-    stage = (wf or default_workflow()).get(t.status)
-    if stage is None or stage.id == END or stage.kind == "human":
-        return None
-    if stage.kind == "agent":
-        first = stage.roles[0] if stage.roles else None
-        if first is None and stage.tool == "command":
-            return "command"  # a shell-command stage has no role prompt
-        if first in CODING_ROLES:
-            return t.role if t.role in CODING_ROLES else first
-        return first
-    return t.role if t.role in CODING_ROLES else "programmer"
-
-
-def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
-    """Priority of a split child: the parent's, unless the planner gives a `priority_reason` (then its 1-5 value).
-
-    Returns (priority, log line or None). Without a valid reason the planner's `priority` is ignored.
-    """
-    reason = str(meta.get("priority_reason") or "").strip()
-    try:
-        value = int(meta.get("priority"))
-    except (TypeError, ValueError):
-        value = 0
-    if reason and 1 <= value <= 5:
-        return value, f"planner: priority {value} (parent P{parent.priority}): {reason}"
-    return parent.priority, None
-
-
-def _coding_complexity(role: str, complexity: str | None) -> str | None:
-    """Planner-set complexity for a coding ticket: `large` is for planning only, so it is stored as `medium`."""
-    return "medium" if role in CODING_ROLES and complexity == "large" else complexity
-
-
-def _brain_areas(raw: Any) -> list[str]:
-    """Area names (without `Map - `) from planner output; anything that is not a valid note name is dropped."""
-    if isinstance(raw, str):
-        raw = [raw]
-    if not isinstance(raw, list):
-        return []
-    names = [str(a).strip() for a in raw if isinstance(a, (str, int))]
-    return list(dict.fromkeys(n for n in names if brain_mod.valid_name(brain_mod.area_note(n))))
-
-
-RISKS = ("normal", "sensitive")
-
-
-class Engine:
+class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
         self.global_free: Callable[[], float] | None = None  # set by the Supervisor: slots left across projects
         # set by the Supervisor on engines sharing its subscription budget: agents running across all projects
         self.running_total: Callable[[], int] | None = None
+        self.file_capped = 0  # tickets the same-file cap held at the last candidates() (T-299)
         self.store = store or Store(cfg.db_path)
         self.board = Board.for_config(cfg)
         self.board.ensure()
@@ -220,6 +133,9 @@ class Engine:
                       if cfg.runs_dir.is_dir() else []):
             shutil.rmtree(stale, ignore_errors=True)  # a merge or refresh cut short by a restart is redone
         self._solo_sup = None
+        self.reasons = queue_mod.TickReasons()  # why tickets do not start this tick (T-329)
+        self.ranked: list[dict] = []  # candidates in scheduler order with their named sort key
+        self.started_tick: list[str] = []
         self.busy: str | None = None  # what a long blocking step is doing (the supervisor heartbeat shows it)
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
@@ -375,202 +291,16 @@ class Engine:
         """One turn of `koi up` for this project alone (a one-project Supervisor); used by tests and helpers."""
         self._solo_supervisor().tick_engines()
 
-    # ------------------------------------------------------------ issue mirror (T-224)
-    def _get_mirror(self):
-        """The Mirror when issues.mode is mirror and a provider and token exist, else None. Never raises."""
-        cfg = self.cfg.issues
-        if cfg.mode != "mirror":
-            if self.mirror is not None:
-                self.mirror = None
-            self._mirror_off = False
-            return None
-        if self.mirror is not None:
-            return self.mirror
-        if self._mirror_off:
-            return None
-        try:
-            from koi.issues import mirror as mirror_mod, providers
 
-            provider = self.issue_provider
-            if provider is None:
-                remote = gitops.git("remote", "get-url", self.cfg.git.remote, cwd=self.cfg.repo, check=False)
-                found = providers.detect(remote, cfg.provider or None, cfg.base_url or None)
-                token = self.cfg.secret(providers.token_env(found[0])) if found else None
-                if not found or not token:
-                    self._mirror_off = True
-                    self.store.event("issues", "issues: no token/provider (issues.mode is mirror but "
-                                     + ("no provider detected from the git remote" if not found
-                                        else f"{providers.token_env(found[0])} is not set") + "); mirror stays off")
-                    return None
-                provider = providers.make(found[0], found[1], found[2], token)
-            self.mirror = mirror_mod.Mirror(self.store, provider, cfg.label_prefix)
-        except Exception as e:  # noqa: BLE001
-            self._mirror_off = True
-            try:
-                self.store.event("issues", f"issues: mirror could not start: {type(e).__name__}")
-            except Exception:  # noqa: BLE001
-                pass
-            return None
-        return self.mirror
 
-    def _mirror_notify(self, ticket_id: str, *events: str) -> None:
-        """Mark a ticket dirty when one of `events` is enabled in issues.events. Never raises."""
-        try:
-            if self.cfg.issues.mode != "mirror" or not set(events) & set(self.cfg.issues.events):
-                return
-            m = self._get_mirror()
-            if m is not None:
-                m.notify(ticket_id)
-        except Exception:  # noqa: BLE001
-            pass
 
-    def _board_changed(self, kind: str, t, changes: dict) -> None:
-        if self.cfg.issues.mode != "mirror":
-            return
-        if kind == "created":
-            self._mirror_notify(t.id, "created")
-            return
-        events = []
-        if "status" in changes:
-            events.append("status")
-            if changes["status"] == "needs_human":
-                events.append("needs_human")
-        if changes.get("log") == "merged" or changes.get("merged"):
-            events.append("merged")
-        if changes.get("released"):
-            events.append("released")
-        if events:
-            self._mirror_notify(t.id, *events)
 
-    def _mirror_flush(self) -> None:
-        try:
-            m = self._get_mirror()
-            if m is not None:
-                m.flush(self.board.tickets(), extras=lambda t: {k: t.meta[k] for k in ("branch", "pr")
-                                                                 if t.meta.get(k)})
-        except Exception:  # noqa: BLE001
-            pass
 
-    def _defaults_notice(self) -> None:
-        """Once per project: say that sweeps and the solo lane are now on by default (an event only; no ticket changes)."""
-        if self.store.get("defaults_notice_t254"):
-            return
-        try:
-            _, raw = config_mod.layers(self.cfg.name)
-        except Exception:
-            raw = {}
-        self.store.set("defaults_notice_t254", "1")
-        if isinstance(raw.get("sweep"), dict) and "enabled" in raw["sweep"]:
-            return
-        if isinstance(raw.get("lane"), dict) and "solo" in raw["lane"]:
-            return
-        self.store.event("defaults", "test sweeps and the solo lane are now on by default; turn them off with "
-                         "`sweep.enabled: false` and `lane.solo: false` in koi.yaml")
 
-    def build_digest(self, now: dt.datetime | None = None):
-        from koi import digest
-        from koi.cli import _digest_usage
-        try:
-            usage = _digest_usage()
-        except Exception:
-            usage = None
-        return digest.build(self.cfg, self.store, self.board, now=now, usage=usage)
 
-    def send_digest(self, now: dt.datetime | None = None) -> None:
-        """Push the digest (event + Telegram) and make now the start of the next one. Never raises."""
-        try:
-            from koi import digest
-            now = now or dt.datetime.now(dt.timezone.utc)
-            t0 = time.monotonic()
-            self.notify(digest.render(self.build_digest(now)), kind="digest")
-            self.store.set("digest_last", now.astimezone(dt.timezone.utc).isoformat())
-            routines.report(self, "daily_digest", True, "digest sent", time.monotonic() - t0)
-        except Exception as e:
-            self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
-            routines.report(self, "daily_digest", False, f"digest failed: {type(e).__name__}")
 
-    def maybe_daily_digest(self, now: dt.datetime | None = None) -> None:
-        """Once a day after DIGEST_HOUR (local), at most every 20 h, only when something happened."""
-        try:
-            now = now or dt.datetime.now(dt.timezone.utc)
-            if now.astimezone().hour < DIGEST_HOUR:
-                return
-            last = self.store.get("digest_last")
-            if last and now - dt.datetime.fromisoformat(last) < dt.timedelta(hours=DIGEST_EVERY_H):
-                return
-            d = self.build_digest(now)
-            if d.merged or d.cost > 0 or d.needs_you:
-                self.send_digest(now)
-        except Exception as e:
-            self.store.event("digest_failed", f"digest failed: {type(e).__name__}")
-            routines.report(self, "daily_digest", False, f"digest failed: {type(e).__name__}")
 
-    def _weekly_overhead_safe(self) -> None:
-        """Every tick (paused or not, merges or not); a failure must never break the tick."""
-        if not self.cfg.brain.enabled:
-            return
-        try:
-            self.weekly_overhead(dt.datetime.now(dt.timezone.utc))
-        except Exception as e:
-            self.store.event("overhead_weekly_failed", f"weekly overhead failed: {type(e).__name__}")
-            routines.report(self, "weekly_overhead", False, f"failed: {type(e).__name__}")
 
-    def weekly_overhead(self, now: dt.datetime) -> bool:
-        """Once per 7 days append one overhead line (no AI) to the brain Log. True when written."""
-        last = self.store.get("overhead_weekly_at")
-        if last and now - dt.datetime.fromisoformat(last) < dt.timedelta(days=7):
-            return False
-        since = (now - dt.timedelta(days=7)).isoformat()
-        line = overhead.weekly_line(overhead.report(self.store, self.board, since, repo=self.cfg.repo))
-        if line:
-            brain_mod.record_note(self.cfg.brain_dir, line, now.date().isoformat())
-        self.store.set("overhead_weekly_at", now.isoformat())  # after the write: a failed write retries
-        routines.report(self, "weekly_overhead", True, "overhead line written" if line else "nothing to report")
-        return bool(line)
-
-    def brain_housekeeping(self, force: bool = False) -> dict[str, Any] | None:
-        """AI-free brain upkeep: fix and check the map notes, refresh the code skeleton, write the attention
-        file. Throttled (10 min, same HEAD skipped unless `force`). Never raises, never touches tickets."""
-        if not self.cfg.brain.enabled:
-            return None
-        try:
-            now = dt.datetime.now(dt.timezone.utc)
-            if not force:
-                last = self.store.get("brain_maint_at")
-                if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < 600:
-                    return None
-            # Weekly line first: an idle project (same HEAD) must still get it. Cheap: a stored marker.
-            self.weekly_overhead(now)
-            head = gitops.git("rev-parse", "HEAD", cwd=self.cfg.repo, check=False).strip()
-            if not force and head and head == self.store.get("brain_maint_sha"):
-                return None
-            self.store.set("brain_maint_at", now.isoformat())
-            t0 = time.monotonic()
-            day = now.date().isoformat()
-            bdir = self.cfg.brain_dir
-            fixed: list[str] = []
-            lines: list[str] = []
-            if bdir.is_dir():
-                fixed = brainmaint.fix(bdir, self.cfg.repo, day)
-                lines = brainmaint.attention(
-                    brainmaint.check(bdir, self.cfg.repo, self.cfg.brain.max_note_lines), bdir)
-            written: list[str] = []
-            if self.cfg.brain.skeleton:
-                written = skeleton.refresh(self.cfg.repo, self.cfg.dir / "skeleton", day)
-            brainmaint.write_attention(self.cfg.dir / "brain-attention.md", lines)
-            self.store.set("brain_maint_sha", head)
-            self.store.event("brain_maint", f"fixed {len(fixed)}, attention {len(lines)}, "
-                                            f"skeleton rewritten {len(written)}")
-            routines.report(self, "brain_upkeep", True, f"fixed {len(fixed)}, attention {len(lines)}, "
-                                                         f"skeleton rewritten {len(written)}", time.monotonic() - t0)
-            return {"fixed": fixed, "attention": lines, "skeleton": written}
-        except Exception as e:  # housekeeping is a bonus, never a failure
-            try:
-                self.store.event("brain_error", f"brain housekeeping failed: {e}")
-                routines.report(self, "brain_upkeep", False, f"brain housekeeping failed: {e}")
-            except Exception:
-                pass
-            return None
 
     def _write_stage_context(self, t: Ticket, ctx: Path, repo: Path, base: str, tool: str) -> tuple[bool, bool]:
         """Write ctx/stages.md and ctx/skeleton.md (no AI, capped); returns which were written."""
@@ -613,294 +343,20 @@ class Engine:
                 total += size
         return total
 
-    # ------------------------------------------------------------- idle work
-    def _idle_work(self) -> None:
-        """Work that costs no AI tokens and runs only while paused with no agent active: idea scan, test sweeps."""
-        if not self.is_paused() or self.store.active_runs():
-            return
-        self._scan_health()
-        self._scan_ideas()
-        if not self.cfg.sweep.enabled:
-            return
-        try:
-            self._sweeps()
-        except Exception as e:  # idle work must never stop the loop
-            self.store.event("sweep_error", f"sweep failed: {e}")
-            routines.report(self, "test_sweep", False, f"sweep failed: {e}")
 
-    def _scan_outcomes(self) -> None:
-        """Every tick, paused or not: refresh the routine-outcome alerts (T-305) in the stored health scan so
-        `koi status` and the dashboard show "full check not running: <why>" without waiting for the paused-only
-        doctor scan. Store reads only (no doctor, no docker). Doctor alerts already stored are kept. A new alert
-        files a koi-repo ticket. Never raises."""
-        try:
-            limit = max(1, int(getattr(self.cfg.auto_ideas, "outcome_streak", 3)))
-            fresh = autoideas.outcome_alerts(self.store, limit)
-            cached = autoideas.cached_alerts(self.store)
-            old = [a for a in cached if str(a.get("key", "")).startswith("outcome:")]
-            if fresh == old:
-                return
-            keep = [a for a in cached if not str(a.get("key", "")).startswith("outcome:")]
-            self.store.set(autoideas.HEALTH_KEY, json.dumps(keep + fresh))
-            known = {a.get("key") for a in old}
-            if self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
-                for a in fresh:
-                    if a["key"] not in known:
-                        self.file_idea(autoideas.health_finding(a))
-        except Exception as e:
-            self.store.event("idea_error", f"outcome scan failed: {e}")
 
-    def _scan_health(self) -> None:
-        """koi's own problems (doctor checks) become alerts, stored for `koi status` and the dashboard, at most
-        once an hour. Only the koi project's own repo gets tickets for them (T-267). Never raises."""
-        try:
-            now = dt.datetime.now(dt.timezone.utc)
-            last = self.store.get("health_scan_t")
-            if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < autoideas.SCAN_INTERVAL_S:
-                return
-            self.store.set("health_scan_t", now.isoformat())
-            alerts = autoideas.health_alerts(self.cfg)
-            alerts += autoideas.outcome_alerts(self.store, getattr(self.cfg.auto_ideas, "outcome_streak", 3))
-            self.store.set(autoideas.HEALTH_KEY, json.dumps(alerts))
-            if alerts and self.cfg.auto_ideas.enabled and autoideas.is_koi_project(self.cfg):
-                for a in alerts:
-                    self.file_idea(autoideas.health_finding(a))
-        except Exception as e:
-            self.store.event("idea_error", f"health scan failed: {e}")
 
-    def _scan_ideas(self) -> None:
-        """File ideas from the project's own signals (brain warnings, stuck tickets, expensive runs, conflict
-        hot spots), at most once an hour. Pure code; never raises."""
-        if not self.cfg.auto_ideas.enabled:
-            return
-        now = dt.datetime.now(dt.timezone.utc)
-        try:
-            last = self.store.get("ideas_scan_t")
-            if last and (now - dt.datetime.fromisoformat(last)).total_seconds() < autoideas.SCAN_INTERVAL_S:
-                return
-            self.store.set("ideas_scan_t", now.isoformat())
-            tickets = self.board.tickets()
-            findings: list[autoideas.Finding] = []
-            for name, fn in (("brain", lambda: self._brain_signals(now)),
-                             ("stuck", lambda: autoideas.stuck_findings(tickets, dt.datetime.now())),
-                             ("overhead", lambda: self._overhead_signals(tickets)),
-                             ("conflicts", self._conflict_signals)):
-                try:
-                    findings += fn()
-                except Exception as e:  # one broken source must not hide the others
-                    self.store.event("idea_error", f"{name} scan failed: {e}")
-            for f in findings:
-                self.file_idea(f)
-        except Exception as e:
-            self.store.event("idea_error", f"idea scan failed: {e}")
 
-    def _brain_signals(self, now: dt.datetime) -> list[autoideas.Finding]:
-        bd, limit = self.cfg.brain_dir, self.cfg.brain.max_note_lines
-        oversize = [f.stem for f in sorted(bd.glob("*.md")) if f.name not in brain_mod.APPEND_ONLY
-                    and brain_mod.size_warning(f.read_text(), limit)] if bd.is_dir() else []
-        pend = self.cfg.brain_pending_dir
-        stale = []
-        if pend.is_dir():
-            for d in sorted(pend.iterdir()):
-                days = int((now.timestamp() - d.stat().st_mtime) // 86400)
-                if d.is_dir() and days > autoideas.STUCK_DAYS:
-                    stale.append((d.name, days))
-        return autoideas.brain_findings(oversize, brain_mod.broken_links(bd), stale)
 
-    def _overhead_signals(self, tickets: list) -> list[autoideas.Finding]:
-        since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=14)).isoformat()
-        rows = self.store.db.execute("SELECT id, ticket_id, role, cost_usd FROM runs WHERE status != 'running' "
-                                     "AND started_at >= ?", (since,)).fetchall()
-        runs = [{"id": r[0], "ticket_id": r[1], "role": r[2], "cost": r[3]} for r in rows]
-        return autoideas.overhead_findings(runs, tickets)
 
-    def _conflict_signals(self) -> list[autoideas.Finding]:
-        """Conflict files of the last CONFLICT_DAYS days. A file whose refactor idea is done only counts
-        conflicts recorded after that ticket was last updated, so a done idea is not filed again."""
-        since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=autoideas.CONFLICT_DAYS)).isoformat()
-        rows = self.store.db.execute("SELECT ts, message FROM events WHERE kind = 'conflict' AND ts >= ? "
-                                     "AND message LIKE 'resolution=%files=%'", (since,)).fetchall()
-        closed: dict[str, dt.datetime] = {}
-        for t in self.board.tickets():
-            if t.status == "done" and autoideas.is_autogenerated(t.title) and "idea-id: conflicts:hotspot:" in t.body:
-                f = t.body.split("idea-id: conflicts:hotspot:", 1)[1].split("\n", 1)[0].strip()
-                try:  # `updated` is local naive time (board.now_str); astimezone() reads it as local
-                    closed[f] = dt.datetime.fromisoformat(str(t.meta.get("updated")).strip()).astimezone(dt.timezone.utc)
-                except ValueError:
-                    pass
-        files = []
-        for ts, m in rows:
-            part = m.split(" files=", 1)[1].split(" ", 1)[0]
-            when = dt.datetime.fromisoformat(ts)  # store.utcnow: aware UTC
-            when = (when if when.tzinfo else when.replace(tzinfo=dt.timezone.utc)).replace(second=0, microsecond=0)
-            files.append([x for x in part.split(",") if x and not (x in closed and when <= closed[x])])
-        return autoideas.hotspot_findings(files)
 
-    def _sweeps(self) -> None:
-        g, sc = self.cfg.git, self.cfg.sweep
-        command = g.verify_command
-        if not command:
-            from koi import detect
-            command = detect.detect_verify(self.cfg.repo)
-        if not command:
-            if self.store.get("sweep_no_command") != "1":
-                self.store.set("sweep_no_command", "1")
-                self.store.event("sweep_skipped", "no test command (set git.verify_command): sweeps skipped")
-                routines.report(self, "test_sweep", True, "skipped: no test command (set git.verify_command)")
-            return
-        self.store.set("sweep_no_command", None)
-        if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
-            return
-        for branch in dict.fromkeys([g.work_branch, g.release_branch]):
-            if not self.is_paused() or self.store.active_runs():
-                return
-            ref = gitops.base_ref(self.cfg.repo, g.remote, branch)
-            if not gitops.ref_exists(self.cfg.repo, ref):
-                continue
-            sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
-            last = (self.store.recent_sweeps(branch, 1) or [None])[0]
-            err_key = f"sweep_error_ts:{branch}"
-            # within interval_h: skip the sha swept last, and back off after a failed attempt;
-            # a new commit on the branch is swept right away
-            stamps = [x for x in (last["ts"] if last and last["sha"] == sha else None,
-                                  self.store.get(err_key)) if x]
-            if stamps:
-                age = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(max(stamps))
-                if age < dt.timedelta(hours=sc.interval_h):
-                    continue
-            # one sweep at a time across branches: the heavy part runs in the background pool
-            key = f"sweep:{branch}"
-            self._sweep_jobs[key] = (sha, command, branch)
-            if self.background.submit(key, lambda: self._sweep_worker(ref, branch, command),
-                                      label=f"sweep {branch}"):
-                return
-            self._sweep_jobs.pop(key, None)
 
-    def _sweep_worker(self, ref: str, branch: str, command: str) -> Any:
-        """Background thread: check out the tip, run the tests, clean up. Never touches Board or Store."""
-        ws = self.cfg.runs_dir / f"sweep-{branch.replace('/', '_')}"
-        shutil.rmtree(ws, ignore_errors=True)
-        try:
-            gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
-            return sweep_mod.sweep(self.runner, ws, command, self.cfg.git.verify_timeout_min * 60,
-                                   self.cfg.sweep.reruns)
-        finally:
-            shutil.rmtree(ws, ignore_errors=True)
 
-    def _finish_sweep(self, fin: Any) -> None:
-        """Engine thread: record a finished sweep job (also when paused state changed meanwhile)."""
-        sha, command, branch = self._sweep_jobs.pop(fin.key, (None, None, fin.key.split(":", 1)[1]))
-        if fin.error is not None:
-            self.store.set(f"sweep_error_ts:{branch}", dt.datetime.now(dt.timezone.utc).isoformat())
-            self.store.event("sweep_error", f"sweep failed: {fin.error}")
-            routines.report(self, "test_sweep", False, f"{branch}: sweep failed: {str(fin.error)[:200]}")
-            return
-        res = fin.result
-        try:
-            self.store.add_sweep(branch, sha, res.ok, res.failing, res.flaky, res.duration_s, command)
-            self.store.event("sweep", f"{branch}@{sha[:8]}: {'ok' if res.ok else 'failing'}"
-                                      f" ({len(res.failing)} failing, {len(res.flaky)} flaky)")
-            routines.report(self, "test_sweep", True, f"{branch}: {'ok' if res.ok else 'failing'} "
-                            f"({len(res.failing)} failing, {len(res.flaky)} flaky)", res.duration_s)
-            self._sweep_tickets(branch, res)
-        except Exception as e:  # recording must never stop the loop
-            self.store.event("sweep_error", f"sweep failed: {e}")
 
-    def suppressed(self, key: str) -> bool:
-        """A dropped idea (store key `idea_suppressed:<key>`; the writer comes with the drop feature)."""
-        return bool(self.store.get(f"idea_suppressed:{key}"))
 
-    def file_idea(self, f: autoideas.Finding) -> Ticket | None:
-        """File one `koi-autogenerated: ` ticket for a finding (pure code). No-op when off, duplicate,
-        suppressed or over a cap. Never raises."""
-        try:
-            tickets = self.board.tickets()
-            sup = any(self.suppressed(k) for k in f.all_keys())
-            action, other = autoideas.decide(self.cfg, f, tickets, dt.date.today().isoformat(), sup)
-            if action == "off":
-                return None
-            if action == "dedupe":
-                self.board.update(other.id, log=f"koi saw this again ({f.source}): {f.key}")
-                return None
-            if action != "file":
-                self.store.event("idea_skipped", f"{action}: {f.key}")
-                return None
-            prio, reason = autoideas.priority(f)
-            t = self.board.create(autoideas.title_of(f), autoideas.body_of(f, reason, other.id if other else None),
-                                  kind=f.kind, priority=prio, requested_by="koi")
-            self.store.event("idea_filed", f"{f.key}: priority {prio} ({reason})", t.id)
-            return t
-        except Exception:
-            try:
-                self.store.event("idea_error", f"could not file {f.key}: {traceback.format_exc(limit=2)}")
-            except Exception:
-                pass
-            return None
 
-    def _sweep_tickets(self, branch: str, res: Any) -> None:
-        open_ = [t for t in self.board.tickets() if t.status != "done"]
-        if res.failing:
-            # ticket only the failing tests no open ticket already carries (partial overlap files the rest)
-            carried = set().union(*(autoideas.idea_ids(t.body) for t in open_)) if open_ else set()
-            fresh = [(i, sweep_mod.fingerprint(branch, i)) for i in res.failing]
-            fresh = [(i, fp) for i, fp in fresh if fp not in carried]
-            if fresh:
-                detail = ("Failing tests:\n" + "\n".join(f"- `{i}`" for i, _ in fresh)
-                          + f"\n\nOutput tail:\n```\n{res.output_tail[-1500:]}\n```")
-                t = self.file_idea(autoideas.Finding(
-                    source="sweep", key=fresh[0][1], keys=tuple(fp for _, fp in fresh),
-                    title=f"Fix failing tests on {branch}",
-                    why=f"The tests fail on `{branch}` (found by a test sweep, `{res.command}`).",
-                    where=branch, kind="bug", severity="failing_test", detail=detail))
-                if t:
-                    self.notify(f"sweep: tests fail on {branch}; created {t.id}", t.id, kind="sweep")
-        if res.flaky:
-            existing = next((t for t in open_ if t.title in (autoideas.PREFIX + "Stabilize flaky tests",
-                                                             "Stabilize flaky tests")), None)
-            if existing:
-                if not self.cfg.auto_ideas.enabled:
-                    return  # auto_ideas off: file nothing, not even an extension of an open ticket
-                new = [i for i in res.flaky if f"- `{i}`" not in existing.body]
-                if new:
-                    add = "".join(f"- `{i}`\n" for i in new)
-                    head, sep, tail = existing.body.partition("\n## Log")
-                    existing.body = head.rstrip("\n") + "\n" + add + (sep + tail if sep else "")
-                    existing.path.write_text(existing.text())
-                    self.board.update(existing.id, log=f"sweep on {branch}: new flaky tests: {', '.join(new)}")
-            else:
-                detail = "Flaky tests:\n" + "".join(f"- `{i}`\n" for i in res.flaky)
-                t = self.file_idea(autoideas.Finding(
-                    source="sweep", key="sweep:flaky", title="Stabilize flaky tests",
-                    why="These tests failed and then passed on rerun (found by test sweeps). Make them deterministic.",
-                    where=branch, kind="chore", severity="flaky", detail=detail))
-                if t:
-                    self.notify(f"sweep: flaky tests on {branch}; created {t.id}", t.id, kind="sweep")
 
-    def run_idle_jobs(self) -> None:
-        """Free housekeeping (koi.jobs) when nothing else is going on; never raises."""
-        try:
-            jobs.run_due(self)
-        except Exception:
-            self.notify(f"{self.cfg.name}: idle job error: {traceback.format_exc(limit=3)}", kind="error")
 
-    def report_broken(self) -> None:
-        """Tell the human once per broken ticket file (and again if it changes and is still broken)."""
-        try:
-            known = set(json.loads(self.store.get("broken_notified") or "[]"))
-        except (json.JSONDecodeError, TypeError):
-            known = set()
-        current = {}
-        for b in self.board.broken():
-            try:
-                mtime = b.path.stat().st_mtime_ns
-            except OSError:
-                mtime = 0
-            current[f"{b.file}@{mtime}"] = b
-        for key, b in current.items():
-            if key not in known:
-                self.notify(f"{b.describe()}. koi skips it until fixed: {b.HINT}.", kind="broken")
-        if set(current) != known:
-            self.store.set("broken_notified", json.dumps(sorted(current)))
 
     # ------------------------------------------------------------- state
     def project_state(self) -> tuple[str, str]:
@@ -1020,6 +476,107 @@ class Engine:
             seen[(kind, tid)] = choice
         self.store.decision(kind, choice, reason, tid, data)
 
+    def _hold(self, code: str, text: str, tid: str | None = None, blocks: str = "start", clears_when: str = "",
+              stage: str | None = None, data: dict | None = None) -> None:
+        """Record why a rule holds, skips or limits a start this tick (the queue contract, docs/queue.md).
+        `tid` None = the reason holds every ticket. Never raises: an explanation must not change the flow."""
+        try:
+            self.reasons.add(code, text, [tid] if tid else [], blocks, clears_when, stage, data)
+        except Exception:
+            pass
+
+    def _merge_holds(self) -> None:
+        """Say why every ready_to_merge ticket is still not merged (blocks="merge"), and why the release waits
+        (blocks="release"). Read-only: derived from the state the merge path leaves behind; decisions unchanged."""
+        g = self.cfg.git
+        ready = [t for t in self.board.tickets() if t.status == "ready_to_merge"]
+        if ready:
+            in_check = {m for c in self._merges.values() for m in c["members"]} | set(self._merges)
+            slot_free = self._merge_slot_free()
+            blocker = self._resolver_blocker() if self._parked_merge else None
+        for t in ready:
+            def hold(code, text, clears="", data=None):
+                self._hold(code, text, t.id, blocks="merge", clears_when=clears, stage="ready_to_merge", data=data)
+            if not t.meta.get("branch"):
+                hold("no_branch", "ready to merge but it has no branch", "a person fixes the ticket")
+                continue
+            todo, waiting = self.ship_state(t)
+            if t.id in in_check:
+                hold("merge_check", "its merge is prepared and being verified in the background",
+                     "the verify command ends")
+            elif self._landing and str(self._landing) == t.id:
+                hold("merge_lane", "landing on the base branch right now", "the push is done")
+            elif t.id in self._parked_merge:
+                hold("parked_resolver", "its merge conflicts and waits for the conflict resolver"
+                     + (f" ({blocker})" if blocker else ""), blocker or "the resolver starts",
+                     {"why": self._parked_merge[t.id].get("why")})
+            elif waiting:
+                hold("ships_with", "ships together with " + ", ".join(waiting) + ", which are not ready yet",
+                     "all partners are ready_to_merge", {"partners": waiting})
+            elif not g.auto_merge:
+                hold("auto_merge_off", "git.auto_merge is off: needs you to merge it", "you merge the branch")
+            elif self._runner_gate_closed():
+                hold("docker_gate", "Docker is not working: no merge can start", "Docker works again")
+            elif self._landing:
+                hold("merge_lane", f"one lane: {self._landing} is landing", f"{self._landing} has landed")
+            elif self._merges and not slot_free:
+                hold("merge_slots", f"{', '.join(sorted(self._merges))} already merging: no room for another "
+                     "(max_background or machine load)", "a merge in flight ends")
+            elif self._merges:
+                hold("merge_lane", f"one lane: {', '.join(sorted(self._merges))} merging", "that merge ends")
+            else:
+                hold("merge_retry", "its merge did not finish; koi tries again next tick", "the next attempt")
+        try:
+            if not self._unreleased_ids():
+                return
+            if (ids := self._merges_in_flight()):
+                self._hold("release_merge_in_flight", f"waits for the merge in flight ({', '.join(ids)})",
+                           blocks="release", clears_when="the merge ends")
+            if self.store.get("release_failed_msg") and self.store.get("release_failed_at"):
+                self._hold("release_failed", "the last release attempt failed: " + str(
+                    self.store.get("release_failed_msg"))[:200], blocks="release", clears_when="the next retry")
+            last = self._last_release_decision()
+            if last and last["action"] != "release":
+                self._hold("release_wait", str(last["reason"]), blocks="release",
+                           data={"action": last["action"], "blocked": bool(last.get("blocked"))})
+            elif last and g.release != "auto":
+                self._hold("release_wait", "git.release is manual: " + str(last["reason"]), blocks="release",
+                           clears_when="you run koi release")
+        except Exception:
+            pass
+
+    def save_queue_snapshot(self) -> None:
+        """Build the queue snapshot (rank + reasons per ticket) and keep it under store key `queue`.
+        Plain code; an error logs one `queue_error` event and never stops the tick."""
+        try:
+            self._merge_holds()
+            tickets = self.board.tickets()
+            runs = [{"ticket_id": r["ticket_id"], "role": r["role"], "since": r["started_at"],
+                     "model": "no AI" if self.is_command_role(r["role"]) else r["model"]}
+                    for r in self.store.active_runs()]
+            for t in tickets:  # a full check runs in the background pool: no AI, no run row
+                if self.store.get(f"check:{t.id}") and all(x["ticket_id"] != t.id for x in runs):
+                    runs.append({"ticket_id": t.id, "role": "check", "since": None, "model": "no AI"})
+            until = None
+            try:
+                until = self.paused_until()
+            except ValueError:
+                pass
+            now = dt.datetime.now(dt.timezone.utc).isoformat()
+            snap = queue_mod.snapshot(
+                tickets, runs, self.reasons, self.ranked, now,
+                {"agents_max": self.cfg.billing.max_parallel, "started": self.started_tick,
+                 "changes_at": until.isoformat() if until and until > dt.datetime.now(dt.timezone.utc) else None,
+                 "statuses": [s.id for s in self.cfg.workflow.stages if s.id != END],
+                 "active": self.active})
+            self.store.set("queue", json.dumps(snap))
+        except Exception as e:
+            self.store.event("queue_error", f"{type(e).__name__}: {e}")
+
+    def _first_coding_status(self) -> str | None:
+        wf = self.cfg.workflow
+        return next((s.id for s in wf.stages if any(r in CODING_ROLES for r in s.roles)), None)
+
     def _start_reason(self, t: Ticket, role: str) -> str:
         why = []
         if t.kind == "bug":
@@ -1053,9 +610,13 @@ class Engine:
 
         Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
+        self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         if self.store.get("paused") == "1":
+            self._hold("paused", "koi is paused: nothing starts", clears_when="until you resume (koi resume)")
             return []
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
+            self._hold("docker_gate", "Docker is not working: no run can start",
+                       clears_when="when Docker answers again")
             return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
         tickets = self.board.tickets()
@@ -1102,42 +663,85 @@ class Engine:
         wip_full = merging > max(0, int(getattr(self.cfg.limits, "max_merging", 2)))
         out = []
         # `touches` is a preference (non-overlapping first within a priority) plus a cap per file
-        remaining = [t for t in tickets if t.id not in busy and not self.store.get(f"check:{t.id}")
-                     and self.ready(t, tickets)]
+        remaining = []
+        status_of = {x.id: x.status for x in tickets}
+        for t in tickets:
+            if t.id in busy:
+                continue
+            if self.store.get(f"check:{t.id}"):
+                self._hold("check_running", "the full check is running; the ticket moves on when it ends",
+                           t.id, clears_when="when the check finishes")
+            elif self.ready(t, tickets):
+                remaining.append(t)
+            elif t.status in self.active:
+                open_deps = [d for d in t.depends_on if status_of.get(d) != "done"]
+                self._hold("depends_on", "waits for " + ", ".join(open_deps), t.id,
+                           clears_when="when " + ", ".join(open_deps) + " is done", data={"deps": open_deps})
+            elif t.status not in ("done", "dropped", "split", "ready_to_merge", END):
+                self._hold(f"status:{t.status}", f"is {t.status.replace('_', ' ')}: koi does not start it", t.id,
+                           clears_when="when a person moves it on" if t.status == NEEDS_HUMAN else "")
+        self.ranked = []
         while remaining:
             # order: bug fixes first, then priority (1 before 5), then closer to done (later workflow
             # stage), then fewer overlapping files (touches), then ticket number (T-232)
-            t = min(remaining, key=lambda t: (t.kind != "bug", t.priority,
-                                              -self.cfg.workflow.depth(t.status),
-                                              overlap_count(t) > 0, t.number))
+            keys = {x.id: {"bug": x.kind == "bug", "priority": x.priority,
+                           "depth": self.cfg.workflow.depth(x.status), "overlap": overlap_count(x) > 0,
+                           "number": x.number} for x in remaining}
+            t = min(remaining, key=lambda x: queue_mod.sort_tuple(keys[x.id]))
             remaining.remove(t)
             role = self.role_for(t)
-            if role is None or per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
+            self.ranked.append({"id": t.id, "rank": len(self.ranked) + 1, "key": keys[t.id], "role": role})
+            if role is None:
+                self._hold("no_role", "no agent is set for this stage", t.id)
+                continue
+            if per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
+                self._hold("role_limit", f"{per_role.get(role, 0)} {role} run(s) already; limit is "
+                           f"{self._role_cfg(role).max_parallel}", t.id, clears_when=f"when a {role} run ends",
+                           data={"role": role})
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
+                until = self.paused_until()
+                self._hold("usage_gate", "waiting for tokens: only shell-command stages run", t.id,
+                           clears_when=f"at {until.astimezone().strftime('%a %H:%M')}" if until else "")
                 continue
             if wip_full and role in CODING_ROLES:
+                self._hold("wip_full", f"{merging} tickets wait in Merging (limit {self.cfg.limits.max_merging})",
+                           t.id, clears_when="when the Merging queue shrinks", stage=self._first_coding_status(),
+                           data={"merging": merging})
                 self._decide("start", "wait", f"build waits: {merging} tickets wait in Merging "
                              f"(limits.max_merging={self.cfg.limits.max_merging})", t.id, once=True)
                 continue
             if self.image_rebuild_holds(role):
+                self._hold("image_rebuild", f"{role} waits: the agent image is stale and is being rebuilt", t.id,
+                           clears_when="when the image rebuild ends")
                 self._decide("start", "wait", f"{role} waits: the agent image is stale and is being rebuilt",
                              t.id, once=True)
                 if routines.load_state(self, "image_rebuild_after_release").get("last_result") != f"{role} held":
                     routines.report(self, "image_rebuild_after_release", True, f"{role} held")
                 continue
             if held_by := pp_hold(t):
+                self._hold("pingpong", f"its files overlap the conflicting pair {held_by}", t.id,
+                           clears_when="when both landed", data={"pair": held_by})
                 self._decide("start", "wait", f"{role} waits: its files overlap the ping-pong pair {held_by} "
                              "(they conflicted twice); it starts when both landed", t.id, once=True)
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
+                self._hold("plan_ahead", f"enough tickets are planned ahead (limit {self.cfg.limits.plan_ahead})",
+                           t.id, clears_when="when a planned ticket starts building")
                 continue
             if self.budget.ticket_over_budget(t.id):
+                self._hold("ticket_budget", "the ticket budget is used up", t.id)
                 self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")
                 continue
             fresh = is_fresh(t)
             if fresh and at_cap(t):
+                held = sorted({hid for hid, ht in holders if hid != t.id
+                               and touches_overlap(ops.effective_touches(self.cfg.repo, t), ht)})
+                self._hold("same_files", f"{cap} tickets in flight already touch the same files: "
+                           + ", ".join(held), t.id, clears_when="when one of them merges",
+                           data={"holders": held, "cap": cap})
+                self.file_capped += 1
                 self._decide("start", "wait", f"{role} waits: max_same_file={cap} tickets in flight already "
                              "touch the same files", t.id, once=True)
                 continue
@@ -1165,6 +769,8 @@ class Engine:
             if g.reason != self._tool_gate_reason.get(tool):
                 self._tool_gate_reason[tool] = g.reason
                 self.store.event("budget", g.reason)
+            self._hold("tool_gate", g.reason or f"the {tool} budget is used up", t.id,
+                       clears_when=f"at {g.resume_at.astimezone().strftime('%a %H:%M')}" if g.resume_at else "")
             return False
         self._tool_gate_reason.pop(tool, None)
         return self.try_start(t, role)
@@ -1197,6 +803,7 @@ class Engine:
     def try_start(self, t: Ticket, role: str, tool_override: str | None = None) -> bool:
         try:
             self.start_run(t, role, tool_override)
+            self.started_tick.append(t.id)
             return True
         except (executors.UnknownExecutorError, executors.McpUnsupportedError) as e:  # a tool this koi cannot run: a human picks another one
             self.notify(f"{t.id}: could not start {role}: {e}", t.id, kind="error")
@@ -1330,6 +937,9 @@ class Engine:
     def prepare_schedule(self) -> list[str]:
         """Steps before any start, run by Supervisor.schedule (T-323): close split
         parents, settle brain notes, finish-first. Returns the ids whose slot stays reserved for the resolver."""
+        self.reasons.clear()
+        self.ranked = []  # paused ticks return before candidates() sets it (no stale rank)
+        self.started_tick = []
         self._close_split_parents()
         self._settle_brain_pending()
         return self._finish_first()
@@ -3690,720 +3300,8 @@ class Engine:
         self.notify(f"{tid}: the conflict resolver changed lines outside the conflict ({files}); "
                     "the resolution diff is in its handoffs for review", tid, kind="conflict")
 
-    # ------------------------------------------------------ integrate early
-    def integrate_early(self, merged_ids: list[str] | None = None, only: list[str] | None = None,
-                        wait: bool = True) -> dict[str, str]:
-        """Merge the work branch INTO every other in-flight ticket branch (no AI, never forced, never rebased).
-
-        Tickets with a running agent are skipped (their workspace owns the branch) and remembered in the
-        `integrate_pending` state key; `finish_run` retries them when their run ends. `only` limits the pass
-        to those ticket ids. With `wait=False` the git work goes to the background pool (`refresh:<id>`,
-        `poll_background` applies it) and a ticket's result is "queued" (or "busy"/"running" as below).
-        Returns {ticket id: "clean" | "conflict" | "uptodate" | "busy" | "error" | "queued"}."""
-        g, repo = self.cfg.git, self.cfg.repo
-        if not g.integrate_early:
-            return {}
-        skip = set(merged_ids or [])
-        busy = {r["ticket_id"] for r in self.store.active_runs()}
-        pending = set(json.loads(self.store.get("integrate_pending") or "[]"))
-        remote = g.remote if gitops.has_remote(repo, g.remote) else None
-        base = gitops.base_ref(repo, g.remote, g.work_branch)
-        results: dict[str, str] = {}
-        for t in self.board.tickets():
-            branch = t.meta.get("branch")
-            if (t.id in skip or (only is not None and t.id not in only) or t.status not in integrate_statuses(self.cfg.workflow)
-                    or self._hotfix_lane(t) or not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}")):
-                if only is not None and t.id in only:
-                    pending.discard(t.id)
-                continue
-            if t.id in busy:
-                pending.add(t.id)
-                results[t.id] = "busy"
-                continue
-            if t.id in self._refreshing:  # one refresh per ticket at a time
-                results[t.id] = "queued"
-                continue
-            if not wait:
-                pending.discard(t.id)
-                results[t.id] = "queued" if self._submit_refresh(t, branch, base, remote if g.push else None) else "error"
-                continue
-            pending.discard(t.id)
-            results[t.id] = self._integrate_one(t, branch, base, remote if g.push else None)
-        self.store.set("integrate_pending", json.dumps(sorted(pending)) if pending else None)
-        return results
-
-    def refresh_inflight(self, wait: bool = True) -> dict[str, str]:
-        """Idle job (called by the idle-jobs runner, T-145): fetch, then merge the work branch into every
-        in-flight ticket branch. No AI, no rebase, no force; conflicts only set `conflict_with_base`."""
-        if not self.cfg.git.integrate_early:
-            return {}
-        if wait:
-            self._startup_refreshed = True  # this pass is the refresh; no second one in the background
-        t0 = time.monotonic()
-        try:
-            self.sync_remote(force=True)
-            res = self.integrate_early(wait=wait)
-        except Exception as e:
-            routines.report(self, "branch_refresh", False, f"refresh failed: {e}")
-            raise
-        routines.report(self, "branch_refresh", True, f"{len(res)} branches refreshed", time.monotonic() - t0)
-        return res
-
-    def git_cleanup(self, dry_run: bool = False) -> dict:
-        """Idle job (called by the idle-jobs runner, T-145): delete merged koi/T-* branches, prune, gc."""
-        g, repo = self.cfg.git, self.cfg.repo
-        open_ids = {t.id for t in self.board.tickets() if t.status not in ("done", "dropped")}
-        active = self.store.active_runs()
-        busy = {Path(r["workdir"]) for r in active if "workdir" in r.keys() and r["workdir"]}
-        res = gitclean.cleanup(
-            repo, g.remote, gitops.base_ref(repo, g.remote, g.work_branch),
-            {g.work_branch, g.release_branch, g.base_branch}, self.cfg.runs_dir,
-            open_ids | {r["ticket_id"] for r in active}, busy, push=g.push, dry_run=dry_run)
-        self.store.event("git_cleanup", f"branches={res['branches']} dirs={res['dirs']} errors={len(res['errors'])}")
-        if res["errors"]:
-            self.notify("git cleanup problems: " + "; ".join(res["errors"][:3]), kind="error", push=False)
-        return res
-
-    def _integrate_git(self, t_id: str, branch: str, base: str) -> tuple[str, str]:
-        """The git work of a refresh (safe off the engine thread): merge `base` into `branch` in a scratch ws."""
-        g, repo = self.cfg.git, self.cfg.repo
-        ws = self.cfg.runs_dir / f"integrate-{t_id}"
-        shutil.rmtree(ws, ignore_errors=True)
-        try:
-            return gitops.update_branch(repo, ws, branch, base,
-                                        f"{t_id}: merge {g.work_branch} into {branch} (koi integrate early)")
-        finally:
-            shutil.rmtree(ws, ignore_errors=True)
-
-    def _submit_refresh(self, t: Ticket, branch: str, base: str, remote: str | None) -> bool:
-        self._refreshing[t.id] = {"branch": branch, "remote": remote}
-        if not self.background.submit(f"refresh:{t.id}", lambda: self._integrate_git(t.id, branch, base),
-                                      label="branch refresh", ticket_id=t.id):
-            self._refreshing.pop(t.id, None)
-            return False
-        return True
-
-    def _finish_refresh(self, fin) -> None:
-        ctx = self._refreshing.pop(fin.ticket_id or "", None)
-        if ctx is None:  # cancelled by shutdown
-            return
-        try:
-            t = self.board.get(fin.ticket_id)
-            if fin.error is not None:
-                if isinstance(fin.error, gitops.GitError):
-                    self.store.event("integrate_error",
-                                     f"could not update {ctx['branch']} with {self.cfg.git.work_branch}: {fin.error}", t.id)
-                    return
-                raise fin.error
-            status, info = fin.result
-            self._integrate_apply(t, ctx["branch"], ctx["remote"], status, info)
-        except (KeyError, BrokenTicketError):
-            pass
-        except Exception as e:  # noqa: BLE001 - a refresh never stops the loop
-            self.store.event("integrate_error", f"updating the branch failed: {e}", fin.ticket_id)
-
-    def _integrate_one(self, t: Ticket, branch: str, base: str, remote: str | None) -> str:
-        try:
-            status, info = self._integrate_git(t.id, branch, base)
-        except gitops.GitError as e:
-            self.store.event("integrate_error", f"could not update {branch} with {self.cfg.git.work_branch}: {e}", t.id)
-            return "error"
-        return self._integrate_apply(t, branch, remote, status, info)
-
-    def _integrate_apply(self, t: Ticket, branch: str, remote: str | None, status: str, info: str) -> str:
-        """Record a refresh result: board update, handoff, push (engine thread)."""
-        g, repo = self.cfg.git, self.cfg.repo
-        if status == "conflict":
-            files = ", ".join(info.split())
-            if not t.meta.get("conflict_with_base"):
-                self.board.update(t.id, conflict_with_base=True,
-                                  log=f"branch conflicts with {g.work_branch} ({files}); left unchanged")
-                self.store.event("integrate_conflict", f"{branch} conflicts with {g.work_branch}: {files}", t.id)
-            # no merge from here (T-307): the resolver starts only when the ticket is the head of the merge queue
-            return status
-        changes = {"conflict_with_base": False} if t.meta.get("conflict_with_base") else {}
-        if status == "uptodate":
-            if changes:
-                self.board.update(t.id, **changes)
-            return status
-        self.board.update(t.id, integrated=info[:12], **changes,
-                          log=f"branch updated with {g.work_branch} ({info[:12]})")
-        self.board.add_handoff(t.id, "coordinator", (
-            f"# {t.id} · coordinator\n## Branch updated\nkoi merged the latest {g.work_branch} into {branch} "
-            f"({info[:12]}) so you work on fresh code. Your checkout already contains it; nothing to do. "
-            "The ticket status did not change.\n"))
-        self.store.event("integrated", f"{branch} updated with {g.work_branch} ({info[:12]})", t.id)
-        if remote and gitops.ref_exists(repo, f"refs/remotes/{remote}/{branch}"):
-            try:
-                gitops.push(repo, remote, branch, force_with_lease=False)
-            except gitops.GitError as e:
-                self.store.event("integrate_error", f"push of updated {branch} failed: {e}", t.id)
-        return status
-
-    def _merge_order(self, base: str) -> list[Ticket]:
-        """Ready tickets in the order they are merged: bugs/hotfixes, then clean merges, then conflicted ones
-        (board order within each group), so one conflict waiting for the resolver starves nobody."""
-        ready = [t for t in self.board.tickets() if t.status == "ready_to_merge" and t.meta.get("branch")]
-        for gone in set(self._parked_merge) - {t.id for t in ready}:
-            self._unpark_merge(gone)
-        if len(ready) < 2:
-            return ready
-
-        def rank(t: Ticket) -> int:
-            if self._resolver_budget_spent(t.id):
-                return -1  # resolver budget spent: lands next, without a resolver (T-307)
-            urgent = t.kind == "bug" or self._hotfix_lane(t)
-            conflicted = (t.id in self._parked_merge
-                          or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
-            return (0 if urgent else 1) * 2 + (1 if conflicted else 0)
-        ordered = sorted(ready, key=rank)
-        for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back (T-308)
-            ids = [t.id for t in ordered]
-            if a in ids and b in ids:
-                i, j = sorted((ids.index(a), ids.index(b)))
-                ordered.insert(i + 1, ordered.pop(j))
-        return ordered
-
-    def sync_remote(self, force: bool = False) -> None:
-        now = dt.datetime.now(dt.timezone.utc)
-        if not force and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
-            return
-        self._last_remote_sync = now
-        g = self.cfg.git
-        if gitops.has_remote(self.cfg.repo, g.remote):
-            try:
-                gitops.fetch_remote(self.cfg.repo, g.remote)
-            except gitops.GitError as e:
-                self.store.event("error", f"fetch failed: {e}")
-        base = gitops.base_ref(self.cfg.repo, g.remote, g.work_branch)
-        remote_ok = gitops.has_remote(self.cfg.repo, g.remote)
-        for t in self._merge_order(base):
-            if t.status == "ready_to_merge" and t.meta.get("branch"):
-                try:
-                    t = self.board.get(t.id)  # a group merge earlier in this loop may have finished it
-                except (KeyError, BrokenTicketError):
-                    continue
-                if t.status != "ready_to_merge" or not t.meta.get("branch"):
-                    continue
-                branch = t.meta["branch"]
-                if gitops.is_merged(self.cfg.repo, branch, self._base_ref(t), t.id):
-                    self._judge_merged(t.id)
-                    self._unpark_merge(t.id)
-                    self.board.update(t.id, status="done", log="merged")
-                    if (why := self._blocking_why(t.id)):
-                        self._needs_human(self.board.get(t.id), why, return_to="done")
-                    self.notify(f"{t.id} “{t.title}” merged ✔", t.id, kind="done", push=False)
-                    if not self._hotfix_lane(t):  # a hotfix is released on its own, not with the next release
-                        self._note_unreleased(t.id)
-                    self.apply_brain(t)
-                elif self.ship_state(t)[1]:
-                    continue  # waits for its ships_with partners
-                elif g.auto_merge:
-                    if t.id in self._parked_merge and self._resolver_blocker():
-                        continue  # still waiting for the resolver: the others go first
-                    self.merge(t)  # an earlier auto-merge did not finish: try again
-                elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
-                    self.publish(t)  # an earlier push failed (e.g. no access yet): try again
-        self._check_conflicts(base)
-        if not self._startup_refreshed:  # after a restart: bring the in-flight branches up to date, in the background
-            self._startup_refreshed = True
-            try:
-                res = self.integrate_early(wait=False)
-                routines.report(self, "branch_refresh", True, f"startup refresh: {len(res or {})} branches")
-            except Exception as e:  # noqa: BLE001
-                self.store.event("integrate_error", f"refreshing in-flight branches failed: {e}")
-                routines.report(self, "branch_refresh", False, f"refreshing in-flight branches failed: {e}")
-
-    def _check_conflicts(self, base: str) -> None:
-        """Send tickets whose branch no longer merges onto the base back to the programmer."""
-        busy = {r["ticket_id"] for r in self.store.active_runs()}
-        for t in self.board.tickets():
-            branch = t.meta.get("branch")
-            if (t.status not in ("review", "testing", "ready_to_merge") or not branch or t.id in busy
-                    or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}")):
-                continue
-            lane = self._hotfix_lane(t)
-            if self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver and not lane:
-                continue  # merge() handles it (rules, resolver, then the programmer), also for review/testing
-            onto = self.cfg.git.release_branch if lane else self.cfg.git.work_branch
-            ref = self._base_ref(t) if lane else base
-            if gitops.merges_cleanly(self.cfg.repo, branch, ref) is False:
-                try:
-                    sha = gitops.git("rev-parse", ref, cwd=self.cfg.repo)
-                except gitops.GitError:
-                    sha = None
-                self._conflict(t, f"branch {branch} no longer merges cleanly onto {onto}: "
-                                  f"programmer, rebase onto {onto} (in your workspace it is also called "
-                                  "origin/main) and resolve the conflicts", sha)
-                self.notify(f"{t.id} “{t.title}” conflicts with {onto}; sent back to rebase",
-                            t.id, kind="conflict", push=False)
-
-    # --------------------------------------------------------------- release
-    def _note_unreleased(self, tid: str) -> None:
-        ids = self._unreleased_ids()
-        if tid not in ids:
-            self.store.set("unreleased_tickets", json.dumps(ids + [tid]))
-        self.store.set("release_last_merge_at", _now())
-
-    def _ticket_or_none(self, tid: str):
-        try:
-            return self.board.get(tid)
-        except (KeyError, BrokenTicketError):
-            return None
-
-    def _unreleased_ids(self) -> list[str]:
-        try:
-            ids = json.loads(self.store.get("unreleased_tickets") or "[]")
-        except json.JSONDecodeError:
-            return []
-        return [str(i) for i in ids] if isinstance(ids, list) else []
-
-    def unreleased_tickets(self) -> list[Ticket]:
-        """Done tickets merged since the last release, in merge order."""
-        out = []
-        for tid in self._unreleased_ids():
-            try:
-                t = self.board.get(tid)
-            except (KeyError, BrokenTicketError):
-                continue  # a broken file is reported by the board scan, not here
-            if t.status == "done":
-                out.append(t)
-        return out
-
-    def release(self, version: str | None = None, by: str = "manual") -> str:
-        """Release the work branch: merge back release-branch hotfixes, bump versions, roll the changelog,
-        with a work branch: one `--no-ff` merge commit `Release vX.Y.Z` on the release branch, verify, tag, push both branches. Never forces.
-
-        Everything happens in a fresh workspace; nothing is published unless every step succeeded.
-                Only one release runs per project (a lock file); a second caller gets release_mod.ReleaseBusy.
-        Returns the version. Raises release_mod.ReleaseError or gitops.GitError.
-        """
-        from koi import release as release_mod
-
-        g = self.cfg.git
-        lock = release_mod.ReleaseLock(self.cfg.release_lock_path, by, (g.verify_timeout_min + 30) * 60)
-        with lock:  # not held over the notify and the self-update (that may exec koi with this pid)
-            if lock.stale_reason:
-                self.store.event("release_lock_stale", lock.stale_reason)
-            new_version, tag, included = self._release_locked(version)
-        work, rel = g.work_branch, g.release_branch
-        ids = [t.id for t in self.unreleased_tickets() if t.id in included]
-        for i in ids:
-            self._mirror_notify(i, "released")
-        self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
-        self.store.set("release_failed_at", None)
-        self.store.set("release_failed_msg", None)
-        self.store.set("release_blocked_since", None)
-        where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
-        self.notify(f"{self.cfg.name} released {tag} ({where})"
-                    + (f": {', '.join(ids)}" if ids else ""), kind="release")
-        if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
-            self._self_update_after_release(tag)
-        return new_version
-
-    def _release_locked(self, version: str | None) -> tuple[str, str, list[str]]:
-        """The release itself, in a workspace of its own; the caller holds the release lock."""
-        from koi import release as release_mod
-
-        g, repo = self.cfg.git, self.cfg.repo
-        work, rel = g.work_branch, g.release_branch
-        remote = g.remote if gitops.has_remote(repo, g.remote) else None
-        for old in [self.cfg.runs_dir / "release", *self.cfg.runs_dir.glob("release-*")]:
-            shutil.rmtree(old, ignore_errors=True)  # leftovers: only the lock holder releases
-        ws = self.cfg.runs_dir / f"release-{os.getpid()}-{uuid.uuid4().hex[:8]}"
-        included = self._unreleased_ids()
-        try:
-            if remote:
-                gitops.fetch_remote(repo, remote)
-            gitops.ensure_work_branch(repo, remote, work, rel)
-            work_ref = gitops.base_ref(repo, g.remote, work)
-            author, tr = self._identity([self._ticket_or_none(i) for i in included],
-                                        lead=coauthor.project_human(repo, g.co_author), release=True)
-            gitops.prepare_workspace(repo, ws, work_ref, None, tr, author)
-            rel_sha = gitops.git("rev-parse", "HEAD", cwd=ws)
-            if work != rel:
-                rel_ref = gitops.base_ref(repo, g.remote, rel)
-                if not gitops.ref_exists(repo, rel_ref):
-                    raise release_mod.ReleaseError(f"release branch {rel} does not exist")
-                gitops.git("fetch", "-q", str(repo), f"+{rel_ref}:refs/koi/release", cwd=ws)
-                rel_sha = gitops.git("rev-parse", "refs/koi/release", cwd=ws)
-                if gitops.unreleased_commits(ws, "refs/koi/release", "HEAD"):  # hotfix on the release branch
-                    label = gitops.last_tag(repo, rel_sha) or rel_sha[:7]
-                    ok, info = gitops.merge_into_workspace(ws, "refs/koi/release",
-                                                           f"Merge {rel} ({label}) into {work}")
-                    if not ok:
-                        raise release_mod.ReleaseError(
-                            f"{rel} has commits {work} lacks and they conflict with {work}; merge {rel} into "
-                            f"{work} by hand, then release again. Conflicting files:\n{info}")
-            last = gitops.last_tag(repo)
-            since = "refs/koi/release" if work != rel else (f"refs/tags/{last}" if last else None)
-            if since and not gitops.unreleased_commits(ws, "HEAD", since):
-                raise release_mod.ReleaseError(f"nothing to release: {work} has no commits since the last release")
-            changelog = ws / "CHANGELOG.md"
-            if not changelog.is_file():
-                raise release_mod.ReleaseError("nothing to release: there is no CHANGELOG.md")
-            text = changelog.read_text()
-            tag_text = gitops.git("show", f"refs/tags/{last}:CHANGELOG.md", cwd=repo, check=False) if last else ""
-            text, moved = release_mod.repair_changelog(text, tag_text)
-            for tid in gitops.merged_ticket_ids(ws, "HEAD", since):  # merged per git, missing from the list
-                t = self._ticket_or_none(tid)
-                if t and t.status == "done" and tid not in included:
-                    included.append(tid)
-            generated: list[str] = []
-            if not release_mod.unreleased_lines(text):  # merged without a changelog line: use the titles
-                for tid in included:
-                    t = self._ticket_or_none(tid)
-                    if t:
-                        generated.append(f"- {t.title} ({t.id})")
-                if generated:
-                    text = release_mod.add_unreleased(text, generated)
-            if moved or generated:
-                self.store.event("changelog_repair", f"moved {len(moved)} line(s) to Unreleased, generated {len(generated)}")
-            new_version = release_mod.next_version(text, last, version)
-            tag = f"v{new_version}"
-            if gitops.ref_exists(repo, f"refs/tags/{tag}") or (
-                    remote and gitops.git("ls-remote", "--tags", remote, f"refs/tags/{tag}", cwd=repo)):
-                raise release_mod.ReleaseError(f"tag {tag} already exists")
-            changelog.write_text(release_mod.roll_changelog(text, new_version, dt.date.today().isoformat()))
-            release_mod.bump_files(ws, new_version)
-            gitops.git("add", "-A", cwd=ws)
-            split = work != rel
-            gitops.git("commit", "-q", "-m", f"Release prep {tag}" if split else f"Release {tag}", cwd=ws)
-            work_tip = gitops.git("rev-parse", "HEAD", cwd=ws)
-            notes = release_mod.section_text(changelog.read_text(), new_version)
-            partial = self._partial_release_lines(included)
-            if partial:
-                notes = (notes + "\n\n" if notes else "") + "Partly finished ideas:\n\n" + "\n".join(partial)
-            if split:  # ONE merge commit on the release branch: first-parent history = list of releases
-                if not gitops.is_ancestor(ws, rel_sha, "HEAD"):
-                    raise release_mod.ReleaseError(f"release branch {rel} is not an ancestor of {work}")
-                gitops.git("checkout", "-q", "--detach", "refs/koi/release", cwd=ws)
-                message = f"Release {tag}\n\n{notes}" if notes else f"Release {tag}"
-                ok, info = gitops.merge_into_workspace(ws, work_tip, message)
-                if not ok:
-                    raise release_mod.ReleaseError(f"could not merge {work} into {rel} for the release: {info}")
-            if g.verify_command:
-                # same CPUs and xdist as a merge verify (the whole suite, not related-first): serial on an
-                # agent's CPUs this took ~9 min on koi itself
-                cmd, cpus = self._verify_plan(ws, related=False)
-                code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
-                problem = runner_health.infra_result(code, output) if code != 0 and self.cfg.runner.kind == "docker" else None
-                if problem is not None:
-                    self._runner_infra(problem, None)
-                    raise release_mod.ReleaseError(f"Docker cannot start containers: {problem.reason}")
-                if code != 0:
-                    raise release_mod.ReleaseError(f"`{g.verify_command}` failed on the release (exit {code}); "
-                                                   f"nothing was published.\n{output[-1500:]}")
-            gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
-            sha = gitops.git("rev-parse", "HEAD", cwd=ws)
-            self._publish_release(ws, sha, tag, remote, [work] if work == rel else [rel, work])
-        finally:
-            shutil.rmtree(ws, ignore_errors=True)
-        return new_version, tag, included
-
-    def _partial_release_lines(self, included: list[str]) -> list[str]:
-        """`part N of M of T-x` lines for released tickets whose parent idea still has open children."""
-        from koi import release as release_mod
-
-        try:
-            everything = self.board.tickets()
-        except Exception:  # noqa: BLE001 - release notes are optional
-            return []
-        counts: dict[str, list[int]] = {}
-        parents: dict[str, str | None] = {}
-        for t in everything:
-            parent = t.meta.get("parent")
-            parent = str(parent) if parent else None
-            parents[t.id] = parent
-            if parent and t.status != "dropped":
-                c = counts.setdefault(parent, [0, 0])
-                c[1] += 1
-                c[0] += t.status == "done"
-        pairs = [(i, parents.get(i)) for i in included]
-        return release_mod.partial_notes(pairs, {k: (v[0], v[1]) for k, v in counts.items()})
-
-    def self_update_ready(self, tag: str) -> bool:
-        """True when koi's checkout is on the release branch and exactly at `tag` (no notify)."""
-        repo, rel = self.cfg.repo, self.cfg.git.release_branch
-        head = gitops.git("rev-parse", "HEAD", cwd=repo, check=False)
-        tagged = gitops.git("rev-list", "-n1", f"refs/tags/{tag}", cwd=repo, check=False)
-        return bool(gitops.current_branch(repo) == rel and head and head == tagged)
-
-    def _self_update_after_release(self, tag: str) -> None:
-        """koi's own checkout follows the release branch: if it is on it (and now at the release), restart."""
-        if self.self_update_ready(tag):
-            self.self_updated = True
-        else:
-            rel = self.cfg.git.release_branch
-            self.notify(f"{self.cfg.name}: released {tag}, but koi's checkout is not on {rel} at the release "
-                        f"(or has local changes), so koi did not restart; update it by hand.", kind="release_failed")
-
-    def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str]) -> None:
-        """Bring the release commit and tag into the host repo and move the branches; one atomic push."""
-        repo = self.cfg.repo
-        ref = f"refs/koi/publish/{tag}"  # per tag: never shared with another publish
-        gitops.git("fetch", "-q", str(ws), f"+{sha}:{ref}", f"refs/tags/{tag}:refs/tags/{tag}", cwd=repo)
-        try:
-            if remote:
-                # plain push (no +, no lease): the remote refuses anything but a fast-forward; all or nothing
-                gitops.git("push", "-q", "--atomic", remote,
-                           *[f"{ref}:refs/heads/{b}" for b in branches], f"refs/tags/{tag}", cwd=repo)
-                gitops.fetch_remote(repo, remote)
-                for b in branches:
-                    gitops.fast_forward_checkout(repo, remote, b)
-            else:
-                for b in branches:
-                    gitops.advance_local_branch(repo, b, ref)
-        except gitops.GitError:
-            gitops.git("tag", "-d", tag, cwd=repo, check=False)
-            raise
-        finally:
-            gitops.git("update-ref", "-d", ref, cwd=repo, check=False)
-
-    def _release_idle(self, everything: list) -> tuple[bool, bool]:
-        """(idle, blocked_long): no ticket in an open status; only needs_human ones left and the newest is old."""
-        open_status = {"backlog", "planned", "in_progress", "review", "testing", "merging"}
-        if any(t.status in open_status for t in everything):
-            return False, False
-        hours = self.cfg.git.release_idle_blocked_hours
-        stuck = [t for t in everything if t.status == "needs_human"]
-        if not stuck:
-            return True, False
-        if not hours:
-            return False, False
-        newest = None
-        for t in stuck:
-            raw = t.meta.get("updated")
-            try:
-                when = raw if isinstance(raw, dt.datetime) else dt.datetime.fromisoformat(str(raw))
-            except ValueError:
-                continue
-            newest = when if newest is None or when > newest else newest
-        if newest is None:
-            return False, False
-        return False, dt.datetime.now(newest.tzinfo) - newest >= dt.timedelta(hours=hours)
-
-    def _release_inputs(self) -> tuple[list, list[str], dict[str, list[str]], int, str, bool, bool]:
-        """(tickets, unreleased changelog lines, open children by parent, commits, work-branch sha, idle,
-        blocked_long)."""
-        from koi import release as release_mod
-
-        g, repo = self.cfg.git, self.cfg.repo
-        pending = self.unreleased_tickets()
-        try:
-            g_since = (f"refs/heads/{g.release_branch}" if g.work_branch != g.release_branch
-                       else (f"refs/tags/{self._last_tag()}" if self._last_tag() else None))
-            have = {t.id for t in pending}
-            for tid in gitops.merged_ticket_ids(repo, f"refs/heads/{g.work_branch}", g_since):
-                t = self._ticket_or_none(tid)
-                if t and t.status == "done" and tid not in have:
-                    pending.append(t)
-                    have.add(tid)
-        except gitops.GitError:
-            pass
-        everything = self.board.tickets()
-        by_id = {t.id: t for t in everything}
-        open_children: dict[str, list[str]] = {}
-        for t in everything:
-            parent = t.meta.get("parent")
-            if parent and t.status != "done":
-                open_children.setdefault(str(parent), []).append(t.id)
-        tickets = []
-        for t in pending:
-            pend = [p for p in t.ships_with if p in by_id and by_id[p].status != "done"]
-            parent = t.meta.get("parent")
-            tickets.append(release_mod.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend, t.kind))
-        ref = f"refs/heads/{g.work_branch}"
-        sha = gitops.git("rev-parse", "--verify", "-q", ref, cwd=repo, check=False)
-        lines: list[str] = []
-        commits = 0
-        if sha:
-            text = gitops.git("show", f"{ref}:CHANGELOG.md", cwd=repo, check=False)
-            lines = release_mod.unreleased_lines(text)
-            since = (f"refs/heads/{g.release_branch}" if g.work_branch != g.release_branch
-                     else (f"refs/tags/{self._last_tag()}" if self._last_tag() else None))
-            if since and gitops.ref_exists(repo, since):
-                commits = len(gitops.unreleased_commits(repo, ref, since))
-        idle, blocked_long = self._release_idle(everything)
-        return tickets, lines, open_children, commits, sha, idle, blocked_long
-
-    def _last_tag(self) -> str | None:
-        try:
-            return gitops.last_tag(self.cfg.repo)
-        except Exception:
-            return None
-
-    def _ask_release_model(self, tickets: list, lines: list[str], prompt: str) -> tuple[bool, str]:
-        """Ask the small model (injectable: `self.release_model_fn(prompt, model) -> text`). Any failure: no."""
-        from koi import release as release_mod
-
-        try:
-            fn = self.release_model_fn or release_mod.ask_model
-            answer = release_mod.parse_answer(fn(prompt, self.cfg.models.small))
-        except Exception as e:  # timeouts, missing CLI, bad JSON: never release on an error
-            return False, f"model call failed ({type(e).__name__}); waiting"
-        if answer is None:
-            return False, "model answer not understood; waiting"
-        return answer
-
-    def _decide_release(self) -> tuple[Any, bool]:
-        """(decision, changed): the rules (and the model when unsure); `changed` = the inputs differ from last time."""
-        import hashlib
-
-        from koi import release as release_mod
-
-        g = self.cfg.git
-        tickets, lines, open_children, commits, sha, idle, blocked_long = self._release_inputs()
-        settled = self._release_settled()
-        key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent, t.kind] for t in tickets], default=str).encode()
-                           + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
-                                         g.release_ask_model, idle, blocked_long, settled], sort_keys=True).encode()).hexdigest()
-        last = self._last_release_decision()
-        if key == self.store.get("release_decision_key") and last:
-            d = release_mod.Decision(last["action"], last["reason"], bool(last.get("blocked")))
-            return self._apply_max_wait(d), False
-        d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
-                               idle, blocked_long, settled, g.release_debounce_minutes)
-        data: dict[str, Any] = {"tickets": [f"{t.id} {t.title}" for t in tickets], "lines": lines[:40],
-                                "open_children": open_children, "commits": commits}
-        if d.action == "unsure":
-            if not lines:
-                d = release_mod.Decision("wait", "no unreleased changelog lines to judge (not asking the model)", True)
-            elif g.release == "auto" and g.release_ask_model:
-                prompt = release_mod.release_prompt(data["tickets"], lines)
-                data["prompt"] = prompt
-                yes, why = self._ask_release_model(tickets, lines, prompt)
-                d = release_mod.Decision("release" if yes else "wait", f"small model: {'yes' if yes else 'no'}, {why}",
-                                         not yes)
-            else:
-                d = release_mod.Decision("wait", d.reason + " (not asking the model)", True)
-        self.store.set("release_decision_key", key)
-        self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason,
-                                                            "blocked": d.blocked}))
-        self.store.event("release_check", f"{d.action}: {d.reason}")
-        self._decide("release", d.action, d.reason, data=data)
-        return self._apply_max_wait(d), True
-
-    def _release_settled(self) -> bool:
-        """The last merge is at least `git.release_debounce_minutes` old (no timestamp or 0 minutes: settled)."""
-        minutes = self.cfg.git.release_debounce_minutes
-        at = self.store.get("release_last_merge_at")
-        if not minutes or not at:
-            return True
-        try:
-            then = dt.datetime.fromisoformat(at)
-        except ValueError:
-            return True
-        return dt.datetime.now(dt.timezone.utc) - then >= dt.timedelta(minutes=minutes)
-
-    def _apply_max_wait(self, d: Any) -> Any:
-        """Track since when finished work waits without a clear signal (`release_blocked_since`: docs-only or
-        unsure); after `git.release_max_wait_days` turn the wait into a release. Never applies to a ships_with
-        wait. Cleared when not blocked (and after a release)."""
-        from koi import release as release_mod
-
-        if not d.blocked:
-            if self.store.get("release_blocked_since"):
-                self.store.set("release_blocked_since", None)
-            return d
-        since = self.store.get("release_blocked_since")
-        if not since:
-            since = _now()
-            self.store.set("release_blocked_since", since)
-        days = self.cfg.git.release_max_wait_days
-        try:
-            waited = dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(since)
-        except ValueError:
-            return d
-        if days and waited >= dt.timedelta(days=days):
-            self.store.event("release_check", f"release: blocked since {since} (max wait {days:g} days)")
-            return release_mod.Decision("release", f"{d.reason}; blocked since {since}, over the {days:g} day max wait: "
-                                        "releasing the finished work")
-        return d
-
-    def _last_release_decision(self) -> dict | None:
-        try:
-            d = json.loads(self.store.get("release_last_decision") or "null")
-        except json.JSONDecodeError:
-            return None
-        return d if isinstance(d, dict) and "action" in d and "reason" in d else None
-
-    def auto_release(self) -> None:
-        """Decide after the work branch or the set of merged tickets changed whether to release (see
-        `release.decide`); `git.release: manual` records the decision but never acts. Releasing uses a scratch
-        checkout, so it may happen while agents run. A failure is retried after `remote_sync_minutes` and notified
-        once per distinct error."""
-        g = self.cfg.git
-        if (ids := self._merges_in_flight()):
-            routines.report(self, "auto_release", True, f"waiting: merge in flight ({', '.join(ids)})")
-            return
-        try:
-            d, changed = self._decide_release()
-        except (gitops.GitError, OSError) as e:
-            self.store.event("release_check_error", str(e)[:300])
-            routines.report(self, "auto_release", False, f"release check failed: {e}")
-            return
-        if g.release != "auto" or d.action != "release":
-            routines.report(self, "auto_release", True, f"{d.action}: {d.reason}")
-            return
-        failed = self.store.get("release_failed_at")
-        now = dt.datetime.now(dt.timezone.utc)
-        if failed and now - dt.datetime.fromisoformat(failed) < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
-            return  # waiting to retry: keep the last (failing) report
-        from koi.release import ReleaseBusy, ReleaseError
-
-        try:
-            version = self.release(by="auto")
-            self._decide("release", "released", f"released v{version}: {d.reason}", None, {"version": version})
-            routines.report(self, "auto_release", True, f"released v{version}")
-        except ReleaseBusy as e:  # another release (manual, button) is running: wait, do not fail
-            routines.report(self, "auto_release", True, f"waiting: {e}")
-        except (ReleaseError, gitops.GitError) as e:
-            msg = str(e)
-            routines.report(self, "auto_release", False, msg,
-                            kind="code" if isinstance(e, ReleaseError) else None)  # a refused release is not an outage
-            same = msg == self.store.get("release_failed_msg")
-            if not same:  # log once per state change, not on every retry
-                self._decide("release", "failed", msg, None, {"retry_minutes": self.cfg.limits.remote_sync_minutes})
-            self.store.set("release_failed_at", now.isoformat())
-            if not same:
-                self.store.set("release_failed_msg", msg)
-                quiet = msg.startswith("nothing to release")
-                self.notify(f"{self.cfg.name}: automatic release did not happen: {msg}", kind="release_failed",
-                            push=not quiet)
-
-    def release_text(self, version: str | None = None, by: str = "manual") -> str:
-        """For `koi release` and Telegram `/release`: release and say what happened, never raises."""
-        from koi.release import ReleaseBusy, ReleaseError
-
-        try:
-            return f"released v{self.release(version, by=by)}"
-        except ReleaseBusy as e:
-            return f"release not started: {e}"
-        except (ReleaseError, gitops.GitError) as e:
-            self.store.event("release_failed", str(e)[:500])
-            return f"release failed: {e}"
-
     # --------------------------------------------------------- human actions
     def retry(self, tid: str) -> Ticket:
         ops.retry(self.board, tid, workflow=self.cfg.workflow)
         return self.board.get(tid)
-
-
-def _now() -> str:
-    return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-
-
-def _tail(path: Path, size: int = 4000) -> str:
-    try:
-        return path.read_text(errors="replace")[-size:]
-    except OSError:
-        return ""
-
-
-def _pr_body(t: Ticket, board: Board) -> str:
-    parts = [f"Ticket **{t.id}**: {t.title}", "", "Built by koi 🐟 (planner → programmer → reviewer → tester).", ""]
-    for h in board.handoffs(t.id)[-3:]:
-        parts += [f"<details><summary>{h.stem}</summary>", "", h.read_text()[:3000], "", "</details>"]
-    return "\n".join(parts)
 

@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Callable
 
 from koi import usage as usage_mod
@@ -32,6 +32,15 @@ class Gate:
     message: str = ""  # short text with the numbers and the setting to change
     setting: str | None = None  # settings key that limited this gate (e.g. `billing.pace`), None if none
     numbers: str = ""  # the numbers behind a slow-down, comma style ("session 52% used, 41% of the window passed")
+    # T-299: root cause (week_pace | session_pace | usage_line | unknown_usage | api_cap | "" = none) and,
+    # for the subscription, one dict per window: name, pct, passed, ahead, full/slow margin points, resets
+    cause: str = ""
+    windows: list = field(default_factory=list)
+    also: str = ""  # numbers of a second window that limits too (the stricter one is this gate)
+
+
+CAUSE_OF_KIND = {"week_pace": "week_pace", "session_pace": "session_pace", "slow_band": "usage_line",
+                 "stop_line": "usage_line", "usage_unknown": "unknown_usage", "api_cap": "api_cap"}
 
 
 def pace_lines(u: usage_mod.Usage, cfg: Config, now: dt.datetime | None = None) -> list[str]:
@@ -69,6 +78,32 @@ class SubscriptionBudget:
         return self._cache
 
     def gate(self, fresh: bool = False) -> Gate:
+        g = self._gate(fresh)
+        g.cause = CAUSE_OF_KIND.get(g.kind, "")
+        u = self._cache
+        if u is not None:
+            g.windows = self.windows_info(u)
+        return g
+
+    def windows_info(self, u: usage_mod.Usage) -> list[dict]:
+        """Each window for the speed details panel: used %, % of the window passed, points ahead and the bands."""
+        b, now = self.cfg.billing, self.clock()
+        out = []
+        for name, w, length, full, slow in ([("session", u.session, SESSION_SECONDS, PACE_MARGIN, PACE_MARGIN + PACE_SLOW_BAND)]
+                                            if u.session else []) + [
+                ("week", w, WEEK_SECONDS, b.pace_week_full, b.pace_week_slow) for w in u.weeks]:
+            passed = ahead = None
+            if w.resets is not None:
+                left = (w.resets - now).total_seconds()
+                if 0 < left <= length:
+                    passed = round((1 - left / length) * 100)
+                    ahead = round(w.pct - passed)
+            out.append({"name": name, "pct": round(w.pct), "passed": passed, "ahead": ahead,
+                        "full": round(full * 100), "slow": round(slow * 100),
+                        "resets": w.resets.isoformat() if w.resets else None})
+        return out
+
+    def _gate(self, fresh: bool = False) -> Gate:
         b = self.cfg.billing
         u = self.usage(fresh)
         if u is None:
@@ -139,6 +174,9 @@ class SubscriptionBudget:
         if not gates:
             return None, covered
         worst = min(gates, key=lambda g: (g.allowed, -(g.resume_at.timestamp() if g.resume_at else 0)))
+        others = [g.numbers for g in gates if g is not worst and g.numbers]
+        if others:  # both windows limit: the stricter one leads, the other is mentioned
+            worst.also = "; ".join(others)
         return worst, covered
 
     def _pace_window(self, name: str, noun: str, w: usage_mod.Window, length_s: int,
