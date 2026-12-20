@@ -113,7 +113,8 @@ def test_mixed_infra_and_real_failure_does_not_escalate(cfg):
     e._fail(e.board.get(t.id), "programmer", "agent said failed")
     t = e.board.get(t.id)
     assert t.meta["attempts"] == 1 and t.status != "backlog"
-    assert e.model_for(t, "programmer") == "sonnet"
+    assert e.model_for(t, "programmer") == "opus"  # one real failure = the last allowed attempt (T-358); infra ones add nothing
+    assert t.meta["infra_failures"] >= 1
 
 
 def test_three_start_failures_ask_a_human(cfg):
@@ -190,3 +191,66 @@ def test_replan_keeps_floor_when_reason_mentions_docker(cfg):
     e.board.update(t.id, attempts=4, role="programmer")
     e._replan(e.board.get(t.id), "reviewer rejected: docker image lacks git")
     assert e.board.get(t.id).meta["min_tiers"]
+
+
+# ------------------------------------------------------------------ T-358: out of turns escalates
+def test_last_allowed_attempt_runs_one_tier_up(cfg):
+    e = _e(cfg)  # defaults: max_attempts 2, escalate_after 2
+    t = e.board.create("X", complexity="medium")
+    t = e.board.update(t.id, attempts=1)
+    model, why, esc = e._model_plan(t, "programmer")
+    assert model == "opus" and esc and "last allowed attempt" in why
+    t = e.board.create("Y", complexity="small")
+    t = e.board.update(t.id, attempts=1)
+    assert e._model_plan(t, "tester")[0] == "sonnet"
+
+
+def test_more_attempts_keep_old_steps_until_last(cfg):
+    cfg.limits.max_attempts = 4
+    e = _e(cfg)
+    t = e.board.create("X", complexity="small")
+    assert e.model_for(e.board.update(t.id, attempts=1), "programmer") == "haiku"
+    assert e.model_for(e.board.update(t.id, attempts=2), "programmer") == "sonnet"
+    assert e.model_for(e.board.update(t.id, attempts=3), "programmer") == "sonnet"
+
+
+def test_top_tier_and_escalate_off_unchanged(cfg):
+    e = _e(cfg)
+    t = e.board.create("X", complexity="large")
+    t = e.board.update(t.id, attempts=1)
+    assert e.model_for(t, "planner") == "opus"
+    cfg.models.escalate = False
+    t = e.board.create("Z", complexity="small")
+    assert e.model_for(e.board.update(t.id, attempts=1), "programmer") == "haiku"
+
+
+def _stall(e, t, role, model):
+    from pathlib import Path
+    out = Path(e.cfg.repo) / "nonexistent-out"
+    run = {"id": 1, "model": model}
+    e.store.add_run(t.id, role, model)
+    return e._out_of_turns(t, role, run, type("S", (), {"cost_usd": 0.0})(), out, Path("/nonexistent"), out / "handoff.md")
+
+
+def test_stalled_haiku_tester_next_run_sonnet_and_replan_keeps_floor(cfg):
+    e = _e(cfg)
+    t = e.board.create("X", complexity="small")
+    t = e.board.update(t.id, role="tester")
+    assert _stall(e, t, "tester", "haiku") is True
+    t = e.board.get(t.id)
+    assert t.meta["min_tiers"]["tester"] == "medium" and not t.meta.get("stalled")
+    model, why, esc = e._model_plan(t, "tester")
+    assert model == "sonnet" and esc and "out of turns without progress" in why
+    e._replan(t, "tester failed 2 times; last: out of turns 2 times without progress")
+    t = e.board.get(t.id)
+    assert t.meta["min_tiers"]["tester"] == "medium"
+    assert e.model_for(t, "tester") == "sonnet"
+
+
+def test_stall_on_top_tier_is_not_escalated(cfg):
+    e = _e(cfg)
+    t = e.board.create("X", complexity="large")
+    t = e.board.update(t.id, role="planner")
+    assert _stall(e, t, "planner", "opus") is True
+    t = e.board.get(t.id)
+    assert not t.meta.get("min_tiers") and t.meta["stalled"] == 1
