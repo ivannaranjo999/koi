@@ -1,5 +1,6 @@
 """T-221: why koi runs fewer agents: /api/overview gate_line, `koi status` line, hidden at full capacity."""
 
+from koi.web import assets
 import datetime as dt
 import json
 
@@ -253,7 +254,7 @@ def test_speed_panel_backdrop_only_closes():
     static = Path(server.__file__).parent / "static"
     html = (static / "index.html").read_text()
     assert '<dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">' in html
-    css = (static / "koi.css").read_text()
+    css = assets.css_bundle().decode()
     assert ".speedpanel .speedbody{padding:16px}" in css and "gate-compact" not in css
 
 

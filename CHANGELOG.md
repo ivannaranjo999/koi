@@ -2,8 +2,10 @@
 
 ## Unreleased
 - Engine split 5/6 (T-344): run lifecycle, stage outcomes, checks and verdicts moved into `engine_parts/` mixins (no behaviour change).
+- Internal: koi.css split into `web/static/css/` (tokens, base, components, views), served as one bundle by `web/assets.py` (T-311)
 - T-348: CLI split 2/2: `koi config`, `koi role`, `koi workflow`/`mcp`/`skills` handlers and the argument parser moved into `koi/commands`; cli.py is a small hub (no behaviour change).
 - T-343: engine split 4/6: merge queue and merge completion moved verbatim into `engine_parts/merge.py` and `merge_complete.py` (no behaviour change).
+- T-363: `koi brain maintain` and the periodic brain upkeep split existing oversize notes (index + sub-notes) and archive old Log/Decisions entries without AI, report `split N` and record a `brain_split` event; role prompts explain the note tree.
 
 ## v0.10.1 (2026-12-20)
 - T-358: out of turns now escalates: the last allowed attempt of a stage always runs one tier up (any `max_attempts`/`escalate_after`), a stalled run (out of turns, no progress) moves the next run one tier up, a re-plan after stalls keeps that tier floor, and `koi why` says which happened.

@@ -236,8 +236,10 @@ def cmd_brain(args) -> int:
     if res is None:
         print("brain maintenance failed; see `koi logs` (brain_error)")
         return 1
-    print(f"fixed {len(res['fixed'])}, skeleton areas rewritten {len(res['skeleton'])}, "
+    print(f"fixed {len(res['fixed'])}, split {len(res['split'])}, skeleton areas rewritten {len(res['skeleton'])}, "
           f"needs attention {len(res['attention'])}")
+    for ln in res["split"]:
+        print(f"  split: {ln}")
     for ln in res["attention"]:
         print(f"  - {ln}")
     return 0

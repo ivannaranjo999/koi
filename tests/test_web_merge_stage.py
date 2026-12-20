@@ -1,5 +1,6 @@
 """Merge queue state on Merging cards (T-294): the badge stage and the "no AI" label, read only."""
 
+from koi.web import assets
 from types import SimpleNamespace
 
 from koi.store import Store
@@ -71,8 +72,8 @@ def test_ticket_row_carries_the_stage(tmp_path):
 def test_each_stage_tag_has_its_own_style_in_the_css():
     """Stage tags are told apart by text and by colour: tests running (green), landing (accent), waiting (amber)."""
     import re
-    css = (server.__file__.rsplit("/", 1)[0] + "/static/koi.css")
-    text = open(css, encoding="utf-8").read()
+    from koi.web import assets
+    text = assets.css_bundle().decode()
     for stage in server.MERGE_STAGE_LABELS:
         assert f".tag.merge-{stage}" in text or stage == "preparing", stage
     landing = re.search(r"\.tag\.merge-landing\{([^}]*)\}", text).group(1)

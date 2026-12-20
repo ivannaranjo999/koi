@@ -1,5 +1,6 @@
 """Dashboard Settings API and page (T-072)."""
 
+from koi.web import assets
 import json
 
 import pytest
@@ -163,7 +164,7 @@ def test_settings_view_markup_t260():
     from pathlib import Path
     static = Path(__file__).resolve().parents[1] / "src" / "koi" / "web" / "static"
     html = (static / "index.html").read_text()
-    css = (static / "koi.css").read_text()
+    css = assets.css_bundle().decode()
     field = html[html.index("function setField"):html.index("function renderSettings")]
     assert 'el("span",{class:"key"},s.key)' not in field  # the key is no longer inside the label
     assert '"Details: ", el("code",{class:"key"},s.key)' in field
