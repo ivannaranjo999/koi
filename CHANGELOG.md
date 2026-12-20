@@ -4,6 +4,7 @@
 
 ## v0.10.1 (2026-12-20)
 - T-358: out of turns now escalates: the last allowed attempt of a stage always runs one tier up (any `max_attempts`/`escalate_after`), a stalled run (out of turns, no progress) moves the next run one tier up, a re-plan after stalls keeps that tier floor, and `koi why` says which happened.
+- T-362: brain notes are never rejected for size: a note over `brain.max_note_lines` is split into an index and sub-notes when staged (`brain_split` event, shown by `koi why`), `Log`/`Decisions` are archived to `Log YYYY-MM` / `Decisions YYYY-MM` after a merge (`brain_archived`), a re-split replaces its own earlier sub-notes and their descendants (staged and live; matched by the `split` tag and `Up:` line, never by name prefix alone), and agents get the sub-notes of their areas in `ctx/brain/`.
 - T-342: refactor only, no behaviour change: the conflict resolver, ship groups/publish/identity and hotfix lane methods of `Engine` moved into `engine_parts/resolver.py`, `shipping.py` and `hotfix.py`.
 
 - Internal: CLI handlers moved to `koi/commands/` (T-311, T-347); `koi.cli.cmd_*` still works.
