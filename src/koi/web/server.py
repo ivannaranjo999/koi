@@ -28,7 +28,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.web import assets
 from koi.workflow import Workflow
-from koi import __version__, autoideas, executors, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, skills as skills_mod, yamledit
+from koi import __version__, autoideas, executors, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, pause as pause_mod, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, skills as skills_mod, yamledit
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import requests_dir, state_path, submit_request
@@ -281,7 +281,7 @@ def overview() -> dict:
         run = sp.get("running") if "running" in sp else sum(len(p.get("active") or []) for p in projects)
         speed = ops.speed_info(gi, running=run, mx=mx, paused=bool(sp.get("paused")) or (
             bool(projects) and all(p.get("paused") for p in projects)), same_file=sp.get("same_file") or 0,
-            uncapped=sp.get("uncapped"))
+            uncapped=sp.get("uncapped"), pause=pause_mod.overview_pause(sp, projects), ready=sp.get("ready"))
     if not ops.gate_text(gi) or not (state.get("supervisor") or {}).get("running"):
         gi = None  # full capacity, no info or an old state.json: nothing to show
     try:

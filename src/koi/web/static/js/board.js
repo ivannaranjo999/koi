@@ -34,7 +34,7 @@ function renderDeps(name, d){
 }
 // Queue (T-332): why tickets run or wait, from /api/queue. Text nodes only (server text is never parsed as markup).
 // Known codes get nicer titles/icons; any other code renders with a generic icon and the reason's own text.
-const Q_CODES = {paused:["⏸","Paused"], docker_gate:["🐳","Docker is down"], usage_gate:["⏳","Waiting for tokens"], no_slot:["🚦","All agent slots busy"], role_limit:["👥","Role limit reached"], depends_on:["🔗","Waiting on other tickets"], plan_ahead:["📋","Enough planned ahead"], same_files:["📄","Same files in use"], wip_full:["📦","Merging is full"]};
+const Q_CODES = {paused:["⏸","Paused"], usage_gate:["⏳","Paused for usage"], docker_gate:["🐳","Docker is down"], no_slot:["🚦","All agent slots busy"], role_limit:["👥","Role limit reached"], depends_on:["🔗","Waiting on other tickets"], plan_ahead:["📋","Enough planned ahead"], same_files:["📄","Same files in use"], wip_full:["📦","Merging is full"]};
 const Q_RULE = "Order: bug fixes first, then priority, then closer to done, then fewer overlapping files, then ticket number.";
 const Q_PART = {bug:"bug fix", priority:"priority", depth:"closeness to done", overlap:"overlapping files", number:"ticket number"};
 function qInfo(code, r){ const k = Q_CODES[code]; return {icon: k ? k[0] : ((r && r.icon) || "•"), title: k ? k[1] : ((r && r.title) || code)}; }
@@ -90,7 +90,7 @@ function renderQueue(name, snap){
   for (const g of wait){
     const es = g.entries||[], first = ((es[0]||{}).reasons||[]).find(r=>r.code===g.code) || {};
     const known = !!Q_CODES[g.code], i = qInfo(g.code, g);
-    const title = known ? i.title : (first.text ? `${g.code}: ${first.text}` : g.code);
+    const title = g.code==="usage_gate" && first.text ? first.text : known ? i.title : (first.text ? `${g.code}: ${first.text}` : g.code);
     sec3.append(el("div",{class:"qgrp"}, el("h4",{}, el("span",{class:"qicon","aria-hidden":"true"}, known ? i.icon : (g.icon||"•")), " ", title, " ", el("span",{class:"pill"}, String(es.length))),
       first.clears_when ? el("p",{class:"muted small"}, `Starts when ${first.clears_when}`) : null,
       ...es.map(e=>qRow(name, e, null))));

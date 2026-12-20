@@ -7,6 +7,7 @@ import random
 from typing import Any
 
 from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health
+from koi import pause as pause_mod
 from koi import queue as queue_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.workflow import END, NEEDS_HUMAN
@@ -28,6 +29,15 @@ class ScheduleMixin:
         nxt = jobs.next_run(job, jobs.load_state(self, job.name), now or jobs.utcnow())
         return nxt is None or (now or jobs.utcnow()) >= nxt or bool(jobs.load_state(self, job.name).get("running"))
 
+    def _usage_gate_text(self) -> str:
+        """`Paused by week pacing (numbers): resuming at Sun 14:55` for the queue (one source: `pause.pause_text`)."""
+        return pause_mod.pause_text(pause_mod.pause_state(self.store)) or "Paused for usage"
+
+    def _usage_gate_when(self) -> str:
+        p = pause_mod.pause_state(self.store)
+        when = pause_mod.when_text(p.get("until")) if p else ""
+        return f"at {when}" if when else ""
+
     def candidates(self) -> list[tuple[Ticket, str]]:
         """Tickets that could start a run now, in order, respecting per-role limits and ticket budgets.
 
@@ -35,13 +45,16 @@ class ScheduleMixin:
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         if self.store.get("paused") == "1":
-            self._hold("paused", "koi is paused: nothing starts", clears_when="until you resume (koi resume)")
+            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store)) + "; nothing starts",
+                       clears_when="until you resume (koi resume)")
             return []
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
             self._hold("docker_gate", "Docker is not working: no run can start",
                        clears_when="when Docker answers again")
             return []
         only_commands = self.usage_paused()  # waiting for tokens: only shell-command stages may start
+        if only_commands:  # T-365: one global reason (what paused koi, the numbers, when it ends) for status and queue
+            self._hold("usage_gate", self._usage_gate_text(), clears_when=self._usage_gate_when())
         tickets = self.board.tickets()
         active = self.store.active_runs()
         busy = {r["ticket_id"] for r in active}
@@ -124,9 +137,8 @@ class ScheduleMixin:
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
-                until = self.paused_until()
-                self._hold("usage_gate", "waiting for tokens: only shell-command stages run", t.id,
-                           clears_when=f"at {until.astimezone().strftime('%a %H:%M')}" if until else "")
+                self._hold("usage_gate", self._usage_gate_text() + "; only shell-command stages run", t.id,
+                           clears_when=self._usage_gate_when())
                 continue
             if wip_full and role in CODING_ROLES:
                 self._hold("wip_full", f"{merging} tickets wait in Merging (limit {self.cfg.limits.max_merging})",

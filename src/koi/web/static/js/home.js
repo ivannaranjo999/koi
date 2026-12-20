@@ -73,7 +73,7 @@ function digestCard(d){
 
 // Speed (T-299): one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
 // Shown in the top-bar pill, the Home card and the board header; each opens the #speedPanel details dialog.
-const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","same_file_cap"]);
+const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","usage_pause","same_file_cap"]);
 const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week koi still runs 1 agent",
   "billing.pace_week_full":"how far ahead of the week koi runs at full speed","billing.reserve_for_me":"usage koi keeps for you",
   "billing.slow_band":"the band before the usage line where koi slows to 1","billing.max_parallel":"agents at once in this project",
@@ -154,11 +154,12 @@ function renderHome(o){
   let txt, cls = "ok";
   if (!on){ txt = "koi is not running. Start it with koi up -d."; cls = "bad"; }
   else if (o.projects.length && o.projects.every(p=>p.paused)){ txt = "Paused by you. Nothing new starts until you resume."; cls = "warn"; }
+  else if (speedOf(o) && o.speed.paused){ txt = o.speed.text + "."; cls = "warn"; }
   else if (speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap"){ txt = `Slower than full speed: ${o.speed.label.toLowerCase()}.`; cls = "warn"; }
   else if (runs) txt = `Running: ${runs} agent${runs===1?"":"s"} working.`;
   else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
   else txt = "Running: ready for work.";
-  if (on && need && !txt.startsWith("Slower than full speed")) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
+  if (on && need && !txt.startsWith("Slower than full speed") && !(speedOf(o) && o.speed.paused)) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
   st.className = "statline "+cls; st.textContent = txt;
   const d = state.project, nx = $("#homeNext"), rl = $("#homeRel");
   nx.replaceChildren(); rl.replaceChildren();

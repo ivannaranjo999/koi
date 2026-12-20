@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.10.4 (2026-12-20)
+- T-365: a pause now says so everywhere: `koi status`, `koi queue`, `/api/queue`, `/api/overview` and the dashboard name the cause (week/session pacing, usage limit, API budget, you), its numbers and when it ends, also after a restart; `No ready work` only when no ticket is ready (otherwise `Held back`).
+
 ## v0.10.3 (2026-12-20)
 - T-355: no-AI file size check (`code.max_file_lines`, `code.max_test_file_lines`, `code.size_exclude`): files a ticket grows past the limit get a coordinator note for the reviewer and a `size` decision before review; `koi doctor` warns about files over the limit. Never blocks.
 - Internal: koi.css split into `web/static/css/` (tokens, base, components, views), served as one bundle by `web/assets.py` (T-311); the page script moved from `index.html` into `web/static/js/` (core, home, board, ticket, settings, workflow, mcp, main), served as `/app.js` behind the pairing gate (T-350)

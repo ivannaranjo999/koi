@@ -26,6 +26,7 @@ import traceback
 from pathlib import Path
 
 from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
+from koi import pause as pause_mod
 from koi.engine import Engine
 from koi.store import Store
 
@@ -245,15 +246,16 @@ class Supervisor:
         """Queue contract (T-329): every candidate that did not start gets a reason (the cap, the gate or no slot)."""
         total = self.gcfg.max_agents_total
         used = sum(len(x.store.active_runs()) for x in self.engines.values())
+        for e in self.engines.values():  # T-365: the pause may have begun after candidates() ran this tick
+            if e.usage_paused() and e.store.get("paused") != "1":
+                e._hold("usage_gate", e._usage_gate_text(), clears_when=e._usage_gate_when())
         for e, t in self._cands:
             if (t.id in e.started_tick or any(r["ticket_id"] == t.id for r in e.store.active_runs())
                     or e.reasons.for_ticket(t.id)):
                 continue
             n = len(e.store.active_runs())
             if e.usage_paused() and not e.is_command_role(e.role_for(t)):
-                until = e.paused_until()
-                e._hold("usage_gate", "waiting for tokens", t.id,
-                        clears_when=f"at {until.astimezone().strftime('%a %H:%M')}" if until else "")
+                e._hold("usage_gate", e._usage_gate_text(), t.id, clears_when=e._usage_gate_when())
             elif self._reserved.get(e.cfg.name):
                 e._hold("resolver_reserved", "the free slot is kept for the conflict resolver", t.id,
                         clears_when="when the conflict resolver has started")
@@ -370,7 +372,7 @@ class Supervisor:
                     paused = e.usage_paused()
                     fallbacks([e])
                     if not paused:
-                        e._pause_for(g.reason, g.resume_at)
+                        e._pause_for(g.reason, g.resume_at, g)
                 api_free[e.cfg.name] = min(e.cfg.billing.max_parallel, g.allowed) - active[e.cfg.name]
 
         sub_info = self.last_gate_info
@@ -402,9 +404,10 @@ class Supervisor:
         resume = gate.resume_at or dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=30)
         for i, e in enumerate(engines):
             if i == 0:
-                e._pause_for(gate.reason, resume)  # one notification for the account
+                e._pause_for(gate.reason, resume, gate)  # one notification for the account
             else:
                 e.store.set("paused_until", resume.astimezone(dt.timezone.utc).isoformat())
+                e.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume)))
 
     # --------------------------------------------------------------- requests
     def process_requests(self) -> None:
@@ -515,7 +518,14 @@ class Supervisor:
         return {"running": sum(len(e.store.active_runs()) for e in engines), "max": self.ceiling(),
                 "uncapped": self.ceiling(clamp=False),
                 "paused": bool(engines) and all(e.store.get("paused") == "1" for e in engines),
+                "pause": pause_mod.earliest([pause_mod.pause_state(e.store) for e in engines]),
+                "ready": self.ready_count(),
                 "same_file": sum(int(getattr(e, "file_capped", 0) or 0) for e in engines)}
+
+    def ready_count(self) -> int:
+        """Tickets that could start (this tick's candidates) but have no run: "No ready work" only when this is 0."""
+        return sum(1 for e, t in getattr(self, "_cands", [])
+                   if t.id not in e.started_tick and all(r["ticket_id"] != t.id for r in e.store.active_runs()))
 
     def ceiling(self, clamp: bool = True) -> int:
         """Most agents koi may run at once across every project (T-299): each project's max_parallel, summed;
