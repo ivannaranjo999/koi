@@ -1,11 +1,12 @@
 """Queue tab and the Home "Now + next 3" card (T-332): static checks of the page, JS and CSS."""
 
+from koi.web import assets
 import re
 from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "koi" / "web" / "static"
 HTML = (STATIC / "index.html").read_text()
-CSS = (STATIC / "koi.css").read_text()
+CSS = assets.css_bundle().decode()
 
 
 def _queue_js() -> str:

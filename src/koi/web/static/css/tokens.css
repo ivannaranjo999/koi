@@ -1,0 +1,70 @@
+/* koi.css: the dashboard design system. Tokens first, then base components, motion presets, then the page rules.
+   Fonts: system stack only (no webfont download, works offline on the LAN). Palette notes and checked contrast pairs: brain note "Map - Design System".
+   Motion rule: scroll-linked and reveal animation is pure CSS, inside @supports (animation-timeline: view()), off under prefers-reduced-motion. */
+:root{
+  color-scheme:dark;
+  /* colour: dark = softened navy pond, pastel koi carp (coral/kohaku, gold, cream), jade; ink-black only in shadows */
+  --bg:#24344d; --bg2:#293b57; --card:#2d3f5c; --card-end:#2a3b57; --card2:#34486a; --line:#4f6688; --line-soft:rgba(79,102,136,.55);
+  --text:#f4efe6; --muted:#bcc6d3; --koi:#f2a093; --koi2:#f5e6cc; --koi-ink:#f4a89b; --on-koi:#232a35;
+  --navy:#f5e6cc; --cream:#f5e6cc; --gold:#f0cd8c; --done-text:#b0bac8;
+  --ok:#8fd0b9; --warn:#f0cd8c; --bad:#f7a6ad; --info:#a9caf2; --idle:#cdbcf2; --run:#93d3da;
+  --ok-line:#548f7c; --warn-line:#8f7a50; --bad-line:#94596a; --idle-line:#6d6197;
+  --ok-bg:rgba(143,208,185,.12); --warn-bg:rgba(240,205,140,.12); --bad-bg:rgba(247,166,173,.12); --idle-bg:rgba(205,188,242,.12);
+  --inset:#1f2d44; --inset2:#26374f; --code:#1b283c; --panel:rgba(31,45,68,.55); --panel2:rgba(31,45,68,.35);
+  --hdr-bg:rgba(36,52,77,.82); --nav-text:#f4efe6; --nav-muted:#bcc6d3; --nav-ink:#f4a89b; --nav-line:#4f6688; --nav-btn:#34486a;
+  --nav-ok:#8fd0b9; --nav-warn:#f0cd8c; --nav-bad:#f7a6ad; --nav-panel:rgba(31,45,68,.55); --nav-panel2:rgba(31,45,68,.35);
+  --edge:rgba(12,16,24,.45); --ripple:rgba(242,160,147,.3);
+  --ok-glow:rgba(143,208,185,.2); --koi-glow:rgba(242,160,147,.32); --fresh:rgba(240,205,140,.3);
+  --logo-water:#1f2d44; --logo-line:#f5e6cc;
+  --page-bg:radial-gradient(1200px 600px at 20% -10%,#3a5378 0%,var(--bg) 60%);
+  --shadow:0 6px 24px rgba(12,16,24,.3); --shadow-drawer:-20px 0 40px rgba(12,16,24,.45);
+  /* type: system fonts only */
+  --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
+  --fs-xs:11px; --fs-sm:12px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px; --fs-2xl:26px;
+  /* space, radii, layers, touch */
+  --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:24px; --sp-6:32px;
+  --r:14px; --r-sm:10px; --r-pill:999px; --tap:44px;
+  --z-header:5; --z-drawer:20; --z-toast:30;
+  /* motion: long, soft easings */
+  --ease:cubic-bezier(.22,.61,.36,1); --ease-soft:cubic-bezier(.16,1,.3,1);
+  --dur-1:.18s; --dur-2:.4s; --dur-3:.8s; --dur-drift:14s;
+  font-family:var(--font);
+}
+/* light = off-white paper, ink text, coral accent */
+:root[data-theme=light]{
+  color-scheme:light;
+  --bg:#faf6ee; --bg2:#fffdf8; --card:#fffdf8; --card-end:#fbf6ec; --card2:#f5ead6; --line:#c9b99c; --line-soft:rgba(120,105,80,.22);
+  --text:#232a35; --muted:#525d6b; --koi:#e8907f; --koi2:#9c4434; --koi-ink:#a8473a; --on-koi:#232a35;
+  --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e; --done-text:#5d6572;
+  --ok:#28705b; --warn:#85601c; --bad:#a83a40; --info:#2c5f99; --idle:#674aa6; --run:#1d6670;
+  --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
+  --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
+  --inset:#fffdf8; --inset2:#f3e8d3; --code:#f5ecdc; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
+  --hdr-bg:rgba(255,253,248,.86); --nav-text:#232a35; --nav-muted:#525d6b; --nav-ink:#a8473a; --nav-line:#c9b99c; --nav-btn:#f5ead6;
+  --nav-ok:#28705b; --nav-warn:#85601c; --nav-bad:#a83a40; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
+  --edge:rgba(35,42,53,.18); --ripple:rgba(232,144,127,.28);
+  --ok-glow:rgba(47,127,104,.18); --koi-glow:rgba(232,144,127,.35); --fresh:rgba(240,205,140,.45);
+  --logo-water:#24344d; --logo-line:#f5e6cc;
+  --page-bg:radial-gradient(1200px 600px at 20% -10%,#fdf0dc 0%,var(--bg) 62%);
+  --shadow:0 6px 22px rgba(35,42,53,.1); --shadow-drawer:-20px 0 40px rgba(35,42,53,.18);
+}
+@media (prefers-color-scheme:light){
+  :root:not([data-theme=dark]){
+    color-scheme:light;
+    --bg:#faf6ee; --bg2:#fffdf8; --card:#fffdf8; --card-end:#fbf6ec; --card2:#f5ead6; --line:#c9b99c; --line-soft:rgba(120,105,80,.22);
+    --text:#232a35; --muted:#525d6b; --koi:#e8907f; --koi2:#9c4434; --koi-ink:#a8473a; --on-koi:#232a35;
+    --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e; --done-text:#5d6572;
+    --ok:#28705b; --warn:#85601c; --bad:#a83a40; --info:#2c5f99; --idle:#674aa6; --run:#1d6670;
+    --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
+    --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
+    --inset:#fffdf8; --inset2:#f3e8d3; --code:#f5ecdc; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
+    --hdr-bg:rgba(255,253,248,.86); --nav-text:#232a35; --nav-muted:#525d6b; --nav-ink:#a8473a; --nav-line:#c9b99c; --nav-btn:#f5ead6;
+    --nav-ok:#28705b; --nav-warn:#85601c; --nav-bad:#a83a40; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
+    --edge:rgba(35,42,53,.18); --ripple:rgba(232,144,127,.28);
+    --ok-glow:rgba(47,127,104,.18); --koi-glow:rgba(232,144,127,.35); --fresh:rgba(240,205,140,.45);
+    --logo-water:#24344d; --logo-line:#f5e6cc;
+    --page-bg:radial-gradient(1200px 600px at 20% -10%,#fdf0dc 0%,var(--bg) 62%);
+    --shadow:0 6px 22px rgba(35,42,53,.1); --shadow-drawer:-20px 0 40px rgba(35,42,53,.18);
+  }
+}
