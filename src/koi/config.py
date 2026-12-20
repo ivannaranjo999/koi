@@ -758,7 +758,7 @@ models:                      # koi picks per ticket: small → haiku, medium →
   small: haiku               # programmer/uiux use sonnet even for large tickets (cheap by default)
   medium: sonnet
   large: opus
-  escalate_after: 2          # failures before a run moves up a tier; 1 = faster, costlier escalation
+  escalate_after: 2          # failures before a run moves up a tier; 1 = faster. Last allowed attempt and a stall also move up
   # routing:                 # for speed, e.g. programmer large tickets on opus straight away:
   #   programmer: {{ large: large }}
   # learning:                # koi learns from its own run history which model is good enough (all optional)

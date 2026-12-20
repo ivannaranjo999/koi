@@ -18,6 +18,9 @@ MIXINS = {
     "integrate": "IntegrateMixin",
     "releasing": "ReleaseMixin",
     "release_auto": "AutoReleaseMixin",
+    "resolver": "ResolverMixin",
+    "shipping": "ShippingMixin",
+    "hotfix": "HotfixMixin",
 }
 REEXPORTS = (
     "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "

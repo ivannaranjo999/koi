@@ -6,6 +6,9 @@
 - integrate.py: IntegrateMixin (integrate early, refresh in-flight, sync remote, conflicts).
 - releasing.py: ReleaseMixin (release, unreleased tickets, publish, self-update).
 - release_auto.py: AutoReleaseMixin (automatic release decision).
+- resolver.py: ResolverMixin (merge-conflict resolver agent).
+- shipping.py: ShippingMixin (ship groups, ping-pong pairs, publish, identity, agent env).
+- hotfix.py: HotfixMixin (hotfix lane merge, tag, merge back).
 
 Mixins never import koi.engine (cycle); they take shared helpers from common.py.
 """

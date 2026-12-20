@@ -79,13 +79,17 @@ from koi.engine_parts.common import (
     touches_overlap,
 )  # noqa: F401  re-exports
 from koi.engine_parts.housekeeping import HousekeepingMixin
+from koi.engine_parts.hotfix import HotfixMixin
 from koi.engine_parts.idle import IdleMixin
 from koi.engine_parts.integrate import IntegrateMixin
 from koi.engine_parts.release_auto import AutoReleaseMixin
 from koi.engine_parts.releasing import ReleaseMixin
+from koi.engine_parts.resolver import ResolverMixin
+from koi.engine_parts.shipping import ShippingMixin
 
 
-class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin):
+class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
+             ShippingMixin, HotfixMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -1061,7 +1065,11 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in CODING_ROLES else 0
             step = max(1, m.escalate_after)
             # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
-            code_tier = tier + (nfail - docs) // step
+            plain_step = (nfail - docs) // step
+            # a stage always escalates at least once before it uses up its attempts (T-358)
+            attempts = int(t.meta.get("attempts") or 0)
+            last_chance = attempts >= 1 and attempts >= self.cfg.limits.max_attempts - 1
+            code_tier = tier + (max(plain_step, 1) if last_chance else plain_step)
             # docs-only bounces count too, but never lift the tier above medium
             docs_tier = min(tier + nfail // step, max(tier, TIERS.index("medium")))
             tier = min(max(code_tier, docs_tier) + extra, len(TIERS) - 1)
@@ -1069,6 +1077,13 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if kept is not None:
             tier = max(tier, kept)
         return tier
+
+    def _plain_steps(self, t: Ticket, role: str) -> int:
+        """Tiers the ordinary failure count alone would add (without the last-attempt rule)."""
+        nfail = self._failures(t, role)
+        docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in CODING_ROLES else 0
+        step = max(1, self.cfg.models.escalate_after)
+        return (nfail - docs) // step
 
     def choose_model(self, t: Ticket, role: str) -> tuple[str, str]:
         """(model, reason). A fixed ticket or role model wins; else default routing, refined by what the
@@ -1118,12 +1133,17 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             lower = m.model(TIERS[pick])
             if failures and self._tier_index(t, role, floor=False) > pick:
                 why = f"{failures} failure{'s' if failures != 1 else ''} of {lower} on this stage"
+                if self._tier_index(t, role, floor=False) > pick and self._plain_steps(t, role) == 0:
+                    why += "; the last allowed attempt runs one tier up"
                 last = t.meta.get("last_failure")
                 if last:
                     why += f" (last: {last})"
                 return m.model(TIERS[tier]), f"escalated to {m.model(TIERS[tier])}: {why}", True
+            fw = (t.meta.get("floor_why") or {}).get(role) if isinstance(t.meta.get("floor_why"), dict) else None
+            kept_why = fw or f"model-quality failures of this {role} stage"
             return (m.model(TIERS[tier]),
-                    f"escalated to {m.model(TIERS[tier])}: kept floor after a re-plan (model-quality failures of this {role} stage)", True)
+                    f"escalated to {m.model(TIERS[tier])}: kept floor"
+                    + (f" ({kept_why})" if fw else f" after a re-plan ({kept_why})"), True)
         if choice is not None and tier == choice.tier:
             return m.model(TIERS[tier]), choice.reason, False
         if tier == pick:
@@ -1699,6 +1719,9 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                         or (head and start_head and head != start_head))
         stalled = 0 if progress else int(t.meta.get("stalled") or 0) + 1
         n = int(t.meta.get("continuations") or 0)
+        up = self._stall_escalation(t, role, run) if (not progress and n < MAX_CONTINUATIONS) else None
+        if up:
+            stalled = 0
         if n >= MAX_CONTINUATIONS or stalled >= 2:
             self.board.update(tid, continuations=0, stalled=0)
             return f"out of turns {n + 1} times without progress" if stalled >= 2 else \
@@ -1716,9 +1739,33 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.store.event("run_finished", f"{role} run {run['id']}: max_turns_continue (${stats.cost_usd:.2f})", tid)
         self.board.update(tid, continuations=n + 1, stalled=stalled, last_handoff_hash=digest or t.meta.get("last_handoff_hash") or "",
                           log=f"{role}: run {run['id']} out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})")
+        if up:
+            self.board.update(tid, min_tiers=up[0], min_tier="", floor_why=up[1])
+            self._decide("continue", f"out of turns without progress -> escalated to {up[2]}",
+                         f"{role} run {run['id']} used all its turns without progress on {up[3]}; "
+                         f"the next run uses {up[2]}", tid, {"role": role})
+            return True
         self._decide("continue", f"out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})",
                      f"{role} run {run['id']} used all its turns; same role and model run again", tid, {"role": role})
         return True
+
+    def _stall_escalation(self, t: Ticket, role: str, run: dict) -> tuple[dict, dict, str, str] | None:
+        """A stalled run (out of turns, no progress) moves the next run of `role` one tier up (T-358).
+        (min_tiers, floor_why, next model, stalled model), or None: escalation off, fixed or unknown model, top tier."""
+        m = self.cfg.models
+        if not m.escalate:
+            return None
+        used = str(run["model"] or "")
+        idx = next((i for i, x in enumerate(TIERS) if m.model(x) == used), None)
+        if idx is None or idx >= len(TIERS) - 1:
+            return None
+        if str(t.meta.get("model") or "auto") != "auto" or self.cfg.roles[role].model != "auto":
+            return None
+        floors = dict(t.meta.get("min_tiers") or {})
+        floors[role] = TIERS[idx + 1]
+        fw = dict(t.meta.get("floor_why") or {}) if isinstance(t.meta.get("floor_why"), dict) else {}
+        fw[role] = "out of turns without progress"
+        return floors, fw, m.model(TIERS[idx + 1]), used
 
     def _after_coding(self, t: Ticket, result: dict, workdir: Path) -> None:
         if t.meta.get("continuations"):
@@ -1963,9 +2010,15 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if kept is None:
             return
         floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}
+        self._drop_floor_why(t, role)
         if kept - 1 > self._tier_index(t, role, failures=False, floor=False):
             floors[role] = TIERS[kept - 1]
         self.board.update(t.id, min_tiers=floors, min_tier="")
+
+    def _drop_floor_why(self, t: Ticket, role: str) -> None:
+        fw = t.meta.get("floor_why")
+        if isinstance(fw, dict) and role in fw:
+            self.board.update(t.id, floor_why={k: v for k, v in fw.items() if k != role})
 
     def _pass(self, t: Ticket, role: str, log: str, to_label: str = "", target: str | None = None) -> None:
         """Move a ticket to its stage's `on_pass`. The end stage (with a branch) goes through the merge flow."""
@@ -2130,12 +2183,20 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             "branch is kept; say what to keep or undo.\n"))
         role = floor_role or (t.role if t.role in self.cfg.roles else "programmer")
         floors: dict = {}  # normal routing again, unless the failure was about model quality: then floor that role only
-        if role != "planner" and self._quality_failure(why):
+        fwhy = dict(t.meta.get("floor_why") or {}) if isinstance(t.meta.get("floor_why"), dict) else {}
+        stall = "without progress" in why.lower()
+        if role != "planner" and (self._quality_failure(why) or stall):
             floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}
             floors[role] = TIERS[self._tier_index(t, role)]
+            if stall:
+                fwhy[role] = "out of turns without progress"
+            else:
+                fwhy.pop(role, None)
+        else:
+            fwhy.pop(role, None)
         self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0, stalled=0,
                           replans=replans + 1, infra_failures=0,
-                          min_tiers=floors, min_tier="",
+                          min_tiers=floors, min_tier="", floor_why=fwhy,
                           log=f"back to the planner: {why}")
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
@@ -2146,148 +2207,16 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     kind="needs_human")
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to or t.status})
 
-    # ------------------------------------------------------------ ping-pong (T-308)
-    def _pairs_state(self) -> dict:
-        try:
-            return json.loads(self.store.get("conflict_pairs") or "{}")
-        except ValueError:
-            return {}
 
-    def _record_pair(self, tid: str, base_ids: list[str], files: list[str]) -> None:
-        """A conflict of `tid` with the base-side tickets `base_ids` was resolved: count the pairs."""
-        others = [b for b in base_ids if b != tid]
-        if not others:
-            return
-        state = self._pairs_state()
-        before = {(a, b) for a, b, _ in conflicts.pingpong(state)}
-        for b in others:
-            state = conflicts.record_pair(state, tid, b, files)
-        self.store.set("conflict_pairs", json.dumps(state))
-        for a, b, fl in conflicts.pingpong(state):
-            if (a, b) not in before:
-                self._decide("conflict", "pingpong", f"{a} and {b} conflicted twice on {', '.join(fl)}: they land "
-                             "together or back-to-back, new work on those files waits", tid)
 
-    def _pingpong_pairs(self) -> list[tuple[str, str, list[str]]]:
-        """Flagged pairs; pairs with both members done or gone are cleared from the store."""
-        state = self._pairs_state()
-        if not state:
-            return []
-        open_ids = {t.id for t in self.board.tickets() if t.status != "done"}
-        kept = conflicts.prune_pairs(state, open_ids)
-        if kept != state:
-            self.store.set("conflict_pairs", json.dumps(kept) if kept else None)
-        return conflicts.pingpong(kept)
 
-    # ------------------------------------------------------------ ship groups
-    def ship_group(self, t: Ticket) -> tuple[list[Ticket], list[str]]:
-        """The tickets that merge together with `t`: `ships_with` in both directions, transitively.
 
-        Returns (members including `t`, ordered by depends_on then number; partner ids not on the board)."""
-        tickets = {x.id: x for x in self.board.tickets()}
-        tickets.setdefault(t.id, t)
-        seen, missing, todo = {t.id}, set(), [t.id]
-        implicit: dict[str, set[str]] = {}
-        for a, b, _ in self._pingpong_pairs():  # ping-pong pairs ship together once both are ready (T-308)
-            if all(i in tickets and tickets[i].status == "ready_to_merge" and tickets[i].meta.get("branch")
-                   for i in (a, b)):
-                implicit.setdefault(a, set()).add(b)
-                implicit.setdefault(b, set()).add(a)
-        while todo:
-            cur = todo.pop()
-            links = (set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with}
-                     | implicit.get(cur, set()))
-            for pid in links - seen:
-                seen.add(pid)
-                if pid in tickets:
-                    todo.append(pid)
-                else:
-                    missing.add(pid)
-        left = sorted((tickets[i] for i in seen if i in tickets), key=lambda x: x.number)
-        ordered: list[Ticket] = []
-        while left:
-            ids = {x.id for x in left}
-            nxt = next((x for x in left if not ids & set(x.depends_on)), left[0])  # a cycle: by number
-            ordered.append(nxt)
-            left.remove(nxt)
-        return ordered, sorted(missing)
 
-    def ship_state(self, t: Ticket) -> tuple[list[Ticket], list[str]]:
-        """(group members still to merge, partner ids to wait for). Partners already done count as shipped;
-        a partner that is unknown, not ready_to_merge or has no branch is waited for. `t` itself is never
-        in the waiting list (callers check its own branch)."""
-        group, missing = self.ship_group(t)
-        todo = [m for m in group if m.status != "done"]
-        waiting = [m.id for m in todo if m.id != t.id and (
-            m.status != "ready_to_merge" or not m.meta.get("branch")
-            or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{m.meta['branch']}"))]
-        return todo, waiting + missing
 
-    # ---------------------------------------------------------------- remote
-    def publish(self, t: Ticket) -> None:
-        todo, waiting = self.ship_state(t)
-        if waiting:
-            self.notify(f"{t.id} “{t.title}” passed and waits for {', '.join(waiting)}: they ship together",
-                        t.id, kind="waiting", push=False)
-            return
-        for m in todo if len(todo) > 1 else [t]:
-            self._publish_one(m, [x.id for x in todo if x.id != m.id] if len(todo) > 1 else [])
 
-    def _publish_one(self, t: Ticket, partners: list[str]) -> None:
-        branch = t.meta.get("branch")
-        g = self.cfg.git
-        link = f"branch {branch}"
-        if g.push and branch and gitops.has_remote(self.cfg.repo, g.remote):
-            try:
-                gitops.push(self.cfg.repo, g.remote, branch)
-                slug = gitops.github_slug(self.cfg.repo, g.remote)
-                token = self.cfg.secret("GITHUB_TOKEN")
-                if t.meta.get("pr"):
-                    link = str(t.meta["pr"])  # already open: the push updated it
-                elif slug and token and g.open_pr:
-                    link = gitops.open_pr(slug, token, g.work_branch, branch, f"{t.id}: {t.title}",
-                                          _pr_body(t, self.board))
-                    self.board.update(t.id, pr=link, log=f"opened {link}")
-                elif slug:
-                    link = gitops.compare_url(slug, g.work_branch, branch)
-            except gitops.GitError as e:
-                self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
-        together = f" (merge together with {', '.join(partners)}: they ship together)" if partners else ""
-        self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge")
 
-    def _hotfix_lane(self, t: Ticket) -> bool:
-        """True when `t` takes the hotfix lane: `hotfix: true` and a separate work branch (with one branch there is
-        nothing to bypass, so the ticket is a normal one)."""
-        g = self.cfg.git
-        return t.hotfix and g.work_branch != g.release_branch
 
-    def _base_ref(self, t: Ticket) -> str:
-        """The ref a ticket's branch starts from and is measured against: the release branch for the hotfix lane."""
-        g = self.cfg.git
-        return gitops.base_ref(self.cfg.repo, g.remote, gitops.branch_base(g, self._hotfix_lane(t)))
 
-    def _identity(self, tickets, lead: str | None = None, release: bool = False) -> tuple[str | None, list[str]]:
-        """(author "Name <email>" or None, `Co-authored-by` lines) for commits made for these tickets, per
-        `git.commit_identity` (see `coauthor.commit_identity`). `lead` (the project human, for releases)
-        authors instead of the first requester."""
-        humans = list(tickets)
-        g = self.cfg.git
-        if lead and g.commit_identity == "human-author":
-            humans.insert(0, lead)
-        author, tr = coauthor.commit_identity(g.commit_identity, humans, self.cfg.repo, g.co_author)
-        if release and not lead and author and g.commit_identity == "human-author":
-            # no project human: koi stays the author of the release commit, requesters are co-authors
-            tr.insert(1, f"Co-authored-by: {author}")
-            author = None
-        return author, tr
-
-    def _agent_env(self, ticket_id: str, role: str, author: str | None) -> dict[str, str]:
-        """Git identity env for an agent container: koi commits, but the human is the author in human-author mode."""
-        parsed = coauthor.parse(author) if author else None
-        name, email = parsed if parsed else ("koi", coauthor.KOI_EMAIL)
-        return {"GIT_AUTHOR_NAME": name, "GIT_COMMITTER_NAME": "koi",
-                "GIT_AUTHOR_EMAIL": email, "GIT_COMMITTER_EMAIL": coauthor.KOI_EMAIL,
-                "KOI_TICKET": ticket_id, "KOI_ROLE": role}
 
     def merge(self, t: Ticket) -> bool:
         """Merge a ticket branch into the base: fresh base, merge commit, verify, push. Never forces.
@@ -2887,418 +2816,24 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             self.store.event("integrate_error", f"updating in-flight branches failed: {e}", t.id)
         return True
 
-    # --------------------------------------------------------- hotfix lane
-    def _merge_hotfix(self, t: Ticket, ws: Path, remote: str | None) -> bool:
-        """Hotfix lane: merge the ticket into the release branch, verify, tag the next patch release, publish, then
-        merge the release branch back into the work branch. Never forces; nothing is published unless every
-        step before it worked. A merge-back conflict leaves the release done and asks a human (`human_actions`)."""
-        from koi import release as release_mod
 
-        g, repo = self.cfg.git, self.cfg.repo
-        rel, work, branch = g.release_branch, g.work_branch, t.meta["branch"]
-        rel_ref = gitops.base_ref(repo, g.remote, rel)
-        if not gitops.ref_exists(repo, rel_ref):
-            self._needs_human(t, f"hotfix: release branch {rel} does not exist")
-            return False
-        author, tr = self._identity([t])
-        ok, res = gitops.merge_in_workspace(repo, ws, rel_ref, branch, f"{t.id}: {t.title} (merged by koi)", tr, author)
-        if not ok:
-            self.board.add_handoff(t.id, "coordinator", (
-                f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "
-                f"Conflicting files:\n{res}\n\n## Next step\nRebase onto origin/{rel} (not {work}), resolve the "
-                "conflicts keeping both sides' intent, run the tests and commit.\n"))
-            self._conflict_event(t.id, "programmer", str(res).split(), "hotfix")
-            self._conflict(self.board.get(t.id), f"hotfix conflicts with {rel}")
-            return False
-        last = gitops.last_tag(repo, rel_ref)
-        changelog = ws / "CHANGELOG.md"
-        text = changelog.read_text() if changelog.is_file() else "# Changelog\n\n## Unreleased\n"
-        if "## Unreleased" not in text:
-            text = text.rstrip("\n") + "\n\n## Unreleased\n"
-        if not release_mod.unreleased_lines(text):  # the ticket's own changelog line, else one from its title
-            text = text.replace("## Unreleased\n", f"## Unreleased\n\n- {t.title} ({t.id})\n", 1)
-        version = release_mod.next_patch(last)[1:] if last else release_mod.next_version(text, None)
-        tag = f"v{version}"
-        if gitops.ref_exists(repo, f"refs/tags/{tag}"):
-            self.notify(f"{t.id}: hotfix release tag {tag} already exists; will retry", t.id, kind="error")
-            return False
-        changelog.write_text(release_mod.roll_changelog(text, version, dt.date.today().isoformat()))
-        release_mod.bump_files(ws, version)
-        gitops.git("add", "-A", cwd=ws)
-        gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
-        if g.verify_command:
-            if self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version):
-                return False  # tests run in the background; `_complete_hotfix` finishes the release
-            cmd, cpus = self._verify_plan(ws, related=False)
-            code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
-        else:
-            code, output = 0, ""
-        return self._complete_hotfix(t, ws, remote, rel, tag, version, code, output)
 
-    def _complete_hotfix(self, t: Ticket, ws: Path, remote: str | None, rel: str, tag: str, version: str,
-                         code: int, output: str) -> bool:
-        """The hotfix commit in ws is verified: bounce on a red run, else tag, publish and merge back."""
-        from koi import release as release_mod
 
-        g, repo, branch = self.cfg.git, self.cfg.repo, t.meta["branch"]
-        changelog = ws / "CHANGELOG.md"
-        if code != 0 and self._infra_command(code, output, t.id):
-            self.store.event("runner_gate", "hotfix tests could not start (Docker); the hotfix waits", t.id)
-            return False
-        if code != 0:
-            self._judge(t.id, "reviewer", 0)
-            self._judge(t.id, CODING_ROLES, 0)
-            self.board.add_handoff(t.id, "coordinator", (
-                f"# {t.id} · coordinator\n## Checks failed after merging with the latest {rel}\n"
-                f"Command: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"
-                f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
-            self._bounce(self.board.get(t.id), f"`{g.verify_command}` failed on the merged hotfix")
-            return False
-        notes = release_mod.section_text(changelog.read_text(), version)
-        gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
-        sha = gitops.git("rev-parse", "HEAD", cwd=ws)
-        self._publish_release(ws, sha, tag, remote, [rel])
-        self._judge_merged(t.id)
-        if not int(self.board.get(t.id).meta.get("conflicts") or 0):
-            self.store.event("merge", "kind=none", t.id)
-        self.board.update(t.id, status="done", merged=sha[:12], released=tag,
-                          log=f"hotfix merged into {rel} and released as {tag} ({sha[:12]})")
-        if (why := self._blocking_why(t.id)):
-            self._needs_human(self.board.get(t.id), why, return_to="done")
-        self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔", t.id, kind="release")
-        self.apply_brain(self.board.get(t.id))
-        if g.delete_merged_branch:
-            gitops.delete_branch(repo, branch, remote)
-        self._merge_back(t, tag, remote)
-        return True
 
-    def _merge_back(self, t: Ticket, tag: str, remote: str | None) -> None:
-        """Merge the hotfix release into the work branch so dev has the fix. A conflict is never left half-merged:
-        the ticket gets an open human action naming the files."""
-        g, repo = self.cfg.git, self.cfg.repo
-        rel, work = g.release_branch, g.work_branch
-        ws = self.cfg.runs_dir / f"merge-back-{t.id}"
-        shutil.rmtree(ws, ignore_errors=True)
-        try:
-            author, tr = self._identity([t])
-            gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, work), None, tr, author)
-            gitops.git("fetch", "-q", str(repo), f"+refs/tags/{tag}:refs/tags/{tag}", cwd=ws)
-            ok, info = gitops.merge_into_workspace(ws, f"refs/tags/{tag}^{{commit}}", f"Merge {rel} ({tag}) into {work}")
-            if ok:
-                gitops.publish_merge(repo, ws, info, remote, work)
-                if remote:
-                    gitops.fast_forward_checkout(repo, remote, work)
-                self.store.event("merge_back", f"{rel} ({tag}) merged into {work}", t.id)
-                return
-            why = f"merging {rel} ({tag}) into {work} conflicts: {info}"
-        except gitops.GitError as e:
-            why = f"merging {rel} ({tag}) into {work} failed: {e}"
-        finally:
-            shutil.rmtree(ws, ignore_errors=True)
-        self.store.event("merge_back_conflict", why, t.id)
-        action = {"what": f"Merge {rel} into {work} by hand ({tag} is released, {work} lacks it)",
-                  "why": why, "how": f"git checkout {work} && git merge {rel}; resolve the conflicts, commit, push",
-                  "blocking": False, "role": "coordinator", "status": "open"}
-        try:
-            allv, _added, _merged = human_actions.merge(self.board.get(t.id), [action])
-            self.board.update(t.id, human_actions=allv, log=f"hotfix merge-back needs you: {why}")
-        except Exception as e:  # noqa: BLE001 - the notification below still reaches the owner
-            self.store.event("human_action_error", f"could not record merge-back action: {e}", t.id)
-        self.notify(f"{t.id}: hotfix {tag} is released, but {why}. Merge {rel} into {work} by hand.", t.id,
-                    kind="human_action")
 
-    # ------------------------------------------------------ merge conflicts
-    def _conflict_event(self, tid: str, how: str, files: list[str], detail: str = "") -> None:
-        """One `conflict` event per resolution: how=auto|resolver|programmer (+ files, cost, …) for reports."""
-        self.store.event("conflict", f"resolution={how} files={','.join(files)}" + (f" {detail}" if detail else ""),
-                         tid)
 
-    def _conflict_to_programmer(self, m: Ticket, members: list[Ticket], at: int, files: list[str]) -> None:
-        """Step d: today's handoff to the programmer to rebase. Counts in `conflicts`, never in `bounces`."""
-        g = self.cfg.git
-        tries = int(json.loads(self.store.get(f"resolver:{m.id}") or "{}").get("tries") or 0)
-        self.store.set(f"resolver:{m.id}", None)
-        before = (f"\nIt was merged after {', '.join(x.id for x in members[:at])} (they ship together), "
-                  "so the conflict may be with their changes.\n") if at else ""
-        tried = (f"\nkoi's conflict resolver tried {tries}x and could not resolve it safely.\n") if tries else ""
-        self.board.add_handoff(m.id, "coordinator", (
-            f"# {m.id} · coordinator\n## Merge conflict\nThe branch no longer merges into "
-            f"{g.work_branch}. Conflicting files:\n" + "\n".join(files) + f"\n{before}{tried}\n## Next step\n"
-            f"Rebase onto {g.work_branch} (in your workspace that branch is called `origin/main`): run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, run the tests and "
-            "commit.\n"))
-        self._conflict_event(m.id, "programmer", files, f"resolver_tries={tries}")
-        self._conflict(self.board.get(m.id), "merge conflict with the base branch")
 
-    def _resolver_blocker(self, active: list | None = None) -> str | None:
-        """Why a conflict resolver cannot start now (paused, no free slot, budget), or None when it can."""
-        active = self.store.active_runs() if active is None else active
-        if self.is_paused():
-            until = self.paused_until()
-            return f"paused until {until.astimezone():%H:%M}" if until else "paused"
-        if sum(r["role"] == "resolver" for r in active) >= self.cfg.roles["resolver"].max_parallel:
-            return "no free resolver slot"
-        if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
-            return "no free slot or budget"
-        if self.global_free is not None and self.global_free() <= 0:
-            return "no free slot (max_agents_total)"
-        return None
 
-    def _park_merge(self, t: Ticket, why: str) -> None:
-        """Park a merge that waits for the resolver: it frees the merge slot, the others go on. Logged once."""
-        first = t.id not in self._parked_merge
-        self._parked_merge[t.id] = {"why": why}
-        self.store.set(f"merge_parked:{t.id}", json.dumps({"why": why}))  # for `koi status` (another process)
-        if first:
-            text = f"waiting for the conflict resolver ({why}); other ready tickets merge meanwhile"
-            self.board.update(t.id, log=f"merge parked: {text}")
-            self._decide("merge", "parked", text, t.id)
 
-    def _unpark_merge(self, ticket_id: str) -> None:
-        if self._parked_merge.pop(ticket_id, None) is not None or self.store.get(f"merge_parked:{ticket_id}"):
-            self.store.set(f"merge_parked:{ticket_id}", None)
 
-    def _start_resolver(self, t: Ticket, members: list[Ticket], at: int, ws: Path, files: list[str],
-                        resolved: dict[str, dict]) -> str:
-        """Start a resolver run IN the mid-merge ws (moved into the run's repo/). Returns "started", "later"
-        (paused, no free slot: the merge is retried later) or "exhausted" (tries used up: the programmer)."""
-        m = members[at]
-        key = f"resolver:{m.id}"
-        tries = int(json.loads(self.store.get(key) or "{}").get("tries") or 0)
-        if tries >= RESOLVER_TRIES:
-            return "exhausted"
-        active = self.store.active_runs()
-        if (why := self._resolver_blocker(active)):
-            self._park_merge(t, why)
-            return "later"
-        model = self._resolver_model(m, tries)
-        run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool)
-        self._count_resolver_run(m.id)  # every run counts toward limits.max_resolver_runs, whatever its outcome
-        workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
-        try:
-            for sub in ("ctx", "out", "home"):
-                (workdir / sub).mkdir(parents=True, exist_ok=True)
-            ctx = workdir / "ctx"
-            pre = conflicts.snapshot(ws, files)
-            theirs = gitops.git("rev-parse", "MERGE_HEAD", cwd=ws)
-            (ctx / "conflicts.md").write_text(conflicts.hunks_markdown(ws, files))
-            base_ids = conflicts.base_ticket_ids(ws, files)
-            (ctx / "tickets.md").write_text(self._resolver_tickets(m, base_ids))
-            shutil.move(str(ws), str(workdir / "repo"))
-            spec = RunSpec(
-                run_id=run_id, ticket_id=m.id, role="resolver", model=model, workdir=workdir,
-                tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool=self.cfg.tool,
-                max_budget_usd=self.budget.run_budget_usd(m.id),
-                secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
-                env=self._agent_env(m.id, "resolver", self._identity([m])[0]),
-            )
-            root = self.runner.agent_root(spec)
-            (ctx / "system.md").write_text(prompts.system_prompt("resolver", self.cfg.roles_dir))
-            (ctx / "prompt.md").write_text(prompts.resolver_prompt(m.id, root, files, self.cfg.git.verify_command))
-            self.store.set(key, json.dumps({
-                "tries": tries, "run": run_id, "trigger": t.id, "members": [x.id for x in members], "at": at,
-                "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre, "resolved": resolved}))
-            handle = self.runner.start(spec)
-        except Exception as e:
-            self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
-                                  workdir=str(workdir))
-            self.store.set(key, json.dumps({"tries": tries + 1}))
-            for sub in ("repo", "home"):
-                shutil.rmtree(workdir / sub, ignore_errors=True)
-            self.notify(f"{m.id}: could not start the conflict resolver: {e}", m.id, kind="error")
-            self._park_merge(t, "resolver could not start")
-            return "later"
-        self.store.update_run(run_id, handle=handle, workdir=str(workdir))
-        self._unpark_merge(t.id)
-        self.board.update(m.id, log=f"resolver: started run {run_id} ({model}) for the merge conflict in "
-                                    f"{', '.join(files)}")
-        self.store.event("run_started", f"resolver run {run_id} ({model})", m.id)
-        self._decide("resolver", "start", f"merge conflict in {', '.join(files)}: try {tries + 1} of {RESOLVER_TRIES} "
-                     f"on {model}", m.id, {"run": run_id})
-        return "started"
 
-    def _resolver_runs(self, tid: str) -> dict:
-        """Resolver runs of a ticket so far (store `resolver_runs:<id>`, never reset): {"runs": n, "cost": usd}."""
-        try:
-            data = json.loads(self.store.get(f"resolver_runs:{tid}") or "{}")
-        except (TypeError, ValueError):
-            data = {}
-        return {"runs": int(data.get("runs") or 0), "cost": float(data.get("cost") or 0.0)}
 
-    def _count_resolver_run(self, tid: str, runs: int = 1, cost: float = 0.0) -> None:
-        data = self._resolver_runs(tid)
-        data["runs"] += runs
-        data["cost"] = round(data["cost"] + cost, 6)
-        self.store.set(f"resolver_runs:{tid}", json.dumps(data))
 
-    def _resolver_budget_spent(self, tid: str) -> bool:
-        """`limits.max_resolver_runs` reached (0 = unlimited): the ticket merges without a resolver."""
-        n = self.cfg.limits.max_resolver_runs
-        return n > 0 and self._resolver_runs(tid)["runs"] >= n
 
-    def _is_merge_head(self, t: Ticket, members: list[Ticket]) -> bool:
-        """Is this merge first in the merge queue (`_merge_order`)? Only the head may start a resolver.
-        Tickets that wait for ships_with partners cannot land and are skipped; a group is the head when any
-        member is."""
-        ids = {t.id} | {m.id for m in members}
-        for x in self._merge_order(self.cfg.git.work_branch):
-            if x.id in ids:
-                return True
-            if self.ship_state(x)[1]:
-                continue
-            return False
-        return True
 
-    def _resolver_model(self, t: Ticket, tries: int) -> str:
-        """Resolver tier: routing (small by default) plus one tier per failed try. A fixed role model wins."""
-        if self.cfg.roles["resolver"].model != "auto":
-            return self.cfg.roles["resolver"].model
-        return self.cfg.models.model(TIERS[self._tier_index(t, "resolver", extra=tries)])
 
-    def _resolver_tickets(self, m: Ticket, base_ids: list[str]) -> str:
-        """ctx/tickets.md for the resolver: goal + acceptance criteria of both sides, nothing else."""
-        parts = ["# Tickets on both sides of the conflict\n",
-                 f"## Being merged (MERGE_HEAD side): {m.id} · {m.title}\n",
-                 conflicts.goal_sections(m.body) or "(no goal written)", ""]
-        for bid in base_ids:
-            if bid == m.id:
-                continue
-            try:
-                b = self.board.get(bid)
-            except KeyError:
-                parts += [f"## Already on the base branch (HEAD side): {bid}\n", "(ticket not on the board)", ""]
-                continue
-            parts += [f"## Already on the base branch (HEAD side): {b.id} · {b.title}\n",
-                      conflicts.goal_sections(b.body) or "(no goal written)", ""]
-        if not [b for b in base_ids if b != m.id]:
-            parts += ["## Already on the base branch (HEAD side)\n",
-                      "No ticket found for the base-side commits (a change made outside koi).", ""]
-        return "\n".join(parts) + "\n"
 
-    def _resolver_failed(self, t: Ticket, problem: str, retry: bool = True, output: str = "") -> None:
-        """Count a failed resolver try (nothing was pushed); retry the merge: next tier, then the programmer."""
-        key = f"resolver:{t.id}"
-        state = json.loads(self.store.get(key) or "{}")
-        tries = int(state.get("tries") or 0) + 1
-        self.store.set(key, json.dumps({"tries": tries}))
-        self.board.update(t.id, log=f"resolver: {problem} (try {tries} of {RESOLVER_TRIES}); nothing was pushed")
-        self._conflict_event(t.id, "resolver", list(state.get("files") or []), f"failed: {problem}")
-        if output:
-            self.store.event("conflict", f"verify output: {output[-500:]}", t.id)
-        if not retry:
-            return
-        try:
-            trigger = self.board.get(str(state.get("trigger") or t.id))
-        except KeyError:
-            trigger = t
-        if trigger.status == "ready_to_merge":
-            self.merge(trigger)
 
-    def _check_resolution(self, ws: Path, state: dict) -> str | None:
-        """None when the resolver left one merge commit (base, branch) without markers, else the problem."""
-        if not (ws / ".git").exists():
-            return "the merge workspace is gone"
-        files = [str(f) for f in state.get("files") or []]
-        if gitops.merging(ws):
-            if gitops.unmerged_files(ws):
-                return "conflicts left unresolved: " + ", ".join(gitops.unmerged_files(ws))
-            gitops.git("add", "-u", cwd=ws)
-            gitops.conclude_merge(ws)  # resolved and staged but not committed: finish it
-        for f in files:
-            p = ws / f
-            if p.is_file() and conflicts.has_markers(p.read_text(errors="replace")):
-                return f"conflict markers left in {f}"
-        parents = gitops.git("rev-list", "--parents", "-n", "1", "HEAD", cwd=ws).split()[1:]
-        if parents != [state["pre"]["base"], state["theirs"]]:
-            return "the merge was not finished as one merge commit of the base and the branch"
-        return None
-
-    def _finish_resolver(self, run, t: Ticket, stats: StreamStats, result: dict, interrupted: bool,
-                         timed_out: bool, lost: bool) -> None:
-        """A resolver run ended: check it, then go on with the merge in its workspace (verify, push)."""
-        workdir, ws = Path(run["workdir"]), Path(run["workdir"]) / "repo"
-        out = workdir / "out"
-        key = f"resolver:{t.id}"
-        state = json.loads(self.store.get(key) or "{}")
-        limit_hit = stats.is_error and (LIMIT_TEXT.search(stats.text) or LIMIT_TEXT.search(_tail(out / "stderr.log")))
-        if interrupted or limit_hit or (lost and not timed_out and not self._lost_too_often(t.id, "resolver")):
-            # not the resolver's fault: same tier, retried later
-            self.store.update_run(run["id"], status="interrupted", outcome="limit" if limit_hit else "stopped")
-            self.store.set(key, json.dumps({"tries": int(state.get("tries") or 0)}))
-            self.board.update(t.id, log=f"resolver: run {run['id']} interrupted; the merge is retried later")
-            if limit_hit:
-                gate = self.budget.gate(fresh=True)
-                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at)
-            return
-        ok = not stats.is_error and result.get("status") == "success"
-        if timed_out:
-            outcome, reason = "timeout", f"timed out after {self.cfg.limits.run_timeout_min} min"
-        elif not result:
-            outcome, reason = "no_result", f"no result.json ({stats.subtype or 'no output'})"
-        else:
-            outcome, reason = str(result.get("status")), str(result.get("summary") or "")
-        problem = None if ok else f"run {run['id']} {outcome}: {reason}"
-        if ok and state.get("run") != run["id"]:
-            problem = "no merge state for this run"
-        if ok and not problem:
-            try:
-                problem = self._check_resolution(ws, state)
-            except gitops.GitError as e:
-                problem = f"could not check the resolution: {e}"
-        self.store.update_run(run["id"], status="finished" if not problem else "failed",
-                              outcome=outcome if ok and not problem else ("bad_resolution" if ok else outcome))
-        self.store.event("run_finished", f"resolver run {run['id']}: {outcome} (${stats.cost_usd:.2f})", t.id)
-        self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0)
-        self._record_human_actions(t, "resolver", result)
-        self._file_followups(run["id"], result)
-        members = []
-        for mid in state.get("members") or []:
-            try:
-                members.append(self.board.get(mid))
-            except KeyError:
-                pass
-        if len(members) != len(state.get("members") or [None]) or any(m.status != "ready_to_merge" for m in members):
-            self.store.set(key, None)
-            self.board.update(t.id, log="resolver: the tickets changed while it ran; the merge starts over later")
-            return
-        if problem:
-            self._resolver_failed(t, problem)
-            return
-        extra = conflicts.extra_changes(ws, state["pre"])
-        diff = gitops.git("show", "--cc", "--format=", "HEAD", cwd=ws, check=False)[-20000:]
-        resolved = dict(state.get("resolved") or {})
-        resolved[t.id] = {"how": "resolver", "extra": extra, "diff": diff, "files": state.get("files") or [],
-                          "base_ids": state.get("base_ids") or []}
-        self._record_pair(t.id, list(state.get("base_ids") or []), list(state.get("files") or []))
-        self._conflict_event(t.id, "resolver", list(state.get("files") or []),
-                             f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
-                             f"tries={int(state.get('tries') or 0) + 1} extra={'yes' if extra else 'no'}")
-        self.store.set(key, json.dumps({"tries": int(state.get("tries") or 0), "files": state.get("files") or []}))
-        g = self.cfg.git
-        remote = g.remote if gitops.has_remote(self.cfg.repo, g.remote) else None
-        try:
-            trigger = self.board.get(str(state.get("trigger") or t.id))
-            self._merge_from(trigger, members, ws, int(state["at"]) + 1, remote, resolved)
-        except gitops.GitError as e:
-            self.notify(f"{t.id}: auto-merge failed after the conflict was resolved, will retry: {e}", t.id,
-                        kind="error")
-
-    def _note_resolution_extra(self, tid: str, r: dict, sha: str) -> None:
-        """The resolver changed lines outside the conflict hunks: tell the human and leave the resolution diff
-        as a handoff on the merged ticket and the base-side tickets (the merge is final, nothing is blocked)."""
-        files = ", ".join(r.get("extra") or [])
-        text = (f"# {tid} · coordinator\n## Resolution diff\nkoi's conflict resolver changed lines outside the "
-                f"conflict hunks while merging {tid} ({sha[:12]}): {files}. resolution_extra=True. "
-                "Review it; the merge is already in.\n\n```diff\n" + str(r.get("diff") or "") + "\n```\n")
-        for oid in [tid] + [b for b in r.get("base_ids") or [] if b != tid]:
-            try:
-                self.board.get(oid)
-            except KeyError:
-                continue
-            self.board.add_handoff(oid, "coordinator", text.replace(f"# {tid} ·", f"# {oid} ·", 1))
-        self.board.update(tid, resolution_extra=True, log=f"resolver changed lines outside the conflict: {files}")
-        self.store.event("conflict", f"resolution_extra=True files={files}", tid)
-        self.notify(f"{tid}: the conflict resolver changed lines outside the conflict ({files}); "
-                    "the resolution diff is in its handoffs for review", tid, kind="conflict")
 
     # --------------------------------------------------------- human actions
     def retry(self, tid: str) -> Ticket:
