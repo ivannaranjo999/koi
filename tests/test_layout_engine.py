@@ -12,6 +12,7 @@ from koi.engine import Engine
 
 PARTS = Path(engine_mod.__file__).parent / "engine_parts"
 LINE_GUIDE = 400
+ENGINE_MAX = 500
 MIXINS = {
     "housekeeping": "HousekeepingMixin",
     "idle": "IdleMixin",
@@ -28,6 +29,9 @@ MIXINS = {
     "outcomes": "OutcomesMixin",
     "checks": "ChecksMixin",
     "verdicts": "VerdictsMixin",
+    "schedule": "ScheduleMixin",
+    "models": "ModelsMixin",
+    "gate": "GateMixin",
 }
 REEXPORTS = (
     "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "
@@ -71,3 +75,7 @@ def test_no_two_mixins_define_the_same_method():
                 continue
             assert name not in seen, f"{name} defined in {seen[name]} and {mod}"
             seen[name] = mod
+
+
+def test_engine_hub_stays_small():
+    assert len(Path(engine_mod.__file__).read_text().splitlines()) <= ENGINE_MAX
