@@ -30,14 +30,27 @@ def test_every_moved_handler_is_reexported(mod):
         assert getattr(cli, n) is getattr(m, n), n
 
 
-def test_cli_patches_apply_to_moved_handlers(monkeypatch, capsys):
+def test_cli_patches_apply_to_cmd_down(monkeypatch, capsys):
     """Moved handlers look _pid_alive up on koi.cli at call time."""
-    seen = []
+    from koi import dashboard
+
+    seen, stops = [], []
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: seen.append(1) or None)
-    monkeypatch.setattr(cli, "_cfg", lambda args: (_ for _ in ()).throw(RuntimeError("cfg")))
-    for fn in (cli.cmd_down,):
-        try:
-            fn(type("A", (), {"project": None, "config": None})())
-        except Exception:
-            pass
-    assert seen
+    monkeypatch.setattr(dashboard, "stop", lambda: stops.append(1) or True)
+    assert cli.cmd_down(None) == 0
+    assert seen and stops == [1]
+    assert "koi is not running" in capsys.readouterr().out
+
+
+def test_cli_patches_apply_to_cmd_status(monkeypatch):
+    """cmd_status looks _cfg up on koi.cli at call time."""
+
+    class Stop(Exception):
+        pass
+
+    def boom(args):
+        raise Stop
+
+    monkeypatch.setattr(cli, "_cfg", boom)
+    with pytest.raises(Stop):
+        cli.cmd_status(type("A", (), {"project": None, "config": None})())

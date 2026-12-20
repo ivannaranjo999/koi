@@ -162,36 +162,10 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
     return pdir
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 def _stores(cfg):
     from koi.store import Store
 
     return Store(cfg.db_path), Board.for_config(cfg)
-
-
-
-
-
-
 
 
 def _cfg_ask(args) -> config_mod.Config:
@@ -208,12 +182,6 @@ def _cfg_ask(args) -> config_mod.Config:
     return _cfg(args)
 
 
-
-
-
-
-
-
 def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None:
     """The ticket id from args, or (in a terminal) one picked from a list. None = nothing to pick."""
     if args.id:
@@ -227,58 +195,6 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
         return None
     i = prompt.choose("Which ticket?", [f"{t.id}  {t.status:<12} {t.title}" for t in ts])
     return ts[i].id
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 # ------------------------------------------------------------------ koi config

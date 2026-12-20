@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Internal: CLI handlers moved to `koi/commands/` (T-311, T-347); `koi.cli.cmd_*` still works.
+
 ## v0.10.0 (2026-12-20)
 - T-361: `src/koi/brainsplit.py` (pure, not wired in yet): `split_note` splits oversize brain notes into an index plus sub-notes, `archive` moves older Log/Decisions entries into dated archive notes, `fix_section_links` repoints `[[Note#Heading]]`; brain note names now allow `Brief - <Part>`, `Decisions YYYY-MM` archives, `... part N` and longer `Map - ...` names, and `check_note(check_size=False)`.
 

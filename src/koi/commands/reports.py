@@ -12,7 +12,6 @@ from koi.board import normalize_id
 from koi import cli
 
 
-
 def cmd_usage(args) -> int:
     from koi import usage
 

@@ -13,7 +13,6 @@ from koi.board import normalize_id
 from koi import cli
 
 
-
 def _idea_flow(args) -> tuple[str, str | None, int] | None:
     while True:
         title = prompt.ask("Title (one line)")

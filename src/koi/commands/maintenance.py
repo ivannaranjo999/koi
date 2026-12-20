@@ -10,7 +10,6 @@ from koi import prompt
 from koi import cli
 
 
-
 def cmd_smoke(args) -> int:
     import json
 
