@@ -23,6 +23,11 @@ MIXINS = {
     "hotfix": "HotfixMixin",
     "merge": "MergeMixin",
     "merge_complete": "MergeCompleteMixin",
+    "run_start": "RunStartMixin",
+    "runs": "RunsMixin",
+    "outcomes": "OutcomesMixin",
+    "checks": "ChecksMixin",
+    "verdicts": "VerdictsMixin",
 }
 REEXPORTS = (
     "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "

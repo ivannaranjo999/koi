@@ -1,0 +1,218 @@
+"""Run start of Engine: stage context, skeleton copy, start_run."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+from koi import mcp as mcp_mod, skills as skills_mod
+from koi import modelstats
+from koi import brain as brain_mod
+from koi import stagectx
+from koi import runner_health
+from koi import executors, gitops, prompts
+from koi.board import Ticket
+from koi.config import TIERS
+from koi.runners import RunSpec
+from koi.workflow import END
+from koi.engine_parts.common import _now
+
+
+class RunStartMixin:
+    def _write_stage_context(self, t: Ticket, ctx: Path, repo: Path, base: str, tool: str) -> tuple[bool, bool]:
+        """Write ctx/stages.md and ctx/skeleton.md (no AI, capped); returns which were written."""
+        if tool == "command":
+            return False, False
+        has_stages = has_code = False
+        try:
+            text = stagectx.stage_summary(self.board.handoffs(t.id))
+            if text:
+                (ctx / "stages.md").write_text(text)
+                has_stages = True
+            touches = t.meta.get("touches")
+            files = [str(x) for x in touches] if isinstance(touches, list) else []
+            if not files:
+                try:
+                    files = gitops.git("diff", "--name-only", f"{base}...HEAD", cwd=repo, check=False).splitlines()
+                except Exception:
+                    files = []
+            text = stagectx.skeleton(repo, files)
+            if text:
+                (ctx / "skeleton.md").write_text(text)
+                has_code = True
+        except Exception as e:  # context is a bonus, never stops a run
+            self.store.event("stage_context_error", f"could not write stage context: {e}", t.id)
+        return has_stages, has_code
+
+    def _copy_skeleton(self, t: Ticket, ctx: Path) -> int:
+        """Copy the skeleton files of the ticket's brain areas into ctx/skeleton/; returns bytes copied."""
+        areas = t.meta.get("brain_areas") or []
+        src = self.cfg.dir / "skeleton"
+        if not (self.cfg.brain.skeleton and isinstance(areas, list) and areas and src.is_dir()):
+            return 0
+        wanted = {str(a).strip().lower() for a in areas}
+        total = 0
+        for f in sorted(src.glob("*.md")):
+            size = f.stat().st_size
+            if f.stem.lower() in wanted and total + size <= self.cfg.brain.max_context_bytes:
+                (ctx / "skeleton").mkdir(exist_ok=True)
+                shutil.copy(f, ctx / "skeleton" / f.name)
+                total += size
+        return total
+
+    def start_run(self, t: Ticket, role: str, tool_override: str | None = None) -> int:
+        self._role_cfg(role)
+        stage = self._stage(t)
+        if tool_override:  # fallback run: not the stage's tool, no Claude gate, kept out of Claude's learning
+            executors.get(tool_override)
+            tool = tool_override
+        else:
+            tool = self._tool(stage)
+        mcp_servers = [] if tool == "command" else mcp_mod.servers_for_stage(self.cfg.mcp.parsed(), stage)
+        if mcp_servers and not getattr(executors.get(tool), "mcp", False):
+            raise executors.McpUnsupportedError(f"MCP unsupported for tool {tool}: stage {stage.id} lists MCP "
+                                                f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
+                                                "use claude or codex for it, or remove `mcp:` from the stage")
+        self._mirror_notify(t.id, "started")
+        model, why_model, escalated = self._model_plan(t, role)
+        if stage.model != "auto" and stage.model in TIERS:
+            model, why_model, escalated = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}", False
+        run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
+                                    risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool,
+                                    fallback=bool(tool_override), escalated=escalated)
+        self._decide("start", role, self._start_reason(t, role), t.id, {"run": run_id, "tool": tool})
+        self._decide("model", model, why_model, t.id, {"role": role, "run": run_id})
+        if tool_override:
+            self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: Claude paused)", t.id)
+        workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
+        try:
+            for sub in ("ctx/handoffs", "out/tickets", "out/brain", "home"):
+                (workdir / sub).mkdir(parents=True, exist_ok=True)
+
+            branch = None
+            if role != "planner":
+                branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
+            base = self._base_ref(t)
+            existing = t.meta.get("branch")
+            author, tr = self._identity([t])
+            if role == "planner" and existing and gitops.ref_exists(self.cfg.repo, f"refs/heads/{existing}"):
+                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing, tr, author)  # re-plan: see work so far
+            else:
+                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
+
+            ctx = workdir / "ctx"
+            shutil.copy(t.path, ctx / "ticket.md")
+            handoffs = []
+            for h in self.board.handoffs(t.id):
+                shutil.copy(h, ctx / "handoffs" / h.name)
+                handoffs.append(h.name)
+            has_summary = self.board.summary_path.exists()
+            if has_summary:
+                shutil.copy(self.board.summary_path, ctx / "project-summary.md")
+            has_diff = role == "reviewer"
+            has_brain = False
+            brain_in_context = False  # Brief.md was copied: the run had the brain (for `koi cost`)
+            brain_missing = False
+            has_staged = False  # this ticket's staged brain notes (not applied yet) were copied
+            if self.cfg.brain.enabled:
+                brain_missing = role == "planner" and not (self.cfg.brain_dir / "Brief.md").is_file()
+                try:
+                    areas = t.meta.get("brain_areas") or []
+                    copied = brain_mod.assemble(self.cfg.brain_dir,
+                                                [str(a) for a in areas] if isinstance(areas, list) else [],
+                                                ctx / "brain", self.cfg.brain.max_context_bytes)
+                    has_brain = True
+                    brain_in_context = "Brief.md" in copied
+                except Exception as e:  # a brain problem never stops a run
+                    self.store.event("brain_error", f"could not assemble brain: {e}", t.id)
+                try:
+                    has_staged = bool(brain_mod.copy_staged(self.cfg.brain_pending_dir / t.id,
+                                                            ctx / "brain-staged"))
+                except Exception as e:  # a brain problem never stops a run
+                    shutil.rmtree(ctx / "brain-staged", ignore_errors=True)  # no partial set
+                    self.store.event("brain_error", f"could not copy staged brain notes: {e}", t.id)
+            has_skeleton = has_attention = False
+            if self.cfg.brain.enabled:
+                try:
+                    size = self._copy_skeleton(t, ctx)
+                    has_skeleton = size > 0
+                    if has_skeleton:
+                        self.store.event("skeleton_context", f"{size} skeleton bytes in {role} run {run_id}", t.id)
+                    att = self.cfg.dir / "brain-attention.md"
+                    if att.is_file():
+                        shutil.copy(att, ctx / "brain-attention.md")
+                        has_attention = True
+                except Exception as e:  # never stops a run
+                    shutil.rmtree(ctx / "skeleton", ignore_errors=True)
+                    self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
+            has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
+            if has_diff:
+                (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
+
+            run_skills: list = []
+            if tool != "command":  # copy only the assigned skills; agents read them by path from ctx/skills/
+                try:
+                    run_skills = skills_mod.install(skills_mod.for_stage(self.cfg, stage, role), ctx / "skills")
+                except OSError as e:  # never stops a run
+                    shutil.rmtree(ctx / "skills", ignore_errors=True)
+                    self.store.event("skills_error", f"could not copy skills: {e}", t.id)
+            mcp_doc = mcp_rules = None
+            secrets = [] if tool == "command" else \
+                ["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"]
+            if mcp_servers:  # exactly the stage's servers; names of their secrets only, never values
+                allowed = self.cfg.mcp.parsed()
+                mcp_doc = mcp_mod.build_config(allowed, stage)
+                mcp_rules = mcp_mod.tool_rules(allowed, stage)
+                secrets += [n for n in mcp_mod.secret_names(allowed, stage) if n not in secrets]
+                (ctx / "mcp.json").write_text(json.dumps(mcp_doc, indent=2) + "\n")
+            if stage.max_turns:  # an explicit stage cap is used verbatim
+                max_turns, cap_why = stage.max_turns, "stage max_turns"
+            else:
+                try:
+                    max_turns, cap_why = modelstats.turn_cap(self.store, role, self._complexity(t),
+                                                             self.cfg.roles[role].max_turns, self.cfg.limits)
+                except Exception as e:  # learning must never stop a run from starting
+                    max_turns, cap_why = self.cfg.roles[role].max_turns, f"role cap ({e})"
+            spec = RunSpec(
+                run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
+                mcp=mcp_doc, mcp_rules=mcp_rules,
+                tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
+                max_turns=max_turns, tool=tool,
+                command=stage.command if tool == "command" else None,
+                max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
+                secret_env=secrets,
+                env=self._agent_env(t.id, role, author),
+            )
+            root = self.runner.agent_root(spec)
+            if tool != "command":
+                (ctx / "system.md").write_text(prompts.system_prompt(
+                    stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
+            browser = self._image_browser() if tool != "command" else None
+            (ctx / "prompt.md").write_text("" if tool == "command" else
+                prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
+                                    brain_missing, has_staged_brain=has_staged,
+                                    has_skeleton=has_skeleton, has_attention=has_attention,
+                                    has_stages=has_stages, has_code_skeleton=has_code_skeleton,
+                                    max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
+                                    mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
+                                    skills=[(s.name, s.description) for s in run_skills], browser=browser,
+                                    followups=prompts.is_last_ai_stage(self.cfg.workflow, stage.id),
+                                    continued=bool(t.meta.get("continuations")),
+                                    rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
+                                                 if (workdir / "repo" / n).is_file()]))
+            handle = self.runner.start(spec)
+        except Exception as e:
+            self.store.update_run(run_id, status="failed", ended_at=_now(),
+                                  outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed",
+                                  workdir=str(workdir))
+            raise
+        self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
+        changes: dict[str, Any] = {}
+        if stage.kind == "automatic" and stage.id != END:  # pick-up stage: the work starts, the ticket moves on
+            changes["status"] = stage.on_pass
+        if branch and not t.meta.get("branch"):
+            changes["branch"] = branch
+        self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)
+        self.store.event("run_started", f"{role} run {run_id} ({model}, {max_turns} turns: {cap_why})", t.id)
+        return run_id
