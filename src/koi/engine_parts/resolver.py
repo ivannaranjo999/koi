@@ -234,7 +234,7 @@ class ResolverMixin:
             self.board.update(t.id, log=f"resolver: run {run['id']} interrupted; the merge is retried later")
             if limit_hit:
                 gate = self.budget.gate(fresh=True)
-                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at)
+                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at, gate)
             return
         ok = not stats.is_error and result.get("status") == "success"
         if timed_out:

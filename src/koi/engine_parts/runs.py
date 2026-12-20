@@ -139,7 +139,7 @@ class RunsMixin:
             self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if limit_hit else 'stopped'})")
             if limit_hit:
                 gate = self.budget.gate(fresh=True)
-                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at)
+                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at, gate)
             self._cleanup(run)
             return
 

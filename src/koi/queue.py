@@ -50,7 +50,7 @@ class CodeInfo:
 CODES: dict[str, CodeInfo] = {
     "paused": CodeInfo("Paused", "pause", "⏸"),
     "docker_gate": CodeInfo("Docker unavailable", "gate", "🐳"),
-    "usage_gate": CodeInfo("Waiting for tokens", "gate", "⏳"),
+    "usage_gate": CodeInfo("Paused for usage", "gate", "⏳"),
     "tool_gate": CodeInfo("Tool budget reached", "gate", "⏳"),
     "agents_total": CodeInfo("All agents busy (all projects)", "capacity", "👥"),
     "no_slot": CodeInfo("No free agent slot", "capacity", "👥"),
@@ -259,7 +259,8 @@ def render_text(snap: dict[str, Any]) -> str:
     line = f"{used} of {mx} agents in use" if mx is not None else f"{used} agents in use"
     limit = _g(now, "limit")
     if limit:
-        line += f"; limited by {_g(limit, 'text') or _g(limit, 'code') or 'a limit'}"
+        why = _g(limit, 'text') or _g(limit, 'code') or 'a limit'
+        line += f"; {why}" if str(why).startswith("Paused") else f"; limited by {why}"
     if _g(now, "changes_at"):
         line += f"; changes {now['changes_at']}"
     parts = []
