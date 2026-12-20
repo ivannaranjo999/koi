@@ -490,3 +490,41 @@ def test_after_merge_archives_log_with_max_lines(tmp_path):
     assert archived and any(p.name.startswith("Log 2026-") for p in b.glob("Log *.md"))
     assert len((b / "Log.md").read_text().splitlines()) <= 60
     assert "T-9" in (b / "Log.md").read_text()
+
+
+def test_restage_replaces_earlier_sub_notes(tmp_path):
+    out, pending = tmp_path / "out", tmp_path / "pending"
+    out.mkdir()
+    (out / "Map - Engine.md").write_text(_long_note())
+    first, _, _ = brain.stage(out, pending, 60)
+    second, _, _ = brain.stage(out, pending, 60)
+    assert sorted(first) == sorted(second)
+    assert sorted(p.name for p in pending.glob("*.md")) == sorted(first)
+    (out / "Map - Engine.md").write_text(_long_note(5))  # fits now: old sub-notes go
+    brain.stage(out, pending, 60)
+    assert [p.name for p in pending.glob("*.md")] == ["Map - Engine.md"]
+
+
+def test_apply_replaces_live_sub_notes_of_a_resplit(tmp_path):
+    out, pending, live = tmp_path / "out", tmp_path / "pending", tmp_path / "live"
+    out.mkdir(), live.mkdir()
+    (out / "Map - Engine.md").write_text(_long_note())
+    staged, _, _ = brain.stage(out, pending, 60, brain_dir=live)
+    brain.apply(pending, live)
+    (out / "Map - Engine.md").write_text(_long_note(90))
+    staged2, _, _ = brain.stage(out, pending, 60, brain_dir=live)
+    brain.apply(pending, live)
+    assert sorted(p.name for p in live.glob("*.md")) == sorted(staged2)
+    assert not any("Part 1 2" in p.name for p in live.glob("*.md"))
+
+
+def test_after_merge_archives_decisions_with_max_lines(tmp_path):
+    b = tmp_path / "b"
+    b.mkdir()
+    entries = "".join(f"- 2026-12-01 [[T-{i}]] decision {i}\n" for i in range(75))
+    (b / "Decisions.md").write_text("# Decisions\n\n" + entries)
+    archived: list = []
+    brain.after_merge(b, tmp_path / "pend", "T-9", "Title", day="2026-12-20", max_lines=60, archived=archived)
+    assert any(a.startswith("Decisions:") for a in archived)
+    assert len((b / "Decisions.md").read_text().splitlines()) <= 60
+    assert len(list(b.glob("Decisions *.md"))) >= 1

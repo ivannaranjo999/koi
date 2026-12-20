@@ -9,6 +9,7 @@ branches never see each other's unmerged knowledge). Pure functions, stdlib only
 from __future__ import annotations
 
 import datetime as dt
+import glob
 import os
 import re
 import shutil
@@ -213,7 +214,12 @@ def stage(out_brain: Path, pending: Path, max_lines: int,
         else:
             from . import brainsplit  # brainsplit imports this module
             text = f.read_text()
-            taken = {n.name for n in brain_dir.glob("*.md")} if brain_dir and brain_dir.is_dir() else set()
+            keep = {c.name for c in ok}
+            for old in _own_subnotes(f.stem, pending):  # a re-run replaces its earlier sub-notes
+                if old.name not in keep:
+                    old.unlink(missing_ok=True)
+            live_subs = {n.name for n in _own_subnotes(f.stem, brain_dir)} if brain_dir else set()
+            taken = {n.name for n in brain_dir.glob("*.md")} - live_subs if brain_dir and brain_dir.is_dir() else set()
             taken |= {n.name for n in pending.glob("*.md")}
             taken |= {c.name for c in ok}
             taken.discard(f.name)
@@ -231,6 +237,22 @@ def stage(out_brain: Path, pending: Path, max_lines: int,
     if pending.is_dir() and not any(pending.iterdir()):
         pending.rmdir()
     return staged, problems, sorted(dict.fromkeys(unstaged))
+
+
+def _own_subnotes(stem: str, directory: Path) -> list[Path]:
+    """Notes `<stem> - *.md` in `directory` that carry the `split` tag (made by a split of `<stem>`)."""
+    out: list[Path] = []
+    if not directory.is_dir():
+        return out
+    for n in sorted(directory.glob(f"{glob.escape(stem)} - *.md")):
+        if n.is_file() and not n.is_symlink() and valid_name(n.name):
+            try:
+                front = _split_frontmatter(n.read_text())[0]
+            except (OSError, UnicodeDecodeError):
+                continue
+            if re.search(r"^tags:.*\bsplit\b", front, re.M):
+                out.append(n)
+    return out
 
 
 def copy_staged(pending: Path, dest: Path) -> list[str]:
@@ -307,6 +329,11 @@ def apply(pending: Path, brain_dir: Path, append_only: tuple[str, ...] | list[st
                 else:
                     _write_atomic(brain_dir / f.name, f.read_text())
                 applied.append(f.name)
+        for name in list(applied):  # sub-notes of an earlier split that this update replaced
+            if name not in append_only:
+                for old in _own_subnotes(name[:-3], brain_dir):
+                    if old.name not in applied:
+                        old.unlink(missing_ok=True)
         shutil.rmtree(pending, ignore_errors=True)
     if max_lines is not None:
         _archive_all(brain_dir, max_lines, day, archived)
