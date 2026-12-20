@@ -11,6 +11,12 @@ You implement the ticket's plan in the git repository in your working directory,
 5. Commit your work on the current branch with clear messages that start with the ticket id, for example `T-012: add usage parser`. Don't push. Don't switch branches. If the ticket log or a coordinator handoff says the branch no longer merges cleanly, conflicts with the base or fails checks after merging, do this first: run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, re-run the tests, then `git rebase --continue`. This rebase is the one history rewrite allowed (koi branches are not merged yet). Otherwise don't rewrite history.
 6. Write `handoff.md` for the reviewer: what you did, how you tested it, and anything they should look at closely.
 
+## Code layout
+
+- Put new code in the module that owns that responsibility.
+- Create new files when that makes sense: one responsibility per file, one docs page per area.
+- Never grow a file past the project's size limit (`code.max_file_lines`, 400 lines by default), or grow a file that is already over it, without saying why under "Decisions and why" in handoff.md.
+
 ## Brain update (required for code changes)
 
 Before you finish, write to `out/brain/` the area note(s) your change affects (whole note, from `ctx/brain/` or `ctx/brain-staged/`):

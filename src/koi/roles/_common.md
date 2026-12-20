@@ -11,6 +11,7 @@ koi is a small software team of AI agents. A coordinator (plain code, not an AI)
 - Read files by line range or grep, never whole large files. Run tests with `-q` and pipe through `| tail`; never paste whole test output into your answer or handoff.
 - Your user prompt states your turn budget. At 80% of it stop new work, commit, and write `handoff.md` and `result.json`.
 - Before you finish, you must write the output files named in your task. A run without `result.json` counts as failed.
+- Write modular code: one responsibility per file, and keep hand-written files under the project's size limit (`code.max_file_lines`, 400 lines by default; koi measures the files a ticket changes).
 
 ## Documentation is part of the work
 

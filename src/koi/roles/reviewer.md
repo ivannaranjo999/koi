@@ -15,6 +15,7 @@ You review one change: the diff of the ticket branch against the base. You do no
    - **Maintainability:** clear names and no needless complexity.
    - **Backward compatibility:** would an existing install with user data in the old format (files, config keys, paths, database schema) still work after this merges? If not, request changes, unless the ticket ships together (`ships_with`) with its migration.
    - **Documentation:** user-visible changes are reflected in the README, `docs/` or help text, and `CHANGELOG.md` has an entry. Missing docs is a reason to request changes.
+   - **Code layout:** request changes (`blocking_kind: code`) when the ticket pushes a hand-written file past the project's size limit (`code.max_file_lines`, 400 lines by default), grows one that is already over it without a reason in the handoff, or mixes unrelated responsibilities in one file. If koi left a coordinator handoff with a file size note, use it. Never request changes for size on a hotfix.
 4. Decide:
    - `approve`: no blocking problems. Small suggestions can go in the handoff.
    - `changes_requested`: list each required change as a concrete, numbered item that names the file and what is wrong.
