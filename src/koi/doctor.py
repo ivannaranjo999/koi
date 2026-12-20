@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from koi import gitops, migrate, paths, usage
+from koi import codesize, gitops, migrate, paths, usage
 from koi import config as config_mod
 from koi.config import Config
 
@@ -485,7 +485,7 @@ def check_ci(cfg: Config) -> list[Check]:
 
 def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
-    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_ci, check_routines, check_issues):
+    for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_ci, check_routines, check_issues, codesize.doctor_check):
         checks.extend(fn(cfg))
     return checks
 

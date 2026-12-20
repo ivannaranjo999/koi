@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import gitops
+from koi import codesize, gitops
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -224,6 +224,7 @@ class OutcomesMixin:
             self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{t.role}: {count} commit(s) on {branch}, {nxt} continues")
             return
+        self._size_check(t, base, branch)
         skip = self._solo_skip(t)
         if skip:
             self._decide("lane", "solo", f"small, normal-risk ticket on the solo lane: reviewer skipped "
@@ -231,6 +232,19 @@ class OutcomesMixin:
             self._pass(t, t.role, f"{t.role}: {count} commit(s) on {branch}, solo lane: no review", target=skip)
             return
         self._pass(t, t.role, f"{t.role}: {count} commit(s) on {branch}", to_label="to review")
+
+    def _size_check(self, t: Ticket, base: str, branch: str) -> None:
+        """No-AI size note: files the ticket grew past `code.max_file_lines`. Advisory; never raises or blocks."""
+        try:
+            found = codesize.growth(self.cfg.repo, base, f"refs/heads/{branch}", self.cfg.code)
+            if not found:
+                return
+            if not self._solo_skip(t):
+                self.board.add_handoff(t.id, "coordinator", codesize.note(found, t.hotfix, t.id))
+            self._decide("size", "grew", f"{len(found)} file(s) grew past code.max_file_lines", t.id,
+                         {"files": [f.path for f in found]})
+        except Exception as e:  # noqa: BLE001
+            self.store.event("size_check_error", f"size check failed: {e}", t.id)
 
     def _solo(self, t: Ticket) -> bool:
         """The ticket takes the solo lane: `lane.solo` is on, `complexity: small`, `risk: normal`, not a hotfix (no AI)."""

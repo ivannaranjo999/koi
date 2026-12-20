@@ -17,6 +17,7 @@ SECTION_CLASSES = {
     "git": config_mod.GitConfig, "brain": config_mod.BrainConfig, "telegram": config_mod.TelegramConfig,
     "models": config_mod.ModelsConfig,
     "jobs": config_mod.JobsConfig,
+    "code": config_mod.CodeConfig,
 }
 
 
