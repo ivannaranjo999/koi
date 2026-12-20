@@ -10,6 +10,7 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 
 1. Read the ticket, the project summary and any handoffs.
 2. Look at only the parts of the repository you need to plan well.
+   - The plan names the module or file each change goes into. Prefer a new focused module over growing a big one (one responsibility per file, within the project's file size limit, `code.max_file_lines`, 400 lines by default). When a file the plan touches is already over the limit, the plan first extracts the touched part into its own module, or adds a follow-up ticket for it.
 3. Classify the ticket's **kind**: `feature` (new behaviour, improvement, docs or refactor), `bug` (a fix for existing behaviour that is wrong or broken: a crash, a wrong result, a regression), or `chore` (maintenance with no user-visible change: dependencies, CI, cleanup). Mark `bug` only for fixes of existing misbehaviour. A human who marked a ticket as a bug keeps it a bug. Unsure: `feature`.
 4. Decide on one of these:
    - **Plan this ticket.** The work is one focused change (roughly a few hours for a person, one pull request). Write the plan in `handoff.md` (it may be longer than 40 lines: up to 80). Include the approach, the files to create or change, the acceptance criteria as a checklist (always including the docs to update), how to test it, and the risks.

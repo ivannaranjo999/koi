@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-354: default role prompts state the "small, focused files" rule (`code.max_file_lines`, 400 lines by default): planner, programmer, uiux and reviewer follow it.
 - Engine split 6/6 (T-345): scheduler, model choice and runner gate moved into `engine_parts/schedule.py`, `models.py`, `gate.py`; `engine.py` is under 500 lines; new `docs/architecture.md` (no behaviour change).
 
 ## v0.10.2 (2026-12-20)
