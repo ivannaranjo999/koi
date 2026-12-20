@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-348: CLI split 2/2: `koi config`, `koi role`, `koi workflow`/`mcp`/`skills` handlers and the argument parser moved into `koi/commands`; cli.py is a small hub (no behaviour change).
 - T-343: engine split 4/6: merge queue and merge completion moved verbatim into `engine_parts/merge.py` and `merge_complete.py` (no behaviour change).
 
 ## v0.10.1 (2026-12-20)
