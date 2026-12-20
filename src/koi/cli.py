@@ -4,16 +4,65 @@ from __future__ import annotations
 
 import argparse
 import os
-import signal
 import subprocess
 import sys
 import textwrap
-import time
+import time  # noqa: F401  (tests patch cli.time.sleep)
 from pathlib import Path
 
-from koi import __version__, coauthor, config as config_mod, human_actions, ops, paths, prompt
+from koi import __version__, config as config_mod, ops, paths, prompt
 from koi import workflow as w
-from koi.board import STATUSES, Board, normalize_id
+from koi.board import STATUSES, Board
+from koi.commands.daemon import (  # noqa: E402,F401
+    cmd_init,
+    cmd_up,
+    cmd_service,
+    _start_dashboard,
+    _stop_dashboard,
+    cmd_down,
+    _dash_lan_info,
+    cmd_dash,
+    _dash_pair,
+    cmd_project,
+    _gate_info,
+    _speed_facts,
+    cmd_status,
+)
+from koi.commands.tickets import (  # noqa: E402,F401
+    _idea_flow,
+    cmd_goal,
+    cmd_new,
+    cmd_show,
+    cmd_why,
+    cmd_queue,
+    cmd_set_status,
+    cmd_actions,
+    cmd_retry,
+    cmd_move,
+    cmd_pause,
+    cmd_resume,
+)
+from koi.commands.reports import (  # noqa: E402,F401
+    cmd_usage,
+    cmd_cost,
+    _digest_usage,
+    cmd_digest,
+    cmd_issues,
+    _jobs_engine,
+    cmd_jobs,
+    cmd_models,
+    cmd_release,
+    cmd_brain,
+    cmd_logs,
+)
+from koi.commands.maintenance import (  # noqa: E402,F401
+    cmd_smoke,
+    cmd_doctor,
+    cmd_ci_check,
+    cmd_image,
+    cmd_update,
+    cmd_uninstall,
+)
 
 _SUBS: dict = {}  # subcommand name -> its parser (so a missing argument gives today's usage error)
 HINT = "Run without arguments in a terminal to be asked for them (see --no-input)."
@@ -113,275 +162,10 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
     return pdir
 
 
-def cmd_init(args) -> int:
-    return 0 if _add_project(args, args.repo) else 1
-
-
-def cmd_up(args) -> int:
-    from koi import supervisor
-
-    pid = _pid_alive()
-    if pid:
-        print(f"koi is already running (pid {pid}). It runs every project; `koi status` shows them.")
-        return 1
-    gcfg = config_mod.load_global()
-    only = [args.project] if args.project else None
-    if args.detach:
-        log = paths.log_file()
-        log.parent.mkdir(parents=True, exist_ok=True)
-        cmd = [sys.executable, "-m", "koi"] + (["-p", args.project] if args.project else []) + ["up"]
-        with open(log, "ab") as fh:
-            proc = subprocess.Popen(cmd, stdout=fh, stderr=fh, stdin=subprocess.DEVNULL, start_new_session=True)
-        print(f"koi is up (pid {proc.pid}); log: {log}")
-        if gcfg.dashboard:  # the background process starts it; only one place may, or they race
-            print(f"dashboard: http://localhost:{gcfg.dashboard_port} (starting)")
-        return 0
-    if gcfg.dashboard and not os.environ.get("KOI_NO_DASH"):
-        _start_dashboard(gcfg, quiet=bool(os.environ.get("KOI_RESTARTED")))
-    sup = supervisor.Supervisor(only=only, gcfg=gcfg)
-    if args.once:
-        sup.refresh_projects()
-        sup.tick()
-        return 0
-    code = sup.run_forever()
-    if code == supervisor.RESTART_EXIT:  # koi merged an update to itself: start the new code in this process
-        os.environ["KOI_RESTARTED"] = "1"
-        os.execv(sys.executable, [sys.executable, "-m", "koi", *sys.argv[1:]])
-    return code
-
-
-def cmd_service(args) -> int:
-    from koi import service
-
-    if args.action == "install":
-        return service.install(start=not args.no_start, running_pid=_pid_alive())
-    if args.action == "uninstall":
-        return service.uninstall()
-    return service.status()
-
-
-def _start_dashboard(gcfg, quiet: bool = False) -> None:
-    from koi import dashboard
-
-    try:
-        url = dashboard.ensure(gcfg)
-        if not quiet:
-            print(f"dashboard: {url}")
-    except Exception as e:  # docker missing or not running: koi still works without the dashboard
-        print(f"dashboard not started: {e}", file=sys.stderr)
-
-
-def _stop_dashboard() -> None:
-    """The dashboard follows koi: `koi down` stops it too. Docker missing or failing never fails `koi down`."""
-    from koi import dashboard
-
-    try:
-        if dashboard.stop():
-            print("dashboard stopped (`koi up` or `koi dash` starts it again)")
-    except Exception as e:
-        print(f"dashboard not stopped: {e}", file=sys.stderr)
-
-
-def cmd_down(args) -> int:
-    pid = _pid_alive()
-    if not pid:
-        print("koi is not running")
-        _stop_dashboard()
-        return 0
-    os.kill(pid, signal.SIGTERM)
-    for _ in range(120):
-        if not _pid_alive():
-            print("koi stopped")
-            _stop_dashboard()
-            return 0
-        time.sleep(0.5)
-    print(f"koi (pid {pid}) is still stopping its runs; check `koi status`")
-    return 1
-
-
-def _dash_lan_info(gcfg) -> list[str]:
-    from koi import dashboard
-
-    return dashboard.lan_urls(gcfg, dashboard.lan_addresses(gcfg))
-
-
-def cmd_dash(args) -> int:
-    from koi import dashboard, devices, settings
-
-    sub = getattr(args, "dash_cmd", None)
-    gcfg = config_mod.load_global()
-    if sub == "devices":
-        rows = devices.list_devices()
-        if not rows:
-            print("no paired devices")
-        for d in rows:
-            print(f"{d.get('id')}  {d.get('label') or '(no name)'}  expires {time.strftime('%Y-%m-%d', time.localtime(d.get('expires') or 0))}")
-        return 0
-    if sub == "revoke":
-        if args.all:
-            print(f"revoked {devices.revoke_all()} device(s)")
-            return 0
-        if not args.id:
-            print("koi: give a device ID or --all (see `koi dash devices`)", file=sys.stderr)
-            return 2
-        if devices.revoke(args.id):
-            print(f"revoked {args.id}")
-            return 0
-        print(f"koi: no device {args.id}", file=sys.stderr)
-        return 1
-    if sub == "pair":
-        if not gcfg.dashboard_lan:
-            print("koi: the dashboard is not on the local network. Run `koi dash --lan` first.", file=sys.stderr)
-            return 1
-        return _dash_pair(gcfg)
-    if args.stop:
-        print("dashboard stopped" if dashboard.stop() else "dashboard was not running")
-        return 0
-    if args.serve or args.local:
-        from koi.web.server import serve
-
-        serve(args.host, args.port or gcfg.dashboard_port)
-        return 0
-    if args.lan or args.no_lan:
-        if args.lan and args.no_lan:
-            print("koi: use --lan or --no-lan, not both", file=sys.stderr)
-            return 2
-        try:
-            settings.set_value("global", None, "dashboard_lan", bool(args.lan))
-        except Exception as e:
-            print(f"koi: could not save the setting: {e}", file=sys.stderr)
-            return 1
-        gcfg = config_mod.load_global()
-    try:
-        print(f"dashboard: {dashboard.ensure(gcfg)}")
-    except Exception as e:
-        print(f"koi: {e}\nTip: `koi dash --local` runs it without Docker.", file=sys.stderr)
-        return 1
-    if args.lan:
-        print("Reachable on your local network over plain HTTP (not encrypted); use a network you trust.")
-        return _dash_pair(gcfg)
-    if args.no_lan:
-        print("dashboard is on this computer only again (paired devices keep their entries; revoke with `koi dash revoke --all`)")
-    return 0
-
-
-def _dash_pair(gcfg) -> int:
-    from koi import devices
-
-    try:
-        urls = _dash_lan_info(gcfg)
-    except RuntimeError as e:
-        print(f"koi: {e}", file=sys.stderr)
-        return 1
-    code = devices.new_pairing_code(300)
-    print("open on your phone: " + "  or  ".join(u + "/pair" for u in urls))
-    print(f"pairing code: {code}  (valid 5 minutes, one use)")
-    return 0
-
-
-def cmd_project(args) -> int:
-    from koi import projects
-
-    if args.action == "list":
-        import json
-
-        from koi.supervisor import state_path
-
-        try:
-            states = json.loads(state_path().read_text()).get("projects", {}) if _pid_alive() else {}
-        except (OSError, ValueError):
-            states = {}
-        rows = config_mod.projects()
-        if not rows:
-            print("no projects yet: `koi project new NAME --idea \"...\"` or `koi init` in a repo")
-        for name in rows:
-            try:
-                cfg = config_mod.load(name)
-                st = states.get(cfg.name, {})
-                print(f"  {cfg.name:<20} {st.get('state', 'stopped' if not _pid_alive() else '?'):<9} "
-                      f"{'auto-merge' if cfg.git.auto_merge else 'you merge':<10} {cfg.repo}")
-            except Exception as e:
-                print(f"  {name:<20} error: {e}")
-        return 0
-    try:
-        if args.action == "new":
-            if args.target is None:
-                if not prompt.interactive(args):
-                    _missing("project", "target")
-                while True:
-                    args.target = prompt.ask("Project name")
-                    try:
-                        projects.check_name(args.target)
-                        break
-                    except projects.ProjectError as e:
-                        print(f"  {e}")
-                if args.idea is None:
-                    args.idea = prompt.ask_multiline("First idea for the planner (empty = none)") or None
-            pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge)
-            print(f"created {pdir.name}: repo {config_mod.load(pdir.name).repo}"
-                  + (" · idea queued for the planner" if args.idea else ""))
-            from koi import wizard
-
-            wizard.report(pdir, bool(_pid_alive()))
-        else:
-            args.billing = "subscription"
-            return 0 if _add_project(args, args.target) else 1
-    except projects.ProjectError as e:
-        print(f"koi: {e}", file=sys.stderr)
-        return 1
-    if _pid_alive():
-        print("the running koi picks it up within a few seconds")
-    return 0
-
-
 def _stores(cfg):
     from koi.store import Store
 
     return Store(cfg.db_path), Board.for_config(cfg)
-
-
-def _gate_info():
-    """`gate_info` from the supervisor's state.json while it runs; None when missing, old or stale."""
-    import json
-
-    try:
-        data = json.loads(paths.state_json().read_text())
-    except (OSError, ValueError):
-        return None
-    info = data.get("gate_info") if isinstance(data, dict) else None
-    return info if isinstance(info, dict) and (data.get("supervisor") or {}).get("running") and _pid_alive() else None
-
-
-def _speed_facts():
-    """`speed` facts (T-299) from the supervisor's state.json while it runs; None otherwise."""
-    import json
-
-    try:
-        data = json.loads(paths.state_json().read_text())
-    except (OSError, ValueError):
-        return None
-    sp = data.get("speed") if isinstance(data, dict) else None
-    return sp if isinstance(sp, dict) and (data.get("supervisor") or {}).get("running") and _pid_alive() else None
-
-
-def cmd_status(args) -> int:
-    if not args.project and len(config_mod.projects()) > 1:
-        try:
-            config_mod.find_project(None)  # inside a project's repo: show just that one
-        except SystemExit:
-            gi, sp, alive = _gate_info(), _speed_facts(), bool(_pid_alive())
-            for name in config_mod.projects():
-                cfg = config_mod.load(name)
-                store, board = _stores(cfg)
-                print(ops.status_text(cfg, store, board, alive, args.all, usage=_digest_usage(), gate_info=gi,
-                                      speed=sp, show_speed=False) + "\n")
-            if alive:  # the sentence is about the whole koi: once, not under every project (T-299)
-                print("Speed (all projects): " + ops.all_projects_speed(gi, sp))
-            return 0
-    cfg = _cfg(args)
-    store, board = _stores(cfg)
-    print(ops.status_text(cfg, store, board, bool(_pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info(), speed=_speed_facts()))
-    return 0
 
 
 def _cfg_ask(args) -> config_mod.Config:
@@ -398,61 +182,6 @@ def _cfg_ask(args) -> config_mod.Config:
     return _cfg(args)
 
 
-def _idea_flow(args) -> tuple[str, str | None, int] | None:
-    while True:
-        title = prompt.ask("Title (one line)")
-        if title:
-            break
-        print("  a title is needed")
-    details = args.details
-    if details is None:
-        details = prompt.ask_multiline("Details") or None
-    while True:
-        pr = prompt.ask("Priority 1-5 (1 = most urgent)", str(args.priority))
-        if pr.isdigit() and 1 <= int(pr) <= 5:
-            break
-        print("  please enter a number from 1 to 5")
-    priority = int(pr)
-    if priority != 1 and prompt.confirm("Urgent? (makes it priority 1)", False):
-        priority = 1
-    print(f"\nSummary:\n  title:    {title}\n  priority: {priority}\n  details:  "
-          + (details.replace("\n", "\n            ") if details else "(none)"))
-    if not prompt.confirm("Create it?", True):
-        return None
-    return title, details, priority
-
-
-def cmd_goal(args) -> int:
-    if args.text:
-        cfg = _cfg(args)
-        print(ops.create_goal(Board(cfg.board_dir), " ".join(args.text), args.details, args.priority,
-                              kind="bug" if args.bug else "feature",
-                              requested_by=coauthor.local_identity(cfg.repo)))
-        return 0
-    if not prompt.interactive(args):
-        _missing(args.cmd, "text")
-    cfg = _cfg_ask(args)
-    made = _idea_flow(args)
-    if made is None:
-        print("nothing created")
-        return 1
-    title, details, priority = made
-    print(ops.create_goal(Board(cfg.board_dir), title, details, priority, kind="bug" if args.bug else "feature",
-                          requested_by=coauthor.local_identity(cfg.repo)))
-    return 0
-
-
-def cmd_new(args) -> int:
-    cfg = _cfg(args)
-    body = Path(args.body_file).read_text() if args.body_file else ""
-    deps = [normalize_id(d) for d in args.depends.split(",")] if args.depends else []
-    t = Board(cfg.board_dir).create(" ".join(args.title), body, status=args.status, role=args.role,
-                                    priority=args.priority, depends_on=deps,
-                                    **({"hotfix": True} if args.hotfix else {}))
-    print(f"{t.id} created [{t.status}] {t.path}")
-    return 0
-
-
 def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None:
     """The ticket id from args, or (in a terminal) one picked from a list. None = nothing to pick."""
     if args.id:
@@ -466,490 +195,6 @@ def _pick_ticket(args, board: Board, name: str, skip=(), first=()) -> str | None
         return None
     i = prompt.choose("Which ticket?", [f"{t.id}  {t.status:<12} {t.title}" for t in ts])
     return ts[i].id
-
-
-def cmd_show(args) -> int:
-    cfg = _cfg(args)
-    store, board = _stores(cfg)
-    tid = _pick_ticket(args, board, "show")
-    if tid is None:
-        return 1
-    print(ops.show_text(cfg, board, store, tid))
-    return 0
-
-
-def cmd_why(args) -> int:
-    cfg = _cfg(args)
-    store, board = _stores(cfg)
-    if (args.id or "").lower() == "release":
-        print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
-        return 0
-    tid = _pick_ticket(args, board, "why")
-    if tid is None:
-        return 1
-    from koi import overhead
-    tid = normalize_id(tid)
-    res = overhead.ticket_resolver(store, tid, cfg.limits.max_resolver_runs)
-    print(ops.decisions_text(store, tid, max(1, args.limit), resolver=res and res["text"]))
-    return 0
-
-
-def cmd_queue(args) -> int:
-    import json
-
-    from koi import queue as queue_mod
-
-    cfg = _cfg(args)
-    store, _ = _stores(cfg)
-    snap = queue_mod.load(store)
-    if snap is None:
-        print("No queue yet: koi has not run a tick for this project.")
-    else:
-        print(json.dumps(snap, indent=2) if args.json else queue_mod.render_text(snap))
-    return 0
-
-
-def cmd_set_status(args, status: str, note: str) -> int:
-    cfg = _cfg(args)
-    board = Board.for_config(cfg)
-    tid = _pick_ticket(args, board, args.cmd, skip=("done",))
-    if tid is None:
-        return 1
-    if status == "done":
-        store, board = _stores(cfg)
-        print(ops.mark_done(cfg, store, board, tid, note))
-    else:
-        print(ops.set_status(board, tid, status, note))
-    return 0
-
-
-def cmd_actions(args) -> int:
-    board = Board.for_config(_cfg(args))
-    if args.action in ("resolve", "apply"):
-        apply = args.action == "apply"
-        if not args.id or not args.action_id:
-            _missing(f"actions {args.action}", "ticket, action id")
-        try:
-            if apply:
-                t = board.get(args.id)
-                a = next((x for x in human_actions.actions(t) if str(x["id"]).upper() == args.action_id.upper()), None)
-                if a is None:
-                    raise KeyError(f"no action {args.action_id!r} on {t.id}")
-                scope, value = human_actions.check_setting(a)
-                st = a["setting"]
-                where = scope + (f" {st['name']}" if st.get("name") else "")
-                if not args.yes and not prompt.confirm(f"Set {st['key']} = {value!r} ({where}) and resolve {a['id']}?", False):
-                    print("nothing changed")
-                    return 1
-            print(ops.resolve_human_action(board, args.id, args.action_id, apply=apply))
-        except KeyError as e:
-            print(f"koi: {e.args[0]}", file=sys.stderr)
-            return 1
-        except ValueError as e:
-            print(f"koi: {e}; nothing changed", file=sys.stderr)
-            return 1
-        return 0
-    rows = ops.open_human_actions(board)
-    if not rows:
-        print("no open human actions")
-    for t, a in rows:
-        print(f"{t.id} {a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}")
-        for k in ("why", "how"):
-            if a.get(k):
-                print(f"    {k}: {a[k]}")
-    return 0
-
-
-def cmd_retry(args) -> int:
-    board = Board.for_config(_cfg(args))
-    tid = _pick_ticket(args, board, "retry", first=("needs_human",))
-    if tid is None:
-        return 1
-    print(ops.retry(board, tid, args.note, args.to, workflow=_cfg(args).workflow))
-    return 0
-
-
-def cmd_move(args) -> int:
-    cfg = _cfg(args)
-    board = Board.for_config(cfg)
-    if not args.id and not prompt.interactive(args):
-        _missing("move", "id, status")
-    tid = _pick_ticket(args, board, "move")
-    if tid is None:
-        return 1
-    status = args.status
-    if not status:
-        if not prompt.interactive(args):
-            _missing("move", "status")
-        cur = board.get(tid).status
-        opts = list(board.statuses)
-        status = opts[prompt.choose(f"Move {tid} to which status?", opts,
-                                    default=opts.index(cur) if cur in opts else None)]
-    if status not in board.statuses:
-        titles = {s.id: s.title for s in cfg.workflow.stages}
-        legend = "\n".join(f"  {s:<14} {titles.get(s) or CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
-                           for s in board.statuses)
-        _SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
-    print(ops.set_status(board, tid, status, f"moved to {status}"))
-    return 0
-
-
-def cmd_pause(args) -> int:
-    store, board = _stores(_cfg(args))
-    print(ops.pause(store, board, args.id))
-    return 0
-
-
-def cmd_resume(args) -> int:
-    store, board = _stores(_cfg(args))
-    print(ops.resume(store, board, args.id, args.force))
-    return 0
-
-
-def cmd_usage(args) -> int:
-    from koi import usage
-
-    u = usage.fetch()
-    try:
-        cfg = _cfg(args)
-    except (Exception, SystemExit):  # no project in this folder: show usage without the pace line
-        cfg = None
-    print(ops.usage_text(u, args.full, cfg))
-    return 0 if u else 1
-
-
-def cmd_cost(args) -> int:
-    cfg = _cfg(args)
-    store, board = _stores(cfg)
-    if args.overhead:
-        import json as _json
-
-        from koi import overhead
-
-        rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo)
-        print(_json.dumps(rep, indent=2) if args.json else overhead.report_text(rep))
-        return 0
-    print(ops.cost_text(cfg, store, board, args.period))
-    return 0
-
-
-def _digest_usage():
-    """The supervisor's last usage reading (state file), or None."""
-    import datetime as dt
-    import json as _json
-
-    from koi.supervisor import state_path
-    from koi.usage import Usage, Window
-
-    try:
-        raw = _json.loads(state_path().read_text()).get("usage")
-        ws = [Window(float(w["pct"]), dt.datetime.fromisoformat(w["resets"]) if w.get("resets") else None)
-              for w in raw["windows"]]
-        names = [w["name"] for w in raw["windows"]]
-    except (OSError, ValueError, KeyError, TypeError):
-        return None
-    return Usage(session=next((w for w, n in zip(ws, names) if n == "session"), None),
-                 weeks=[w for w, n in zip(ws, names) if n == "week"], subscription=True)
-
-
-def cmd_digest(args) -> int:
-    import datetime as dt
-
-    from koi import digest
-
-    cfg = _cfg(args)
-    store, board = _stores(cfg)
-    now = dt.datetime.now(dt.timezone.utc)
-    print(digest.render(digest.build(cfg, store, board, now=now, usage=_digest_usage())))
-    if args.mark:
-        store.set("digest_last", now.isoformat())
-    return 0
-
-
-def cmd_issues(args, provider=None) -> int:
-    """`koi issues sync`: push every ticket to the issue mirror now and wait."""
-    from koi.issues import mirror as mirror_mod, setup
-    from koi.store import Store
-
-    cfg = _cfg(args)
-    if cfg.issues.mode != "mirror":
-        print("koi issues sync: issues.mode is off; set `issues.mode: mirror` first (koi config set issues.mode mirror).",
-              file=sys.stderr)
-        return 1
-    if provider is None:
-        provider, _found, problem = setup.resolve(cfg)
-        if provider is None:
-            print(f"koi issues sync: {problem}", file=sys.stderr)
-            return 1
-    store = Store(cfg.db_path)
-    tickets = _stores(cfg)[1].tickets()
-    before = {r["ticket_id"]: r for r in store.issue_map_all()}
-    m = mirror_mod.Mirror(store, provider, cfg.issues.label_prefix)
-    m.resync_all(tickets)
-    m.flush(tickets, wait=True, extras=lambda t: {k: t.meta[k] for k in ("branch", "pr") if t.meta.get(k)})
-    created = updated = skipped = failed = 0
-    for t in tickets:
-        old, new = before.get(t.id), store.issue_map_get(t.id)
-        if not new or new.get("number") is None or new.get("fail_count"):
-            failed += 1
-        elif not old or old.get("number") is None:
-            created += 1
-        elif old.get("last_hash") != new.get("last_hash"):
-            updated += 1
-        else:
-            skipped += 1
-    print(f"issues sync: {created} created, {updated} updated, {skipped} unchanged/skipped, {failed} failed")
-    if failed:
-        print("see `koi logs` / events for the reasons", file=sys.stderr)
-    return 1 if failed else 0
-
-
-def _jobs_engine(cfg):
-    from koi.engine import Engine
-    from koi.notify import Notifier
-    from koi.store import Store
-
-    store = Store(cfg.db_path)
-    return Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
-
-
-def cmd_jobs(args) -> int:
-    import json as _json
-
-    from koi import routines
-
-    e = _jobs_engine(_cfg(args))
-    if args.action == "run":
-        if not args.name:
-            print("koi jobs run: which job? (see `koi jobs list`)", file=sys.stderr)
-            return 2
-        try:
-            res = routines.run(e, args.name)
-            print(res)
-            if res.startswith(f"{args.name}: failed"):
-                return 1
-        except ValueError as ex:
-            print(f"koi jobs run: {ex}", file=sys.stderr)
-            return 1
-        except Exception as ex:  # a failing job
-            print(f"koi jobs run: {args.name} failed: {ex}", file=sys.stderr)
-            return 1
-        return 0
-    rows = routines.overview(e)
-    if args.action == "show":
-        row = next((r for r in rows if r["name"] == args.name), None)
-        if row is None:
-            print(f"koi jobs show: {'which job?' if not args.name else 'unknown routine ' + repr(args.name)} (see `koi jobs list`)", file=sys.stderr)
-            return 2 if not args.name else 1
-        hist = routines.history(e, args.name)
-        if args.json:
-            print(_json.dumps({**row, "history": hist}, indent=2))
-            return 0
-        for k in ("name", "title", "kind", "chip", "schedule", "reason", "last_run", "next_run", "last_result", "last_error", "duration_s"):
-            print(f"{k + ':':<13} {row.get(k) if row.get(k) is not None else '-'}")
-        print("history:" + ("" if hist else " none"))
-        for h in hist:
-            print(f"  {h['ts'][:19]}  {h['message']}")
-        return 0
-    if args.json:
-        print(_json.dumps(rows, indent=2))
-        return 0
-    if not rows:
-        print("no jobs")
-        return 0
-    print(f"{'name':<18} {'status':<10} {'schedule':<16} {'last run':<17} {'next run':<17} result")
-    for r in rows:
-        nxt = "-" if not r["enabled"] else ("running" if r["running"] else (r["next_run"] or "-"))
-        last = r["last_run"] or "never"
-        res = r["reason"] if not r["enabled"] else (r["last_result"] or "-")
-        if r["last_ok"] is False:
-            res = "FAILED: " + res
-        print(f"{r['name']:<18} {r['chip']:<10} {r['schedule']:<16} {last[:16]:<17} {nxt[:16]:<17} {res}")
-    return 0
-
-
-def cmd_models(args) -> int:
-    import json as _json
-
-    from koi import modelstats
-
-    cfg = _cfg(args)
-    store, _ = _stores(cfg)
-    rep = modelstats.report(store, cfg)
-    if args.role:
-        rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
-               "picks": [p for p in rep["picks"] if p["role"] == args.role]}
-    from koi import overhead
-
-    oh = overhead.report(store, Board.for_config(cfg), ops.period_start("week").isoformat(), repo=cfg.repo)
-    if args.json:
-        print(_json.dumps({**rep, "overhead": oh}, indent=2))
-    else:
-        print(modelstats.report_text(rep, args.role))
-        print()
-        print(overhead.report_text(oh))
-    return 0
-
-
-def cmd_release(args) -> int:
-    from koi.engine import Engine
-    from koi.notify import Notifier
-    from koi.store import Store
-
-    cfg = _cfg_ask(args)
-    store = Store(cfg.db_path)
-    e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
-    text = e.release_text(args.version, by="cli")
-    print(text)
-    if not text.startswith("released"):
-        return 1
-    g = cfg.git
-    if g.self_update and g.work_branch != g.release_branch and _pid_alive(cfg):
-        tag = text.split()[-1]
-        if e.self_updated:
-            from koi.supervisor import submit_request
-
-            submit_request("self_update", project=cfg.name, tag=tag)
-            print(f"koi will restart on {tag} in a few seconds")
-        else:
-            print("koi did not restart: its checkout is not on the release branch at the release; update it by hand")
-    return 0
-
-
-def cmd_brain(args) -> int:
-    from koi.engine import Engine
-    from koi.notify import Notifier
-    from koi.store import Store
-
-    cfg = _cfg(args)
-    store = Store(cfg.db_path)
-    e = Engine(cfg, store=store, notifier=Notifier(store, cfg.telegram.chat_ids, echo=False), bot=False)
-    if not cfg.brain.enabled:
-        print("the brain is disabled (brain.enabled: false)")
-        return 1
-    res = e.brain_housekeeping(force=True)
-    if res is None:
-        print("brain maintenance failed; see `koi logs` (brain_error)")
-        return 1
-    print(f"fixed {len(res['fixed'])}, skeleton areas rewritten {len(res['skeleton'])}, "
-          f"needs attention {len(res['attention'])}")
-    for ln in res["attention"]:
-        print(f"  - {ln}")
-    return 0
-
-
-def cmd_logs(args) -> int:
-    from koi.store import Store
-
-    cfg = _cfg(args)
-    store = Store(cfg.db_path)
-    target = args.target
-    if not target:
-        if not prompt.interactive(args):
-            _missing("logs", "target")
-        runs = store.runs(None, 15)
-        if not runs:
-            print("no runs yet")
-            return 1
-        i = prompt.choose("Which run?", [f"#{r['id']}  {r['ticket_id']}  {r['role']}  {r['status']}" for r in runs])
-        target = str(runs[i]["id"])
-    run = store.run(int(target)) if target.isdigit() else (store.runs(normalize_id(target), 1) or [None])[0]
-    if not run:
-        print("no such run")
-        return 1
-    path = Path(run["workdir"]) / "out" / "stream.jsonl"
-    from koi.transcript import render
-
-    print(render(path))
-    return 0
-
-
-def cmd_smoke(args) -> int:
-    import json
-
-    print(json.dumps({"projects": ops.smoke_probe()}))
-    return 0
-
-
-def cmd_doctor(args) -> int:
-    from koi import doctor, migrate
-
-    try:
-        cfg = _cfg(args)
-    except SystemExit:
-        if not migrate.detect():
-            raise
-        # old layout, nothing migrated yet: no project config to check, only report the leftovers
-        lines = ["koi doctor · old layout"] + [c.line() for c in doctor.check_layout(None)]
-        print("\n".join(lines))
-        return 0
-    text, code = doctor.doctor(cfg)
-    print(text)
-    return code
-
-
-def cmd_ci_check(args) -> int:
-    from koi import ci_parity
-
-    argv = ["--ref", args.ref, "--repo", args.repo]
-    for p in args.python or []:
-        argv += ["--python", p]
-    return ci_parity.main(argv)
-
-
-def cmd_image(args) -> int:
-    from koi.runners.docker import build_image, parse_tools
-
-    try:
-        tools = parse_tools(getattr(args, "tools", None))
-    except ValueError as e:
-        raise SystemExit(f"koi: --tools: {e}")
-    cfg = _cfg(args) if config_mod.projects() else None
-    kw = {"tools": tools} if tools else {}
-    return build_image(args.tag or (cfg.runner.image if cfg else "koi-agent:latest"),
-                       browser=not getattr(args, "no_browser", False), **kw)
-
-
-def cmd_update(args) -> int:
-    from koi import lifecycle
-
-    return lifecycle.update(version=args.version)
-
-
-def cmd_uninstall(args) -> int:
-    from koi import lifecycle
-
-    home = paths.home()
-    install = lifecycle.read_install()
-    found = lifecycle.discover()
-    if install is None:
-        print("koi was not installed by install.sh: the koi package itself is left alone "
-              f"(remove it yourself, e.g. `pip uninstall {lifecycle.PACKAGE_NAME}`).")
-    delete_home = False
-    if home.exists():
-        if args.purge:
-            delete_home = True
-            print(f"--purge: {home} will be deleted. Lost for good:")
-            for line in lifecycle.what_is_lost(home):
-                print(f"  - {line}")
-        elif not args.dry_run and prompt.interactive(args):
-            delete_home = prompt.confirm(f"Delete {home}? tickets, history and tokens in config/*.env will be lost", False)
-    steps = lifecycle.plan_uninstall(install, home, delete_home=delete_home, pid=_pid_alive(), **found)
-    if args.dry_run:
-        print("koi uninstall would:")
-        for i, step in enumerate(steps, 1):
-            print(f"  {i}. {step.description}")
-        return 0
-    failed = 0
-    for step in steps:
-        print(f"- {step.description}")
-        try:
-            step.action()
-        except Exception as e:  # keep going: a half-done uninstall is worse than a reported failure
-            failed += 1
-            print(f"  failed: {e}", file=sys.stderr)
-    print("koi is uninstalled." if not failed else f"koi uninstall finished with {failed} failed step(s).")
-    return 1 if failed else 0
 
 
 # ------------------------------------------------------------------ koi config

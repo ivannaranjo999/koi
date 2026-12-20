@@ -73,6 +73,22 @@ def test_move_missing_status_lists_statuses(proj, monkeypatch, capsys):
     assert "set aside until `koi resume T-3` puts it back" in err
 
 
+def test_move_invalid_status_lists_statuses(proj, monkeypatch, capsys):
+    """`koi move T-1 bogus` is a usage error with the status legend, not a traceback (T-347)."""
+    no_prompts(monkeypatch)
+    from koi.board import Board
+
+    Board(proj.board_dir).create("t", "", status="backlog")
+    with pytest.raises(SystemExit) as e:
+        cli.main(["move", "T-001", "bogus"])
+    assert e.value.code == 2
+    err = capsys.readouterr().err
+    assert "invalid status: 'bogus'" in err
+    assert "status is one of:" in err
+    for status in cli.STATUSES:
+        assert f"  {status}" in err
+
+
 def test_no_command_lists_commands(capsys):
     err = usage_error([], capsys)
     assert "the following arguments are required: cmd" in err
