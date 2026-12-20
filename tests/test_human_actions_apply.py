@@ -3,7 +3,7 @@ import yaml
 
 from koi import cli, human_actions, ops, paths, projects
 from koi.board import Board
-from koi.web import server
+from koi.web import common as common_mod, server
 
 
 def setup(cfg, monkeypatch, setting, name="x"):
@@ -63,7 +63,7 @@ def test_cli_confirmation(cfg, monkeypatch):
 
 def test_api_apply_and_can_apply_flag(cfg, monkeypatch):
     board, t = setup(cfg, monkeypatch, GOOD)
-    monkeypatch.setattr(server, "load_project", lambda n: cfg)
+    monkeypatch.setattr(common_mod, "load_project", lambda n: cfg)
     monkeypatch.setattr(server.config_mod, "projects", lambda: ["test"])
     acts = {a["id"]: a for a in server.actions_view()["actions"]}
     assert acts["A1"]["can_apply"] is True and "can_apply" not in acts["A2"]
