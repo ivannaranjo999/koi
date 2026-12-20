@@ -182,7 +182,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cli.cmd_usage)
 
     s = sub.add_parser("brain", help="brain upkeep without AI: `koi brain maintain`",
-                       description="`maintain` adds unlisted files to the map notes, refreshes the code skeleton "
+                       description="`maintain` splits oversize notes into an index plus sub-notes, archives old Log/Decisions entries, adds unlisted files to the map notes, refreshes the code skeleton "
                                    "(brain.skeleton) and lists what still needs a human. koi also does this "
                                    "on its own while paused and after merges.")
     s.add_argument("action", choices=["maintain"])
