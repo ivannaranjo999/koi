@@ -1,4 +1,4 @@
-"""Web layout guard (T-349): koi.css is split into small parts and served as one bundle."""
+"""Web layout guard (T-349): koi.css and the page script are split into small parts served as bundles (/koi.css, /app.js)."""
 from koi.web import assets
 
 LINE_GUIDE = 400
@@ -30,3 +30,37 @@ def test_get_koi_css_returns_the_bundle(tmp_path, monkeypatch):
     finally:
         srv.shutdown()
     assert body == assets.css_bundle()
+
+
+def test_js_parts_exist_and_are_small():
+    for part in assets.JS_PARTS:
+        f = assets.JS_DIR / part
+        assert f.is_file(), part
+        assert len(f.read_text().splitlines()) <= LINE_GUIDE, part
+    assert sorted(p.name for p in assets.JS_DIR.glob("*.js")) == sorted(assets.JS_PARTS)  # no orphan part
+
+
+def test_index_html_is_small_and_has_one_external_script():
+    text = (assets.STATIC / "index.html").read_text()
+    assert len(text.splitlines()) <= LINE_GUIDE
+    assert '<script src="/app.js"></script>' in text
+    assert text.count("<script>") == 2  # the theme script and the token line
+
+
+def test_js_bundle_is_the_parts_in_order():
+    want = b"".join(f"// --- {p} ---\n".encode() + (assets.JS_DIR / p).read_bytes() for p in assets.JS_PARTS)
+    assert assets.js_bundle() == want
+    assert assets.page_source().endswith(want.decode())
+
+
+def test_js_bundle_passes_node_check(tmp_path):
+    import shutil
+    import subprocess
+    import pytest
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node not installed")
+    f = tmp_path / "app.js"
+    f.write_bytes(assets.js_bundle())
+    r = subprocess.run([node, "--check", str(f)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

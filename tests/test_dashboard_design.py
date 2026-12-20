@@ -1,12 +1,12 @@
 """Design system checks (T-255): koi.css is served, motion is pure CSS and guarded, themes exist."""
 
-from koi.web import assets
 import re
 
-from koi.web import server
+from koi.web import assets, server
+from koi.web.assets import page_source
 
 CSS = assets.css_bundle().decode()
-INDEX = (server.STATIC / "index.html").read_text()
+INDEX = page_source()
 PAIR = (server.STATIC / "pair.html").read_text()
 QR = (server.STATIC / "qr.js").read_text()
 
@@ -22,7 +22,7 @@ def test_pages_link_koi_css_and_have_no_inline_style_in_index():
 
 
 def test_dashboard_js_has_no_scroll_listeners_raf_observers_or_animation_libs():
-    js = scripts(INDEX) + "\n" + scripts(PAIR) + "\n" + QR
+    js = scripts(INDEX) + "\n" + assets.js_bundle().decode() + "\n" + scripts(PAIR) + "\n" + QR
     for bad in (r"addEventListener\(\s*[\"']scroll", r"\bonscroll\b", r"requestAnimationFrame", r"IntersectionObserver",
                 r"\bgsap\b", r"anime\(", r"framer-motion", r"\.animate\(", r"ScrollTrigger", r"lottie"):
         assert not re.search(bad, js, re.I), bad

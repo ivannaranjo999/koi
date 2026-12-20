@@ -1,11 +1,12 @@
 """Static checks of the dashboard page (no browser): tab panes really hide."""
 
 from koi.web import assets
+from koi.web.assets import page_source
 import re
 
 from koi.web import server
 
-HTML = (server.STATIC / "index.html").read_text()
+HTML = page_source()
 
 
 def test_hidden_attribute_always_hides_even_with_author_display_rules():
