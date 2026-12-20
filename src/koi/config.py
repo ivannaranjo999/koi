@@ -191,6 +191,16 @@ class BrainConfig:
 
 
 @dataclass
+class CodeConfig:
+    max_file_lines: int = 400  # files a ticket grows past this get a note for the reviewer (0 = off)
+    max_test_file_lines: int = 800  # same for test files (0 = no limit)
+    size_exclude: list[str] = field(default_factory=lambda: [
+        "*.lock", "**/*.lock", "package-lock.json", "**/package-lock.json", "*.min.*", "**/*.min.*",
+        "vendor/**", "**/vendor/**", "node_modules/**", "dist/**", "build/**", "**/migrations/**",
+        "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"])
+
+
+@dataclass
 class McpConfig:
     servers: dict = field(default_factory=dict)  # name -> server definition (see koi.mcp); none by default
 
@@ -271,6 +281,7 @@ class Config:
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    code: CodeConfig = field(default_factory=CodeConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     skills: SkillsConfig = field(default_factory=SkillsConfig)
     sweep: SweepConfig = field(default_factory=SweepConfig)
@@ -608,6 +619,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
+        code=_build(CodeConfig, raw.get("code")),
         mcp=mcp,
         skills=skills,
         workflow=_build_workflow(raw.get("workflow"), mcp.parsed(), set(skills_mod.discover())),

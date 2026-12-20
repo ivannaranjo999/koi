@@ -47,6 +47,7 @@ GROUPS = {
     "notifications": "Telegram",
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
+    "code": "code size limits (advisory file size check)",
     "mcp": "MCP servers agents may use (assigned per workflow stage)",
     "skills": "skills (SKILL.md folders) each role gets in its runs",
     "sweep": "test sweeps while koi is paused",
@@ -295,6 +296,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                               {"min": 0}),
         "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
         "skeleton": ("bool", "brain", "give agents code outlines per ticket area and refresh them while paused", {}),
+    }),
+    "code": (config_mod.CodeConfig, {
+        "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
+        "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
+        "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
     }),
     "mcp": (config_mod.McpConfig, {
         "servers": ("map", "mcp", "MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable "
