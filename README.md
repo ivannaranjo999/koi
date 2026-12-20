@@ -72,6 +72,11 @@ Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`p
 
 Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
 
+
+## Code layout
+
+The default roles ask for modular code: one responsibility per file, new focused modules instead of growing big ones, and hand-written files under `code.max_file_lines` (400 lines by default; see the `code.*` settings in the settings table). The planner plans for it, programmer and uiux follow it, and the reviewer requests changes when a ticket breaks it (never on a hotfix). Projects can override any role as before (see above).
+
 ## Bring your own setup
 
 `koi init` and `koi project add` look at your repository and machine (no network, no AI) and print a `Detected:` block. Interactive questions use these as defaults; `--yes` or a non-terminal uses them without asking. Explicit flags (`--verify`, `--branch`, `--runner`, `--name`) always win.

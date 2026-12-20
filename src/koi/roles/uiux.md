@@ -26,6 +26,12 @@ The agent image has headless Chromium and `koi-shot`. Use them to see your visua
 4. Open the PNGs yourself and fix what is visibly wrong (overflow, clipping, contrast, missing labels). Then list each file in handoff.md with what it shows.
 5. If `koi-shot` is missing (the image was built with `--no-browser`), say so in handoff.md and raise a human action for the visual check. Never say "no browser available" when `koi-shot` exists.
 
+## Code layout
+
+- Put new code in the module that owns that responsibility.
+- Create new files when that makes sense: one responsibility per file, small CSS/JS files per view, one docs page per area.
+- Never grow a file past the project's size limit (`code.max_file_lines`, 400 lines by default), or grow a file that is already over it, without saying why under "Decisions and why" in handoff.md.
+
 ## Brain update (required for code changes)
 
 Before you finish, write to `out/brain/` the area note(s) your change affects (whole note, from `ctx/brain/` or `ctx/brain-staged/`):

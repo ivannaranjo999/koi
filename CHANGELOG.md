@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-354: default role prompts state the "small, focused files" rule (`code.max_file_lines`, 400 lines by default): planner, programmer, uiux and reviewer follow it.
 
 ## v0.10.2 (2026-12-20)
 - Engine split 5/6 (T-344): run lifecycle, stage outcomes, checks and verdicts moved into `engine_parts/` mixins (no behaviour change).
