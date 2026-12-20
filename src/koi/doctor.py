@@ -153,7 +153,7 @@ def check_mcp(cfg: Config) -> list[Check]:
         else:
             continue  # no Docker or image: `agent image`/`docker` checks already say what to fix
         out.append(Check(f"mcp {s.name}", found, f"`{cmd}` found in {where}" if found else f"`{cmd}` not found in {where}",
-                         "install it, or build on the koi image and set `runner.image` (see README: Container runtimes for MCP servers)",
+                         "install it, or build on the koi image and set `runner.image` (see docs/settings.md: Container runtimes for MCP servers)",
                          required=False))
     return out
 
@@ -517,7 +517,7 @@ def check_issues(cfg: Config) -> list[Check]:
     except Exception as e:  # noqa: BLE001
         return [Check("issues", False, f"could not read the git remote: {type(e).__name__}", required=False)]
     if provider is None:
-        return [Check("issues", False, problem, "see README 'Issue mirror'", required=False)]
+        return [Check("issues", False, problem, "see docs/storage.md (Issue mirror)", required=False)]
     where = f"{found[0]} {found[2]}"
     try:
         ok, msg = provider.check()

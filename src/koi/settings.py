@@ -16,7 +16,7 @@ A running koi re-reads a project's file when it changes (Engine.reload_config), 
 live (`restart=False`). Machine-wide settings, secrets, `project.repo` and `runner.kind` are fixed at start
 (`restart=True`): a change applies the next time koi starts.
 
-`python3 -m koi.settings --markdown` prints the settings table that README.md embeds.
+`python3 -m koi.settings --markdown` prints the settings table that docs/settings.md embeds.
 """
 
 from __future__ import annotations
@@ -892,7 +892,7 @@ def _where(s: Setting) -> str:
 
 
 def markdown() -> str:
-    """The settings table for README.md (key | type | default | allowed | restart | help)."""
+    """The settings table for docs/settings.md (key | type | default | allowed | restart | help)."""
     lines = [
         "| key | type | default | allowed | restart | set in | help |",
         "|---|---|---|---|---|---|---|",

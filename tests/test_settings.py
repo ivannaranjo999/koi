@@ -252,11 +252,11 @@ def test_backups_pruned_to_20(demo):
 
 
 # ------------------------------------------------------------------ docs
-def test_readme_table_is_generated():
-    readme = (Path(__file__).parents[1] / "README.md").read_text()
+def test_settings_page_table_is_generated():
+    readme = (Path(__file__).parents[1] / "docs" / "settings.md").read_text()
     m = re.search(r"<!-- settings:start -->\n(.*?)<!-- settings:end -->", readme, re.S)
-    assert m, "README.md needs the settings table markers"
-    assert m.group(1) == settings.markdown(), "run: python3 -m koi.settings --markdown and paste it into README.md"
+    assert m, "docs/settings.md needs the settings table markers"
+    assert m.group(1) == settings.markdown(), "run: python3 -m koi.settings --markdown and paste it into docs/settings.md"
 
 
 def test_markdown_cli():

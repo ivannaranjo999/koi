@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: README split into `docs/` pages (T-311)
 
 ## v0.10.4 (2026-12-20)
 - T-365: a pause now says so everywhere: `koi status`, `koi queue`, `/api/queue`, `/api/overview` and the dashboard name the cause (week/session pacing, usage limit, API budget, you), its numbers and when it ends, also after a restart; `No ready work` only when no ticket is ready (otherwise `Held back`).
