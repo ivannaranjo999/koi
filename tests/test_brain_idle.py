@@ -1,6 +1,6 @@
 """Brain housekeeping while paused, and skeleton/attention files in run context."""
 
-from koi import config as config_mod
+from koi import brainmaint, config as config_mod
 from koi import prompts, skeleton
 from koi.engine import Engine
 
@@ -90,3 +90,39 @@ def test_prompt_mentions_only_when_present():
 def test_old_config_loads_with_skeleton_default(tmp_path):
     assert config_mod.BrainConfig().skeleton is True
     assert config_mod._build(config_mod.BrainConfig, {"enabled": True}).skeleton is True
+
+
+def _oversize_brain(b):
+    fm = "---\nupdated: 2026-12-01\ntags: [x]\n---\n"
+    secs = "".join(f"## Part {i}\n" + "".join(f"row {i}-{j}\n" for j in range(9)) for i in range(8))
+    (b / "Map - Engine.md").write_text(fm + "# Engine\n[[Map]]\n" + secs)
+    (b / "Map.md").write_text(fm + "# Map\n[[Map - Engine]]\n")
+    (b / "Log.md").write_text(fm + "# Log\n" + "".join(f"- 2026-{12 - i % 3:02d}-01 [[T-{i:03d}]] e{i}\n" for i in range(270)))
+    (b / "Decisions.md").write_text("# Decisions\n" + "".join(f"- 2026-11-01 d{i}\n" for i in range(200)))
+
+
+def test_housekeeping_splits_oversize_notes(cfg):
+    e = _setup(cfg)
+    b = cfg.dir / "brain"
+    _oversize_brain(b)
+    before = {ln for f in b.glob("*.md") for ln in f.read_text().splitlines() if ln.startswith(("row ", "- 2026"))}
+    res = e.brain_housekeeping(force=True)
+    assert res["split"]
+    assert not brainmaint.check(b, cfg.repo, cfg.brain.max_note_lines).oversize
+    assert not brainmaint.check(b, cfg.repo, cfg.brain.max_note_lines).broken_links
+    after = {ln for f in b.glob("*.md") for ln in f.read_text().splitlines() if ln.startswith(("row ", "- 2026"))}
+    assert before <= after
+    assert _events(e, "brain_split")
+    assert any(d["kind"] == "brain_split" and d["ticket_id"] is None for d in e.store.decisions(None))
+    assert e.brain_housekeeping(force=True)["split"] == []
+
+
+def test_brain_maintain_prints_split(cfg, capsys, monkeypatch):
+    e = _setup(cfg)
+    _oversize_brain(cfg.dir / "brain")
+    from koi.commands import reports
+    monkeypatch.setattr(reports.cli, "_cfg", lambda args: cfg)
+    assert reports.cmd_brain(None) == 0
+    out = capsys.readouterr().out
+    assert "split 2" in out or "split 3" in out
+    assert "split: Map - Engine: split into" in out

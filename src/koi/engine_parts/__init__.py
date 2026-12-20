@@ -9,6 +9,9 @@
 - resolver.py: ResolverMixin (merge-conflict resolver agent).
 - shipping.py: ShippingMixin (ship groups, ping-pong pairs, publish, identity, agent env).
 - hotfix.py: HotfixMixin (hotfix lane merge, tag, merge back).
+- merge.py: MergeMixin (merge queue: merge, merge context, rules, verify, background polling).
+- merge_complete.py: MergeCompleteMixin (merge completion: merge from, remerge, reuse check, complete merge).
+- run_start.py, runs.py, outcomes.py, checks.py, verdicts.py: RunStartMixin, RunsMixin, OutcomesMixin, ChecksMixin, VerdictsMixin (run lifecycle, stage outcomes, full check, verdicts).
 
 Mixins never import koi.engine (cycle); they take shared helpers from common.py.
 """

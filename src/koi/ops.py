@@ -505,7 +505,7 @@ def _brain_warnings(cfg, store: Store, tid: str) -> None:
         parts = [f"broken link {b}" for b in brain_mod.broken_links(cfg.brain_dir)]
         for f in sorted(cfg.brain_dir.glob("*.md")):
             if brain_mod.size_warning(f.read_text(), cfg.brain.max_note_lines):
-                parts.append(f"{f.stem} is near the {cfg.brain.max_note_lines}-line limit; split it")
+                parts.append(f"{f.stem} is near the {cfg.brain.max_note_lines}-line limit; koi splits it when it goes over")
         if parts:
             store.event("brain_warning", "; ".join(parts)[:1000], tid)
     except Exception as e:
@@ -517,8 +517,12 @@ def apply_brain(cfg, store: Store, t) -> None:
     if not cfg.brain.enabled:
         return
     try:
+        archived: list[str] = []
         applied = brain_mod.after_merge(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title,
-                                       append_only=cfg.brain.append_only)
+                                       append_only=cfg.brain.append_only,
+                                       max_lines=cfg.brain.max_note_lines, archived=archived)
+        if archived:
+            store.event("brain_archived", "; ".join(archived)[:1000], t.id)
         store.event("brain_applied", "brain updated" + (": " + ", ".join(applied) if applied else ""), t.id)
         _brain_warnings(cfg, store, t.id)
     except Exception as e:  # a brain problem must never block a merge
@@ -531,8 +535,12 @@ def settle_brain(cfg, store: Store, t) -> None:
     if not cfg.brain.enabled:
         return
     try:
+        archived: list[str] = []
         applied, skipped = brain_mod.settle(cfg.brain_dir, cfg.brain_pending_dir, t.id, t.title, t.status,
-                                            append_only=cfg.brain.append_only)
+                                            append_only=cfg.brain.append_only,
+                                            max_lines=cfg.brain.max_note_lines, archived=archived)
+        if archived:
+            store.event("brain_archived", "; ".join(archived)[:1000], t.id)
         store.event("brain_applied", "brain updated" + (": " + ", ".join(applied) if applied else ""), t.id)
         if skipped:
             store.event("brain_skipped", "kept newer live note: " + ", ".join(skipped), t.id)

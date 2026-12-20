@@ -119,6 +119,39 @@ def check(brain_dir: Path, repo: Path, max_lines: int) -> Report:
     return rep
 
 
+def split_oversize(brain_dir: Path, max_lines: int, day: str) -> list[str]:
+    """Fix existing oversize notes without AI: Log/Decisions move older entries to archives, any other valid
+    note becomes an index plus sub-notes. Sub-notes are written first and the index last, so a crash never
+    leaves an index linking missing notes. Returns report lines; `[]` when nothing is over `max_lines`."""
+    from . import brainsplit
+    brain_dir = Path(brain_dir)
+    if not brain_dir.is_dir():
+        return []
+    out: list[str] = []
+    for f in sorted(brain_dir.glob("*.md")):
+        if f.is_symlink() or not f.is_file() or not brain.valid_name(f.name) or brainsplit._ARCHIVE.match(f.name):
+            continue
+        text = _read(f)
+        if len(text.splitlines()) <= max_lines:
+            continue
+        if f.name in brainsplit._ARCHIVE_KINDS:
+            made = brainsplit.archive(brain_dir, f.name, max_lines, day)
+            if made:
+                out.append(f"{f.stem}: moved older entries to {', '.join(m[:-3] for m in made)}")
+            continue
+        taken = [p.stem for p in brain_dir.glob("*.md")]
+        parts = brainsplit.split_note(f.name, text, max_lines, day, taken)
+        if len(parts) <= 1:
+            continue
+        items = list(parts.items())
+        for name, body in items[1:] + items[:1]:
+            brain._write_atomic(brain_dir / name, body)
+        out.append(f"{f.stem}: split into {len(parts) - 1} sub-notes")
+    if out:
+        brainsplit.fix_section_links(brain_dir)
+    return out
+
+
 def _common(a: str, b: str) -> int:
     n = 0
     for x, y in zip(PurePosixPath(a).parts[:-1], PurePosixPath(b).parts[:-1]):

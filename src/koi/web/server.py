@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
+from koi.web import assets
 from koi.workflow import Workflow
 from koi import __version__, autoideas, executors, lifecycle, coauthor, devices, lan as lan_mod, human_actions, config as config_mod, prompts, workflow as workflow_mod, depgraph, detect as detect_mod, gitops, modelstats, overhead, ops, paths, settings as settings_mod, mcp as mcp_mod, mcp_cli, skills as skills_mod, yamledit
 from koi.board import Board, BrokenTicketError, normalize_id, normalize_kind
@@ -1626,7 +1627,7 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 self._send(200, (STATIC / "pair.html").read_bytes(), "text/html; charset=utf-8")
                 return True
             if method == "GET" and path == "/koi.css":  # static styles, no data: the pair page needs them before pairing
-                self._send(200, (STATIC / "koi.css").read_bytes(), "text/css; charset=utf-8")
+                self._send(200, assets.css_bundle(), "text/css; charset=utf-8")
                 return True
             if method == "POST" and path == "/api/pair":
                 self._pair()
@@ -1656,7 +1657,7 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 if path == "/favicon.svg":
                     return self._send(200, (STATIC / "favicon.svg").read_bytes(), "image/svg+xml")
                 if path == "/koi.css":  # design system stylesheet (after the pairing gate, so LAN devices need a cookie too)
-                    return self._send(200, (STATIC / "koi.css").read_bytes(), "text/css; charset=utf-8")
+                    return self._send(200, assets.css_bundle(), "text/css; charset=utf-8")
                 if path == "/qr.js":  # client-side QR encoder for the Phone access card (no external requests)
                     return self._send(200, (STATIC / "qr.js").read_bytes(), "text/javascript; charset=utf-8")
                 m = SHOT_FILE.fullmatch(path)
