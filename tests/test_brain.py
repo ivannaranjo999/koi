@@ -439,3 +439,54 @@ def test_split_note_names_and_check_size():
     big = "---\nupdated: 2026-12-01\n---\n[[Map]]\n" + "x\n" * 80
     assert "lines" in brain.check_note("Map - X.md", big, 60)
     assert brain.check_note("Map - X.md", big, 60, check_size=False) is None
+
+
+def _long_note(n=80):
+    return "---\nupdated: 2026-12-01\ntags: [x]\n---\n# Engine\n\n" + "".join(f"- fact {i} [[Map]]\n" for i in range(n))
+
+
+def test_stage_splits_oversize_note_instead_of_rejecting(tmp_path):
+    out, pending, live = tmp_path / "out", tmp_path / "pending", tmp_path / "live"
+    out.mkdir(), live.mkdir()
+    (live / "Map - Engine - Part 1.md").write_text("live\n")
+    (out / "Map - Engine.md").write_text(_long_note())
+    splits: list = []
+    staged, problems, _ = brain.stage(out, pending, 60, brain_dir=live, splits=splits)
+    assert problems == []
+    assert staged[0] == "Map - Engine.md" and len(staged) > 1
+    assert "Map - Engine - Part 1.md" not in staged  # never overwrites a live note
+    assert all(len((pending / n).read_text().splitlines()) <= 60 for n in staged)
+    assert len(splits) == 1 and splits[0].startswith("Map - Engine: split into")
+    text = "".join((pending / n).read_text() for n in staged)
+    assert all(f"- fact {i} [[Map]]" in text for i in range(80))
+
+
+def test_stage_still_rejects_other_problems_for_big_notes(tmp_path):
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "Map - Engine.md").write_text("no frontmatter\n" * 90)
+    staged, problems, _ = brain.stage(out, tmp_path / "p", 60)
+    assert staged == [] and problems
+
+
+def test_assemble_copies_area_sub_notes_not_archives(tmp_path):
+    b, dest = tmp_path / "b", tmp_path / "d"
+    b.mkdir()
+    for n in ("Brief", "Map", "Map - Engine", "Map - Engine - Part 1", "Map - Other - Part 1",
+              "Log 2026-11", "Brief - Extra", "Map - Index - A"):
+        (b / f"{n}.md").write_text("---\nupdated: 2026-12-01\n---\nx [[Map]]\n")
+    got = brain.assemble(b, ["Engine"], dest, 100000)
+    assert set(got) == {"Brief.md", "Map.md", "Map - Engine.md", "Map - Engine - Part 1.md",
+                        "Brief - Extra.md", "Map - Index - A.md"}
+
+
+def test_after_merge_archives_log_with_max_lines(tmp_path):
+    b = tmp_path / "b"
+    b.mkdir()
+    entries = "".join(f"- 2026-{m:02d}-01 [[T-{m}]] entry\n" for m in (12,) for _ in range(75))
+    (b / "Log.md").write_text("---\nupdated: 2026-12-01\n---\n# Log\n\n" + entries)
+    archived: list = []
+    brain.after_merge(b, tmp_path / "pend", "T-9", "Title", day="2026-12-20", max_lines=60, archived=archived)
+    assert archived and any(p.name.startswith("Log 2026-") for p in b.glob("Log *.md"))
+    assert len((b / "Log.md").read_text().splitlines()) <= 60
+    assert "T-9" in (b / "Log.md").read_text()

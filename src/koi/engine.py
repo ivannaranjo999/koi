@@ -1534,13 +1534,19 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         """Keep a successful run's brain notes until the ticket merges. Never fails the run."""
         if not self.cfg.brain.enabled:
             return
+        splits: list[str] = []
         try:
             staged, problems, unstaged = brain_mod.stage(
                 out_brain, self.cfg.brain_pending_dir / tid, self.cfg.brain.max_note_lines,
-                self.cfg.brain.append_only)
+                self.cfg.brain.append_only, brain_dir=self.cfg.brain_dir, splits=splits)
         except Exception as e:
             self.store.event("brain_error", f"could not stage brain notes: {e}", tid)
             return
+        for sp in splits:
+            note = sp.split(":", 1)[0]
+            self.store.event("brain_split", sp, tid)
+            self.store.decision("brain_split", f"split {note}",
+                                f"over the {self.cfg.brain.max_note_lines}-line limit: {sp.split(': ', 1)[1]}", tid)
         if staged:
             self.store.event("brain_staged", "brain notes staged: " + ", ".join(staged), tid)
         if unstaged:

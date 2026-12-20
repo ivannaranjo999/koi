@@ -184,7 +184,7 @@ class GitConfig:
 class BrainConfig:
     enabled: bool = True  # put the project brain into agent context and update it after merges
     path: str | None = None  # where the notes live (e.g. inside an Obsidian vault); default <project dir>/brain
-    max_note_lines: int = 60  # longer notes are rejected (split them)
+    max_note_lines: int = 60  # longer notes are split into an index and sub-notes
     max_context_bytes: int = 24000  # area notes stop being added to a run's context past this size
     append_only: list[str] = field(default_factory=lambda: ["Decisions.md", "Log.md"])  # notes agents only add lines to
     skeleton: bool = True  # outline source per area while idle/paused and give agents the matching outlines

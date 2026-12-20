@@ -57,6 +57,12 @@ def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: in
         return []
     wanted: list[tuple[str, bool]] = [("Brief.md", False), ("Map.md", False)]
     wanted += [(area_note(str(a)), True) for a in (areas or [])]
+    if brain_dir.is_dir():  # sub-notes of Brief and Map always; those of a requested area inside the cap
+        wanted[2:2] = [(f.name, False) for f in sorted(brain_dir.glob("*.md"))
+                       if f.name.startswith(("Brief - ", "Map - Index - "))]
+        for a in (areas or []):
+            prefix = f"Map - {a} - "
+            wanted += [(f.name, True) for f in sorted(brain_dir.glob("*.md")) if f.name.startswith(prefix)]
     copied: list[str] = []
     total = 0
     for name, is_area in wanted:
@@ -126,7 +132,8 @@ def broken_links(brain_dir: Path) -> list[str]:
 
 
 def validate(files: list[Path], max_lines: int,
-             append_only: tuple[str, ...] | list[str] = APPEND_ONLY) -> tuple[list[Path], list[str]]:
+             append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
+             check_size: bool = True) -> tuple[list[Path], list[str]]:
     ok: list[Path] = []
     problems: list[str] = []
     for f in files:
@@ -138,7 +145,7 @@ def validate(files: list[Path], max_lines: int,
         except (OSError, UnicodeDecodeError):
             problems.append(f"{f.name}: not readable as text")
             continue
-        why = check_note(f.name, text, max_lines, append_only)
+        why = check_note(f.name, text, max_lines, append_only, check_size)
         if why:
             problems.append(why)
         else:
@@ -163,12 +170,15 @@ def _merge_lines(existing: list[str], new: list[str]) -> list[str]:
 
 
 def stage(out_brain: Path, pending: Path, max_lines: int,
-          append_only: tuple[str, ...] | list[str] = APPEND_ONLY) -> tuple[list[str], list[str], list[str]]:
+          append_only: tuple[str, ...] | list[str] = APPEND_ONLY, brain_dir: Path | None = None,
+          splits: list | None = None) -> tuple[list[str], list[str], list[str]]:
     """Copy valid notes from a run's out/brain/ to the ticket's pending dir.
 
     Returns (staged, problems, unstaged). An empty `<Note>.md` or a `<Note>.md.delete` marker removes
     that note from the pending dir (never from the live brain). Append-only notes are merged into an
-    already staged file, so two runs of one ticket keep both sets of lines.
+    already staged file, so two runs of one ticket keep both sets of lines. Size is never a reason to
+    reject: a whole-file note over `max_lines` is split (`brainsplit.split_note`) into an index and
+    sub-notes, all staged; a line per split is appended to `splits` when it is a list.
     """
     if not out_brain.is_dir():
         return [], [], []
@@ -191,7 +201,7 @@ def stage(out_brain: Path, pending: Path, max_lines: int,
                 unstaged.append(f.name)
                 continue
         candidates.append(f)
-    ok, problems = validate(candidates, max_lines, append_only)
+    ok, problems = validate(candidates, max_lines, append_only, check_size=False)
     staged = []
     for f in ok:
         pending.mkdir(parents=True, exist_ok=True)
@@ -201,6 +211,21 @@ def stage(out_brain: Path, pending: Path, max_lines: int,
             lines = have + _merge_lines(have, _additions(f.read_text()))
             target.write_text("\n".join(lines) + "\n")
         else:
+            from . import brainsplit  # brainsplit imports this module
+            text = f.read_text()
+            taken = {n.name for n in brain_dir.glob("*.md")} if brain_dir and brain_dir.is_dir() else set()
+            taken |= {n.name for n in pending.glob("*.md")}
+            taken |= {c.name for c in ok}
+            taken.discard(f.name)
+            parts = brainsplit.split_note(f.name, text, max_lines, dt.date.today().isoformat(), taken=taken)
+            if len(parts) > 1:
+                for n, body in parts.items():
+                    (pending / n).write_text(body)
+                    staged.append(n)
+                if isinstance(splits, list):
+                    subs = [n[:-3] for n in list(parts)[1:]]
+                    splits.append(f"{f.stem}: split into {len(parts)} notes ({', '.join(subs)})")
+                continue
             shutil.copyfile(f, pending / f.name)
         staged.append(f.name)
     if pending.is_dir() and not any(pending.iterdir()):
@@ -255,8 +280,18 @@ def _append_lines(existing: str | None, additions: str, name: str, day: str) -> 
     return _with_updated(front, day) + "\n".join(lines).rstrip("\n") + "\n"
 
 
+def _archive_all(brain_dir: Path, max_lines: int, day: str, archived: list | None) -> None:
+    """Move older Log/Decisions entries into archives and repair `[[X#Heading]]` links after a split."""
+    from . import brainsplit  # brainsplit imports this module
+    for name in APPEND_ONLY:
+        made = brainsplit.archive(brain_dir, name, max_lines, day)
+        if archived is not None:
+            archived += [f"{name[:-3]}: moved older entries to {m[:-3]}" for m in made]
+    brainsplit.fix_section_links(brain_dir)
+
+
 def apply(pending: Path, brain_dir: Path, append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
-          day: str | None = None) -> list[str]:
+          day: str | None = None, max_lines: int | None = None, archived: list | None = None) -> list[str]:
     """Move staged notes into the brain (atomic per note) and delete the pending dir.
     Append-only notes (Decisions, Log) are appended to, never replaced."""
     day = day or dt.date.today().isoformat()
@@ -273,6 +308,8 @@ def apply(pending: Path, brain_dir: Path, append_only: tuple[str, ...] | list[st
                     _write_atomic(brain_dir / f.name, f.read_text())
                 applied.append(f.name)
         shutil.rmtree(pending, ignore_errors=True)
+    if max_lines is not None:
+        _archive_all(brain_dir, max_lines, day, archived)
     return applied
 
 
@@ -351,19 +388,22 @@ def _prepend_entry(brain_dir: Path, log: Path, front: str, body: str, entry: str
 
 
 def after_merge(brain_dir: Path, pending_root: Path, ticket_id: str, title: str,
-                day: str | None = None, append_only: tuple[str, ...] | list[str] = APPEND_ONLY) -> list[str]:
+                day: str | None = None, append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
+                max_lines: int | None = None, archived: list | None = None) -> list[str]:
     """Apply a merged ticket's staged notes and log the merge. Returns the applied note names."""
     day = day or dt.date.today().isoformat()
     if "/" in ticket_id or ".." in ticket_id:
         raise ValueError(f"bad ticket id {ticket_id!r}")
     applied = apply(pending_root / ticket_id, brain_dir, append_only, day)
     record_merge(brain_dir, ticket_id, title, day)
+    if max_lines is not None:
+        _archive_all(brain_dir, max_lines, day, archived)
     return applied
 
 
 def settle(brain_dir: Path, pending_root: Path, ticket_id: str, title: str, status: str,
-           day: str | None = None, append_only: tuple[str, ...] | list[str] = APPEND_ONLY
-           ) -> tuple[list[str], list[str]]:
+           day: str | None = None, append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
+           max_lines: int | None = None, archived: list | None = None) -> tuple[list[str], list[str]]:
     """Settle the pending notes of a ticket that finished without its own merge (split parent, dropped).
     `done`: append-only notes are appended; whole-file notes are written only if no live note of that
     name exists (a stale note never overwrites a newer one); one Log entry, once. `dropped`: discard
@@ -397,6 +437,8 @@ def settle(brain_dir: Path, pending_root: Path, ticket_id: str, title: str, stat
         log = brain_dir / "Log.md"
         if not (log.is_file() and f"[[{ticket_id}]]" in log.read_text()):
             record_merge(brain_dir, ticket_id, f"{title} (done via its parts)", day)
+        if max_lines is not None:
+            _archive_all(brain_dir, max_lines, day, archived)
     else:  # dropped
         skipped = [f.name for f in files]
     if pending.is_dir():

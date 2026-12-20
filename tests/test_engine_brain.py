@@ -353,3 +353,28 @@ def _write_out(cfg, files):
     for k, v in files.items():
         (d / k).write_text(v)
     return d
+
+
+def test_oversize_brain_note_is_split_not_rejected(cfg):
+    from koi import ops
+    cfg.brain_dir.mkdir()
+    (cfg.brain_dir / "Map.md").write_text("---\nupdated: 2026-12-08\n---\n# Map\n[[Brief]]\n")
+    (cfg.brain_dir / "Brief.md").write_text("---\nupdated: 2026-12-08\n---\n# Brief\n[[Map]]\n")
+    big = "---\nupdated: 2026-12-08\ntags: [x]\n---\n# Engine\n\n" + "".join(f"- fact {i} [[Map]]\n" for i in range(80))
+
+    def agent(role, spec):
+        if role == "programmer":
+            (spec.workdir / "out" / "brain" / "Map - Engine.md").write_text(big)
+        happy_agent(role, spec)
+
+    e = make_engine(cfg, agent)
+    t = e.board.create("Add feature")
+    run_until_quiet(e)
+    kinds = [ev["kind"] for ev in e.store.events(200)]
+    assert "brain_split" in kinds and "brain_rejected" not in kinds
+    assert "split Map - Engine" in ops.decisions_text(e.store, t.id)
+    pend = cfg.brain_pending_dir / t.id
+    assert len(list(pend.glob("*.md"))) > 1
+    assert e.merge(e.board.get(t.id))
+    from koi import brain
+    assert (cfg.brain_dir / "Map - Engine.md").is_file() and brain.broken_links(cfg.brain_dir) == []

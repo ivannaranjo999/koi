@@ -290,7 +290,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "brain": (config_mod.BrainConfig, {
         "enabled": ("bool", "brain", "give agents the project brain and update it after merges", {}),
         "path": ("path", "brain", "where the notes live (null: projects/<n>/brain)", {"nullable": True}),
-        "max_note_lines": ("int", "brain", "longer notes are rejected", {"min": 1}),
+        "max_note_lines": ("int", "brain", "longer notes are split into an index and sub-notes", {"min": 1}),
         "max_context_bytes": ("int", "brain", "area notes stop being added to a run's context past this size",
                               {"min": 0}),
         "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
