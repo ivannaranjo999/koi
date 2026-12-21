@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-366: `koi.mcp_probe.probe()`: token-free MCP health check (initialize + tools/list over stdio, http, sse) returning a structured `ProbeResult`; no CLI/dashboard yet.
 - `koi doctor` has a `runtime parity` check (T-357): the CLI, the running supervisor (`code_hash` in `state.json`) and the koi-dash container must run the same code; a mismatch is a health alert (and a bug ticket on koi's own project), re-checked ~5 min after every release and self-update.
 - Docs: README split into `docs/` pages (T-311)
 - T-352: web split 4/4: POST actions, settings, skills, MCP, workflow and role handlers moved out of `web/server.py` into `web/api_actions.py`, `api_settings.py`, `api_mcp.py`, `api_workflow.py`; `server.py` is now routing only (no behaviour change; names still importable from `koi.web.server`).
