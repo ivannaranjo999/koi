@@ -19,9 +19,14 @@ def cmd_usage(args) -> int:
     name = names[0] if names else None
     period = getattr(args, "period", None) or "week"
     since = ops.period_start(period).isoformat()
-    store = Store(cli._cfg(args).db_path)
+    cfg = cli._cfg(args)
+    store = Store(cfg.db_path)
     rep = mcp_report.report(store, since, server=name)
-    hints = [h for h in mcp_report.unused(store) if not name or h["server"] == name]
+    try:
+        enabled = mcp_report.enabled_by_stage(cfg.mcp.parsed(), cfg.workflow.stages)
+    except Exception:  # noqa: BLE001 - a bad config is reported by config loading; fall back to the newest run
+        enabled = None
+    hints = [h for h in mcp_report.unused(store, enabled=enabled) if not name or h["server"] == name]
     if getattr(args, "json", False):
         print(json.dumps({"since": since, "period": period, **rep, "unused": hints}, indent=2))
         return 0

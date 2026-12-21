@@ -106,17 +106,29 @@ def report(store, since_iso: str, *, server: str | None = None, stage: str | Non
     return {"servers": servers, "tools": tools, "tickets": tickets, "totals": totals}
 
 
-def unused(store, last_n: int = 20, min_share: float = 0.1) -> list[dict[str, Any]]:
+def enabled_by_stage(servers: dict, stages) -> dict[str, set[str]]:
+    """Stage id -> names of the enabled servers assigned to it in the config (stages: list or dict values)."""
+    from koi import mcp as mcp_mod
+    stages = list(stages.values()) if isinstance(stages, dict) else list(stages)
+    return {st.id: {s.name for s, _u in mcp_mod.servers_for_stage(servers, st)} for st in stages}
+
+
+def unused(store, last_n: int = 20, min_share: float = 0.1, *,
+           enabled: dict[str, set[str]] | None = None) -> list[dict[str, Any]]:
     """Servers still enabled for a stage but called in under `min_share` of the runs where they were enabled,
-    among the stage's last `last_n` MCP runs. "Still enabled" = present in the stage's newest MCP run, so a
-    server removed from the stage gets no hint."""
+    among the stage's last `last_n` MCP runs. "Still enabled" = assigned to the stage in `enabled` (from the
+    current config, see `enabled_by_stage`; a stage missing there gets no hints); when `enabled` is None,
+    present in the stage's newest MCP run. Either way a server removed from the stage gets no hint."""
     out = []
     for st in store.mcp_stages():
         hist = store.mcp_stage_history(st, limit=last_n)
         if not hist:
             continue
-        newest = max(h["run_id"] for h in hist)
-        current = {h["server"] for h in hist if h["run_id"] == newest}
+        if enabled is not None:
+            current = enabled.get(st, set())
+        else:
+            newest = max(h["run_id"] for h in hist)
+            current = {h["server"] for h in hist if h["run_id"] == newest}
         per: dict[str, list[dict]] = defaultdict(list)
         for h in hist:
             per[h["server"]].append(h)

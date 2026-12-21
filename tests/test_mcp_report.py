@@ -102,3 +102,42 @@ def test_cli_output(tmp_path, monkeypatch, capsys):
     assert json.loads(out)["totals"]["calls"] == 3
     rc, out = run_cli(tmp_path, monkeypatch, capsys, names=["nope"])
     assert "No MCP usage" in out
+
+
+def test_unused_uses_current_config(tmp_path):
+    st = Store(tmp_path / "k.db")
+    for i in range(20):
+        seed(st, f"T-{i}", "build", 0, server="docs")
+    assert mcp_report.unused(st, enabled={"build": set()}) == []  # all servers removed from the stage
+    assert mcp_report.unused(st, enabled={}) == []  # stage gone from the workflow
+    hints = mcp_report.unused(st, enabled={"build": {"docs"}})
+    assert [(h["server"], h["tokens_per_run"]) for h in hints] == [("docs", 1000)]
+
+
+def test_enabled_by_stage():
+    from koi import mcp
+    servers = mcp.load_servers({"docs": {"command": "d"}, "gh": {"command": "g", "enabled": False},
+                                "spare": {"command": "s"}})
+    stages = [SimpleNamespace(id="build", mcp=["docs", "gh"]), SimpleNamespace(id="review", mcp=[])]
+    assert mcp_report.enabled_by_stage(servers, stages) == {"build": {"docs"}, "review": set()}
+    assert mcp_report.enabled_by_stage(servers, {"b": stages[0]}) == {"build": {"docs"}}
+
+
+def test_cli_hint_follows_config(tmp_path, monkeypatch, capsys):
+    from koi import cli, mcp
+    st = Store(tmp_path / "k.db")
+    for i in range(20):
+        seed(st, f"T-{i}", "build", 0, server="docs")
+    rc, out = run_cli(tmp_path, monkeypatch, capsys, period="month")
+    assert "Hints:" in out  # no config: newest-run fallback
+    stage = SimpleNamespace(id="build", mcp=[])
+    cfg = SimpleNamespace(db_path=tmp_path / "k.db", workflow=SimpleNamespace(stages=[stage]),
+                          mcp=SimpleNamespace(parsed=lambda: mcp.load_servers({"docs": {"command": "d"}})))
+    monkeypatch.setattr(cli, "_cfg", lambda a: cfg)
+    args = SimpleNamespace(names=[], period="month", json=False)
+    assert mcp_usage_cli.cmd_usage(args) == 0
+    out = capsys.readouterr().out
+    assert "docs" in out and "Hints:" not in out
+    stage.mcp = ["docs"]
+    mcp_usage_cli.cmd_usage(args)
+    assert "Hints:" in capsys.readouterr().out
