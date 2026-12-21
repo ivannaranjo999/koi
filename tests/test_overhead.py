@@ -106,14 +106,14 @@ def proj(repo, monkeypatch):
 
 def test_cli_cost_overhead_and_models(proj, capsys):
     assert cli.main(["cost", "--overhead"]) == 0
-    assert "no finished runs" in capsys.readouterr().out
+    assert "No finished runs" in capsys.readouterr().out
     store = Store(proj.db_path)
     rid = store.add_run("T-001", "programmer", "sonnet")
     store.update_run(rid, cost_usd=1.0, status="finished", input_tokens=10, cache_read_tokens=30)
     assert cli.main(["cost", "--overhead", "--json"]) == 0
     assert json.loads(capsys.readouterr().out)["stages"][0]["cache_share"] == 0.75
-    assert cli.main(["models"]) == 0
-    assert "Split vs unsplit" in capsys.readouterr().out
+    assert cli.main(["cost", "--overhead"]) == 0
+    assert "SPLIT VS UNSPLIT" in capsys.readouterr().out
     assert cli.main(["models", "--json"]) == 0
     assert "overhead" in json.loads(capsys.readouterr().out)
 

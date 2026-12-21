@@ -31,11 +31,11 @@ def run(*argv):
 def test_add_probes_then_test_status(proj, capsys, monkeypatch):
     monkeypatch.setenv("GH_PAT", "s3cr3t-value")
     assert run("add", "docs", "--url", "https://x.example/mcp") == 0
-    assert "✓ docs  ok  412 ms  7 tools" in capsys.readouterr().out
+    assert "docs  ok  412ms  7 tools" in capsys.readouterr().out
     assert run("add", "gh", "--url", "https://y.example/mcp", "--secret-header", "Authorization=GH_PAT",
                "--secret-from-env", "GH_PAT") == 0
     out = capsys.readouterr()
-    assert "✗ gh  down  auth: HTTP 401 — check the token" in out.out
+    assert "gh  down  auth: HTTP 401 (fix: check the token)" in out.out
     assert "s3cr3t-value" not in out.out + out.err
     assert run("test") == 1
     assert run("test", "docs") == 0
@@ -51,4 +51,4 @@ def test_no_test_flag_and_never_checked(proj, capsys):
     assert proj == []
     capsys.readouterr()
     assert run("status") == 0
-    assert "never checked" in capsys.readouterr().out
+    assert "unchecked" in capsys.readouterr().out

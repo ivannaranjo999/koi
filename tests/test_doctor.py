@@ -185,7 +185,7 @@ def test_exit_code_and_no_secrets(cfg, monkeypatch):
     assert code == 0 and "SECRET" not in text and "reset time unknown" in text
     cfg.repo = cfg.repo / "missing"
     text, code = doctor.doctor(cfg)
-    assert code == 1 and "SECRET" not in text and "✗" in text
+    assert code == 1 and "SECRET" not in text and "\nfail " in text
 
 
 def test_cli_doctor(cfg, monkeypatch, capsys):
@@ -194,7 +194,8 @@ def test_cli_doctor(cfg, monkeypatch, capsys):
     monkeypatch.setattr(doctor.shutil, "which", lambda n: None)
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
     assert main(["doctor"]) == 1
-    assert "koi doctor" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert out.startswith("STATUS  CHECK") and "failed" in out
 
 
 def test_ticket_files_check(cfg):

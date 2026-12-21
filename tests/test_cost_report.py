@@ -122,7 +122,8 @@ def test_koi_cost_command_prints_tables(proj, capsys):
     seed(store)
     assert cli.main(["cost"]) == 0
     out = capsys.readouterr().out
-    assert "Cost per ticket" in out and "Most expensive runs (top 5):" in out
+    assert "TICKETS, MOST EXPENSIVE FIRST" in out and "MOST EXPENSIVE RUNS" in out
+    assert "RUN  TICKET  ROLE" in out
 
 
 def _since():

@@ -88,7 +88,8 @@ def run_cli(tmp_path, monkeypatch, capsys, **kw):
     monkeypatch.setattr(cli, "_cfg", lambda a: SimpleNamespace(db_path=db))
     args = SimpleNamespace(names=kw.get("names", []), period=kw.get("period", "week"), json=kw.get("json", False))
     rc = mcp_usage_cli.cmd_usage(args)
-    return rc, capsys.readouterr().out
+    cap = capsys.readouterr()
+    return rc, cap.out + cap.err  # an empty report is a note on stderr
 
 
 def test_cli_output(tmp_path, monkeypatch, capsys):
@@ -129,7 +130,7 @@ def test_cli_hint_follows_config(tmp_path, monkeypatch, capsys):
     for i in range(20):
         seed(st, f"T-{i}", "build", 0, server="docs")
     rc, out = run_cli(tmp_path, monkeypatch, capsys, period="month")
-    assert "Hints:" in out  # no config: newest-run fallback
+    assert "HINTS" in out  # no config: newest-run fallback
     stage = SimpleNamespace(id="build", mcp=[])
     cfg = SimpleNamespace(db_path=tmp_path / "k.db", workflow=SimpleNamespace(stages=[stage]),
                           mcp=SimpleNamespace(parsed=lambda: mcp.load_servers({"docs": {"command": "d"}})))
@@ -137,7 +138,7 @@ def test_cli_hint_follows_config(tmp_path, monkeypatch, capsys):
     args = SimpleNamespace(names=[], period="month", json=False)
     assert mcp_usage_cli.cmd_usage(args) == 0
     out = capsys.readouterr().out
-    assert "docs" in out and "Hints:" not in out
+    assert "docs" in out and "HINTS" not in out
     stage.mcp = ["docs"]
     mcp_usage_cli.cmd_usage(args)
-    assert "Hints:" in capsys.readouterr().out
+    assert "HINTS" in capsys.readouterr().out

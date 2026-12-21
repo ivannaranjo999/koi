@@ -34,7 +34,7 @@ def board(proj):
 def test_idea_args_unchanged(proj, monkeypatch, capsys):
     no_prompts(monkeypatch, True)
     assert cli.main(["idea", "a", "b", "c", "--priority", "2"]) == 0
-    assert capsys.readouterr().out.strip() == "T-001 created → the planner will pick it up"
+    assert capsys.readouterr().out.strip() == "T-001 created; the planner picks it up next"
     t = board(proj).get("T-001")
     assert t.title == "a b c" and t.priority == 2
 

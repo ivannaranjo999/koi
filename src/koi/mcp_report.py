@@ -142,7 +142,7 @@ def unused(store, last_n: int = 20, min_share: float = 0.1, *,
             tpr = round(sum((h["schema_tokens"] or 0) * (h["turns"] or 0) for h in rows) / n)
             out.append({"stage": st, "server": name, "used": used, "runs": n, "tokens_per_run": tpr,
                         "text": f"{name} costs ~{tpr} tokens per run, used in {used} of the last {n} runs of stage "
-                                f"{st}: disable it for this stage? (koi mcp assign {st} …)"})
+                                f"{st}: disable it for this stage? (koi mcp assign {st} ...)"})
     return out
 
 

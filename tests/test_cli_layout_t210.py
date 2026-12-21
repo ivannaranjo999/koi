@@ -33,7 +33,7 @@ def test_idea_goes_to_the_planner_and_ready_skips_it(proj, capsys):
     assert koi("idea", "Dark", "mode", "-P", "2") == 0
     assert koi("idea", "Bump", "deps", "--ready", "--role", "programmer", "--depends", "1", "--bug") == 0
     out = capsys.readouterr().out
-    assert "T-001 created → the planner will pick it up" in out
+    assert "T-001 created; the planner picks it up next" in out
     assert "T-002 created [planned] as a bug" in out
     t1, t2 = board(proj).get("T-001"), board(proj).get("T-002")
     assert (t1.status, t1.priority, t1.kind) == ("backlog", 2, "feature")
@@ -110,11 +110,11 @@ def test_ls_notes_come_from_the_queue_snapshot(proj, capsys):
     Store(proj.db_path).set("queue", json.dumps(snap))
     assert koi("ls") == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0].startswith("1 of 2 agents in use")
-    notes = {ln.split()[0]: ln for ln in out.splitlines()[2:]}
+    assert out.splitlines()[0].split() == ["ID", "STATUS", "P", "KIND", "TITLE", "NOTE"]
+    notes = {ln.split()[0]: ln for ln in out.splitlines()[1:]}
     assert notes["T-003"].endswith("running: tester (haiku)")
     assert notes["T-002"].endswith("next #1")
-    assert notes["T-001"].endswith("waits: Paused for usage")  # a gate: the short title, not the long sentence
+    assert notes["T-001"].endswith("paused for usage")  # a gate: the short title, not the long sentence
     assert notes["T-005"].endswith("waits: 1 ticket in flight touches the same files: T-003")
 
 
@@ -131,7 +131,7 @@ def test_edit_priority_kind_title(proj, capsys):
     t = board(proj).get("T-001")
     assert (t.priority, t.kind, t.title) == (1, "bug", "New title")
     out = capsys.readouterr().out
-    assert "T-001 title → New title" in out and "T-001 priority → 1 (urgent)" in out and "T-001 marked as bug" in out
+    assert "T-001 title: New title" in out and "T-001 priority 1 (urgent)" in out and "T-001 marked as bug" in out
 
 
 def test_edit_priority_only_before_work_starts(proj, capsys):
@@ -178,7 +178,7 @@ def _with_action(proj):
 def test_todo_done_and_old_actions_resolve(proj, argv, capsys):
     _with_action(proj)
     assert koi("todo") == 0
-    assert "T-001 A1" in capsys.readouterr().out
+    assert capsys.readouterr().out.splitlines()[1].split()[:3] == ["T-001", "A1", "no"]
     assert koi(*argv) == 0
     assert koi("todo", "ls") == 0
     assert "T-001 A1" not in capsys.readouterr().out
@@ -193,12 +193,12 @@ def test_show_has_decisions_and_why_still_works(proj, capsys):
         st.decision("start", "go", f"reason {i}", ticket_id="T-001")
     assert koi("show", "1", "-n", "3") == 0
     out = capsys.readouterr().out
-    assert "--- decisions, newest first (more: koi show T-001 -n 20) ---" in out
+    assert "DECISIONS (newest first; more: koi show T-001 -n 20)" in out
     assert out.count("reason ") == 3
     assert koi("why", "T-001") == 0
     assert capsys.readouterr().out.count("reason ") == 8
     assert koi("show", "release") == 0
-    assert "no decisions recorded yet" in capsys.readouterr().out
+    assert "No release decisions recorded yet." in capsys.readouterr().out
 
 
 # ------------------------------------------------------------------ groups and aliases

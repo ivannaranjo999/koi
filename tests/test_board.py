@@ -159,5 +159,5 @@ def test_split_summary_and_children(tmp_path):
     b.create("A", status="done", parent=p.id)
     b.create("B", status="planned", parent=p.id)
     assert [c.id for c in b.children(p.id)] == ["T-002", "T-003"]
-    assert b.split_summary(b.get(p.id)) == "split → T-002, T-003 (1 of 2 done)"
+    assert b.split_summary(b.get(p.id)) == "split into T-002, T-003, 1 of 2 done"
     assert b.split_summary(b.get("T-002")) is None

@@ -125,14 +125,13 @@ def _config_list(args) -> int:
         print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
         return 2
     rows, skipped, _ = _config_rows(args, args.group)
-    head = ("KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN")
-    n = 5
-    rows = [head, *rows]
-    widths = [max(len(r[i]) for r in rows) for i in range(n - 1)]
-    for r in rows:
-        print("  ".join(f"{c:<{widths[i]}}" if i < n - 1 else c for i, c in enumerate(r)))
+    from koi import textfmt
+
+    # long values are cut to fit; `koi config get KEY` prints one whole
+    rows = [(k, textfmt.clip(v, 48), textfmt.clip(d, 24), a, o) for k, v, d, a, o in rows]
+    print(textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], rows, right=[]))
     if skipped:
-        print("(project settings not shown: pass -p NAME or run inside a project's repo)")
+        print("Project settings not shown: pass -p NAME or run inside a project's repo.", file=sys.stderr)
     return 0
 
 

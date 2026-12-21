@@ -73,7 +73,9 @@ def cmd_show(args) -> int:
     store, board = cli._stores(cfg)
     limit = max(1, getattr(args, "limit", 5) or 5)
     if (args.id or "").lower() == "release":
-        print(ops.decisions_text(store, None, limit, kind="release"))
+        from koi.views.ticket import release_text
+
+        print(release_text(store, limit))
         return 0
     tid = cli._pick_ticket(args, board, "show")
     if tid is None:
@@ -81,7 +83,9 @@ def cmd_show(args) -> int:
     from koi import overhead
 
     res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
-    print(ops.show_text(cfg, board, store, tid, decisions=limit, resolver=res and res["text"]))
+    from koi.views import ticket as ticket_view
+
+    print(ticket_view.render(cfg, board, store, tid, decisions=limit, resolver=res and res["text"]))
     return 0
 
 
@@ -97,7 +101,13 @@ def cmd_why(args) -> int:
     from koi import overhead
     tid = normalize_id(tid)
     res = overhead.ticket_resolver(store, tid, cfg.limits.max_resolver_runs)
-    print(ops.decisions_text(store, tid, max(1, args.limit), resolver=res and res["text"]))
+    from koi.views.ticket import decisions_table
+    from koi.textfmt import plain
+
+    decs = store.decisions(tid, max(1, args.limit))
+    print(decisions_table(decs) if decs else f"No decisions recorded for {tid} yet.")
+    if res:
+        print(plain(res["text"]))
     return 0
 
 
@@ -156,14 +166,20 @@ def cmd_actions(args) -> int:
             print(f"koi: {e}; nothing changed", file=sys.stderr)
             return 1
         return 0
+    from koi import textfmt
+
     rows = ops.open_human_actions(board)
     if not rows:
-        print("no open human actions")
-    for t, a in rows:
-        print(f"{t.id} {a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}")
-        for k in ("why", "how"):
-            if a.get(k):
-                print(f"    {k}: {a[k]}")
+        return textfmt.empty("Nothing to do: no open human actions.")
+    if getattr(args, "verbose", False):
+        for t, a in rows:
+            print(textfmt.kv([("Ticket", t.id), ("Action", a["id"]), ("Blocking", "yes" if a.get("blocking") else "no"),
+                              ("What", a.get("what") or "-"), ("Why", a.get("why")), ("How", a.get("how"))]) + "\n")
+    else:
+        print(textfmt.table(["TICKET", "ACTION", "BLOCKING", "WHAT"],
+                            [(t.id, a["id"], "yes" if a.get("blocking") else "no", a.get("what", ""))
+                             for t, a in rows], flex=3))
+    print("\nDetails: koi todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
     return 0
 
 
@@ -271,7 +287,8 @@ def _queue_notes(snap: dict | None) -> dict[str, str]:
             text = info.title if info and info.group in ("gate", "pause") else (g(reason, "text") if reason else None)
             if not text and info:
                 text = info.title
-            notes[tid] = f"waits: {text or code}"
+            # a gate holds every ticket: its short title alone ("paused for usage"); else what it waits for
+            notes[tid] = (text or code).lower() if info and info.group in ("gate", "pause") else f"waits: {text or code}"
     return notes
 
 
@@ -324,21 +341,13 @@ def cmd_ls(args) -> int:
                            "title": t.title, "parent": t.meta.get("parent"), "note": notes.get(t.id, "")}
                           for t in rows], indent=2))
         return 0
-    if not rows:
-        print("no tickets" + (" match" if statuses or prios or args.bug or parent else ""))
-        return 0
-    if snap:  # the one sentence about the whole project: agents in use and what limits them
-        print(queue_mod.render_text(snap).splitlines()[0] + "\n")
-    head = ("ID", "STATUS", "P", "KIND", "TITLE", "NOTE")
-    table = [(t.id, t.status, str(t.priority), t.kind, t.title, notes.get(t.id, "")) for t in rows]
-    w = [max(len(r[i]) for r in table + [head]) for i in range(4)]
-    import shutil
+    from koi import textfmt
 
-    cols = shutil.get_terminal_size((120, 20)).columns
-    title_w = max(20, min(60, cols - sum(w) - 8 - 30))
-    for r in [head] + table:
-        title = r[4] if len(r[4]) <= title_w else r[4][: title_w - 1] + "…"
-        print(f"{r[0]:<{w[0]}}  {r[1]:<{w[1]}}  {r[2]:<{w[2]}}  {r[3]:<{w[3]}}  {title:<{title_w}}  {r[5]}".rstrip())
+    if not rows:
+        return textfmt.empty("No tickets" + (" match." if statuses or prios or args.bug or parent else "."))
+    print(textfmt.table(["ID", "STATUS", "P", "KIND", "TITLE", "NOTE"],
+                        [(t.id, t.status, t.priority, t.kind, t.title, notes.get(t.id, "")) for t in rows],
+                        flex=4, right=[2]))
     return 0
 
 
@@ -372,7 +381,7 @@ def cmd_edit(args) -> int:
         if not title:
             cli._SUBS["edit"].error("--title must not be empty")
         board.update(t.id, title=title, log=f"human: title -> {title}")
-        print(f"{t.id} title → {title}")
+        print(f"{t.id} title: {title}")
     if args.priority is not None:
         print(ops.set_priority(board, t.id, args.priority))
     if args.kind is not None:

@@ -148,13 +148,14 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("id", nargs="?", help="ticket id (done, apply)")
     s.add_argument("action_id", nargs="?", help="item id such as A1 (done, apply)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
+    s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
     s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"ls": "list", "done": "resolve"}), cmd="todo")
 
     # ---------------------------------------------------------------- management
     s = add("project", "list projects, create a new one from an idea, or add a repository",
             epilog="`new` and `add` without a name/path: " + cli.HINT)
     s.add_argument("action", choices=_verbs(["ls", "new", "add"], {"ls": "list"}))
-    s.add_argument("target", nargs="?", help="new: project name · add: path to a git repository")
+    s.add_argument("target", nargs="?", help="new: project name; add: path to a git repository")
     s.add_argument("--idea", help="new: the first idea for the planner")
     s.add_argument("--name", help="add: project name (default: the folder name)")
     s.add_argument("--auto-merge", action="store_true", help="add: koi merges by itself")
@@ -298,12 +299,14 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("period", nargs="?", choices=["today", "week", "month"], default="month")
     s.add_argument("--overhead", action="store_true",
                    help="multi-agent overhead per ticket and stage, split vs unsplit, parallel overlap (free)")
-    s.add_argument("--json", action="store_true", help="machine-readable output (with --overhead)")
+    s.add_argument("-a", "--all", action="store_true", help="every row (default: the top 10)")
+    s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cli.cmd_cost)
 
-    s = add("models", "learned model scores per role and what koi would pick now (free)",
-            epilog="Also prints the multi-agent overhead section (not filtered by --role).")
+    s = add("models", "what koi would pick now per role, and the learned scores behind it (free)",
+            epilog="The multi-agent overhead report is `koi cost --overhead`.")
     s.add_argument("--role", help="only this role (planner, programmer, ...)")
+    s.add_argument("-a", "--all", action="store_true", help="also rows without judged runs")
     s.add_argument("--json", action="store_true", help="machine-readable output")
     s.set_defaults(fn=cli.cmd_models)
 

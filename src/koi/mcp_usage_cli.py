@@ -30,21 +30,20 @@ def cmd_usage(args) -> int:
     if getattr(args, "json", False):
         print(json.dumps({"since": since, "period": period, **rep, "unused": hints}, indent=2))
         return 0
+    from koi import textfmt as tf
+
     if not rep["servers"]:
-        print(f"No MCP usage recorded since {since[:16].replace('T', ' ')} ({period}).")
-        return 0
-    print(f"MCP usage ({period}, since {since[:16].replace('T', ' ')}; tokens are estimates)")
-    print(f"  {'server':<16}{'runs':>5}{'used':>5}{'calls':>7}{'err%':>6}{'avg res':>9}{'schema/run':>11}{'est tokens':>11}{'est $':>8}")
-    for s in rep["servers"]:
-        print(f"  {s['server']:<16}{s['runs']:>5}{s['used_runs']:>5}{s['calls']:>7}{s['error_rate'] * 100:>5.0f}%"
-              f"{s['avg_result_tokens']:>9}{s['schema_tokens_per_run']:>11}{s['est_tokens']:>11}{s['est_usd']:>8.2f}")
+        return tf.empty(f"No MCP usage recorded since {tf.when(since)} ({period}).")
+    print(tf.section(f"Servers, since {tf.when(since)} ({period}; tokens are estimates)", tf.table(
+        ["SERVER", "RUNS", "USED IN", "CALLS", "ERRORS", "AVG RESULT", "SCHEMA/RUN", "TOKENS", "COST"],
+        [(s["server"], s["runs"], s["used_runs"], s["calls"], f"{s['error_rate'] * 100:.0f}%",
+          tf.human(s["avg_result_tokens"]), tf.human(s["schema_tokens_per_run"]), tf.human(s["est_tokens"]),
+          tf.usd(s["est_usd"])) for s in rep["servers"]])))
     if rep["tools"]:
-        print("Tools:")
-        for t in rep["tools"]:
-            print(f"  {t['server'] + '.' + t['tool']:<32}{t['calls']:>6} calls{t['error_rate'] * 100:>5.0f}% err"
-                  f"{t['avg_result_tokens']:>8} avg tokens  last {(t['last_used'] or '-')[:16]}")
+        print("\n" + tf.section("Tools", tf.table(
+            ["TOOL", "CALLS", "ERRORS", "AVG RESULT", "LAST USED"],
+            [(f"{t['server']}.{t['tool']}", t["calls"], f"{t['error_rate'] * 100:.0f}%",
+              tf.human(t["avg_result_tokens"]), tf.when(t["last_used"])) for t in rep["tools"]])))
     if hints:
-        print("Hints:")
-        for h in hints:
-            print(f"  {h['text']}")
+        print("\n" + tf.section("Hints", "\n".join(tf.plain(h["text"]) for h in hints)))
     return 0

@@ -30,14 +30,14 @@ SNAP = {
 def test_render_text_parts_and_unknown_code():
     out = queue.render_text(SNAP)
     lines = out.splitlines()
-    assert lines[0] == "2 of 3 agents in use; limited by all 3 agent slots are busy; changes when T-1 finishes"
-    assert lines[1] == "Backlog 3 › Building 2 🐳"
-    for part in ("RUNNING NOW", "NEXT UP", "WAITING"):
-        assert part in out
-    assert "T-1  programmer  sonnet" in out and "no AI" in out
-    assert "1. T-4  bug, priority 1" in out
+    assert lines[0] == "Agents: 2 of 3, all 3 agent slots are busy, when T-1 finishes"
+    assert lines[1] == "Stages: backlog 3, building 2"
+    for part in ("RUNNING", "NEXT", "WAITING"):
+        assert part in lines
+    assert any(ln.split()[:3] == ["T-1", "programmer", "sonnet"] for ln in lines) and "no AI" in out
+    assert any(ln.split()[:2] == ["1", "T-4"] and ln.endswith("bug, priority 1") for ln in lines)
     assert "Role limit reached" in out
-    assert "waits for the moon" in out and "starts when the moon rises" in out
+    assert "waits for the moon" in out and "the moon rises" in out
 
 
 def test_load_missing_and_broken(tmp_path):

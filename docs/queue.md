@@ -33,10 +33,9 @@ global reasons with `blocks: release`.
 
 ## Reading the snapshot (T-331)
 
-`koi ls --queue [-p project]` prints it in plain words: the Now sentence (`2 of 3 agents in use; limited by ...; changes ...`),
-the pipeline strip (`Backlog 3 › Building 2 🐳`, gate icons after the stage they hold), then `RUNNING NOW`
-(id, role, model or `no AI`, since), `NEXT UP` (rank, id, tags) and `WAITING` grouped by reason code with
-"starts when ...". `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
+`koi ls --queue [-p project]` prints it as plain tables (T-383): an `Agents:` line (`2 of 3, paused by the usage
+limit, until 2026-12-22 19:00`) and a `Stages:` line with the count per status, then `RUNNING` (id, role, model or
+`no AI`, since), `NEXT` (rank, id, why) and `WAITING` (one row per reason: count, tickets, starts when). `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
 `No queue yet`. `GET /api/queue?project=<n>` returns `{"queue": <snapshot or null>}` (`project` may be left out
 when koi has one project). An unknown code shows its plain `text`.
 

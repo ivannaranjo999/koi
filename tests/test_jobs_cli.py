@@ -21,7 +21,7 @@ def proj(repo, monkeypatch):
 def test_list_and_run(proj, capsys):
     assert cli.main(["jobs", "list"]) == 0
     out = capsys.readouterr().out
-    assert "tidy" in out and "never" in out and "next run" in out
+    assert "tidy" in out and "never" in out and "NEXT RUN" in out
     assert cli.main(["jobs", "run", "tidy"]) == 0
     assert "tidied" in capsys.readouterr().out
     assert cli.main(["jobs", "list"]) == 0
@@ -45,7 +45,7 @@ def test_list_json_and_show(proj, capsys):
     capsys.readouterr()
     assert cli.main(["jobs", "show", "tidy"]) == 0
     out = capsys.readouterr().out
-    assert "chip:" in out and "history:" in out and "tidied" in out
+    assert "Status:" in out and "HISTORY" in out and "tidied" in out
     assert cli.main(["jobs", "show", "nope"]) == 1
     assert cli.main(["jobs", "show"]) == 2
 

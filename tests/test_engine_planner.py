@@ -20,7 +20,7 @@ def test_planner_split_creates_dependent_tickets(cfg):
     e.tick()  # start planner
     e.tick()  # collect result
     assert e.board.get(goal.id).status == "split"
-    assert e.board.split_summary(e.board.get(goal.id)) == "split → T-002, T-003 (0 of 2 done)"
+    assert e.board.split_summary(e.board.get(goal.id)) == "split into T-002, T-003, 0 of 2 done"
     a, b = e.board.get("T-002"), e.board.get("T-003")
     assert a.status in ("planned", "in_progress") and (a.role, b.role) == ("programmer", "uiux")
     assert b.status == "planned"  # waits for T-002
