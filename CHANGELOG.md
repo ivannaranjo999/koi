@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-371: internal: split mcp_cli.py (`koi mcp assign` and `koi mcp import` moved to `mcp_assign_cli.py` and `mcp_import_cli.py`; no behaviour change).
+- T-373: `koi mcp usage [NAME] [--period] [--json]` (per server/tool totals, unused-server hints) and an MCP line in `koi cost`; code in `src/koi/mcp_report.py`.
 - T-372: koi records MCP usage per run in SQLite (`mcp_run`, `mcp_calls`: calls, errors, estimated result tokens, schema tokens x turns); `ProbeResult.schema_tokens`.
 - Dashboard: MCP health dots, last error with hint and a Test now button on the MCP page, dots on workflow stages (`/api/mcp/health`, `POST /api/mcp/<name>/test`) (T-370).
 - T-369: engine MCP gate: a run whose stage uses MCP servers waits for a fresh ok health check (probes run in the background pool; `mcp.health_on_down: fail` sends the ticket to needs_human), servers are re-checked every `mcp.health_interval_min`, and the owner gets one notice when a server goes down and one when it works again.
