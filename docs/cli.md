@@ -9,6 +9,7 @@ The `koi` command reference, interactive mode and Telegram.
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one). Stopping keeps the work; `koi down` also stops the dashboard container (`koi dash` starts it again). |
 | `koi service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
 | `koi update [--version X.Y.Z]` · `koi uninstall [--purge] [--dry-run]` | Update koi (install.sh installs), or remove it (see Update and Uninstall above) |
+| `koi mcp test [NAME]` · `koi mcp status` | `test` probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`✓ docs  ok  412 ms  7 tools`, or `✗ gh  down  auth: HTTP 401 — check the token`); exit 1 if one is down. `status` shows the stored results (state, latency, tools, age, last error; `never checked`) without probing. `koi mcp add/edit` probe the server afterwards (a failure only warns; `--no-test` skips). `-p NAME` picks the project. |
 | `koi idea "…"` | Give a project an idea (`-p NAME`, or run it inside the project's repo); `--bug` marks it as a bug or hotfix |
 | `koi project list` · `new NAME --idea "…"` · `add PATH` (same questions and flags as `init`) | Projects. `new` creates a git repo under `projects_root`. |
 | `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for an existing repo: asks short questions, checks the setup, prints NEXT STEPS |

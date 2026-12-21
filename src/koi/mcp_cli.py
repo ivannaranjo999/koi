@@ -15,9 +15,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from koi import config as config_mod, mcp as mcp_mod, prompt, settings, workflow as w, yamledit
+from koi import config as config_mod, mcp as mcp_mod, mcp_health_cli, prompt, settings, workflow as w, yamledit
 
-ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import")
+ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import", "test", "status")
 _STAGE_DEFAULTS = {f.name: f.default for f in dataclasses.fields(w.Stage) if f.default is not dataclasses.MISSING}
 
 
@@ -261,6 +261,7 @@ def cmd_add(args) -> int:
     d = _validated(name, _definition_from_args(args, None))
     _write(scope, pname, [*_path(scope), name], d)
     _store_secrets(args, scope, pname, _secret_vars(d))
+    mcp_health_cli.after_change(args, name, pname)
     return 0
 
 
@@ -279,6 +280,7 @@ def cmd_edit(args) -> int:
     _write(scope, pname, [*_path(scope), name], d, drop=tuple(k for k in own[name] if k not in d))
     _store_secrets(args, scope, pname, _secret_vars(d) if (args.secret_env or args.secret_header
                                                            or args.secret_from_env) else [])
+    mcp_health_cli.after_change(args, name, pname)
     return 0
 
 
@@ -520,4 +522,6 @@ def run(args) -> int:
         cli._missing("mcp", f"action (one of {', '.join(ACTIONS)})")
     if args.action in ("list",) and args.names:
         raise _fail("koi mcp list takes no arguments")
+    if args.action in ("test", "status"):
+        return getattr(mcp_health_cli, f"cmd_{args.action}")(args)
     return globals()[f"cmd_{args.action}"](args)
