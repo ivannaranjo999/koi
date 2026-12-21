@@ -25,9 +25,18 @@ def _go(cfg, stream, servers=("docs",)):
     _stage_cfg(cfg, list(servers))
     e = make_engine(cfg, _agent(stream))
     _healthy(e)
+    _schema(e, "docs", 120)
     e.board.create("Add feature")
     run_until_quiet(e)
     return e
+
+
+def _schema(e, name, tokens):
+    """Health entry with a known tools/list cost, as a probe would record it."""
+    from datetime import datetime, timezone
+    from koi import mcp_health, mcp_probe
+    mcp_health.record(e.store, mcp_probe.ProbeResult(server=name, status="ok", schema_tokens=tokens,
+                                                    checked_at=datetime.now(timezone.utc).isoformat()))
 
 
 def _prog(e):
@@ -38,6 +47,9 @@ def test_run_with_mcp_stores_servers_and_calls(cfg):
     e = _go(cfg, _stream())
     got = e.store.mcp_for_run(_prog(e))
     assert [s["server"] for s in got["servers"]] == ["docs"] and got["servers"][0]["stage"] == "planned"
+    assert got["servers"][0]["schema_tokens"] == 120  # from the health store
+    run = [r for r in e.store.runs() if r["role"] == "programmer"][0]
+    assert got["servers"][0]["turns"] == run["num_turns"] == 3  # from the run's stream result
     assert got["calls"][0]["tool"] == "search" and got["calls"][0]["result_tokens"] > 0
 
 

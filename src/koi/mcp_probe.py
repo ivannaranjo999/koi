@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
 from urllib.parse import urlparse
 
-from .mcp_usage import estimate_tokens
+from koi.mcp_usage import estimate_tokens
 
 PROTOCOL = "2025-03-26"
 MAX_PAGES = 5
@@ -117,15 +117,16 @@ def _handshake(call: Callable[[dict], dict | None], info: ProbeResult) -> None:
     info.server_name = str(si.get("name", ""))
     info.server_version = str(si.get("version", ""))
     call(_request_msg(None, "notifications/initialized"))
-    cursor, n = None, 2
+    cursor, n, chars = None, 2, []
     for _ in range(MAX_PAGES):
         res = _unwrap(call(_request_msg(n, "tools/list", {"cursor": cursor} if cursor else {})))
         n += 1
         info.tools += [str(t.get("name")) for t in res.get("tools", []) if isinstance(t, dict)]
-        info.schema_tokens += estimate_tokens("".join(json.dumps(t) for t in res.get("tools", []) if isinstance(t, dict)))
+        chars += [json.dumps(t) for t in res.get("tools", []) if isinstance(t, dict)]
         cursor = res.get("nextCursor")
         if not cursor:
             break
+    info.schema_tokens = estimate_tokens("".join(chars))
 
 
 # ---------------------------------------------------------------- stdio
