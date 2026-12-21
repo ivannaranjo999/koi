@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.6 (2026-12-21)
 - T-371: internal: split mcp_cli.py (`koi mcp assign` and `koi mcp import` moved to `mcp_assign_cli.py` and `mcp_import_cli.py`; no behaviour change).
 - T-373: `koi mcp usage [NAME] [--period] [--json]` (per server/tool totals, unused-server hints) and an MCP line in `koi cost`; code in `src/koi/mcp_report.py`.
 - T-372: koi records MCP usage per run in SQLite (`mcp_run`, `mcp_calls`: calls, errors, estimated result tokens, schema tokens x turns); `ProbeResult.schema_tokens`.
