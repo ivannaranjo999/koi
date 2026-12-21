@@ -8,17 +8,14 @@ and never printed or put in yaml. Assigning a `writes_outside_repo` server to a 
 from __future__ import annotations
 
 import copy
-import dataclasses
 import getpass
 import os
 import sys
-from pathlib import Path
 from typing import Any
 
 from koi import config as config_mod, mcp as mcp_mod, mcp_health_cli, prompt, settings, workflow as w, yamledit
 
 ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import", "test", "status")
-_STAGE_DEFAULTS = {f.name: f.default for f in dataclasses.fields(w.Stage) if f.default is not dataclasses.MISSING}
 
 
 def _fail(msg: str) -> "SystemExit":
@@ -333,186 +330,8 @@ def _workflow(pname: str):
     return w.parse_workflow(raw if present else None), (raw if present else None)
 
 
-def _materialize(wf: w.Workflow, raw) -> list[dict]:
-    """The workflow as a list of stage dicts: the file's own list, or the preset's stages without default values."""
-    if isinstance(raw, list):
-        return copy.deepcopy(raw)
-    out = []
-    for st in wf.stages:
-        d = {k: v for k, v in dataclasses.asdict(st).items()
-             if k in ("id", "on_pass", "on_fail") or v != _STAGE_DEFAULTS.get(k)}
-        if not d.get("mcp"):
-            d.pop("mcp", None)
-        out.append(d)
-    return out
-
-
-def cmd_assign(args) -> int:
-    from koi import cli
-
-    pname = getattr(args, "project", None)
-    if not pname:
-        try:
-            pname = cli._project_name(args)
-        except Exception:
-            raise _fail("koi mcp assign STAGE [SERVER ...]: needs a project (-p NAME or run inside its repo): "
-                        "stages belong to the project's workflow")
-    elif not config_mod.exists(pname):
-        raise _fail(f"no project named {pname!r} (run `koi init`)")
-    if not args.names:
-        raise _fail("koi mcp assign: missing STAGE (usage: koi mcp assign STAGE [SERVER ...]; no server clears the stage)")
-    stage_id, wanted = args.names[0], list(dict.fromkeys(args.names[1:]))
-    wf, raw = _workflow(pname)
-    if stage_id not in wf.ids:
-        raise _fail(f"unknown stage {stage_id!r} in project {pname} (stages: {', '.join(wf.ids)})")
-    eff = _effective(pname)
-    unknown = [n for n in wanted if n not in eff]
-    if unknown:
-        raise _fail(f"unknown server(s): {', '.join(unknown)} (see `koi mcp list`)")
-    # approval gate: writes_outside_repo servers need a human yes for this stage
-    need = []
-    for n in wanted:
-        d = eff[n]
-        if d.get("writes_outside_repo") and stage_id not in (d.get("approved_stages") or []):
-            need.append(n)
-    for n in need:
-        if args.approve:
-            ok = True
-        elif prompt.interactive(args):
-            ok = prompt.confirm(f"{n} can write outside the repository. Allow it in stage {stage_id!r} of {pname}?", False)
-        else:
-            ok = False
-        if not ok:
-            raise _fail(f"{n} is marked writes_outside_repo: it may change things outside the repository, so a "
-                        f"person must approve each stage. Run `koi mcp assign {stage_id} {' '.join(wanted)} -p {pname}` "
-                        f"in a terminal and answer y, or pass --approve. Nothing was changed.")
-    stages = _materialize(wf, raw)
-    st = next(s for s in stages if str(s["id"]) == stage_id)
-    old_items = {(i if isinstance(i, str) else i["server"]): i for i in (st.get("mcp") or [])}
-    st["mcp"] = [old_items.get(n, n) for n in wanted]
-    if not wanted:
-        st.pop("mcp", None)
-    text = settings._read("project", pname)
-    for n in need:  # record the approval at project level (merged over a machine-wide definition)
-        cur = list(_own("project", pname).get(n, {}).get("approved_stages") or eff[n].get("approved_stages") or [])
-        text = yamledit.set_value(text, ["mcp", "servers", n, "approved_stages"], [*cur, stage_id])
-    try:
-        text = settings.block_text("project", pname, "workflow", stages, text=text)
-        settings.check_text("project", pname, text)
-    except ValueError as e:
-        raise _fail(str(e))
-    for n in need:
-        print(f"approved {n} for stage {stage_id} in project {pname}")
-    target = settings.file_for("project", pname)
-    if text == target.read_text():
-        print("unchanged (already that assignment)")
-        return 0
-    cli._changed(settings.write_file("project", pname, text), None, "project")
-    return 0
-
-
-def _import_repo(pname: str | None) -> Path:
-    if pname:
-        ok, v = settings.read_path("project", pname, ["project", "repo"])
-        if ok and isinstance(v, str):
-            return Path(v).expanduser()
-    return Path.cwd()
-
-
-def _pick(args, cands: list[dict]) -> list[dict]:
-    """The candidates the user chose: by NAME arguments, or by number at a prompt. Never "all"."""
-    if args.names:
-        chosen, seen = [], set()
-        for n in args.names:
-            hit = next((c for c in cands if c["name"] == n), None)
-            if hit is None:
-                raise _fail(f"no candidate named {n!r} (run `koi mcp import` to see them)")
-            if n not in seen:
-                seen.add(n)
-                chosen.append(hit)
-        return chosen
-    if not prompt.interactive(args):
-        print("nothing imported: name the servers to copy (koi mcp import NAME ...), or run in a terminal to pick.")
-        return []
-    while True:
-        a = prompt.ask("Numbers to import, e.g. 1,3 (empty = none)")
-        if not a:
-            return []
-        try:
-            idx = [int(x) for x in a.replace(",", " ").split()]
-        except ValueError:
-            idx = []
-        if idx and all(1 <= i <= len(cands) for i in idx):
-            return [cands[i - 1] for i in dict.fromkeys(idx)]
-        print(f"  please enter numbers from 1 to {len(cands)}")
-
-
-def cmd_import(args) -> int:
-    from koi import mcp_import
-
-    scope, pname = _scope(args)
-    found, notes = mcp_import.discover(_import_repo(pname), Path.home(), getattr(args, "from_file", None))
-    for n in notes:
-        print(f"note: {n}", file=sys.stderr)
-    if not found:
-        print("no MCP servers found in .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml")
-        return 0
-    taken = _own(scope, pname)
-    for i, c in enumerate(found, 1):
-        s = c["server"]
-        what = s["command"] + (" " + " ".join(s.get("args", [])) if s.get("args") else "") if "command" in s else s["url"]
-        sec = len(s.get("secret_env", [])) + len(s.get("secret_headers", {}))
-        print(f"{i}) {c['name']}  [{c['source']}]  {what}" + (f"  ({sec} secret(s))" if sec else "")
-              + ("  (already defined here, will be skipped)" if c["name"] in taken else ""))
-    chosen = _pick(args, found)
-    done, secrets = [], {}
-    for c in chosen:
-        if c["name"] in taken or c["name"] in done:
-            print(f"skipped {c['name']}: already defined at this level")
-            continue
-        clash = [v for v, val in c["secrets"].items() if secrets.get(v, val) != val]
-        if clash:
-            print(f"skipped {c['name']}: {', '.join(clash)} has a different value in another picked server "
-                  f"(import them one at a time, or set the names apart)", file=sys.stderr)
-            continue
-        _validated(c["name"], c["server"])
-        _write(scope, pname, [*_path(scope), c["name"]], c["server"])
-        done.append(c["name"])
-        for var, val in c["secrets"].items():
-            secrets[var] = val
-    if done:
-        print(f"imported (disabled, not assigned to any stage): {', '.join(done)}. "
-              f"Review, then `koi mcp enable NAME` and `koi mcp assign STAGE NAME`.")
-    _import_secrets(args, scope, pname, secrets)
-    return 0
-
-
-def _import_secrets(args, scope: str, pname: str | None, secrets: dict[str, str]) -> None:
-    """Store secret values found in the personal configs, only after a person confirms (prompt or --store-secrets)."""
-    if not secrets:
-        return
-    sc, n = _secret_files(scope, pname)
-    new = {k: v for k, v in secrets.items() if not _secret_is_set(pname, k)}
-    for k in secrets.keys() - new.keys():
-        print(f"note: {k} already has a value; left as it is", file=sys.stderr)
-    if not new:
-        return
-    where = settings.file_for(sc, n)
-    if not getattr(args, "store_secrets", False):
-        if not prompt.interactive(args) or not prompt.confirm(
-                f"Copy the value(s) of {', '.join(new)} into {where} (mode 600; never shown)?", False):
-            print(f"secret values not copied; set {', '.join(new)} yourself "
-                  f"(`koi mcp edit NAME --secret-from-env VAR`, or --store-secrets next time).", file=sys.stderr)
-            return
-    text = settings._read(sc, n)
-    try:
-        for k, v in new.items():
-            text = yamledit.env_set(text, k, v)
-    except ValueError as e:
-        raise _fail(str(e))
-    yamledit.backup(where)
-    yamledit.atomic_write(where, text, mode=0o600)
-    print(f"saved {len(new)} secret value(s) to {where} (mode 600; values are never shown)")
+from koi.mcp_assign_cli import _materialize, cmd_assign  # noqa: E402,F401  (re-export)
+from koi.mcp_import_cli import cmd_import  # noqa: E402,F401
 
 
 def run(args) -> int:
