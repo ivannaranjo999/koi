@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi doctor` has a `runtime parity` check (T-357): the CLI, the running supervisor (`code_hash` in `state.json`) and the koi-dash container must run the same code; a mismatch is a health alert (and a bug ticket on koi's own project), re-checked ~5 min after every release and self-update.
 - Docs: README split into `docs/` pages (T-311)
 - T-351: web split 3/4: the dashboard read views moved out of `web/server.py` into `web/common.py`, `web/api_board.py` and `web/api_activity.py` (no behaviour change; names still importable from `koi.web.server`).
 

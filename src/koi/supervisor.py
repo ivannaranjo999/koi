@@ -76,6 +76,14 @@ HEARTBEAT_SECONDS = 15  # state.json is refreshed this often while a long step b
 HISTORY_MIN_SECONDS = 5  # snapshot throttle; tests patch it
 
 
+def _code_hash() -> str:
+    try:
+        from koi import dashboard
+        return dashboard.code_hash()
+    except Exception:  # noqa: BLE001
+        return ""
+
+
 class Supervisor:
     def __init__(self, only: list[str] | None = None, gcfg: config_mod.GlobalConfig | None = None,
                  engine_factory=None, usage_fetch=None, update_fn=None, smoke_fn=None):
@@ -97,6 +105,7 @@ class Supervisor:
         self._hist: dict[str, tuple[str, float]] = {}  # project -> (refs fingerprint, last write)
         self._known_projects: set[str] = set()
         self.restart_requested = False
+        self.code_hash = _code_hash()  # once: hashing the package per heartbeat would be wasteful
         self.strict = False  # tests (Supervisor.solo): re-raise coordinator errors after notifying; koi up never does
         self._state_lock = threading.Lock()  # state.json: the heartbeat thread and write_state must not interleave
 
@@ -551,6 +560,7 @@ class Supervisor:
         usage = self.sub_budget._cache if self.sub_budget else None
         data = {
             "version": __version__,
+            "code_hash": self.code_hash,
             "supervisor": {"running": running, "pid": os.getpid(), "started": self.started.isoformat(),
                            "updated": dt.datetime.now(dt.timezone.utc).isoformat(), "activity": self.current_activity(),
                            "max_agents_total": self.gcfg.max_agents_total,
@@ -649,4 +659,6 @@ class Supervisor:
             return
         self._smoke_failed_head = None
         any_engine.notify("koi updated itself and is restarting.", kind="self_update")
+        for e in self.engines.values():
+            getattr(e, "schedule_health_scan", lambda: None)()  # recheck runtime parity once koi up has restarted the dashboard
         self.restart_requested = True
