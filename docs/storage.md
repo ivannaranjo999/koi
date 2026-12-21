@@ -8,7 +8,7 @@ With `issues.mode: mirror` koi keeps one issue per ticket current on your git ho
 
 What is mirrored: one issue per ticket (title `T-nnn: title`, a status/summary body with the branch and PR when known), labels `<prefix>:<status>`, `<prefix>:<kind>` and so on, and a hidden marker `koi:ticket=T-nnn` in the body. koi only edits issues that carry its marker and that it created; your own issues are never touched. Token scopes: GitHub fine-grained token with Issues read/write on this repo (classic: `repo`/`public_repo`); Gitea/Forgejo `write:issue` (and `write:repository` for labels); GitLab `api`.
 
-- `koi issues sync [-p project]` pushes every ticket now (ignores debounce and backoff, waits for the host) and prints created / updated / unchanged / failed counts. It says so when `issues.mode` is off or the provider or token is missing.
+- `koi system issues sync [-p project]` pushes every ticket now (ignores debounce and backoff, waits for the host) and prints created / updated / unchanged / failed counts. It says so when `issues.mode` is off or the provider or token is missing.
 - `koi doctor` shows an `issues` line only when `issues.mode: mirror`: provider and repo, whether a token is set (never its value) and the host's answer. A missing token or a network failure is a warning, never a failure.
 - Importing issues labelled `koi-idea` into tickets is future work.
 

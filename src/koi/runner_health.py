@@ -40,7 +40,7 @@ _TABLE = (
      "start Docker, e.g. `sudo systemctl start docker`"),
     ("network", ("failed to set up container networking", "veth", "failed to create endpoint", "iptables"),
      "restart Docker; if the kernel was updated, reboot"),
-    ("image_missing", ("no such image", "unable to find image", "pull access denied"), "run `koi image build`"),
+    ("image_missing", ("no such image", "unable to find image", "pull access denied"), "run `koi system image build`"),
     ("no_space", ("no space left on device",), "free disk space, e.g. `docker system prune`"),
     ("cgroup", ("cgroup",), "restart Docker; check the cgroup setup of the host"),
     ("runtime", ("oci runtime create failed", "error response from daemon"), "restart Docker and retry"),

@@ -49,7 +49,7 @@ def test_invalid_choice_explains_choices(capsys):
 
 
 @pytest.mark.parametrize("argv, line", [
-    (["project"], "  list  list the projects koi knows"),
+    (["project"], "  ls   list the projects koi knows"),
     (["image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex` picks the agent CLIs)"),
     (["cost", "year"], "  month  since the 1st of this month (default)"),
 ])
@@ -89,19 +89,31 @@ def test_move_invalid_status_lists_statuses(proj, monkeypatch, capsys):
         assert f"  {status}" in err
 
 
-def test_no_command_lists_commands(capsys):
-    err = usage_error([], capsys)
-    assert "the following arguments are required: cmd" in err
-    assert "commands:" in err
-    assert "  service    start koi at login" in err
-    assert "  init       set up koi for a git repository" in err
-    assert "run `koi <command> -h` for details" in err
+def test_no_command_shows_the_status(monkeypatch):
+    """`koi` alone is `koi status` (T-210), like `docker` lists what you can do."""
+    seen = []
+    monkeypatch.setattr(cli, "cmd_status", lambda a: seen.append(a.all) or 0)
+    assert cli.main([]) == 0
+    assert seen == [False]
+
+
+def test_help_groups_the_commands_and_hides_old_names(capsys):
+    with pytest.raises(SystemExit) as e:
+        cli.main(["-h"])
+    assert e.value.code == 0
+    out = capsys.readouterr().out
+    for head in ("Common commands:", "Management commands:", "Reports:", "System:"):
+        assert head in out
+    assert "\n  todo " in out and "\n  ls " in out and "\n  edit " in out
+    for old in ("goal", "new", "why", "queue", "done", "move", "actions", "jobs", "skills", "smoke"):
+        assert f"\n  {old} " not in out, old
 
 
 def test_unknown_command_lists_commands(capsys):
     err = usage_error(["nope"], capsys)
     assert "invalid choice: 'nope'" in err
-    assert "commands:" in err and "  status     tickets, runs and recent events" in err
+    assert "commands:" in err and "  status    What koi is doing" in err
+    assert "choose from" not in err  # the hidden aliases are never listed
 
 
 def test_help_output_unchanged(capsys):
@@ -123,7 +135,7 @@ def test_unknown_ticket_prints_next_step_and_exits_1(proj, capsys):
     assert cli.main(["show", "T-999"]) == 1
     err = capsys.readouterr().err
     assert "koi: no ticket T-999" in err
-    assert "koi status -a" in err
+    assert "koi ls -a" in err
 
 
 def test_every_choice_has_an_explanation():
@@ -135,8 +147,7 @@ def test_every_choice_has_an_explanation():
         for a in child._actions:
             if a.option_strings or not a.choices or isinstance(a, argparse._SubParsersAction):
                 continue
-            explained = cli.CHOICE_HELP.get(name, {}).get(a.dest, {})
-            missing = [c for c in a.choices if c not in explained]
+            missing = [c for c in a.choices if not cli.choice_help(name, a.dest, c)]
             assert not missing, f"koi {name} {a.dest}: no explanation for {missing}"
             checked += 1
     assert checked >= 5

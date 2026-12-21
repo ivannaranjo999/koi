@@ -157,7 +157,7 @@ def can_apply(a: dict) -> bool:
 
 def apply(ticket, action_id: str) -> list[dict]:
     """Write the action's setting through the settings layer and return the ticket's actions with it
-    resolved. Only for explicit human calls (`koi actions apply`, the dashboard button), never agents or the
+    resolved. Only for explicit human calls (`koi todo apply`, the dashboard button), never agents or the
     coordinator. ValueError (nothing written, action stays open) or KeyError (no such action)."""
     from koi import settings
     want = action_id.strip().upper()

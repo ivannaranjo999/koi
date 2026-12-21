@@ -1,4 +1,4 @@
-"""Resolve the issue provider for a project (shared by `koi issues sync` and `koi doctor`)."""
+"""Resolve the issue provider for a project (shared by `koi system issues sync` and `koi doctor`)."""
 from __future__ import annotations
 
 from koi import gitops

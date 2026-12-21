@@ -18,7 +18,9 @@ Configuration files, MCP servers, `koi config` and the generated settings table.
 
 #### Usage tracking
 
-After each run koi stores, in the project's SQLite store, which MCP servers the run had (`mcp_run`: server, stage, `schema_tokens`, turns) and, per server and tool, calls, errors, result tokens and duration when the transcript has timestamps (`mcp_calls`). Calls are read from the run's `out/stream.jsonl` (`mcp__<server>__<tool>` tool uses and their results; other tools are ignored). All token numbers are estimates (characters / 4). `schema_tokens` is the size of the server's `tools/list` result from its latest health probe (0 until probed); the fixed schema cost of a run is schema tokens x the run's turns. Codex runs keep the server rows and turns but have no call rows (its transcript is not parsed). A parse failure is logged as an `mcp_usage_error` event and never fails the run. Reports and the dashboard read these tables in later tickets.
+After each run koi stores, in the project's SQLite store, which MCP servers the run had (`mcp_run`: server, stage, `schema_tokens`, turns) and, per server and tool, calls, errors, result tokens and duration when the transcript has timestamps (`mcp_calls`). Calls are read from the run's `out/stream.jsonl` (`mcp__<server>__<tool>` tool uses and their results; other tools are ignored). All token numbers are estimates (characters / 4). `schema_tokens` is the size of the server's `tools/list` result from its latest health probe (0 until probed); the fixed schema cost of a run is schema tokens x the run's turns. Codex runs keep the server rows and turns but have no call rows (its transcript is not parsed). A parse failure is logged as an `mcp_usage_error` event and never fails the run.
+
+`koi mcp usage [NAME] [--period today|week|month] [--json]` (default week) totals them per server (runs, runs with calls, calls, error rate, average result tokens, schema tokens per run, estimated tokens = result tokens + schema x turns, estimated USD) and per tool, then prints hints for servers that are still assigned to a stage in the current config but unused: among the stage's last 20 runs, fewer than 10% of the runs where the server was enabled called it (fewer than 5 such runs give no hint; a server removed from the stage gets none; without a readable config the stage's newest run decides), e.g. "docs costs ~N tokens per run, used in 0 of the last 20 runs of stage build: disable it for this stage?". The USD figure is a share of the run's real cost (cost x MCP tokens / input + cache-read tokens, never above the run cost); it is already inside the cost, not added to it. `koi cost` prints the same as an `MCP (estimated)` line plus the 5 tickets with most MCP tokens, only when MCP rows exist.
 
 ### Health checks
 
@@ -35,7 +37,7 @@ FROM koi-agent:latest
 RUN npm install -g @modelcontextprotocol/server-filesystem   # or apt-get install ..., pip install ...
 ```
 
-`docker build -t my-agent:latest .`, then `runner.image: my-agent:latest`. Rebuild your image after `koi image build`. `http`/`sse` servers need no extra tooling, but the container needs outbound network to reach their `url`. `koi doctor` warns (never fails) when an enabled, assigned stdio server's command is missing in the image (docker) or on PATH (local runner), and notes http/sse servers; it never prints env or header values. Nothing is checked when no MCP servers are configured.
+`docker build -t my-agent:latest .`, then `runner.image: my-agent:latest`. Rebuild your image after `koi system image build`. `http`/`sse` servers need no extra tooling, but the container needs outbound network to reach their `url`. `koi doctor` warns (never fails) when an enabled, assigned stdio server's command is missing in the image (docker) or on PATH (local runner), and notes http/sse servers; it never prints env or header values. Nothing is checked when no MCP servers are configured.
 
 ### Changing settings: `koi config`
 
@@ -109,7 +111,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `billing.per_month_usd` | float | `400.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per month (USD) |
 | `billing.warn_at` | float | `0.8` | 0–1 | no | project and machine-wide | api mode: warn at this share of a cap |
 | `runner.kind` | enum | `docker` | docker \| local | yes | project | docker (isolated, recommended) or local (runs on this machine) |
-| `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi image build`) |
+| `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi system image build`) |
 | `runner.cpus` | str | `"2"` |  | no | project and machine-wide | CPU limit of an agent container (docker --cpus) |
 | `runner.memory` | str | `4g` |  | no | project and machine-wide | memory limit of an agent container (docker --memory) |
 | `limits.run_timeout_min` | int | `45` | ≥ 1 | no | project and machine-wide | minutes before a run is stopped |

@@ -13,9 +13,9 @@ import os
 import sys
 from typing import Any
 
-from koi import config as config_mod, mcp as mcp_mod, mcp_health_cli, prompt, settings, workflow as w, yamledit
+from koi import config as config_mod, mcp as mcp_mod, mcp_health_cli, mcp_usage_cli, prompt, settings, workflow as w, yamledit
 
-ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import", "test", "status")
+ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import", "test", "status", "usage")
 
 
 def _fail(msg: str) -> "SystemExit":
@@ -338,9 +338,12 @@ def run(args) -> int:
     if args.action is None:
         from koi import cli
 
-        cli._missing("mcp", f"action (one of {', '.join(ACTIONS)})")
+        short = {"list": "ls", "remove": "rm"}
+        cli._missing(getattr(args, "cmd", None) or "mcp", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
     if args.action in ("list",) and args.names:
-        raise _fail("koi mcp list takes no arguments")
+        raise _fail("koi mcp ls takes no arguments")
     if args.action in ("test", "status"):
         return getattr(mcp_health_cli, f"cmd_{args.action}")(args)
+    if args.action == "usage":
+        return mcp_usage_cli.cmd_usage(args)
     return globals()[f"cmd_{args.action}"](args)

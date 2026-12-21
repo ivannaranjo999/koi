@@ -52,9 +52,9 @@ def _systemctl(*args: str, run=subprocess.run):
 
 def _unsupported() -> str | None:
     if not sys.platform.startswith("linux"):
-        return "koi service needs Linux with systemd; this platform is not supported."
+        return "koi system service needs Linux with systemd; this platform is not supported."
     if not shutil.which("systemctl"):
-        return "systemctl not found: koi service needs systemd."
+        return "systemctl not found: koi system service needs systemd."
     return None
 
 
@@ -102,7 +102,7 @@ def uninstall(run=subprocess.run) -> int:
         return 1
     p = unit_path()
     if not p.exists():
-        print("koi service is not installed.")
+        print("koi system service is not installed.")
         return 0
     _systemctl("disable", "--now", UNIT_NAME, run=run)
     p.unlink(missing_ok=True)
@@ -118,10 +118,10 @@ def status(run=subprocess.run) -> int:
         return 1
     p = unit_path()
     if not p.exists():
-        print("koi service: not installed (`koi service install`)")
+        print("koi system service: not installed (`koi system service install`)")
         return 1
     enabled = (_systemctl("is-enabled", UNIT_NAME, run=run).stdout or "").strip() or "unknown"
     active = (_systemctl("is-active", UNIT_NAME, run=run).stdout or "").strip() or "unknown"
-    print(f"koi service: installed ({p})\n  enabled: {enabled}\n  active:  {active}\n"
+    print(f"koi system service: installed ({p})\n  enabled: {enabled}\n  active:  {active}\n"
           "  logs:    journalctl --user -u koi -n 50")
     return 0 if active == "active" else 1

@@ -206,7 +206,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "runner": (config_mod.RunnerConfig, {
         "kind": ("enum", "runner", "docker (isolated, recommended) or local (runs on this machine)",
                  {"choices": ("docker", "local")}),
-        "image": ("str", "runner", "agent image (build with `koi image build`)", {}),
+        "image": ("str", "runner", "agent image (build with `koi system image build`)", {}),
         "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
     }),

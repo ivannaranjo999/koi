@@ -1,4 +1,4 @@
-"""Command handlers: koi goal/idea/new/show/why/queue/done/retry/move/pause/resume/actions."""
+"""Command handlers: koi idea/ls/show/edit/retry/pause/resume/todo, and the older goal/new/why/queue/done/move/actions."""
 from __future__ import annotations
 
 import sys
@@ -71,10 +71,17 @@ def cmd_new(args) -> int:
 def cmd_show(args) -> int:
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
+    limit = max(1, getattr(args, "limit", 5) or 5)
+    if (args.id or "").lower() == "release":
+        print(ops.decisions_text(store, None, limit, kind="release"))
+        return 0
     tid = cli._pick_ticket(args, board, "show")
     if tid is None:
         return 1
-    print(ops.show_text(cfg, board, store, tid))
+    from koi import overhead
+
+    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+    print(ops.show_text(cfg, board, store, tid, decisions=limit, resolver=res and res["text"]))
     return 0
 
 
@@ -128,7 +135,7 @@ def cmd_actions(args) -> int:
     if args.action in ("resolve", "apply"):
         apply = args.action == "apply"
         if not args.id or not args.action_id:
-            cli._missing(f"actions {args.action}", "ticket, action id")
+            cli._missing(args.cmd, "ticket, action id")
         try:
             if apply:
                 t = board.get(args.id)
@@ -203,4 +210,176 @@ def cmd_pause(args) -> int:
 def cmd_resume(args) -> int:
     store, board = cli._stores(cli._cfg(args))
     print(ops.resume(store, board, args.id, args.force))
+    return 0
+
+
+def cmd_idea(args) -> int:
+    """`koi idea`: an idea for the planner, or (--ready, --role, --depends, --hotfix, --details-file) a ticket
+    that is already planned or needs exact fields: the one place to add work."""
+    exact = args.ready or args.role != "auto" or args.depends or args.hotfix or args.body_file
+    if not exact:
+        return cmd_goal(args)
+    if not args.text:
+        cli._missing("idea", "text")
+    cfg = cli._cfg(args)
+    body = Path(args.body_file).read_text() if args.body_file else ""
+    if args.details:
+        body = (body.rstrip() + "\n\n" if body else "") + f"## Details\n{args.details}\n"
+    deps = [normalize_id(d) for d in args.depends.split(",") if d.strip()] if args.depends else []
+    t = Board(cfg.board_dir).create(" ".join(args.text), body, status="planned" if args.ready else "backlog",
+                                    role=args.role, priority=args.priority, depends_on=deps,
+                                    kind="bug" if args.bug else "feature",
+                                    requested_by=coauthor.local_identity(cfg.repo),
+                                    **({"hotfix": True} if args.hotfix else {}))
+    print(f"{t.id} created [{t.status}]" + (" as a bug" if t.kind == "bug" else ""))
+    return 0
+
+
+# `koi ls` order: what needs you first, then closest to done; split, paused and done last.
+_LS_FIRST = ("needs_human", "ready_to_merge", "testing", "review", "in_progress", "planned", "backlog")
+_LS_LAST = ("split", "paused", "done")
+
+
+def _ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
+    """Status -> sort rank; a workflow's own stages sit by their pipeline position (later = earlier in the list)."""
+    middle = [s for s in reversed(statuses) if s not in _LS_FIRST and s not in _LS_LAST]
+    order = list(_LS_FIRST[:1]) + middle + list(_LS_FIRST[1:]) + list(_LS_LAST)
+    return {s: i for i, s in enumerate(order)}
+
+
+def _queue_notes(snap: dict | None) -> dict[str, str]:
+    """Ticket id -> one short note from the saved queue snapshot: running, next up, or why it waits."""
+    from koi import queue as queue_mod
+
+    notes: dict[str, str] = {}
+    if not snap:
+        return notes
+    g = queue_mod._g
+    for r in g(snap, "running", []) or []:
+        notes[str(g(r, "id"))] = f"running: {g(r, 'role') or '-'}" + (f" ({g(r, 'model')})" if g(r, "model") else "")
+    for e in g(snap, "next", []) or []:
+        notes.setdefault(str(g(e, "id")), f"next #{g(e, 'rank', '-')}")
+    for grp in g(snap, "waiting", []) or []:
+        code = str(g(grp, "code", ""))
+        for e in g(grp, "entries", []) or []:
+            tid = str(g(e, "id"))
+            if tid in notes:
+                continue
+            reason = next((r for r in g(e, "reasons", []) or [] if g(r, "code") == code), None)
+            info = queue_mod.CODES.get(code)
+            # a gate holds every ticket: its long sentence is printed once above the table, here the short title
+            text = info.title if info and info.group in ("gate", "pause") else (g(reason, "text") if reason else None)
+            if not text and info:
+                text = info.title
+            notes[tid] = f"waits: {text or code}"
+    return notes
+
+
+def _csv(values) -> list[str]:
+    return [x.strip() for v in values or [] for x in str(v).split(",") if x.strip()]
+
+
+def cmd_ls(args) -> int:
+    """`koi ls`: tickets as a table with what each one waits for (from the saved queue snapshot)."""
+    import json
+
+    from koi import queue as queue_mod
+
+    if args.queue:
+        return cmd_queue(args)
+    cfg = cli._cfg(args)
+    store, board = cli._stores(cfg)
+    statuses = set(_csv(args.status))
+    bad = sorted(s for s in statuses if s not in board.statuses)
+    if bad:
+        cli._SUBS["ls"].error(f"unknown status {', '.join(bad)}; one of: {', '.join(board.statuses)}")
+    try:
+        prios = {int(p) for p in _csv(args.priority)}
+    except ValueError:
+        cli._SUBS["ls"].error("--priority takes numbers from 1 to 5")
+    parent = normalize_id(args.parent) if args.parent else None
+    rows = []
+    for t in board.tickets():
+        if statuses:
+            if t.status not in statuses:
+                continue
+        elif t.status == "done" and not args.all:
+            continue
+        if prios and t.priority not in prios:
+            continue
+        if args.bug and t.kind != "bug":
+            continue
+        if parent and normalize_id(str(t.meta.get("parent") or "")) != parent:
+            continue
+        rows.append(t)
+    rank = _ls_rank(board.statuses)
+    rows.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.id))
+    if args.quiet:
+        print("\n".join(t.id for t in rows))
+        return 0
+    snap = queue_mod.load(store)
+    notes = _queue_notes(snap)
+    if args.json:
+        print(json.dumps([{"id": t.id, "status": t.status, "priority": t.priority, "kind": t.kind,
+                           "title": t.title, "parent": t.meta.get("parent"), "note": notes.get(t.id, "")}
+                          for t in rows], indent=2))
+        return 0
+    if not rows:
+        print("no tickets" + (" match" if statuses or prios or args.bug or parent else ""))
+        return 0
+    if snap:  # the one sentence about the whole project: agents in use and what limits them
+        print(queue_mod.render_text(snap).splitlines()[0] + "\n")
+    head = ("ID", "STATUS", "P", "KIND", "TITLE", "NOTE")
+    table = [(t.id, t.status, str(t.priority), t.kind, t.title, notes.get(t.id, "")) for t in rows]
+    w = [max(len(r[i]) for r in table + [head]) for i in range(4)]
+    import shutil
+
+    cols = shutil.get_terminal_size((120, 20)).columns
+    title_w = max(20, min(60, cols - sum(w) - 8 - 30))
+    for r in [head] + table:
+        title = r[4] if len(r[4]) <= title_w else r[4][: title_w - 1] + "…"
+        print(f"{r[0]:<{w[0]}}  {r[1]:<{w[1]}}  {r[2]:<{w[2]}}  {r[3]:<{w[3]}}  {title:<{title_w}}  {r[5]}".rstrip())
+    return 0
+
+
+def cmd_edit(args) -> int:
+    """`koi edit ID`: priority, kind, title and status in one command (the dashboard's ticket actions)."""
+    cfg = cli._cfg(args)
+    store, board = cli._stores(cfg)
+    if args.priority is None and args.kind is None and args.title is None and args.status is None:
+        if not prompt.interactive(args):
+            cli._SUBS["edit"].error("say what to change: --priority N, --kind K, --title T or --status S")
+        args.status = None
+        return cmd_move(args)
+    tid = cli._pick_ticket(args, board, "edit")
+    if tid is None:
+        return 1
+    t = board.get(tid)
+    if args.priority is not None:
+        if not 1 <= args.priority <= 5:
+            cli._SUBS["edit"].error("--priority takes a number from 1 (most urgent) to 5")
+        if t.status not in ("backlog", "planned"):
+            print(f"koi: {t.id} is {t.status}: priority can only change while a ticket is backlog or planned",
+                  file=sys.stderr)
+            return 1
+    if args.status is not None and args.status not in board.statuses:
+        titles = {s.id: s.title for s in cfg.workflow.stages}
+        legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
+                           for s in board.statuses)
+        cli._SUBS["edit"].error(f"invalid status: {args.status!r}\nstatus is one of:\n{legend}")
+    if args.title is not None:
+        title = " ".join(args.title.split())
+        if not title:
+            cli._SUBS["edit"].error("--title must not be empty")
+        board.update(t.id, title=title, log=f"human: title -> {title}")
+        print(f"{t.id} title → {title}")
+    if args.priority is not None:
+        print(ops.set_priority(board, t.id, args.priority))
+    if args.kind is not None:
+        print(ops.set_kind(board, t.id, args.kind))
+    if args.status is not None:
+        if args.status == "done":
+            print(ops.mark_done(cfg, store, board, t.id, "marked done"))
+        else:
+            print(ops.set_status(board, t.id, args.status, f"moved to {args.status}"))
     return 0

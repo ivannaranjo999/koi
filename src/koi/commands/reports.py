@@ -72,19 +72,19 @@ def cmd_digest(args) -> int:
 
 
 def cmd_issues(args, provider=None) -> int:
-    """`koi issues sync`: push every ticket to the issue mirror now and wait."""
+    """`koi system issues sync`: push every ticket to the issue mirror now and wait."""
     from koi.issues import mirror as mirror_mod, setup
     from koi.store import Store
 
     cfg = cli._cfg(args)
     if cfg.issues.mode != "mirror":
-        print("koi issues sync: issues.mode is off; set `issues.mode: mirror` first (koi config set issues.mode mirror).",
+        print("koi system issues sync: issues.mode is off; set `issues.mode: mirror` first (koi config set issues.mode mirror).",
               file=sys.stderr)
         return 1
     if provider is None:
         provider, _found, problem = setup.resolve(cfg)
         if provider is None:
-            print(f"koi issues sync: {problem}", file=sys.stderr)
+            print(f"koi system issues sync: {problem}", file=sys.stderr)
             return 1
     store = Store(cfg.db_path)
     tickets = cli._stores(cfg)[1].tickets()
@@ -126,7 +126,7 @@ def cmd_jobs(args) -> int:
     e = _jobs_engine(cli._cfg(args))
     if args.action == "run":
         if not args.name:
-            print("koi jobs run: which job? (see `koi jobs list`)", file=sys.stderr)
+            print("koi job run: which job? (see `koi job ls`)", file=sys.stderr)
             return 2
         try:
             res = routines.run(e, args.name)
@@ -134,17 +134,17 @@ def cmd_jobs(args) -> int:
             if res.startswith(f"{args.name}: failed"):
                 return 1
         except ValueError as ex:
-            print(f"koi jobs run: {ex}", file=sys.stderr)
+            print(f"koi job run: {ex}", file=sys.stderr)
             return 1
         except Exception as ex:  # a failing job
-            print(f"koi jobs run: {args.name} failed: {ex}", file=sys.stderr)
+            print(f"koi job run: {args.name} failed: {ex}", file=sys.stderr)
             return 1
         return 0
     rows = routines.overview(e)
     if args.action == "show":
         row = next((r for r in rows if r["name"] == args.name), None)
         if row is None:
-            print(f"koi jobs show: {'which job?' if not args.name else 'unknown routine ' + repr(args.name)} (see `koi jobs list`)", file=sys.stderr)
+            print(f"koi job show: {'which job?' if not args.name else 'unknown routine ' + repr(args.name)} (see `koi job ls`)", file=sys.stderr)
             return 2 if not args.name else 1
         hist = routines.history(e, args.name)
         if args.json:

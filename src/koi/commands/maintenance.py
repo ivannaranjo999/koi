@@ -40,6 +40,8 @@ def cmd_ci_check(args) -> int:
     argv = ["--ref", args.ref, "--repo", args.repo]
     for p in args.python or []:
         argv += ["--python", p]
+    if getattr(args, "cpus", None):
+        argv += ["--cpus", str(args.cpus)]
     return ci_parity.main(argv)
 
 

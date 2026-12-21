@@ -1,4 +1,4 @@
-"""`koi skills` (T-243) and the doctor's per-role skill check. Nothing real runs: KOI_HOME is temporary."""
+"""`koi skill` (T-243) and the doctor's per-role skill check. Nothing real runs: KOI_HOME is temporary."""
 import json
 
 import pytest
@@ -206,7 +206,7 @@ def test_doctor_shows_each_role_and_flags_broken(cfg, bundled):
     rev = checks["skills reviewer"]
     assert not rev.ok and not rev.required
     assert "scripts/run.sh not found" in rev.detail and "gone (not found)" in rev.detail
-    assert "koi skills" in rev.fix
+    assert "koi skill ls" in rev.fix
 
 
 def test_doctor_link_inside_folder_loads(cfg, bundled):

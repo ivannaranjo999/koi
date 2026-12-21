@@ -1,5 +1,5 @@
 # koi agent image: the unmodified Claude Code CLI plus common toolchains.
-# Build with: koi image build
+# Build with: koi system image build
 FROM node:22-bookworm-slim
 
 RUN apt-get update \
@@ -9,7 +9,7 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 # Headless Chromium + the `koi-shot` helper (screenshots / page text of pages served inside the container).
-# Skip with: koi image build --no-browser  (KOI_BROWSER=0). Playwright uses the system Chromium, no browser download.
+# Skip with: koi system image build --no-browser  (KOI_BROWSER=0). Playwright uses the system Chromium, no browser download.
 ARG KOI_BROWSER=1
 COPY koi-shot /tmp/koi-shot
 RUN if [ "$KOI_BROWSER" = "1" ]; then \
@@ -22,7 +22,7 @@ RUN if [ "$KOI_BROWSER" = "1" ]; then \
  && rm -f /tmp/koi-shot
 
 # Agent CLIs: only the tools listed in KOI_TOOLS (comma-separated: claude, codex). Default: claude only.
-# Pick with: koi image build --tools claude,codex
+# Pick with: koi system image build --tools claude,codex
 ARG KOI_TOOLS=claude
 # Official Claude Code CLI, unmodified, pinned so every install builds the same image.
 # Bump with: docker build --build-arg CLAUDE_CODE_VERSION=<version> ... (or edit the default).

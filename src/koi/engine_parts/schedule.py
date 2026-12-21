@@ -328,7 +328,7 @@ class ScheduleMixin:
                 ops.settle_brain(self.cfg, self.store, self.board.get(t.id))
 
     def _settle_brain_pending(self) -> None:
-        """Settle brain notes still pending for done or dropped tickets (older runs, `koi done`, drops)."""
+        """Settle brain notes still pending for done or dropped tickets (older runs, `koi edit --status done`, drops)."""
         if not self.cfg.brain.enabled:
             return
         for t in ops.settled_pending(self.cfg, self.board):

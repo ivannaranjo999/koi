@@ -1,4 +1,4 @@
-"""T-099: agent image tools (`koi image build --tools`), stage tool via `koi workflow edit --stage --tool`,
+"""T-099: agent image tools (`koi system image build --tools`), stage tool via `koi workflow edit --stage --tool`,
 project `tool` setting round trips (CLI and dashboard). No Docker: build commands are only constructed."""
 import json
 

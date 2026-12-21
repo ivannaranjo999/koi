@@ -74,7 +74,7 @@ def test_docker_unreachable_and_image(cfg, monkeypatch):
 
     monkeypatch.setattr(doctor.subprocess, "run", run)
     c = doctor.check_runner(cfg)
-    assert c[0].ok and not c[1].ok and "koi image build" in c[1].fix
+    assert c[0].ok and not c[1].ok and "koi system image build" in c[1].fix
     monkeypatch.setattr(doctor.subprocess, "run", fake_run(0))
     assert all(x.ok for x in doctor.check_runner(cfg) if x.required)
 

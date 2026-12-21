@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from koi import brain as brain_mod
-from koi import gitops, human_actions
+from koi import gitops, human_actions, mcp_report
 from koi import pause as pause_mod
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
@@ -227,7 +227,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
                 f"tickets touch the same files (limits.max_same_file). {agents}; full speed again when those merge")
     elif cause == "held":
         n = int(ready)
-        text = f"Held back: {n} ready ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''}; see koi queue for why. {agents}"
+        text = f"Held back: {n} ready ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''}; see koi ls for why. {agents}"
     elif cause == "no_work":
         text = f"No ready work: {agents}; the rest waits for dependencies, reviews or you"
     else:
@@ -391,7 +391,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     if not all_tickets:
         tickets = [t for t in tickets if t.status != "done"]
     if not tickets:
-        lines.append("  (no open tickets — add one with `koi goal \"...\"`)")
+        lines.append("  (no open tickets — add one with `koi idea \"...\"`)")
     for t in tickets:
         run = active.get(t.id)
         extra = f"  ← {run['role']} working (run {run['id']})" if run else ""
@@ -422,14 +422,14 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         lines.append("Needs you:")
         for t, a in mine:
             lines.append(f"  {t.id} {a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}"
-                         f"  (koi actions resolve {t.id} {a['id']})")
+                         f"  (koi todo done {t.id} {a['id']})")
     broken = board.broken()
     if broken:
         lines.append("broken tickets (koi skips them; " + broken[0].HINT + "):")
         lines += [f"  ✗ {b.describe()}" for b in broken]
     decs = store.decisions(None, 3)
     if decs:
-        lines.append("last decisions (koi why <ticket> for more):")
+        lines.append("last decisions (koi show <ticket> for more):")
         lines += [f"  {decision_text(d)}"[:160] for d in decs]
     events = store.events(5)
     if events:
@@ -453,7 +453,7 @@ def create_goal(board: Board, text: str, details: str | None = None, priority: i
     return f"{t.id} created → the planner will pick it up"
 
 
-def show_text(cfg, board: Board, store: Store, tid: str) -> str:
+def show_text(cfg, board: Board, store: Store, tid: str, decisions: int = 5, resolver: str | None = None) -> str:
     t = board.get(tid)
     lines = [f"requested by: {t.requested_by}"] if t.requested_by else []  # absent on old tickets: no line
     lines.append(t.text())
@@ -461,10 +461,15 @@ def show_text(cfg, board: Board, store: Store, tid: str) -> str:
     hs = board.handoffs(t.id)
     if hs:
         lines += [f"--- latest handoff: {hs[-1].name} ---", hs[-1].read_text()]
-    decs = store.decisions(t.id, 5)
+    decs = store.decisions(t.id, decisions)
     if decs:
-        lines.append("--- decisions (koi why for more) ---")
-        lines += [f"  {decision_text(d, ticket=False)}" for d in decs]
+        lines.append(f"--- decisions, newest first (more: koi show {t.id} -n 20) ---")
+        for d in decs:
+            lines.append(f"  {decision_text(d, ticket=False)}")
+            if mt := merge_timing_text(d):
+                lines.append("      " + mt)
+        if resolver:
+            lines.append(f"  {resolver}")
     runs = store.runs(t.id, 10)
     if runs:
         lines.append("--- runs ---")
@@ -691,6 +696,7 @@ def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
                      f"in={r['input'] or 0:>9} out={r['output'] or 0:>8}")
     lines += brain_token_lines(store, since.isoformat())
     lines += ticket_cost_lines(store, since.isoformat())
+    lines += mcp_report.cost_lines(store, since.isoformat())
     done = [t for t in board.tickets() if t.status == "done"]
     if done:
         per = [store.cost_for_ticket(t.id) for t in done]

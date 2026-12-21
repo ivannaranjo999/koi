@@ -1,4 +1,4 @@
-"""`koi jobs list|run` (T-166)."""
+"""`koi job ls|run` (T-166)."""
 import pytest
 
 from koi import cli, config as config_mod, jobs, projects

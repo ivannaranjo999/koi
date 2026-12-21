@@ -36,7 +36,7 @@ def next_steps(cfg, checks, running: bool) -> list[str]:
         elif c.name == "docker":
             steps.append(f"Start Docker (or switch to `runner.kind: local` in {cfg.config_path})")
         elif c.name == "agent image":
-            steps.append("Build the agent image: `koi image build`")
+            steps.append("Build the agent image: `koi system image build`")
         elif c.name == "claude CLI":
             steps.append("Install Claude Code (https://claude.com/claude-code) so `claude` is on PATH")
         elif c.name == "remote":

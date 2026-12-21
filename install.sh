@@ -29,7 +29,7 @@ DOCKER=0
 if have docker && docker info >/dev/null 2>&1 </dev/null; then
   DOCKER=1
 else
-  warn "docker is not available: skipping the agent image (run 'koi image build' once Docker works)."
+  warn "docker is not available: skipping the agent image (run 'koi system image build' once Docker works)."
 fi
 
 case "$KOI_INSTALLER" in

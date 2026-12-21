@@ -84,7 +84,7 @@ def check_runner(cfg: Config) -> list[Check]:
     out = [Check("docker", True, "reachable")]
     img = _run(["docker", "image", "inspect", cfg.runner.image])
     ok = img is not None and img.returncode == 0
-    out.append(Check("agent image", ok, cfg.runner.image if ok else f"{cfg.runner.image} not found", "run `koi image build`"))
+    out.append(Check("agent image", ok, cfg.runner.image if ok else f"{cfg.runner.image} not found", "run `koi system image build`"))
     if ok:
         from koi import lifecycle
         st = lifecycle.image_state(cfg.runner.image)
@@ -100,13 +100,13 @@ def check_runner(cfg: Config) -> list[Check]:
             km = runner_health.kernel_mismatch()
             out.append(Check("kernel modules", km is None, km or "match the running kernel", "reboot the machine",
                              required=False))
-        out.append(Check("agent image current", current, detail, "run `koi image build`", required=False))
+        out.append(Check("agent image current", current, detail, "run `koi system image build`", required=False))
         ver = _claude_version(["docker", "run", "--rm", "--entrypoint", "claude", cfg.runner.image, "--version"], 60)
         out.append(Check("claude version", ver is not None, ver or "could not be read from the image",
-                         "rebuild with `koi image build`", required=False))
+                         "rebuild with `koi system image build`", required=False))
         shot = _claude_version(["docker", "run", "--rm", "--entrypoint", "koi-shot", cfg.runner.image, "--version"], 60)
         out.append(Check("browser", shot is not None, shot or "koi-shot (headless Chromium) is not in the image",
-                         "run `koi image build` (without --no-browser)", required=False))
+                         "run `koi system image build` (without --no-browser)", required=False))
     return out
 
 
@@ -161,7 +161,7 @@ def check_tools(cfg: Config) -> list[Check]:
             r = _run(["docker", "run", "--rm", "--entrypoint", "sh", cfg.runner.image, "-c", f"command -v {needs.binary}"], 60)
             found = r is not None and r.returncode == 0
             where_txt = f"in image {cfg.runner.image}"
-            fix = f"add `{needs.binary}` to the agent image (`koi image build`)"
+            fix = f"add `{needs.binary}` to the agent image (`koi system image build`)"
         out.append(Check(f"{tool} binary `{needs.binary}`", found, where_txt if found else f"not found {where_txt}; "
                          f"needed by {', '.join(where)}", fix, required=False))
         for var in needs.env:
@@ -331,7 +331,7 @@ def check_skills(cfg: Config) -> list[Check]:
     from koi import skills as skills_mod
     roles = getattr(getattr(cfg, "skills", None), "roles", None) or {}
     if not roles:
-        return [Check("skills", True, "none assigned to a role (koi skills list; koi skills assign ROLE NAME)",
+        return [Check("skills", True, "none assigned to a role (koi skill ls; koi skill assign ROLE NAME)",
                       required=False)]
     known = skills_mod.discover()
     out: list[Check] = []
@@ -351,7 +351,7 @@ def check_skills(cfg: Config) -> list[Check]:
         if bad:
             detail += "; broken: " + "; ".join(bad)
         out.append(Check(f"skills {role}", not bad, detail,
-                         "fix the skill (koi skills list) or unassign it (koi skills assign ROLE ...)" if bad else "",
+                         "fix the skill (koi skill ls) or unassign it (koi skill assign ROLE ...)" if bad else "",
                          required=False))
     return out
 
@@ -418,7 +418,7 @@ def check_ci(cfg: Config) -> list[Check]:
         if cmd.split()[:2] == ["koi", "ci-check"]:
             ok, why = smoke_check_command(cfg)
             out.append(Check("check command", ok, f"{cmd} ({src})" + ("" if ok else f"; cannot start: {why}"),
-                             "" if ok else "run `koi image build` (docker) or reinstall koi so `python3 -m koi.ci_parity` "
+                             "" if ok else "run `koi system image build` (docker) or reinstall koi so `python3 -m koi.ci_parity` "
                              "starts where koi runs the check", required=False))
         else:
             out.append(Check("check command", True, f"{cmd} ({src})", required=False))
@@ -458,7 +458,7 @@ def check_routines(cfg: Config) -> list[Check]:
     bad = [f"{r['name']} ({r['chip']})" for r in rows if r["chip"] in ("overdue", "never ran")]
     if not bad:
         return []
-    return [Check("routines", False, ", ".join(bad), "see `koi jobs list`; run one with `koi jobs run NAME`", required=False)]
+    return [Check("routines", False, ", ".join(bad), "see `koi job ls`; run one with `koi job run NAME`", required=False)]
 
 
 def check_issues(cfg: Config) -> list[Check]:

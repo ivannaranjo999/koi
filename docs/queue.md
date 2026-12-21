@@ -2,7 +2,7 @@
 
 Every rule that **orders, holds, skips or limits a start** records a structured reason for the tick it applies.
 At the end of each tick koi builds a **queue snapshot** from those reasons and saves it in the project's store
-under key `queue` (JSON). Plain code, no AI. Later tickets add merge-side reasons, `koi queue` / `/api/queue` and
+under key `queue` (JSON). Plain code, no AI. Later tickets add merge-side reasons, `koi ls --queue` / `/api/queue` and
 the dashboard on top of it.
 
 ## Reason fields (`koi.queue.Reason`)
@@ -33,10 +33,10 @@ global reasons with `blocks: release`.
 
 ## Reading the snapshot (T-331)
 
-`koi queue [-p project]` prints it in plain words: the Now sentence (`2 of 3 agents in use; limited by ...; changes ...`),
+`koi ls --queue [-p project]` prints it in plain words: the Now sentence (`2 of 3 agents in use; limited by ...; changes ...`),
 the pipeline strip (`Backlog 3 › Building 2 🐳`, gate icons after the stage they hold), then `RUNNING NOW`
 (id, role, model or `no AI`, since), `NEXT UP` (rank, id, tags) and `WAITING` grouped by reason code with
-"starts when ...". `koi queue --json` prints the stored snapshot unchanged. Before the first tick it says
+"starts when ...". `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
 `No queue yet`. `GET /api/queue?project=<n>` returns `{"queue": <snapshot or null>}` (`project` may be left out
 when koi has one project). An unknown code shows its plain `text`.
 
@@ -62,7 +62,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | --- | --- |
 | `paused` | koi is paused (global) |
 | `docker_gate` | Docker is down (global) |
-| `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused by week pacing (week 79% used, 69% of the week passed, 10 ahead): resuming at Sun 14:55; only shell-command stages run`. Also one global reason (no ticket), so `now.limit.text` and `koi queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`) |
+| `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused by week pacing (week 79% used, 69% of the week passed, 10 ahead): resuming at Sun 14:55; only shell-command stages run`. Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`) |
 | `tool_gate` | an unmetered tool (e.g. codex) reached its own cap |
 | `agents_total` | `max_agents_total` reached across projects |
 | `no_slot` | all `billing.max_parallel` agents in use |

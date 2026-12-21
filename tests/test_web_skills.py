@@ -1,5 +1,5 @@
 """Dashboard Skills section (T-245): GET /api/skills and /api/projects/<n>/skills; POST /api/skills/roles (or
-/api/projects/<n>/skills/roles) sets one role's list, like `koi skills assign`. No network, no browser."""
+/api/projects/<n>/skills/roles) sets one role's list, like `koi skill assign`. No network, no browser."""
 
 import json
 import shutil

@@ -734,7 +734,7 @@ billing:
 
 runner:
   kind: {runner}             # docker (isolated, recommended) | local (runs on this machine, less isolated)
-  image: koi-agent:latest    # build with: koi image build
+  image: koi-agent:latest    # build with: koi system image build
   cpus: "2"
   memory: 4g
 

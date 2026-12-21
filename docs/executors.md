@@ -8,7 +8,7 @@ dashboard's Workflow page for one stage. The dropdowns list `executors.project_n
 
 ## Agent image
 The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):
-`koi image build --tools claude,codex`. The image gets a `koi.tools` label so `koi update` rebuilds with the same
+`koi system image build --tools claude,codex`. The image gets a `koi.tools` label so `koi update` rebuilds with the same
 list. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
 `src/koi/agent_image/Dockerfile` and its name to `IMAGE_TOOLS` in `runners/docker.py`. A user image set in
 `runner.image` (built elsewhere, no `koi.code` label) is never rebuilt by koi.

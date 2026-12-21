@@ -166,9 +166,9 @@ function skillsSection(){
   const list = k.skills.length
     ? el("ul",{class:"sklist"}, k.skills.map(s=>el("li",{}, el("code",{},s.name), " ", el("span",{class:"badge"},s.source), " ",
         el("span",{class:"muted small"},`~${s.approx_tokens} tokens`), s.description?el("div",{class:"help"},s.description):"")))
-    : el("div",{class:"help"},"No skills. Add one with koi skills add PATH.");
+    : el("div",{class:"help"},"No skills. Add one with koi skill add PATH.");
   const notes = [];
-  if (k.unknown && k.unknown.length) notes.push(el("div",{class:"err",role:"alert"},`Assigned but not found: ${k.unknown.join(", ")}. Clear them in the list below or with koi skills assign.`));
+  if (k.unknown && k.unknown.length) notes.push(el("div",{class:"err",role:"alert"},`Assigned but not found: ${k.unknown.join(", ")}. Clear them in the list below or with koi skill assign.`));
   for (const p of k.problems||[]) notes.push(el("div",{class:"err",role:"status"},`Skipped user skill: ${p}`));
   const rows = k.roles.map(r=>skillRow(r, k));
   return el("div",{id:"setSkills"}, list, ...notes, rows.length?rows:el("div",{class:"help"},"No roles yet."),
