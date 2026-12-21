@@ -293,7 +293,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cli.cmd_mcp)
 
     s = sub.add_parser("skills", help="manage skills (list, add, remove, assign)",
-                       description="Skills are folders with a SKILL.md that a role's runs get (see README: Skills). "
+                       description="Skills are folders with a SKILL.md that a role's runs get (see docs/roles.md: Skills). "
                                    "`list` shows each skill's source, the roles that get it and its token cost. "
                                    "`add PATH` copies a local folder into config/skills/ (no network). `remove NAME` "
                                    "deletes one of your own skills. `assign ROLE NAME...` sets the list for a role: "

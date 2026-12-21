@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Docs: README split into `docs/` pages (T-311)
 - T-351: web split 3/4: the dashboard read views moved out of `web/server.py` into `web/common.py`, `web/api_board.py` and `web/api_activity.py` (no behaviour change; names still importable from `koi.web.server`).
 
 ## v0.10.4 (2026-12-20)

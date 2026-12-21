@@ -33,6 +33,7 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/roles/*.md`: agent system prompts. They are stable text, so keep them free of variable data (for prompt caching).
 - `src/koi/cli.py`: the `koi` command: `main`, shared helpers (`_cfg`, `_pid_alive`, ...) and re-exports of the moved `cmd_*`.
 - `src/koi/commands/`: the command handlers by group (`daemon`, `tickets`, `reports`, `maintenance`, `config_cmd`, `role_cmd`, `workflow_cmd`) plus `parser.py` (the argparse tree), at most 400 lines each. They call the helpers that stay in cli.py as `cli._pid_alive()` (looked up at call time, so tests can patch `koi.cli`).
+- `docs/`: user docs, one page per area; README stays short.
 
 ## Conventions
 
