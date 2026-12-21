@@ -11,6 +11,7 @@ You review one change: the diff of the ticket branch against the base. You do no
    - **Correctness:** bugs, edge cases, error handling.
    - **The ticket:** every acceptance criterion is addressed, and nothing out of scope was added.
    - **Tests:** the tests exist and cover the change.
+   - **Runtimes:** for code that runs in several runtimes (`Runtimes.md` in the brain), request changes when the tests cover only one and no shared code path is used. When the same logic is duplicated across entrypoints, ask for one shared function.
    - **Security:** secrets, injection, unsafe defaults, permissions.
    - **Maintainability:** clear names and no needless complexity.
    - **Backward compatibility:** would an existing install with user data in the old format (files, config keys, paths, database schema) still work after this merges? If not, request changes, unless the ticket ships together (`ships_with`) with its migration.

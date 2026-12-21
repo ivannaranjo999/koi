@@ -53,6 +53,16 @@ def test_assemble_honours_max_bytes_for_area_notes(tmp_path):
     assert brain.assemble(b, ["A"], tmp_path / "dest2", 10) == ["Brief.md", "Map.md"]
 
 
+def test_assemble_copies_runtimes_note_beyond_max_bytes(tmp_path):
+    b = tmp_path / "brain"
+    b.mkdir()
+    for name in ("Brief.md", "Map.md", "Runtimes.md"):
+        (b / name).write_text("x" * 100)
+    assert brain.assemble(b, [], tmp_path / "d", 10) == ["Brief.md", "Map.md", "Runtimes.md"]
+    (b / "Runtimes.md").unlink()
+    assert brain.assemble(b, [], tmp_path / "d2", 10) == ["Brief.md", "Map.md"]
+
+
 def test_assemble_without_brain_creates_nothing(tmp_path):
     dest = tmp_path / "ctx" / "brain"
     assert brain.assemble(tmp_path / "nope", ["A"], dest, 100) == []
