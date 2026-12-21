@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-369: engine MCP gate: a run whose stage uses MCP servers waits for a fresh ok health check (probes run in the background pool; `mcp.health_on_down: fail` sends the ticket to needs_human), servers are re-checked every `mcp.health_interval_min`, and the owner gets one notice when a server goes down and one when it works again.
 - T-368: `koi doctor` MCP checks run real probes (`mcp <name>`: ok, or down with a concrete fix); code moved to `src/koi/mcp_doctor.py`.
 - T-367: `koi mcp test [NAME]` and `koi mcp status` (latest MCP health per server, kept in the project store); `koi mcp add/edit` probe the server afterwards (`--no-test` skips); new `mcp.health_*` settings.
 
