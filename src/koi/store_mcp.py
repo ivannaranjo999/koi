@@ -65,6 +65,11 @@ class McpStoreMixin:
                 "SELECT * FROM mcp_calls WHERE run_id=? ORDER BY server, tool", (run_id,))],
         }
 
+    def mcp_stages(self) -> list[str]:
+        """Stages that have any MCP row, sorted."""
+        q = "SELECT DISTINCT stage FROM mcp_run WHERE stage IS NOT NULL ORDER BY stage"
+        return [r[0] for r in self.db.execute(q)]
+
     def mcp_stage_history(self, stage: str, limit: int = 20) -> list[dict[str, Any]]:
         """The last `limit` runs of a stage with the MCP servers enabled in them, newest first, with calls per server."""
         q = ("SELECT m.run_id, m.server, m.schema_tokens, m.turns, COALESCE(SUM(c.calls), 0) AS calls "

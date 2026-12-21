@@ -75,7 +75,7 @@ def report(store, since_iso: str, *, server: str | None = None, stage: str | Non
             for x in (s, t):
                 if not x["last_used"] or c["ts"] > x["last_used"]:
                     x["last_used"] = c["ts"]
-    for (rid, name) in used:
+    for _rid, name in used:
         srv[name]["used_runs"] += 1
     for s in srv.values():
         s["schema_tokens_per_run"] = round(s.pop("_schema") / s["runs"]) if s["runs"] else 0
@@ -107,16 +107,22 @@ def report(store, since_iso: str, *, server: str | None = None, stage: str | Non
 
 
 def unused(store, last_n: int = 20, min_share: float = 0.1) -> list[dict[str, Any]]:
-    """Servers enabled for a stage but called in under `min_share` of its last `last_n` runs."""
-    stages = [r[0] for r in store.db.execute("SELECT DISTINCT stage FROM mcp_run WHERE stage IS NOT NULL")]
+    """Servers still enabled for a stage but called in under `min_share` of the runs where they were enabled,
+    among the stage's last `last_n` MCP runs. "Still enabled" = present in the stage's newest MCP run, so a
+    server removed from the stage gets no hint."""
     out = []
-    for st in sorted(stages):
+    for st in store.mcp_stages():
+        hist = store.mcp_stage_history(st, limit=last_n)
+        if not hist:
+            continue
+        newest = max(h["run_id"] for h in hist)
+        current = {h["server"] for h in hist if h["run_id"] == newest}
         per: dict[str, list[dict]] = defaultdict(list)
-        for h in store.mcp_stage_history(st, limit=last_n):
+        for h in hist:
             per[h["server"]].append(h)
         for name, rows in sorted(per.items()):
             n = len(rows)
-            if n < MIN_RUNS:
+            if name not in current or n < MIN_RUNS:
                 continue
             used = sum(1 for h in rows if h["calls"] > 0)
             if used / n >= min_share:

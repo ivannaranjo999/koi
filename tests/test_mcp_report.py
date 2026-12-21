@@ -61,6 +61,19 @@ def test_unused_hints(tmp_path):
     assert "koi mcp assign build" in hints[0]["text"]
 
 
+def test_unused_skips_removed_server(tmp_path):
+    st = Store(tmp_path / "k.db")
+    for i in range(20):
+        rid = seed(st, f"T-{i}", "build", 0, server="docs")
+        st.add_mcp_run(rid, f"T-{i}", "build", "gh", 100)
+        st.add_mcp_calls(rid, [("gh", "x", 1, 0, 5, None)])
+    assert [h["server"] for h in mcp_report.unused(st)] == ["docs"]
+    for i in range(10):  # docs removed from build: later runs only enable gh
+        rid = seed(st, f"T-n{i}", "build", 1, server="gh")
+    assert mcp_report.unused(st) == []
+    assert st.mcp_stages() == ["build"]
+
+
 def test_cost_lines(tmp_path):
     st = Store(tmp_path / "k.db")
     assert mcp_report.cost_lines(st, "2000-01-01") == []
