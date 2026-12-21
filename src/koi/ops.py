@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from koi import brain as brain_mod
-from koi import gitops, human_actions
+from koi import gitops, human_actions, mcp_report
 from koi import pause as pause_mod
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
@@ -691,6 +691,7 @@ def cost_text(cfg, store: Store, board: Board, period: str = "month") -> str:
                      f"in={r['input'] or 0:>9} out={r['output'] or 0:>8}")
     lines += brain_token_lines(store, since.isoformat())
     lines += ticket_cost_lines(store, since.isoformat())
+    lines += mcp_report.cost_lines(store, since.isoformat())
     done = [t for t in board.tickets() if t.status == "done"]
     if done:
         per = [store.cost_for_ticket(t.id) for t in done]
