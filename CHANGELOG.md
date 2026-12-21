@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-368: `koi doctor` MCP checks run real probes (`mcp <name>`: ok, or down with a concrete fix); code moved to `src/koi/mcp_doctor.py`.
 - T-367: `koi mcp test [NAME]` and `koi mcp status` (latest MCP health per server, kept in the project store); `koi mcp add/edit` probe the server afterwards (`--no-test` skips); new `mcp.health_*` settings.
 
 ## v0.10.5 (2026-12-21)
