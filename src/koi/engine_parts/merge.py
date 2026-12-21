@@ -247,6 +247,9 @@ class MergeMixin:
                 except Exception as e:  # noqa: BLE001
                     self.store.event("check_error", f"finishing the check failed: {e}", fin.ticket_id)
                 continue
+            if fin.key.startswith("mcp:"):
+                self._finish_mcp_probe(fin)
+                continue
             if fin.key.startswith("sweep:"):
                 self._finish_sweep(fin)
                 continue

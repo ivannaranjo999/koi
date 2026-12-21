@@ -236,6 +236,8 @@ class ScheduleMixin:
         return n
 
     def try_start(self, t: Ticket, role: str, tool_override: str | None = None) -> bool:
+        if not self.mcp_ready(t, role):
+            return False
         try:
             self.start_run(t, role, tool_override)
             self.started_tick.append(t.id)
