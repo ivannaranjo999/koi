@@ -9,6 +9,7 @@ async function loadWorkflow(){
   WF.errors = WF.data.errors||[]; WF.moveTo = "";
   if (!WF.role || !WF.roles.some(r=>r.name===WF.role)) WF.role = WF.roles.length ? WF.roles[0].name : null;
   WF.roleData = null; WF.diff = null;
+  try{ WF.health = (await api(`/api/mcp/health?project=${encodeURIComponent(WF.project)}`)).servers; }catch(e){ WF.health = null; }
   if (WF.role){ try{ WF.roleData = await api(roleUrl(WF.role)); WF.roleText = WF.roleData.text; }catch(e){ WF.roleText=""; } }
   renderWorkflow();
 }
@@ -65,7 +66,13 @@ function wfStage(st, i){
     ...[...new Set([...(st.roles||[]), ...WF.data.roles])].map(r=>{
       const cb = el("input",{type:"checkbox",id:`${k}-r-${r}`,onchange:e=>{ st.roles = e.target.checked ? [...(st.roles||[]),r] : st.roles.filter(x=>x!==r); }});
       cb.checked = (st.roles||[]).includes(r); return el("label",{for:cb.id},cb,r); })));
+  const uses = (st.mcp||[]).map(u=>typeof u==="string"?u:u.server);
+  if (uses.length && WF.health) kids.push(el("div",{class:"wfmcp small muted"}, "MCP: ", uses.map(n=>wfMcpDot(n))));
   return el("div",{class:"wfstage",role:"group","aria-label":`Stage ${st.id}`}, ...kids);
+}
+function wfMcpDot(n){
+  const h = WF.health[n] || {colour:"grey"}; const w = ({green:"ok",amber:"slow",red:"down",grey:"never checked"})[h.colour];
+  return el("span",{class:"wfmcpd",title:`${n}: ${w}`}, el("span",{class:"dot "+h.colour,"aria-hidden":"true"}), ` ${n} `, el("span",{class:"sr"},w));
 }
 function wfRemovedOccupied(){
   const keep = new Set(WF.stages.map(s=>s.id));

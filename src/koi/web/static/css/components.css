@@ -198,3 +198,10 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 .qr svg{display:block;width:184px;height:184px}
 .devtab{width:100%;border-collapse:collapse;font-size:13px}
 .devtab th,.devtab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+/* MCP health (T-370): dots reuse the status tokens; text labels carry the meaning too */
+.dot.green{background:var(--ok)}.dot.amber{background:var(--warn)}.dot.red{background:var(--bad)}.dot.grey{background:var(--muted)}
+.mcphealth{display:inline-flex;align-items:center;margin-right:8px}
+.mcphrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.mcpword.green{color:var(--ok)}.mcpword.amber{color:var(--warn)}.mcpword.red{color:var(--bad)}.mcpword.grey{color:var(--muted)}
+.mcperr{margin-top:4px;font-size:12px;overflow-wrap:anywhere}.mcperr summary{cursor:pointer;color:var(--muted)}
+.wfmcp{margin-top:8px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.wfmcpd{display:inline-flex;gap:4px;align-items:center}
