@@ -1,11 +1,13 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.7 (2026-12-21)
 - T-210: a new, smaller command line, laid out like docker's. `koi -h` groups it: common commands (`status`, `up`, `down`, `idea`, `ls`, `show`, `logs`, `edit`, `retry`, `pause`, `resume`, `todo`), management (`project`, `config`, `workflow`, `role`, `mcp`, `skill`, `job`, `dash`), reports (`usage`, `cost`, `models`, `digest`) and system (`init`, `release`, `doctor`, `update`, `system service|image|brain|issues|ci-check|uninstall`). `koi` alone shows the status. New: `koi ls` (tickets with what each one waits for; filters, `-q`, `--json`, `--queue`), `koi edit` (priority, kind, title, status, like the dashboard), `koi todo` (Needs you), `koi idea --ready/--depends/--details-file`, `koi show -n N` with merge timing and resolver cost. Every noun group takes `ls`/`rm` (and `list`/`remove`). Every older name (`goal`, `new`, `why`, `queue`, `done`, `move`, `actions`, `jobs`, `skills`, `service`, `image`, `brain`, `issues`, `ci-check`, `uninstall`) still works, hidden from help; messages now name the new commands. Fix: `koi ci-check --cpus N` (the full check with the local runner and koi on PATH) was refused.
+- T-373: `koi mcp usage [NAME] [--period] [--json]` (per server/tool totals, unused-server hints) and an MCP line in `koi cost`; code in `src/koi/mcp_report.py`.
 
 ## v0.10.6 (2026-12-21)
 - T-371: internal: split mcp_cli.py (`koi mcp assign` and `koi mcp import` moved to `mcp_assign_cli.py` and `mcp_import_cli.py`; no behaviour change).
-- T-373: `koi mcp usage [NAME] [--period] [--json]` (per server/tool totals, unused-server hints) and an MCP line in `koi cost`; code in `src/koi/mcp_report.py`.
 - T-372: koi records MCP usage per run in SQLite (`mcp_run`, `mcp_calls`: calls, errors, estimated result tokens, schema tokens x turns); `ProbeResult.schema_tokens`.
 - Dashboard: MCP health dots, last error with hint and a Test now button on the MCP page, dots on workflow stages (`/api/mcp/health`, `POST /api/mcp/<name>/test`) (T-370).
 - T-369: engine MCP gate: a run whose stage uses MCP servers waits for a fresh ok health check (probes run in the background pool; `mcp.health_on_down: fail` sends the ticket to needs_human), servers are re-checked every `mcp.health_interval_min`, and the owner gets one notice when a server goes down and one when it works again.
