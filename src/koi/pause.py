@@ -2,7 +2,7 @@
 
 A pause is either manual (`store["paused"] == "1"`) or a usage pause (`store["paused_until"]` in the future, with its
 cause kept in `store["pause_info"]` as JSON). `pause_state` reads both from a store; `pause_text` is the one sentence
-that `koi status`, `koi queue`, `/api/queue`, `/api/overview` and the dashboard show.
+that `koi status`, `koi ls`, `/api/queue`, `/api/overview` and the dashboard show.
 """
 from __future__ import annotations
 

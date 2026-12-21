@@ -1,4 +1,4 @@
-"""`koi issues sync` and the doctor issues check (T-225)."""
+"""`koi system issues sync` and the doctor issues check (T-225)."""
 import argparse
 
 from koi import cli, doctor

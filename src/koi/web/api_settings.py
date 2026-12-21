@@ -150,7 +150,7 @@ def _skills_project(name: str | None) -> None:
 def save_skill_role(project: str | None, body: dict) -> dict:
     """POST {role, skills}: set one role's list at this scope (machine-wide, or the project); `skills: []` = none.
     POST {role, clear: true}: drop this scope's list for the role (a project then follows the machine-wide one).
-    Writes only that key, comments kept, checked like the file loader: the same as `koi skills assign`."""
+    Writes only that key, comments kept, checked like the file loader: the same as `koi skill assign`."""
     _skills_project(project)
     role = body.get("role")
     if not isinstance(role, str):

@@ -56,10 +56,10 @@ def test_ask_defaults_and_cancel():
 
 def test_next_steps(cfg):
     checks = [Check("credentials (CLAUDE_CODE_OAUTH_TOKEN)", False, "missing"),
-              Check("agent image", False, "x", "run `koi image build`"),
+              Check("agent image", False, "x", "run `koi system image build`"),
               Check("remote", False, "x", required=False)]
     text = "\n".join(wizard.next_steps(cfg, checks, False))
-    assert "setup-token" in text and "koi image build" in text and "git remote add" in text
+    assert "setup-token" in text and "koi system image build" in text and "git remote add" in text
     assert "koi up -d" in text and "koi idea" in text and "localhost:7777" in text
     assert text.startswith("1. ")
     ok = wizard.next_steps(cfg, [Check("repo", True)], True)

@@ -1,4 +1,4 @@
-"""`koi skills`: list, add, remove and assign skills from the terminal (T-243).
+"""`koi skill`: list, add, remove and assign skills from the terminal (T-243).
 
 Works on the user skills folder (`config/skills/`, see `paths.skills_dir`) and on the `skills.roles` setting
 (machine-wide under `defaults:` in koi.yaml, or per project with -p NAME). Edits go through koi.yamledit so
@@ -67,7 +67,7 @@ def _folder_bytes(folder: Path) -> int:
 
 def cmd_list(args) -> int:
     if args.names:
-        raise _fail("koi skills list takes no arguments")
+        raise _fail("koi skill ls takes no arguments")
     scope, pname = _scope(args)
     roles = _effective_roles(pname)
     for folder in sorted(sk.user_dir().glob("*")):  # invalid user folders are skipped by discovery: say why
@@ -93,7 +93,7 @@ def cmd_list(args) -> int:
         print(json.dumps(rows, indent=2))
         return 0
     if not rows:
-        print("no skills (add one with `koi skills add PATH`)")
+        print("no skills (add one with `koi skill add PATH`)")
         return 0
     where = f"project {pname}" if pname else "machine-wide"
     print(f"roles: {where} (-p NAME shows a project's lists); ~tokens = SKILL.md bytes / 4")
@@ -107,7 +107,7 @@ def cmd_list(args) -> int:
 
 def cmd_add(args) -> int:
     if len(args.names) != 1:
-        raise _fail("koi skills add PATH: give one folder that holds SKILL.md")
+        raise _fail("koi skill add PATH: give one folder that holds SKILL.md")
     src = Path(args.names[0]).expanduser()
     if not src.is_dir():
         raise _fail(f"{src} is not a folder")
@@ -134,7 +134,7 @@ def cmd_add(args) -> int:
     if (sk.bundled_dir() / name).is_dir():
         print(f"note: {name!r} overrides the bundled skill of the same name")
     print(f"added user skill {name} ({len(_files(dest))} files) to {dest}")
-    print(f"give it to a role: koi skills assign ROLE {name} [-p NAME]")
+    print(f"give it to a role: koi skill assign ROLE {name} [-p NAME]")
     return 0
 
 
@@ -161,7 +161,7 @@ def _references(name: str) -> list[str]:
 
 def cmd_remove(args) -> int:
     if len(args.names) != 1:
-        raise _fail("koi skills remove NAME: give one user skill's name (see `koi skills list`)")
+        raise _fail("koi skill rm NAME: give one user skill's name (see `koi skill ls`)")
     name = args.names[0]
     if not sk.NAME_RE.match(name):
         raise _fail(f"skill name {name!r} must match [a-z0-9-]+")
@@ -170,12 +170,12 @@ def cmd_remove(args) -> int:
     if not target.is_dir() or target.is_symlink():
         if bundled:
             raise _fail(f"{name!r} is a bundled skill and ships with koi; stop a role getting it with "
-                        f"`koi skills assign ROLE ...` without it")
+                        f"`koi skill assign ROLE ...` without it")
         raise _fail(f"no user skill {name!r} in {paths.skills_dir()}")
     refs = _references(name)
     if refs and not bundled:
         raise _fail(f"{name!r} is still used by {'; '.join(refs)}; unassign it there first "
-                    f"(`koi skills assign ROLE ...` without it, or `koi workflow edit`). Nothing was removed.")
+                    f"(`koi skill assign ROLE ...` without it, or `koi workflow edit`). Nothing was removed.")
     shutil.rmtree(target)
     print(f"removed user skill {name}")
     if bundled:
@@ -187,16 +187,16 @@ def cmd_assign(args) -> int:
     scope, pname = _scope(args)
     names = list(args.names)
     if not names:
-        raise _fail("koi skills assign ROLE [NAME ...] [-p NAME] [--clear]: missing ROLE")
+        raise _fail("koi skill assign ROLE [NAME ...] [-p NAME] [--clear]: missing ROLE")
     role, wanted = names[0], list(dict.fromkeys(names[1:]))
     try:
         prompts.check_role_name(role)
     except ValueError as e:
         raise _fail(str(e))
     if args.clear and wanted:
-        raise _fail("koi skills assign --clear takes only ROLE (it removes the role's list)")
+        raise _fail("koi skill assign --clear takes only ROLE (it removes the role's list)")
     if not args.clear and not wanted:
-        raise _fail(f"koi skills assign {role}: give skill names (see `koi skills list`), or --clear to remove the list")
+        raise _fail(f"koi skill assign {role}: give skill names (see `koi skill ls`), or --clear to remove the list")
     errs = sk.check_names(f"skills.roles.{role}", wanted) if wanted else []
     if errs:
         raise _fail("; ".join(errs))
@@ -230,5 +230,6 @@ def run(args) -> int:
     if args.action is None:
         from koi import cli
 
-        cli._missing("skills", f"action (one of {', '.join(ACTIONS)})")
+        short = {"list": "ls", "remove": "rm"}
+        cli._missing(getattr(args, "cmd", None) or "skills", f"action (one of {', '.join(short.get(a, a) for a in ACTIONS)})")
     return globals()[f"cmd_{args.action}"](args)

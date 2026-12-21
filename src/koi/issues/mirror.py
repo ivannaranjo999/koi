@@ -91,7 +91,7 @@ class Mirror:
             self._dirty.add(ticket_id)
 
     def resync_all(self, tickets) -> None:
-        """Mark everything dirty and ignore debounce/backoff (for `koi issues sync`)."""
+        """Mark everything dirty and ignore debounce/backoff (for `koi system issues sync`)."""
         with self._lock:
             for t in tickets:
                 self._dirty.add(t.id)

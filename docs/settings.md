@@ -37,7 +37,7 @@ FROM koi-agent:latest
 RUN npm install -g @modelcontextprotocol/server-filesystem   # or apt-get install ..., pip install ...
 ```
 
-`docker build -t my-agent:latest .`, then `runner.image: my-agent:latest`. Rebuild your image after `koi image build`. `http`/`sse` servers need no extra tooling, but the container needs outbound network to reach their `url`. `koi doctor` warns (never fails) when an enabled, assigned stdio server's command is missing in the image (docker) or on PATH (local runner), and notes http/sse servers; it never prints env or header values. Nothing is checked when no MCP servers are configured.
+`docker build -t my-agent:latest .`, then `runner.image: my-agent:latest`. Rebuild your image after `koi system image build`. `http`/`sse` servers need no extra tooling, but the container needs outbound network to reach their `url`. `koi doctor` warns (never fails) when an enabled, assigned stdio server's command is missing in the image (docker) or on PATH (local runner), and notes http/sse servers; it never prints env or header values. Nothing is checked when no MCP servers are configured.
 
 ### Changing settings: `koi config`
 
@@ -111,7 +111,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `billing.per_month_usd` | float | `400.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per month (USD) |
 | `billing.warn_at` | float | `0.8` | 0–1 | no | project and machine-wide | api mode: warn at this share of a cap |
 | `runner.kind` | enum | `docker` | docker \| local | yes | project | docker (isolated, recommended) or local (runs on this machine) |
-| `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi image build`) |
+| `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi system image build`) |
 | `runner.cpus` | str | `"2"` |  | no | project and machine-wide | CPU limit of an agent container (docker --cpus) |
 | `runner.memory` | str | `4g` |  | no | project and machine-wide | memory limit of an agent container (docker --memory) |
 | `limits.run_timeout_min` | int | `45` | ≥ 1 | no | project and machine-wide | minutes before a run is stopped |

@@ -1,0 +1,142 @@
+"""Argument sets shared by a command's current name and its older hidden alias (for example `koi skill` and
+`koi skills`, `koi system service` and `koi service`), so both always accept the same flags."""
+from __future__ import annotations
+
+import argparse
+
+from koi import cli
+from koi.board import STATUSES
+from koi.commands.cli_help import _verbs, _with_verbs
+
+
+def _args_init(s, verb_note: str = "") -> None:
+    s.add_argument("repo", nargs="?")
+    s.add_argument("--name")
+    s.add_argument("--billing", choices=["subscription", "api"], default="subscription")
+    s.add_argument("--runner", choices=["docker", "local"], help="default: docker if it is running, else local")
+    s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
+    s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
+    s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask: accept the detected defaults")
+    s.set_defaults(fn=cli.cmd_init)
+
+
+def _args_service(s) -> None:
+    s.add_argument("action", choices=["install", "uninstall", "status"])
+    s.add_argument("--no-start", action="store_true", help="install: enable for next login, don't start now")
+    s.set_defaults(fn=cli.cmd_service, cmd="service")
+
+
+def _args_status(s) -> None:
+    s.add_argument("-a", "--all", action="store_true", help="include done tickets")
+    s.set_defaults(fn=cli.cmd_status)
+
+
+def _args_goal(s) -> None:
+    s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
+    s.add_argument("--details")
+    s.add_argument("-P", "--priority", type=int, default=3)
+    s.add_argument("--bug", action="store_true", help="a bug or hotfix (kind: bug) instead of a feature")
+    s.set_defaults(fn=cli.cmd_goal)
+
+
+def _args_new(s) -> None:
+    s.add_argument("title", nargs="+")
+    s.add_argument("--body-file")
+    s.add_argument("--status", choices=["backlog", "planned"], default="backlog")
+    s.add_argument("--role", default="auto")
+    s.add_argument("-P", "--priority", type=int, default=3)
+    s.add_argument("--hotfix", action="store_true",
+                   help="hotfix lane: branch from the release branch, merge there and release a patch")
+    s.add_argument("--depends", help="comma-separated ticket ids")
+    s.set_defaults(fn=cli.cmd_new)
+
+
+def _args_why(s) -> None:
+    s.add_argument("id", nargs="?")
+    s.add_argument("--limit", type=int, default=10, help="how many decisions (default 10)")
+    s.set_defaults(fn=cli.cmd_why)
+
+
+def _args_queue(s) -> None:
+    s.add_argument("--json", action="store_true", help="print the saved queue snapshot as JSON")
+    s.set_defaults(fn=cli.cmd_queue)
+
+
+def _args_actions(s) -> None:
+    s.add_argument("action", choices=["list", "resolve", "apply"], nargs="?", default="list")
+    s.add_argument("id", nargs="?", help="ticket id (resolve, apply)")
+    s.add_argument("action_id", nargs="?", help="action id such as A1 (resolve, apply)")
+    s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
+    s.set_defaults(fn=cli.cmd_actions)
+
+
+def _args_move(s) -> None:
+    s.add_argument("id", nargs="?")
+    s.add_argument("status", nargs="?", choices=cli._AnyStatus(STATUSES))
+    s.set_defaults(fn=cli.cmd_move)
+
+
+def _args_brain(s) -> None:
+    s.add_argument("action", choices=["maintain"])
+    s.set_defaults(fn=cli.cmd_brain, cmd="brain")
+
+
+def _args_jobs(s) -> None:
+    s.add_argument("action", choices=_verbs(["ls", "show", "run"], {"ls": "list"}))
+    s.add_argument("name", nargs="?", help="routine name (for show and run)")
+    s.add_argument("--json", action="store_true", help="machine-readable output (ls, show)")
+    s.set_defaults(fn=_with_verbs(cli.cmd_jobs, {"ls": "list"}))
+
+
+def _args_issues(s) -> None:
+    s.add_argument("action", choices=["sync"])
+    s.set_defaults(fn=cli.cmd_issues, cmd="issues")
+
+
+def _args_ci_check(s) -> None:
+    s.add_argument("--ref", default="HEAD", help="committed ref to check")
+    s.add_argument("--repo", default=".", help="repository (default: current directory)")
+    s.add_argument("--python", action="append", help="python version override, e.g. 3.12 (repeatable)")
+    s.add_argument("--cpus", type=int, help=argparse.SUPPRESS)
+    s.set_defaults(fn=cli.cmd_ci_check, cmd="ci-check")
+
+
+def _args_skills(s) -> None:
+    s.add_argument("action", nargs="?", choices=_verbs(["ls", "add", "rm", "assign"], {"ls": "list", "rm": "remove"}))
+    s.add_argument("names", nargs="*", metavar="ARG", help="add: PATH; rm: NAME; assign: ROLE then skill NAMEs")
+    s.add_argument("--json", action="store_true", help="ls: print JSON")
+    s.add_argument("--force", action="store_true", help="add: replace a user skill of the same name")
+    s.add_argument("--clear", action="store_true", help="assign: remove the role's skill list")
+    s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
+                   help="assign/ls: this project's level (same as the global -p NAME); without it: machine-wide")
+    s.set_defaults(fn=_with_verbs(cli.cmd_skills, {"ls": "list", "rm": "remove"}))
+
+
+def _args_image(s) -> None:
+    s.add_argument("action", choices=["build"])
+    s.add_argument("--tag")
+    s.add_argument("--no-browser", action="store_true",
+                   help="skip headless Chromium and the koi-shot helper (smaller image)")
+    s.add_argument("--tools", metavar="LIST",
+                   help="agent CLIs to install, comma-separated: claude, codex (default: claude only)")
+    s.set_defaults(fn=cli.cmd_image, cmd="image")
+
+
+def _args_uninstall(s) -> None:
+    s.add_argument("--purge", action="store_true", help="also delete ~/.koi without asking")
+    s.add_argument("--dry-run", action="store_true", help="only list what would be done")
+    s.set_defaults(fn=cli.cmd_uninstall, cmd="uninstall")
+
+
+_SERVICE_DESC = "Start koi at login with a systemd user service (Linux)."
+_BRAIN_DESC = ("`maintain` splits oversize notes into an index plus sub-notes, archives old Log/Decisions entries, "
+               "adds unlisted files to the map notes, refreshes the code skeleton (brain.skeleton) and lists what "
+               "still needs a human. koi also does this on its own while paused and after merges.")
+_UNINSTALL_DESC = ("Stop koi, remove koi-* containers, koi-agent and dashboard images, the login service and the "
+                   "tool install. ~/.koi (tickets, history, .env tokens under config/) is kept unless you confirm "
+                   "in a terminal or pass --purge. Project repositories are never touched.")
+_CI_DESC = ("Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version "
+            "(exit 0 ok, 1 failed, 3 install failed, 4 runtime missing).")
+
+

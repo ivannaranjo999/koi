@@ -15,8 +15,8 @@ from koi.commands.daemon import (  # noqa: E402,F401
     cmd_dash, _dash_pair, cmd_project, _gate_info, _speed_facts, cmd_status,
 )
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, cmd_set_status, cmd_actions,
-    cmd_retry, cmd_move, cmd_pause, cmd_resume,
+    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, cmd_set_status, cmd_actions, cmd_retry,
+    cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, cmd_edit,
 )
 from koi.commands.reports import (  # noqa: E402,F401
     cmd_usage, cmd_cost, _digest_usage, cmd_digest, cmd_issues, _jobs_engine, cmd_jobs, cmd_models,
@@ -36,7 +36,17 @@ from koi.commands.workflow_cmd import (  # noqa: E402,F401
     cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
     cmd_skills,
 )
-from koi.commands.parser import _hint_for, _build_parser  # noqa: E402,F401
+from koi.commands.cli_help import (  # noqa: E402,F401
+    _verbs, _with_verbs, top_help, commands_hint,
+)
+from koi.commands.argsets import (  # noqa: E402,F401
+    _args_init, _args_service, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions,
+    _args_move, _args_brain, _args_jobs, _args_issues, _args_ci_check, _args_skills, _args_image,
+    _args_uninstall,
+)
+from koi.commands.parser import (  # noqa: E402,F401
+    _hint_for, _build_parser,
+)
 
 _SUBS: dict = {}  # subcommand name -> its parser (so a missing argument gives today's usage error)
 HINT = "Run without arguments in a terminal to be asked for them (see --no-input)."
@@ -177,11 +187,11 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "brain": {"action": {"maintain": "split oversize notes into index + sub-notes, archive old Log/Decisions entries, fix map notes, refresh code outlines, list what needs attention (no AI)"}},
     "issues": {"action": {"sync": "create or update one issue per ticket now, ignoring debounce and backoff"}},
     "jobs": {"action": {"list": "show idle jobs with last and next run",
-                        "show": "one routine's details and history: koi jobs show NAME",
-                        "run": "run one now, ignoring its schedule: koi jobs run NAME"}},
-    "actions": {"action": {"list": "show open human actions (default)",
-                           "resolve": "mark one done: koi actions resolve T-012 A1",
-                           "apply": "write the action's setting, then resolve: koi actions apply T-012 A1"}},
+                        "show": "one routine's details and history: koi job show NAME",
+                        "run": "run one now, ignoring its schedule: koi job run NAME"}},
+    "actions": {"action": {"list": "show what agents asked you to do (default)",
+                           "resolve": "mark one done: koi todo done T-012 A1",
+                           "apply": "write the setting it asks for, then mark it done: koi todo apply T-012 A1"}},
     "service": {"action": {
         "install": "start koi at login (systemd user unit) and start it now",
         "uninstall": "stop and remove the login service",
@@ -222,9 +232,9 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     }},
     "skills": {"action": {
         "list": "every skill with its source, the roles that get it, its token cost and folder size (`--json`; `-p NAME` shows a project's roles)",
-        "add": "copy a local folder with SKILL.md into your skills folder: koi skills add PATH (`--force` replaces one of the same name)",
-        "remove": "delete one of your own skills: koi skills remove NAME (refused while a role or stage still uses it)",
-        "assign": "set the skills a role gets: koi skills assign ROLE NAME... [-p NAME] (`--clear` removes the role's list)",
+        "add": "copy a local folder with SKILL.md into your skills folder: koi skill add PATH (`--force` replaces one of the same name)",
+        "remove": "delete one of your own skills: koi skill rm NAME (refused while a role or stage still uses it)",
+        "assign": "set the skills a role gets: koi skill assign ROLE NAME... [-p NAME] (`--clear` removes the role's list)",
     }},
     "workflow": {
         "action": {
@@ -259,6 +269,17 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
 }
 
 
+# A noun group shares the explanations of its older name; short verbs share those of the long ones.
+CHOICE_HELP_ALIAS = {"skill": "skills", "job": "jobs", "todo": "actions", "edit": "move"}
+_LONG_VERB = {"ls": "list", "rm": "remove", "done": "resolve"}
+
+
+def choice_help(cmd: str, dest: str, choice: str) -> str:
+    """One line about a choice of `koi CMD`'s argument DEST ('' when there is none)."""
+    explained = CHOICE_HELP.get(CHOICE_HELP_ALIAS.get(cmd, cmd), {}).get(dest, {})
+    return explained.get(choice) or explained.get(_LONG_VERB.get(choice, ""), "")
+
+
 class _AnyStatus(tuple):
     """`koi move` choices: the default statuses are listed in help, but a project's workflow may add stage ids,
     so argparse accepts any value and `cmd_move` checks it against the project's board."""
@@ -270,30 +291,39 @@ class _AnyStatus(tuple):
 class _KoiParser(argparse.ArgumentParser):
     """argparse whose usage errors also say what can be done: the commands, or the choices of an argument."""
 
+    def __init__(self, *a, **kw) -> None:
+        super().__init__(*a, **kw)
+        self.suggest_on_error = True  # Python 3.14+: "maybe you meant 'status'?" for a typo (ignored before)
+
     def error(self, message: str) -> None:
+        if self.prog == "koi" and "invalid choice" in message:
+            # never list the hidden aliases: name the bad command, then the grouped command list
+            message = message.split(" (choose from")[0]
         self.print_usage(sys.stderr)
         self.exit(2, f"{self.prog}: error: {message}\n{self._what_to_do()}")
 
     def _what_to_do(self) -> str:
+        if self.prog == "koi":  # the top-level parser: list the commands
+            from koi.commands.cli_help import commands_hint
+
+            return commands_hint()
         subs = next((a for a in self._actions if isinstance(a, argparse._SubParsersAction)), None)
-        if subs is not None:  # the top-level parser: list the commands
-            # commands added without help= (e.g. `smoke`) are internal and not listed
+        if subs is not None:  # a group such as `koi system`: list its commands
             helps = {a.dest: a.help or "" for a in subs._choices_actions}
             width = max((len(name) for name in helps), default=0)
             lines = ["commands:"]
             lines += [f"  {name:<{width}}  {helps[name]}".rstrip() for name in subs.choices if name in helps]
-            lines.append("run `koi <command> -h` for details")
+            lines.append(f"run `{self.prog} <command> -h` for details")
             return "\n".join(lines) + "\n"
         cmd = self.prog.split()[-1]
         lines = []
         for a in self._actions:
             if a.option_strings or not a.choices or isinstance(a, argparse._SubParsersAction):
                 continue
-            explained = CHOICE_HELP.get(cmd, {}).get(a.dest, {})
             width = max(len(str(c)) for c in a.choices)
             lines.append(f"{a.dest} is one of:")
-            lines += [f"  {c:<{width}}  {explained.get(c, '')}".rstrip() for c in a.choices]
-        lines.append(f"More: koi {cmd} -h")
+            lines += [f"  {c:<{width}}  {choice_help(cmd, a.dest, c)}".rstrip() for c in a.choices]
+        lines.append(f"More: {self.prog} -h")
         return "\n".join(lines) + "\n"
 
 

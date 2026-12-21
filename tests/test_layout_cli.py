@@ -11,7 +11,7 @@ from koi import cli
 
 LINE_GUIDE = 400
 COMMANDS = Path(cli.__file__).parent / "commands"
-MODULES = ["daemon", "tickets", "reports", "maintenance", "config_cmd", "role_cmd", "workflow_cmd", "parser"]
+MODULES = ["daemon", "tickets", "reports", "maintenance", "config_cmd", "role_cmd", "workflow_cmd", "parser", "cli_help", "argsets"]
 
 
 @pytest.mark.parametrize("mod", MODULES)

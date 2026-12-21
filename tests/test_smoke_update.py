@@ -150,7 +150,7 @@ def test_cli_smoke_prints_json(home, tmp_path, capsys):
 
 def test_smoke_is_hidden_from_the_command_list(capsys):
     with pytest.raises(SystemExit):
-        cli.main([])
+        cli.main(["nope"])
     err = capsys.readouterr().err
     assert "\n  smoke" not in err and "  doctor " in err
 
