@@ -189,3 +189,11 @@ def write_result(spec, result: dict, handoff: str = "# handoff\nok\n", cost: flo
         + json.dumps({"type": "result", "subtype": "success", "is_error": is_error, "total_cost_usd": cost,
                       "num_turns": 3, "result": text, "session_id": "s1",
                       "usage": {"input_tokens": 10, "output_tokens": 5, "cache_read_input_tokens": 100}}) + "\n")
+
+
+@pytest.fixture(autouse=True)
+def no_real_dashboard_container(monkeypatch):
+    """`koi doctor` (runtime parity, run by the health scan on engine ticks) reads the koi-dash container: never docker."""
+    from koi import dashboard
+
+    monkeypatch.setattr(dashboard, "container_info", lambda: None)

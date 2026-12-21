@@ -76,7 +76,18 @@ class ReleaseMixin:
                     + (f": {', '.join(ids)}" if ids else ""), kind="release")
         if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
             self._self_update_after_release(tag)
+        self.schedule_health_scan()
         return new_version
+
+    def schedule_health_scan(self, delay_s: int = 300) -> None:
+        """Run the health scan (doctor checks, incl. runtime parity) `delay_s` from now instead of at the hourly time."""
+        import datetime as dt
+        from koi import autoideas
+        try:
+            t = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=autoideas.SCAN_INTERVAL_S - delay_s)
+            self.store.set("health_scan_t", t.isoformat())
+        except Exception:  # noqa: BLE001
+            pass
 
     def _release_locked(self, version: str | None) -> tuple[str, str, list[str]]:
         """The release itself, in a workspace of its own; the caller holds the release lock."""
