@@ -1,0 +1,50 @@
+"""Dashboard MCP health API (T-370)."""
+import json
+
+from koi import config as config_mod, mcp_health
+from koi.store import Store
+from test_supervisor_web import home, make_repo, web  # noqa: F401  (fixtures)
+from test_web_mcp import SENTINEL, api, j
+
+
+
+
+def _project(web):
+    st, d = j(web, "GET", "/api/overview")
+    return d["projects"][0]["name"]
+
+
+def _cfg(name):
+    return config_mod.load(name)
+
+
+def test_health_and_test_request(web):
+    name = _project(web)
+    st, d = j(web, "POST", "/api/mcp", {"name": "fs", "command": "npx", "args": ["x"], "project": name,
+                                        "secret_env": ["TOKEN_X"]})
+    assert st == 200, d
+    st, d = j(web, "POST", "/api/mcp", {"name": "never", "command": "npx", "project": name})
+    store = Store(_cfg(name).db_path)
+    store.set(mcp_health.KEY, json.dumps({"fs": {"server": "fs", "status": "down", "error_kind": "missing_env",
+                                                 "error": "TOKEN_X is not set", "checked_at": "2026-12-21T10:00:00+00:00",
+                                                 "tools": ["a", "b"], "latency_ms": 12}}))
+    st, d = j(web, "GET", f"/api/mcp/health?project={name}")
+    assert st == 200
+    assert d["servers"]["fs"]["colour"] == "red" and d["servers"]["fs"]["tools"] == 2
+    assert d["servers"]["fs"]["hint"] and d["servers"]["never"]["colour"] == "grey"
+    st, d = j(web, "POST", f"/api/mcp/fs/test", {"project": name})
+    assert st == 200 and d["requested"] == "fs"
+    assert SENTINEL not in json.dumps(d)
+    assert mcp_health.take_requests(Store(_cfg(name).db_path)) == ["fs"]
+    assert j(web, "POST", "/api/mcp/nope/test", {"project": name})[0] == 404
+    assert j(web, "GET", "/api/mcp/health")[0] == 400
+    assert api(web, "POST", "/api/mcp/fs/test", {"project": name}, token=None)[0] == 403
+
+
+def test_health_has_no_secret_values(web, monkeypatch):
+    name = _project(web)
+    monkeypatch.setenv("TOKEN_X", SENTINEL)
+    j(web, "POST", "/api/mcp", {"name": "fs", "command": "npx", "project": name, "secret_env": ["TOKEN_X"],
+                                "secrets": {"TOKEN_X": SENTINEL}})
+    st, text = api(web, "GET", f"/api/mcp/health?project={name}")
+    assert st == 200 and SENTINEL not in text
