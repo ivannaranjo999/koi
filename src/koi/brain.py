@@ -16,7 +16,7 @@ import shutil
 import tempfile
 from pathlib import Path
 
-FIXED_NAMES = ("Brief.md", "Map.md", "Decisions.md", "Log.md")
+FIXED_NAMES = ("Brief.md", "Map.md", "Runtimes.md", "Decisions.md", "Log.md")
 _AREA = re.compile(r"^Map - ([A-Za-z0-9][A-Za-z0-9 _-]{0,149})\.md$")
 _BRIEF_PART = re.compile(r"^Brief - ([A-Za-z0-9][A-Za-z0-9 _-]{0,149})\.md$")
 _LOG_ARCHIVE = re.compile(r"^(Log|Decisions) (\d{4})-(\d{2})(?: part (\d{1,3}))?\.md$")
@@ -53,13 +53,13 @@ def area_note(area: str) -> str:
 
 
 def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: int) -> list[str]:
-    """Copy Brief, Map and the listed area maps into `dest`. Area maps stop at `max_bytes` in total."""
+    """Copy Brief, Map, Runtimes (when present) and the listed area maps into `dest`. Area maps stop at `max_bytes` in total."""
     if not brain_dir.is_dir():
         return []
-    wanted: list[tuple[str, bool]] = [("Brief.md", False), ("Map.md", False)]
+    wanted: list[tuple[str, bool]] = [("Brief.md", False), ("Map.md", False), ("Runtimes.md", False)]
     wanted += [(area_note(str(a)), True) for a in (areas or [])]
     if brain_dir.is_dir():  # sub-notes of Brief and Map always; those of a requested area inside the cap
-        wanted[2:2] = [(f.name, False) for f in sorted(brain_dir.glob("*.md"))
+        wanted[3:3] = [(f.name, False) for f in sorted(brain_dir.glob("*.md"))
                        if f.name.startswith(("Brief - ", "Map - Index - "))]
         for a in (areas or []):
             prefix = f"Map - {a} - "

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v0.10.5 (2026-12-21)
+- T-366: `koi.mcp_probe.probe()`: token-free MCP health check (initialize + tools/list over stdio, http, sse) returning a structured `ProbeResult`; no CLI/dashboard yet.
+- `koi doctor` has a `runtime parity` check (T-357): the CLI, the running supervisor (`code_hash` in `state.json`) and the koi-dash container must run the same code; a mismatch is a health alert (and a bug ticket on koi's own project), re-checked ~5 min after every release and self-update.
+- Docs: README split into `docs/` pages (T-311)
+- T-352: web split 4/4: POST actions, settings, skills, MCP, workflow and role handlers moved out of `web/server.py` into `web/api_actions.py`, `api_settings.py`, `api_mcp.py`, `api_workflow.py`; `server.py` is now routing only (no behaviour change; names still importable from `koi.web.server`).
+- T-356: brain note `Runtimes.md` (every place the code runs) is copied into every run's context; planner, programmer, reviewer and tester prompts require naming and testing every affected runtime.
+- T-351: web split 3/4: the dashboard read views moved out of `web/server.py` into `web/common.py`, `web/api_board.py` and `web/api_activity.py` (no behaviour change; names still importable from `koi.web.server`).
+
 ## v0.10.4 (2026-12-20)
 - T-365: a pause now says so everywhere: `koi status`, `koi queue`, `/api/queue`, `/api/overview` and the dashboard name the cause (week/session pacing, usage limit, API budget, you), its numbers and when it ends, also after a restart; `No ready work` only when no ticket is ready (otherwise `Held back`).
 
