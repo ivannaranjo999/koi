@@ -96,3 +96,9 @@ def test_reviewer_and_planner_use_screenshots_not_human_actions():
     planner = prompts.system_prompt("planner")
     assert "`koi-shot`" in planner
     assert "Never plan \"no browser available\" as a human action when `koi-shot` exists" in planner
+
+
+def test_roles_carry_the_runtimes_rule():
+    for role in ("planner", "programmer", "reviewer", "tester"):
+        assert "Runtimes" in prompts.system_prompt(role), role
+    assert "## Runtimes this change affects" in prompts.system_prompt("planner")
