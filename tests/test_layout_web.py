@@ -94,3 +94,26 @@ def test_new_modules_do_not_import_server():
     from koi.web import api_activity, api_board, common
     for mod in (common, api_board, api_activity):
         assert "web.server" not in Path(mod.__file__).read_text() and "import server" not in Path(mod.__file__).read_text(), mod.__name__
+
+
+def test_t352_modules_are_small_and_server_is_routing_only():
+    """T-352: POST actions, settings, MCP and workflow handlers live in api_* modules; server.py keeps routing."""
+    from koi.web import api_actions, api_mcp, api_settings, api_workflow, server
+    for mod in (api_actions, api_settings, api_mcp, api_workflow):
+        text = Path(mod.__file__).read_text()
+        assert len(text.splitlines()) <= LINE_GUIDE, mod.__name__
+        assert "web.server" not in text and "import server" not in text, mod.__name__
+    assert len(Path(server.__file__).read_text().splitlines()) <= LINE_GUIDE
+
+
+def test_t352_moved_names_stay_reachable_from_server():
+    from koi.web import api_actions, api_mcp, api_settings, api_workflow, server
+    moved = {
+        api_actions: ["_kind", "_priority", "post_action", "detect_repo", "device_action"],
+        api_settings: ["SettingsError", "settings_view", "save_settings", "save_skill_role", "skills_view"],
+        api_mcp: ["mcp_view", "mcp_action", "_mcp_action"],
+        api_workflow: ["workflow_view", "save_workflow", "roles_view", "role_view", "save_role", "reset_role", "role_diff"],
+    }
+    for mod, names in moved.items():
+        for n in names:
+            assert getattr(server, n) is getattr(mod, n), n
