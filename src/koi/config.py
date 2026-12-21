@@ -203,6 +203,11 @@ class CodeConfig:
 @dataclass
 class McpConfig:
     servers: dict = field(default_factory=dict)  # name -> server definition (see koi.mcp); none by default
+    health_interval_min: int = 30  # background check every N min (0 = none)
+    health_cache_s: int = 300  # a result younger than this is reused
+    health_timeout_s: int = 30
+    health_slow_ms: int = 3000
+    health_on_down: str = "wait"  # wait | fail
 
     def parsed(self) -> dict:
         """The validated servers (name -> mcp.Server)."""
@@ -358,6 +363,8 @@ def _build_mcp(raw: Any) -> McpConfig:
     m = _build(McpConfig, raw)
     if m.servers is None:
         m.servers = {}
+    if m.health_on_down not in ("wait", "fail"):
+        raise ValueError(f"mcp.health_on_down must be wait or fail, not {m.health_on_down!r}")
     m.parsed()  # raises ValueError naming the bad server
     return m
 

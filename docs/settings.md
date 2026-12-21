@@ -18,6 +18,8 @@ Configuration files, MCP servers, `koi config` and the generated settings table.
 
 ### Health checks
 
+**Health settings** (`mcp:`, all optional): `health_interval_min` (30; 0 = no background checks), `health_cache_s` (300), `health_timeout_s` (30), `health_slow_ms` (3000), `health_on_down` (`wait` | `fail`, default `wait`). The latest result per server is kept in the project store (`koi mcp status`).
+
 `koi.mcp_probe.probe()` checks one server without any AI call or tokens, the way a run would start it: stdio servers are started (locally, or with `docker run -i --rm --entrypoint` in the agent image; secret values travel in the child's environment, never on the command line), http servers get a streamable-HTTP POST. It sends `initialize`, `notifications/initialized` and `tools/list` (up to 5 pages) and returns status `ok`, `slow` (answer took longer than 3 s) or `down`, with the server name/version, tool names and latency. A `down` result has an `error_kind`: `timeout` (default 30 s, the process is killed), `auth` (HTTP 401/403), `missing_binary`, `missing_env` (names the unset variable), `unreachable` or `protocol`. Legacy `sse` servers are only connected to (tools are not listed). Errors never contain secret values. For http/sse servers on `localhost` with the Docker runner, `localhost_warning()` explains that the container cannot reach the host's localhost.
 
 ### Container runtimes for MCP servers
@@ -162,6 +164,11 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `code.max_test_file_lines` | int | `800` | ≥ 0 | no | project and machine-wide | the same limit for test files (0 = no limit) |
 | `code.size_exclude` | list_str | `["*.lock", "**/*.lock", package-lock.json, "**/package-lock.json", "*.min.*", "**/*.min.*", vendor/**, "**/vendor/**", node_modules/**, dist/**, build/**, "**/migrations/**", "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"]` |  | no | project and machine-wide | globs the size check ignores (lockfiles, vendored code, markdown, json, ...) |
 | `mcp.servers` | map | `{}` |  | no | project and machine-wide | MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable NAMES, headers, secret_headers = header -> variable NAME, description, enabled, writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values stay in the .env files. A project's entry for a server name overrides the machine-wide one. Edit with `koi config edit` |
+| `mcp.health_interval_min` | int | `30` | ≥ 0 | no | project and machine-wide | background MCP health check every N minutes (0 = none) |
+| `mcp.health_cache_s` | int | `300` | ≥ 0 | no | project and machine-wide | a health result younger than this many seconds is reused |
+| `mcp.health_timeout_s` | int | `30` | ≥ 1 | no | project and machine-wide | seconds before a health check of one server gives up |
+| `mcp.health_slow_ms` | int | `3000` | ≥ 0 | no | project and machine-wide | answers slower than this many ms count as slow |
+| `mcp.health_on_down` | enum | `wait` | wait \| fail | no | project and machine-wide | a stage whose MCP server is down waits or fails |
 | `skills.roles` | map | `{}` |  | no | project and machine-wide | skills per role: `<role>: [skill names]`; names are bundled skills or folders in config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's `skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one |
 | `lane.solo` | bool | `true` |  | no | project and machine-wide | a ticket rated `complexity: small` and `risk: normal` is built by one programmer run (plan, build, test) and the reviewer is skipped per solo_review; test and merge gates stay. Medium, large and sensitive tickets keep the full pipeline |
 | `lane.solo_review` | enum | `sensitive_or_medium` | always \| never \| sensitive_or_medium | no | project and machine-wide | when a solo-lane ticket is still reviewed: always, never, or sensitive_or_medium (only tickets that are not solo, i.e. sensitive or medium+) |

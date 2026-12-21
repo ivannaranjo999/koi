@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-367: `koi mcp test [NAME]` and `koi mcp status` (latest MCP health per server, kept in the project store); `koi mcp add/edit` probe the server afterwards (`--no-test` skips); new `mcp.health_*` settings.
 
 ## v0.10.5 (2026-12-21)
 - T-366: `koi.mcp_probe.probe()`: token-free MCP health check (initialize + tools/list over stdio, http, sse) returning a structured `ProbeResult`; no CLI/dashboard yet.
