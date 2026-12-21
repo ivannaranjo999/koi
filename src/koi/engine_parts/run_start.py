@@ -6,6 +6,7 @@ import json
 import shutil
 from pathlib import Path
 from typing import Any
+from koi import mcp_health
 from koi import mcp as mcp_mod, skills as skills_mod
 from koi import modelstats
 from koi import brain as brain_mod
@@ -208,6 +209,14 @@ class RunStartMixin:
                                   workdir=str(workdir))
             raise
         self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
+        if mcp_servers:
+            try:
+                known = mcp_health.load(self.store)
+                for srv, _ in mcp_servers:
+                    self.store.add_mcp_run(run_id, t.id, stage.id, srv.name,
+                                           int((known.get(srv.name) or {}).get("schema_tokens") or 0))
+            except Exception as e:  # bookkeeping only: never stops a run from starting
+                self.store.event("mcp_usage_error", f"run {run_id}: {e}", t.id)
         changes: dict[str, Any] = {}
         if stage.kind == "automatic" and stage.id != END:  # pick-up stage: the work starts, the ticket moves on
             changes["status"] = stage.on_pass

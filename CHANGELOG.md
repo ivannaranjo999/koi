@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-372: koi records MCP usage per run in SQLite (`mcp_run`, `mcp_calls`: calls, errors, estimated result tokens, schema tokens x turns); `ProbeResult.schema_tokens`.
 - Dashboard: MCP health dots, last error with hint and a Test now button on the MCP page, dots on workflow stages (`/api/mcp/health`, `POST /api/mcp/<name>/test`) (T-370).
 - T-369: engine MCP gate: a run whose stage uses MCP servers waits for a fresh ok health check (probes run in the background pool; `mcp.health_on_down: fail` sends the ticket to needs_human), servers are re-checked every `mcp.health_interval_min`, and the owner gets one notice when a server goes down and one when it works again.
 - T-368: `koi doctor` MCP checks run real probes (`mcp <name>`: ok, or down with a concrete fix); code moved to `src/koi/mcp_doctor.py`.

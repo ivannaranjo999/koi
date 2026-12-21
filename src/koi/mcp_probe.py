@@ -34,6 +34,7 @@ class ProbeResult:
     server_version: str = ""
     tools: list[str] = field(default_factory=list)
     checked_at: str = ""
+    schema_tokens: int = 0  # estimated tokens of the whole tools/list result (chars / 4)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -119,6 +120,7 @@ def _handshake(call: Callable[[dict], dict | None], info: ProbeResult) -> None:
         res = _unwrap(call(_request_msg(n, "tools/list", {"cursor": cursor} if cursor else {})))
         n += 1
         info.tools += [str(t.get("name")) for t in res.get("tools", []) if isinstance(t, dict)]
+        info.schema_tokens += sum(-(-len(json.dumps(t)) // 4) for t in res.get("tools", []) if isinstance(t, dict))
         cursor = res.get("nextCursor")
         if not cursor:
             break
