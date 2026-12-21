@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-366: `koi.mcp_probe.probe()`: token-free MCP health check (initialize + tools/list over stdio, http, sse) returning a structured `ProbeResult`; no CLI/dashboard yet.
 - Docs: README split into `docs/` pages (T-311)
 - T-352: web split 4/4: POST actions, settings, skills, MCP, workflow and role handlers moved out of `web/server.py` into `web/api_actions.py`, `api_settings.py`, `api_mcp.py`, `api_workflow.py`; `server.py` is now routing only (no behaviour change; names still importable from `koi.web.server`).
 - T-351: web split 3/4: the dashboard read views moved out of `web/server.py` into `web/common.py`, `web/api_board.py` and `web/api_activity.py` (no behaviour change; names still importable from `koi.web.server`).
