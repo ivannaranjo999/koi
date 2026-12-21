@@ -54,6 +54,16 @@ def test_store_roundtrip_and_old_db(tmp_path):
     Store(tmp_path / "k.db")  # reopening keeps working
 
 
+def test_old_db_gets_mcp_tables(tmp_path):
+    path = tmp_path / "old.db"
+    s = Store(path)
+    rid = s.add_run("T-1", "programmer", "m")
+    s.db.execute("DROP TABLE mcp_run"); s.db.execute("DROP TABLE mcp_calls"); s.db.commit(); s.db.close()
+    s2 = Store(path)
+    s2.add_mcp_run(rid, "T-1", "planned", "docs", 5)
+    assert s2.mcp_for_run(rid)["servers"][0]["schema_tokens"] == 5
+
+
 def test_probe_sets_schema_tokens_and_old_entries_load():
     r = run(stdio())
     assert r.schema_tokens > 0
