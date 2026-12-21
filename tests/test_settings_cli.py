@@ -111,8 +111,8 @@ def test_list_and_group(proj, capsys):
 
 
 def test_list_without_project_shows_global(home_only, capsys):
-    out = run(capsys, "config", "list")[1]
-    assert "max_agents_total" in out and "billing.mode" not in out and "pass -p NAME" in out
+    _, out, err = run(capsys, "config", "list")
+    assert "max_agents_total" in out and "billing.mode" not in out and "pass -p NAME" in err
 
 
 @pytest.fixture

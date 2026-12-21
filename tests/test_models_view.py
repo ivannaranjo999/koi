@@ -27,7 +27,7 @@ def proj(repo, monkeypatch):
 
 def test_models_empty(proj, capsys):
     assert cli.main(["models"]) == 0
-    assert "no data yet" in capsys.readouterr().out
+    assert "No data yet" in capsys.readouterr().out
     assert cli.main(["models", "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
     out.pop("overhead")
@@ -41,7 +41,8 @@ def test_models_populated_text_and_json(proj, capsys):
     seed(store, role="tester", model="haiku", good=1, complexity="medium")
     assert cli.main(["models", "--role", "programmer"]) == 0
     out = capsys.readouterr().out
-    assert "haiku" in out and "6/6" in out and "100%" in out and "would pick now" in out
+    row = next(ln.split() for ln in out.splitlines() if ln.startswith("programmer  claude  haiku"))
+    assert row[5:8] == ["6", "6", "100%"] and "PICKS NOW" in out
     assert "tester" not in out
     cli.main(["models", "--json"])
     d = json.loads(capsys.readouterr().out)
@@ -65,7 +66,7 @@ def test_show_prints_model_reason(proj, capsys):
     t = Board(proj.board_dir).create("Thing")
     Store(proj.db_path).add_run(t.id, "programmer", "haiku", model_reason="default routing: x")
     assert cli.main(["show", t.id]) == 0
-    assert "model haiku: default routing: x" in capsys.readouterr().out
+    assert "(last run haiku: default routing: x)" in capsys.readouterr().out
 
 
 def test_web_models_endpoint(web, home):  # noqa: F811

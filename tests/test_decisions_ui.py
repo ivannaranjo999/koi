@@ -81,12 +81,12 @@ def test_cli_why(home, tmp_path, capsys):
     from koi.board import Board
     t = Board.for_config(cfg).create("x", "## Goal\nx\n", status="planned")
     assert cli.main(["-p", "webby", "why", t.id]) == 0
-    assert "no decisions recorded" in capsys.readouterr().out
+    assert "No decisions recorded" in capsys.readouterr().out
     Store(cfg.db_path).decision("merge", "merged", "checks passed", t.id)
     assert cli.main(["-p", "webby", "why", t.id]) == 0
-    assert "merge: merged - checks passed" in capsys.readouterr().out
+    assert capsys.readouterr().out.splitlines()[1].split()[2:] == ["merge", "merged", "checks", "passed"]
     assert cli.main(["-p", "webby", "why", t.id.lower()]) == 0
-    assert "merge: merged - checks passed" in capsys.readouterr().out
+    assert capsys.readouterr().out.splitlines()[1].split()[2:] == ["merge", "merged", "checks", "passed"]
 
 
 def test_cli_why_release_shows_input(home, tmp_path, capsys):

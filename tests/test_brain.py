@@ -246,7 +246,7 @@ def test_mark_done_applies_staged_notes_once(cfg):
     pending = cfg.brain_pending_dir / t.id
     pending.mkdir(parents=True)
     (pending / "Brief.md").write_text(note("from ticket"))
-    assert ops.mark_done(cfg, store, board, t.id, "marked done") == f"{t.id} → done"
+    assert ops.mark_done(cfg, store, board, t.id, "marked done") == f"{t.id} moved to done"
     assert (cfg.brain_dir / "Brief.md").read_text() == note("from ticket")
     assert not pending.exists()
     ops.mark_done(cfg, store, board, t.id, "marked done")  # again: no second log line

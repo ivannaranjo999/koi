@@ -25,7 +25,7 @@ def test_show_prints_requested_by_line_when_set(proj, capsys):
     t = Board(proj.board_dir).create("Thing", requested_by="Ada <ada@example.com>")
     assert cli.main(["show", t.id]) == 0
     out = capsys.readouterr().out
-    assert "requested by: Ada <ada@example.com>" in out.splitlines()
+    assert "Requested by: Ada <ada@example.com>" in out.splitlines()
 
 
 def test_show_has_no_requested_by_line_when_absent(proj, capsys):

@@ -92,16 +92,16 @@ def cmd_list(args) -> int:
     if args.json:
         print(json.dumps(rows, indent=2))
         return 0
+    from koi import textfmt
+
     if not rows:
-        print("no skills (add one with `koi skill add PATH`)")
-        return 0
-    where = f"project {pname}" if pname else "machine-wide"
-    print(f"roles: {where} (-p NAME shows a project's lists); ~tokens = SKILL.md bytes / 4")
-    wn = max(len(r["name"]) for r in rows)
-    wr = max(len(", ".join(r["roles"]) or "-") for r in rows)
-    for r in rows:
-        print(f"{r['name']:<{wn}}  {r['source']:<8}  {', '.join(r['roles']) or '-':<{wr}}  "
-              f"~{r['approx_tokens']:>5} tok  {r['folder_bytes']:>7} B  {r['description']}".rstrip())
+        return textfmt.empty("No skills (add one with koi skill add PATH).")
+    print(textfmt.table(["NAME", "SOURCE", "ROLES", "TOKENS", "SIZE", "DESCRIPTION"],
+                        [(r["name"], r["source"], ", ".join(r["roles"]) or "-", textfmt.human(r["approx_tokens"]),
+                          textfmt.human(r["folder_bytes"], "B"), textfmt.plain(r["description"])) for r in rows],
+                        flex=5, right=[3, 4]))
+    where = f"project {pname}" if pname else "machine-wide (-p NAME for a project)"
+    print(f"\nROLES: {where}. TOKENS: SKILL.md size / 4, loaded when a role uses the skill.", file=sys.stderr)
     return 0
 
 

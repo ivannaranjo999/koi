@@ -211,33 +211,33 @@ def cmd_list(args) -> int:
     if pname:
         mine["project"] = _own("project", pname)
     eff = _effective(pname)
+    from koi import textfmt
+
     if not eff:
-        print("no MCP servers defined (add one with `koi mcp add NAME ...`)")
-        return 0
-    for name in sorted(eff):
-        origin = " + ".join(k for k, v in mine.items() if name in v)
-        try:
-            s = mcp_mod.validate_server(name, eff[name])
-        except ValueError as e:
-            print(f"{name}  [{origin}]  INVALID: {e}")
-            continue
-        what = s.command + (" " + " ".join(s.args) if s.args else "") if s.transport == "stdio" else s.url
-        flags = ["enabled" if s.enabled else "disabled"]
-        if s.writes_outside_repo:
-            flags.append("writes outside repo; approved for: " + (", ".join(s.approved_stages) or "no stage"))
-        print(f"{name}  [{origin}]  {s.transport}  {what}  ({'; '.join(flags)})")
-        if s.description:
-            print(f"    {s.description}")
-        for v in s.secret_env:
-            print(f"    secret env {v}: {'set' if _secret_is_set(pname, v) else 'missing'}")
-        for h, v in s.secret_headers.items():
-            print(f"    secret header {h} <- {v}: {'set' if _secret_is_set(pname, v) else 'missing'}")
+        return textfmt.empty("No MCP servers defined (add one with koi mcp add NAME ...).")
+    stages: dict[str, list[str]] = {}
     if pname:
         wf, _ = _workflow(pname)
         for st in wf.stages:
-            if st.mcp:
-                uses = [u.server for u in mcp_mod.parse_uses(st.id, st.mcp)]
-                print(f"stage {st.id}: {', '.join(uses)}")
+            for u in mcp_mod.parse_uses(st.id, st.mcp) if st.mcp else []:
+                stages.setdefault(u.server, []).append(st.id)
+    rows = []
+    for name in sorted(eff):
+        origin = ", ".join(k for k, v in mine.items() if name in v) or "-"
+        try:
+            s = mcp_mod.validate_server(name, eff[name])
+        except ValueError as e:
+            rows.append((name, origin, "-", "invalid", "-", "-", textfmt.plain(str(e))))
+            continue
+        what = s.command + (" " + " ".join(s.args) if s.args else "") if s.transport == "stdio" else s.url
+        secrets = [v for v in s.secret_env] + list(s.secret_headers.values())
+        state = "enabled" if s.enabled else "disabled"
+        if s.writes_outside_repo:
+            state += ", writes outside repo"
+        rows.append((name, origin, s.transport, state, ", ".join(stages.get(name, [])) or "-",
+                     ", ".join(f"{v}: {'set' if _secret_is_set(pname, v) else 'missing'}" for v in secrets) or "-",
+                     what))
+    print(textfmt.table(["NAME", "SCOPE", "TRANSPORT", "STATE", "STAGES", "SECRETS", "COMMAND"], rows, flex=6))
     return 0
 
 

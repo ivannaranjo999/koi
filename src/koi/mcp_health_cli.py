@@ -14,14 +14,12 @@ HINTS = {
     "auth": "check the token",
     "timeout": "server slow or hanging",
 }
-MARK = {"ok": "✓", "slow": "!", "down": "✗"}
-
-
 def _line(r) -> str:
+    """`docs  down  missing_env: ... (fix: ...)` or `docs  ok  120ms  4 tools`."""
     if r.status == "down":
         hint = HINTS.get(r.error_kind or "", "")
-        return f"✗ {r.server}  down  {r.error_kind}: {r.error}" + (f" — {hint}" if hint else "")
-    return f"{MARK[r.status]} {r.server}  {r.status}  {r.latency_ms} ms  {len(r.tools)} tools"
+        return f"{r.server}  down  {r.error_kind}: {r.error}" + (f" (fix: {hint})" if hint else "")
+    return f"{r.server}  {r.status}  {r.latency_ms}ms  {len(r.tools)} tools"
 
 
 def _probe_all(cfg, names: list[str]) -> int:
@@ -70,19 +68,21 @@ def cmd_status(args) -> int:
 
     cfg = cli._cfg(args)
     servers = cfg.mcp.parsed()
+    from koi import textfmt
+
     if not servers:
-        print("no MCP servers")
-        return 0
+        return textfmt.empty("No MCP servers.")
     data = mcp_health.load(Store(cfg.db_path))
-    print(f"{'NAME':<16}{'STATE':<15}{'LATENCY':<10}{'TOOLS':<7}{'CHECKED':<12}LAST ERROR")
+    rows = []
     for n in sorted(servers):
         e = data.get(n)
         if not e:
-            print(f"{n:<16}{'never checked':<15}{'-':<10}{'-':<7}{'-':<12}")
+            rows.append((n, "unchecked", "-", "-", "-", "-"))
             continue
-        err = f"{e.get('error_kind')}: {e.get('error')}" if e.get("status") == "down" else ""
-        print(f"{n:<16}{e.get('status', '?'):<15}{str(e.get('latency_ms', 0)) + ' ms':<10}"
-              f"{len(e.get('tools') or []):<7}{_ago(e.get('checked_at', '')):<12}{err}")
+        err = f"{e.get('error_kind')}: {e.get('error')}" if e.get("status") == "down" else "-"
+        rows.append((n, e.get("status", "?"), f"{e.get('latency_ms', 0)}ms", len(e.get("tools") or []),
+                     _ago(e.get("checked_at", "")), textfmt.plain(err)))
+    print(textfmt.table(["NAME", "STATE", "LATENCY", "TOOLS", "CHECKED", "ERROR"], rows, flex=5, right=[2, 3]))
     return 0
 
 

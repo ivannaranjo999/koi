@@ -19,22 +19,27 @@ def cmd_usage(args) -> int:
         cfg = cli._cfg(args)
     except (Exception, SystemExit):  # no project in this folder: show usage without the pace line
         cfg = None
-    print(ops.usage_text(u, args.full, cfg))
+    from koi.views import usage as usage_view
+
+    print(usage_view.render(u, cfg, args.full))
     return 0 if u else 1
 
 
 def cmd_cost(args) -> int:
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    if args.overhead:
-        import json as _json
+    import json as _json
 
+    from koi.views import cost as cost_view
+
+    if args.overhead:
         from koi import overhead
 
         rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo)
-        print(_json.dumps(rep, indent=2) if args.json else overhead.report_text(rep))
+        print(_json.dumps(rep, indent=2) if args.json else cost_view.overhead(rep, args.all))
         return 0
-    print(ops.cost_text(cfg, store, board, args.period))
+    d = cost_view.data(cfg, store, board, args.period)
+    print(_json.dumps(d, indent=2, default=str) if args.json else cost_view.render(d, args.all))
     return 0
 
 
@@ -150,26 +155,43 @@ def cmd_jobs(args) -> int:
         if args.json:
             print(_json.dumps({**row, "history": hist}, indent=2))
             return 0
-        for k in ("name", "title", "kind", "chip", "schedule", "reason", "last_run", "next_run", "last_result", "last_error", "duration_s"):
-            print(f"{k + ':':<13} {row.get(k) if row.get(k) is not None else '-'}")
-        print("history:" + ("" if hist else " none"))
-        for h in hist:
-            print(f"  {h['ts'][:19]}  {h['message']}")
+        from koi import textfmt
+
+        def val(k):
+            v = row.get(k)
+            if v is None or v == "":
+                return "-"
+            if k in ("last_run", "next_run"):
+                return textfmt.when(v)
+            if k == "duration_s":
+                return f"{float(v):.0f}s"
+            return textfmt.plain(str(v))
+
+        names = {"chip": "Status", "duration_s": "Took"}
+        print(textfmt.kv([(names.get(k, k.replace("_", " ").capitalize()), val(k))
+                          for k in ("name", "title", "kind", "chip", "schedule", "reason", "last_run", "next_run",
+                                    "last_result", "last_error", "duration_s")]))
+        if hist:
+            print("\n" + textfmt.section("History", textfmt.table(
+                ["TIME", "RESULT"], [(textfmt.when(h["ts"]), textfmt.plain(h["message"])) for h in hist], flex=1)))
         return 0
     if args.json:
         print(_json.dumps(rows, indent=2))
         return 0
+    from koi import textfmt
+
     if not rows:
-        print("no jobs")
-        return 0
-    print(f"{'name':<18} {'status':<10} {'schedule':<16} {'last run':<17} {'next run':<17} result")
+        return textfmt.empty("No jobs.")
+    out = []
     for r in rows:
-        nxt = "-" if not r["enabled"] else ("running" if r["running"] else (r["next_run"] or "-"))
-        last = r["last_run"] or "never"
+        nxt = "-" if not r["enabled"] else ("running" if r["running"] else textfmt.when(r["next_run"]))
         res = r["reason"] if not r["enabled"] else (r["last_result"] or "-")
         if r["last_ok"] is False:
             res = "FAILED: " + res
-        print(f"{r['name']:<18} {r['chip']:<10} {r['schedule']:<16} {last[:16]:<17} {nxt[:16]:<17} {res}")
+        out.append((r["name"], r["chip"], textfmt.when(r["last_run"]) if r["last_run"] else "never", nxt,
+                    textfmt.plain(res)))
+    print(textfmt.table(["NAME", "STATUS", "LAST RUN", "NEXT RUN", "RESULT"], out, flex=4))
+    print("\nSchedules and history: koi job show NAME", file=sys.stderr)
     return 0
 
 
@@ -186,13 +208,13 @@ def cmd_models(args) -> int:
                "picks": [p for p in rep["picks"] if p["role"] == args.role]}
     from koi import overhead
 
-    oh = overhead.report(store, Board.for_config(cfg), ops.period_start("week").isoformat(), repo=cfg.repo)
     if args.json:
+        oh = overhead.report(store, Board.for_config(cfg), ops.period_start("week").isoformat(), repo=cfg.repo)
         print(_json.dumps({**rep, "overhead": oh}, indent=2))
     else:
-        print(modelstats.report_text(rep, args.role))
-        print()
-        print(overhead.report_text(oh))
+        from koi.views import models as models_view
+
+        print(models_view.render(rep, args.all))
     return 0
 
 
@@ -256,16 +278,20 @@ def cmd_logs(args) -> int:
             cli._missing("logs", "target")
         runs = store.runs(None, 15)
         if not runs:
-            print("no runs yet")
+            print("koi: no runs yet", file=sys.stderr)
             return 1
-        i = prompt.choose("Which run?", [f"#{r['id']}  {r['ticket_id']}  {r['role']}  {r['status']}" for r in runs])
+        i = prompt.choose("Which run?", [f"{r['id']}  {r['ticket_id']}  {r['role']}  {r['status']}" for r in runs])
         target = str(runs[i]["id"])
     run = store.run(int(target)) if target.isdigit() else (store.runs(normalize_id(target), 1) or [None])[0]
     if not run:
-        print("no such run")
+        print(f"koi: no run {target}", file=sys.stderr)
         return 1
     path = Path(run["workdir"]) / "out" / "stream.jsonl"
+    from koi.textfmt import kv, usd, when
     from koi.transcript import render
 
+    print(kv([("Run", run["id"]), ("Ticket", run["ticket_id"]), ("Role", run["role"]), ("Model", run["model"] or "-"),
+              ("Status", f"{run['status']}, {run['outcome'] or '-'}"), ("Cost", usd(run["cost_usd"])),
+              ("Started", when(run["started_at"])), ("Ended", when(run["ended_at"]))]) + "\n")
     print(render(path))
     return 0

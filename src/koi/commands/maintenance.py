@@ -26,7 +26,7 @@ def cmd_doctor(args) -> int:
         if not migrate.detect():
             raise
         # old layout, nothing migrated yet: no project config to check, only report the leftovers
-        lines = ["koi doctor · old layout"] + [c.line() for c in doctor.check_layout(None)]
+        lines = ["Old layout:", doctor.table(doctor.check_layout(None))]
         print("\n".join(lines))
         return 0
     text, code = doctor.doctor(cfg)

@@ -118,7 +118,7 @@ def attention_routines(cfg, store, board, now: dt.datetime) -> list[dict]:
 
 def _short(s: str, n: int = 70) -> str:
     s = " ".join(s.split())
-    return s if len(s) <= n else s[: n - 1] + "…"
+    return s if len(s) <= n else s[: n - 3] + "..."
 
 
 def _items(rows: list[dict], key: str, cap: int = MAX_ITEMS) -> list[str]:
@@ -129,8 +129,8 @@ def _items(rows: list[dict], key: str, cap: int = MAX_ITEMS) -> list[str]:
 
 
 def render(d: Digest) -> str:
-    fmt = lambda s: dt.datetime.fromisoformat(s).astimezone().strftime("%a %d %b %H:%M")
-    L = [f"koi digest · {d.project}", f"Period: {fmt(d.since)} to {fmt(d.now)}"]
+    fmt = lambda s: dt.datetime.fromisoformat(s).astimezone().strftime("%Y-%m-%d %H:%M")
+    L = [f"Digest for {d.project}, {fmt(d.since)} to {fmt(d.now)}"]
     L.append(f"Merged ({len(d.merged)}):" + ("" if d.merged else " nothing"))
     L += _items(d.merged, "title")
     L.append(f"Unreleased: {d.unreleased} ticket(s)")

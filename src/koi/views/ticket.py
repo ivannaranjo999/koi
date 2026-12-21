@@ -1,0 +1,115 @@
+"""`koi show`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
+from __future__ import annotations
+
+from koi.textfmt import human, kv, plain, section, table, usd, when
+
+PRIORITY = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
+
+
+def _list(v) -> str:
+    v = v if isinstance(v, list) else ([v] if v else [])
+    return ", ".join(str(x) for x in v) or "-"
+
+
+def decisions_table(rows, ticket: bool = False) -> str:
+    """TIME [TICKET] KIND CHOICE REASON; a merge decision's timing is added to its reason."""
+    from koi.ops import merge_timing_text
+
+    out = []
+    for d in rows:
+        reason = plain(str(d.get("reason") or ""))
+        if mt := merge_timing_text(d):
+            reason += f" ({mt[0].lower()}{mt[1:]})"
+        row = [when(d.get("ts")), d.get("kind", ""), plain(str(d.get("choice", ""))), reason]
+        if ticket:
+            row.insert(1, d.get("ticket_id") or "-")
+        out.append(row)
+    heads = ["TIME", "KIND", "CHOICE", "REASON"]
+    if ticket:
+        heads.insert(1, "TICKET")
+    return table(heads, out, flex=len(heads) - 1)
+
+
+def runs_table(runs) -> str:
+    return table(["RUN", "ROLE", "MODEL", "STATUS", "OUTCOME", "COST", "TURNS", "STARTED"],
+                 [(r["id"], r["role"], r["model"] or "-", r["status"], r["outcome"] or "-", usd(r["cost_usd"]),
+                   r["num_turns"] if r["num_turns"] is not None else "-", when(r["started_at"])) for r in runs],
+                 right=[0, 5, 6])
+
+
+def _body(text: str) -> str:
+    """The ticket's markdown body without its empty sections."""
+    out, buf = [], []
+    for ln in text.strip().splitlines() + ["## "]:
+        if ln.startswith("## "):
+            while buf and not buf[-1].strip():
+                buf.pop()
+            if buf and any(x.strip() and x.strip() not in ("- [ ]",) for x in buf[1:]):
+                out += buf + [""]
+            buf = [ln]
+        else:
+            buf.append(ln)
+    return "\n".join(out).strip()
+
+
+def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None = None) -> str:
+    from koi.ops import shares_with
+
+    t = board.get(tid)
+    m = t.meta
+    cost = store.cost_for_ticket(t.id)
+    runs = store.runs(t.id, 10)
+    tokens = sum((r["input_tokens"] or 0) + (r["output_tokens"] or 0) for r in runs) if runs and "input_tokens" in runs[0].keys() else None
+    head = kv([
+        ("ID", t.id),
+        ("Title", t.title),
+        ("Status", t.status + (f" ({plain(s)})" if (s := board.split_summary(t)) else "")),
+        ("Priority", f"{t.priority} ({PRIORITY.get(t.priority, '')})"),
+        ("Kind", t.kind),
+        ("Size", f"{m.get('complexity') or '-'}, risk {m.get('risk') or 'normal'}"),
+        ("Role", t.role),
+        ("Model", str(m.get("model") or "auto") + next(
+            (f" (last run {r['model']}: {plain(r['model_reason'])})" for r in runs if r["model_reason"]), "")),
+        ("Parent", m.get("parent") or None),
+        ("Depends on", _list(t.depends_on)),
+        ("Branch", m.get("branch") or "-"),
+        ("PR", m.get("pr") or None),
+        ("Cost", f"{usd(cost)} over {len(store.runs(t.id, 1000))} run(s)" + (f", {human(tokens)} tokens" if tokens else "")),
+        ("Created", str(m.get("created") or "-")),
+        ("Updated", str(m.get("updated") or "-")),
+        ("Requested by", t.requested_by),
+        ("Shares files", [f"{', '.join(f)} with {oid}" for oid, f in shares_with(cfg.repo, board.tickets(), t,
+                                                                                    cfg.workflow).items()] or None),
+        ("Resolver", plain(resolver) if resolver else None),
+    ])
+    parts = [head, _body(t.body)]
+    decs = store.decisions(t.id, decisions)
+    if decs:
+        parts.append(section(f"Decisions (newest first; more: koi show {t.id} -n 20)", decisions_table(decs)))
+    if runs:
+        parts.append(section("Runs", runs_table(runs)))
+    hs = board.handoffs(t.id)
+    if hs:
+        parts.append(f"LATEST HANDOFF ({hs[-1].name})\n" + hs[-1].read_text().strip())
+    return "\n\n".join(p for p in parts if p)
+
+
+def release_text(store, limit: int) -> str:
+    """`koi show release`: each release decision (time, choice, reason) with its exact input below it."""
+    rows = [r for r in store.decisions(None, 500) if r.get("kind") == "release"][:limit]
+    if not rows:
+        return "No release decisions recorded yet."
+    out = []
+    for d in rows:
+        out.append(f"{when(d.get('ts'))}  {d.get('choice', '')}  {plain(str(d.get('reason', '')))}")
+        data = d.get("data") or {}
+        if data.get("prompt"):
+            out.append("  Input sent to the model:")
+            out += ["    " + ln for ln in str(data["prompt"]).splitlines()]
+        elif data:
+            kids = data.get("open_children") or {}
+            out.append(kv([("Tickets", list(data.get("tickets") or []) or "-"),
+                           ("Unreleased lines", len(data.get("lines") or [])),
+                           ("Open children", "; ".join(f"{k}: {', '.join(v)}" for k, v in kids.items()) or "-"),
+                           ("Model", "not asked")], indent="  "))
+    return "\n".join(out)

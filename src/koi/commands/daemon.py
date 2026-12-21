@@ -113,11 +113,14 @@ def cmd_dash(args) -> int:
     sub = getattr(args, "dash_cmd", None)
     gcfg = config_mod.load_global()
     if sub == "devices":
+        from koi import textfmt
+
         rows = devices.list_devices()
         if not rows:
-            print("no paired devices")
-        for d in rows:
-            print(f"{d.get('id')}  {d.get('label') or '(no name)'}  expires {time.strftime('%Y-%m-%d', time.localtime(d.get('expires') or 0))}")
+            return textfmt.empty("No paired devices.")
+        print(textfmt.table(["ID", "NAME", "EXPIRES"],
+                            [(d.get("id"), d.get("label") or "-",
+                              time.strftime("%Y-%m-%d", time.localtime(d.get("expires") or 0))) for d in rows]))
         return 0
     if sub == "revoke":
         if args.all:
@@ -194,16 +197,20 @@ def cmd_project(args) -> int:
         except (OSError, ValueError):
             states = {}
         rows = config_mod.projects()
+        from koi import textfmt
+
         if not rows:
-            print("no projects yet: `koi project new NAME --idea \"...\"` or `koi init` in a repo")
+            return textfmt.empty("No projects yet: koi project new NAME --idea \"...\", or koi init in a repo.")
+        out = []
         for name in rows:
             try:
                 cfg = config_mod.load(name)
                 st = states.get(cfg.name, {})
-                print(f"  {cfg.name:<20} {st.get('state', 'stopped' if not cli._pid_alive() else '?'):<9} "
-                      f"{'auto-merge' if cfg.git.auto_merge else 'you merge':<10} {cfg.repo}")
+                out.append((cfg.name, st.get("state", "stopped" if not cli._pid_alive() else "?"), cfg.billing.mode,
+                            "koi" if cfg.git.auto_merge else "you", str(cfg.repo)))
             except Exception as e:
-                print(f"  {name:<20} error: {e}")
+                out.append((name, "error", "-", "-", textfmt.plain(str(e))))
+        print(textfmt.table(["NAME", "STATE", "BILLING", "MERGES", "REPO"], out))
         return 0
     try:
         if args.action == "new":
@@ -221,7 +228,7 @@ def cmd_project(args) -> int:
                     args.idea = prompt.ask_multiline("First idea for the planner (empty = none)") or None
             pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge)
             print(f"created {pdir.name}: repo {config_mod.load(pdir.name).repo}"
-                  + (" · idea queued for the planner" if args.idea else ""))
+                  + ("; idea queued for the planner" if args.idea else ""))
             from koi import wizard
 
             wizard.report(pdir, bool(cli._pid_alive()))
@@ -265,16 +272,24 @@ def cmd_status(args) -> int:
         try:
             config_mod.find_project(None)  # inside a project's repo: show just that one
         except SystemExit:
+            from koi.textfmt import plain
+            from koi.views import status as status_view
+
             gi, sp, alive = _gate_info(), _speed_facts(), bool(cli._pid_alive())
+            blocks = []
             for name in config_mod.projects():
                 cfg = config_mod.load(name)
                 store, board = cli._stores(cfg)
-                print(ops.status_text(cfg, store, board, alive, args.all, usage=_digest_usage(), gate_info=gi,
-                                      speed=sp, show_speed=False) + "\n")
+                blocks.append(status_view.render(cfg, store, board, alive, args.all, usage=_digest_usage(),
+                                                 gate_info=gi, speed=sp))
+            print("\n\n".join(blocks))
             if alive:  # the sentence is about the whole koi: once, not under every project (T-299)
-                print("Speed (all projects): " + ops.all_projects_speed(gi, sp))
+                print("\nAll projects: " + plain(ops.all_projects_speed(gi, sp)))
             return 0
+    from koi.views import status as status_view
+
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    print(ops.status_text(cfg, store, board, bool(cli._pid_alive()), args.all, usage=_digest_usage(), gate_info=_gate_info(), speed=_speed_facts()))
+    print(status_view.render(cfg, store, board, bool(cli._pid_alive()), args.all, usage=_digest_usage(),
+                             gate_info=_gate_info(), speed=_speed_facts()))
     return 0

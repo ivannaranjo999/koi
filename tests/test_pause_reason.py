@@ -33,10 +33,12 @@ def _check(e):
     st = ops.status_text(e.cfg, e.store, e.board, True)
     q = queue.render_text(queue.load(e.store))
     api = queue.load(e.store)["now"]["limit"]["text"]
-    for text in (st, q, api):
+    for text in (st, api):
         assert "Paused by week pacing" in text and NUMBERS in text and "resuming at" in text
         assert "No ready work" not in text
-    assert api in q  # same sentence in the CLI and the API
+    # the CLI queue says the cause and the end time only (T-383); `koi usage` has the numbers
+    assert q.splitlines()[0].startswith("Agents: 0 of ") and ", paused by week pacing, until 20" in q.splitlines()[0]
+    assert "No ready work" not in q
     assert "waiting for tokens" not in q.lower()
 
 
@@ -65,7 +67,7 @@ def test_manual_pause_says_paused_by_you(cfg):
     e.store.set("paused", "1")
     e.tick()
     assert "Paused by you" in ops.status_text(cfg, e.store, e.board, True)
-    assert "Paused by you" in queue.render_text(queue.load(e.store))
+    assert "paused by you" in queue.render_text(queue.load(e.store)).splitlines()[0]
     assert ops.speed_info(None, 0, 2, pause=pause.pause_state(e.store))["text"].startswith("Paused by you")
 
 

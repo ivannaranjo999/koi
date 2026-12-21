@@ -32,7 +32,7 @@ def test_create_goal(env):
     _, _, board = env
     msg = ops.create_goal(board, " Add thing ", details="more", priority=2)
     t = board.tickets()[0]
-    assert msg == f"{t.id} created → the planner will pick it up"
+    assert msg == f"{t.id} created; the planner picks it up next"
     assert t.status == "backlog" and t.meta["priority"] == 2
     assert "## Details\nmore" in t.path.read_text()
 
@@ -41,11 +41,11 @@ def test_retry_resets_and_picks_target(env):
     _, _, board = env
     t = board.create("x", status="needs_human")
     board.update(t.id, attempts=3, bounces=2, return_to="review")
-    assert ops.retry(board, t.id, note="try again") == f"{t.id} → review"
+    assert ops.retry(board, t.id, note="try again") == f"{t.id} moved to review"
     t = board.get(t.id)
     assert t.status == "review" and t.meta["attempts"] == 0 and t.meta["bounces"] == 0
     assert "human note: try again" in t.path.read_text()
-    assert ops.retry(board, t.id, to="testing") == f"{t.id} → testing"
+    assert ops.retry(board, t.id, to="testing") == f"{t.id} moved to testing"
     board.update(t.id, status="needs_human", return_to="done", branch="koi/x")
     assert ops.retry(board, t.id).endswith("in_progress")
     board.update(t.id, status="needs_human", return_to=None, branch=None)
@@ -74,7 +74,7 @@ def test_pause_resume_global(env):
 def test_pause_resume_ticket(env):
     _, store, board = env
     t = board.create("x", status="review")
-    assert ops.pause(store, board, t.id) == f"{t.id} → paused"
+    assert ops.pause(store, board, t.id) == f"{t.id} moved to paused"
     assert board.get(t.id).meta["return_to"] == "review"
     assert store.get("paused") is None
     assert ops.resume(store, board, t.id) == f"{t.id} resumed"
@@ -84,7 +84,7 @@ def test_pause_resume_ticket(env):
 def test_set_status_and_id_normalizing(env):
     _, _, board = env
     t = board.create("x")
-    assert ops.set_status(board, "t-001", "done", "marked done") == f"{t.id} → done"
+    assert ops.set_status(board, "t-001", "done", "marked done") == f"{t.id} moved to done"
     assert board.get(t.id).status == "done"
 
 
@@ -236,7 +236,7 @@ def test_cost_text_without_merges_has_no_conflict_section(env):
 def test_create_goal_kind_bug_and_default_feature(env):
     _, _, board = env
     msg = ops.create_goal(board, "Crash on save", kind="bug")
-    assert msg == "T-001 created as a bug → the planner will pick it up"
+    assert msg == "T-001 created as a bug; the planner picks it up next"
     ops.create_goal(board, "Nicer export")
     kinds = {t.title: t.kind for t in board.tickets()}
     assert kinds == {"Crash on save": "bug", "Nicer export": "feature"}
@@ -256,7 +256,7 @@ def test_status_shows_split_summary(env):
     board.create("Part one", status="done", parent=p.id)
     board.create("Part two", parent=p.id)
     text = ops.status_text(cfg, store, board, running=True)
-    assert "split → " in text and "(1 of 2 done)" in text
+    assert "split into " in text and ", 1 of 2 done" in text
 
 
 def test_status_shows_usage_line_when_a_window_has_no_reset(env):

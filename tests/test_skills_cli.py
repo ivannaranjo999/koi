@@ -73,7 +73,7 @@ def test_list_text_and_bundled_source(proj, bundled, capsys):
     mk(bundled, "builtin", desc="Shipped")
     assert run("list") == 0
     out = capsys.readouterr().out
-    assert "builtin" in out and "bundled" in out and "Shipped" in out and "tok" in out
+    assert "builtin" in out and "bundled" in out and "Shipped" in out and "TOKENS" in out
 
 
 def test_add_refuses_bad_folders_and_keeps_existing(proj, tmp_path, capsys):

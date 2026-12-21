@@ -63,7 +63,7 @@ def test_telegram_digest_command_does_not_mark(cfg):
     e, _ = make(cfg)
     bot = TelegramBot(e, [1], None)
     out = bot.handle("/digest")
-    assert out.startswith("koi digest") and e.store.get("digest_last") is None
+    assert out.startswith("Digest for") and e.store.get("digest_last") is None
     assert "/digest" in bot.handle("/help")
 
 

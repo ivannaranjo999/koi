@@ -677,9 +677,9 @@ def test_ticket_detail_has_split_summary(web):
     tid, board = _blocked_ticket(web, [], status="split")
     board.create("Part one", status="done", parent=tid)
     board.create("Part two", parent=tid)
-    assert _detail(web, tid)["split_summary"].endswith("(1 of 2 done)")
+    assert _detail(web, tid)["split_summary"].endswith(", 1 of 2 done")
     rows = json.loads(call(web + "/api/projects/webby")[1])["tickets"]
-    assert [r["split_summary"] for r in rows if r["id"] == tid][0].startswith("split → ")
+    assert [r["split_summary"] for r in rows if r["id"] == tid][0].startswith("split into ")
 
 
 @pytest.mark.parametrize("total,expected", [(None, 6), (4, 4)])

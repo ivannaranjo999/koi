@@ -34,7 +34,7 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi workflow show` · `edit` · `preset standard\|solo\|strict\|docs-only` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
 | `koi role ls` · `edit NAME` · `diff NAME` · `reset NAME [--yes]` | Per-project role prompts: list built-in, override and custom roles, edit one in `$EDITOR` (copies the built-in first), show its diff, or reset it ([roles](roles.md)) |
 | `koi mcp ls\|add\|edit\|rm\|enable\|disable\|assign\|import` | The MCP servers agents may use ([settings](settings.md)) |
-| `koi mcp test [NAME]` · `koi mcp status` | `test` probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`✓ docs  ok  412 ms  7 tools`, or `✗ gh  down  auth: HTTP 401 — check the token`); exit 1 if one is down. `status` shows the stored results without probing. `koi mcp add/edit` probe the server afterwards (a failure only warns; `--no-test` skips). |
+| `koi mcp test [NAME]` · `koi mcp status` | `test` probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`docs  ok  412ms  7 tools`, or `gh  down  auth: HTTP 401 (fix: check the token)`); exit 1 if one is down. `status` shows the stored results without probing. `koi mcp add/edit` probe the server afterwards (a failure only warns; `--no-test` skips). |
 | `koi mcp usage [NAME] [--period today\|week\|month] [--json]` | MCP usage per server and tool (calls, error rate, average result tokens, estimated tokens and cost share) and hints for enabled-but-unused servers |
 | `koi skill ls [--json]` · `add PATH` · `rm NAME` · `assign ROLE NAME… [--clear]` | Skills a role's runs get ([roles](roles.md)) |
 | `koi job ls [--json]` · `show NAME` · `run NAME` | Routines (free housekeeping, no AI): `ls` shows each routine's status chip (ok, off, failing, overdue, never ran), schedule and why it is off; `show` adds details and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones; the dashboard Maintenance tab lists them with a confirmed Run now. |
@@ -44,9 +44,9 @@ ids can be written `T-143`, `t143` or `143`.
 
 | Command | What it does |
 |---|---|
-| `koi usage [--full]` | Your subscription usage per window, with the pace line |
-| `koi cost [today\|week\|month] [--overhead [--json]]` | Spend per role, cost per ticket (highest first, with run count), the 5 most expensive runs, merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. |
-| `koi models [--role R] [--json]` | Learned model scores per role (judged/total runs, success rate, average cost and tokens) and which model koi would pick now, with the reason; also the overhead section |
+| `koi usage [--full]` | A table of your subscription windows: used, reset time, elapsed share and pace (used minus elapsed); `--full` adds Claude's own `/usage` text |
+| `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. |
+| `koi models [--role R] [-a] [--json]` | Which model koi would pick now per role, size and risk, with the reason, then the learned scores (judged and total runs, success rate, average cost and tokens); `-a` adds rows without judged runs. The overhead report is `koi cost --overhead`. |
 | `koi digest [--mark]` | Plain-text digest: tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also pushes it when it pauses for usage and daily after 08:00 local time. |
 
 ### System
@@ -70,6 +70,19 @@ ids can be written `T-143`, `t143` or `143`.
 `brain`, `issues`, `ci-check`, `uninstall` (now under `system`).
 
 A wrong or missing argument prints the usage line, koi's error, then what can be done: the choices of the argument with one line each (for example `koi system service` explains `install`, `uninstall` and `status`), or the command list for an unknown command (with a "maybe you meant" on Python 3.14+), and `More: koi <command> -h`. An unknown ticket also says how to list the ticket ids. Exit codes: 2 for usage errors, 1 for other errors.
+
+### Output
+
+Like docker or kubectl, and the same for every command (T-383):
+
+- Plain ASCII: no icons, emoji, arrows, middle dots, ellipsis or typographic dashes. Ticket titles and agent text are printed as written.
+- Lists are tables: UPPERCASE headers, columns two spaces apart, numbers right-aligned, no trailing spaces. On a terminal, long text (usually a title) is cut with `...` to fit the width; in a pipe lines fit 120 columns.
+- Single objects (`koi status`, `koi show`, `koi logs`, `koi job show`) are `Key: value` lines, then tables.
+- Times are local `YYYY-MM-DD HH:MM`; token counts and sizes are short (`1.2M`, `3.3MB`).
+- Reports show the top 10 rows; `-a` shows all. Lists take `--json` for scripts.
+- An empty result is a short note on stderr, so stdout stays empty for scripts.
+
+`tests/test_cli_output.py` runs every read-only command and fails on a banned character or trailing spaces.
 
 ### Interactive mode
 

@@ -449,8 +449,8 @@ def create_goal(board: Board, text: str, details: str | None = None, priority: i
     t = board.create(title, body, status="backlog", priority=priority, kind=kind,
                      **({"requested_by": requested_by} if requested_by else {}))
     if t.kind == "bug":
-        return f"{t.id} created as a bug → the planner will pick it up"
-    return f"{t.id} created → the planner will pick it up"
+        return f"{t.id} created as a bug; the planner picks it up next"
+    return f"{t.id} created; the planner picks it up next"
 
 
 def show_text(cfg, board: Board, store: Store, tid: str, decisions: int = 5, resolver: str | None = None) -> str:
@@ -494,20 +494,20 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
         board.update(t.id, log=f"human note: {note}")
     board.update(t.id, status=target, attempts=0, bounces=0, docs_bounces=0, conflicts=0, infra_failures=0, return_to=None,
                  log=f"human: retry from {target}")
-    return f"{t.id} → {target}"
+    return f"{t.id} moved to {target}"
 
 
 def set_status(board: Board, tid: str, status: str, note: str) -> str:
     t = board.get(tid)
     extra = {"return_to": t.status} if status == "paused" else {}
     board.update(t.id, status=status, log=f"human: {note}", **extra)
-    return f"{t.id} → {status}"
+    return f"{t.id} moved to {status}"
 
 
 def set_priority(board: Board, tid: str, priority: int) -> str:
     t = board.get(tid)
     board.update(t.id, priority=priority, log=f"human: priority -> {priority}")
-    return f"{t.id} priority → {priority} ({PRIORITIES.get(priority, '')})"
+    return f"{t.id} priority {priority} ({PRIORITIES.get(priority, '')})"
 
 
 def set_kind(board: Board, tid: str, kind: str) -> str:

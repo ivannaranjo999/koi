@@ -253,53 +253,43 @@ def _g(d: Any, key: str, default: Any = None) -> Any:
 
 
 def render_text(snap: dict[str, Any]) -> str:
-    """The snapshot in four plain parts: the Now sentence, the pipeline strip, RUNNING NOW, NEXT UP, WAITING."""
+    """The snapshot for `koi ls --queue`: an Agents/Stages header, then RUNNING, NEXT and WAITING tables (T-383)."""
+    from koi.textfmt import kv, plain, section, table, when
+
     now = _g(snap, "now", {}) or {}
     used, mx = _g(now, "agents_used", 0), _g(now, "agents_max")
-    line = f"{used} of {mx} agents in use" if mx is not None else f"{used} agents in use"
+    agents = f"{used} of {mx}" if mx is not None else f"{used}"
     limit = _g(now, "limit")
-    if limit:
-        why = _g(limit, 'text') or _g(limit, 'code') or 'a limit'
-        line += f"; {why}" if str(why).startswith("Paused") else f"; limited by {why}"
-    if _g(now, "changes_at"):
-        line += f"; changes {now['changes_at']}"
-    parts = []
-    for s in _g(snap, "stages", []) or []:
-        gates = "".join(" " + (_g(g, "icon") or info(str(_g(g, "code", ""))).icon) for g in _g(s, "gates", []) or [])
-        parts.append(f"{str(_g(s, 'status', '')).replace('_', ' ').capitalize()} {_g(s, 'count', 0)}{gates}")
-    out = [line, " › ".join(parts)] if parts else [line]
+    changes = when(now["changes_at"]) if _g(now, "changes_at") else None
+    if limit:  # the cause without its numbers (koi usage has them): "paused by the usage limit, until ..."
+        why = plain(str(_g(limit, "text") or _g(limit, "code") or "a limit")).split(" (")[0].split(":")[0]
+        agents += f", {why[0].lower()}{why[1:]}"
+        if changes:  # a time ("until 2026-12-22 19:00") or a sentence ("when T-1 finishes")
+            agents += f", until {changes}" if changes[:1].isdigit() else f", {changes}"
+        changes = None
+    stages = ", ".join(f"{str(_g(s, 'status', '')).replace('_', ' ')} {_g(s, 'count', 0)}"
+                       for s in _g(snap, "stages", []) or [])
+    out = [kv([("Agents", agents), ("Stages", stages or None),
+               ("Changes", changes)])]
 
-    out += ["", "RUNNING NOW"]
     run = _g(snap, "running", []) or []
-    for r in run:
-        out.append(f"  {_g(r, 'id')}  {_g(r, 'role') or '-'}  {_g(r, 'model') or 'no AI'}  since {_g(r, 'since') or '?'}")
-    if not run:
-        out.append("  nothing")
-
-    out += ["", "NEXT UP"]
+    out.append(section("Running", table(["ID", "ROLE", "MODEL", "SINCE"],
+                                        [(_g(r, "id"), _g(r, "role") or "-", _g(r, "model") or "no AI",
+                                          when(_g(r, "since"))) for r in run])) if run else "RUNNING\nnone")
     nxt = _g(snap, "next", []) or []
-    for e in nxt:
-        tags = ", ".join(str(x) for x in _g(e, "tags", []) or [])
-        out.append(f"  {_g(e, 'rank', '-')}. {_g(e, 'id')}  {tags}".rstrip())
-    if not nxt:
-        out.append("  nothing")
-
-    out += ["", "WAITING"]
-    waiting = _g(snap, "waiting", []) or []
-    for grp in waiting:
+    out.append(section("Next", table(["RANK", "ID", "WHY"],
+                                     [(_g(e, "rank", "-"), _g(e, "id"),
+                                       ", ".join(str(x) for x in _g(e, "tags", []) or [])) for e in nxt], flex=2))
+               if nxt else "NEXT\nnone")
+    rows = []
+    for grp in _g(snap, "waiting", []) or []:
         code = str(_g(grp, "code", ""))
         entries = _g(grp, "entries", []) or []
-        title = CODES[code].title if code in CODES else None
         first = next((r for e in entries for r in _g(e, "reasons", []) or [] if _g(r, "code") == code), {})
-        head = title or (f"{code}: {_g(first, 'text')}" if _g(first, "text") else code)
-        out.append(f"  {_g(grp, 'icon') or info(code).icon} {head}")
-        for e in entries:
-            rs = [r for r in _g(e, "reasons", []) or [] if _g(r, "code") == code]
-            text = _g(rs[0], "text", "") if rs else ""
-            out.append(f"      {_g(e, 'id')}" + (f": {text}" if text else ""))
+        title = CODES[code].title if code in CODES else (_g(first, "text") or code)
+        ids = [str(_g(e, "id")) for e in entries]
         clears = _g(first, "clears_when")
-        if clears:
-            out.append(f"      starts when {clears}")
-    if not waiting:
-        out.append("  nothing")
-    return "\n".join(out)
+        rows.append((plain(str(title)), len(ids), " ".join(ids), plain(str(clears)) if clears else "-"))
+    out.append(section("Waiting", table(["REASON", "COUNT", "TICKETS", "STARTS WHEN"], rows, flex=2))
+               if rows else "WAITING\nnone")
+    return "\n\n".join(out)

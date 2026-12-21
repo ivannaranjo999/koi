@@ -239,9 +239,9 @@ class Board:
             return None
         kids = self.children(t.id, tickets)
         if not kids:
-            return "split → (no parts found)"
+            return "split, no parts found"
         done = sum(1 for c in kids if c.status in ("done", "dropped"))
-        return f"split → {', '.join(c.id for c in kids)} ({done} of {len(kids)} done)"
+        return f"split into {', '.join(c.id for c in kids)}, {done} of {len(kids)} done"
 
     def get(self, tid: str) -> Ticket:
         tid = normalize_id(tid)
