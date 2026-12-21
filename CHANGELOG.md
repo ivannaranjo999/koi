@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.8 (2026-12-21)
 - T-383: terminal output like a Linux tool. Every command prints plain ASCII (no icons, emoji, arrows or em dashes), docker-style tables and `Key: value` blocks, local `YYYY-MM-DD HH:MM` times and short token counts. `koi status` is a summary (agents, usage, tickets, needs you, warnings) plus the tickets in flight and recent events (`-a` lists every open ticket); `koi show` is kubectl-describe style with DECISIONS and RUNS tables; `koi logs` has a run header and `init/say/tool/error/result` prefixes; `koi doctor` is a STATUS/CHECK/DETAIL table plus a `To fix:` list; `koi usage` is a table of windows with the pace; `koi cost` shows the top 10 tickets (`-a` for all, new `--json`); `koi models` shows what koi picks now and the judged scores (`-a` for all; the overhead report is only in `koi cost --overhead`); `koi todo -v` adds why and how. Empty results are a note on stderr. Telegram and the dashboard keep their wording.
 
 ## v0.10.7 (2026-12-21)
