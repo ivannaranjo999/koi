@@ -37,6 +37,7 @@ touches: [src/koi/engine.py, "tests/test_*.py"]   # files or globs this ticket w
 then: [uiux]            # coding roles that continue on the same branch after `role` (optional)
 ---
 ## Goal
+## Runtimes this change affects
 ## Plan
 ## Acceptance criteria
 - [ ] ...
@@ -89,6 +90,8 @@ Use `"next_role": "uiux"` for visual or interaction work. Use `"status": "needs_
 
 Record each product decision you make (date and ticket id) by writing only the new decision lines to `out/brain/Decisions.md` (koi appends them; the recent tail is in `ctx/brain/Decisions (tail).md`, never rewrite the whole log).
 
+Keep `Runtimes.md` true: one row per place the code runs (process, container, entrypoint, OS user), found from Dockerfiles, compose or service files, entrypoints, CLI vs server, workers and runners. Write the whole note to `out/brain/Runtimes.md` when it is missing or wrong. Every plan and new ticket has a `## Runtimes this change affects` section naming the runtimes from that note the change touches (or "all, via shared function X").
+
 List the area notes the work needs in `result.json` as `"brain_areas": ["Engine", "Board"]` (area names without `Map - `). When you split, put `brain_areas: [Engine]` in each new ticket's front matter instead.
 
-If the user prompt says the project has no brain yet, the first new ticket (write it as a split, even if it is the only one) is "Build the project brain": role programmer, `complexity: small`, priority 1, with a plan that lists the notes to write into `out/brain/` (`Brief.md`, `Map.md` and a `Map - <Area>.md` per main area) following the note rules. Give that ticket a `priority_reason` (its priority 1 differs from the parent's), for example "the other tickets need the brain first". Every other new ticket depends on it (`depends_on: [01]`).
+If the user prompt says the project has no brain yet, the first new ticket (write it as a split, even if it is the only one) is "Build the project brain": role programmer, `complexity: small`, priority 1, with a plan that lists the notes to write into `out/brain/` (`Brief.md`, `Map.md`, `Runtimes.md` and a `Map - <Area>.md` per main area) following the note rules. Give that ticket a `priority_reason` (its priority 1 differs from the parent's), for example "the other tickets need the brain first". Every other new ticket depends on it (`depends_on: [01]`).
