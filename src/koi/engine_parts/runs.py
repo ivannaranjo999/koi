@@ -8,7 +8,7 @@ import shutil
 from pathlib import Path
 from koi import autoideas
 from koi import brain as brain_mod
-from koi import executors, gitops, human_actions, ops, paths
+from koi import executors, mcp_usage, gitops, human_actions, ops, paths
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
@@ -45,6 +45,19 @@ class RunsMixin:
             streak += 1
         return streak >= MAX_HOST_RESTARTS
 
+    def _record_mcp_usage(self, run, workdir: Path, stats) -> None:
+        """Store per-server turns and (claude only) per-tool MCP calls; never fails the run."""
+        try:
+            if not self.store.mcp_for_run(run["id"])["servers"]:
+                return
+            self.store.set_mcp_turns(run["id"], stats.num_turns)
+            if run["tool"] == "claude":
+                calls = mcp_usage.parse_calls(workdir / "out" / "stream.jsonl")
+                self.store.add_mcp_calls(run["id"], [
+                    (srv, tool, c.calls, c.errors, c.result_tokens, c.duration_ms) for (srv, tool), c in calls.items()])
+        except Exception as e:
+            self.store.event("mcp_usage_error", f"run {run['id']}: {e}", run["ticket_id"])
+
     def finish_run(self, run, interrupted: bool = False, timed_out: bool = False, lost: bool = False) -> None:
         workdir = Path(run["workdir"])
         out, role, tid = workdir / "out", run["role"], run["ticket_id"]
@@ -63,6 +76,7 @@ class RunsMixin:
             num_turns=stats.num_turns, session_id=stats.session_id,
             summary=str(result.get("summary") or stats.text)[:500],
         )
+        self._record_mcp_usage(run, workdir, stats)
         try:
             t = self.board.get(tid)
         except KeyError:
