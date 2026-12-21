@@ -145,9 +145,9 @@ function mcpDot(h){ return el("span",{class:"mcphealth"}, el("span",{class:"dot 
 function mcpHealthLine(name, h){
   const kids = [el("span",{class:"mcpword "+h.colour}, MCP_WORD[h.colour])];
   if (h.checked_at){ kids.push(el("span",{class:"muted small"}, ` · ${h.latency_ms==null?"":h.latency_ms+" ms · "}${h.tools==null?"":h.tools+" tools · "}checked ${h.checked_at.replace("T"," ").slice(0,16)}`)); }
-  const btn = el("button",{type:"button",class:"ghost",id:"mcpTest-"+name,disabled:!!h.requested,onclick:()=>mcpTestNow(name,btn)}, h.requested?"checking…":"Test now");
+  const wait = h.requested && !(MCP.gaveUp||{})[name];
+  const btn = el("button",{type:"button",class:"ghost",id:"mcpTest-"+name,disabled:!!wait,onclick:()=>mcpTestNow(name,btn)}, wait?"checking…":"Test now");
   const row = el("div",{class:"meta mcphrow"}, ...kids, btn);
-  if (h.requested && !MCP.polling) mcpPoll(name, h.checked_at);
   if (!h.error) return row;
   return el("div",{}, row, el("details",{class:"mcperr"}, el("summary",{},"Last error"), el("div",{class:"wferr"}, `${h.error_kind||"error"}: ${h.error}`), h.hint?el("div",{class:"muted small"},h.hint):null));
 }
@@ -157,11 +157,13 @@ async function mcpTestNow(name, btn){
   catch(e){ toast(e.message, true); btn.disabled = false; btn.textContent = "Test now"; }
 }
 async function mcpPoll(name, before){
-  MCP.polling = true;
+  MCP.polling = true; MCP.gaveUp = {...MCP.gaveUp}; delete MCP.gaveUp[name];
+  let done = false;
   for (let i=0;i<20;i++){
     await new Promise(r=>setTimeout(r,3000));
     try{ MCP.health = (await api("/api/mcp/health"+mcpQ())).servers; }catch(e){ continue; }
-    const h = MCP.health[name]; if (!h || (h.checked_at!==before && !h.requested)) break;
+    const h = MCP.health[name]; if (!h || (h.checked_at!==before && !h.requested)){ done = true; break; }
   }
+  if (!done) MCP.gaveUp[name] = true;
   MCP.polling = false; if ($("#tab-mcp") && !MCP.form) renderMcp();
 }

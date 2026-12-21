@@ -221,7 +221,7 @@ function selectProject(name){
 }
 
 // ---- MCP tab (T-195): servers + per-stage assignment via /api/mcp*. Secret values are write-only: never rendered, never pre-filled.
-const MCP = {project:"demo", data:null, form:null, error:""};
+const MCP = {project:"", data:null, form:null, error:""};
 const mcpQ = () => MCP.project ? `?project=${encodeURIComponent(MCP.project)}` : "";
 const mcpBody = b => MCP.project ? {...b, project:MCP.project} : b;
 const mcpName = n => `/api/mcp/${encodeURIComponent(n)}`;
