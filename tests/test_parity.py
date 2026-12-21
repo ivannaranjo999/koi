@@ -67,3 +67,49 @@ def test_schedule_health_scan(cfg):
     t = dt.datetime.fromisoformat(eng.store.get("health_scan_t"))
     left = 3600 - (dt.datetime.now(dt.timezone.utc) - t).total_seconds()
     assert 290 <= left <= 300
+
+
+def test_doctor_run_checks_has_parity(cfg, monkeypatch):
+    from koi import doctor
+    monkeypatch.setattr(doctor, "check_runner", lambda c: [])  # the other checks are not under test
+    monkeypatch.setattr(parity, "runtime_checks", lambda c=None: [doctor.Check("runtime parity", True, "x", required=False)])
+    assert any(c.name == "runtime parity" for c in doctor.run_checks(cfg))
+
+
+def test_empty_code_hash_is_version_only(tmp_path, monkeypatch):
+    _setup(monkeypatch)
+    _state(tmp_path, monkeypatch, code="")
+    assert parity.runtime_checks(None)[0].ok
+
+
+def test_scan_health_files_bug_ticket_on_mismatch(cfg, monkeypatch):
+    from engine_helpers import make_engine
+    cfg.auto_ideas.koi_project = True
+    _setup(monkeypatch, ("old0000000000000", ""))
+    eng = make_engine(cfg, {})
+    filed = []
+    monkeypatch.setattr(eng, "file_idea", lambda f: filed.append(f))
+    monkeypatch.setattr("koi.doctor.run_checks", lambda c: parity.runtime_checks(c))
+    eng._scan_health()
+    assert any("runtime parity" in json.dumps(f, default=str) for f in filed)
+
+
+def test_release_and_self_update_schedule_scan(cfg, monkeypatch):
+    from engine_helpers import make_engine
+    eng = make_engine(cfg, {})
+    sup = supervisor.Supervisor.solo(eng)
+    calls = []
+    monkeypatch.setattr(eng, "schedule_health_scan", lambda: calls.append(1))
+    eng.self_updated = True
+    monkeypatch.setattr(sup, "_checkout_head", lambda u: "h")
+    monkeypatch.setattr(sup, "smoke_check", lambda: (True, ""))
+    monkeypatch.setattr(supervisor.lifecycle, "read_install", lambda: None)
+    monkeypatch.setattr(supervisor.subprocess, "run", lambda *a, **k: type("R", (), {"returncode": 0, "stderr": ""})())
+    sup.maybe_restart()
+    assert calls == [1] and sup.restart_requested
+
+
+def test_release_calls_schedule(cfg):
+    import inspect
+    from koi.engine_parts import releasing
+    assert "self.schedule_health_scan()" in inspect.getsource(releasing.ReleaseMixin.release)

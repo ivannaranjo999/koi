@@ -11,6 +11,15 @@ import json
 from koi import __version__, paths
 
 
+def safe_code_hash() -> str | None:
+    """`dashboard.code_hash()`, or None when it cannot be computed (then parity compares versions only)."""
+    try:
+        from koi import dashboard
+        return dashboard.code_hash() or None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def _supervisor_part(ref_hash: str) -> tuple[str, bool]:
     """(text, ok) for the running supervisor; ("", True) when it is not running or unreadable."""
     try:
@@ -19,7 +28,7 @@ def _supervisor_part(ref_hash: str) -> tuple[str, bool]:
         sup = data.get("supervisor") or {}
         if not sup.get("running") or not cli._pid_alive():
             return "", True
-        ver, code = data.get("version"), data.get("code_hash")  # old state.json: no code_hash, version only
+        ver, code = data.get("version"), data.get("code_hash") or None  # old state.json: no code_hash, version only
         same = ver == __version__ and (code is None or code == ref_hash)
         text = f"supervisor {ver}/{(code or 'n/a')[:8]}"
         return (text if not same else "supervisor ok"), same
