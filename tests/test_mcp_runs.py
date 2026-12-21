@@ -43,9 +43,19 @@ def _agent(seen):
     return script
 
 
+def _healthy(e):
+    """The engine gate (T-369) needs a fresh ok result per server before a run starts."""
+    from datetime import datetime, timezone
+    from koi import mcp_health, mcp_probe
+    for n in SERVERS:
+        mcp_health.record(e.store, mcp_probe.ProbeResult(server=n, status="ok",
+                                                        checked_at=datetime.now(timezone.utc).isoformat()))
+
+
 def _run_programmer(cfg):
     seen = []
     e = make_engine(cfg, _agent(seen))
+    _healthy(e)
     e.seen = seen
     t = e.board.create("Add feature")
     run_until_quiet(e)
@@ -143,6 +153,7 @@ def test_unsupported_tool_fails_before_starting(cfg, fake_tool):
     _stage_cfg(cfg, ["docs"], tool="fake")
     seen = []
     e = make_engine(cfg, _agent(seen))
+    _healthy(e)
     e.seen = seen
     t = e.board.create("Add feature")
     run_until_quiet(e)

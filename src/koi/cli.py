@@ -215,6 +215,8 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "enable": "let stages use the server again",
         "disable": "keep the definition but leave the server out of every run",
         "import": "copy servers you pick from .mcp.json, ~/.claude.json, ~/.claude/settings.json or ~/.codex/config.toml (added disabled and unassigned)",
+        "test": "probe a server (or every enabled one) without any AI call and record the result",
+        "status": "show the stored health of each server (no probing)",
         "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it; comments inside the workflow block are lost)",
     }},
     "skills": {"action": {

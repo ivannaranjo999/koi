@@ -130,7 +130,7 @@ def test_nothing_found_or_listing_only(proj, home, capsys):
 def test_runs_never_import_it():
     src = Path(__file__).resolve().parents[1] / "src" / "koi"
     for f in src.rglob("*.py"):
-        if f.name in ("mcp_import.py", "mcp_cli.py"):
+        if f.name in ("mcp_import.py", "mcp_cli.py", "mcp_import_cli.py"):
             continue
         assert "mcp_import" not in f.read_text(), f
 

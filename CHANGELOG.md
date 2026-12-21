@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v0.10.6 (2026-12-21)
+- T-371: internal: split mcp_cli.py (`koi mcp assign` and `koi mcp import` moved to `mcp_assign_cli.py` and `mcp_import_cli.py`; no behaviour change).
+- T-372: koi records MCP usage per run in SQLite (`mcp_run`, `mcp_calls`: calls, errors, estimated result tokens, schema tokens x turns); `ProbeResult.schema_tokens`.
+- Dashboard: MCP health dots, last error with hint and a Test now button on the MCP page, dots on workflow stages (`/api/mcp/health`, `POST /api/mcp/<name>/test`) (T-370).
+- T-369: engine MCP gate: a run whose stage uses MCP servers waits for a fresh ok health check (probes run in the background pool; `mcp.health_on_down: fail` sends the ticket to needs_human), servers are re-checked every `mcp.health_interval_min`, and the owner gets one notice when a server goes down and one when it works again.
+- T-368: `koi doctor` MCP checks run real probes (`mcp <name>`: ok, or down with a concrete fix); code moved to `src/koi/mcp_doctor.py`.
+- T-367: `koi mcp test [NAME]` and `koi mcp status` (latest MCP health per server, kept in the project store); `koi mcp add/edit` probe the server afterwards (`--no-test` skips); new `mcp.health_*` settings.
+
 ## v0.10.5 (2026-12-21)
 - T-366: `koi.mcp_probe.probe()`: token-free MCP health check (initialize + tools/list over stdio, http, sse) returning a structured `ProbeResult`; no CLI/dashboard yet.
 - `koi doctor` has a `runtime parity` check (T-357): the CLI, the running supervisor (`code_hash` in `state.json`) and the koi-dash container must run the same code; a mismatch is a health alert (and a bug ticket on koi's own project), re-checked ~5 min after every release and self-update.

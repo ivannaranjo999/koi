@@ -51,11 +51,12 @@ from koi.engine_parts.verdicts import VerdictsMixin
 from koi.engine_parts.schedule import ScheduleMixin
 from koi.engine_parts.models import ModelsMixin
 from koi.engine_parts.gate import GateMixin
+from koi.engine_parts.mcp_gate import McpGateMixin
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
-             ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin):
+             ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -243,7 +244,8 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.poll_background, "finishing merges"),
                     (self.resume_checks, "starting full checks"),
                     (self.sync_remote, "updating in-flight branches"),
-                    (self.runner_gate_tick, "probing Docker")]
+                    (self.runner_gate_tick, "probing Docker"),
+                    (self.mcp_health_tick, "checking MCP servers")]
         if phase == "after":
             return [(self._mirror_flush, "syncing issues"),
                     (lambda: self.brain_housekeeping() if self.is_paused() else None, "brain upkeep"),

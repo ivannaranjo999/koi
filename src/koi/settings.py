@@ -308,6 +308,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                     "writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values "
                     "stay in the .env files. A project's entry for a server name overrides the machine-wide one. "
                     "Edit with `koi config edit`", {}),
+        "health_interval_min": ("int", "mcp", "background MCP health check every N minutes (0 = none)", {"min": 0}),
+        "health_cache_s": ("int", "mcp", "a health result younger than this many seconds is reused", {"min": 0}),
+        "health_timeout_s": ("int", "mcp", "seconds before a health check of one server gives up", {"min": 1}),
+        "health_slow_ms": ("int", "mcp", "answers slower than this many ms count as slow", {"min": 0}),
+        "health_on_down": ("enum", "mcp", "a stage whose MCP server is down waits or fails", {"choices": ("wait", "fail")}),
     }),
     "skills": (config_mod.SkillsConfig, {
         "roles": ("map", "skills", "skills per role: `<role>: [skill names]`; names are bundled skills or folders in "
