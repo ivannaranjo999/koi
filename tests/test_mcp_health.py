@@ -58,5 +58,18 @@ def test_first_down_gives_no_recovery_notice(tmp_path):
     assert h.record(s, res()) is None
     assert h.record(s, res(status="down", error_kind="auth")) == "down"
     assert h.record(s, res(status="down", error_kind="auth")) is None
+    assert [k for _, k, _ in h.take_notices(s)] == ["down"]
     assert h.record(s, res()) == "recovered"
     assert [k for _, k, _ in h.take_notices(s)] == ["recovered"]
+    assert h.take_notices(s) == []
+
+
+def test_untaken_down_and_recovery_cancel_out(tmp_path):
+    s = Store(tmp_path / "s.db")
+    h.record(s, res())
+    assert h.record(s, res(status="down", error_kind="auth")) == "down"
+    assert h.record(s, res()) is None
+    assert h.take_notices(s) == []
+    # The state is clean again: a later failure notifies as usual.
+    assert h.record(s, res(status="down", error_kind="auth")) == "down"
+    assert [k for _, k, _ in h.take_notices(s)] == ["down"]

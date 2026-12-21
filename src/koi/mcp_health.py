@@ -39,6 +39,9 @@ def record(store, result: mcp_probe.ProbeResult) -> str | None:
     elif not is_down and was_down:
         notice = "recovered"
     entry["notified_down"] = (was_down or notice == "down") and notice != "recovered"
+    if notice == "recovered" and old.get("pending_notice") == "down":
+        # The down notice was never taken: down and recovered cancel out.
+        entry["pending_notice"], notice = None, None
     if notice:
         entry["pending_notice"] = notice
         store.event("mcp_health", f"{result.server}: {notice}" + (f" ({result.error_kind})" if is_down else ""))
