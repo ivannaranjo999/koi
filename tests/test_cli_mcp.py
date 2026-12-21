@@ -1,4 +1,4 @@
-"""`koi mcp` (T-192): registry editing, secrets, approval gate. Nothing real runs."""
+"""`koi mcp` (T-192): registry editing, secrets, approval gate. Nothing real runs (the health probe is stubbed)."""
 import os
 import stat
 
@@ -11,6 +11,10 @@ from koi import cli, config as config_mod, paths, projects
 @pytest.fixture
 def proj(repo, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    from koi import mcp_probe
+
+    monkeypatch.setattr(mcp_probe, "probe", lambda *a, **k: mcp_probe.ProbeResult(
+        server=a[0].name, status="ok", checked_at="2026-01-01T00:00:00+00:00"))
     pdir = projects.init_project(repo, "demo")
     monkeypatch.chdir(repo)
     return pdir.name

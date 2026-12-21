@@ -46,4 +46,17 @@ def test_settings_defaults_and_validation():
         (30, 300, 30, 3000, "wait")
     with pytest.raises(ValueError):
         config_mod._build_mcp({"health_on_down": "nope"})
-    assert "mcp.health_on_down" in {s.key for s in settings.all_settings()} if hasattr(settings, "all_settings") else True
+    st = settings.find("mcp.health_on_down")
+    assert settings.validate(st, settings.parse(st, "fail")) == "fail"
+    with pytest.raises(Exception):
+        settings.validate(st, settings.parse(st, "maybe"))
+
+
+def test_first_down_gives_no_recovery_notice(tmp_path):
+    s = Store(tmp_path / "s.db")
+    assert h.record(s, res(status="down", error_kind="auth")) is None
+    assert h.record(s, res()) is None
+    assert h.record(s, res(status="down", error_kind="auth")) == "down"
+    assert h.record(s, res(status="down", error_kind="auth")) is None
+    assert h.record(s, res()) == "recovered"
+    assert [k for _, k, _ in h.take_notices(s)] == ["recovered"]

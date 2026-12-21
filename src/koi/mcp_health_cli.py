@@ -99,6 +99,4 @@ def after_change(args, name: str, pname: str | None) -> None:
         if _probe_all(cfg, [name]):
             print(f"warning: {name} is saved but its health check failed (see above)", file=sys.stderr)
     except (SystemExit, Exception) as e:  # noqa: BLE001 - never fail the edit because of the check
-        if isinstance(e, KeyboardInterrupt):
-            raise
         print(f"(health check skipped: {e})" if str(e) else "(health check skipped)")

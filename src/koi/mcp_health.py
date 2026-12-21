@@ -32,12 +32,13 @@ def record(store, result: mcp_probe.ProbeResult) -> str | None:
     old = data.get(result.server) or {}
     was_down = bool(old.get("notified_down"))
     is_down = result.status == "down"
-    entry = {**result.to_dict(), "notified_down": is_down, "pending_notice": old.get("pending_notice")}
+    entry = {**result.to_dict(), "notified_down": False, "pending_notice": old.get("pending_notice")}
     notice = None
     if is_down and not was_down and old.get("status") in ("ok", "slow"):
         notice = "down"
     elif not is_down and was_down:
         notice = "recovered"
+    entry["notified_down"] = (was_down or notice == "down") and notice != "recovered"
     if notice:
         entry["pending_notice"] = notice
         store.event("mcp_health", f"{result.server}: {notice}" + (f" ({result.error_kind})" if is_down else ""))
