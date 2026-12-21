@@ -29,7 +29,7 @@ In the dashboard, **Add an existing repository** does the same on one screen: af
 
 The installed package never needs the git checkout: roles, the agent `Dockerfile` and the web assets ship inside the package (a test runs koi from a copy of `src/koi` alone).
 
-**Runtime parity.** `koi doctor` compares the code of every place koi runs (`src/koi/parity.py`, no AI): this CLI, the running `koi up` supervisor (`version` and `code_hash` in `state.json`; an older file without `code_hash` is compared by version only) and the koi-dash container (its `koi.code` label). Parts that are not running are skipped. A mismatch is a `runtime parity` warning with the fix (`koi down && koi up`, `koi dash`), becomes the health alert `health:runtime parity` (and on koi's own project a bug ticket), and the health scan runs again about 5 minutes after every release and self-update.
+**Runtime parity.** `koi doctor` compares the code of every place koi runs (`src/koi/parity.py`, no AI): this CLI, the running `koi up` supervisor (`version` and `code_hash` in `state.json`; an older file without `code_hash` is compared by version only) and the koi-dash container (its `koi.code` label). Parts that are not running are skipped and named in the result (e.g. `supervisor skipped (not running)`). A mismatch is a `runtime parity` warning with the fix (`koi down && koi up`, `koi dash`), becomes the health alert `health:runtime parity` (and on koi's own project a bug ticket), and the health scan runs again about 5 minutes after every release and self-update.
 
 ## Uninstall
 

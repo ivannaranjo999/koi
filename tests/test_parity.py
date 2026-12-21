@@ -38,7 +38,9 @@ def test_mismatch_and_skips(tmp_path, monkeypatch):
     assert not c.ok and "supervisor" in c.detail and "dashboard old00000" in c.detail and "koi down" in c.fix
     _setup(monkeypatch)  # no container, supervisor stopped -> skipped
     _state(tmp_path, monkeypatch, running=False)
-    assert parity.runtime_checks(None)[0].ok
+    (c,) = parity.runtime_checks(None)
+    assert c.ok and "supervisor skipped (not running)" in c.detail
+    assert "dashboard skipped (no running container)" in c.detail
 
 
 def test_mismatch_becomes_health_alert(tmp_path, monkeypatch):
