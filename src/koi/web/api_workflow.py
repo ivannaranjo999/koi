@@ -44,6 +44,7 @@ def _stage_view(st, cfg) -> dict:
     d = _stage_dict(st)
     kind, desc = _derived_kind(st, cfg)
     d["stored_kind"] = st.kind
+    d["mcp"] = list(st.mcp)  # T-370: the stage cards show a health dot per server (and a save keeps the assignment)
     d["kind"] = kind
     d["label"] = workflow_mod.lane_label(st.id, Workflow([st]))
     d["description"] = desc or (workflow_mod.LANES[st.id][1] if st.id in workflow_mod.LANES else "")

@@ -48,3 +48,14 @@ def test_health_has_no_secret_values(web, monkeypatch):
                                 "secrets": {"TOKEN_X": SENTINEL}})
     st, text = api(web, "GET", f"/api/mcp/health?project={name}")
     assert st == 200 and SENTINEL not in text
+
+
+def test_workflow_view_lists_stage_mcp(web):
+    name = _project(web)
+    j(web, "POST", "/api/mcp", {"name": "fs", "command": "npx", "project": name})
+    st, d = j(web, "PUT", "/api/mcp/assign", {"stage": "backlog", "servers": [{"server": "fs"}], "project": name})
+    assert st == 200, d
+    st, d = j(web, "GET", f"/api/projects/{name}/workflow")
+    assert st == 200
+    assert next(s for s in d["stages"] if s["id"] == "backlog")["mcp"] == ["fs"] or \
+        next(s for s in d["stages"] if s["id"] == "backlog")["mcp"][0]["server"] == "fs"
