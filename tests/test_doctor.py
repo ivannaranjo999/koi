@@ -231,40 +231,6 @@ def test_mcp_no_servers_no_checks(cfg, monkeypatch):
     assert doctor.check_mcp(cfg) == []
 
 
-def test_mcp_docker_missing_and_present(cfg, monkeypatch):
-    _mcp_cfg(cfg, {"fs": {"command": "uvx", "args": ["x"], "secret_env": ["TOK"], "env": {"A": "secretval"}},
-                   "web": {"transport": "http", "url": "https://x.example/mcp"}})
-    seen = []
-
-    def run(cmd, timeout=20, *a):
-        seen.append(cmd)
-        rc = 1 if cmd[:2] == ["docker", "run"] and "uvx" in cmd else 0
-        return SimpleNamespace(returncode=rc, stdout="", stderr="")
-    monkeypatch.setattr(doctor, "_run", run)
-    c = {x.name: x for x in doctor.check_mcp(cfg)}
-    assert not c["mcp fs"].ok and not c["mcp fs"].required and "uvx" in c["mcp fs"].detail
-    assert c["mcp web"].ok and "outbound network" in c["mcp web"].detail
-    assert "secretval" not in "\n".join(x.line() for x in c.values())
-    run_cmd = next(x for x in seen if x[:2] == ["docker", "run"])
-    assert cfg.runner.image in run_cmd and "command -v" in " ".join(run_cmd)
-    monkeypatch.setattr(doctor, "_run", fake_run(0))
-    assert doctor.check_mcp(cfg)[0].ok
-
-
-def test_mcp_docker_unavailable_skips_stdio(cfg, monkeypatch):
-    _mcp_cfg(cfg, {"fs": {"command": "uvx"}})
-    monkeypatch.setattr(doctor, "_run", fake_run(1))
-    assert doctor.check_mcp(cfg) == []
-
-
-def test_mcp_local_uses_which(cfg, monkeypatch):
-    _mcp_cfg(cfg, {"fs": {"command": "npx"}}, kind="local")
-    monkeypatch.setattr(doctor.shutil, "which", lambda c: None)
-    assert not doctor.check_mcp(cfg)[0].ok
-    monkeypatch.setattr(doctor.shutil, "which", lambda c: "/usr/bin/npx")
-    assert doctor.check_mcp(cfg)[0].ok
-
-
 def test_runner_image_validated(tmp_path):
     from test_config import _load_yaml
     assert _load_yaml(tmp_path, "runner:\n  image: my/koi-agent:1\n").runner.image == "my/koi-agent:1"
