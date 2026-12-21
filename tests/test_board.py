@@ -161,3 +161,25 @@ def test_split_summary_and_children(tmp_path):
     assert [c.id for c in b.children(p.id)] == ["T-002", "T-003"]
     assert b.split_summary(b.get(p.id)) == "split into T-002, T-003, 1 of 2 done"
     assert b.split_summary(b.get("T-002")) is None
+
+
+def test_header_cache_is_keyed_by_text_and_returns_copies(tmp_path):
+    """T-391: parsed headers are cached by their exact text; a changed file is parsed again, and changing a
+    ticket's meta never changes the cache."""
+    b = Board(tmp_path)
+    t = b.create("One")
+    first = b.get(t.id)
+    first.meta["title"] = "changed in memory"
+    first.meta.setdefault("tags", []).append("x")
+    again = b.get(t.id)
+    assert again.title == "One" and "tags" not in again.meta
+    b.update(t.id, status="review")
+    assert b.get(t.id).status == "review"
+
+
+def test_broken_header_still_reports_line(tmp_path):
+    b = Board(tmp_path)
+    (tmp_path / "T-001-bad.md").write_text("---\nid: T-001\ntitle: [unclosed\n---\nbody\n")
+    broken = b.broken()
+    assert len(broken) == 1 and broken[0].line and b.tickets() == []
+    assert len(b.broken()) == 1  # cached errors are raised again
