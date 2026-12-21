@@ -49,7 +49,8 @@ function mcpCard(s){
   if (own) acts.append(...(s.valid?[el("button",{type:"button",class:"ghost",onclick:()=>{ MCP.form={name:s.name,def:s}; renderMcp(); $("#mcpForm").scrollIntoView&&$("#mcpForm").scrollIntoView({block:"nearest"}); }},"Edit")]:[]),
     el("button",{type:"button",class:"ghost",onclick:()=>{ if (confirm(`Remove server ${s.name}`+(MCP.project?" from this project's entries":"")+`?`+(used.length?` It is used by stage(s) ${used.join(", ")}: unassign first.`:""))) mcpCall(mcpName(s.name),{},"DELETE",`${s.name} removed.`); }},"Remove"));
   else acts.append(el("span",{class:"muted small"},"Defined machine-wide: edit it there. The switch above overrides only on/off for this project."));
-  const hl = mcpHealth(s.name); if (hl) hd.prepend(mcpDot(hl)), meta.push(mcpHealthLine(s.name, hl));
+  const hl = mcpHealth(s.name);
+  if (hl){ hd.prepend(mcpDot(hl)); meta.push(mcpHealthLine(s.name, hl)); }
   return el("div",{class:"mcpcard"}, hd, meta, acts);
 }
 function mcpSecRow(box, name, extra, isSet){
@@ -145,25 +146,31 @@ function mcpDot(h){ return el("span",{class:"mcphealth"}, el("span",{class:"dot 
 function mcpHealthLine(name, h){
   const kids = [el("span",{class:"mcpword "+h.colour}, MCP_WORD[h.colour])];
   if (h.checked_at){ kids.push(el("span",{class:"muted small"}, ` · ${h.latency_ms==null?"":h.latency_ms+" ms · "}${h.tools==null?"":h.tools+" tools · "}checked ${h.checked_at.replace("T"," ").slice(0,16)}`)); }
-  const wait = h.requested && !(MCP.gaveUp||{})[name];
-  const btn = el("button",{type:"button",class:"ghost",id:"mcpTest-"+name,disabled:!!wait,onclick:()=>mcpTestNow(name,btn)}, wait?"checking…":"Test now");
+  const wait = mcpPolls().has(name);
+  if (h.requested && !wait) kids.push(el("span",{class:"muted small"}," · test queued for koi up"));
+  const btn = el("button",{type:"button",class:"ghost",id:"mcpTest-"+name,disabled:wait,"aria-live":"polite",onclick:()=>mcpTestNow(name,btn)}, wait?"checking…":"Test now");
   const row = el("div",{class:"meta mcphrow"}, ...kids, btn);
   if (!h.error) return row;
   return el("div",{}, row, el("details",{class:"mcperr"}, el("summary",{},"Last error"), el("div",{class:"wferr"}, `${h.error_kind||"error"}: ${h.error}`), h.hint?el("div",{class:"muted small"},h.hint):null));
 }
 async function mcpTestNow(name, btn){
   const before = (mcpHealth(name)||{}).checked_at; btn.disabled = true; btn.textContent = "checking…";
-  try{ const r = await api(`${mcpName(name)}/test`, mcpBody({}), "POST"); if (r.warning) toast(r.warning, true); else mcpPoll(name, before); }
-  catch(e){ toast(e.message, true); btn.disabled = false; btn.textContent = "Test now"; }
+  const reset = ()=>{ btn.disabled = false; btn.textContent = "Test now"; };
+  try{ const r = await api(`${mcpName(name)}/test`, mcpBody({}), "POST");
+    if (r.warning){ toast(r.warning, true); reset(); } else mcpPoll(name, before); }
+  catch(e){ toast(e.message, true); reset(); }
 }
+// Names with a poll running in this page; the button shows "checking…" only for these, never from h.requested alone.
+function mcpPolls(){ return MCP.polls || (MCP.polls = new Set()); }
 async function mcpPoll(name, before){
-  MCP.polling = true; MCP.gaveUp = {...MCP.gaveUp}; delete MCP.gaveUp[name];
-  let done = false;
+  if (mcpPolls().has(name)) return;
+  mcpPolls().add(name); let done = false;
   for (let i=0;i<20;i++){
     await new Promise(r=>setTimeout(r,3000));
     try{ MCP.health = (await api("/api/mcp/health"+mcpQ())).servers; }catch(e){ continue; }
     const h = MCP.health[name]; if (!h || (h.checked_at!==before && !h.requested)){ done = true; break; }
   }
-  if (!done) MCP.gaveUp[name] = true;
-  MCP.polling = false; if ($("#tab-mcp") && !MCP.form) renderMcp();
+  mcpPolls().delete(name);
+  if (!done) toast(`No result for ${name} after 60 s. Is koi up running?`, true);
+  if ($("#tab-mcp") && !MCP.form) renderMcp();
 }

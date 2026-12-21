@@ -5,8 +5,7 @@ from koi import config as config_mod, mcp_health
 from koi.store import Store
 from test_supervisor_web import home, make_repo, web  # noqa: F401  (fixtures)
 from test_web_mcp import SENTINEL, api, j
-
-
+from koi.web import common
 
 
 def _project(web):
@@ -57,5 +56,20 @@ def test_workflow_view_lists_stage_mcp(web):
     assert st == 200, d
     st, d = j(web, "GET", f"/api/projects/{name}/workflow")
     assert st == 200
-    assert next(s for s in d["stages"] if s["id"] == "backlog")["mcp"] == ["fs"] or \
-        next(s for s in d["stages"] if s["id"] == "backlog")["mcp"][0]["server"] == "fs"
+    mcp = next(s for s in d["stages"] if s["id"] == "backlog")["mcp"]
+    assert len(mcp) == 1 and (mcp[0] if isinstance(mcp[0], str) else mcp[0]["server"]) == "fs"
+
+
+def test_test_request_warns_when_koi_not_running(web, monkeypatch):
+    name = _project(web)
+    j(web, "POST", "/api/mcp", {"name": "fs", "command": "npx", "project": name})
+    monkeypatch.setattr(common, "read_state", lambda: {"supervisor": {"running": False}})
+    st, d = j(web, "POST", "/api/mcp/fs/test", {"project": name})
+    assert st == 200 and "koi mcp test fs" in d["warning"]
+    monkeypatch.setattr(common, "read_state", lambda: {"supervisor": {"running": True}})
+    st, d = j(web, "POST", "/api/mcp/fs/test", {"project": name})
+    assert st == 200 and "warning" not in d
+
+
+def test_test_request_needs_project(web):
+    assert j(web, "POST", "/api/mcp/fs/test", {})[0] == 400
