@@ -28,6 +28,7 @@ from koi.web.api_board import COLUMN_LABELS, DISK_TTL, MERGE_STAGE_LABELS, _cloc
 from koi.web.api_activity import MAX_SHOTS, SHOT_TYPES, _jobs_engine, _read_snapshot, _shots_dir, actions_view, commit_detail, decisions_view, history, jobs_view, models_view, overhead_view, resolve_action, run_job, shot_file, shots, sweeps_view, transcript  # noqa: F401 (re-exported)
 from koi.web.api_actions import _kind, _priority, detect_repo, device_action, post_action  # noqa: F401 (re-exported)
 from koi.web.api_settings import RESTART_COMMAND, SettingsError, _SKILL_ROLES_PATH, _machine_items, _role_map, _scope_of, _settings_for, _settings_target, _skills_project, save_settings, save_skill_role, settings_view, skills_view  # noqa: F401 (re-exported)
+from koi.web.api_mcp_health import mcp_health_view, mcp_test_request  # noqa: F401
 from koi.web.api_mcp import _MCP_FIELDS, _mcp_action, _mcp_assign, _mcp_definition, _mcp_own, _mcp_scope, _mcp_secrets, _mcp_users, _mcp_validated, _mcp_write, mcp_action, mcp_view  # noqa: F401 (re-exported)
 from koi.web.api_workflow import LEGEND, STAGE_KEYS, _AGENT_ONLY, _derived_kind, _release_block, _role_file, _role_name, _stage_dict, _stage_view, _workflow_state, reset_role, role_diff, role_view, roles_view, save_role, save_workflow, workflow_view  # noqa: F401 (re-exported)
 from koi import __version__, devices, lan as lan_mod, config as config_mod, ops  # noqa: F401
@@ -98,6 +99,9 @@ class LanConfig:
         days = os.environ.get("KOI_DEVICE_DAYS", "").strip()
         return cls(int(raw), os.environ.get("KOI_LAN_HOSTS", "").split(","),
                    ttl_days=int(days) if days.isdigit() and int(days) > 0 else 30)
+
+
+MCP_TEST = re.compile(r"/api/mcp/([^/]+)/test")
 
 
 def make_handler(token: str, lan: "LanConfig | None" = None):
@@ -231,6 +235,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 if path == "/api/queue":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, queue_view((q.get("project") or [None])[0]))
+                if path == "/api/mcp/health":
+                    q = parse_qs(urlparse(self.path).query)
+                    return self._json(200, mcp_health_view((q.get("project") or [None])[0]))
                 if path == "/api/mcp":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, mcp_view((q.get("project") or [None])[0]))
@@ -265,6 +272,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 q = parse_qs(urlparse(self.path).query)
                 if "project" in q and "project" not in body:
                     body["project"] = q["project"][0]
+                tm = MCP_TEST.fullmatch(path)
+                if tm and self.command == "POST":
+                    return self._json(200, mcp_test_request(body.get("project"), unquote(tm.group(1))))
                 self._json(200, device_action(path) if path.startswith("/api/devices/")
                            else post_action(path, body, self.command))
             except ApiError as e:
