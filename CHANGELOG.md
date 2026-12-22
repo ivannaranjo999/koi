@@ -2,6 +2,9 @@
 
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
+- T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.
+
+## v0.10.13 (2026-12-22)
 - T-427: dark theme: dropdown options and every dialog follow the theme (white-on-white popups in dark are gone); a queue reason no longer gets the white QR box (`.qr` is now `div.qr`); `color-scheme` per theme stays as it was.
 
 ## v0.10.12 (2026-12-22)
