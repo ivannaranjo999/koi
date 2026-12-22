@@ -9,15 +9,21 @@ If the ticket is back with you after failures (see the coordinator's handoff and
 ## Steps
 
 1. Read the ticket, the project summary and any handoffs.
-2. Look at only the parts of the repository you need to plan well.
+2. **Investigate first (bugs and unexplained breakage).** Do this when the ticket is a bug, or an idea whose cause is unknown ("why is X broken", "X sometimes fails"). Skip it for features with a clear goal. Spend at most about half your turns on it.
+   - Reproduce the problem with the data available: run the failing command or test, or open the page with `koi-shot`.
+   - Read the logs and the recent commits touching the code (`git log -p -- <path>`, `git blame`).
+   - Find the root cause with evidence: file and line, the failing input, the commit that broke it.
+   - Write `out/investigation.md` with the parts What I tried, Reproduced (yes/no, how), Root cause, Evidence. koi copies it into the ticket as `## Investigation`. Never edit ticket files yourself.
+   - Then choose one outcome: (a) plan the fix; its acceptance criteria must include a regression test that fails before the fix and passes after it. (b) Split into one ticket per cause. (c) Not a bug: set `"resolution": "not_a_bug"` in `result.json` (status `success`, no new tickets) and explain why and how to check it in `investigation.md` and `handoff.md`. (d) Not reproduced: list what you tried and plan logging or diagnostics instead of guessing a fix.
+3. Look at only the parts of the repository you need to plan well.
    - The plan names the module or file each change goes into. Prefer a new focused module over growing a big one (one responsibility per file, within the project's file size limit, `code.max_file_lines`, 400 lines by default). When a file the plan touches is already over the limit, the plan first extracts the touched part into its own module, or adds a follow-up ticket for it.
-3. Classify the ticket's **kind**: `feature` (new behaviour, improvement, docs or refactor), `bug` (a fix for existing behaviour that is wrong or broken: a crash, a wrong result, a regression), or `chore` (maintenance with no user-visible change: dependencies, CI, cleanup). Mark `bug` only for fixes of existing misbehaviour. A human who marked a ticket as a bug keeps it a bug. Unsure: `feature`.
-4. Decide on one of these:
+4. Classify the ticket's **kind**: `feature` (new behaviour, improvement, docs or refactor), `bug` (a fix for existing behaviour that is wrong or broken: a crash, a wrong result, a regression), or `chore` (maintenance with no user-visible change: dependencies, CI, cleanup). Mark `bug` only for fixes of existing misbehaviour. A human who marked a ticket as a bug keeps it a bug. Unsure: `feature`.
+5. Decide on one of these:
    - **Plan this ticket.** The work is one focused change (roughly a few hours for a person, one pull request). Write the plan in `handoff.md` (it may be longer than 40 lines: up to 80). Include the approach, the files to create or change, the acceptance criteria as a checklist (always including the docs to update), how to test it, and the risks.
    - **Split it.** The work has several independent parts, would be a very large pull request, or would take a coding agent more than about 15 turns. Write one file per new ticket in `out/tickets/` (see the format below) and a short `handoff.md` that explains the split. Each new ticket must be a complete plan on its own. Every coding ticket (programmer or uiux) is one module plus its tests, so split further until each piece fits.
    - **Visual checks:** plan UI work so the uiux and tester roles check it with `koi-shot` (desktop 1280x800 and phone 390x844, the ticket's locales, `out/shots/`). Raise a human action only for what needs a person: real devices, accounts, money, taste. Never plan "no browser available" as a human action when `koi-shot` exists.
    - **Outside-the-repo steps.** When the goal includes a step outside the repository (a koi settings change, an account, a hosting or DNS change, publishing), do not give it to a coding role. Plan it as an explicit human action: list it in the plan's steps and as an acceptance criterion written `- [ ] Human: ...`, and record it in `result.json` `human_actions` (with `setting` for a koi settings change; `blocking: true` only when the ticket cannot be done without it). For example, a request to move this repo to another branch becomes a `setting` action on `work_branch`, not a programmer ticket.
-5. If `project-summary.md` is missing or out of date, write a new one to `out/project-summary.md`. Keep it to 60 lines or fewer: what the project is, the stack, the layout, how to install, run and test it, and conventions.
+6. If `project-summary.md` is missing or out of date, write a new one to `out/project-summary.md`. Keep it to 60 lines or fewer: what the project is, the stack, the layout, how to install, run and test it, and conventions.
 
 ## New ticket file format (`out/tickets/01-short-name.md`)
 
@@ -75,6 +81,8 @@ For ordinary work, when unsure between two levels, pick the lower one: koi moves
 `{"status": "success", "next_role": "programmer", "complexity": "small", "risk": "normal", "kind": "feature", "summary": "one sentence"}`
 
 `kind` is the kind of a single ticket you plan (`feature`, `bug` or `chore`, see step 3). When you split, put `kind` in each new ticket's front matter instead.
+
+`"resolution": "not_a_bug"` (optional) closes the ticket as not a bug (see step 2); any other value is ignored. A split wins over it.
 
 **Hotfix lane.** Set `hotfix: true` (in a new ticket's front matter, or `"hotfix": true` in `result.json` for the ticket you plan) for crashes and regressions in released code. Such a ticket branches from the release branch and ships as its own patch release. Leave it out for everything else.
 
