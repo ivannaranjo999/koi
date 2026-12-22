@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-402: each tool gets its own login in a run: codex runs get `OPENAI_API_KEY` (by name) and the host `~/.codex/auth.json` (or `$CODEX_HOME`) read-only (mounted in Docker, symlinked locally) instead of Claude's secret. `OPENAI_API_KEY` joins the secrets list; `koi doctor` accepts the auth file.
+- T-376: an agent's bad YAML never crashes koi or loses the run: unquoted `key: a: b` front matter values are repaired as text, unreadable planner ticket files fail the run (`bad_output`, file and line), and an error while finishing a run keeps it (`finish_error`) and asks a human.
 
 ## v0.10.11 (2026-12-22)
 - The agent image uses Claude Code 2.1.355: the `sonnet` and `opus` aliases now run Claude Sonnet 5.6 and Opus 5.6 (same prices as 5.5); `haiku` stays Haiku 5.5. Rebuild with `koi system image build`.
