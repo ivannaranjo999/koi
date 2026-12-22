@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.
+- T-444: a passed full check is kept when the work branch moves: the check runs on the merged tree, a running check's branch is not refreshed, and only overlapping non-union files make koi test again.
 
 - The same pause now shows the same time in the dashboard queue and banner: stored and API texts carry UTC timestamps that the browser formats; the CLI and Telegram show local time (T-440).
 
