@@ -301,3 +301,23 @@ def test_container_start_and_kernel_modules(cfg, monkeypatch):
     monkeypatch.setattr(runner_health, "kernel_mismatch", lambda *a, **k: None)
     c = {x.name: x for x in doctor.check_runner(cfg)}
     assert c["container start"].ok and c["kernel modules"].ok
+
+
+class _FakeRunner:
+    def __init__(self, text, code=0):
+        self.text, self.code, self.cmds = text, code, []
+
+    def run_command(self, repo, command, timeout_s, name=None, cpus=None):
+        self.cmds.append(command)
+        return self.code, self.text
+
+
+def test_ci_runtimes_are_checked_in_the_agent_image(cfg):
+    """T-395: with the docker runner koi ci-check runs in the agent image, so the host's pythons do not matter."""
+    ok = doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\nhave:uv\n"))
+    assert ok[0].ok and "3.13 via uv in the agent image" in ok[0].detail
+    both = doctor._ci_runtimes_in_image(cfg, "python", ["3.11"], _FakeRunner("have:python3.11\n"))
+    assert both[0].ok and both[0].detail == "in the agent image"
+    bad = doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\n"))
+    assert not bad[0].ok and "3.13" in bad[0].detail and not bad[0].required
+    assert doctor._ci_runtimes_in_image(cfg, "python", ["3.13"], _FakeRunner("", code=125)) == []

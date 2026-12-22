@@ -80,11 +80,15 @@ def test_doctor_check_ci(repo, tmp_path, monkeypatch):
     monkeypatch.setattr("shutil.which", lambda n: None)
     monkeypatch.setattr(doctor, "smoke_check_command", lambda cfg, runner=None: (False, "cannot start: no docker"))
     cfg = Config(name="p", repo=repo, dir=tmp_path)
+    cfg.runner.kind = "local"  # the host's pythons count only with the local runner
     cs = {c.name: c for c in doctor.check_ci(cfg)}
     assert "koi ci-check" in cs["check command"].detail
     assert not cs["check command"].ok and "no docker" in cs["check command"].detail
     assert "3.99" in cs["ci python"].detail
     assert not cs["ci python installed"].ok and not cs["ci python installed"].required
+    cfg.runner.kind = "docker"  # docker runner: asked inside the agent image instead (docker down: no check)
+    monkeypatch.setattr(doctor, "_ci_runtimes_in_image", lambda c, n, v: [doctor.Check("ci python installed", True, "x")])
+    assert {c.name: c for c in doctor.check_ci(cfg)}["ci python installed"].ok
 
 
 def test_install_of_test_tool_is_not_a_test(tmp_path):

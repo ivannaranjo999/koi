@@ -146,3 +146,23 @@ def test_engine_size_check_error_never_blocks(cfg, monkeypatch):
     run_until_quiet(e)
     assert e.board.get(t.id).status != "failed"
     assert any(ev["kind"] == "size_check_error" for ev in e.store.events_of_kind("size_check_error"))
+
+
+def test_vendored_and_generated_files_have_no_limit(tmp_path):
+    """T-395: files marked linguist-vendored or linguist-generated in .gitattributes are not the project's code."""
+    import subprocess
+    from types import SimpleNamespace
+
+    from koi import codesize
+    r = tmp_path / "r"
+    r.mkdir()
+    subprocess.run(["git", "init", "-q", "-b", "main"], cwd=r, check=True)
+    (r / "lib").mkdir()
+    (r / "lib" / "big.py").write_text("x = 1\n" * 50)
+    (r / "gen.py").write_text("x = 1\n" * 50)
+    (r / "own.py").write_text("x = 1\n" * 50)
+    (r / ".gitattributes").write_text("lib/** linguist-vendored\ngen.py linguist-generated=true\n")
+    subprocess.run(["git", "add", "."], cwd=r, check=True)
+    code = SimpleNamespace(max_file_lines=10, max_test_file_lines=10, size_exclude=[])
+    assert [p for p, _, _ in codesize.over_limit(r, code)] == ["own.py"]
+    assert codesize.vendored(r, ["lib/big.py", "gen.py", "own.py"]) == {"lib/big.py", "gen.py"}

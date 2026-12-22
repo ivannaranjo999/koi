@@ -27,7 +27,8 @@ from koi.detect import parallel_verify, verify_cpu_count
 
 KEEP_ENV = ("PATH", "LANG", "LC_ALL", "TERM", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE",
             "PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "PIP_CERT", "HTTP_PROXY", "HTTPS_PROXY",
-            "NO_PROXY", "http_proxy", "https_proxy", "no_proxy")
+            "NO_PROXY", "http_proxy", "https_proxy", "no_proxy",
+            "PIP_CACHE_DIR", "UV_CACHE_DIR", "UV_PYTHON_INSTALL_DIR")  # download caches only (see runners.docker)
 COVERS_PREFIX = "koi-ci-covers: "
 _TOOL = {"node": "node", "go": "go"}
 _PYISH = re.compile(r"\b(pip3?|python3?|pytest|tox|poetry|uv)\b")
