@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-402: each tool gets its own login in a run: codex runs get `OPENAI_API_KEY` (by name) and the host `~/.codex/auth.json` (or `$CODEX_HOME`) read-only (mounted in Docker, symlinked locally) instead of Claude's secret. `OPENAI_API_KEY` joins the secrets list; `koi doctor` accepts the auth file.
+- T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.
 
 ## v0.10.13 (2026-12-22)
 - T-427: dark theme: dropdown options and every dialog follow the theme (white-on-white popups in dark are gone); a queue reason no longer gets the white QR box (`.qr` is now `div.qr`); `color-scheme` per theme stays as it was.
