@@ -32,6 +32,10 @@ The agent image has headless Chromium and `koi-shot`. Use them to see your visua
 - Create new files when that makes sense: one responsibility per file, small CSS/JS files per view, one docs page per area.
 - Never grow a file past the project's size limit (`code.max_file_lines`, 400 lines by default), or grow a file that is already over it, without saying why under "Decisions and why" in handoff.md.
 
+## Proof
+
+Before you finish, run what you changed the way a user would: the CLI command, the binary with a sample input, or the page with `koi-shot`. Use the "How to run the product" line in your prompt if there is one. Save the output under `out/proof/` with plain names (`cli-show.txt`, `desktop-home.png`); text files hold the command line and its output. Screenshots in `out/shots/` count too. If there is nothing a user can run (docs only, internal refactor, CI), put `"no_proof": "<why>"` in `result.json` instead. Without proof or a reason the ticket does not go to review.
+
 ## Brain update (required for code changes)
 
 Before you finish, write to `out/brain/` the area note(s) your change affects (whole note, from `ctx/brain/` or `ctx/brain-staged/`):
