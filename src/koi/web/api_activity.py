@@ -22,7 +22,7 @@ def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
     for name in ([project] if project else config_mod.projects()):
         try:
             for d in Store(common.load_project(name).db_path).decisions(normalize_id(ticket) if ticket else None, limit):
-                out.append({**d, "project": name, "text": ops.decision_text(d, ticket=False), "ts": _iso_local(d["ts"])})
+                out.append({**d, "project": name, "text": ops.decision_text(d, ticket=False, raw=True), "ts": _iso_local(d["ts"])})
         except Exception:
             if project:
                 raise
