@@ -423,8 +423,14 @@ def _build(cls, data: dict[str, Any] | None):
     return cls(**data)
 
 
+def _yaml_off(value: Any) -> Any:
+    """YAML 1.1 reads an unquoted `off` as False; enum modes take it as "off"."""
+    return "off" if value is False else value
+
+
 def _build_proof(raw: Any) -> ProofConfig:
     p = _build(ProofConfig, raw)
+    p.mode = _yaml_off(p.mode)
     if p.mode not in PROOF_MODES:
         raise ValueError(f"proof.mode must be one of {', '.join(PROOF_MODES)}, not {p.mode!r}")
     return p
@@ -432,6 +438,7 @@ def _build_proof(raw: Any) -> ProofConfig:
 
 def _build_issues(raw: Any) -> IssuesConfig:
     i = _build(IssuesConfig, raw)
+    i.mode = _yaml_off(i.mode)
     if i.mode not in ("off", "mirror"):
         raise ValueError(f"issues.mode must be off or mirror, not {i.mode!r}")
     if i.provider not in ("", "github", "gitea", "gitlab", "forgejo"):
