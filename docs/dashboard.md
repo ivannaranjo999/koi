@@ -57,3 +57,7 @@ On the computer, the header shows `LAN: on · <address>` while the LAN is on. Th
 What is exposed: the same dashboard (board, runs, settings, actions) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request needs the paired-device cookie; the local port is unchanged.
 
 **Risk: plain HTTP on Wi-Fi.** The connection is not encrypted. Anyone on the same network who can watch the traffic can steal the cookie and act as you, including starting work that spends your budget. Use it only on a network you trust (not a café or office guest Wi-Fi), and revoke devices you no longer use. Tailscale or self-signed HTTPS are possible future options. `koi doctor` warns while `dashboard_lan` is on.
+
+## Times in API texts
+
+Sentences from the API, `state.json` and `--json` output carry UTC timestamps (`2026-12-22T20:23+00:00`). The page formats them in the viewer's timezone, so the queue and the banner agree even when the container runs in UTC. The CLI and Telegram show the host's local time.
