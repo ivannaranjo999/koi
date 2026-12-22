@@ -9,7 +9,10 @@ dashboard's Workflow page for one stage. The dropdowns list `executors.project_n
 ## Agent image
 The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):
 `koi system image build --tools claude,codex`. The image gets a `koi.tools` label so `koi update` rebuilds with the same
-list. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
+list. The tools come from config: every enabled project's `tool`, `fallback_tool` and stage `tool` (`src/koi/image_tools.py`),
+always joined with the tools the image already has, so a rebuild never drops one. Without `--tools`, `image build` uses
+that list and prints `tools: claude,codex (from config)`. When config needs a tool the image lacks, the `image_rebuild`
+idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi system image build --tools claude,codex`. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
 `src/koi/agent_image/Dockerfile` and its name to `IMAGE_TOOLS` in `runners/docker.py`. A user image set in
 `runner.image` (built elsewhere, no `koi.code` label) is never rebuilt by koi.
 
