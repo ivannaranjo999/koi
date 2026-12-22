@@ -33,7 +33,7 @@ def _docker(inspect, probe_rc=0, calls=None):
 
 def test_current_with_browser():
     st = lifecycle.image_state("x", _run_with(f"{docker_runner.agent_image_hash()}|1\n"))
-    assert st == {"exists": True, "stale": False, "browser": True, "label_missing": False, "browser_unknown": False}
+    assert st == {"exists": True, "stale": False, "browser": True, "label_missing": False, "browser_unknown": False, "missing_tools": []}
 
 
 def test_stale():
@@ -51,14 +51,14 @@ def test_labelled_without_browser_never_probes():
 def test_missing_browser_label_with_koi_shot_probes_true():
     calls = []
     st = lifecycle.image_state("x", _docker(f"{docker_runner.agent_image_hash()}||sha256:a", probe_rc=0, calls=calls))
-    assert st == {"exists": True, "stale": False, "browser": True, "label_missing": True, "browser_unknown": False}
+    assert st == {"exists": True, "stale": False, "browser": True, "label_missing": True, "browser_unknown": False, "missing_tools": []}
     probe = [c for c in calls if c[:2] == ["docker", "run"]]
     assert probe == [["docker", "run", "--rm", "--entrypoint", "sh", "x", "-c", "command -v koi-shot"]]
 
 
 def test_missing_browser_label_without_koi_shot_is_false():
     st = lifecycle.image_state("x", _docker("old||sha256:b", probe_rc=1))
-    assert st == {"exists": True, "stale": True, "browser": False, "label_missing": True, "browser_unknown": False}
+    assert st == {"exists": True, "stale": True, "browser": False, "label_missing": True, "browser_unknown": False, "missing_tools": []}
 
 
 def test_probe_is_cached_per_image_id_across_cache_expiry():
@@ -121,7 +121,7 @@ def test_old_image_without_browser_label_is_probed_not_false():
 
 def test_missing_image_and_no_docker():
     assert lifecycle.image_state("a", _run_with("", rc=1)) == {"exists": False, "stale": False, "browser": False,
-                                                        "label_missing": False, "browser_unknown": False}
+                                                        "label_missing": False, "browser_unknown": False, "missing_tools": []}
 
     def boom(cmd, **kw):
         raise FileNotFoundError("docker")
@@ -156,9 +156,10 @@ def test_cache():
     run = _run_with("old|1", calls=calls)
     lifecycle.image_state("x", run, now=lambda: t[0])
     lifecycle.image_state("x", run, now=lambda: t[0] + 30)
-    assert len(calls) == 1
+    state_calls = lambda: [c for c in calls if "koi.code" in c[4]]  # the koi.tools lookup is a second call
+    assert len(state_calls()) == 1
     lifecycle.image_state("x", run, now=lambda: t[0] + 61)
-    assert len(calls) == 2
+    assert len(state_calls()) == 2
 
 
 def test_build_sets_labels(monkeypatch):

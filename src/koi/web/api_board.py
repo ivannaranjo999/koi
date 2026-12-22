@@ -11,7 +11,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, autoideas, lifecycle, config as config_mod, workflow as workflow_mod, depgraph, gitops, overhead, ops, pause as pause_mod, paths
+from koi import __version__, autoideas, image_tools, lifecycle, config as config_mod, workflow as workflow_mod, depgraph, gitops, overhead, ops, pause as pause_mod, paths
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
@@ -215,9 +215,13 @@ def overview() -> dict:
         ist = lifecycle.image_state(f"{lifecycle.AGENT_IMAGE_REPO}:latest")
     except Exception:
         ist = {"exists": False, "stale": False, "browser": False, "label_missing": False, "browser_unknown": False}
-    needs_rebuild = ist["exists"] and (ist["stale"] or ist.get("label_missing"))
+    miss = ist["exists"] and ist.get("missing_tools") or []
+    needs_rebuild = ist["exists"] and (ist["stale"] or ist.get("label_missing") or bool(miss))
     image = {"stale": bool(needs_rebuild), "browser": ist["browser"],
-             "warning": (lifecycle.STALE_IMAGE_TEXT if ist["stale"] else lifecycle.STALE_LABEL_TEXT) if needs_rebuild else None}
+             "warning": (lifecycle.STALE_IMAGE_TEXT if ist["stale"] else lifecycle.STALE_LABEL_TEXT if ist.get("label_missing")
+                         else image_tools.missing_text(miss, image_tools.configured_tools(lifecycle.image_label(
+                             f"{lifecycle.AGENT_IMAGE_REPO}:latest", key="koi.tools") or None))) if needs_rebuild else None,
+             "missing_tools": miss}
     return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
             "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False), "speed": speed,
             "projects": projects, "requests": results, "disk": disk_usage(),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-402: each tool gets its own login in a run: codex runs get `OPENAI_API_KEY` (by name) and the host `~/.codex/auth.json` (or `$CODEX_HOME`) read-only (mounted in Docker, symlinked locally) instead of Claude's secret. `OPENAI_API_KEY` joins the secrets list; `koi doctor` accepts the auth file.
+- T-401: the agent image carries every configured tool. `tool`, `fallback_tool` and stage tools in config decide the image's tools (union with the image's `koi.tools` label, never dropped); `koi system image build` without `--tools` uses them, the `image_rebuild` job and `koi update` rebuild with them, and the dashboard banner names a missing tool and the full command.
 
 ## v0.10.10 (2026-12-22)
 - T-395: `koi doctor` checks the CI runtimes where `koi ci-check` runs (inside the agent image with the docker runner; python versions uv can fetch count as available), not on the host. Full checks keep uv's pythons and pip's downloads in `~/.koi/state/cache/ci` instead of downloading them every time. The code size check skips files marked `linguist-vendored` or `linguist-generated` in `.gitattributes` (the bundled ui-ux-pro-max skill is marked). Ticket header parsing moved to `frontmatter.py`.
