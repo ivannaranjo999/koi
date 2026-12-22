@@ -67,7 +67,7 @@ def test_manual_pause_says_paused_by_you(cfg):
     e.store.set("paused", "1")
     e.tick()
     assert "Paused by you" in ops.status_text(cfg, e.store, e.board, True)
-    assert "paused by you" in queue.render_text(queue.load(e.store)).splitlines()[0]
+    assert "Paused by you." in queue.render_text(queue.load(e.store)).splitlines()[0]
     assert ops.speed_info(None, 0, 2, pause=pause.pause_state(e.store))["text"].startswith("Paused by you")
 
 
