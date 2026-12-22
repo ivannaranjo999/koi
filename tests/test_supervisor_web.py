@@ -616,7 +616,7 @@ def test_no_dash_local_history_message():
 def test_broken_ticket_does_not_break_dashboard(web, home):
     board_dir = paths.board_dir("webby")
     board_dir.mkdir(parents=True, exist_ok=True)
-    (board_dir / "T-061-bad.md").write_text("---\nid: T-061\ntitle: a: b\n---\n\nbody\n")
+    (board_dir / "T-061-bad.md").write_text("---\nid: T-061\ntitle: [a\n---\n\nbody\n")
     status, body = call(web + "/api/projects/webby")
     data = json.loads(body)
     assert status == 200 and data["broken"][0]["file"] == "T-061-bad.md" and data["broken"][0]["line"] == 3
@@ -631,7 +631,7 @@ def test_broken_unreleased_ticket_does_not_break_project_detail(web, home):
     t = b.create("Shipped thing")
     b.update(t.id, status="done")
     Store(cfg.db_path).set("unreleased_tickets", json.dumps([t.id]))
-    t.path.write_text(f"---\nid: {t.id}\ntitle: a: b\nstatus: done\n---\n")
+    t.path.write_text(f"---\nid: {t.id}\ntitle: [a\nstatus: done\n---\n")
     status, body = call(web + "/api/projects/webby")
     assert status == 200 and json.loads(body)["release"]["unreleased"] == []
 
