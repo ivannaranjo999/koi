@@ -144,8 +144,19 @@ def _probe_browser(image: str, image_id: str, run=subprocess.run,
     return has
 
 
+def _missing_tools(image: str, run) -> list[str]:
+    """Configured tools the image lacks (its `koi.tools` label vs config); [] when config cannot be read."""
+    from koi import image_tools
+
+    try:
+        label = image_label(image, run, "koi.tools") or None
+        return image_tools.missing_tools(label, image_tools.configured_tools(label))
+    except Exception:
+        return []
+
+
 def image_state(image: str, run=subprocess.run, now: Callable[[], float] = time.monotonic) -> dict:
-    """`{exists, stale, browser, label_missing, browser_unknown}` for an agent image; never raises (no docker or no
+    """`{exists, stale, browser, label_missing, browser_unknown, missing_tools}` for an agent image; never raises (no docker or no
     image: exists False).
 
     stale = its `koi.code` label differs from the hash of `agent_image/`; browser = the `koi.browser` label is 1,
@@ -156,7 +167,8 @@ def image_state(image: str, run=subprocess.run, now: Callable[[], float] = time.
     hit = _IMAGE_CACHE.get(image)
     if hit and now() - hit[0] < IMAGE_CACHE_SECONDS:
         return dict(hit[1])
-    state = {"exists": False, "stale": False, "browser": False, "label_missing": False, "browser_unknown": False}
+    state = {"exists": False, "stale": False, "browser": False, "label_missing": False, "browser_unknown": False,
+             "missing_tools": []}
     try:
         p = run(["docker", "image", "inspect", "-f",
                  '{{ index .Config.Labels "koi.code" }}|{{ index .Config.Labels "koi.browser" }}|{{ .Id }}', image],
@@ -170,7 +182,8 @@ def image_state(image: str, run=subprocess.run, now: Callable[[], float] = time.
             probed = _probe_browser(image, image_id, run, now) if label_missing else None
             state = {"exists": True, "stale": code != docker_runner.agent_image_hash(),
                      "browser": bool(probed) if label_missing else browser == "1",
-                     "label_missing": label_missing, "browser_unknown": label_missing and probed is None}
+                     "label_missing": label_missing, "browser_unknown": label_missing and probed is None,
+                     "missing_tools": _missing_tools(image, run)}
     except (OSError, subprocess.SubprocessError):
         pass
     _IMAGE_CACHE[image] = (now(), state)
@@ -183,6 +196,7 @@ def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
 
     Keeps the image's browser choice (probed from the image when the label is missing). Returns a one-line
     result; raises RuntimeError when the build or retag fails (the old image stays)."""
+    from koi import image_tools
     from koi.runners import docker as docker_runner
 
     build = build or docker_runner.build_image
@@ -196,25 +210,26 @@ def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
     st = image_state(image, run)
     if not st["exists"]:
         return f"{image}: not built here; nothing to do"
-    if not st["stale"] and not st["label_missing"]:
+    if not st["stale"] and not st["label_missing"] and not st["missing_tools"]:
         return f"{image}: up to date"
     if st["browser_unknown"]:  # rebuilding now would drop koi-shot for good (the new image is labelled 0)
         raise RuntimeError(f"{image}: could not probe the image for koi-shot (docker error); image kept, will retry")
     browser = st["browser"]
     tmp = f"{image}-new" if ":" in image else f"{image}:new"
-    try:
-        tools = docker_runner.parse_tools(image_label(image, run, "koi.tools") or None)
-    except ValueError:
-        tools = None  # a label koi does not know: rebuild with the default (claude only)
-    if (build(tmp, browser, tools=tools) if tools else build(tmp, browser)) != 0:
+    label = image_label(image, run, "koi.tools") or None
+    tools = image_tools.configured_tools(label)
+    kw = {"tools": tools} if image_tools.label_valid(label) or tools != ["claude"] else {}  # else the old call
+    if build(tmp, browser, **kw) != 0:
         raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi system image build` to see why)")
     p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
     if p.returncode != 0:
         raise RuntimeError(f"retag {tmp} -> {image} failed; {image} kept")
     run(["docker", "rmi", tmp], capture_output=True, text=True)
     _IMAGE_CACHE.pop(image, None)
-    why = "stale" if st["stale"] else "no koi.browser label"
-    return f"{image}: rebuilt ({'with' if browser else 'without'} browser; {why})"
+    why = "stale" if st["stale"] else "no koi.browser label" if st["label_missing"] else "tools changed"
+    added = image_tools.missing_tools(label, tools)
+    return f"{image}: rebuilt ({'with' if browser else 'without'} browser; {why}" + (
+        f"; added {', '.join(added)})" if added else ")")
 
 
 def docker_ok(run=subprocess.run) -> bool:
@@ -237,6 +252,7 @@ def agent_images() -> list[str]:
 
 def rebuild_agent_images(run=subprocess.run, build=None, say=print) -> list[str]:
     """Rebuild existing agent images whose koi.code label differs from the shipped files. Returns rebuilt tags."""
+    from koi import image_tools
     from koi.runners import docker as docker_runner
 
     build = build or docker_runner.build_image
@@ -250,10 +266,10 @@ def rebuild_agent_images(run=subprocess.run, build=None, say=print) -> list[str]
             say(f"agent image {tag}: up to date")
             continue
         say(f"agent image {tag}: rebuilding (agent_image/ changed)")
-        try:
-            tools = docker_runner.parse_tools(image_label(tag, run, "koi.tools") or None)
-        except ValueError:
-            tools = None  # a label koi does not know: rebuild with the default (claude only)
+        tlabel = image_label(tag, run, "koi.tools") or None
+        tools = image_tools.configured_tools(tlabel)
+        if not image_tools.label_valid(tlabel) and tools == ["claude"]:
+            tools = None  # no label, claude only: the Dockerfile default
         if (build(tag, tools=tools) if tools else build(tag)) != 0:
             say(f"agent image {tag}: build failed; run `koi system image build --tag {tag}`")
         else:
