@@ -520,3 +520,15 @@ def test_both_windows_pace_stricter_leads_other_in_also(cfg, tmp_path):
     g = _weekly(cfg, tmp_path, 40, 2, session=60).gate()
     assert g.allowed == 0 and g.cause == "week_pace"
     assert g.also and "session" in g.also and "week" not in g.also
+
+
+def test_both_windows_over_the_line_names_the_later_reset(cfg, tmp_path):
+    gate = _sub(cfg, tmp_path, session=95, week=92).gate()  # week resets days after the session
+    assert gate.allowed == 0 and gate.window == "week" and gate.line == round((1 - cfg.billing.reserve_for_me) * 100)
+
+
+def test_slow_band_covering_the_whole_line_with_no_window_left_does_not_crash(cfg, tmp_path):
+    cfg.billing.slow_band = 1.0
+    b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: usage.Usage(), clock=lambda: NOW)
+    gate = b.gate()
+    assert gate.allowed == 1 and gate.window == "" and gate.line is None

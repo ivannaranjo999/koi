@@ -134,13 +134,14 @@ class SubscriptionBudget:
         rest = [w for w in u.windows if id(w) not in covered]
         fixed = max((w.pct for w in rest), default=0.0)
         if fixed >= slow_at:
-            top = max(rest, key=lambda w: w.pct)
+            top = max(rest, key=lambda w: w.pct, default=None)  # None: pacing covers all, slow_at 0
             return Gate(1, f"usage {u.summary()}: slowing to 1 agent", kind="slow_band",
                         message=f"Slowed to 1 of {b.max_parallel} agents: usage {u.summary()} is within "
                                 f"{b.slow_band * 100:.0f}% of the {stop_at:.0f}% line (billing.slow_band)",
                         setting="billing.slow_band",
                         numbers=f"usage {u.summary()} is within {b.slow_band * 100:.0f}% of the {stop_at:.0f}% line",
-                        window="session" if top is u.session else "week", line=round(stop_at))
+                        window="" if top is None else "session" if top is u.session else "week",
+                        line=None if top is None else round(stop_at))
         if paced:
             return paced
         return Gate(b.max_parallel, f"usage {u.summary()}", kind="full",

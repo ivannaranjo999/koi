@@ -6,6 +6,7 @@ from engine_helpers import FixedBudget, happy_agent, make_engine
 from koi import ops, pause, queue
 from koi.budget import Gate
 from koi.store import Store
+from koi.web import api_board, server
 
 NUMBERS = "week 79% used, 69% of the week passed, 10 ahead"
 
@@ -105,3 +106,16 @@ def test_overview_pause_fallback_for_old_state_json():
     assert pause.overview_pause({}, [{"paused_until": later}, {"paused_until": None}]) is None
     given = {"by": "week_pace", "until": later, "numbers": "n", "cause": "week_pace"}
     assert pause.overview_pause({"pause": given}, []) is given
+
+
+def test_cli_api_overview_and_queue_give_the_same_headline(cfg):
+    e, _ = _paused_engine(cfg)
+    queued = queue.load(e.store)["now"]["limit"]["text"]
+    p = pause.pause_state(e.store)
+    server.state_path().parent.mkdir(parents=True, exist_ok=True)
+    server.state_path().write_text(json.dumps({
+        "supervisor": {"running": True, "updated": dt.datetime.now(dt.timezone.utc).isoformat()},
+        "projects": {}, "speed": {"running": 0, "max": 2, "pause": p}}))
+    api = api_board.overview()["speed"]["text"]
+    cli = ops.speed_info(None, running=0, mx=2, pause=p)["text"]
+    assert api == cli == queued and api.startswith("Paused: week usage ahead of pace. Resuming ")

@@ -14,7 +14,6 @@ from koi import reason
 LABEL = {"you": "Paused by you", "week_pace": "Paused by week pacing", "session_pace": "Paused by session pacing",
          "usage_line": "Paused by the usage limit", "unknown_usage": "Paused: koi cannot read your usage",
          "api_cap": "Paused by the API budget", "usage_pause": "Paused for usage"}
-YOU_HINT = "resume with koi resume or Resume on the board"
 USAGE_CAUSES = tuple(k for k in LABEL if k != "you")
 
 
