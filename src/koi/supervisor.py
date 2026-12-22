@@ -562,7 +562,7 @@ class Supervisor:
             "gate_info": self.last_gate_info,
             "speed": self._safe_speed(),
             "usage": None if not usage else {
-                "summary": usage.summary(),
+                "summary": usage.summary(raw=True),
                 "windows": [{"name": "session" if i == 0 and usage.session else "week", "pct": w.pct,
                              "resets": w.resets.isoformat() if w.resets else None}
                             for i, w in enumerate(usage.windows)],

@@ -13,9 +13,12 @@ from typing import Any
 from koi import brain as brain_mod
 from koi import gitops, human_actions
 from koi import pause as pause_mod
+from koi import times
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.board import Board, Ticket
+from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
+                       gate_line, gate_text, speed_info, speed_sentence)
 from koi.store import Store
 
 STATUS_ICON = {
@@ -92,206 +95,15 @@ def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
             for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
-def _when(iso) -> str:
-    try:
-        return dt.datetime.fromisoformat(iso).astimezone().strftime("%a %H:%M")
-    except (TypeError, ValueError):
-        return ""
-
-
-def gate_text(gate_info, running: int | None = None, with_resume: bool = True, with_setting: bool = True) -> str:
-    """One muted sentence on why koi runs fewer agents than max_parallel; "" at full capacity or without info.
-
-    The gate only limits new starts, so the wording depends on how many agents R run now vs. allowed A (max M):
-    R <= A: `Slowed to A of M agents: ...`; R > A >= 1: `Slowing down: ...`; A == 0, R > 0: `Pausing: ...`;
-    A == 0, R == 0: `Paused: ...`. Unknown R (old state.json) keeps the old message.
-    Shared by `koi status`, the dashboard, Telegram and the pacing decision record.
-    """
-    if not isinstance(gate_info, dict) or not gate_info.get("message"):
-        return ""
-    allowed, mx = gate_info.get("allowed"), gate_info.get("max")
-    if gate_info.get("kind") in ("", "full", None) or (isinstance(allowed, int) and isinstance(mx, int) and allowed >= mx):
-        return ""
-    if running is None:
-        running = gate_info.get("running")
-    if not isinstance(running, int) or isinstance(running, bool):
-        running = None
-    numbers = str(gate_info.get("numbers") or "")
-    when = _when(gate_info.get("resume_at")) if gate_info.get("resume_at") else ""
-    text = str(gate_info["message"]).rstrip(".")
-    resume_added = False
-    if isinstance(allowed, int) and isinstance(mx, int) and running is not None:
-        if allowed == 0 and running > 0:
-            # "until <time>" is part of the Pausing sentence, so it stays even with with_resume=False
-            text = (f"Pausing: the {running} running agent{'s' if running != 1 else ''} "
-                    f"{'finishes' if running == 1 else 'finish'}, then koi waits" + (f" until {when}" if when else ""))
-            resume_added = True
-        elif allowed >= 1 and running > allowed and numbers:
-            n = running - allowed
-            text = (f"Slowing down: {running} agent{'s' if running != 1 else ''} running, no new agent starts until "
-                    f"{n} finish{'es' if n == 1 else ''} (limit now {allowed} of {mx}: {numbers})")
-        elif allowed >= 1 and numbers:
-            text = f"Slowed to {allowed} of {mx} agents: {numbers}"
-    if with_resume and when and not resume_added:
-        text += f"; back to full about {when}"
-    if with_setting and gate_info.get("setting"):
-        text += f" (your setting: {gate_info['setting']})"
-    return text
-
-
-def gate_line(gate_info, running: int | None = None, with_resume: bool = True, with_setting: bool = True) -> str:
-    """Alias of `gate_text` kept for the dashboard and `koi status` callers."""
-    return gate_text(gate_info, running, with_resume, with_setting)
-
-
-def gate_info_of(gate, max_parallel: int, running: int) -> dict:
-    """Structured gate (same keys as the supervisor's `gate_info`) for callers without a supervisor (Telegram, engine).
-
-    `max` is this project's `max_parallel`; the supervisor's own `_gate_info` uses the global cap instead.
-    `running` should be `Engine.running_for_gate()` (all projects when the subscription budget is shared).
-    """
-    return {"kind": gate.kind or ("full" if gate.allowed >= max_parallel else ""), "allowed": min(gate.allowed, max_parallel),
-            "max": max_parallel, "message": gate.message or gate.reason, "reason": gate.reason, "numbers": gate.numbers,
-            "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
-            "setting": getattr(gate, "setting", None), "running": running,
-            "cause": getattr(gate, "cause", "") or _cause_of_kind(gate.kind),
-            "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", "")}
-
-
-def _cause_of_kind(kind) -> str:
-    from koi.budget import CAUSE_OF_KIND  # lazy: budget imports config only, keep ops light
-    return CAUSE_OF_KIND.get(kind or "", "")
-
-
-CAUSE_LABEL = {"week_pace": "Week pacing", "session_pace": "Session pacing", "usage_line": "Usage line",
-               "unknown_usage": "Usage unknown", "api_cap": "API budget", "paused": "Paused by you",
-               "same_file_cap": "Same-file cap", "no_work": "No ready work", "full": "Full speed",
-               "held": "Held back", "usage_pause": pause_mod.LABEL["usage_pause"]}
-_WAY_BACK = {"week_pace": "full speed again when the week catches up",
-             "session_pace": "full speed again when the session catches up",
-             "usage_line": "full speed again after the usage reset",
-             "unknown_usage": "full speed again once koi can read your Claude usage",
-             "api_cap": "full speed again when the spending cap resets"}
-
-
-def _int(v) -> int | None:
-    return v if isinstance(v, int) and not isinstance(v, bool) else None
-
-
-def speed_info(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
-               same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
-               ready: int | None = None) -> dict:
-    """Why koi runs fewer agents than it may, as data (T-299): `cause`, `label`, `text` (one sentence, never empty),
-    `short` (top-bar pill), the agent numbers, the windows and the settings that change it.
-
-    T-365: `pause` (`pause.pause_state`) names a pause (by you, week/session pacing, usage limit...) and wins over
-    the gate; `ready` > 0 never ends as "No ready work" (that is `held`: ready tickets wait for something else).
-    Causes: paused (by you) > a usage pause > the gate's (week_pace | session_pace | usage_line | unknown_usage | api_cap) >
-    same_file_cap > no_work > full. Old state.json without `cause`/`windows` falls back to the gate's kind.
-    """
-    gi = gate_info if isinstance(gate_info, dict) else {}
-    running = _int(running) if running is not None else _int(gi.get("running"))
-    mx = _int(mx) or _int(gi.get("max"))
-    allowed = _int(gi.get("allowed"))
-    gmax = _int(gi.get("max"))
-    smax, sallowed, uncapped = _int(gi.get("scope_max")), _int(gi.get("scope_allowed")), _int(uncapped)
-    # the gate limits only its own scope (one project or one shared budget); the rest of koi keeps its slots
-    if smax is not None and sallowed is not None and uncapped is not None and mx is not None:
-        if uncapped > smax:  # unclamped sizes: max_agents_total caps the sum, not the scope's share
-            allowed = min(mx, sallowed + (uncapped - smax))
-    elif allowed is not None and gmax is not None and mx is not None and mx > gmax:  # old state.json / callers
-        allowed = max(0, mx - (gmax - allowed))
-    limited = bool(gi.get("message")) and gi.get("kind") not in ("", "full", None) and allowed is not None \
-        and mx is not None and allowed < mx
-    cause = "full"
-    if pause is None and paused:
-        pause = {"by": "you", "cause": "paused", "until": None, "numbers": ""}
-    if pause:
-        cause = "paused" if pause.get("by") == "you" else pause.get("by") or "usage_pause"
-    elif limited:
-        cause = gi.get("cause") or _cause_of_kind(gi.get("kind")) or "usage_line"
-    elif running is not None and mx is not None and running < mx:
-        cause = "same_file_cap" if same_file else "held" if _int(ready) else "no_work"
-    agents = (f"{running} of {mx} agents" if running is not None and mx is not None
-              else f"up to {mx} agents" if mx is not None else "")
-    label = CAUSE_LABEL.get(cause, cause.replace("_", " ").capitalize())
-    when = _when(gi.get("resume_at")) if limited and gi.get("resume_at") else ""
-    if pause:
-        text = f"{pause_mod.pause_text(pause)}. {agents or 'no new agents'}"
-        when, limited = "", False
-    elif cause == "full":
-        text = f"Full speed: {agents}" if agents else "Full speed"
-    elif cause == "same_file_cap":
-        n = int(same_file)
-        text = (f"Same-file cap: {n} ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''} because in-flight "
-                f"tickets touch the same files (limits.max_same_file). {agents}; full speed again when those merge")
-    elif cause == "held":
-        n = int(ready)
-        text = f"Held back: {n} ready ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''}; see koi ls for why. {agents}"
-    elif cause == "no_work":
-        text = f"No ready work: {agents}; the rest waits for dependencies, reviews or you"
-    else:
-        detail = str(gi.get("numbers") or gi.get("message") or "").rstrip(".")
-        if gi.get("also"):
-            detail += f"; also {gi['also']}"
-        eff = agents
-        if allowed is not None and running is not None and mx is not None:  # the effect, worded as in T-298
-            if allowed == 0 and running > 0:
-                eff = (f"Pausing: the {running} running agent{'s' if running != 1 else ''} "
-                       f"{'finishes' if running == 1 else 'finish'}, then koi waits")
-            elif allowed == 0:
-                eff = f"Paused: 0 of {mx} agents"
-            elif running > allowed:
-                n = running - allowed
-                eff = (f"Slowing down: {running} of {mx} agents running, no new agent starts until "
-                       f"{n} finish{'es' if n == 1 else ''} (limit {allowed})")
-            else:
-                eff = f"{agents} (limit {allowed})"
-        way = f"full speed again around {when}" if when else _WAY_BACK.get(cause, "full speed again later")
-        text = f"{label}: {detail}. {eff}; {way}" if detail else f"{label}. {eff}; {way}"
-        if gi.get("setting"):
-            text += f" (setting: {gi['setting']})"
-    short = label + (f" · {running}/{mx}" if running is not None and mx is not None else "")
-    settings = []
-    if cause in ("week_pace", "session_pace", "usage_line", "unknown_usage", "api_cap", "full", "no_work", "usage_pause", "held"):
-        for k in ([gi.get("setting")] if gi.get("setting") else []) + (
-                ["billing.pace", "billing.pace_week_slow", "billing.reserve_for_me"] if cause != "api_cap" else []) \
-                + ["billing.max_parallel"]:
-            if k and k not in settings:
-                settings.append(k)
-    elif cause == "same_file_cap":
-        settings = ["limits.max_same_file", "billing.max_parallel"]
-    return {"cause": cause, "label": label, "text": text, "short": short, "running": running, "max": mx,
-            "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or []),
-            "also": gi.get("also") or "", "resume_at": (pause.get("until") if pause else gi.get("resume_at") if limited else None), "settings": settings}
-
-
-def speed_sentence(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
-                   same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
-                   ready: int | None = None) -> str:
-    """One plain sentence: root cause, numbers, effect, way back; `Full speed: 2 of 2 agents` when unrestricted."""
-    return speed_info(gate_info, running, mx, paused, same_file, uncapped, pause=pause, ready=ready)["text"]
-
-
-def all_projects_speed(gate_info, speed) -> str:
-    """The whole-koi speed sentence for `koi status` with several projects (T-299), from the supervisor's facts."""
-    sp = speed if isinstance(speed, dict) else {}
-    gi = gate_info if isinstance(gate_info, dict) else {}
-    running = _int(sp.get("running"))
-    return speed_sentence(gate_info, running=running if running is not None else _int(gi.get("running")),
-                          mx=_int(sp.get("max")) or _int(gi.get("max")), paused=bool(sp.get("paused")),
-                          same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
-                          pause=sp.get("pause") if isinstance(sp.get("pause"), dict) else None, ready=_int(sp.get("ready")))
-
-
-def decision_text(d: dict, ticket: bool = True) -> str:
+def decision_text(d: dict, ticket: bool = True, raw: bool = False) -> str:
     """One decision record as a plain sentence: `12-12 13:51 T-3 model: sonnet - why`. Shared by CLI, web and Telegram."""
     try:
         ts = dt.datetime.fromisoformat(d["ts"]).astimezone().strftime("%m-%d %H:%M")
     except (KeyError, ValueError, TypeError):
         ts = ""
     who = f"{d['ticket_id']} " if ticket and d.get("ticket_id") else ""
-    return f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
+    text = f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
+    return text if raw else times.localize(text)
 
 
 _STEP_ORDER = {"fetch_merge": 0, "verify": 1, "push": 2, "release": 3}  # stored JSON may sort keys
@@ -436,8 +248,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         lines.append("recent:")
         for e in reversed(events):
             ts = dt.datetime.fromisoformat(e["ts"]).astimezone().strftime("%H:%M")
-            lines.append(f"  {ts} {e['ticket_id'] or '':6} {e['message'].splitlines()[0][:110]}")
-    return "\n".join(lines)
+            lines.append(f"  {ts} {e['ticket_id'] or '':6} {times.localize(e['message'].splitlines()[0])[:110]}")
+    return times.localize("\n".join(lines))  # health alerts, parked reasons and notes may carry tokens too
 
 
 def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3, kind: str = "feature",
