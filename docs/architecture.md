@@ -19,4 +19,4 @@
 
 ## Times in sentences
 
-`src/koi/times.py` is the only code that formats clock times inside sentences. Stored or dashboard text carries its UTC token; text shown by the CLI or Telegram goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences (re-exported by `ops.py`).
+`src/koi/times.py` owns the weekday-and-time format of times inside sentences and the token rule (date formats such as `textfmt.when` are not covered). Stored or dashboard text carries its UTC token; text shown by the CLI or Telegram goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences (re-exported by `ops.py`).

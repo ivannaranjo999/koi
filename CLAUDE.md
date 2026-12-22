@@ -22,7 +22,7 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/engine.py`: coordinator state machine and scheduler. This is the only code that changes ticket status.
 - `src/koi/engine_parts/`: mixins of Engine, one per area (`common.py` shared helpers, `housekeeping.py`, `idle.py`); engine.py stays the hub and re-exports every name. Module table and the ~400-line guideline: `docs/architecture.md`.
 - `src/koi/board.py`: markdown tickets with YAML front matter.
-- `src/koi/times.py`: times inside sentences: the UTC token the dashboard localizes (`core.js` has the same pattern) and the host timezone. The only code that formats clock times in sentences: stored or dashboard text keeps the token (`raw=True`), CLI and Telegram text goes through `times.localize`.
+- `src/koi/times.py`: times inside sentences: the UTC token the dashboard localizes (`core.js` has the same pattern) and the host timezone. Owns the weekday-and-time format of sentences and the token rule (date formats such as `textfmt.when` stay where they are): stored or dashboard text keeps the token (`raw=True`), CLI and Telegram text goes through `times.localize`.
 - `src/koi/speed.py`: the gate and speed sentences (why koi runs fewer agents), re-exported by `ops.py`.
 - `src/koi/store.py`: SQLite (runs, costs, events, state).
 - `src/koi/budget.py`, `src/koi/usage.py`: subscription (`claude -p "/usage"`) and API budgets.

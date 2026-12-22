@@ -14,10 +14,9 @@ import time
 from contextlib import contextmanager
 from dataclasses import fields as dc_fields
 
-from koi import times
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
-from koi import gitops, ops, routines, runner_health
+from koi import gitops, ops, routines, runner_health, times
 from koi import queue as queue_mod
 from koi import runners as runners_mod
 from koi.board import Board, Ticket

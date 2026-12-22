@@ -27,6 +27,8 @@ import tempfile
 from dataclasses import dataclass, field
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from koi import times
+
 _LINE = re.compile(
     r"^\s*Current (?P<kind>session|week)[^:\n]*:\s*(?P<pct>\d+(?:\.\d+)?)\s*%\s*used"
     r"(?P<rest>[^\n]*)",
@@ -38,8 +40,6 @@ _RESET = re.compile(
     re.I,
 )
 _MONTHS = {m: i for i, m in enumerate(("jan feb mar apr may jun jul aug sep oct nov dec").split(), 1)}
-
-from koi import times
 
 
 @dataclass
