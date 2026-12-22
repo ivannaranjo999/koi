@@ -65,7 +65,7 @@ def _codex_spec(tmp_path):
 
 def test_codex_registered():
     assert "codex" in executors.names() and "codex" in executors.project_names()
-    assert executors.get("codex").needs.env == ()
+    assert executors.get("codex").needs.env == ("OPENAI_API_KEY",)
     with pytest.raises(ValueError, match=r"codex"):
         executors.get("nope")
 
