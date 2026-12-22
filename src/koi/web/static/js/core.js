@@ -108,8 +108,26 @@ function relTime(ts){
   for (const [unit,secs] of [["day",86400],["hour",3600],["minute",60]]) if (Math.abs(s)>=secs) return DT_REL.format(Math.trunc(s/secs), unit);
   return DT_REL.format(Math.trunc(s), "second");
 }
+// Server sentences carry times as tokens (UTC, minutes, no seconds; same pattern as koi/times.py), shown in the viewer's zone.
+const TIME_TOKEN = /(?<!\w)\d{4}-\d\d-\d\dT\d\d:\d\d\+00:00(?!\w)/g;
+const DT_WHEN = new Intl.DateTimeFormat(undefined, {weekday:"short", hour:"2-digit", minute:"2-digit"});
+// A weekday alone is ambiguous more than 6 days away, so those get the date.
+function fmtWhen(ts){ const d=parseTs(ts); return !d ? "" : Math.abs(d.getTime()-Date.now()) > 6*86400000 ? DT_ABS.format(d) : DT_WHEN.format(d); }
+function timeStr(text){ return String(text==null?"":text).replace(TIME_TOKEN, ts=>fmtWhen(ts)||ts); }
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
+// timeStr as nodes: strings and <time> elements (absolute time on hover). Append as text nodes only.
+function timeNodes(text){
+  if (text==null) return [];
+  const s=String(text), out=[]; let at=0;
+  for (const m of s.matchAll(TIME_TOKEN)){
+    const when=fmtWhen(m[0]); if (!when) continue;
+    if (m.index>at) out.push(s.slice(at, m.index));
+    out.push(el("time",{datetime:m[0], title:fmtTime(m[0])}, when)); at=m.index+m[0].length;
+  }
+  if (at<s.length) out.push(s.slice(at));
+  return out;
+}
 function money(v){ return "$"+(v||0).toFixed(2); }
 const SUB_COST_LABEL = "API-equivalent (included in your plan)";
 // "Name <email>" -> the name shown, the email as a tooltip (T-142). Text nodes only: the name is never parsed as HTML.
