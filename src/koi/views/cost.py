@@ -105,3 +105,15 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
                                                [(k, m["runs"], usd(m["cost"]), m["escalated_runs"], usd(m["escalated_cost"]))
                                                 for k, m in sorted(mo["per_model"].items())])))
     return "\n\n".join(p for p in parts if p)
+
+
+def phone(d: dict) -> str:
+    """Short plain-ASCII cost report for Telegram: total, one line per role, top 5 tickets, merges."""
+    lines = [f"Cost since {when(d['since'])}: {usd(d['total'])} (API-equivalent on a subscription)"]
+    lines += [f"{r['role']}: {usd(r['cost'])} ({r['runs']} runs)" for r in d["roles"]]
+    if d["tickets"]:
+        lines += ["", "Top tickets:"] + [f"{r['ticket_id']}: {usd(r['cost'])} ({r['runs']} runs)" for r in d["tickets"][:5]]
+    m = d["merges"]
+    if any(v["count"] for v in m.values()):
+        lines += ["", "Merges: " + ", ".join(f"{k} {v['count']} ({usd(v['cost'])})" for k, v in m.items() if v["count"])]
+    return "\n".join(lines)

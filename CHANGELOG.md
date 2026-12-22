@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
 ## v0.10.10 (2026-12-22)
 - T-395: `koi doctor` checks the CI runtimes where `koi ci-check` runs (inside the agent image with the docker runner; python versions uv can fetch count as available), not on the host. Full checks keep uv's pythons and pip's downloads in `~/.koi/state/cache/ci` instead of downloading them every time. The code size check skips files marked `linguist-vendored` or `linguist-generated` in `.gitattributes` (the bundled ui-ux-pro-max skill is marked). Ticket header parsing moved to `frontmatter.py`.

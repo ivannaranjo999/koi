@@ -14,6 +14,7 @@ import urllib.request
 from typing import Any, Protocol
 
 from koi import coauthor, ops
+from koi.views import cost as cost_view
 from koi.board import normalize_id
 
 BACKOFF_S = 60
@@ -146,7 +147,7 @@ class TelegramBot:
             period = args[0].lower() if args else "month"
             if period not in ops.PERIODS:
                 return f"usage: /cost [{'|'.join(ops.PERIODS)}]"
-            return ops.cost_text(e.cfg, e.store, e.board, period)
+            return cost_view.phone(cost_view.data(e.cfg, e.store, e.board, period))
         if cmd == "usage":
             if e.cfg.billing.mode == "api":
                 return e.budget.gate().reason

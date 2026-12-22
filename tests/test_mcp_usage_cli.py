@@ -2,6 +2,7 @@
 
 import pytest
 
+from koi.views import cost as cost_view
 from koi import cli, ops
 from koi.board import Board
 from koi.store import Store
@@ -45,11 +46,11 @@ def test_cost_text_has_mcp_lines_only_with_mcp_rows(cfg):
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
     rid = store.add_run("T-1", "build", "sonnet")
     store.update_run(rid, cost_usd=1.0, status="finished", input_tokens=1000)
-    before = ops.cost_text(cfg, store, board, "month")
+    before = cost_view.render(cost_view.data(cfg, store, board, "month"))
     assert "MCP" not in before
     _seed_mcp(store, rid)
-    after = ops.cost_text(cfg, store, board, "month")
+    after = cost_view.render(cost_view.data(cfg, store, board, "month"))
     assert after.startswith(before.rstrip("\n"))  # the rest of koi cost is unchanged
     extra = after[len(before.rstrip("\n")):].strip().splitlines()
-    assert extra[0].startswith("MCP (estimated): 3 calls, 1 errors, ~")
-    assert "T-1" in extra[1]
+    assert extra[0].startswith("MCP, ESTIMATED: 3 CALLS, 1 ERRORS")
+    assert "T-1" in extra[-1]

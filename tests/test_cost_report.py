@@ -7,6 +7,7 @@ import pytest
 
 from koi import cli, config as config_mod, ops, projects
 from koi.board import Board
+from koi.views import cost as cost_view
 from koi.store import Store
 
 
@@ -65,14 +66,22 @@ def test_top_runs_are_the_five_most_expensive_with_zero_cost_left_out(env):
 def test_cost_text_prints_both_tables(env):
     cfg, store, board = env
     seed(store)
-    text = ops.cost_text(cfg, store, board, "month")
-    assert "Cost per ticket (6 ticket(s), highest first):" in text
-    assert "Most expensive runs (top 5):" in text
-    tickets_part, runs_part = text.split("Most expensive runs")
+    text = cost_view.render(cost_view.data(cfg, store, board, "month"))
+    assert "TICKETS, MOST EXPENSIVE FIRST" in text and "MOST EXPENSIVE RUNS" in text
+    tickets_part, runs_part = text.split("MOST EXPENSIVE RUNS")
     assert tickets_part.index("T-002") < tickets_part.index("T-005") < tickets_part.index("T-003")
     row = next(line for line in runs_part.splitlines() if " T-002 " in line and "$" in line)
-    assert "opus" in row and " 30 " in row and "2,500,000" in row and "$3.00" in row
+    assert "opus" in row and " 30 " in row and "$3.00" in row
     assert "$0.10" not in runs_part and "$0.05" not in runs_part  # 6th and 7th most expensive
+
+
+def test_phone_cost_is_short_ascii(env):
+    cfg, store, board = env
+    seed(store)
+    text = cost_view.phone(cost_view.data(cfg, store, board, "month"))
+    assert text.isascii() and "Top tickets:" in text
+    assert text.index("T-002") < text.index("T-005")
+    assert len([ln for ln in text.split("Top tickets:")[1].splitlines() if ln.startswith("T-")]) == 5
 
 
 def test_old_rows_without_turns_or_cache_show_dash(cfg):
@@ -94,19 +103,19 @@ def test_old_rows_without_turns_or_cache_show_dash(cfg):
     old.close()
 
     store = Store(cfg.db_path)  # migrates, old row keeps NULLs
-    text = ops.cost_text(cfg, store, Board(cfg.board_dir), "month")
-    runs_part = text.split("Most expensive runs")[1]
+    board = Board(cfg.board_dir)
+    text = cost_view.render(cost_view.data(cfg, store, board, "month"))
+    runs_part = text.split("MOST EXPENSIVE RUNS")[1]
     row = next(line for line in runs_part.splitlines() if " T-001 " in line)
     fields = row.split()  # run, ticket, role, model, turns, cached tokens, cost
     assert fields[3:6] == ["-", "-", "-"]  # model, turns and cached tokens are unknown
-    assert "Cost per ticket (1 ticket(s)" in text
 
 
 def test_no_runs_in_period_prints_no_tables(env):
     cfg, store, board = env
     run(store, "T-001", "planner", 1.0, started_at="2001-01-01T00:00:00+00:00")
-    text = ops.cost_text(cfg, store, board, "month")
-    assert "Cost per ticket" not in text and "Most expensive" not in text
+    text = cost_view.render(cost_view.data(cfg, store, board, "month"))
+    assert "TICKETS" not in text and "MOST EXPENSIVE" not in text
 
 
 @pytest.fixture
