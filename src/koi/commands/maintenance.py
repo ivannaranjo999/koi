@@ -53,8 +53,18 @@ def cmd_image(args) -> int:
     except ValueError as e:
         raise SystemExit(f"koi: --tools: {e}")
     cfg = cli._cfg(args) if config_mod.projects() else None
-    kw = {"tools": tools} if tools else {}
-    return build_image(args.tag or (cfg.runner.image if cfg else "koi-agent:latest"),
+    tag = args.tag or (cfg.runner.image if cfg else "koi-agent:latest")
+    if not tools:  # no --tools: what the config needs plus what the existing image has
+        from koi import image_tools, lifecycle
+
+        try:
+            label = lifecycle.image_label(tag, key="koi.tools") or None
+        except OSError:  # no docker here: the build fails with its own message
+            label = None
+        tools = image_tools.configured_tools(label)
+        print(f"tools: {','.join(tools)} (from config)")
+    kw = {"tools": tools} if tools != ["claude"] else {}
+    return build_image(tag,
                        browser=not getattr(args, "no_browser", False), **kw)
 
 
