@@ -2,6 +2,8 @@
 
 ## Unreleased
 - T-405: the agent-image functions moved from `lifecycle.py` to `agent_images.py` (no behaviour change; `lifecycle` re-exports every name).
+
+## v0.10.13 (2026-12-22)
 - T-427: dark theme: dropdown options and every dialog follow the theme (white-on-white popups in dark are gone); a queue reason no longer gets the white QR box (`.qr` is now `div.qr`); `color-scheme` per theme stays as it was.
 
 ## v0.10.12 (2026-12-22)
