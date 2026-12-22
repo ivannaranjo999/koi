@@ -75,6 +75,9 @@ def collect(out_dir: Path, dest_dir: Path, run_id: int, role: str) -> Collected:
             continue
         kind = _kind(f.name)
         try:
+            if kind == "image" and f.stat().st_size > MAX_IMAGE:
+                res.skipped.append(f"{label}: image over {MAX_IMAGE} bytes")
+                continue
             data = f.read_bytes()
         except OSError:
             res.skipped.append(f"{label}: unreadable")
@@ -98,7 +101,9 @@ def collect(out_dir: Path, dest_dir: Path, run_id: int, role: str) -> Collected:
         doc = _load(dest_dir)
         doc["runs"].append({"run": run_id, "role": role, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                             "files": [dict(e) for e in res.files]})
-        (dest_dir / INDEX).write_text(json.dumps(doc, indent=1))
+        tmp = dest_dir / (INDEX + ".tmp")
+        tmp.write_text(json.dumps(doc, indent=1))
+        tmp.replace(dest_dir / INDEX)
     except OSError as e:
         res.skipped.append(f"store failed: {e}")
         res.files = []
