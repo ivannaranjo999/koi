@@ -19,7 +19,7 @@ from koi.workflow import Workflow, default_workflow, parse_workflow, validate
 ROLES = ("planner", "programmer", "uiux", "reviewer", "tester", "resolver")
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
-SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
+SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
 # Per-project secrets kept only on Config, never put into the shared process environment.
 PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
 

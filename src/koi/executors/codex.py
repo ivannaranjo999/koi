@@ -2,8 +2,8 @@
 
 Codex has no system-prompt flag, so the role prompt (`ctx/system.md`) is put in front of the user prompt.
 It reads provider and auth settings from the user's own Codex config (`~/.codex/config.toml`, `OPENAI_API_KEY`
-or whatever that config names), which also lets it drive a local OpenAI-compatible server; koi passes no
-secrets for it. An unauthenticated run fails with Codex's own message in `out/stderr.log`."""
+or whatever that config names), which also lets it drive a local OpenAI-compatible server. koi passes
+`OPENAI_API_KEY` (by name) and mounts the host `auth.json` (`$CODEX_HOME` or `~/.codex`) read-only. An unauthenticated run fails with Codex's own message in `out/stderr.log`."""
 
 from __future__ import annotations
 
@@ -81,7 +81,7 @@ class CodexExecutor:
     name = "codex"
     stage_only = False
     mcp = True  # servers are passed as `-c mcp_servers.<name>.*` overrides
-    needs = Needs(binary="codex", env=(), billing="api")
+    needs = Needs(binary="codex", env=("OPENAI_API_KEY",), billing="api")
 
     def script(self, spec, root: str) -> str:
         q = shlex.quote
