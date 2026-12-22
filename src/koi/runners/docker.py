@@ -37,7 +37,7 @@ def _cache_args() -> list[str]:
     from koi import paths
 
     try:
-        host = paths.home() / "cache" / "ci"
+        host = paths.state_dir() / "cache" / "ci"
         host.mkdir(parents=True, exist_ok=True)
     except OSError:
         return []
