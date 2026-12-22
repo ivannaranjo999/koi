@@ -85,14 +85,14 @@ def test_broken_ticket_is_skipped_and_notified_once(cfg):
                notifier=lambda *a, **k: notes.append((a[0], k.get("kind"))), store=store)
     e.board.ensure()
     bad = e.board.root / "T-061-bad.md"
-    bad.write_text("---\nid: T-061\ntitle: a: b\n---\n\n## Goal\nx\n")
+    bad.write_text("---\nid: T-061\ntitle: [a\n---\n\n## Goal\nx\n")
     for _ in range(3):
         e.tick()
     assert e.runner.started == []
     assert [n for n in notes if n[1] == "broken"] == [(notes[0][0], "broken")] and "T-061-bad.md" in notes[0][0]
     t = e.board.create("Real work")
     assert t.id == "T-062"
-    bad.write_text("---\nid: T-061\ntitle: c: d\n---\n")  # changed, still broken
+    bad.write_text("---\nid: T-061\ntitle: [c\n---\n")  # changed, still broken
     e.tick()
     assert len([n for n in notes if n[1] == "broken"]) == 2
     bad.write_text("---\nid: T-061\ntitle: 'ok'\nstatus: done\n---\n")
@@ -105,7 +105,7 @@ def test_broken_done_ticket_does_not_break_tick_or_release_list(cfg):
     t = e.board.create("Shipped")
     e.board.update(t.id, status="done")
     e.store.set("unreleased_tickets", '["%s"]' % t.id)
-    t.path.write_text(f"---\nid: {t.id}\ntitle: a: b\nstatus: done\n---\n")
+    t.path.write_text(f"---\nid: {t.id}\ntitle: [a\nstatus: done\n---\n")
     e.tick()
     assert e.unreleased_tickets() == []
 
@@ -115,7 +115,7 @@ def test_ticket_broken_while_agent_runs_fails_the_run(cfg):
     t = e.board.create("Fragile")
     e.tick()  # planner starts
     assert e.store.active_runs()
-    t.path.write_text(f"---\nid: {t.id}\ntitle: a: b\n---\n")  # hand-broken while the agent runs
+    t.path.write_text(f"---\nid: {t.id}\ntitle: [a\n---\n")  # hand-broken while the agent runs
     for _ in range(3):
         e.tick()
     runs = e.store.runs(t.id)

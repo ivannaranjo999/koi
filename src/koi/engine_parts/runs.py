@@ -6,7 +6,7 @@ import datetime as dt
 import json
 import shutil
 from pathlib import Path
-from koi import autoideas
+from koi import agent_output, autoideas
 from koi import brain as brain_mod
 from koi import executors, mcp_usage, gitops, human_actions, ops, paths
 from koi import runners as runners_mod
@@ -158,6 +158,9 @@ class RunsMixin:
             return
 
         ok = not stats.is_error and result.get("status") == "success"
+        bad_tickets = agent_output.check_tickets(out) if ok and role == "planner" else None
+        if bad_tickets:
+            ok = False
         out_of_turns = False
         if not ok and not timed_out and stats.subtype == "error_max_turns":
             out_of_turns = self._out_of_turns(t, role, run, stats, out, repo, handoff, start_head)
@@ -165,7 +168,9 @@ class RunsMixin:
                 self._cleanup(run)
                 return
             # a reason: no progress, fall through to the normal failure path (keep the run's own result)
-        if timed_out:
+        if bad_tickets:
+            outcome, reason = "bad_output", f"planner wrote unreadable ticket files: {bad_tickets}"
+        elif timed_out:
             outcome, reason = "timeout", f"timed out after {self.cfg.limits.run_timeout_min} min"
         elif not result:
             outcome, reason = "no_result", f"no result.json ({stats.subtype or 'no output'})"
@@ -178,33 +183,48 @@ class RunsMixin:
 
         if t.meta.get("infra_failures"):
             self.board.update(t.id, infra_failures=0)
-        self._record_human_actions(t, role, result)
-        self._file_followups(run["id"], result)
-        if result.get("status") == "needs_human":
-            qs = result.get("questions") or []
-            why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
-            if role == "planner" or result.get("human_only"):
-                self._needs_human(t, why)
+        try:
+            self._record_human_actions(t, role, result)
+            self._file_followups(run["id"], result)
+            if result.get("status") == "needs_human":
+                qs = result.get("questions") or []
+                why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
+                if role == "planner" or result.get("human_only"):
+                    self._needs_human(t, why)
+                else:
+                    self._replan(t, why)
+            elif not ok:
+                self._fail(t, role, reason)
             else:
-                self._replan(t, why)
-        elif not ok:
-            self._fail(t, role, reason)
-        else:
-            if t.meta.get("continuations") or t.meta.get("stalled"):
-                self.board.update(tid, continuations=0, stalled=0)  # a passing stage starts the next one fresh
-            self.stage_brain(tid, out / "brain", role)
-            stage = self._stage(t)
-            if role in CODING_ROLES:
-                self._after_coding(t, result, workdir)
-            elif role == "planner":
-                self._after_planner(t, result, workdir)
-            elif role == "reviewer":
-                self._after_reviewer(t, result, workdir)
-            elif role == "tester":
-                self._after_tester(t, result, workdir)
-            else:
-                self._after_custom(t, result, stage)
-        self._cleanup(run)
+                if t.meta.get("continuations") or t.meta.get("stalled"):
+                    self.board.update(tid, continuations=0, stalled=0)  # a passing stage starts the next one fresh
+                self.stage_brain(tid, out / "brain", role)
+                stage = self._stage(t)
+                if role in CODING_ROLES:
+                    self._after_coding(t, result, workdir)
+                elif role == "planner":
+                    self._after_planner(t, result, workdir)
+                elif role == "reviewer":
+                    self._after_reviewer(t, result, workdir)
+                elif role == "tester":
+                    self._after_tester(t, result, workdir)
+                else:
+                    self._after_custom(t, result, stage)
+        except Exception as e:  # T-376: a finished run is never dropped; a person decides
+            self._finish_error(t, role, run, e)
+        finally:
+            self._cleanup(run)
+
+    def _finish_error(self, t: Ticket, role: str, run: dict, e: Exception) -> None:
+        """koi failed while processing a finished run: keep the run, say why, hand the ticket to a person."""
+        why = f"koi could not process {role} run {run['id']}: {type(e).__name__}: {e}"
+        self.store.update_run(run["id"], outcome="finish_error")
+        self.store.event("finish_error", why, t.id)
+        self._decide("finish_error", "human", why, t.id)
+        try:
+            self._needs_human(self.board.get(t.id), why)
+        except Exception:
+            pass
 
     def _file_followups(self, run_id: int, result: dict) -> None:
         """File the run's `followups` as autogenerated ideas. Never changes the ticket, never fails the run."""

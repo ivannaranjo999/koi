@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-376: an agent's bad YAML never crashes koi or loses the run: unquoted `key: a: b` front matter values are repaired as text, unreadable planner ticket files fail the run (`bad_output`, file and line), and an error while finishing a run keeps it (`finish_error`) and asks a human.
 
 ## v0.10.10 (2026-12-22)
 - T-395: `koi doctor` checks the CI runtimes where `koi ci-check` runs (inside the agent image with the docker runner; python versions uv can fetch count as available), not on the host. Full checks keep uv's pythons and pip's downloads in `~/.koi/state/cache/ci` instead of downloading them every time. The code size check skips files marked `linguist-vendored` or `linguist-generated` in `.gitattributes` (the bundled ui-ux-pro-max skill is marked). Ticket header parsing moved to `frontmatter.py`.
