@@ -208,7 +208,7 @@ def overview() -> dict:
         run = sp.get("running") if "running" in sp else sum(len(p.get("active") or []) for p in projects)
         speed = ops.speed_info(gi, running=run, mx=mx, paused=bool(sp.get("paused")) or (
             bool(projects) and all(p.get("paused") for p in projects)), same_file=sp.get("same_file") or 0,
-            uncapped=sp.get("uncapped"), pause=pause_mod.overview_pause(sp, projects), ready=sp.get("ready"))
+            uncapped=sp.get("uncapped"), pause=pause_mod.overview_pause(sp, projects), ready=sp.get("ready"), raw=True)
     if not ops.gate_text(gi) or not (state.get("supervisor") or {}).get("running"):
         gi = None  # full capacity, no info or an old state.json: nothing to show
     try:
@@ -223,7 +223,7 @@ def overview() -> dict:
                              f"{lifecycle.AGENT_IMAGE_REPO}:latest", key="koi.tools") or None))) if needs_rebuild else None,
              "missing_tools": miss}
     return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False), "speed": speed,
+            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False, raw=True), "speed": speed,
             "projects": projects, "requests": results, "disk": disk_usage(),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 
@@ -331,6 +331,6 @@ def ticket_detail(name: str, tid: str) -> dict:
                  "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
                 for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"], []),
             "decisions": _part(warnings, "decisions", lambda: [
-                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False),
+                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False, raw=True),
                  "timing": ops.merge_timing_text(d)} for d in store.decisions(t.id, 20)], []),
             "warnings": warnings}
