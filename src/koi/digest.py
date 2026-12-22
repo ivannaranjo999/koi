@@ -5,7 +5,7 @@ import datetime as dt
 import json
 from dataclasses import dataclass, field
 
-from koi import human_actions
+from koi import human_actions, times
 from koi.engine import active_statuses
 
 MAX_ITEMS = 8
@@ -153,5 +153,5 @@ def render(d: Digest) -> str:
         L += [f"  {r['name']}: {r['chip']}" for r in d.routines[:MAX_ITEMS]]
     if d.ideas:
         L.append(f"Ideas filed ({len(d.ideas)}):")
-        L += [f"  {i['ticket'] or '-'}: {_short(i['text'])}" for i in d.ideas[:MAX_ITEMS]]
+        L += [f"  {i['ticket'] or '-'}: {_short(times.localize(i['text']))}" for i in d.ideas[:MAX_ITEMS]]
     return "\n".join(L)[:3400]

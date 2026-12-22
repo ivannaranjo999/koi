@@ -8,6 +8,7 @@ import sys
 import urllib.parse
 import urllib.request
 
+from koi import times
 from koi.store import Store
 
 
@@ -23,6 +24,7 @@ class Notifier:
 
     def __call__(self, message: str, ticket_id: str | None = None, kind: str = "notice", push: bool = True) -> None:
         self.store.event(kind, message, ticket_id)
+        message = times.localize(message)  # the event log keeps the token; people read local time
         if self.echo:
             print(f"[koi] {message}", file=sys.stderr, flush=True)
         if push and self.token and self.chat_ids:
