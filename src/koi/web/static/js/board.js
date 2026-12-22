@@ -50,7 +50,7 @@ function qDetail(e){
   const key = e.key || {}, parts = Object.keys(key).map(k=>`${Q_PART[k]||k}: ${key[k]}`);
   if (parts.length) kids.push(el("p",{class:"small"}, "Key parts: " + parts.join(", ")));
   if (e.lost_to){ const l = e.lost_to; kids.push(el("p",{class:"small"}, `Lost to ${l.ticket} on ${Q_PART[l.part]||l.part}: ${l.mine} vs ${l.theirs}`)); }
-  for (const r of e.reasons||[]){ const i = qInfo(r.code, r); kids.push(el("p",{class:"small qr"}, el("span",{class:"qicon","aria-hidden":"true"}, i.icon), " ", qText(r), r.clears_when ? ` (starts when ${r.clears_when})` : "")); }
+  for (const r of e.reasons||[]){ const i = qInfo(r.code, r); kids.push(el("p",{class:"small qr"}, el("span",{class:"qicon","aria-hidden":"true"}, i.icon), " ", ...timeNodes(qText(r) + (r.clears_when ? ` (starts when ${r.clears_when})` : "")))); }
   return kids;
 }
 function qRow(name, e, lead, ...after){
@@ -68,12 +68,12 @@ function renderQueue(name, snap){
   box.replaceChildren();
   if (!snap){ box.append(emptyState("No queue yet. It appears after koi's next tick.")); return; }
   const now = snap.now || {};
-  box.append(el("p",{class:"qnow"}, qNowSentence(now), now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
+  box.append(el("p",{class:"qnow"}, ...timeNodes(qNowSentence(now)), now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
   const strip = el("ol",{class:"qstrip","aria-label":"Pipeline"});
   for (const s of snap.stages||[]){
     const gates = s.gates||[];
     strip.append(el("li",{class:"qstage"+(gates.length?" gated":"")}, el("span",{class:"qsn"}, stageLabel(s.status)), " ", el("span",{class:"pill"}, String(s.count||0)),
-      ...gates.map(g=>{ const i = qInfo(g.code, g); return el("span",{class:"qgate",title:qText(g)}, el("span",{"aria-hidden":"true"}, i.icon), el("span",{class:"small"}, ` ${qText(g)}`)); })));
+      ...gates.map(g=>{ const i = qInfo(g.code, g); return el("span",{class:"qgate",title:timeStr(qText(g))}, el("span",{"aria-hidden":"true"}, i.icon), el("span",{class:"small"}, ...timeNodes(` ${qText(g)}`))); })));
   }
   box.append(strip);
   const run = snap.running||[], nxt = snap.next||[], wait = snap.waiting||[];
@@ -91,8 +91,8 @@ function renderQueue(name, snap){
     const es = g.entries||[], first = ((es[0]||{}).reasons||[]).find(r=>r.code===g.code) || {};
     const known = !!Q_CODES[g.code], i = qInfo(g.code, g);
     const title = g.code==="usage_gate" && first.text ? first.text : known ? i.title : (first.text ? `${g.code}: ${first.text}` : g.code);
-    sec3.append(el("div",{class:"qgrp"}, el("h4",{}, el("span",{class:"qicon","aria-hidden":"true"}, known ? i.icon : (g.icon||"•")), " ", title, " ", el("span",{class:"pill"}, String(es.length))),
-      first.clears_when ? el("p",{class:"muted small"}, `Starts when ${first.clears_when}`) : null,
+    sec3.append(el("div",{class:"qgrp"}, el("h4",{}, el("span",{class:"qicon","aria-hidden":"true"}, known ? i.icon : (g.icon||"•")), " ", el("span",{}, ...timeNodes(title)), " ", el("span",{class:"pill"}, String(es.length))),
+      first.clears_when ? el("p",{class:"muted small"}, ...timeNodes(`Starts when ${first.clears_when}`)) : null,
       ...es.map(e=>qRow(name, e, null))));
   }
   box.append(sec3);
@@ -101,7 +101,7 @@ function renderQueue(name, snap){
 function renderHomeQueue(snap){
   const box = $("#homeQueue"); box.replaceChildren();
   if (!snap){ box.append(el("p",{class:"muted small"}, "No queue yet.")); return; }
-  box.append(el("p",{class:"qnow"}, qNowSentence(snap.now)));
+  box.append(el("p",{class:"qnow"}, ...timeNodes(qNowSentence(snap.now))));
   const nxt = (snap.next||[]).slice(0,3);
   box.append(nxt.length ? el("ol",{class:"qhome"}, ...nxt.map(e=>el("li",{}, el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openTicket(state.selected, e.id); }}, e.id), " ", e.title||"", " ", ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)))))
                        : el("p",{class:"muted small"}, "Nothing is waiting to start."));
@@ -222,7 +222,7 @@ async function renderProject(cached){
   $("#tab-summary").replaceChildren(d.summary ? el("pre",{style:"max-height:none"}, d.summary) : emptyState("The planner writes this the first time it plans."));
   // events
   const ev = $("#events"); ev.replaceChildren();
-  for (const e of d.events) ev.append(el("div",{class:"ev "+e.kind}, el("div",{class:"k"}, relEl(e.ts), ` · ${e.kind}${e.ticket?" · "+e.ticket:""}`), el("div",{}, e.message.split("\n")[0])));
+  for (const e of d.events) ev.append(el("div",{class:"ev "+e.kind}, el("div",{class:"k"}, relEl(e.ts), ` · ${e.kind}${e.ticket?" · "+e.ticket:""}`), el("div",{}, ...timeNodes(e.message.split("\n")[0]))));
   if (!d.events.length) ev.append(el("div",{class:"empty"},"Nothing yet."));
 }
 
