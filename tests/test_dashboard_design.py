@@ -144,9 +144,17 @@ def test_every_text_surface_pair_meets_aa_in_both_themes():
 
 def test_components_use_tokens_not_raw_colours():
     rules = re.sub(r"/\*.*?\*/", "", CSS[CSS.index("/* ---------- base components"):], flags=re.S)
-    rules = rules.replace(".qr{background:#fff;", ".qr{")  # a QR code needs pure white to scan
+    rules = rules.replace("div.qr{background:#fff;", "div.qr{")  # a QR code needs pure white to scan
     assert not re.findall(r"#[0-9a-fA-F]{3,8}\b|rgba?\(", rules)
     assert not re.search(r"(fill|stroke)=\"#(?!000\")", INDEX + PAIR)  # QR modules stay black
+
+
+def test_white_qr_rule_only_matches_the_qr_div():
+    # T-427: the queue reason <p class="qr"> must not get the QR code's white box
+    rules = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
+    selectors = [m.group(1).strip() for m in re.finditer(r"([^{}]+)\{[^{}]*background:#fff", rules)]
+    assert selectors == ["div.qr"], selectors
+    assert not re.search(r"(?<![\w-])\.qr\b(?!\s*svg)", re.sub(r"div\.qr", "", rules))
 
 
 def test_done_tickets_use_a_token_colour_not_opacity():
