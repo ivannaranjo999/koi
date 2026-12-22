@@ -2,6 +2,9 @@
 
 ## Unreleased
 - T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.
+- T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.
+
+## v0.10.13 (2026-12-22)
 - T-427: dark theme: dropdown options and every dialog follow the theme (white-on-white popups in dark are gone); a queue reason no longer gets the white QR box (`.qr` is now `div.qr`); `color-scheme` per theme stays as it was.
 
 ## v0.10.12 (2026-12-22)
