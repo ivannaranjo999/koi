@@ -34,11 +34,11 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, paths, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, mounts as mounts_mod, paths, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
-TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path", "map")
+TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path", "map", "list")
 GROUPS = {
     "billing": "subscription or API, agents at once, spending caps",
     "limits": "timeouts, attempts, how many agents and tickets at once",
@@ -118,6 +118,8 @@ LABELS = {
     "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
     "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
+    "runner.mounts": "Data for agents", "runner.mount_copy_max_mb": "Data copy limit (MB)",
+    "runner.mounts_rw": "Allow writable data",
     "limits.run_timeout_min": "Run timeout (minutes)", "limits.max_attempts": "Attempts per stage",
     "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
     "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
@@ -209,6 +211,12 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "image": ("str", "runner", "agent image (build with `koi system image build`)", {}),
         "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
+        "mounts": ("list", "runner", "real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode "
+                   "snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; "
+                   "`[]` = none. See docs/data.md", {}),
+        "mount_copy_max_mb": ("int", "runner", "largest path (MB) copied per run; bigger ones are mounted read-only",
+                              {"min": 0}),
+        "mounts_rw": ("bool", "runner", "allow `rw` entries in runner.mounts (per project only; off: rw becomes ro)", {}),
     }),
     "limits": (config_mod.LimitsConfig, {
         "run_timeout_min": ("int", "limits", "minutes before a run is stopped", {"min": 1}),
@@ -376,7 +384,7 @@ _SECRETS = {
 
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
-PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind"}  # never written machine-wide
+PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw"}  # never written machine-wide
 
 
 def _live(s: Setting) -> Setting:
@@ -517,6 +525,11 @@ def parse(setting: Setting, text: Any) -> Any:
             if not isinstance(v, dict):
                 raise ValueError
             return v
+        if s.type == "list":
+            v = yaml.safe_load(text)
+            if not isinstance(v, list):
+                raise ValueError
+            return v
     except (ValueError, yaml.YAMLError):
         raise ValueError(f"{s.key}: expected {_expect(s)}{_what(s, raw)}") from None
     return text
@@ -527,6 +540,7 @@ def _expect(s: Setting) -> str:
         "int": "a whole number", "float": "a number", "bool": "true or false (yes/no, on/off)",
         "list_int": "a list of whole numbers, e.g. 1,2 or [1, 2]", "list_str": "a list, e.g. a,b or [a, b]",
         "enum": "one of " + ", ".join(map(str, s.choices)), "path": "a path", "str": "text",
+        "list": "a YAML list, e.g. [/data/a.db, {path: /data/b, mode: ro}]",
         "map": "a mapping (name: {...}); use `koi config edit` for long ones",
     }[s.type]
 
@@ -593,6 +607,13 @@ def validate(setting: Setting, value: Any) -> Any:
                 mcp_mod.load_servers(value)
             except ValueError as e:
                 raise ValueError(f"{s.key}: {e}") from None
+        return value
+    if s.type == "list":
+        if value is None:
+            return value
+        if not isinstance(value, list):
+            raise bad
+        mounts_mod.validate(value, s.key)
         return value
     if s.type in ("list_int", "list_str"):
         item = int if s.type == "list_int" else str

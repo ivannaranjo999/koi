@@ -114,6 +114,9 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi system image build`) |
 | `runner.cpus` | str | `"2"` |  | no | project and machine-wide | CPU limit of an agent container (docker --cpus) |
 | `runner.memory` | str | `4g` |  | no | project and machine-wide | memory limit of an agent container (docker --memory) |
+| `runner.mounts` | list | `null` |  | no | project and machine-wide | real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; `[]` = none. See docs/data.md |
+| `runner.mount_copy_max_mb` | int | `500` | ≥ 0 | no | project and machine-wide | largest path (MB) copied per run; bigger ones are mounted read-only |
+| `runner.mounts_rw` | bool | `false` |  | no | project | allow `rw` entries in runner.mounts (per project only; off: rw becomes ro) |
 | `limits.run_timeout_min` | int | `45` | ≥ 1 | no | project and machine-wide | minutes before a run is stopped |
 | `limits.max_attempts` | int | `2` | ≥ 1 | no | project and machine-wide | failed runs per stage before a human is asked |
 | `limits.max_bounces` | int | `3` | ≥ 0 | no | project and machine-wide | review/test rejections before re-planning |

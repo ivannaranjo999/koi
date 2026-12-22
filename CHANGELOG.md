@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
 
 ## v0.10.10 (2026-12-22)
 - T-395: `koi doctor` checks the CI runtimes where `koi ci-check` runs (inside the agent image with the docker runner; python versions uv can fetch count as available), not on the host. Full checks keep uv's pythons and pip's downloads in `~/.koi/state/cache/ci` instead of downloading them every time. The code size check skips files marked `linguist-vendored` or `linguist-generated` in `.gitattributes` (the bundled ui-ux-pro-max skill is marked). Ticket header parsing moved to `frontmatter.py`.

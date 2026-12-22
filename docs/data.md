@@ -1,0 +1,32 @@
+# Real data for agents
+
+`runner.mounts` lists data an agent may use (a database, a folder of samples). Unset means "not decided yet"; `[]` means "no data".
+
+```yaml
+runner:
+  mounts:
+    - ~/data/shop.db                     # snapshot (default)
+    - {path: ~/data/photos, mode: ro}    # the original, read-only
+    - {path: scratch, mode: rw}          # needs runner.mounts_rw: true
+  mount_copy_max_mb: 500
+```
+
+Relative paths are relative to the project repo; `~` is your home.
+
+## Modes
+- `snapshot` (default): each run gets its own copy; the original is never touched and changes are lost.
+- `ro`: the original, read-only.
+- `rw`: the original, writable. Only with `runner.mounts_rw: true` in the project's own config (it cannot be set machine-wide); otherwise it becomes `ro`.
+
+## What is never offered
+`~/.ssh`, `~/.gnupg`, `~/.claude`, `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.kube`, `~/.docker`, browser profiles, koi's `config/` folder, any `.env` / `*.env` file, any `docker.sock`, your whole home folder and `/`. A path that contains one of these (for example `~`) is refused too, with the reason. Paths missing on this machine are skipped.
+
+## How a snapshot is made
+1. SQLite files are copied with SQLite's backup API (a consistent copy, also in WAL mode); the same inside a copied folder.
+2. Otherwise `cp -a --reflink=auto`, falling back to a plain Python copy.
+3. A path inside the repo that git does not track is copied to the same place in the run's clone and added to its `.git/info/exclude`; a tracked path is already in the clone. A path outside the repo goes to `data/<name>` in the run folder (`name`, `name-2`, ...).
+4. Larger than `mount_copy_max_mb` and no cheap copy-on-write: mounted read-only instead, with a note.
+
+Each run gets `ctx/data.md` listing the original path, where the agent finds it, the mode and a note, never contents.
+
+This page describes the core (`src/koi/mounts.py`); runner wiring comes with a later ticket.
