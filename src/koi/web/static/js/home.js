@@ -5,7 +5,7 @@ function renderHeader(o){
   const act = on && (o.supervisor.activity || o.supervisor.busy) ? ` · busy: ${o.supervisor.activity || "working"}` : "";
   const sup = $("#sup");
   sup.className = on ? "muted small" : "supWarn";
-  sup.textContent = on ? `running${act}` : "koi is not running: start it with koi up -d";
+  fill(sup, ...timeNodes(on ? `running${act}` : "koi is not running: start it with koi up -d"));
   renderSpeed(o);
   const m = $("#meters"); m.replaceChildren();
   if (o.usage && o.usage.windows){
@@ -15,9 +15,9 @@ function renderHeader(o){
       bar.append(el("i",{style:`width:${Math.min(w.pct,100)}%`}), el("b",{style:`left:${stop}%`,title:"koi stops here (your reserve)"}));
       m.append(el("div",{class:"meter"}, el("div",{class:"lbl"}, el("span",{}, w.name), el("span",{}, `${Math.round(w.pct)}%`+(w.resets?` · resets ${fmtTime(w.resets)}`:" · reset time unknown"))), bar));
     }
-  } else m.append(el("span",{class:"muted small"}, o.gate || "usage: n/a"));
+  } else m.append(el("span",{class:"muted small"}, ...timeNodes(o.gate || "usage: n/a")));
   if (o.image && o.image.warning) m.append(el("span",{class:"tag warn small"}, "⚠ "+o.image.warning));
-  if (o.gate) m.title = o.gate;
+  if (o.gate) m.title = timeStr(o.gate);
   const d = $("#disk");
   d.hidden = !o.disk;
   if (o.disk) d.textContent = ".koi " + bytes(o.disk.bytes);
@@ -43,7 +43,7 @@ function renderProjects(o){
     const card = el("div",{class:"card proj"+(p.name===state.selected?" sel":""), tabindex:0, role:"button", "aria-pressed":p.name===state.selected,
       onclick:()=>selectProject(p.name), onkeydown:e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); selectProject(p.name);} }},
       el("h3",{}, p.name, el("span",{class:"pill "+(p.state||"")}, p.state||"?")),
-      el("div",{class:"muted small",style:"margin-top:6px"}, p.detail||""),
+      el("div",{class:"muted small",style:"margin-top:6px"}, ...timeNodes(p.detail)),
       el("div",{class:"stats"},
         el("span",{}, el("b",{}, p.open||0), " open"),
         el("span",{}, el("b",{}, (p.active||[]).length), " working"),
@@ -83,9 +83,9 @@ function renderSpeed(o){
   const sp = speedOf(o), warn = sp && SPEED_WARN.has(sp.cause);
   for (const [id, txt] of [["#speedPill", sp && sp.short], ["#gateLine", sp && sp.text], ["#boardSpeed", sp && sp.text]]){
     const b = $(id); if (!b) continue;
-    b.hidden = !sp; b.textContent = txt || "";
+    b.hidden = !sp; fill(b, el("span",{}, ...timeNodes(txt || "")));  // one child: the pill is a flex box
     b.classList.toggle("warn", !!warn);
-    if (sp){ b.title = sp.text + " (details)"; b.onclick = ()=>openSpeed(); }
+    if (sp){ b.title = timeStr(sp.text) + " (details)"; b.onclick = ()=>openSpeed(); }
   }
   const dlg = $("#speedPanel"); if (dlg && dlg.open) fillSpeed(sp);
 }
@@ -96,7 +96,7 @@ function winRow(w, lead){
     el("td",{}, ahead), el("td",{}, `full speed up to +${w.full}, 1 agent up to +${w.slow}, then wait`), el("td",{}, w.resets ? fmtTime(w.resets) : "unknown"));
 }
 function fillSpeed(sp){
-  $("#speedText").textContent = sp ? sp.text + "." : "koi is not running.";
+  fill($("#speedText"), ...timeNodes(sp ? sp.text + "." : "koi is not running."));
   const wb = $("#speedWins"); wb.replaceChildren();
   const ws = sp && sp.windows || [];
   if (ws.length){
@@ -106,7 +106,7 @@ function fillSpeed(sp){
       el("tbody",{}, ...ws.map(w=>winRow(w, w.name === leadName))))));
     for (const tr of wb.querySelectorAll("tbody tr")) [...tr.children].forEach((td,i)=>td.setAttribute("data-label", ["window","used","time passed","pace","bands","resets"][i]));
   } else if (sp) wb.append(el("p",{class:"muted small"}, "No usage window details yet (API billing, or koi has not read /usage)."));
-  if (sp && sp.also) wb.append(el("p",{class:"small"}, "Also limiting: " + sp.also + "."));
+  if (sp && sp.also) wb.append(el("p",{class:"small"}, ...timeNodes("Also limiting: " + sp.also + ".")));
   const sb = $("#speedSet"); sb.replaceChildren();
   if (sp && sp.settings && sp.settings.length){
     sb.append(el("h3",{}, "Settings that change this"), el("ul",{class:"speedsets"}, ...sp.settings.map(k=>el("li",{},
@@ -160,7 +160,7 @@ function renderHome(o){
   else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
   else txt = "Running: ready for work.";
   if (on && need && !txt.startsWith("Slower than full speed") && !(speedOf(o) && o.speed.paused)) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
-  st.className = "statline "+cls; st.textContent = txt;
+  st.className = "statline "+cls; fill(st, ...timeNodes(txt));
   const d = state.project, nx = $("#homeNext"), rl = $("#homeRel");
   nx.replaceChildren(); rl.replaceChildren();
   const planned = d ? (d.tickets||[]).filter(t=>t.status==="planned").sort((a,b)=>(a.priority||9)-(b.priority||9))[0] : null;
