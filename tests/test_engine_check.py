@@ -115,7 +115,7 @@ def test_moved_base_verifies_again(cfg):
     git("add", ".", cwd=cfg.repo); git("commit", "-q", "-m", "base moved", cwd=cfg.repo)
     assert e.runner.verified == ["make test"]
     e.merge(e.board.get(t.id)); settle(e)
-    assert e.runner.verified == ["make test", "make test"]
+    assert e.runner.verified == ["make test"]  # separate files: the passed check still counts
     assert e.board.get(t.id).status == "done"
 
 

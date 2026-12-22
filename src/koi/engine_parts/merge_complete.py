@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import conflicts, gitops, paths
+from koi import check_reuse, conflicts, gitops, paths
 from koi.board import Ticket
 from koi.engine_parts.common import CODING_ROLES
 
@@ -128,7 +128,7 @@ class MergeCompleteMixin:
                 shutil.rmtree(ws, ignore_errors=True)
                 return self.merge(t)
             info2 = str(res)
-        if not replay and (not (mine & landed) or gitops.tree_id(ws, "HEAD") == tested):
+        if not replay and (not check_reuse.overlap(repo, mine, landed) or gitops.tree_id(ws, "HEAD") == tested):
             self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): no overlap, "
                                       "test result reused", t.id)
             return self._complete_merge(t, members, ws, info2, remote, {}, 0, "", tries=tries + 1)
@@ -168,7 +168,7 @@ class MergeCompleteMixin:
             return self.merge(t)
         info2 = str(res)
         self._set_merge_ctx(t.id, base=new_base, kept=True)
-        if not (mine & landed):
+        if not check_reuse.overlap(repo, mine, landed):
             self.store.event("merge", f"base moved ({old_base[:8]} -> {new_base[:8]}): resolved merge kept, "
                                       "no overlap, test result reused (no AI)", t.id)
             return self._complete_merge(t, members, ws, info2, remote, resolved, 0, "", tries=tries + 1)
@@ -183,16 +183,21 @@ class MergeCompleteMixin:
         return self._complete_merge(t, members, ws, info2, remote, resolved, code, output, tries=tries + 1)
 
     def _reusable_check(self, members: list[Ticket], ws: Path, resolved: dict[str, dict]) -> int:
-        """The number of the koi check whose result covers this merge, else 0. Strict: one ticket, no conflict,
-        the verify command is the command that ran (or one the CI check ran green: `covers`), and the merged tree (computed here, by koi) is the tree
-        that passed. Anything else verifies again."""
+        """The number of the koi check whose result covers this merge, else 0. One ticket, no conflict,
+        the verify command is the command that ran (or one the CI check ran green: `covers`), and either the merged
+        tree (computed here, by koi) is the tree that passed, or `check_reuse.still_valid` says the check still
+        counts for this branch tip and base. Anything else verifies again."""
         g = self.cfg.git
         if len(members) != 1 or resolved or not g.verify_command or self._hotfix_lane(members[0]):
             return 0
         try:
             rec = json.loads(self.store.get(f"check_result:{members[0].id}") or "null")
             vc = g.verify_command.strip()
-            if not rec or rec.get("tree") != gitops.tree_id(ws, "HEAD"):
+            if not rec:
+                return 0
+            if rec.get("tree") != gitops.tree_id(ws, "HEAD") and not check_reuse.still_valid(
+                    self.cfg.repo, rec, gitops.git("rev-parse", "HEAD^2", cwd=ws),  # the branch tip merged here
+                    self._merge_ctx(members[0].id).get("base")):
                 return 0
             if rec.get("cmd") != vc and vc not in (rec.get("covers") or []):
                 return 0
