@@ -14,13 +14,15 @@ Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`p
 Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
 
 
-- **Investigate first (T-392):** for bugs and unexplained breakage the planner reproduces the problem, reads logs and recent commits, and writes the root cause with evidence to `out/investigation.md`; koi copies it into the ticket as `## Investigation` (a re-plan replaces it). It then plans the fix (with a regression test that fails before the fix), splits per cause, or, if it cannot reproduce, plans diagnostics instead of a guessed fix. With `"resolution": "not_a_bug"` in its result and no new tickets, the ticket goes straight to `done` with `resolution: not_a_bug` (a decision and a notification are recorded; reopen it if you disagree).
-
 ## Code layout
 
 The default roles ask for modular code: one responsibility per file, new focused modules instead of growing big ones, and hand-written files under `code.max_file_lines` (400 lines by default; see the `code.*` settings in the settings table). The planner plans for it, programmer and uiux follow it, and the reviewer requests changes when a ticket breaks it (never on a hotfix). Projects can override any role as before (see above).
 
 koi also checks sizes itself (plain code and git, no AI; `src/koi/codesize.py`). After the last coding role and before review it counts the lines of the files the ticket added or changed (a moved file counts as added); for each file that is now over its limit and grew, the reviewer gets a coordinator handoff ("File size check") and a `size` decision is recorded (`koi show`). Test files use `code.max_test_file_lines` (800); lockfiles, vendored and generated code, markdown, json, csv and svg are skipped (`code.size_exclude`); `code.max_file_lines: 0` turns it off. It never blocks or changes a ticket's status (on a hotfix the note says it is informational only), and an error inside it is only logged (`size_check_error`). `koi doctor` also lists tracked files over the limit as a non-required `code size` warning, which feeds the health alerts.
+
+## Planner: investigate first
+
+The planner investigates first (T-392): for bugs and unexplained breakage the planner reproduces the problem, reads logs and recent commits, and writes the root cause with evidence to `out/investigation.md`; koi copies it into the ticket as `## Investigation` (a re-plan replaces it). It then plans the fix (with a regression test that fails before the fix), splits per cause, or, if it cannot reproduce, plans diagnostics instead of a guessed fix. With `"resolution": "not_a_bug"` in its result and no new tickets, the ticket goes straight to `done` with `resolution: not_a_bug` (a decision and a notification are recorded; reopen it if you disagree).
 
 ## Bring your own setup
 

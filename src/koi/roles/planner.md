@@ -80,7 +80,7 @@ For ordinary work, when unsure between two levels, pick the lower one: koi moves
 
 `{"status": "success", "next_role": "programmer", "complexity": "small", "risk": "normal", "kind": "feature", "summary": "one sentence"}`
 
-`kind` is the kind of a single ticket you plan (`feature`, `bug` or `chore`, see step 3). When you split, put `kind` in each new ticket's front matter instead.
+`kind` is the kind of a single ticket you plan (`feature`, `bug` or `chore`, see step 4). When you split, put `kind` in each new ticket's front matter instead.
 
 `"resolution": "not_a_bug"` (optional) closes the ticket as not a bug (see step 2); any other value is ignored. A split wins over it.
 
