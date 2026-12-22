@@ -6,6 +6,7 @@ import datetime as dt
 import random
 from typing import Any
 
+from koi import times
 from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health
 from koi import pause as pause_mod
 from koi import queue as queue_mod
@@ -31,11 +32,11 @@ class ScheduleMixin:
 
     def _usage_gate_text(self) -> str:
         """`Paused by week pacing (numbers): resuming at Sun 14:55` for the queue (one source: `pause.pause_text`)."""
-        return pause_mod.pause_text(pause_mod.pause_state(self.store)) or "Paused for usage"
+        return pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True) or "Paused for usage"
 
     def _usage_gate_when(self) -> str:
         p = pause_mod.pause_state(self.store)
-        when = pause_mod.when_text(p.get("until")) if p else ""
+        when = times.token(p.get("until")) if p else ""
         return f"at {when}" if when else ""
 
     def candidates(self) -> list[tuple[Ticket, str]]:
@@ -45,7 +46,7 @@ class ScheduleMixin:
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         if self.store.get("paused") == "1":
-            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store)) + "; nothing starts",
+            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True) + "; nothing starts",
                        clears_when="until you resume (koi resume)")
             return []
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
@@ -205,7 +206,7 @@ class ScheduleMixin:
                 self._tool_gate_reason[tool] = g.reason
                 self.store.event("budget", g.reason)
             self._hold("tool_gate", g.reason or f"the {tool} budget is used up", t.id,
-                       clears_when=f"at {g.resume_at.astimezone().strftime('%a %H:%M')}" if g.resume_at else "")
+                       clears_when=f"at {times.token(g.resume_at)}" if g.resume_at else "")
             return False
         self._tool_gate_reason.pop(tool, None)
         return self.try_start(t, role)
