@@ -14,7 +14,8 @@ def check_tickets(out: Path) -> str | None:
         try:
             board.parse(path.read_text())
         except (yaml.YAMLError, ValueError) as e:
-            return f"out/tickets/{path.name} {board._broken_from(path, e).describe().replace('broken: ' + path.name, '').lstrip(', ')}"
+            b = board._broken_from(path, e)
+            return f"out/tickets/{path.name}{f' line {b.line}' if b.line else ''}: {b.error}"
         except OSError:
             continue
     return None
