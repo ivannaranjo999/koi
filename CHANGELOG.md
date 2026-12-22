@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
+- T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.
 
 ## v0.10.13 (2026-12-22)
 - T-427: dark theme: dropdown options and every dialog follow the theme (white-on-white popups in dark are gone); a queue reason no longer gets the white QR box (`.qr` is now `div.qr`); `color-scheme` per theme stays as it was.

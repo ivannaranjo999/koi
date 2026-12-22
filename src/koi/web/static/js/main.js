@@ -22,7 +22,7 @@ function decisionList(list, withTicket){
     relEl(d.ts), " ",
     withTicket && d.ticket_id ? el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(d.project, d.ticket_id); }}, d.ticket_id) : null,
     withTicket && d.ticket_id ? " " : "",
-    el("span",{class:"tag"}, d.kind), " ", [d.choice, d.reason].filter(Boolean).join(" - "),
+    el("span",{class:"tag"}, d.kind), " ", ...timeNodes([d.choice, d.reason].filter(Boolean).join(" - ")),
     d.timing ? el("div",{class:"muted small"}, d.timing) : null)));
 }
 async function loadDecisions(){
