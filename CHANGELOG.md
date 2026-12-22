@@ -2,6 +2,8 @@
 
 ## Unreleased
 - T-392: the planner investigates bugs first (reproduce, logs, git history, root cause with evidence). Findings go into the ticket as `## Investigation`; the fix needs a regression test, an unreproducible bug gets diagnostics, and `resolution: not_a_bug` closes a ticket straight to done.
+
+## v0.10.14 (2026-12-22)
 - T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.
 
 ## v0.10.13 (2026-12-22)
