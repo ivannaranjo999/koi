@@ -39,6 +39,8 @@ _RESET = re.compile(
 )
 _MONTHS = {m: i for i, m in enumerate(("jan feb mar apr may jun jul aug sep oct nov dec").split(), 1)}
 
+from koi import times
+
 
 @dataclass
 class Window:
@@ -64,17 +66,19 @@ class Usage:
     def peak(self) -> float:
         return max((w.pct for w in self.windows), default=0.0)
 
-    def summary(self) -> str:
+    def summary(self, raw: bool = False) -> str:
+        """`raw=True`: reset times as UTC tokens (stored or dashboard text), else local."""
         parts = []
         if self.session:
             parts.append(f"session {self.session.pct:.0f}%{_fmt_reset(self.session.resets)}")
         for w in self.weeks:
             parts.append(f"week {w.pct:.0f}%{_fmt_reset(w.resets)}")
-        return ", ".join(parts) or "no limits reported"
+        text = ", ".join(parts) or "no limits reported"
+        return text if raw else times.localize(text)
 
 
 def _fmt_reset(when: dt.datetime | None) -> str:
-    return f" (resets {when.astimezone().strftime('%a %H:%M')})" if when else " (reset time unknown)"
+    return f" (resets {times.token(when)})" if when else " (reset time unknown)"
 
 
 def any_reset_unknown(u: "Usage") -> bool:

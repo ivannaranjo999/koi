@@ -16,3 +16,7 @@
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
 | `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
 | `mcp_cli.py`, `mcp_assign_cli.py`, `mcp_import_cli.py` | `koi mcp`: shared helpers, dispatch and add/edit/remove; `assign`; `import` (the last two call the shared helpers as `mcp_cli._x`) |
+
+## Times in sentences
+
+`src/koi/times.py` is the only code that formats clock times inside sentences. Stored or dashboard text carries its UTC token; text shown by the CLI or Telegram goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences (re-exported by `ops.py`).

@@ -99,3 +99,7 @@ A ticket's merge reasons come in this order of checks.
 | `release_merge_in_flight` | `blocks: release`: a merge is in flight |
 
 Merges also run while koi is paused, so `paused` does not hold a merge (only a parked one: see `clears_when`).
+
+## Times in the queue
+
+Times inside sentences in the API and in `koi ls --queue --json` are UTC timestamps such as `2026-12-22T20:23+00:00`. The dashboard shows them in your browser's timezone; `koi ls --queue` shows the host's local time.

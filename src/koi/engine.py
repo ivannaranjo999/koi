@@ -14,6 +14,7 @@ import time
 from contextlib import contextmanager
 from dataclasses import fields as dc_fields
 
+from koi import times
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
 from koi import gitops, ops, routines, runner_health
@@ -297,7 +298,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         open_ = [t for t in tickets if t.status not in ("done", "split")]
         until = self.paused_until()
         if until and until > dt.datetime.now(dt.timezone.utc) and any(t.status in self.active for t in open_):
-            return "waiting", f"waiting for usage/budget until {until.astimezone():%a %H:%M}"
+            return "waiting", f"waiting for usage/budget until {times.token(until)}"
         if not open_:
             return "idle", "no more work: send me an idea"
         if any(t.status in self.active + self.human_stages for t in open_):
