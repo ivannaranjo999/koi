@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-392: the planner investigates bugs first (reproduce, logs, git history, root cause with evidence). Findings go into the ticket as `## Investigation`; the fix needs a regression test, an unreproducible bug gets diagnostics, and `resolution: not_a_bug` closes a ticket straight to done.
+- T-444: a passed full check is kept when the work branch moves: the check runs on the merged tree, a running check's branch is not refreshed, and only overlapping non-union files make koi test again.
 
 - The same pause now shows the same time in the dashboard queue and banner: stored and API texts carry UTC timestamps that the browser formats; the CLI and Telegram show local time (T-440).
 
