@@ -26,7 +26,7 @@ RUN if [ "$KOI_BROWSER" = "1" ]; then \
 ARG KOI_TOOLS=claude
 # Official Claude Code CLI, unmodified, pinned so every install builds the same image.
 # Bump with: docker build --build-arg CLAUDE_CODE_VERSION=<version> ... (or edit the default).
-ARG CLAUDE_CODE_VERSION=2.1.337
+ARG CLAUDE_CODE_VERSION=2.1.355
 RUN case ",$KOI_TOOLS," in *,claude,*) \
       npm install -g @anthropic-ai/claude-code@${CLAUDE_CODE_VERSION} && npm cache clean --force ;; esac
 # OpenAI Codex CLI (only with KOI_TOOLS containing codex). Bump with --build-arg CODEX_VERSION=<version>.
