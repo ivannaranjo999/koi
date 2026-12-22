@@ -10,6 +10,7 @@
 | `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool` |
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
 | `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `checks.py`, `verdicts.py` | run lifecycle, stage outcomes, full check, verdicts |
+| `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |

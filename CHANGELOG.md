@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-405: the agent-image functions moved from `lifecycle.py` to `agent_images.py` (no behaviour change; `lifecycle` re-exports every name).
 - T-401: the agent image carries every configured tool. `tool`, `fallback_tool` and stage tools in config decide the image's tools (union with the image's `koi.tools` label, never dropped); `koi system image build` without `--tools` uses them, the `image_rebuild` job and `koi update` rebuild with them, and the dashboard banner names a missing tool and the full command.
 
 ## v0.10.10 (2026-12-22)
