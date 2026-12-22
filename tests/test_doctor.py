@@ -204,7 +204,7 @@ def test_ticket_files_check(cfg):
     b = Board(cfg.board_dir)
     b.create("fine")
     assert doctor.check_tickets(cfg)[0].ok
-    (cfg.board_dir / "T-009-bad.md").write_text("---\nid: T-009\ntitle: a: b\n---\n")
+    (cfg.board_dir / "T-009-bad.md").write_text("---\nid: T-009\ntitle: [a\n---\n")
     [c] = doctor.check_tickets(cfg)
     assert not c.ok and c.required and "T-009-bad.md, line 3" in c.detail
 
