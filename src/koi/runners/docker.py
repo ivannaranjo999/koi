@@ -25,7 +25,24 @@ def _container_command(command: str) -> tuple[str, list[str]]:
     rest = command.strip()[len("koi"):].lstrip()[len("ci-check"):]
     pkg = Path(koi.__file__).resolve().parent
     return ("python3 -m koi.ci_parity" + rest,
-            ["-v", f"{pkg}:{KOI_SRC}/koi:ro", "-e", f"PYTHONPATH={KOI_SRC}"])
+            ["-v", f"{pkg}:{KOI_SRC}/koi:ro", "-e", f"PYTHONPATH={KOI_SRC}", *_cache_args()])
+
+
+CACHE = "/koi-cache"
+
+
+def _cache_args() -> list[str]:
+    """A host folder kept between full checks for downloads only: CI pythons fetched by uv and pip's wheel cache.
+    Each check still builds fresh venvs in a fresh clone; without it every check downloaded them again."""
+    from koi import paths
+
+    try:
+        host = paths.home() / "cache" / "ci"
+        host.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return []
+    return ["-v", f"{host}:{CACHE}", "-e", f"UV_CACHE_DIR={CACHE}/uv", "-e", f"UV_PYTHON_INSTALL_DIR={CACHE}/python",
+            "-e", f"PIP_CACHE_DIR={CACHE}/pip"]
 
 
 class DockerRunner:

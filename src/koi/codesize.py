@@ -52,6 +52,22 @@ def count_lines(text: str | bytes | None) -> int:
     return len(text.splitlines())
 
 
+def vendored(repo: Path, paths: list[str]) -> set[str]:
+    """Paths marked `linguist-vendored` or `linguist-generated` in .gitattributes (GitHub's convention for code
+    that is not the project's own: bundled libraries, generated files). They have no size limit. Never raises."""
+    if not paths:
+        return set()
+    try:
+        p = subprocess.run(["git", "check-attr", "-z", "--stdin", "linguist-vendored", "linguist-generated"],
+                           cwd=repo, input="\0".join(paths).encode(), capture_output=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    if p.returncode != 0:
+        return set()
+    parts = p.stdout.decode(errors="replace").split("\0")
+    return {parts[i] for i in range(0, len(parts) - 2, 3) if parts[i + 2] in ("set", "true")}
+
+
 def _show(repo: Path, rev: str, path: str) -> bytes | None:
     # Plain subprocess, not gitops.git: a path missing at `rev` (new file) must give None, not raise.
     p = subprocess.run(["git", "show", f"{rev}:{path}"], cwd=repo, capture_output=True)
@@ -64,8 +80,10 @@ def growth(repo: Path, base: str, head: str, cfg_code) -> list[Finding]:
         return []
     out = gitops.git("diff", "--name-only", "--no-renames", "--diff-filter=AM", f"{base}...{head}", cwd=repo)
     found: list[Finding] = []
-    for path in out.splitlines():
-        limit = limit_for(path, cfg_code)
+    paths = out.splitlines()
+    skip = vendored(repo, paths)
+    for path in paths:
+        limit = 0 if path in skip else limit_for(path, cfg_code)
         if not limit:
             continue
         new = count_lines(_show(repo, head, path))
@@ -93,8 +111,10 @@ def over_limit(repo: Path, cfg_code) -> list[tuple[str, int, int]]:
     if int(cfg_code.max_file_lines) <= 0:
         return []
     res = []
-    for path in gitops.git("ls-files", cwd=repo).splitlines():
-        limit = limit_for(path, cfg_code)
+    paths = gitops.git("ls-files", cwd=repo).splitlines()
+    skip = vendored(repo, paths)
+    for path in paths:
+        limit = 0 if path in skip else limit_for(path, cfg_code)
         if not limit:
             continue
         try:
@@ -115,7 +135,7 @@ def doctor_check(cfg):
             return []
         top = ", ".join(f"{p} ({n})" for p, n, _ in files[:5])
         return [Check("code size", False, f"{len(files)} files over the limit: {top}"
-                      + (", …" if len(files) > 5 else ""),
+                      + (", ..." if len(files) > 5 else ""),
                       "split them into focused modules; limits: code.max_file_lines", required=False)]
     except Exception:  # noqa: BLE001
         return []
