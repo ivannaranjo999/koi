@@ -3,6 +3,9 @@
 ## Unreleased
 - T-392: the planner investigates bugs first (reproduce, logs, git history, root cause with evidence). Findings go into the ticket as `## Investigation`; the fix needs a regression test, an unreproducible bug gets diagnostics, and `resolution: not_a_bug` closes a ticket straight to done.
 
+## v0.10.12 (2026-12-22)
+- T-376: an agent's bad YAML never crashes koi or loses the run: unquoted `key: a: b` front matter values are repaired as text, unreadable planner ticket files fail the run (`bad_output`, file and line), and an error while finishing a run keeps it (`finish_error`) and asks a human.
+
 ## v0.10.11 (2026-12-22)
 - The agent image uses Claude Code 2.1.355: the `sonnet` and `opus` aliases now run Claude Sonnet 5.6 and Opus 5.6 (same prices as 5.5); `haiku` stays Haiku 5.5. Rebuild with `koi system image build`.
 - T-401: the agent image carries every configured tool. `tool`, `fallback_tool` and stage tools in config decide the image's tools (union with the image's `koi.tools` label, never dropped); `koi system image build` without `--tools` uses them, the `image_rebuild` job and `koi update` rebuild with them, and the dashboard banner names a missing tool and the full command.
