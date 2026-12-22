@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-424: `koi config ls` groups settings into the six places (`--place P` shows one) and marks values koi works out itself (the check command) as `detected`.
 
 ## v0.10.14 (2026-12-22)
 - T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.

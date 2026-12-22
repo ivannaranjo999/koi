@@ -27,7 +27,7 @@ from koi.commands.maintenance import (  # noqa: E402,F401
 )
 
 from koi.commands.config_cmd import (  # noqa: E402,F401
-    CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input, _config_rows,
+    CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input, _config_rows, _config_table,
     _config_list, _config_edit, _config_menu, cmd_config,
 )
 from koi.commands.role_cmd import _role_file, cmd_role  # noqa: E402,F401

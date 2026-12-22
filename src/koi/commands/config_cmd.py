@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from koi import config as config_mod
 from koi import paths
+from koi import places
 from koi import prompt
 from koi import cli
 
@@ -96,26 +97,45 @@ def _secret_input(args, s) -> str | None:
 
 
 def _config_rows(args, group: str | None):
-    """(rows, skipped, with_origin). Origin (project / machine-wide / built-in default) is shown once a project is known."""
+    """(rows, skipped, with_origin); a row is (place, key, value, default, applies, origin), in registry order.
+    Origin (project / machine-wide / built-in default / detected) is shown once a project is known."""
     from koi import settings
 
     try:
         project = _project_name(args)
     except SystemExit:
         project = None
+    repo, verify = None, ""
+    if project is not None:
+        try:
+            cfg = config_mod.load(project, with_secrets=False)
+            repo, verify = cfg.repo, cfg.git.verify_command
+        except Exception:  # noqa: BLE001 - a broken file must not stop the listing
+            pass
     rows, skipped = [], False
     for s in settings.all_settings(group):
         if project is None and s.scope not in ("global", "secret_shared"):
             skipped = True
             continue
         info = settings.resolve(project, s.key)
+        origin = info["origin"]
         if s.secret:
             value, default = ("set" if info["set"] else "not set"), "-"
         else:
-            value = settings.show(info["value"])
+            raw, origin = places.detected(repo, s.key, info["value"], origin, verify)
+            value = settings.show(raw)
             default = "(required)" if s.key == "project.repo" else settings.show(s.default)
-        rows.append((s.key, value, default, "restart" if s.restart else "live", info["origin"]))
+        rows.append((places.place_of(s.key, s.group), s.key, value, default,
+                     "restart" if s.restart else "live", origin))
     return rows, skipped, project is not None
+
+
+def _config_table(rows) -> str:
+    from koi import textfmt
+
+    # long values are cut to fit; `koi config get KEY` prints one whole
+    cut = [(k, textfmt.clip(v, 48), textfmt.clip(d, 24), a, o) for _, k, v, d, a, o in rows]
+    return textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], cut, right=[])
 
 
 def _config_list(args) -> int:
@@ -124,12 +144,21 @@ def _config_list(args) -> int:
     if args.group and args.group not in settings.GROUPS:
         print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
         return 2
+    if args.place and args.place not in places.PLACES:
+        print(f"koi: unknown place {args.place!r} (one of {', '.join(places.PLACES)})", file=sys.stderr)
+        return 2
     rows, skipped, _ = _config_rows(args, args.group)
-    from koi import textfmt
-
-    # long values are cut to fit; `koi config get KEY` prints one whole
-    rows = [(k, textfmt.clip(v, 48), textfmt.clip(d, 24), a, o) for k, v, d, a, o in rows]
-    print(textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], rows, right=[]))
+    if args.place:
+        rows = [r for r in rows if r[0] == args.place]
+    if args.group:  # one group is a plain table, without place headings
+        print(_config_table(rows))
+    else:
+        blocks = []
+        for place in [args.place] if args.place else places.PLACES:
+            own = [r for r in rows if r[0] == place]
+            body = _config_table(own) if own else places.EMPTY_NOTE.get(place, "none shown")
+            blocks.append(f"{places.heading(place)}\n{body}")
+        print("\n\n".join(blocks))
     if skipped:
         print("Project settings not shown: pass -p NAME or run inside a project's repo.", file=sys.stderr)
     return 0

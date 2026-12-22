@@ -4,23 +4,19 @@ from __future__ import annotations
 
 import json
 import shutil
-from koi import gitops, routines
+from koi import gitops, places, routines
 from koi.board import Ticket
 
 
 class ChecksMixin:
     # ------------------------------------------------- full check (no AI)
     def _check_command(self) -> str:
-        g = self.cfg.git
-        cmd = (g.check_command or "").strip()
-        if not cmd:  # auto: CI parity when the repo has CI, else the verify command
+        def ci_found() -> bool:
             from koi.ci import detect_ci
-            try:
-                found = detect_ci(self.cfg.repo).found
-            except Exception:  # noqa: BLE001
-                found = False
-            cmd = "koi ci-check" if found else (g.verify_command or "").strip()
-        return "" if cmd.lower() == "off" else cmd  # "off": no check job, merge always verifies
+            return detect_ci(self.cfg.repo).found
+
+        g = self.cfg.git  # "": no check job, merge always verifies
+        return places.effective_check_command(g.check_command, g.verify_command, ci_found)
 
     def _start_check(self, t: Ticket) -> bool:
         """After the tester passes: run the full suite once, in koi, on the branch tip (background pool, no agent
