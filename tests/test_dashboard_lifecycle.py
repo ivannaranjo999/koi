@@ -16,6 +16,12 @@ def test_run_args_never_restart_by_docker():
     assert not any("unless-stopped" in x or "always" == x for x in a)
 
 
+def test_run_args_passes_the_host_timezone():
+    a = dashboard.run_args(gcfg(), "c1", "/h", None, 1000, 1000, tz="Europe/Madrid")
+    assert a[a.index("TZ=Europe/Madrid") - 1] == "-e"
+    assert not any(x.startswith("TZ=") for x in dashboard.run_args(gcfg(), "c1", "/h", None, 1000, 1000))
+
+
 class Docker:
     """Fake `docker`: records calls; `policy` is what `inspect` reports for the restart policy."""
 

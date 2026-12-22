@@ -60,3 +60,37 @@ console.log(JSON.stringify({{abs, rel: relTime({json.dumps(stamp)}), now: relTim
     assert got["now"] in ("now", "ahora", "ahora mismo")
     if lang.startswith("es"):
         assert "18:05" in got["abs"] and "PM" not in got["abs"] and "AM" not in got["abs"]
+
+
+def _node(script, tz, lang="en_GB.UTF-8"):
+    env = {"PATH": os.environ.get("PATH", ""), "LANG": lang, "LC_ALL": lang, "TZ": tz}
+    out = subprocess.run(["node", "-e", script], env=env, capture_output=True, text=True, timeout=30)
+    assert out.returncode == 0, out.stderr[-500:]
+    return json.loads(out.stdout)
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+@pytest.mark.parametrize("tz,hour", [("Europe/Madrid", "21:23"), ("America/New_York", "15:23")])
+def test_time_tokens_show_in_the_viewers_timezone(tz, hour):
+    text = "Paused for usage: resuming at 2026-12-22T20:23+00:00."
+    got = _node(BLOCK + f"console.log(JSON.stringify(timeStr({json.dumps(text)})));", tz)
+    assert got.startswith("Paused for usage: resuming at ") and got.endswith(f"{hour}.")
+    assert "2026-12-22T" not in got
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
+def test_time_nodes_and_untouched_text():
+    helpers = HTML[HTML.index("// One time format for the whole dashboard"):HTML.index("function money(")]
+    soon = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M+00:00")
+    plain = "at 2026-12-22T20:23:00+00:00 or 2026-12-22T20:23:00.5+00:00"
+    script = "const el = (tag, attrs, ...kids) => ({tag, attrs, kids});\n" + helpers + f"""
+console.log(JSON.stringify({{soon: timeNodes("until {soon}."), plain: timeNodes({json.dumps(plain)}),
+  str: timeStr({json.dumps(plain)}), none: [timeNodes(null), timeNodes(undefined), timeStr(null)]}}));
+"""
+    got = _node(script, "UTC")
+    before, node, after = got["soon"]
+    assert (before, after) == ("until ", ".")
+    assert node["tag"] == "time" and node["attrs"]["datetime"] == soon and soon[:4] in node["attrs"]["title"]
+    assert re.fullmatch(r"\w{3},? \d\d:\d\d", node["kids"][0])  # near times: weekday and clock, no date
+    assert got["plain"] == [plain] and got["str"] == plain
+    assert got["none"] == [[], [], ""]
