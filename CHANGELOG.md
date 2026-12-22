@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
+- T-376: an agent's bad YAML never crashes koi or loses the run: unquoted `key: a: b` front matter values are repaired as text, unreadable planner ticket files fail the run (`bad_output`, file and line), and an error while finishing a run keeps it (`finish_error`) and asks a human.
 
 ## v0.10.11 (2026-12-22)
 - The agent image uses Claude Code 2.1.355: the `sonnet` and `opus` aliases now run Claude Sonnet 5.6 and Opus 5.6 (same prices as 5.5); `haiku` stays Haiku 5.5. Rebuild with `koi system image build`.

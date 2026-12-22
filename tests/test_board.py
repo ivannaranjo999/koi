@@ -66,7 +66,7 @@ def test_touches_property(tmp_path):
     assert b.create("c", touches=[" x/* ", ""]).touches == ["x/*"]
 
 
-BROKEN = "---\nid: T-061\ntitle: Fix: the thing\nstatus: backlog\n---\n\n## Goal\nx\n"
+BROKEN = "---\nid: T-061\ntitle: [Fix the thing\nstatus: backlog\n---\n\n## Goal\nx\n"
 
 
 def test_broken_header_reserves_id_and_is_listed(tmp_path):
@@ -76,8 +76,8 @@ def test_broken_header_reserves_id_and_is_listed(tmp_path):
     assert b.tickets() == []
     assert b.next_id() == "T-062"
     [bad] = b.broken()
-    assert bad.file == "T-061-fix.md" and bad.line == 3
-    assert bad.describe().startswith("broken: T-061-fix.md, line 3: ")
+    assert bad.file == "T-061-fix.md" and bad.line == 4
+    assert bad.describe().startswith("broken: T-061-fix.md, line 4: ")
     with pytest.raises(ValueError, match="broken: T-061-fix.md"):
         b.get("T-061")
     assert b.create("next").id == "T-062"
