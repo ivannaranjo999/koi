@@ -9,6 +9,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 
+from koi import reason
+
 LABEL = {"you": "Paused by you", "week_pace": "Paused by week pacing", "session_pace": "Paused by session pacing",
          "usage_line": "Paused by the usage limit", "unknown_usage": "Paused: koi cannot read your usage",
          "api_cap": "Paused by the API budget", "usage_pause": "Paused for usage"}
@@ -28,15 +30,16 @@ def info_of_gate(gate, until: dt.datetime) -> dict:
     from koi.budget import CAUSE_OF_KIND  # lazy: keeps this module light
     cause = getattr(gate, "cause", "") or CAUSE_OF_KIND.get(getattr(gate, "kind", "") or "", "") or "usage_pause"
     return {"cause": cause, "numbers": str(getattr(gate, "numbers", "") or ""),
-            "reason": str(getattr(gate, "reason", "") or ""),
+            "reason": str(getattr(gate, "reason", "") or ""), "window": str(getattr(gate, "window", "") or ""),
+            "line": getattr(gate, "line", None),
             "until": until.astimezone(dt.timezone.utc).isoformat()}
 
 
 def pause_state(store, now: dt.datetime | None = None) -> dict | None:
-    """`{"by", "cause", "until", "numbers"}` while koi is paused (manual first, then a usage pause), else None.
+    """`{"by", "cause", "until", "numbers", "window", "line"}` while koi is paused (manual first, then a usage pause), else None.
     A pause without `pause_info` (made before T-365) is cause `usage_pause`."""
     if store.get("paused") == "1":
-        return {"by": "you", "cause": "paused", "until": None, "numbers": ""}
+        return {"by": "you", "cause": "paused", "until": None, "numbers": "", "window": "", "line": None}
     raw = store.get("paused_until")
     if not raw:
         return None
@@ -55,21 +58,19 @@ def pause_state(store, now: dt.datetime | None = None) -> dict | None:
         info = {}
     info = info if isinstance(info, dict) else {}
     cause = info.get("cause") if info.get("cause") in USAGE_CAUSES else "usage_pause"
-    return {"by": cause, "cause": cause, "until": until.isoformat(), "numbers": str(info.get("numbers") or "")}
+    line = info.get("line") if isinstance(info.get("line"), int) else None
+    return {"by": cause, "cause": cause, "until": until.isoformat(), "numbers": str(info.get("numbers") or ""),
+            "window": str(info.get("window") or ""), "line": line}
 
 
 def pause_text(p: dict | None) -> str:
-    """`Paused by week pacing (week 79% used, 69% passed, +10): resuming at Sun 14:55`; "" when not paused."""
+    """`Paused: week usage over 90%. Resuming Tue 19:00.` (T-377: what + when it ends); "" when not paused."""
     if not isinstance(p, dict):
         return ""
     by = p.get("by") or "usage_pause"
-    if by == "you":
-        return f"{LABEL['you']}: {YOU_HINT}"
-    text = LABEL.get(by, LABEL["usage_pause"])
-    if p.get("numbers"):
-        text += f" ({p['numbers']})"
     when = when_text(p.get("until")) if p.get("until") else ""
-    return f"{text}: resuming at {when}" if when else text
+    return reason.short("paused" if by == "you" else by, window=p.get("window") or "", line=p.get("line"),
+                        until=when, stop=True)
 
 
 def earliest(pauses: list[dict | None]) -> dict | None:

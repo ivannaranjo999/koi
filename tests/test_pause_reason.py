@@ -34,10 +34,10 @@ def _check(e):
     q = queue.render_text(queue.load(e.store))
     api = queue.load(e.store)["now"]["limit"]["text"]
     for text in (st, api):
-        assert "Paused by week pacing" in text and NUMBERS in text and "resuming at" in text
+        assert "Paused: week usage ahead of pace. Resuming " in text and "session" not in text
         assert "No ready work" not in text
     # the CLI queue says the cause and the end time only (T-383); `koi usage` has the numbers
-    assert q.splitlines()[0].startswith("Agents: 0 of ") and ", paused by week pacing, until 20" in q.splitlines()[0]
+    assert q.splitlines()[0].startswith("Agents: 0 of ") and ". Paused: week usage ahead of pace. Resuming " in q.splitlines()[0]
     assert "No ready work" not in q
     assert "waiting for tokens" not in q.lower()
 
@@ -57,7 +57,7 @@ def test_speed_headline_paused_never_no_ready_work(cfg):
     e, _ = _paused_engine(cfg)
     p = pause.pause_state(e.store)
     info = ops.speed_info(None, running=0, mx=2, pause=p, ready=6)
-    assert info["paused"] and info["cause"] == "week_pace" and info["text"].startswith("Paused by week pacing")
+    assert info["paused"] and info["cause"] == "week_pace" and info["text"].startswith("Paused: week usage ahead of pace. Resuming ")
     assert "No ready work" not in info["text"] and info["resume_at"] == p["until"]
 
 
@@ -72,16 +72,16 @@ def test_manual_pause_says_paused_by_you(cfg):
 
 
 def test_empty_queue_is_no_ready_work_and_ready_tickets_are_held_back():
-    assert ops.speed_info(None, running=0, mx=2, ready=0)["text"].startswith("No ready work")
+    assert ops.speed_info(None, running=0, mx=2, ready=0)["text"].startswith("0 of 2 agents: no ready work")
     held = ops.speed_info(None, running=0, mx=2, ready=3)
-    assert held["cause"] == "held" and held["text"].startswith("Held back: 3 ready tickets")
+    assert held["cause"] == "held" and held["text"].startswith("0 of 2 agents: 3 ready tickets wait")
 
 
 def test_old_pause_without_info_says_paused_for_usage(cfg):
     store = Store(cfg.db_path)
     store.set("paused_until", (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).isoformat())
     p = pause.pause_state(store)
-    assert pause.pause_text(p).startswith("Paused for usage: resuming at")
+    assert pause.pause_text(p).startswith("Paused for usage. Resuming ")
     assert pause.pause_state(Store(cfg.db_path), now=dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=2)) is None
 
 

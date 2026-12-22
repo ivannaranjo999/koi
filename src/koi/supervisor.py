@@ -506,7 +506,8 @@ class Supervisor:
                 "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
                 "running": running, "cause": getattr(gate, "cause", "") or budget_mod.CAUSE_OF_KIND.get(kind, ""),
-                "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", "")}
+                "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", ""),
+                "window": getattr(gate, "window", ""), "line": getattr(gate, "line", None)}
 
     def _safe_speed(self) -> dict | None:
         try:

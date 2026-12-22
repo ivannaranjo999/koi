@@ -41,8 +41,8 @@ function qInfo(code, r){ const k = Q_CODES[code]; return {icon: k ? k[0] : ((r &
 function qText(r){ return (r && (r.text || r.code)) || ""; }
 function qNowSentence(now){
   now = now || {}; const used = now.agents_used || 0;
+  if (now.limit) return qText(now.limit);  // T-377: the one headline, same text as koi status
   let t = now.agents_max!=null ? `${used} of ${now.agents_max} agents in use` : `${used} agent${used===1?"":"s"} in use`;
-  if (now.limit) t += `; limited by ${qText(now.limit)}`;
   return t;
 }
 function qDetail(e){

@@ -61,7 +61,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | --- | --- |
 | `paused` | koi is paused (global) |
 | `docker_gate` | Docker is down (global) |
-| `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused by week pacing (week 79% used, 69% of the week passed, 10 ahead): resuming at Sun 14:55; only shell-command stages run`. Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`) |
+| `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused: week usage ahead of pace. Resuming Sun 14:55.` (T-377: one short headline, the same text as `koi status` and the dashboard; the numbers are in `koi usage`). Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`) |
 | `tool_gate` | an unmetered tool (e.g. codex) reached its own cap |
 | `agents_total` | `max_agents_total` reached across projects |
 | `no_slot` | all `billing.max_parallel` agents in use |

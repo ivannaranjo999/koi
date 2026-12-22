@@ -261,11 +261,8 @@ def render_text(snap: dict[str, Any]) -> str:
     agents = f"{used} of {mx}" if mx is not None else f"{used}"
     limit = _g(now, "limit")
     changes = when(now["changes_at"]) if _g(now, "changes_at") else None
-    if limit:  # the cause without its numbers (koi usage has them): "paused by the usage limit, until ..."
-        why = plain(str(_g(limit, "text") or _g(limit, "code") or "a limit")).split(" (")[0].split(":")[0]
-        agents += f", {why[0].lower()}{why[1:]}"
-        if changes:  # a time ("until 2026-12-22 19:00") or a sentence ("when T-1 finishes")
-            agents += f", until {changes}" if changes[:1].isdigit() else f", {changes}"
+    if limit:  # T-377: the one short headline (what + when it ends), the same text as koi status
+        agents += ". " + plain(str(_g(limit, "text") or _g(limit, "code") or "a limit"))
         changes = None
     stages = ", ".join(f"{str(_g(s, 'status', '')).replace('_', ' ')} {_g(s, 'count', 0)}"
                        for s in _g(snap, "stages", []) or [])

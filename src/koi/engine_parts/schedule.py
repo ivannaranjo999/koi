@@ -30,7 +30,7 @@ class ScheduleMixin:
         return nxt is None or (now or jobs.utcnow()) >= nxt or bool(jobs.load_state(self, job.name).get("running"))
 
     def _usage_gate_text(self) -> str:
-        """`Paused by week pacing (numbers): resuming at Sun 14:55` for the queue (one source: `pause.pause_text`)."""
+        """`Paused: week usage ahead of pace. Resuming Sun 14:55.` for the queue (one source: `pause.pause_text`)."""
         return pause_mod.pause_text(pause_mod.pause_state(self.store)) or "Paused for usage"
 
     def _usage_gate_when(self) -> str:
@@ -45,7 +45,7 @@ class ScheduleMixin:
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         if self.store.get("paused") == "1":
-            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store)) + "; nothing starts",
+            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store)),
                        clears_when="until you resume (koi resume)")
             return []
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start

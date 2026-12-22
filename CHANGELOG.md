@@ -13,6 +13,7 @@
 
 ## v0.10.11 (2026-12-22)
 - The agent image uses Claude Code 2.1.355: the `sonnet` and `opus` aliases now run Claude Sonnet 5.6 and Opus 5.6 (same prices as 5.5); `haiku` stays Haiku 5.5. Rebuild with `koi system image build`.
+- T-377: short reason messages. One sentence names the one cause that stops or slows koi and when it ends (`Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`), the same in `koi status`, the dashboard, the Queue tab and Telegram. Details stay in `koi usage` and the speed panel.
 - T-401: the agent image carries every configured tool. `tool`, `fallback_tool` and stage tools in config decide the image's tools (union with the image's `koi.tools` label, never dropped); `koi system image build` without `--tools` uses them, the `image_rebuild` job and `koi update` rebuild with them, and the dashboard banner names a missing tool and the full command.
 
 ## v0.10.10 (2026-12-22)
