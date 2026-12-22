@@ -1,6 +1,7 @@
 """`koi show`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
 from __future__ import annotations
 
+from koi import times
 from koi.textfmt import human, kv, plain, section, table, usd, when
 
 PRIORITY = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
@@ -91,7 +92,7 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     hs = board.handoffs(t.id)
     if hs:
         parts.append(f"LATEST HANDOFF ({hs[-1].name})\n" + hs[-1].read_text().strip())
-    return "\n\n".join(p for p in parts if p)
+    return times.localize("\n\n".join(p for p in parts if p))  # log and handoffs may carry tokens
 
 
 def release_text(store, limit: int) -> str:

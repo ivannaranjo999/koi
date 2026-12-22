@@ -6,6 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
+from koi import times
 from koi import conflicts, gitops, prompts
 from koi.board import Ticket
 from koi.config import TIERS
@@ -41,7 +42,7 @@ class ResolverMixin:
         active = self.store.active_runs() if active is None else active
         if self.is_paused():
             until = self.paused_until()
-            return f"paused until {until.astimezone():%H:%M}" if until else "paused"
+            return f"paused until {times.token(until)}" if until else "paused"
         if sum(r["role"] == "resolver" for r in active) >= self.cfg.roles["resolver"].max_parallel:
             return "no free resolver slot"
         if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
