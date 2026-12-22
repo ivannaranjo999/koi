@@ -2,6 +2,8 @@
 
 ## Unreleased
 - T-405: the agent-image functions moved from `lifecycle.py` to `agent_images.py` (no behaviour change; `lifecycle` re-exports every name).
+
+## v0.10.12 (2026-12-22)
 - T-376: an agent's bad YAML never crashes koi or loses the run: unquoted `key: a: b` front matter values are repaired as text, unreadable planner ticket files fail the run (`bad_output`, file and line), and an error while finishing a run keeps it (`finish_error`) and asks a human.
 
 ## v0.10.11 (2026-12-22)
