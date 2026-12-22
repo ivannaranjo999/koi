@@ -99,7 +99,7 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px
 .ev.done .k,.ev.ready_to_merge .k{color:var(--ok)}
 .ev.idle .k{color:var(--idle)}
 .decfeed{list-style:none;margin:0;padding:0;font-size:13px}.decfeed li{padding:4px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
-.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);visibility:hidden;transition:transform .2s,visibility .2s;display:flex;flex-direction:column;box-shadow:var(--shadow-drawer)}
+.drawer{position:fixed;right:0;top:0;bottom:0;width:min(760px,100%);background:var(--bg2);color:var(--text);border-left:1px solid var(--line);z-index:20;transform:translateX(100%);visibility:hidden;transition:transform .2s,visibility .2s;display:flex;flex-direction:column;box-shadow:var(--shadow-drawer)}
 .shots{display:flex;flex-wrap:wrap;gap:8px}
 .shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
 .shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
@@ -193,9 +193,10 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 .phonetoggle input{width:20px;height:20px;accent-color:var(--koi)}
 .pcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:.15em;font-weight:700;text-align:center;padding:10px;border:1px dashed var(--koi);border-radius:12px;margin:12px 0 4px}
 .pairrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0}
-/* a QR code needs pure white behind it to scan, so .qr keeps #fff on purpose */
-.qr{background:#fff;border-radius:10px;padding:8px;width:200px;height:200px;flex:0 0 auto}
-.qr svg{display:block;width:184px;height:184px}
+/* a QR code needs pure white behind it to scan, so div.qr keeps #fff on purpose.
+   Scoped to div: the queue reason <p class="small qr"> (board.js) reuses the class name (T-427) */
+div.qr{background:#fff;border-radius:10px;padding:8px;width:200px;height:200px;flex:0 0 auto}
+div.qr svg{display:block;width:184px;height:184px}
 .devtab{width:100%;border-collapse:collapse;font-size:13px}
 .devtab th,.devtab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
 /* MCP health (T-370): dots reuse the status tokens; text labels carry the meaning too */
