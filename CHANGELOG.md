@@ -2,6 +2,9 @@
 
 ## Unreleased
 - T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.
+
+## v0.10.11 (2026-12-22)
+- The agent image uses Claude Code 2.1.355: the `sonnet` and `opus` aliases now run Claude Sonnet 5.6 and Opus 5.6 (same prices as 5.5); `haiku` stays Haiku 5.5. Rebuild with `koi system image build`.
 - T-401: the agent image carries every configured tool. `tool`, `fallback_tool` and stage tools in config decide the image's tools (union with the image's `koi.tools` label, never dropped); `koi system image build` without `--tools` uses them, the `image_rebuild` job and `koi update` rebuild with them, and the dashboard banner names a missing tool and the full command.
 
 ## v0.10.10 (2026-12-22)
