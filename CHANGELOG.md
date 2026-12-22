@@ -3,6 +3,8 @@
 ## Unreleased
 - T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
 
+- The same pause now shows the same time in the dashboard queue and banner: stored and API texts carry UTC timestamps that the browser formats; the CLI and Telegram show local time (T-440).
+
 ## v0.10.14 (2026-12-22)
 - T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.
 
