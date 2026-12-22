@@ -91,13 +91,13 @@ def collect(out_dir: Path, dest_dir: Path, run_id: int, role: str) -> Collected:
         name = f.name
         if any(e["name"] == name for e in res.files):  # same name in proof/ and shots/
             name = f"shots-{name}"
-        res.files.append({"name": name, "kind": kind, "bytes": len(data), "_data": data})
+        res.files.append({"name": name, "stored": f"r{run_id}-{name}", "kind": kind, "bytes": len(data), "_data": data})
     if not res.files:
         return res
     try:
         dest_dir.mkdir(parents=True, exist_ok=True)
         for e in res.files:
-            (dest_dir / f"r{run_id}-{e['name']}").write_bytes(e.pop("_data"))
+            (dest_dir / e["stored"]).write_bytes(e.pop("_data"))
         doc = _load(dest_dir)
         doc["runs"].append({"run": run_id, "role": role, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                             "files": [dict(e) for e in res.files]})
@@ -121,7 +121,14 @@ def no_proof_reason(result: dict, meta: dict) -> str:
 
 
 def index(dest_dir: Path) -> list[dict]:
-    return list(reversed([r for r in _load(dest_dir)["runs"] if isinstance(r, dict)]))
+    """Runs newest first. Each file entry carries `stored`, the on-disk name to pass to read/excerpt."""
+    runs = [r for r in _load(dest_dir)["runs"] if isinstance(r, dict)]
+    for r in runs:
+        files = r.get("files") if isinstance(r.get("files"), list) else []
+        r["files"] = [f for f in files if isinstance(f, dict)]
+        for f in r["files"]:
+            f.setdefault("stored", f"r{r.get('run')}-{f.get('name', '')}")
+    return list(reversed(runs))
 
 
 def latest(dest_dir: Path) -> dict | None:
@@ -161,7 +168,7 @@ def copy_latest(dest_dir: Path, target_dir: Path) -> list[str]:
     for e in run.get("files", []):
         name = e.get("name", "")
         try:
-            src = _stored(dest_dir, f"r{run['run']}-{name}")
+            src = _stored(dest_dir, e["stored"])
         except FileNotFoundError:
             continue
         Path(target_dir).mkdir(parents=True, exist_ok=True)

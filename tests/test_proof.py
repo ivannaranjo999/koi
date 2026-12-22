@@ -127,3 +127,32 @@ def test_config_proof():
 def test_settings_registry():
     assert settings.find("proof.mode").choices == config_mod.PROOF_MODES
     assert settings.find("proof.run_command") and settings.find("proof.url")
+
+
+def test_every_listed_name_reads_back(tmp_path):
+    out, dest = mk(tmp_path)
+    (out / "proof" / "cli.txt").write_text("$ koi\nok\n")
+    (out / "proof" / "x.png").write_bytes(b"p1")
+    (out / "shots" / "x.png").write_bytes(b"p2")  # renamed to shots-x.png
+    proof.collect(out, dest, 7, "programmer")
+    (out / "proof" / "cli.txt").write_text("second\n")
+    proof.collect(out, dest, 8, "uiux")
+    for run in proof.index(dest):
+        for f in run["files"]:
+            data, mime = proof.read(dest, f["stored"])
+            assert len(data) == f["bytes"] and mime
+            assert f["stored"] == f"r{run['run']}-{f['name']}"
+            if f["kind"] == "text":
+                assert proof.excerpt(dest, f["stored"]).strip()
+    assert proof.read(dest, proof.latest(dest)["files"][0]["stored"])[0] == b"second\n"
+
+
+def test_index_backfills_stored_for_old_entries(tmp_path):
+    dest = tmp_path / "dest"
+    dest.mkdir()
+    (dest / "r3-a.txt").write_text("old")
+    (dest / "proof.json").write_text('{"runs": [{"run": 3, "role": "programmer", "files": [{"name": "a.txt", "kind": "text", "bytes": 3}, 5]}]}')
+    files = proof.latest(dest)["files"]
+    assert files == [{"name": "a.txt", "kind": "text", "bytes": 3, "stored": "r3-a.txt"}]
+    assert proof.read(dest, files[0]["stored"])[0] == b"old"
+    assert proof.copy_latest(dest, tmp_path / "t") == ["a.txt"]
