@@ -1,0 +1,76 @@
+"""Which agent CLIs the agent image needs, derived from config (pure where possible, no docker calls).
+
+The image's `koi.tools` label says what it has; the config (`tool`, `fallback_tool`, every stage's `tool`) says what
+it needs. A rebuild uses the union, so a tool is never dropped."""
+from __future__ import annotations
+
+from koi import config as config_mod
+from koi.runners.docker import IMAGE_TOOLS, parse_tools
+
+
+def label_tools(label: str | None) -> list[str]:
+    """Tools named by a `koi.tools` label; a missing or unknown label means claude only (the Dockerfile default)."""
+    try:
+        return parse_tools(label or None) or ["claude"]
+    except ValueError:
+        return ["claude"]
+
+
+def _ordered(names) -> list[str]:
+    have = set(names)
+    return [t for t in IMAGE_TOOLS if t in have]
+
+
+def label_valid(label: str | None) -> bool:
+    """A `koi.tools` label koi can read (otherwise a rebuild keeps the old call: Dockerfile default)."""
+    try:
+        return bool(parse_tools(label or None))
+    except ValueError:
+        return False
+
+
+def tools_for(cfg) -> list[str]:
+    """Image tools one project config needs (`command`, `human` and unknown executors need none)."""
+    names = [cfg.tool, getattr(cfg, "fallback_tool", "")]
+    names += [getattr(s, "tool", None) for s in getattr(getattr(cfg, "workflow", None), "stages", [])]
+    return _ordered(n for n in names if n)
+
+
+def needed_tools(cfgs, label: str | None) -> list[str]:
+    """Union of what the enabled configs need and what the image already has, in IMAGE_TOOLS order."""
+    names = set(label_tools(label))
+    for cfg in cfgs:
+        if getattr(cfg, "enabled", True):
+            names.update(tools_for(cfg))
+    return _ordered(names)
+
+
+def load_configs() -> list:
+    """Every project config on this machine (one that fails to load is skipped)."""
+    cfgs = []
+    for name in config_mod.projects():
+        try:
+            cfgs.append(config_mod.load(name))
+        except Exception:
+            continue
+    return cfgs
+
+
+def configured_tools(label: str | None = None) -> list[str]:
+    """`needed_tools` over every project on this machine."""
+    return needed_tools(load_configs(), label)
+
+
+def missing_tools(label: str | None, needed: list[str]) -> list[str]:
+    """Needed tools the image (by its label) does not have."""
+    have = set(label_tools(label))
+    return [t for t in needed if t not in have]
+
+
+def build_hint(tools: list[str]) -> str:
+    return f"koi system image build --tools {','.join(tools)}"
+
+
+def missing_text(missing: list[str], needed: list[str]) -> str:
+    """One sentence for doctor and the dashboard: which tool is missing and the full command."""
+    return f"agent image lacks {', '.join(missing)} (set in config): run `{build_hint(needed)}`"
