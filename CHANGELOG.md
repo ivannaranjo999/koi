@@ -2,6 +2,8 @@
 
 ## Unreleased
 - T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.
+
+## v0.10.14 (2026-12-22)
 - T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.
 
 ## v0.10.13 (2026-12-22)
