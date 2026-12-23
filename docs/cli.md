@@ -45,9 +45,17 @@ ids can be written `T-143`, `t143` or `143`.
 | Command | What it does |
 |---|---|
 | `koi usage [--full]` | A table of your subscription windows: used, reset time, elapsed share and pace (used minus elapsed); `--full` adds Claude's own `/usage` text |
-| `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. |
+| `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. It ends the ticket numbers with a [pipeline comparison](#compare-pipelines). |
 | `koi models [--role R] [-a] [--json]` | Which model koi would pick now per role, size and risk, with the reason, then the learned scores (judged and total runs, success rate, average cost and tokens); `-a` adds rows without judged runs. The overhead report is `koi cost --overhead`. |
 | `koi digest [--mark]` | Plain-text digest: tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also pushes it when it pauses for usage and daily after 08:00 local time. |
+
+#### Compare pipelines
+
+`koi cost --overhead` shows a table per pipeline: tickets, $/ticket, runs/ticket, bounces, docs bounces, replans (averages per ticket) and reverts (total).
+
+- A ticket records its `pipeline` (the workflow name, `custom` for a stage list) at its first run and keeps it. Tickets without the label count as `standard (unlabelled)`.
+- Only `done` tickets with a run in the period count, with the cost of all their runs. A split parent and its parts are one ticket, in the parent's pipeline.
+- A revert is a commit on the work branch whose subject starts with `Revert "T-xxx` (what `git revert` writes). If the repo or branch cannot be read, reverts show `n/a`.
 
 ### System
 
