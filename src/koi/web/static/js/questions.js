@@ -24,14 +24,14 @@ function questionRow(q, {inTicket=false, onAnswered=null}={}){
       return el("button",{type:"button",class:isDef?"primary":"","aria-label":`${label}: ${name}`,onclick:()=>send({answer:v.toLowerCase()})}, label);
     }), def==="yes" || def==="no" ? null : useDefault);  // a longer default ("no, keep it") stays reachable
   } else {
-    const input = el("input",{type:"text","aria-label":q.text,maxlength:4000,"data-q":key,placeholder:"Your answer",oninput:e=>Q_DRAFTS.set(key, e.target.value)});
+    const input = el("input",{type:"text","aria-label":q.text,maxlength:4000,placeholder:"Your answer",oninput:e=>Q_DRAFTS.set(key, e.target.value)});
     input.value = Q_DRAFTS.has(key) ? Q_DRAFTS.get(key) : q.default;
     controls = el("form",{class:"qans",onsubmit:e=>{ e.preventDefault();
       if (!input.value.trim()){ toast("Write your answer first.", true); input.focus(); return; }
       send({answer:input.value}); }},
       input, el("button",{class:"primary","aria-label":`Answer ${name}`}, "Answer"), useDefault);
   }
-  const row = el("div",{class:"na question"},
+  const row = el("div",{class:"na question","data-q":key},
     el("div",{class:"head"},
       inTicket ? el("b",{}, q.id) : [el("a",{href:"#",title:q.title||"",onclick:e=>{ e.preventDefault(); openTicket(q.project, q.ticket); }}, q.ticket), el("span",{class:"muted small"}, `${q.project} · ${q.id}`)],
       q.waiting_since ? el("span",{class:"tag warn"}, ...sinceNodes("waits for you since ", q.waiting_since))
@@ -60,11 +60,14 @@ function renderQuestions(list){
   renderQuestions.last = key;
   const live = new Set(list.map(qKey));
   for (const k of Q_DRAFTS.keys()) if (!live.has(k)) Q_DRAFTS.delete(k);
-  const box = $("#questionsList"), on = document.activeElement;
-  const at = on && box.contains(on) && on.dataset.q ? {q:on.dataset.q, from:on.selectionStart, to:on.selectionEnd} : null;
+  // a redraw keeps the keyboard where it was: same question, same control (and the cursor in a text box)
+  const box = $("#questionsList"), on = document.activeElement, controls = row => [...row.querySelectorAll("a,input,button")];
+  const held = on && box.contains(on) ? on.closest(".question") : null;
+  const at = held ? {q:held.dataset.q, i:controls(held).indexOf(on), from:on.selectionStart, to:on.selectionEnd} : null;
   box.replaceChildren(...list.map(q=>questionRow(q)));
-  const again = at && [...box.querySelectorAll("input")].find(i=>i.dataset.q===at.q);
-  if (again){ again.focus({preventScroll:true}); again.setSelectionRange(at.from, at.to); }
+  const row = at && [...box.children].find(r=>r.dataset.q===at.q);
+  const again = row && controls(row)[at.i];
+  if (again){ again.focus({preventScroll:true}); if (at.from!=null) again.setSelectionRange(at.from, at.to); }
 }
 
 // Ticket view: the same rows; an answered one turns into a line of text (the sheet is not redrawn by the refresh).
