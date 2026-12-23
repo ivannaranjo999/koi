@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- A project whose settings or repository are deleted while koi runs is left out; it no longer stops the other projects or koi's own restart.
+- `koi doctor` no longer reports kAI's own folder as unknown.
 
 ## v0.10.41 (2026-12-23)
 - kAI: bigger text in the dashboard panel (17 px, 13 px on phones); the last line is no longer cut off; the bar at the bottom only shows with several chats; tmux keys that opened a plain shell or split the window are off.

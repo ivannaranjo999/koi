@@ -27,7 +27,7 @@ import traceback
 from pathlib import Path
 
 from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
-from koi import limit_reasons, parity, shared_budget, unstarted
+from koi import gone, limit_reasons, parity, shared_budget, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
@@ -118,6 +118,7 @@ class Supervisor:
 
     # ---------------------------------------------------------------- projects
     def refresh_projects(self) -> None:
+        gone.drop(self)
         for name in config_mod.projects():
             if self.only and name not in self.only:
                 continue
@@ -131,7 +132,7 @@ class Supervisor:
                 self._known_projects.add(name)
                 continue
             self._known_projects.add(name)
-            if not cfg.enabled:
+            if not cfg.enabled or gone.why(name, cfg.repo):
                 continue
             self.engines[name] = self.engine_factory(cfg, shared_budget.join(self, cfg))
             self.engines[name].clear_stale_workspaces()
@@ -225,7 +226,11 @@ class Supervisor:
         try:
             fn()
         except Exception:
-            e.notify(f"{e.cfg.name}: coordinator error: {traceback.format_exc(limit=3)}", kind="error")
+            text = f"{e.cfg.name}: coordinator error: {traceback.format_exc(limit=3)}"
+            try:
+                e.notify(text, kind="error")
+            except Exception:  # e.g. its database is gone: one project must never stop the others or the restart
+                print(f"[koi] {text}", file=sys.stderr, flush=True)
             if self.strict:
                 raise
         finally:
