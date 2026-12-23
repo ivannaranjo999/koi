@@ -83,8 +83,12 @@ A stage of `kind: approve` holds a ticket until a person says OK. Use it for wha
 
 - **Who is asked about:** `when: design` asks only for tickets with the role `uiux` or with an image in their latest proof (needs `proof.mode` other than `off`); every other ticket goes on, with the reason in its log. Once koi has asked about a ticket, it asks again after each change until you say OK.
 - **The question** has an id (`G1`, `G2`, …). koi sends it once (Telegram too, when set up), also after a restart, and it has no timeout.
-- **OK** (`koi todo done T-12 G1`): the ticket goes on to `on_pass`. Merging, `ships_with` and `git.auto_merge` work as usual.
-- **Answer** (`koi todo answer T-12 G1 "what to change"`): the ticket goes to `on_fail` with your text as a handoff. That is feedback, not a failure: no bounce, no failed attempt, no mark against the model. koi asks again after the fix.
+- **Not built yet:** the commands the question names, `koi todo done T-12 G1` (OK) and `koi todo answer T-12 G1 "what to change"` (answer), come with the next ticket. Today they stop with `no action 'G1'` or `no question 'G1'` and change nothing. Until then move the ticket by hand, which closes the question:
+  - to let it go on: `koi edit T-12 --status ready_to_merge` (the stage's `on_pass`);
+  - to send it back: `koi retry T-12 --to in_progress --note "what to change"` (the stage's `on_fail`). The agent finds your note in the ticket's log, and koi asks again after the fix.
+- What the two decisions will do:
+  - **OK**: the ticket goes on to `on_pass`. Merging, `ships_with` and `git.auto_merge` work as usual.
+  - **Answer** with what to change: the ticket goes to `on_fail` with your text as a handoff. That is feedback, not a failure: no bounce, no failed attempt, no mark against the model. koi asks again after the fix.
 - An OK is valid for the work you saw: if an agent writes code on the ticket later (a merge conflict or a failed check sent back), koi asks again. A conflict solved by koi's conflict resolver does not ask again.
 - Moving the ticket by hand (`koi edit T-12 --status S`, `koi retry T-12`) closes the open question. `koi pause T-12` keeps it.
 - Hotfix and solo-lane tickets wait at the gate too. Agents cannot give the OK.
