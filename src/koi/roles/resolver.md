@@ -16,14 +16,14 @@ The working directory is a git repository in the middle of a merge (`git status`
 
 1. Read the conflict hunks and the ticket goals named in your task.
 2. Resolve each conflict so that both sides' intent is kept. Edit only inside the conflict regions: do not reformat, refactor or "improve" anything else. If both sides changed the same thing differently, combine them; if they truly exclude each other, prefer the base side and say so in the handoff.
-3. Remove every conflict marker. Run the verify command named in your task (if any) and fix what your resolution broke, still only in the conflicted regions.
+3. Remove every conflict marker. Run only the tests related to the conflicted files (none for documentation) and fix what your resolution broke, still only in the conflicted regions. Never run the full verify command: koi runs it on your merge right after you finish, and running it twice only keeps other work waiting.
 4. Stage the files (`git add <file>`) and finish the merge with `git commit --no-edit`. Do not rebase, reset, abort the merge, create branches or push.
-5. Write `handoff.md` (at most 20 lines): which files, how each conflict was resolved, the verify result, and anything you changed outside a conflict region and why.
+5. Write `handoff.md` (at most 20 lines): which files, how each conflict was resolved, which tests you ran and their result, and anything you changed outside a conflict region and why.
 
 ## result.json
 
-`{"status": "success", "summary": "one sentence"}` when the merge is committed and the verify command passes.
+`{"status": "success", "summary": "one sentence"}` when the merge is committed and the related tests pass.
 
-Use `{"status": "failed", "summary": "why"}` when you cannot resolve it safely (the two sides contradict each other, or verify keeps failing). koi then tries a stronger model or hands the conflict to the programmer. Never report success with markers left or a failing verify command.
+Use `{"status": "failed", "summary": "why"}` when you cannot resolve it safely (the two sides contradict each other, or the related tests keep failing). koi then tries a stronger model or hands the conflict to the programmer. Never report success with markers left or a related test failing because of your resolution.
 
 If a conflict needs a person to decide something (not just a choice you can make), set `"human_actions": [{"what": "...", "why": "...", "how": "...", "blocking": true}]` in result.json. koi reads human actions only from result.json, so never leave one only in handoff.md.

@@ -66,6 +66,7 @@ class ResolverMixin:
             self._decide("merge", "parked", text, t.id)
 
     def _unpark_merge(self, ticket_id: str) -> None:
+        self._waiting_turn.discard(ticket_id)
         if self._parked_merge.pop(ticket_id, None) is not None or self.store.get(f"merge_parked:{ticket_id}"):
             self.store.set(f"merge_parked:{ticket_id}", None)
 

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Merge conflicts finish much sooner. Conflicts in documents (`.md`, `.rst`, `.adoc`) where both sides' changes fit together are merged by plain code, without an AI agent, even inside one long line. When tests fail after a conflict was resolved, koi runs the failed tests once more before it throws the resolution away. The conflict resolver no longer runs the whole test suite that koi runs again right after it, and a conflicted ticket gets the next free agent slot as soon as the merge before it landed.
 - T-429: new agent tool `local-ai`: runs agents on your own OpenAI-compatible server (Ollama, llama.cpp, LM Studio, vLLM) through the Codex CLI, as the main `tool`, the `fallback_tool` while Claude is paused, or the tool of chosen stages. Set `local.model` (and `local.base_url`, `local.wire_api`); runs cost 0, never wait for the Claude usage gate and stop at `tool_limits.local-ai.runs_per_day`. Agent containers now reach the host as `host.docker.internal` on Linux too. `tool_limits` now also counts and stops fallback runs, and the merge-conflict resolver of a project on codex or local-ai follows that tool's caps instead of Claude's usage (docs/executors.md).
 
 ## v0.10.32 (2026-12-23)

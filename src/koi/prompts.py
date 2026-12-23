@@ -101,7 +101,8 @@ def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command:
     lines += [f"- {f}" for f in files]
     lines.append("")
     if verify_command:
-        lines.append(f"Verify command (run it after resolving; it must pass): `{verify_command}`")
+        lines.append(f"koi runs the full verify command itself right after you finish: `{verify_command}`. Do not run "
+                     "it whole: run only the tests related to the conflicted files (none for documentation).")
     else:
         lines.append("This project has no verify command: check your resolution by reading it carefully.")
     lines += ["", "When you are done, write these files:", f"- {root}/out/handoff.md", f"- {root}/out/result.json"]
