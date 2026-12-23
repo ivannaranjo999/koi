@@ -6,7 +6,7 @@ import datetime as dt
 import random
 from typing import Any
 
-from koi import times
+from koi import limit_reasons, times
 from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health
 from koi import pause as pause_mod
 from koi import queue as queue_mod
@@ -45,6 +45,7 @@ class ScheduleMixin:
         Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
+        self._check_holds()  # first: full checks also run while koi is paused, so a pause is not what they wait for
         if self.store.get("paused") == "1":
             self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True) + "; nothing starts",
                        clears_when="until you resume (koi resume)")
@@ -106,8 +107,7 @@ class ScheduleMixin:
             if t.id in busy:
                 continue
             if self.store.get(f"check:{t.id}"):
-                self._hold("check_running", "the full check is running; the ticket moves on when it ends",
-                           t.id, clears_when="when the check finishes")
+                continue  # explained by _check_holds
             elif self.ready(t, tickets):
                 remaining.append(t)
             elif t.status in self.active:
@@ -132,9 +132,8 @@ class ScheduleMixin:
                 self._hold("no_role", "no agent is set for this stage", t.id)
                 continue
             if per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
-                self._hold("role_limit", f"{per_role.get(role, 0)} {role} run(s) already; limit is "
-                           f"{self._role_cfg(role).max_parallel}", t.id, clears_when=f"when a {role} run ends",
-                           data={"role": role})
+                self._hold("role_limit", tid=t.id, **limit_reasons.reason(
+                    "role_limit", per_role.get(role, 0), self._role_cfg(role).max_parallel, role))
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
@@ -142,9 +141,8 @@ class ScheduleMixin:
                            clears_when=self._usage_gate_when())
                 continue
             if wip_full and role in BUILD_ROLES:
-                self._hold("wip_full", f"{merging} tickets wait in Merging (limit {self.cfg.limits.max_merging})",
-                           t.id, clears_when="when the Merging queue shrinks", stage=self._first_coding_status(),
-                           data={"merging": merging})
+                self._hold("wip_full", tid=t.id, stage=self._first_coding_status(),
+                           **limit_reasons.reason("wip_full", merging, self.cfg.limits.max_merging))
                 self._decide("start", "wait", f"build waits: {merging} tickets wait in Merging "
                              f"(limits.max_merging={self.cfg.limits.max_merging})", t.id, once=True)
                 continue
@@ -163,7 +161,7 @@ class ScheduleMixin:
                              "(they conflicted twice); it starts when both landed", t.id, once=True)
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
-                self._hold("plan_ahead", f"enough tickets are planned ahead (limit {self.cfg.limits.plan_ahead})",
+                self._hold("plan_ahead", f"enough tickets are planned ahead, limit {self.cfg.limits.plan_ahead} (limits.plan_ahead)",
                            t.id, clears_when="when a planned ticket starts building")
                 continue
             if self.budget.ticket_over_budget(t.id):
@@ -174,8 +172,8 @@ class ScheduleMixin:
             if fresh and at_cap(t):
                 held = sorted({hid for hid, ht in holders if hid != t.id
                                and touches_overlap(ops.effective_touches(self.cfg.repo, t), ht)})
-                self._hold("same_files", f"{cap} tickets in flight already touch the same files: "
-                           + ", ".join(held), t.id, clears_when="when one of them merges",
+                self._hold("same_files", f"{cap} tickets in flight already touch the same files "
+                           f"(limits.max_same_file): " + ", ".join(held), t.id, clears_when="when one of them merges",
                            data={"holders": held, "cap": cap})
                 self.file_capped += 1
                 self._decide("start", "wait", f"{role} waits: max_same_file={cap} tickets in flight already "

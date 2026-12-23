@@ -160,7 +160,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     if running and show_speed:  # a stopped koi runs nothing; the header already says so
         lines.append("  " + speed_sentence(gate_info, running=gr, mx=mx, paused=store.get("paused") == "1",
                                            same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
-                                           pause=own_pause, ready=_int(sp.get("ready"))))
+                                           pause=own_pause, ready=_int(sp.get("ready")), held=sp.get("held")))
     if cfg.runner.kind == "docker":
         from koi import lifecycle
         st = lifecycle.image_state(cfg.runner.image)

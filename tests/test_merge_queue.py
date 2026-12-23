@@ -277,6 +277,41 @@ def test_merge_without_a_free_slot_still_lands_before_an_overlapping_check(cfg):
     assert _status(e, b) == "done" and gates.started == [a, b]
 
 
+def _check_reason(e, tid):
+    snap = json.loads(e.store.get("queue"))
+    return next(r for g in snap["waiting"] for x in g["entries"] if x["id"] == tid for r in x["reasons"])
+
+
+def test_queue_names_the_check_that_holds_an_overlapping_check(cfg):
+    """T-410: a check slot is free, so the reason is the other check of the same files."""
+    e, gates = _engine(cfg, max_checks=2)
+    a, b = _ticket(e, "shared.py", 1), _ticket(e, "shared.py", 25)
+    _check(e, a)
+    _wait(e, gates, 1)
+    _check(e, b)
+    e.tick()
+    r = _check_reason(e, b)
+    assert r["code"] == "check_lane" and r["data"]["waits_for"] == [a]
+    assert r["text"] == f"its full check waits for {a}: both change the same files"
+    for tid in (a, b):
+        gates._gate(tid).set()
+    settle(e)
+
+
+def test_queue_names_the_merge_that_holds_an_overlapping_check(cfg):
+    e, gates = _engine(cfg)
+    a, b = _ticket(e, "shared.py", 1), _ticket(e, "shared.py", 25)
+    gates.hold_merges.add(a)
+    assert not _ready(e, a) and a in e._merges
+    _check(e, b)
+    e.tick()
+    r = _check_reason(e, b)
+    assert r["code"] == "check_lane" and r["data"]["waits_for"] == [a]
+    gates._gate(b).set()
+    gates.end(e, f"merge-{a}")
+    settle(e)
+
+
 def test_failing_merge_releases_the_overlapping_check(cfg):
     e, gates = _engine(cfg)
     a, b = _ticket(e, "shared.py", 1), _ticket(e, "shared.py", 25)

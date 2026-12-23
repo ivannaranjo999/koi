@@ -4,12 +4,47 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import time
 
+from koi import limit_reasons
 from koi import queue as queue_mod
 from koi.workflow import END
 
 
 class QueueStateMixin:
+    def _check_holds(self) -> None:
+        """Why each ticket with a pending full check waits: its check runs, or what keeps it from starting."""
+        cap = max(1, int(self.cfg.limits.max_checks or 1))
+        for t in self.board.tickets():
+            raw = self.store.get(f"check:{t.id}")
+            if not raw:
+                continue
+            if t.id in self._checks:
+                self._hold("check_running", "the full check is running; the ticket moves on when it ends",
+                           t.id, clears_when="when the check finishes")
+            elif self._runner_gate_closed():
+                self._hold("docker_gate", "Docker is not working: no full check can start", t.id,
+                           clears_when="when Docker answers again")
+            elif self._check_after(raw) > time.time():
+                self._hold("check_retry", "its full check could not finish; koi runs it again in a moment", t.id,
+                           clears_when="when the short wait after the last try is over")
+            elif len(self._checks) >= cap:
+                self._hold("check_slot", tid=t.id,
+                           **limit_reasons.reason("check_slot", len(self._checks), cap, who=self._checks))
+            elif files := self._check_blocked_by(t):
+                self._hold("check_lane", f"its full check waits for {', '.join(files)}: both change the same files",
+                           t.id, clears_when="when that merge or check ends", data={"waits_for": files})
+            else:
+                self._hold("check_retry", "its full check has not started yet; koi tries again next tick", t.id,
+                           clears_when="at the next attempt")
+
+    @staticmethod
+    def _check_after(raw: str) -> float:
+        try:
+            return float(json.loads(raw).get("after") or 0)
+        except (ValueError, TypeError, AttributeError):
+            return 0.0
+
     def _merge_holds(self) -> None:
         """Say why every ready_to_merge ticket is still not merged (blocks="merge"), and why the release waits
         (blocks="release"). Read-only: derived from the state the merge path leaves behind; decisions unchanged."""
@@ -47,9 +82,13 @@ class QueueStateMixin:
                      "when that check ends", {"checks": checking})
             elif self._landing:
                 hold("merge_lane", f"one lane: {self._landing} is landing", f"{self._landing} has landed")
+            elif self._merges and not slot_free and len(self._merges) >= max(1, self.cfg.limits.max_background):
+                r = limit_reasons.reason("merge_slots", len(self._merges), max(1, self.cfg.limits.max_background),
+                                         who=self._merges)
+                hold("merge_slots", r["text"], r["clears_when"], r["data"])
             elif self._merges and not slot_free:
-                hold("merge_slots", f"{', '.join(sorted(self._merges))} already merging: no room for another "
-                     "(max_background or machine load)", "a merge in flight ends")
+                hold("merge_load", f"{', '.join(sorted(self._merges))} already merging and the machine is overloaded",
+                     "when a merge in flight ends or the load drops")
             elif self._merges:
                 hold("merge_lane", f"one lane: {', '.join(sorted(self._merges))} merging", "that merge ends")
             else:
@@ -83,7 +122,7 @@ class QueueStateMixin:
                      "model": "no AI" if self.is_command_role(r["role"]) else r["model"]}
                     for r in self.store.active_runs()]
             for t in tickets:  # a full check runs in the background pool: no AI, no run row
-                if self.store.get(f"check:{t.id}") and all(x["ticket_id"] != t.id for x in runs):
+                if t.id in self._checks and all(x["ticket_id"] != t.id for x in runs):
                     runs.append({"ticket_id": t.id, "role": "check", "since": None, "model": "no AI"})
             until = None
             try:

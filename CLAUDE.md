@@ -24,6 +24,7 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/board.py`: markdown tickets with YAML front matter.
 - `src/koi/broken_tickets.py`: ticket files koi cannot use (no header or id, wrong id, second file for a number) and their fix.
 - `src/koi/times.py`: times inside sentences: the UTC token the dashboard localizes (`core.js` has the same pattern) and the host timezone. Owns the weekday-and-time format of sentences and the token rule (date formats such as `textfmt.when` stay where they are): stored or dashboard text keeps the token (`raw=True`), CLI and Telegram text goes through `times.localize`.
+- `src/koi/limit_reasons.py`: the wording of every limit a ticket waits for and `summary`, the one choice of the main limit; `unstarted.py` explains candidates that did not start.
 - `src/koi/speed.py`: the gate and speed sentences (why koi runs fewer agents), re-exported by `ops.py`.
 - `src/koi/store.py`: SQLite (runs, costs, events, state).
 - `src/koi/budget.py`, `src/koi/usage.py`: subscription (`claude -p "/usage"`) and API budgets.
