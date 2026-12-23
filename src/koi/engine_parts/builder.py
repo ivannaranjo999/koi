@@ -18,7 +18,7 @@ class BuilderMixin:
         t = self.board.get(t.id)
         self._keep_summary(workdir)
         tickets = any((workdir / "out" / "tickets").glob("*.md"))
-        if t.status == "backlog" and not self._has_plan(t):
+        if t.origin == "backlog" and not self._has_plan(t):
             commits = self._has_commits(workdir / "repo", t)
             not_a_bug = investigation.normalize_resolution(result.get("resolution")) == "not_a_bug"
             if tickets or (not_a_bug and not commits):
