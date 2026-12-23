@@ -31,3 +31,13 @@ body.kai-narrow main{grid-template-columns:minmax(0,1fr)}
   .kaipanel:not([hidden]){animation:kai-in var(--dur-1) var(--ease)}
   @keyframes kai-in{from{transform:translateX(24px);opacity:0}}
 }
+
+/* the picture viewer (js/pictures.js) */
+.picview{width:96vw;height:94dvh;max-width:none;max-height:none;padding:0}
+.picview[open]{display:flex;flex-direction:column}
+.pichd{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line)}
+.pichd span{flex:1;min-width:0;overflow-wrap:anywhere}
+.pichd button{min-width:var(--tap);min-height:var(--tap)}
+.picstage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:var(--sp-2)}
+.picstage img{max-width:100%;max-height:100%;object-fit:contain}
+.picstage img[hidden]{display:none}

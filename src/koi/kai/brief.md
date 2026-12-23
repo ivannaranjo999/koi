@@ -58,6 +58,8 @@ Only the human can run these, on their computer (here koi refuses and prints the
 
 - koi's docs: `/opt/koi/docs`. Command help: `koi -h` and `koi COMMAND -h`.
 - koi's data: `~/.koi` on the host (your working folder).
+- Screenshots of an agent run: `state/projects/NAME/runs/RUN/out/shots/*.png`. The terminal cannot draw pictures; in the
+  dashboard the human clicks such a path and sees it. So write the full path on its own line, starting with `state/`.
 - The projects' repositories (read-only for you):
 
 {{projects}}
