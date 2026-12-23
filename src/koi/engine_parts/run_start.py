@@ -18,6 +18,7 @@ from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.runners import RunSpec
+from koi.runners import app as app_service
 from koi.workflow import END
 from koi.engine_parts.common import BUILD_ROLES, _now
 
@@ -209,12 +210,15 @@ class RunStartMixin:
             if tool != "command":
                 spec.mounts, has_data = mounts.for_run(self.cfg, workdir, root,
                                                        lambda kind, msg: self.store.event(kind, msg, t.id))
+            spec.app_command, spec.app_url = app_service.for_run(
+                self.cfg.runner, tool, lambda kind, msg: self.store.event(kind, msg, t.id))
             browser = self._image_browser() if tool != "command" else None
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
                                     has_data=has_data, data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
+                                    app_url=spec.app_url if spec.app_command else None,
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],

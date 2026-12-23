@@ -67,7 +67,7 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi update [--version X.Y.Z]` | Update koi (installed by install.sh) ([getting started](getting-started.md#update)) |
 | `koi system service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
 | `koi system image build [--tag T] [--no-browser] [--tools claude,codex]` | Build the agent image; without `--tools` it installs the tools the config needs (plus the image's current ones) |
-| `koi system brain maintain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, add unlisted files to the map notes, refresh code outlines, list what needs a person |
+| `koi system brain maintain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of moved files and add unlisted files in the map notes, refresh code outlines, list what needs a person |
 | `koi system issues sync` | Push every ticket to the issue mirror now ([storage](storage.md)) |
 | `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). koi runs it as the full check. |
 | `koi system uninstall [--purge] [--dry-run]` | Remove koi ([getting started](getting-started.md#uninstall)) |

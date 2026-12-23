@@ -82,7 +82,7 @@ class DockerRunner:
         return spec_or_handle if isinstance(spec_or_handle, str) else f"koi-run-{spec_or_handle.run_id}"
 
     def start(self, spec: RunSpec) -> str:
-        write_script(spec, ROOT)
+        write_script(spec, ROOT, start_app=True)
         name = self._name(spec)
         mounts: list[str] = []
         for host, rel in spec.auth_files:  # the tool's own login file, read-only; parent made here so Docker doesn't (as root)

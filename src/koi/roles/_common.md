@@ -32,7 +32,7 @@ Every change keeps the project's documentation true. Update the README, the `doc
 
 The brain is a small set of markdown notes about this project. If `ctx/brain/` exists, read `Brief.md` and `Map.md` there first, then open only the files the map points to. Don't explore the repository beyond that unless the notes are missing something.
 
-If the map was wrong, or a file moved or changed role, fix the note and write the whole corrected note to `out/brain/<same name>` (for a new area use `out/brain/Map - <Area>.md`). Note rules:
+If the map was wrong, or a file moved or changed role, fix the note and write the whole corrected note to `out/brain/<same name>` (for a new area use `out/brain/Map - <Area>.md`). When your change moves, renames or deletes files, update every note that names them, with full paths from the repository root. Note rules:
 
 - Frontmatter with `updated: YYYY-MM-DD` and `tags`; link other notes with `[[wikilinks]]`.
 - Notes form a tree: `Map.md` is the root index. Open the index, follow `[[links]]` and read only the notes you need. Keep a note under 60 lines; when it is near full, add a sub-note `<Note> - <Topic>.md`, link it from the parent with one line and keep the parent short. A note over the limit is split by koi at `## ` headings, so nothing is lost. Never rewrite `Decisions`/`Log` (append only; older entries live in `Log YYYY-MM` / `Decisions YYYY-MM` archives).

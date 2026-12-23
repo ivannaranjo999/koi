@@ -262,6 +262,8 @@ def cmd_brain(args) -> int:
         return 1
     print(f"fixed {len(res['fixed'])}, split {len(res['split'])}, skeleton areas rewritten {len(res['skeleton'])}, "
           f"needs attention {len(res['attention'])}")
+    for ln in res["fixed"]:
+        print(f"  fixed: {ln}")
     for ln in res["split"]:
         print(f"  split: {ln}")
     for ln in res["attention"]:

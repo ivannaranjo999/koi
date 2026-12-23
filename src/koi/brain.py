@@ -16,6 +16,8 @@ import shutil
 import tempfile
 from pathlib import Path
 
+from koi.mdcode import without_code
+
 FIXED_NAMES = ("Brief.md", "Map.md", "Runtimes.md", "Decisions.md", "Log.md")
 _AREA = re.compile(r"^Map - ([A-Za-z0-9][A-Za-z0-9 _-]{0,149})\.md$")
 _BRIEF_PART = re.compile(r"^Brief - ([A-Za-z0-9][A-Za-z0-9 _-]{0,149})\.md$")
@@ -116,7 +118,8 @@ def size_warning(text: str, max_lines: int) -> bool:
 
 
 def broken_links(brain_dir: Path) -> list[str]:
-    """`Note: [[Target]]` for every wikilink to a note that has no file. Ticket ids (T-012) are ignored."""
+    """`Note: [[Target]]` for every wikilink to a note that has no file. Ticket ids (T-012) and links in code
+    are ignored."""
     if not brain_dir.is_dir():
         return []
     broken: list[str] = []
@@ -125,7 +128,7 @@ def broken_links(brain_dir: Path) -> list[str]:
             text = f.read_text()
         except (OSError, UnicodeDecodeError):
             continue
-        for target in dict.fromkeys(m.group(1).strip() for m in _WIKILINK.finditer(text)):
+        for target in dict.fromkeys(m.group(1).strip() for m in _WIKILINK.finditer(without_code(text))):
             if _TICKET_ID.match(target) or (brain_dir / f"{target}.md").is_file():
                 continue
             broken.append(f"{f.stem}: [[{target}]]")
