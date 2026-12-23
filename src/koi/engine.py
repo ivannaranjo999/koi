@@ -244,6 +244,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (lambda: routines.watch(self), "watching routines"),
                     (self.ensure_work_branch, "updating in-flight branches"),
                     (self.drop_infra_floors, None),
+                    (self.sweep_run_copies, None),
                     (self._defaults_notice, None),
                     (self._poll_bot, "reading Telegram"),
                     (self.check_runs, "checking runs"),
@@ -268,21 +269,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
     def tick(self) -> None:
         """One turn of `koi up` for this project alone (a one-project Supervisor); used by tests and helpers."""
         self._solo_supervisor().tick_engines()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     # ------------------------------------------------------------- state
     def project_state(self) -> tuple[str, str]:
