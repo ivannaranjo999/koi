@@ -87,7 +87,7 @@ A ticket's merge reasons come in this order of checks.
 | --- | --- |
 | `no_branch` | ready to merge but no branch (blocks: merge) |
 | `merge_check` | its merge is prepared; the verify command runs in the background |
-| `merge_lane` | one lane: another ticket is landing or merging |
+| `merge_lane` | one lane: another ticket is landing or merging, or a running full check changes the same files (`data.checks`) |
 | `parked_resolver` | conflict; waits for the conflict resolver (`clears_when` has the resolver blocker) |
 | `ships_with` | `ships_with` partners are not ready yet (`data.partners`) |
 | `auto_merge_off` | `git.auto_merge` is false: needs you to merge |

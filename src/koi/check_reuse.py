@@ -32,7 +32,7 @@ def same_work(repo: Path, old_sha: str, tip: str, base: str) -> bool:
             conflicted = lines[1:lines.index("")] if "" in lines else lines[1:]
             if not all(gitops.is_union_file(repo, f) for f in conflicted):
                 return False
-        return not any(not gitops.is_union_file(repo, f) for f in _changed(repo, lines[0], tip))
+        return not any(not gitops.is_union_file(repo, f) for f in changed(repo, lines[0], tip))
     except (gitops.GitError, IndexError):
         return False
 
@@ -45,12 +45,12 @@ def still_valid(repo: Path, rec: dict, tip: str, base: str) -> bool:
     if old_base == base:
         return True
     try:
-        return not overlap(repo, _changed(repo, f"{base}...{tip}"), _changed(repo, old_base, base))
+        return not overlap(repo, changed(repo, f"{base}...{tip}"), changed(repo, old_base, base))
     except gitops.GitError:  # an unknown commit must not read as "no overlap"
         return False
 
 
-def _changed(repo: Path, *refs: str) -> set[str]:
+def changed(repo: Path, *refs: str) -> set[str]:
     """Names that differ (both names of a rename); raises when git cannot tell."""
     out = gitops.git("diff", "--name-only", "--no-renames", *refs, cwd=repo)
     return {line for line in out.splitlines() if line}
