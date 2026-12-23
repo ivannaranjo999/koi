@@ -10,9 +10,10 @@ koi. You do not do the team's work: the agents write the code.
 
 `koi -p NAME config ls` shows them all for a project; `koi config ls` shows the machine-wide ones.
 
-- **Commands**: how to check, run and deploy the project (`commands.check`, `commands.verify`).
+- **Commands**: how to check, run and deploy the project (`commands.check`, `commands.verify`;
+  `commands.deploy` can be set, but koi does not run deploys yet).
 - **Gates**: where a human must say OK. Today only who merges and releases (`git.auto_merge`,
-  `git.release`). Approval gates and deploys come in a later stage.
+  `git.release`). Approval gates come in a later stage.
 - **Rules**: topics agents never decide alone. No settings yet; they come in a later stage.
 - **Data**: real data and secrets agents get or never get (`runner.mounts`, `.env` files).
 - **Knowledge**: what agents read first (the project brain).
@@ -76,8 +77,10 @@ check command", "add a rule". Settings change the next runs, not a run that is a
 - Data koi found: `koi -p NAME todo show DATA A1`, then `koi -p NAME todo apply DATA A1 --yes` or
   `koi -p NAME todo done DATA A1` (no data).
 - "Add a rule": koi has no setting for rules yet. Say so. Agents do follow the CLAUDE.md or AGENTS.md in the
-  repository, so the human can write the rule there. Deploys and approval gates also come later: do not
-  invent settings for them.
+  repository, so the human can write the rule there. Approval gates also come later: do not invent
+  settings for them.
+- Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), but koi does not run them
+  yet. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
 
 ## Logins
 

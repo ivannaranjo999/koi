@@ -6,6 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 from koi import config as config_mod
+from koi import deploy_config
 from koi import paths
 from koi import places
 from koi import prompt
@@ -126,8 +127,10 @@ def _config_rows(args, group: str | None):
             raw, origin = places.detected(repo, s.key, info["value"], origin, verify)
             value = settings.show(raw)
             default = "(required)" if s.key == "project.repo" else settings.show(s.default)
-        rows.append((places.place_of(s.key, s.group), s.key, value, default,
-                     "restart" if s.restart else "live", origin))
+        # one row per deploy environment, so each is readable
+        values = deploy_config.lines(info["value"]) if s.key == deploy_config.KEY else []
+        rows += [(places.place_of(s.key, s.group), s.key, v, default, "restart" if s.restart else "live", origin)
+                 for v in values or [value]]
     return rows, skipped, project is not None
 
 

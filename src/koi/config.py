@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from koi import effort as effort_mod, executors, local_ai, mcp as mcp_mod, paths, skills as skills_mod
+from koi import deploy_config, effort as effort_mod, executors, local_ai, mcp as mcp_mod, paths, skills as skills_mod
 from koi.config_build import build as _build
 from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models  # noqa: F401  (re-exported)
 from koi.questions import MODES as QUESTION_MODES
@@ -267,6 +267,7 @@ class Config:
     fallback_max_complexity: str = "small"  # largest ticket complexity that may fall back
     tool_limits: dict[str, dict[str, int]] = field(default_factory=dict)  # per-tool caps, e.g. {codex: {runs_per_day: 20}}
     local: local_ai.LocalConfig = field(default_factory=local_ai.LocalConfig)  # the server of `tool: local-ai`
+    deploy: dict[str, deploy_config.DeployEnv] = field(default_factory=dict)  # `commands.deploy`; empty = no deploys
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -605,6 +606,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         fallback_max_complexity=fallback_max,
         tool_limits=tool_limits,
         local=local_ai.build(raw.get("local")),
+        deploy=deploy_config.for_project(name, own),  # never from the machine-wide defaults
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
@@ -747,6 +749,13 @@ git:
 
 commands:                    # how to check, run and deploy the project
   verify: {verify}   # run on the merged code before pushing; empty = skip
+  # deploy:                  # environments; the commands run on this machine with your keys, so only you set them
+  #   dev:                   # koi reads and checks these settings but does not run deploys yet (docs/deploy.md)
+  #     run: "ssh HOST deploy.sh dev"
+  #     after: merge         # merge | release | manual (default)
+  #     health: "curl -fsS https://dev.example.org >/dev/null"  # optional, exit 0 = healthy
+  #     health_wait_s: 60    # keep trying the health command this long
+  #     timeout_min: 15      # limit of `run`
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
   small: haiku               # programmer/uiux use sonnet even for large tickets (cheap by default)

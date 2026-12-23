@@ -2,6 +2,7 @@
 
 ## Unreleased
 - `koi doctor` and `koi status` no longer warn about runs of roles your workflow no longer starts (for example `planner` on the lean workflow); such a warning could never clear.
+- T-460: describe a project's deploy environments under `commands.deploy` (command, when, health check). koi checks and shows them (`koi config ls`, dashboard, `koi doctor`) but does not run deploys yet. Only you can set them: agents' proposals and the dashboard are refused (docs/deploy.md).
 
 ## v0.10.44 (2026-12-23)
 - kAI in the dashboard: Ctrl+click (Cmd on a Mac) opens a link, also one that runs over several lines.

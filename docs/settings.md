@@ -80,7 +80,7 @@ koi config path [KEY]                         # where the files are
 - Every change is validated first (type, range, allowed values, and the whole file must still load, e.g. `project.repo` cannot be removed); on any error nothing is written. Several changes at once (dashboard API `settings.apply_changes`) are all checked, then written once.
 - Edits keep your comments, key order and every other line byte-identical; a changed line keeps its `# comment`. A missing key is added at the end of its section, a missing section at the end of the file; unknown keys are kept. A file shape the editor cannot change safely (flow mappings like `billing: {mode: api}`, multi-line values, anchors) is refused with a hint to use `koi config edit`, which validates your edit (re-edit or abort on error).
 - Before each write the old file is copied to `state/config-backups/<UTC time>-<file>` (newest 20 per file; copies of `.env` files are mode 600); files are replaced atomically and `.env` files are mode 600. `koi config unset` of a secret leaves an empty `KEY=` placeholder.
-- A running koi applies project settings live (see Configuration). Machine-wide settings, secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled` and `runner.kind` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
+- A running koi applies project settings live (see Configuration). Machine-wide settings, secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled`, `runner.kind`, `runner.mounts_rw` and `commands.deploy` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
 
 #### The six places
 
@@ -88,7 +88,7 @@ koi adapts to each project through six places. `koi config ls` prints the settin
 
 | place (`--place`) | what it holds | current keys |
 | --- | --- | --- |
-| Commands (`commands`) | how to check, run and deploy the project | `commands.verify`, `commands.check` |
+| Commands (`commands`) | how to check, run and deploy the project | `commands.verify`, `commands.check`, `commands.deploy` |
 | Gates (`gates`) | where a human must say OK | `git.auto_merge`, `git.release` |
 | Rules (`rules`) | topics agents never decide alone | none yet (always-ask topics come with T-384) |
 | Data (`data`) | real data and secrets agents get or never get | the secrets (UPPER_CASE keys) |
@@ -106,6 +106,8 @@ commands:
   check: ""                      # full check after the tester passes; empty = auto
 ```
 
+`commands.deploy` holds the deploy environments (settings only for now, set by you in the project's file): see [Deploys](deploy.md).
+
 The old names `git.verify_command` and `git.check_command` still work, in the files and in `koi config get/set` (no change needed). If one file has both, `commands.*` wins. A project's value beats a machine-wide one under either name. Writing or resetting a setting through koi moves it to the new key and removes the old one from that file.
 
 #### How settings are resolved
@@ -121,7 +123,7 @@ koi config unset billing.max_parallel               # drops the project value: f
 koi config unset billing.max_parallel --global      # falls back to the built-in default (2)
 ```
 
-`get --show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi config list` has an ORIGIN column, which can also say `detected` (`get` still reports `built-in default` then). For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled` and `runner.kind` cannot be set machine-wide.
+`get --show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi config list` has an ORIGIN column, which can also say `detected` (`get` still reports `built-in default` then). For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled`, `runner.kind`, `runner.mounts_rw` and `commands.deploy` cannot be set machine-wide.
 
 The settings table below is generated from `src/koi/settings.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*`, `models.routing.<role>.<complexity>` and `models.effort.<role>.<complexity>` (planner and builder also have `bug`) exist for each role (planner, builder, programmer, uiux, reviewer, tester; `builder` is the `lean` preset's session) and complexity (small, medium, large). `models.tools.<tool>.<tier>` exists for each agent tool except claude. Role tool lists (`roles.<role>.tools`) are only changed with `koi config edit`. The reviewer has no whole shell: its default list is read-only commands, and koi adds the project's `commands.verify` so it can run a test; a list you write is used exactly as written. Its prompt names the allowed commands, and `koi doctor` warns when a role keeps running out of turns or getting commands refused (at least half of its last 10 runs). It only checks roles the current workflow can still start: those of the stages a ticket can reach (`builder` stages also start `uiux`, coding stages `programmer` and `uiux`, a stage that only finishes old tickets counts while a ticket is in it), plus the merge-conflict `resolver` while `limits.conflict_resolver` is on. So after you switch preset or remove a role, its warning goes away; if the role comes back, the warning can too.
 
@@ -253,6 +255,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `local.base_url` | str | `http://localhost:11434/v1` |  | no | project and machine-wide | address of the OpenAI-compatible server as seen from this machine (`localhost` is rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner |
 | `local.model` | str | `""` |  | no | project and machine-wide | model name on that server, e.g. qwen2.5-coder:14b, for every tier without a `models.tools.local-ai.<tier>`; required before `local-ai` can be the `tool`, the `fallback_tool` or a stage's tool |
 | `local.wire_api` | enum | `responses` | responses \| chat | no | project and machine-wide | API the server speaks: responses (/responses) or chat (/chat/completions); current Codex CLI versions refuse chat, so use it only with an old CODEX_VERSION |
+| `commands.deploy` | map | `{}` |  | no | project | how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, timeout_min}` (docs/deploy.md). Settings only: koi does not run deploys yet. Set it yourself with `koi config edit`; agents and the dashboard cannot |
 | `models.learning.enabled` | bool | `true` |  | no | project and machine-wide | learn from past runs which model is good enough per kind of work |
 | `models.learning.max_worse` | float | `0.1` | 0–1 | no | project and machine-wide | a cheaper model may score this far below the best one (success rate) |
 | `models.learning.min_samples` | int | `5` | ≥ 1 | no | project and machine-wide | judged runs a model needs before the history counts |
