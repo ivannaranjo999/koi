@@ -21,6 +21,8 @@ Setup mode: the human just ran `koi init`. Set up the koi project `{{name}}` wit
   koi to merge by itself. Without a git remote, propose `koi -p {{name}} config set git.push false`.
 - Data: `koi -p {{name}} todo show DATA A1` lists data koi found, if any. After the human chose:
   `koi -p {{name}} todo apply DATA A1 --yes` (add `--only 1,3` for some) or `koi -p {{name}} todo done DATA A1` (none).
+- Data on another machine: only if the human asks. The sources are in `data.remote`; koi does not fetch them yet, so say so.
+  You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
 - Secrets: never ask for one here. The human writes them into {{env}} on their computer.
 - Knowledge and tools: mention the project brain, MCP servers and skills only if they matter for this project.
 - Deploys: only if the human asks. koi runs the environments in `commands.deploy` on their computer, with their keys.

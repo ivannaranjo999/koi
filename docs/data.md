@@ -74,6 +74,35 @@ Each run gets `ctx/data.md` listing the original path, where the agent finds it,
 - A SQLite file larger than `mount_copy_max_mb` is cloned with copy-on-write where the disk supports it, without the backup API. A program writing to it at that moment can leave the copy inconsistent.
 - `ro` and `rw` show the original as it is, including links that lead out of the folder.
 
+## Data on another machine
+`data.remote` says how to get a copy of data that is not on this machine, for example over ssh. **koi does not fetch yet:** today it only checks and shows this setting. Open the project's own file with `koi -p NAME config edit`:
+
+```yaml
+data:
+  remote:
+    stats:                       # name: lowercase letters, digits, "-"; at most 30 characters
+      run: ssh myserver "sqlite3 -readonly /srv/app/bot.db 'select day, users from stats'" > "$KOI_DATA_DIR/stats.csv"
+      every_hours: 24
+      timeout_min: 15
+```
+
+| key | default | meaning |
+| --- | --- | --- |
+| `run` | (required) | shell command that writes files into the folder `$KOI_DATA_DIR` |
+| `every_hours` | `24` | hours after which the copy is fetched again (whole number, at least 1) |
+| `timeout_min` | `15` | minutes `run` may take (whole number, at least 1) |
+
+`run` is a free command because you decide there what leaves the server: a plain copy (`scp`, `rsync`), a consistent SQLite backup, or only totals without personal data, as above. Agents see everything it writes.
+
+A mistake is refused with the project, source and key, e.g. `project shop: data.remote.stats.every_hours must be a whole number of at least 1 (got 0)`. `koi -p NAME config ls --place data` shows one line per source; `koi -p NAME config get data.remote` prints everything as JSON.
+
+The commands are for your machine, with your own SSH keys and logins; agents never get those keys. So only you set them:
+- A setting an agent proposes for `data.remote` is never applied, and the dashboard shows the sources read-only.
+- [kAI](kai.md) proposes the text and you add it.
+- `data.remote` under `defaults:` in `config/koi.yaml` is ignored: only the project's own file counts.
+- A script from the repository would run with your keys too, and agents can change it. Prefer a command that is complete in the setting.
+- Never write a password or token into a command: the settings are shown in the dashboard and in `koi config ls`.
+
 ## In a run
 Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` runs as before.
 

@@ -16,6 +16,8 @@ def test_place_mapping():
     assert of("git.verify_command") == of("commands.check") == "commands"
     assert of("git.auto_merge") == of("git.release") == "gates"
     assert of("GITHUB_TOKEN") == of("ANTHROPIC_API_KEY") == "data"
+    assert of("data.remote") == of("runner.mounts") == of("runner.mounts_rw") == of("runner.mount_copy_max_mb") == "data"
+    assert of("runner.kind") == "koi"
     assert of("brain.enabled") == "knowledge"
     assert of("skills.roles") == "tools"
     assert of("git.push") == of("billing.mode") == "koi"

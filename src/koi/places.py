@@ -23,8 +23,9 @@ EMPTY_NOTE = {
     "gates": "none shown (project settings: pass -p NAME)",
 }
 
-_KEYS = {"git.auto_merge": "gates", "git.release": "gates"}  # a human OK before merge or release
-_GROUPS = {"brain": "knowledge", "mcp": "tools", "skills": "tools"}
+_KEYS = {"git.auto_merge": "gates", "git.release": "gates",  # a human OK before merge or release
+         "runner.mounts": "data", "runner.mount_copy_max_mb": "data", "runner.mounts_rw": "data"}  # what agents get
+_GROUPS = {"data": "data", "brain": "knowledge", "mcp": "tools", "skills": "tools"}
 
 
 def heading(place: str) -> str:

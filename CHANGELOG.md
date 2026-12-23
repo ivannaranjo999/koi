@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). koi checks and shows it but does not fetch yet. Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
+
 ## v0.10.51 (2026-12-23)
 
 - Closing or pausing a ticket (also `koi edit --status needs_human` and the like, from the CLI, the dashboard, Telegram or kAI) now stops its running agent, command, full check or merge tests within a tick or two. The work so far is kept, no failed attempt counts, and the run says why, e.g. `stopped: the ticket was closed` (T-469).
