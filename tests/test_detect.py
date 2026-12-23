@@ -62,8 +62,41 @@ def test_verify_sources(tmp_path, files, cmd, src):
 
 
 def test_ci_wins_over_makefile(tmp_path):
-    d = d_of(mk(tmp_path, {"Makefile": "test:\n\tx\n", ".github/workflows/a.yaml": "- run: go test ./...\n"}))
+    d = d_of(mk(tmp_path, {"Makefile": "test:\n\tx\n", ".github/workflows/a.yaml":
+                           "jobs:\n  t:\n    steps:\n      - run: go test ./...\n"}))
     assert d.verify_command == "go test ./..." and "workflows" in d.verify_source
+
+
+def _steps(*lines):
+    return "jobs:\n  t:\n    steps:\n      - run: |\n" + "".join(f"          {ln}\n" for ln in lines)
+
+
+@pytest.mark.parametrize("lines,cmd", [
+    (["pip install -e '.[dev]'", "pytest -q"], "pytest -q"),
+    (["python -m pip install tox && tox -e py"], "tox -e py"),
+    (["# pytest later", "pytest --version", "pytest -q \\", "  --maxfail=1"], "pytest -q --maxfail=1"),
+    (["if command -v pytest; then pytest -x; fi"], "pytest -x"),
+])
+def test_multi_line_run_block(tmp_path, lines, cmd):
+    repo = mk(tmp_path, {".github/workflows/ci.yml": _steps(*lines)})
+    assert detect.detect_verify_source(repo) == (cmd, "from .github/workflows/ci.yml")
+
+
+def test_ci_source_is_the_file_with_the_test(tmp_path):
+    repo = mk(tmp_path, {".github/workflows/a.yml": _steps("pip install build", "python -m build"),
+                         ".github/workflows/b.yml": _steps("npm ci", "npm test")})
+    assert detect.detect_verify_source(repo) == ("npm test", "from .github/workflows/b.yml")
+
+
+def test_ci_without_tests_falls_back(tmp_path):
+    repo = mk(tmp_path, {".github/workflows/a.yml": _steps("pip install pytest"), "go.mod": "module x"})
+    assert detect.detect_verify_source(repo) == ("go test ./...", "from go.mod")
+
+
+def test_gitlab_block_script_and_custom_tags(tmp_path):
+    repo = mk(tmp_path, {".gitlab-ci.yml": "test:\n  before_script:\n    - !reference [.setup, script]\n"
+                                           "  script:\n    - |\n      pip install .\n      pytest -q\n"})
+    assert detect.detect_verify_source(repo) == ("pytest -q", "from .gitlab-ci.yml")
 
 
 @pytest.mark.parametrize("url,host", [

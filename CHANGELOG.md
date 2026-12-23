@@ -2,8 +2,11 @@
 
 ## Unreleased
 
+## v0.10.20 (2026-12-23)
+
 - T-417: ticket proof is now visible: `koi show` has a Proof section, the dashboard ticket view shows proof images and text (or why there is none), and board cards carry a `proof` / `no proof` badge.
 - T-315: the dashboard ticket drawer links a pull request only when its address starts with `http://` or `https://`; any other value (such as `javascript:`) is shown as plain text.
+- T-282: `koi init` and `koi doctor` now find the test command in multi-line `run: |` blocks of CI files (same parser as CI detection), including `\` continuation lines, and GitLab files with custom tags such as `!reference` are read.
 
 ## v0.10.19 (2026-12-23)
 
