@@ -27,7 +27,7 @@ import traceback
 from pathlib import Path
 
 from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
-from koi import gone, limit_reasons, parity, shared_budget, unstarted
+from koi import gone, limit_reasons, parity, pause_check, shared_budget, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
@@ -250,6 +250,7 @@ class Supervisor:
                 pass
 
     def _schedule(self) -> None:
+        pause_check.recheck(self)
         shared_budget.refresh(self)  # the settings may have changed: who waits on the Claude budget now
         pending: list[tuple[bool, int, int, int, Engine, object, str]] = []
         reserved: dict[str, list[str]] = {}

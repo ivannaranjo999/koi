@@ -101,7 +101,7 @@ def test_usage_reads_claude_only_for_a_project_that_runs_it(env, monkeypatch):
     text = "subscription\nCurrent session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)"
     fetch = lambda *a, **k: reads.append(1) or usage.parse(text)  # noqa: E731
     monkeypatch.setattr(usage, "fetch", fetch)
-    monkeypatch.setattr(budget.SubscriptionBudget.__init__, "__defaults__", (fetch, 60, None))
+    monkeypatch.setattr(budget.SubscriptionBudget.__init__, "__defaults__", (fetch, 60, None, None))
     e.cfg.tool = "codex"
     e.set_budget(budget.make(e.cfg, e.store))
     assert say(env, "/usage") == "no Claude runs: per-tool caps only" and reads == []

@@ -12,9 +12,9 @@ from koi import cli
 
 
 def cmd_usage(args) -> int:
-    from koi import usage
+    from koi import live_usage, usage
 
-    u = usage.fetch()
+    u = live_usage.corrected(usage.fetch())
     try:
         cfg = cli._cfg(args)
     except (Exception, SystemExit):  # no project in this folder: show usage without the pace line
