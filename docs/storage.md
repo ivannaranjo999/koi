@@ -31,6 +31,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   state/install.json             how install.sh installed koi
   state/requests/                dashboard requests for the host
   state/config-backups/          copies of config files before `koi config` changed them (newest 20 per file)
+  state/kai.json                 progress of the last kAI start asked for in the dashboard ([kAI](kai.md))
   state/kai-empty                empty file mounted over secret files in kAI's container ([kAI](kai.md))
   state/logs/koi.log             log of `koi up -d`
   state/projects/<n>/koi.db      run history, costs, events

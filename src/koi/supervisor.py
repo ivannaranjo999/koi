@@ -29,6 +29,7 @@ from koi import gitops, __version__, budget as budget_mod, config as config_mod,
 from koi import limit_reasons, parity, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
+from koi.kai import requests as kai_requests
 from koi.store import Store
 
 RESTART_EXIT = 75
@@ -452,6 +453,8 @@ class Supervisor:
                 return f"{name}: checkout is not on the release branch at {tag or 'the tag'}; not restarting"
             e.self_updated = True
             return f"{name}: will restart on {tag}"
+        if kind == kai_requests.KIND:
+            return kai_requests.start()
         raise ValueError(f"unknown request type {kind!r}")
 
     # ------------------------------------------------------------------ state
