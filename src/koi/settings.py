@@ -48,6 +48,7 @@ GROUPS = {
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
     "code": "code size limits (advisory file size check)",
+    "proof": "proof before review (agents run the change like a user and leave the output)",
     "mcp": "MCP servers agents may use (assigned per workflow stage)",
     "skills": "skills (SKILL.md folders) each role gets in its runs",
     "sweep": "test sweeps while koi is paused",
@@ -303,6 +304,12 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
         "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
+    }),
+    "proof": (config_mod.ProofConfig, {
+        "mode": ("enum", "proof", "how strict the review gate is: require, warn or off (the gate itself arrives with the engine change)",
+                 {"choices": config_mod.PROOF_MODES}),
+        "run_command": ("str", "proof", "how a user runs the product (agents use it to produce proof)", {}),
+        "url": ("str", "proof", "page to screenshot once run_command serves it", {}),
     }),
     "mcp": (config_mod.McpConfig, {
         "servers": ("map", "mcp", "MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable "

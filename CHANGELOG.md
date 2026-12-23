@@ -5,6 +5,9 @@
 ## v0.10.17 (2026-12-23)
 - T-445: waiting full checks and ready merges follow one order (bugs and hotfixes, then priority, then number), and nothing lands that would spoil a running check: overlapping merges wait for it, and with `limits.max_checks` above 1 only tickets with different files are checked side by side.
 - T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.
+- T-415: proof store (`koi.proof`), `proof.mode` / `proof.run_command` / `proof.url` settings and role texts: agents run their change like a user and leave proof in `out/proof/` or a `no_proof` reason (part 1 of T-386; nothing enforces it yet). An unquoted `off` in `proof.mode` / `issues.mode` yaml now loads as `off`.
+
+## v0.10.16 (2026-12-23)
 - T-405: the agent-image functions moved from `lifecycle.py` to `agent_images.py` (no behaviour change; `lifecycle` re-exports every name).
 
 ## v0.10.16 (2026-12-23)
