@@ -325,7 +325,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cli.cmd_digest)
 
     # ---------------------------------------------------------------- system
-    _args_init(add("init", "set up koi for a git repository (same as `koi project add PATH`)"))
+    _args_init(add("init", "set up koi for a git repository", description=(
+        "Set up koi for a git repository, also an empty one. In a terminal koi registers it with what it detects and "
+        "opens kAI, which sets up the rest with you in a chat. When kAI cannot start (no Docker, no Claude login), "
+        "koi asks a few questions instead. With --yes, --no-input or without a terminal: no questions and no AI.")))
 
     s = add("release", "release the work branch: version bump, changelog, tag, push")
     s.description = ("Merge release-branch hotfixes back, bump the version (from CHANGELOG.md "

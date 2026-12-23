@@ -89,6 +89,11 @@ def test_hidden_files_are_empty_and_repos_read_only(kai):
     assert sh(f"touch {home}/ok && ls /opt/koi/docs/kai.md && koi -h && touch /run/koi-kai/x").returncode == 0
     assert sh("ls /var/run/docker.sock").returncode != 0
 
+    container.new_window("shop", "set up $(touch /tmp/pwned) 'x' \";\" now;")  # `koi init`
+    assert wait_for(lambda: "FAKE CLAUDE --model opus set up $(touch /tmp/pwned) 'x' \";\" now"
+                    in sh("tmux capture-pane -p -t kai").stdout)
+    assert sh("tmux display -p -t kai '#W'").stdout == "shop\n" and sh("ls /tmp/pwned").returncode != 0
+
     write(home / "config/projects/new.env")  # the guard ends the container
     assert wait_for(lambda: docker("inspect", "-f", "{{.State.Running}}", name).stdout.strip() == "false")
     assert SECRET not in docker("logs", name).stderr

@@ -16,7 +16,7 @@ def _error(text: str) -> None:
     print(f"koi: {text}", file=sys.stderr)
 
 
-def _in_terminal() -> bool:
+def in_terminal() -> bool:
     return sys.stdin.isatty() and sys.stdout.isatty()
 
 
@@ -45,22 +45,31 @@ def _wait_for_session() -> str | None:
     return None
 
 
+def start() -> None:
+    """Start kAI and wait for its session. Raises RuntimeError, ValueError or OSError with the reason."""
+    container.check_docker()
+    container.ensure(building=lambda: print(BUILDING, flush=True))
+    problem = _wait_for_session()
+    if problem:
+        raise RuntimeError(problem)
+
+
+def connect() -> int:
+    """Attach this terminal until the user leaves; docker's exit code."""
+    print(LEAVE, flush=True)
+    code = container.attach()
+    if not container.running():
+        _error(_why_stopped())
+    return code
+
+
 def cmd_chat(args) -> int:
-    if not _in_terminal():
+    if not in_terminal():
         _error("`koi chat` needs a terminal")
         return 2
     try:
-        container.check_docker()
-        container.ensure(building=lambda: print(BUILDING, flush=True))
-        problem = _wait_for_session()
-        if problem:
-            _error(problem)
-            return 1
-        print(LEAVE, flush=True)
-        code = container.attach()
-        if not container.running():
-            _error(_why_stopped())
-        return code
+        start()
+        return connect()
     except (RuntimeError, ValueError, OSError) as e:
         _error(str(e))
         return 1
