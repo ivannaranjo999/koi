@@ -70,7 +70,7 @@ def test_cli_no_browser(monkeypatch):
 def test_doctor_browser_check(monkeypatch):
     from koi.config import Config
     cfg = Config.__new__(Config)
-    cfg.runner = SimpleNamespace(kind="docker", image="img")
+    cfg.runner = SimpleNamespace(kind="docker", tool_versions="latest", image="img")
     seen = []
 
     def run(cmd, timeout=20):
