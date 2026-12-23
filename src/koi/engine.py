@@ -16,7 +16,7 @@ from dataclasses import fields as dc_fields
 
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
-from koi import gitops, ops, routines, runner_health
+from koi import gitops, ops, routines, runner_health, times
 from koi import queue as queue_mod
 from koi import runners as runners_mod
 from koi.board import Board, Ticket
@@ -44,6 +44,7 @@ from koi.engine_parts.releasing import ReleaseMixin
 from koi.engine_parts.resolver import ResolverMixin
 from koi.engine_parts.shipping import ShippingMixin
 from koi.engine_parts.run_start import RunStartMixin
+from koi.engine_parts.builder import BuilderMixin
 from koi.engine_parts.runs import RunsMixin
 from koi.engine_parts.outcomes import OutcomesMixin
 from koi.engine_parts.checks import ChecksMixin
@@ -52,11 +53,15 @@ from koi.engine_parts.schedule import ScheduleMixin
 from koi.engine_parts.models import ModelsMixin
 from koi.engine_parts.gate import GateMixin
 from koi.engine_parts.mcp_gate import McpGateMixin
+from koi.engine_parts.merge_lane import MergeLaneMixin
+from koi.engine_parts.queue_state import QueueStateMixin
+from koi.engine_parts.proof_gate import ProofGate
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
-             ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin):
+             ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
+             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -92,6 +97,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         # (memory only: after a restart ready tickets simply prepare again)
         self._merges: dict[str, dict] = {}
         self._kept_resolution: set[str] = set()  # ticket ids whose resolved merge survived a moved base
+        self._lane_held: set[str] = set()  # ready tickets waiting for an overlapping check or a merge slot
         self._landing: str | None = None  # ticket whose merge is being pushed right now (memory only, for the dashboard)
         self._prep_base: dict[str, str | None] = {}  # ticket id -> base sha its merge workspace started from
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
@@ -238,6 +244,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (lambda: routines.watch(self), "watching routines"),
                     (self.ensure_work_branch, "updating in-flight branches"),
                     (self.drop_infra_floors, None),
+                    (self.sweep_run_copies, None),
                     (self._defaults_notice, None),
                     (self._poll_bot, "reading Telegram"),
                     (self.check_runs, "checking runs"),
@@ -263,21 +270,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         """One turn of `koi up` for this project alone (a one-project Supervisor); used by tests and helpers."""
         self._solo_supervisor().tick_engines()
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
     # ------------------------------------------------------------- state
     def project_state(self) -> tuple[str, str]:
         """(state, detail): working | waiting | paused | blocked | idle."""
@@ -297,7 +289,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         open_ = [t for t in tickets if t.status not in ("done", "split")]
         until = self.paused_until()
         if until and until > dt.datetime.now(dt.timezone.utc) and any(t.status in self.active for t in open_):
-            return "waiting", f"waiting for usage/budget until {until.astimezone():%a %H:%M}"
+            return "waiting", f"waiting for usage/budget until {times.token(until)}"
         if not open_:
             return "idle", "no more work: send me an idea"
         if any(t.status in self.active + self.human_stages for t in open_):
@@ -386,99 +378,11 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         except Exception:
             pass
 
-    def _merge_holds(self) -> None:
-        """Say why every ready_to_merge ticket is still not merged (blocks="merge"), and why the release waits
-        (blocks="release"). Read-only: derived from the state the merge path leaves behind; decisions unchanged."""
-        g = self.cfg.git
-        ready = [t for t in self.board.tickets() if t.status == "ready_to_merge"]
-        if ready:
-            in_check = {m for c in self._merges.values() for m in c["members"]} | set(self._merges)
-            slot_free = self._merge_slot_free()
-            blocker = self._resolver_blocker() if self._parked_merge else None
-        for t in ready:
-            def hold(code, text, clears="", data=None):
-                self._hold(code, text, t.id, blocks="merge", clears_when=clears, stage="ready_to_merge", data=data)
-            if not t.meta.get("branch"):
-                hold("no_branch", "ready to merge but it has no branch", "a person fixes the ticket")
-                continue
-            todo, waiting = self.ship_state(t)
-            if t.id in in_check:
-                hold("merge_check", "its merge is prepared and being verified in the background",
-                     "the verify command ends")
-            elif self._landing and str(self._landing) == t.id:
-                hold("merge_lane", "landing on the base branch right now", "the push is done")
-            elif t.id in self._parked_merge:
-                hold("parked_resolver", "its merge conflicts and waits for the conflict resolver"
-                     + (f" ({blocker})" if blocker else ""), blocker or "the resolver starts",
-                     {"why": self._parked_merge[t.id].get("why")})
-            elif waiting:
-                hold("ships_with", "ships together with " + ", ".join(waiting) + ", which are not ready yet",
-                     "all partners are ready_to_merge", {"partners": waiting})
-            elif not g.auto_merge:
-                hold("auto_merge_off", "git.auto_merge is off: needs you to merge it", "you merge the branch")
-            elif self._runner_gate_closed():
-                hold("docker_gate", "Docker is not working: no merge can start", "Docker works again")
-            elif self._landing:
-                hold("merge_lane", f"one lane: {self._landing} is landing", f"{self._landing} has landed")
-            elif self._merges and not slot_free:
-                hold("merge_slots", f"{', '.join(sorted(self._merges))} already merging: no room for another "
-                     "(max_background or machine load)", "a merge in flight ends")
-            elif self._merges:
-                hold("merge_lane", f"one lane: {', '.join(sorted(self._merges))} merging", "that merge ends")
-            else:
-                hold("merge_retry", "its merge did not finish; koi tries again next tick", "the next attempt")
-        try:
-            if not self._unreleased_ids():
-                return
-            if (ids := self._merges_in_flight()):
-                self._hold("release_merge_in_flight", f"waits for the merge in flight ({', '.join(ids)})",
-                           blocks="release", clears_when="the merge ends")
-            if self.store.get("release_failed_msg") and self.store.get("release_failed_at"):
-                self._hold("release_failed", "the last release attempt failed: " + str(
-                    self.store.get("release_failed_msg"))[:200], blocks="release", clears_when="the next retry")
-            last = self._last_release_decision()
-            if last and last["action"] != "release":
-                self._hold("release_wait", str(last["reason"]), blocks="release",
-                           data={"action": last["action"], "blocked": bool(last.get("blocked"))})
-            elif last and g.release != "auto":
-                self._hold("release_wait", "git.release is manual: " + str(last["reason"]), blocks="release",
-                           clears_when="you run koi release")
-        except Exception:
-            pass
-
-    def save_queue_snapshot(self) -> None:
-        """Build the queue snapshot (rank + reasons per ticket) and keep it under store key `queue`.
-        Plain code; an error logs one `queue_error` event and never stops the tick."""
-        try:
-            self._merge_holds()
-            tickets = self.board.tickets()
-            runs = [{"ticket_id": r["ticket_id"], "role": r["role"], "since": r["started_at"],
-                     "model": "no AI" if self.is_command_role(r["role"]) else r["model"]}
-                    for r in self.store.active_runs()]
-            for t in tickets:  # a full check runs in the background pool: no AI, no run row
-                if self.store.get(f"check:{t.id}") and all(x["ticket_id"] != t.id for x in runs):
-                    runs.append({"ticket_id": t.id, "role": "check", "since": None, "model": "no AI"})
-            until = None
-            try:
-                until = self.paused_until()
-            except ValueError:
-                pass
-            now = dt.datetime.now(dt.timezone.utc).isoformat()
-            snap = queue_mod.snapshot(
-                tickets, runs, self.reasons, self.ranked, now,
-                {"agents_max": self.cfg.billing.max_parallel, "started": self.started_tick,
-                 "changes_at": until.isoformat() if until and until > dt.datetime.now(dt.timezone.utc) else None,
-                 "statuses": [s.id for s in self.cfg.workflow.stages if s.id != END],
-                 "active": self.active})
-            self.store.set("queue", json.dumps(snap))
-        except Exception as e:
-            self.store.event("queue_error", f"{type(e).__name__}: {e}")
-
     def _first_coding_status(self) -> str | None:
         wf = self.cfg.workflow
-        return next((s.id for s in wf.stages if any(r in CODING_ROLES for r in s.roles)), None)
+        return next((s.id for s in wf.stages if any(r in CODING_ROLES or r == "builder" for r in s.roles)), None)
 
-    IMAGE_ROLES = ("uiux", "tester")  # roles that need the browser in the agent image
+    IMAGE_ROLES = ("uiux", "tester", "builder")  # roles that need the browser in the agent image
 
     def retry(self, tid: str) -> Ticket:
         ops.retry(self.board, tid, workflow=self.cfg.workflow)

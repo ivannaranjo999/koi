@@ -35,7 +35,8 @@ def cmd_cost(args) -> int:
     if args.overhead:
         from koi import overhead
 
-        rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo)
+        rep = overhead.report(store, board, ops.period_start(args.period).isoformat(), repo=cfg.repo,
+                              work_branch=cfg.git.work_branch)
         print(_json.dumps(rep, indent=2) if args.json else cost_view.overhead(rep, args.all))
         return 0
     d = cost_view.data(cfg, store, board, args.period)
@@ -209,7 +210,8 @@ def cmd_models(args) -> int:
     from koi import overhead
 
     if args.json:
-        oh = overhead.report(store, Board.for_config(cfg), ops.period_start("week").isoformat(), repo=cfg.repo)
+        oh = overhead.report(store, Board.for_config(cfg), ops.period_start("week").isoformat(), repo=cfg.repo,
+                             work_branch=cfg.git.work_branch)
         print(_json.dumps({**rep, "overhead": oh}, indent=2))
     else:
         from koi.views import models as models_view
@@ -260,6 +262,8 @@ def cmd_brain(args) -> int:
         return 1
     print(f"fixed {len(res['fixed'])}, split {len(res['split'])}, skeleton areas rewritten {len(res['skeleton'])}, "
           f"needs attention {len(res['attention'])}")
+    for ln in res["fixed"]:
+        print(f"  fixed: {ln}")
     for ln in res["split"]:
         print(f"  split: {ln}")
     for ln in res["attention"]:

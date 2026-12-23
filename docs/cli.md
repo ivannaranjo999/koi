@@ -18,7 +18,7 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one) plus the dashboard. Stopping keeps the work. |
 | `koi idea "…" [--bug] [-P 1-5] [--details "…"]` | Give a project an idea; the planner takes it from there. `--bug` marks a bug (released on its own as a hotfix). `--ready [--role R]` skips the planner (the ticket is already planned); `--depends T-1,T-2`, `--details-file FILE`, `--hotfix` (hotfix lane: branch from the release branch) set exact fields. |
 | `koi ls [-a] [-s STATUS] [-P N] [--bug] [--parent ID] [-q] [--json]` | Tickets as a table (ID, status, priority, kind, title) with a NOTE that says what each one does or waits for, from the queue snapshot koi saves every tick: `running: tester (haiku)`, `next #1`, `waits: Same-file cap`. Open tickets only, the ones closest to done first; `-a` adds done ones. Filters combine; `-s` and `-P` take several values (`-s testing,review`). `-q` prints only the ids (for scripts), `--json` every field. `--queue` prints the grouped queue view instead (running now, next up, waiting by reason; `--json` the raw snapshot; see [queue](queue.md)). |
-| `koi show T-3 [-n N]` | One ticket: its file, files shared with tickets in flight, the latest handoff, the latest N decisions (default 5) in plain words with merge timing and resolver cost, and its runs with the model reason. `koi show release` shows the latest release decisions with their exact input. |
+| `koi show T-3 [-n N]` | One ticket: its file, files shared with tickets in flight, the latest handoff, the latest N decisions (default 5) in plain words with merge timing and resolver cost, and its runs with the model reason. It ends with a **Proof** section: for the newest 3 runs that left proof, `run <id> <role> <time>`, then each file (text files as their first 20 lines, images as the full path to open), and `No proof: <reason>` when the latest coding round gave a reason instead; `Proof: none yet` when there is neither. `koi show release` shows the latest release decisions with their exact input. |
 | `koi logs T-3` · `koi logs RUN` | Readable transcript of an agent run (a list of recent runs without an argument) |
 | `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). |
 | `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you |
@@ -30,8 +30,8 @@ ids can be written `T-143`, `t143` or `143`.
 | Command | What it does |
 |---|---|
 | `koi project ls` · `new NAME --idea "…"` · `add PATH` | Projects. `new` creates a git repo under `projects_root`; `add` sets up an existing repo (same questions and flags as `koi init`). |
-| `koi config` · `get\|set\|unset KEY [VALUE]` · `ls [--group G]` · `edit [FILE]` · `path` | Show and change settings safely (an interactive menu without arguments; see [settings](settings.md)) |
-| `koi workflow show` · `edit` · `preset standard\|solo\|strict\|docs-only` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
+| `koi config` · `get\|set\|unset KEY [VALUE]` · `ls [--group G] [--place P]` · `edit [FILE]` · `path` | Show and change settings safely; `ls` groups them by [place](settings.md#the-six-places) (an interactive menu without arguments; see [settings](settings.md)) |
+| `koi workflow show` · `edit` · `preset standard\|lean\|solo\|strict\|docs-only` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
 | `koi role ls` · `edit NAME` · `diff NAME` · `reset NAME [--yes]` | Per-project role prompts: list built-in, override and custom roles, edit one in `$EDITOR` (copies the built-in first), show its diff, or reset it ([roles](roles.md)) |
 | `koi mcp ls\|add\|edit\|rm\|enable\|disable\|assign\|import` | The MCP servers agents may use ([settings](settings.md)) |
 | `koi mcp test [NAME]` · `koi mcp status` | `test` probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`docs  ok  412ms  7 tools`, or `gh  down  auth: HTTP 401 (fix: check the token)`); exit 1 if one is down. `status` shows the stored results without probing. `koi mcp add/edit` probe the server afterwards (a failure only warns; `--no-test` skips). |
@@ -45,21 +45,29 @@ ids can be written `T-143`, `t143` or `143`.
 | Command | What it does |
 |---|---|
 | `koi usage [--full]` | A table of your subscription windows: used, reset time, elapsed share and pace (used minus elapsed); `--full` adds Claude's own `/usage` text |
-| `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. |
+| `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. It ends the ticket numbers with a [pipeline comparison](#compare-pipelines). |
 | `koi models [--role R] [-a] [--json]` | Which model koi would pick now per role, size and risk, with the reason, then the learned scores (judged and total runs, success rate, average cost and tokens); `-a` adds rows without judged runs. The overhead report is `koi cost --overhead`. |
 | `koi digest [--mark]` | Plain-text digest: tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also pushes it when it pauses for usage and daily after 08:00 local time. |
+
+#### Compare pipelines
+
+`koi cost --overhead` shows a table per pipeline: tickets, $/ticket, runs/ticket, bounces, docs bounces, replans (averages per ticket) and reverts (total).
+
+- A ticket records its `pipeline` (the workflow name, `custom` for a stage list) at its first run and keeps it. Tickets without the label count as `standard (unlabelled)`.
+- Only `done` tickets with a run in the period count, with the cost of all their runs. A split parent and its parts are one ticket, in the parent's pipeline.
+- A revert is a commit on the work branch whose subject starts with `Revert "T-xxx` (what `git revert` writes). If the repo or branch cannot be read, reverts show `n/a`.
 
 ### System
 
 | Command | What it does |
 |---|---|
-| `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for an existing repo: asks short questions, checks the setup, prints NEXT STEPS ([getting started](getting-started.md)) |
+| `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for an existing repo: asks short questions, checks the setup, prints NEXT STEPS, then lists detected data paths to confirm ([data](data.md); `--yes` accepts them) ([getting started](getting-started.md)) |
 | `koi release [--version X.Y.Z]` | Release the work branch now: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push ([merging](merging.md)) |
-| `koi doctor` | Check the setup and say what to fix: Docker, the agent image, the Claude token, MCP servers (a real probe), skills, routines, CI runtimes, runtime parity, every ticket file's header |
+| `koi doctor` | Check the setup and say what to fix: Docker, the agent image, the Claude token, MCP servers (a real probe), skills, routines, CI runtimes, runtime parity, every ticket file's header. For each other tool the project, a stage or `fallback_tool` uses (e.g. codex) it checks that the binary is in the agent image (on PATH with the local runner) and the login is set (`OPENAI_API_KEY` or `codex login`), and gives the exact fix |
 | `koi update [--version X.Y.Z]` | Update koi (installed by install.sh) ([getting started](getting-started.md#update)) |
 | `koi system service install\|uninstall\|status` | Start koi at login via a systemd user unit (Linux) |
 | `koi system image build [--tag T] [--no-browser] [--tools claude,codex]` | Build the agent image; without `--tools` it installs the tools the config needs (plus the image's current ones) |
-| `koi system brain maintain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, add unlisted files to the map notes, refresh code outlines, list what needs a person |
+| `koi system brain maintain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of moved files and add unlisted files in the map notes, refresh code outlines, list what needs a person |
 | `koi system issues sync` | Push every ticket to the issue mirror now ([storage](storage.md)) |
 | `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). koi runs it as the full check. |
 | `koi system uninstall [--purge] [--dry-run]` | Remove koi ([getting started](getting-started.md#uninstall)) |

@@ -3,6 +3,73 @@
 ## Unreleased
 - T-377: short reason messages. One sentence names the one cause that stops or slows koi and when it ends (`Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`), the same in `koi status`, the dashboard, the Queue tab and Telegram. Details stay in `koi usage` and the speed panel.
 
+## v0.10.28 (2026-12-23)
+- Dashboard: a project's Settings tab is now grouped by the places koi adapts to the project (Commands, Gates, Rules, Data, Knowledge, Tools, How koi runs) and marks values koi worked out from the repo as `detected`.
+
+## v0.10.27 (2026-12-23)
+- Reviews no longer run out of turns: the `lean` review stage uses the learned turn cap instead of a fixed 10, and the reviewer starts at 25 turns (was 15). The reviewer may run read-only commands (`cat`, `ls`, `grep`, `git status`, ...) and the project's own `commands.verify`; roles without the whole shell are told in their prompt which commands they may run. `koi doctor` warns when at least half of a role's last 10 runs ran out of turns or had 3 or more commands refused.
+
+## v0.10.26 (2026-12-23)
+- T-410: `koi status`, `koi ls --queue`, Telegram and the dashboard name the limit tickets really wait for, with its numbers and setting (`Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`), instead of "No ready work" or "No free agent slot". A full check waiting for `limits.max_checks` is no longer shown as running or counted as an agent.
+
+## v0.10.25 (2026-12-23)
+- T-399: a run's repo copy, data snapshots and home folder are now removed on every ending, also when koi hits an error while processing the run or the run fails to start; its commits are saved first. At startup koi removes copies left behind by earlier ended runs.
+
+## v0.10.24 (2026-12-23)
+- T-397: a `T-*.md` file without a header or `id`, with an `id` that does not match its name, or with the number of another ticket is reported as a broken ticket (`koi status`, dashboard banner, `koi doctor`) with the file name and its own fix, never shown as an empty card that says "not found".
+
+
+## v0.10.23 (2026-12-23)
+
+- T-423: new settings `runner.app_command` and `runner.app_url`: the Docker runner starts the project's app inside the agent container before each agent run, so the agent can open it with `koi-shot` (no port is published; docs/data.md).
+- T-364: `koi system brain maintain` (and the periodic brain upkeep) ignores `[[links]]` inside code and corrects the paths of moved or renamed files in the map notes from git, without AI; only paths with no single clear target still need attention. It now lists each fix, and role prompts tell agents to update notes that name files they move or delete.
+
+## v0.10.22 (2026-12-23)
+
+- T-316: a long unbroken word in a ticket title no longer pushes the Close button off the ticket drawer, and `koi-shot` screenshots show panels after their slide-in or fade has finished (before, a drawer opened by `--click` looked cut off at the right edge).
+## v0.10.21 (2026-12-23)
+- T-315: the dashboard ticket drawer links a pull request only when its address starts with `http://` or `https://`; any other value (such as `javascript:`) is shown as plain text.
+
+## v0.10.20 (2026-12-23)
+
+- T-417: ticket proof is now visible: `koi show` has a Proof section, the dashboard ticket view shows proof images and text (or why there is none), and board cards carry a `proof` / `no proof` badge.
+- T-282: `koi init` and `koi doctor` now find the test command in multi-line `run: |` blocks of CI files (same parser as CI detection), including `\` continuation lines, and GitLab files with custom tags such as `!reference` are read.
+
+## v0.10.19 (2026-12-23)
+
+- T-414: **behaviour change:** projects without a `workflow:` key now run `lean` (one builder session and a cheap diff review, no tester run). Set `workflow: standard` to keep planner → programmer → reviewer → tester; tickets in flight finish, and koi records a one-time notice.
+- The check and verify commands are now `commands.check` and `commands.verify` (their own "Commands" settings section); the old names `git.check_command` and `git.verify_command` keep working in files, `koi config` and the dashboard.
+
+- T-419: agent runs now get the data in `runner.mounts` (copies for snapshots, binds or links for `ro`/`rw`, listed in `ctx/data.md`), and `koi doctor` warns about risky mounts and slow copies. The copies are deleted when the run ends or fails to start.
+- T-413: each ticket records the pipeline (workflow) it started in, and `koi cost --overhead` (and the dashboard overhead panel) compares pipelines by cost, runs, bounces and reverts per finished ticket.
+- `koi init` and `koi project add` find the databases and data folders a project uses (no AI) and ask once which ones agents may use, saving `runner.mounts`; `--yes` accepts them all.
+- T-412: new opt-in workflow preset `lean` (`workflow: lean`): one `builder` session takes a ticket from idea to a checked branch, then a small-model diff review, then merge. New role settings `roles.builder`. `standard` is unchanged and stays the default.
+
+- T-416: koi now enforces proof before review (`proof.mode`, default `require`): a coding run without proof in `out/proof/` / `out/shots/` or a `no_proof` reason counts as a failed attempt; reviewer and tester see the proof in `ctx/proof/`, and agent prompts say how to run the product.
+## v0.10.18 (2026-12-23)
+- T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
+- T-424: `koi config ls` groups settings into the six places (`--place P` shows one) and marks values koi works out itself (the check command) as `detected`.
+
+- T-403: `koi doctor` checks the binary and login of every non-Claude tool in use, including `fallback_tool`, and gives the exact fix (the image build command, or `codex login` / `OPENAI_API_KEY`).
+- Codex runs work with the default model tiers (Claude names are no longer passed as `--model`), a failed `fallback_tool` run now waits for the primary tool, and end-to-end tests run codex stages with a fake CLI (`docs/testing.md`).
+- T-415: proof store (`koi.proof`), `proof.mode` / `proof.run_command` / `proof.url` settings and role texts: agents run their change like a user and leave proof in `out/proof/` or a `no_proof` reason (part 1 of T-386; nothing enforces it yet). An unquoted `off` in `proof.mode` / `issues.mode` yaml now loads as `off`.
+
+## v0.10.17 (2026-12-23)
+- T-445: waiting full checks and ready merges follow one order (bugs and hotfixes, then priority, then number), and nothing lands that would spoil a running check: overlapping merges wait for it, and with `limits.max_checks` above 1 only tickets with different files are checked side by side.
+- T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.
+
+## v0.10.16 (2026-12-23)
+- T-405: the agent-image functions moved from `lifecycle.py` to `agent_images.py` (no behaviour change; `lifecycle` re-exports every name).
+
+## v0.10.16 (2026-12-23)
+- T-402: each tool gets its own login in a run: codex runs get `OPENAI_API_KEY` (by name) and the host `~/.codex/auth.json` (or `$CODEX_HOME`) read-only (mounted in Docker, symlinked locally) instead of Claude's secret. `OPENAI_API_KEY` joins the secrets list; `koi doctor` accepts the auth file.
+- T-392: the planner investigates bugs first (reproduce, logs, git history, root cause with evidence). Findings go into the ticket as `## Investigation`; the fix needs a regression test, an unreproducible bug gets diagnostics, and `resolution: not_a_bug` closes a ticket straight to done.
+
+## v0.10.15 (2026-12-23)
+- T-444: a passed full check is kept when the work branch moves: the check runs on the merged tree, a running check's branch is not refreshed, and only overlapping non-union files make koi test again.
+
+- The same pause now shows the same time in the dashboard queue and banner: stored and API texts carry UTC timestamps that the browser formats; the CLI and Telegram show local time (T-440).
+
 ## v0.10.14 (2026-12-22)
 - T-439: the dashboard can show times inside server sentences in the browser's timezone, and the dashboard container now gets the host's timezone (`TZ`) instead of running in UTC.
 

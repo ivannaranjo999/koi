@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from http import HTTPStatus
-from koi import config as config_mod, prompts, paths, settings as settings_mod, skills as skills_mod, yamledit
+from koi import config as config_mod, places, prompts, paths, settings as settings_mod, settings_aliases, skills as skills_mod, yamledit
 from typing import Any
 from koi.web import common
 from koi.web.common import ApiError
@@ -44,20 +44,22 @@ def _scope_of(s: settings_mod.Setting, project: str | None) -> str:
 def settings_view(project: str | None) -> dict:
     """The settings schema of one scope with current values. Secrets: only {secret, set}, never a value."""
     scope, name, secret_scope = _settings_target(project)
+    cfg = common.load_project(name) if name else None
     items = []
     for s in _settings_for(project):
         row_scope = _scope_of(s, project)
         cur = settings_mod.get(row_scope, name, s.key)
         item = {"key": s.key, "label": s.label, "applies_to": s.applies_to, "type": s.type, "group": s.group, "help": s.help, "restart": s.restart,
                 "secret": s.secret, "choices": list(s.choices), "min": s.min, "max": s.max,
-                "nullable": s.nullable, "family": s.family}
+                "nullable": s.nullable, "family": s.family, "place": places.place_of(s.key, s.group)}
         if s.secret:
             item["set"] = bool(cur["set"])
         else:
             item.update(default=s.default, value=cur["value"], is_default=cur["is_default"], set=cur["set"])
             if project is not None and s.scope == "project":
                 r = settings_mod.resolve(name, s.key)
-                item.update(value=r["value"], is_default=r["origin"] == "built-in default", origin=r["origin"],
+                value, origin = places.detected(cfg.repo, s.key, r["value"], r["origin"], cfg.git.verify_command)
+                item.update(value=value, is_default=r["origin"] == "built-in default", origin=origin,
                             machine_value=r["machine_value"], set_in_project=r["set_in_project"],
                             set_in_machine=r["set_in_machine"], machine_wide_ok=settings_mod.machine_wide_ok(s))
             elif project is None:
@@ -67,7 +69,8 @@ def settings_view(project: str | None) -> dict:
                     item["overridden_by"] = settings_mod.overrides(s.key)
         items.append(item)
     out = {"scope": scope, "project": name, "restart_command": RESTART_COMMAND,
-           "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items}
+           "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items,
+           "places": [{"id": i, "title": title, "empty": places.EMPTY_NOTE.get(i)} for i, (title, _) in places.PLACES.items()]}
     if name:
         out["billing_mode"] = settings_mod.get("project", name, "billing.mode")["value"]
         out["machine"] = _machine_items()
@@ -93,6 +96,9 @@ def save_settings(project: str | None, body: dict) -> dict:
     changes, reset = body.get("changes", {}), body.get("reset", [])
     if not isinstance(changes, dict) or not isinstance(reset, list) or not all(isinstance(k, str) for k in reset):
         raise ApiError(HTTPStatus.BAD_REQUEST, "changes must be an object and reset a list of keys")
+    reset = [settings_aliases.canonical(k) for k in reset]  # old setting names keep working; the new one wins
+    changes = {settings_aliases.canonical(k): v
+               for k, v in sorted(changes.items(), key=lambda kv: kv[0] not in settings_aliases.ALIASES)}
     known = {s.key: s for s in _settings_for(project)}
     plan: dict = {}
     errors: dict[str, str] = {}

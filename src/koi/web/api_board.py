@@ -11,7 +11,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, autoideas, image_tools, lifecycle, config as config_mod, workflow as workflow_mod, depgraph, gitops, overhead, ops, pause as pause_mod, paths
+from koi import __version__, autoideas, image_tools, lifecycle, proof, config as config_mod, workflow as workflow_mod, depgraph, gitops, overhead, ops, pause as pause_mod, paths
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
@@ -117,11 +117,13 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
         "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
         "human_actions": t.human_actions, "split_summary": split_summary,
+        "proof": int(t.meta.get("proof") or 0),
+        "no_proof": "" if t.meta.get("proof") else proof.shown_reason(t.meta, store.decisions(t.id, 200)),
     }
 
 
 def _waiting_ids(cfg, tickets, active) -> set:
-    return {t.id for t in ops.plan_queue(tickets, set(active), cfg.limits.plan_ahead)[1]}
+    return {t.id for t in ops.plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow)[1]}
 
 
 COLUMN_LABELS = {k: v[0] for k, v in workflow_mod.LANES.items()}  # single source: workflow.LANES
@@ -208,7 +210,8 @@ def overview() -> dict:
         run = sp.get("running") if "running" in sp else sum(len(p.get("active") or []) for p in projects)
         speed = ops.speed_info(gi, running=run, mx=mx, paused=bool(sp.get("paused")) or (
             bool(projects) and all(p.get("paused") for p in projects)), same_file=sp.get("same_file") or 0,
-            uncapped=sp.get("uncapped"), pause=pause_mod.overview_pause(sp, projects), ready=sp.get("ready"))
+            uncapped=sp.get("uncapped"), pause=pause_mod.overview_pause(sp, projects), ready=sp.get("ready"),
+            held=sp.get("held"), raw=True)
     if not ops.gate_text(gi) or not (state.get("supervisor") or {}).get("running"):
         gi = None  # full capacity, no info or an old state.json: nothing to show
     try:
@@ -223,7 +226,7 @@ def overview() -> dict:
                              f"{lifecycle.AGENT_IMAGE_REPO}:latest", key="koi.tools") or None))) if needs_rebuild else None,
              "missing_tools": miss}
     return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
-            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False), "speed": speed,
+            "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False, raw=True), "speed": speed,
             "projects": projects, "requests": results, "disk": disk_usage(),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 
@@ -264,7 +267,7 @@ def release_info(cfg, store: Store, board: Board) -> dict:
 
 
 def broken_row(b) -> dict:
-    return {"file": b.file, "line": b.line, "error": b.error, "hint": b.HINT, "text": b.describe()}
+    return {"file": b.file, "line": b.line, "error": b.error, "hint": b.hint, "text": b.describe()}
 
 
 def project_detail(name: str) -> dict:
@@ -314,7 +317,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     except KeyError:
         raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
     except BrokenTicketError as e:
-        raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{e}. Fix the header (quote titles that contain ': ').")
+        raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{e}. Fix: {e.hint}.")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
     waiting = _waiting_ids(cfg, tickets, active)
@@ -331,6 +334,6 @@ def ticket_detail(name: str, tid: str) -> dict:
                  "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
                 for r in store.resolutions(ticket_id=t.id) if r["kind"] != "none"], []),
             "decisions": _part(warnings, "decisions", lambda: [
-                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False),
+                {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False, raw=True),
                  "timing": ops.merge_timing_text(d)} for d in store.decisions(t.id, 20)], []),
             "warnings": warnings}

@@ -8,16 +8,19 @@ from pathlib import Path
 from typing import Any
 from koi import mcp_health
 from koi import mcp as mcp_mod, skills as skills_mod
-from koi import modelstats
+from koi import modelstats, mount_copy, mounts
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
-from koi import executors, gitops, prompts
+from koi import executors, gitops, prompts, role_shell
+from koi import paths, proof
+from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.runners import RunSpec
+from koi.runners import app as app_service
 from koi.workflow import END
-from koi.engine_parts.common import _now
+from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now
 
 
 class RunStartMixin:
@@ -62,6 +65,14 @@ class RunStartMixin:
                 total += size
         return total
 
+    def _label_pipeline(self, t: Ticket) -> None:
+        """Record the workflow a ticket started in (`koi cost --overhead` compares them); written once."""
+        label = self.board.get(t.id).meta.get("pipeline")
+        if not label:
+            label = self.cfg.workflow.name
+            self.board.update(t.id, pipeline=label)
+        t.meta["pipeline"] = label
+
     def start_run(self, t: Ticket, role: str, tool_override: str | None = None) -> int:
         self._role_cfg(role)
         stage = self._stage(t)
@@ -76,6 +87,7 @@ class RunStartMixin:
                                                 f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
         self._mirror_notify(t.id, "started")
+        self._label_pipeline(t)
         model, why_model, escalated = self._model_plan(t, role)
         if stage.model != "auto" and stage.model in TIERS:
             model, why_model, escalated = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}", False
@@ -148,6 +160,11 @@ class RunStartMixin:
                     shutil.rmtree(ctx / "skeleton", ignore_errors=True)
                     self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
             has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
+            if role in ("reviewer", "tester"):
+                try:
+                    proof.copy_latest(paths.proofs_dir(self.cfg.name) / t.id, ctx / "proof")
+                except Exception as e:  # noqa: BLE001  never stops a run
+                    self.store.event("proof_error", f"could not copy proof: {e}", t.id)
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
 
@@ -159,8 +176,7 @@ class RunStartMixin:
                     shutil.rmtree(ctx / "skills", ignore_errors=True)
                     self.store.event("skills_error", f"could not copy skills: {e}", t.id)
             mcp_doc = mcp_rules = None
-            secrets = [] if tool == "command" else \
-                ["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"]
+            secrets = credentials.secret_env(tool, self.cfg.billing.mode)
             if mcp_servers:  # exactly the stage's servers; names of their secrets only, never values
                 allowed = self.cfg.mcp.parsed()
                 mcp_doc = mcp_mod.build_config(allowed, stage)
@@ -178,28 +194,40 @@ class RunStartMixin:
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
-                tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
+                tools=role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command),
                 max_turns=max_turns, tool=tool,
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
                 secret_env=secrets,
+                auth_files=[(str(h), r) for h, r in credentials.auth_files(tool)],
                 env=self._agent_env(t.id, role, author),
             )
             root = self.runner.agent_root(spec)
             if tool != "command":
                 (ctx / "system.md").write_text(prompts.system_prompt(
                     stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
+            has_data = False
+            if tool != "command":
+                spec.mounts, has_data = mounts.for_run(self.cfg, workdir, root,
+                                                       lambda kind, msg: self.store.event(kind, msg, t.id))
+            spec.app_command, spec.app_url = app_service.for_run(
+                self.cfg.runner, tool, lambda kind, msg: self.store.event(kind, msg, t.id))
             browser = self._image_browser() if tool != "command" else None
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
+                                    has_data=has_data, data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
+                                    app_url=spec.app_url if spec.app_command else None,
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     skills=[(s.name, s.description) for s in run_skills], browser=browser,
                                     followups=prompts.is_last_ai_stage(self.cfg.workflow, stage.id),
+                                    proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
+                                    else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),
+                                    commands=role_shell.allowed_commands(spec.tools),
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
@@ -207,6 +235,7 @@ class RunStartMixin:
             self.store.update_run(run_id, status="failed", ended_at=_now(),
                                   outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed",
                                   workdir=str(workdir))
+            mount_copy.remove_run_copies(workdir, RUN_COPIES)  # a retry gets a new folder
             raise
         self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
         if mcp_servers:

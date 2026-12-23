@@ -6,12 +6,13 @@ import datetime as dt
 import random
 from typing import Any
 
+from koi import limit_reasons, times
 from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health
 from koi import pause as pause_mod
 from koi import queue as queue_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.workflow import END, NEEDS_HUMAN
-from koi.engine_parts.common import CODING_ROLES, holding_statuses, touches_overlap
+from koi.engine_parts.common import BUILD_ROLES, holding_statuses, touches_overlap
 
 
 class ScheduleMixin:
@@ -31,11 +32,11 @@ class ScheduleMixin:
 
     def _usage_gate_text(self) -> str:
         """`Paused: week usage ahead of pace. Resuming Sun 14:55.` for the queue (one source: `pause.pause_text`)."""
-        return pause_mod.pause_text(pause_mod.pause_state(self.store)) or "Paused for usage"
+        return pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True) or "Paused for usage."
 
     def _usage_gate_when(self) -> str:
         p = pause_mod.pause_state(self.store)
-        when = pause_mod.when_text(p.get("until")) if p else ""
+        when = times.token(p.get("until")) if p else ""
         return f"at {when}" if when else ""
 
     def candidates(self) -> list[tuple[Ticket, str]]:
@@ -44,8 +45,9 @@ class ScheduleMixin:
         Finish before starting (T-300): conflict resolvers for parked merges are not candidates; `schedule()`
         starts them first and reserves their slot. More than limits.max_merging tickets in Merging hold new builds."""
         self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
+        self._check_holds()  # first: full checks also run while koi is paused, so a pause is not what they wait for
         if self.store.get("paused") == "1":
-            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store)),
+            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True),
                        clears_when="until you resume (koi resume)")
             return []
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
@@ -62,7 +64,7 @@ class ScheduleMixin:
         for r in active:
             per_role[r["role"]] = per_role.get(r["role"], 0) + 1
         # tickets whose branches are in flight; a fresh ticket waits only when max_same_file of them share a file
-        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead)
+        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead, self.cfg.workflow)
         waiting_ids = {t.id for t in waiting}
         cap = max(1, int(self.cfg.limits.max_same_file))
         holders = [(t.id, ops.effective_touches(self.cfg.repo, t)) for t in tickets
@@ -70,7 +72,7 @@ class ScheduleMixin:
         holders = [(hid, ht) for hid, ht in holders if ht]
 
         def is_fresh(t: Ticket) -> bool:
-            return self.role_for(t) in CODING_ROLES and not t.meta.get("branch") and bool(t.touches)
+            return self.role_for(t) in BUILD_ROLES and not t.meta.get("branch") and bool(t.touches)
 
         def overlap_count(t: Ticket) -> int:
             if not is_fresh(t):
@@ -105,8 +107,7 @@ class ScheduleMixin:
             if t.id in busy:
                 continue
             if self.store.get(f"check:{t.id}"):
-                self._hold("check_running", "the full check is running; the ticket moves on when it ends",
-                           t.id, clears_when="when the check finishes")
+                continue  # explained by _check_holds
             elif self.ready(t, tickets):
                 remaining.append(t)
             elif t.status in self.active:
@@ -131,19 +132,17 @@ class ScheduleMixin:
                 self._hold("no_role", "no agent is set for this stage", t.id)
                 continue
             if per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
-                self._hold("role_limit", f"{per_role.get(role, 0)} {role} run(s) already; limit is "
-                           f"{self._role_cfg(role).max_parallel}", t.id, clears_when=f"when a {role} run ends",
-                           data={"role": role})
+                self._hold("role_limit", tid=t.id, **limit_reasons.reason(
+                    "role_limit", per_role.get(role, 0), self._role_cfg(role).max_parallel, role))
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
-                self._hold("usage_gate", self._usage_gate_text() + "; only shell-command stages run", t.id,
+                self._hold("usage_gate", self._usage_gate_text() + " Only shell-command stages run.", t.id,
                            clears_when=self._usage_gate_when())
                 continue
-            if wip_full and role in CODING_ROLES:
-                self._hold("wip_full", f"{merging} tickets wait in Merging (limit {self.cfg.limits.max_merging})",
-                           t.id, clears_when="when the Merging queue shrinks", stage=self._first_coding_status(),
-                           data={"merging": merging})
+            if wip_full and role in BUILD_ROLES:
+                self._hold("wip_full", tid=t.id, stage=self._first_coding_status(),
+                           **limit_reasons.reason("wip_full", merging, self.cfg.limits.max_merging))
                 self._decide("start", "wait", f"build waits: {merging} tickets wait in Merging "
                              f"(limits.max_merging={self.cfg.limits.max_merging})", t.id, once=True)
                 continue
@@ -162,7 +161,7 @@ class ScheduleMixin:
                              "(they conflicted twice); it starts when both landed", t.id, once=True)
                 continue
             if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
-                self._hold("plan_ahead", f"enough tickets are planned ahead (limit {self.cfg.limits.plan_ahead})",
+                self._hold("plan_ahead", f"enough tickets are planned ahead, limit {self.cfg.limits.plan_ahead} (limits.plan_ahead)",
                            t.id, clears_when="when a planned ticket starts building")
                 continue
             if self.budget.ticket_over_budget(t.id):
@@ -173,8 +172,8 @@ class ScheduleMixin:
             if fresh and at_cap(t):
                 held = sorted({hid for hid, ht in holders if hid != t.id
                                and touches_overlap(ops.effective_touches(self.cfg.repo, t), ht)})
-                self._hold("same_files", f"{cap} tickets in flight already touch the same files: "
-                           + ", ".join(held), t.id, clears_when="when one of them merges",
+                self._hold("same_files", f"{cap} tickets in flight already touch the same files "
+                           f"(limits.max_same_file): " + ", ".join(held), t.id, clears_when="when one of them merges",
                            data={"holders": held, "cap": cap})
                 self.file_capped += 1
                 self._decide("start", "wait", f"{role} waits: max_same_file={cap} tickets in flight already "
@@ -205,7 +204,7 @@ class ScheduleMixin:
                 self._tool_gate_reason[tool] = g.reason
                 self.store.event("budget", g.reason)
             self._hold("tool_gate", g.reason or f"the {tool} budget is used up", t.id,
-                       clears_when=f"at {g.resume_at.astimezone().strftime('%a %H:%M')}" if g.resume_at else "")
+                       clears_when=f"at {times.token(g.resume_at)}" if g.resume_at else "")
             return False
         self._tool_gate_reason.pop(tool, None)
         return self.try_start(t, role)
@@ -218,10 +217,19 @@ class ScheduleMixin:
     def fallback_tool(self, t: Ticket, role: str) -> str | None:
         """The fallback tool this ticket's next stage may run on while the usage gate is closed, or None."""
         try:
+            if self._fallback_failed(t, role):
+                return None
             stage = self._stage(t)
             return fallback.choose(self.cfg, stage, t.meta, stage.tool or self.cfg.tool, gate_closed=True)
         except Exception:
             return None
+
+    def _fallback_failed(self, t: Ticket, role: str) -> bool:
+        """The ticket's last run of `role` was a fallback that failed: the retry waits for the primary tool.
+        A broken machine (`infra`, `host_restart`) says nothing about the tool."""
+        last = next((r for r in self.store.runs(t.id) if r["role"] == role and r["status"] != "running"), None)
+        return bool(last and last["fallback"] and last["status"] == "failed"
+                    and last["outcome"] not in ("infra", "host_restart"))
 
     def start_fallbacks(self, cands: list[tuple[Ticket, str]], slots: int) -> int:
         """Start the candidates that may run on the fallback tool (gate closed). Returns how many started."""

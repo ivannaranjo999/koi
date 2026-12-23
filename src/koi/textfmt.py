@@ -13,6 +13,8 @@ import shutil
 import sys
 from typing import Iterable, Sequence
 
+from koi import times
+
 # Characters the CLI never prints itself (user text such as ticket titles is passed through by `plain`).
 BANNED = "✔✓✗✘⚠·‖⑂◎○●◉⏳›‹→←⇢⇡↳…—–⚙🔧🤖✋📋📄🔗🐳💰🧪🔀🚀•⏸👥🚧"
 _SWAP = {"→": "->", "←": "<-", "…": "...", "—": "-", "–": "-", "·": "-", "›": ">", "‹": "<", "✔": "ok", "✓": "ok",
@@ -22,15 +24,16 @@ _NUM = re.compile(r"^[-+]?[$]?[\d,.]+[%kKMGTB]*$|^-$")
 
 def plain(text: str) -> str:
     """Text from older helpers made ASCII-clean: arrows and dashes become their ASCII form, icons are dropped."""
+    text = times.localize(str(text))
     out = []
-    for ch in str(text):
+    for ch in text:
         if ch in _SWAP:
             out.append(_SWAP[ch])
         elif ch in BANNED:
             continue
         else:
             out.append(ch)
-    return re.sub(r"  +", " ", "".join(out)).strip() if any(c in BANNED for c in str(text)) else "".join(out)
+    return re.sub(r"  +", " ", "".join(out)).strip() if any(c in BANNED for c in text) else "".join(out)
 
 
 def width() -> int:
@@ -48,7 +51,7 @@ def table(headers: Sequence[str], rows: Iterable[Sequence], flex: int | None = N
     """Rows under UPPERCASE headers, two spaces between columns. Numeric-looking columns are right-aligned
     (or the indexes in `right`). Column `flex` (usually a title) is cut so the line fits `max_width`."""
     heads = [h.upper() for h in headers]
-    body = [["" if c is None else str(c) for c in r] for r in rows]
+    body = [["" if c is None else times.localize(str(c)) for c in r] for r in rows]
     n = len(heads)
     for r in body:
         r += [""] * (n - len(r))
@@ -78,7 +81,7 @@ def kv(pairs: Iterable[tuple[str, object]], indent: str = "") -> str:
     w = max(len(k) for k, _ in items) + 2
     out = []
     for k, v in items:
-        vals = [str(x) for x in v] if isinstance(v, (list, tuple)) else [str(v)]
+        vals = [times.localize(str(x)) for x in (v if isinstance(v, (list, tuple)) else [v])]
         vals = vals or ["-"]
         out.append(f"{indent}{(k + ':').ljust(w)}{vals[0]}".rstrip())
         out += [f"{indent}{' ' * w}{x}".rstrip() for x in vals[1:]]

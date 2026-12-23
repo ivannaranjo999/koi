@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 
 from koi import frontmatter
+from koi.broken_tickets import BrokenTicket, BrokenTicketError, broken_from, check_identity
 
 STATUSES = (
     "backlog",  # needs a plan (planner)
@@ -78,34 +79,6 @@ def _kind_arg(value: Any) -> str:
     if kind is None:
         raise ValueError(f"kind must be one of {', '.join(KINDS)}, not {value!r}")
     return kind
-
-
-class BrokenTicketError(ValueError):
-    """A ticket file whose header cannot be read; the message says which file, line and why."""
-
-
-@dataclass
-class BrokenTicket:
-    path: Path
-    error: str
-    line: int | None = None
-
-    HINT = "fix the header (quote titles that contain ': ')"
-
-    @property
-    def file(self) -> str:
-        return self.path.name
-
-    def describe(self) -> str:
-        where = f", line {self.line}" if self.line else ""
-        return f"broken: {self.file}{where}: {self.error}"
-
-
-def _broken_from(path: Path, err: Exception) -> BrokenTicket:
-    mark = getattr(err, "problem_mark", None)
-    line = mark.line + 2 if mark is not None else None  # +1 for 1-based, +1 for the `---` line
-    problem = getattr(err, "problem", None) or str(err)
-    return BrokenTicket(path, " ".join(str(problem).split()), line)
 
 
 @dataclass
@@ -202,29 +175,40 @@ class Board:
         self.handoffs_dir.mkdir(exist_ok=True)
 
     def _load(self, path: Path) -> Ticket:
-        meta, body = parse(path.read_text())
+        text = path.read_text()
+        meta, body = parse(text)
+        check_identity(path, bool(_FRONT.match(text)), normalize_id(str(meta.get("id") or "")))
         return Ticket(path, meta, body)
 
-    def broken(self) -> list[BrokenTicket]:
-        """Ticket files whose header does not parse (they keep their number but are never scheduled)."""
-        out = []
+    def _scan(self) -> tuple[list[Ticket], list[BrokenTicket]]:
+        """Every ticket file, as one ticket per number and the files koi cannot use.
+        Name order is the order `get` tries, so a listed ticket is the one `get` returns."""
+        good: dict[str, Ticket] = {}
+        bad: list[BrokenTicket] = []
         for path in sorted(self.root.glob("T-*.md")):
             try:
-                self._load(path)
+                t = self._load(path)
             except (ValueError, yaml.YAMLError) as e:
-                out.append(_broken_from(path, e))
+                bad.append(broken_from(path, e))
+                continue
             except OSError:
                 continue
-        return out
+            if good.setdefault(normalize_id(t.id), t) is not t:
+                bad.append(BrokenTicket(path, "second file for the same ticket number"))
+        for b in bad:
+            m = _ID.match(b.file)
+            tid = normalize_id(m.group(0)) if m else ""
+            if tid in good:
+                b.shares_number_with(tid, good[tid].path.name)
+        return sorted(good.values(), key=lambda t: t.number), bad
+
+    def broken(self) -> list[BrokenTicket]:
+        """Files koi skips: unreadable header, no header or id, an id that is not the file's, or a second file
+        for a number. They keep their number but are never listed or scheduled."""
+        return self._scan()[1]
 
     def tickets(self) -> list[Ticket]:
-        out = []
-        for path in sorted(self.root.glob("T-*.md")):
-            try:
-                out.append(self._load(path))
-            except (ValueError, yaml.YAMLError):
-                continue  # a half-saved or broken file; ignore until it parses
-        return sorted(out, key=lambda t: t.number)
+        return self._scan()[0]
 
     def children(self, parent_id: str, tickets: list[Ticket] | None = None) -> list[Ticket]:
         """Tickets whose `parent` is `parent_id`, in id order."""
@@ -247,10 +231,13 @@ class Board:
         matches = sorted(self.root.glob(f"{tid}-*.md")) + sorted(self.root.glob(f"{tid}.md"))
         if not matches:
             raise KeyError(f"no ticket {tid}")
-        try:
-            return self._load(matches[0])
-        except (ValueError, yaml.YAMLError) as e:
-            raise BrokenTicketError(_broken_from(matches[0], e).describe()) from e
+        first: BrokenTicketError | None = None
+        for path in matches:  # a broken file never hides a good one with the same number
+            try:
+                return self._load(path)
+            except (ValueError, yaml.YAMLError) as e:
+                first = first or BrokenTicketError(broken_from(path, e))
+        raise first
 
     @property
     def counter_path(self) -> Path:
@@ -310,7 +297,7 @@ class Board:
             body = f"## Goal\n{title}\n\n## Acceptance criteria\n- [ ] \n"
         body = body.rstrip() + "\n\n## Log\n"
         t = Ticket(self.root / f"{tid}-{slugify(title)}.md", full, "\n" + body.lstrip("\n"))
-        t.path.write_text(t.text())
+        self._write(t)
         self._save_counter(tid)
         self._observed("created", t, {})
         return t
@@ -324,6 +311,13 @@ class Board:
             except Exception:  # noqa: BLE001
                 pass
 
+    @staticmethod
+    def _write(t: Ticket) -> None:
+        """Replace the file in one step, so a reader never sees it empty or half written."""
+        tmp = t.path.with_suffix(".md.tmp")
+        tmp.write_text(t.text())
+        tmp.replace(t.path)
+
     def update(self, tid: str, log: str | None = None, **changes: Any) -> Ticket:
         """Re-read the ticket from disk (a human may have edited it), apply changes, save."""
         t = self.get(tid)
@@ -336,10 +330,17 @@ class Board:
         t.meta["updated"] = now_str()
         if log:
             t.body = append_log(t.body, log)
-        tmp = t.path.with_suffix(".md.tmp")
-        tmp.write_text(t.text())
-        tmp.replace(t.path)
+        self._write(t)
         self._observed("updated", t, {**changes, **({"log": log} if log else {})})
+        return t
+
+    def set_body(self, tid: str, body: str, log: str | None = None) -> Ticket:
+        """Replace the ticket body (re-read from disk first), optionally add a log line, save."""
+        t = self.get(tid)
+        t.body = append_log(body, log) if log else body
+        t.meta["updated"] = now_str()
+        self._write(t)
+        self._observed("updated", t, {"body": True})
         return t
 
     def add_handoff(self, tid: str, role: str, text: str) -> Path:

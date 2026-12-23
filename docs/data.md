@@ -1,0 +1,77 @@
+# Real data for agents
+
+`runner.mounts` lists data an agent may use (a database, a folder of samples). Unset means "not decided yet"; `[]` means "no data".
+
+```yaml
+runner:
+  mounts:
+    - ~/data/shop.db                     # snapshot (default)
+    - {path: ~/data/photos, mode: ro}    # the original, read-only
+    - {path: scratch, mode: rw}          # needs runner.mounts_rw: true
+  mount_copy_max_mb: 500
+```
+
+Relative paths are relative to the project repo; `~` is your home.
+
+## Modes
+- `snapshot` (default): each run gets its own copy; the original is never touched and changes are lost.
+- `ro`: the original, read-only.
+- `rw`: the original, writable. Only with `runner.mounts_rw: true` in the project's own config (it cannot be set machine-wide, and a hand-written `defaults:` entry is ignored); otherwise it becomes `ro`.
+
+## Detection at `koi init`
+`koi init` (and `koi project add`) looks for data the project uses, without AI (`src/koi/datadetect.py`):
+- untracked and ignored files: SQLite files (`*.db`, `*.sqlite`, `*.sqlite3`, checked by their header) and folders named `data`, `var`, `instance`, `storage`, `uploads` or `media` (at most 2000 files looked at);
+- strings in tracked `*.py`, `*.js`, `*.ts`, `*.toml`, `*.yaml`, `*.yml`, `*.json` and `*.ini` files (at most 300 files of up to 200 KB): `sqlite:///...`, `file:....db`, bind volumes in `docker-compose*.yml`, and absolute paths that exist on this machine.
+
+It prints a numbered list with size and why (`file:line`, never the line itself), all checked. Enter keeps all, `1 3` keeps only those, `none` saves `[]`. `--yes` saves the whole list without asking. Without a terminal and without `--yes` nothing is saved, so the question stays open. When nothing is found, nothing is asked or saved.
+
+Never proposed, besides the list below: `.env*` files (never even read), the repo itself or a folder above it, paths git tracks completely, dependency and build folders (`node_modules`, `.venv`, `vendor`, `dist`, ...), system folders (`/usr`, `/etc`, ...), top-level folders such as `/tmp`, koi's own folder, and a path inside an already proposed folder.
+
+## What is never offered
+`~/.ssh`, `~/.gnupg`, `~/.claude`, `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.kube`, `~/.docker`, browser profiles, koi's `config/` folder, any `.env` / `*.env` file, any `docker.sock`, your whole home folder and `/`. A path that contains one of these is refused too, with the reason: `~`, or a folder with an `.env` file or a `docker.sock` anywhere inside (the reason names the file). A folder koi cannot read completely is refused. Paths missing on this machine are skipped.
+
+## How a snapshot is made
+1. SQLite files are copied with SQLite's backup API (a consistent copy, also in WAL mode); the same inside a copied folder. The original is only ever opened read-only. Where that fails, or would create `-wal`/`-shm` files beside it (a WAL database no program has open), koi copies the database files and lets SQLite recover the copy.
+2. Otherwise `cp -a --reflink=auto`, falling back to a plain Python copy.
+3. A path inside the repo that git does not track is copied to the same place in the run's clone and added to its `.git/info/exclude`; a tracked path is already in the clone. In a folder that mixes both, only the untracked and ignored files are copied; tracked files stay as the run's branch has them. If a symlink on that branch leads out of the clone, the path is mounted read-only instead. A path outside the repo goes to `data/<name>` in the run folder (`name`, `name-2`, ...).
+4. A path that is itself a symlink is followed: the copy holds what it leads to. Links inside a copied folder are not followed: one that leads to something in the same folder (or, for a path in the repo, in the repo) points at the copy instead, and one that leads anywhere else is left out, with a note.
+5. Larger than `mount_copy_max_mb` and no cheap copy-on-write: mounted read-only instead, with a note.
+6. A path that cannot be copied (a damaged database, an unreadable file) is mounted read-only with a note; the other paths are still copied.
+
+Each run gets `ctx/data.md` listing the original path, where the agent finds it, the mode and a note, never contents.
+
+## Known limits
+- A SQLite file larger than `mount_copy_max_mb` is cloned with copy-on-write where the disk supports it, without the backup API. A program writing to it at that moment can leave the copy inconsistent.
+- `ro` and `rw` show the original as it is, including links that lead out of the folder.
+
+## In a run
+Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` runs as before.
+
+- The agent's prompt points to `ctx/data.md`.
+- Snapshots are copies in the run folder (the clone, or `data/<name>`). They are deleted when the run ends (with `data/` and `repo/`), or at once if the run fails to start. Originals, also behind `ro`/`rw` links, are not touched.
+- `ro` and `rw` paths appear at `data/<name>` in the run folder (`/work/data/<name>` in Docker), as `-v` binds, `ro` ones with `:ro`. Secret paths are checked again before binding. In Docker, a path with `:` cannot be bound and is left out.
+- **Local runner:** there is no container, so `ro` and `rw` are symlinks to the originals and **read-only is not enforced**.
+- A path that fails is left out and the run starts without it. `koi` records a `mount_copy` event per path (mode, method, seconds) and a `mount_error` event per path left out.
+
+## Run the app with real data
+koi can start the project's app inside the agent container, so the agent can look at it with `koi-shot`:
+
+```yaml
+runner:
+  mounts:
+    - ~/data/shop.db
+  app_command: python3 app.py --port 3000   # run with `bash -lc` from the repo folder
+  app_url: http://localhost:3000
+```
+
+- Before each agent run the command starts in the background; its output goes to `ctx/app.log`.
+- koi waits up to 60 s for `app_url` to answer (any HTTP status). If it does not, or the app exits, the agent starts anyway and `ctx/app.log` says so. With no `app_url`, koi does not wait.
+- The app and its child processes are stopped when the agent ends.
+- The app is private: koi publishes no port and does not use the host network, so only that container reaches it.
+- The app does not get the agent's secrets (login tokens, API keys, MCP secrets) in its environment. It runs in the same container as the agent with the same data, so this is not a security boundary.
+- Its configuration comes from the repo and `runner.mounts` (`.env` files are refused, see above). The agent image needs what the app needs (`runner.image`).
+- Files the app writes in the repo folder should be ignored by git.
+- Docker runner only: the local runner never starts it (event `app_skipped`). `tool: command` stages, merge checks and the merge-conflict resolver do not start it either.
+
+## `koi doctor`
+Warnings (never failures), only when `runner.mounts` is set: refused or missing paths, `rw` paths with `mounts_rw` on, snapshots over `mount_copy_max_mb`, and `slow data copies` when the median of the last 10 copies is over 30 s.

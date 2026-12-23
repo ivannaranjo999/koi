@@ -15,7 +15,8 @@ from koi.executors import Usage, parse_stream_json
 from koi.workflow import END, Workflow, default_workflow
 
 
-CODING_ROLES = ("programmer", "uiux")
+CODING_ROLES = ("programmer", "uiux")  # the roles a ticket can have
+BUILD_ROLES = CODING_ROLES + ("builder",)  # the roles whose runs write code on the ticket's branch
 
 
 def active_statuses(wf: Workflow) -> tuple[str, ...]:
@@ -76,6 +77,7 @@ def parse_stream(path: Path) -> StreamStats:
 MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
 MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
 MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never the planner, never a bigger model)
+RUN_COPIES = ("data", "repo", "home")  # what a run's folder holds only while it runs; ctx/ and out/ stay
 # Run outcomes that say nothing about the model: they never count for attempts, escalation or a kept floor.
 INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential"})
 
@@ -94,6 +96,15 @@ def _coding_roles(raw: Any) -> list[str]:
     return list(dict.fromkeys(r for r in (str(x).strip() for x in items) if r in CODING_ROLES))
 
 
+def build_role(t: Ticket, wf: Workflow) -> str:
+    """The role that builds (or reworks) a ticket: `builder` where the Building stage runs one (lean), else the
+    ticket's own coding role."""
+    stage = wf.get("in_progress")
+    if stage and stage.roles[:1] == ["builder"] and t.role != "uiux":
+        return "builder"
+    return t.role if t.role in CODING_ROLES else "programmer"
+
+
 def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
     """The role whose run a ticket needs next, from its stage: the stage's first role (a coding role is the
     ticket's own `role`); a roleless pick-up stage runs the ticket's coding role."""
@@ -104,9 +115,14 @@ def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
         first = stage.roles[0] if stage.roles else None
         if first is None and stage.tool == "command":
             return "command"  # a shell-command stage has no role prompt
+        if first == "builder":  # split parts with role programmer are built by the builder too
+            return "uiux" if t.role == "uiux" else first
         if first in CODING_ROLES:
             return t.role if t.role in CODING_ROLES else first
         return first
+    nxt = (wf or default_workflow()).get(stage.on_pass)  # pick-up stage
+    if nxt and nxt.roles[:1] == ["builder"]:
+        return "uiux" if t.role == "uiux" else "builder"
     return t.role if t.role in CODING_ROLES else "programmer"
 
 

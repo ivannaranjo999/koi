@@ -13,7 +13,8 @@ import urllib.parse
 import urllib.request
 from typing import Any, Protocol
 
-from koi import coauthor, ops
+from koi import times
+from koi import coauthor, limit_reasons, ops
 from koi.board import normalize_id
 
 BACKOFF_S = 60
@@ -111,7 +112,7 @@ class TelegramBot:
             reply = f"no such ticket: {str(e.args[0]).removeprefix('no ticket ')}" if e.args else "no such ticket"
         except Exception as e:
             reply = f"error: {type(e).__name__}"
-        self.transport.call("sendMessage", {"chat_id": chat_id, "text": reply[:MAX_REPLY],
+        self.transport.call("sendMessage", {"chat_id": chat_id, "text": times.localize(reply)[:MAX_REPLY],
                                             "disable_web_page_preview": "true"}, 5)
 
     def handle(self, text: str) -> str:
@@ -124,7 +125,8 @@ class TelegramBot:
             g = e.budget.gate()
             return ops.status_text(e.cfg, e.store, e.board, running=True,
                                    gate_info=ops.gate_info_of(g, e.cfg.billing.max_parallel, e.running_for_gate()),
-                                   speed={"same_file": getattr(e, "file_capped", 0)})
+                                   speed={"same_file": getattr(e, "file_capped", 0),
+                                          "held": limit_reasons.held(e.reasons.all())})
         if cmd == "goal":
             return ops.create_goal(e.board, rest, requested_by=coauthor.local_identity(e.cfg.repo)) if rest else "usage: /goal <what you want built>"
         if cmd == "show":

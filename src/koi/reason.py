@@ -47,10 +47,10 @@ def short(cause: str, *, window: str = "", line=None, until: str = "", running=N
         return f"Full speed: {agents}." if agents else "Full speed."
     if cause == "same_file_cap":
         n = int(same_file or 0)
-        return f"{pre}{n} ticket{'s' if n != 1 else ''} wait for files in use."
+        return f"{pre}{n} ticket{'s wait' if n != 1 else ' waits'} for files in use."
     if cause == "held":
         n = int(ready or 0)
-        return f"{pre}{n} ready ticket{'s' if n != 1 else ''} wait. See koi ls."
+        return f"{pre}{n} ready ticket{'s wait' if n != 1 else ' waits'}. See koi ls."
     if cause == "no_work":
         return f"{pre}no ready work." if pre else "No ready work."
     if cause == "usage_pause" and not window:
@@ -65,3 +65,21 @@ def short(cause: str, *, window: str = "", line=None, until: str = "", running=N
     back = "Full speed when it catches up." if cause in PACE else \
         "Full speed after the budget resets." if cause == "api_cap" else "Full speed after it resets."
     return f"{pre}{what}. {back}"
+
+
+def limit(main: dict, running=None, mx=None) -> str:
+    """The headline of a limit that holds tickets (`limit_reasons.summary`), e.g. `3 of 5 agents: role limits, 5 tickets
+    wait.` The numbers and the setting stay in the queue's Waiting list and in `speed.detail`."""
+    code, n = main.get("code"), int(main.get("count") or 0)
+    if main.get("headline"):  # a budget slow-down: the sentence koi status shows for it
+        return str(main["headline"])
+    if code == "same_files":
+        return short("same_file_cap", running=running, mx=mx, same_file=n)
+    pre = f"{running} of {mx} agents: " if isinstance(running, int) and isinstance(mx, int) else ""
+    if code in ("no_slot", "agents_total"):
+        return f"{pre}all slots are busy." if pre else "All agent slots are busy."
+    label = str(main.get("label") or code or "a limit")
+    if not label.startswith("Docker"):
+        label = label[:1].lower() + label[1:]
+    wait = f", {n} ticket{'s wait' if n != 1 else ' waits'}" if n else ""
+    return f"{pre}{label}{wait}." if pre else f"{label[:1].upper()}{label[1:]}{wait}."

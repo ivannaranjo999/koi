@@ -7,6 +7,7 @@ import json
 import random
 from typing import Any
 
+from koi import times
 from koi import ops, runner_health
 from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
@@ -94,7 +95,7 @@ class GateMixin:
         if gate.reason != self._last_gate_reason:
             self.store.event("budget", gate.reason)
             text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
-                                 with_resume=False, with_setting=False)
+                                 with_resume=False, with_setting=False, raw=True)
             self._decide("pacing", f"{gate.allowed} slot(s)", text or gate.reason)
             self._last_gate_reason = gate.reason
         self._note_timing()
@@ -127,10 +128,10 @@ class GateMixin:
         fresh = prev is None or prev <= dt.datetime.now(dt.timezone.utc)
         self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
         self.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume_at)))  # T-365: why, for every surface
-        local = resume_at.astimezone().strftime("%a %H:%M")
-        self.notify(f"Pausing: {reason}. Resuming at {local}.", kind="pause")
+        when = times.token(resume_at)
+        self.notify(f"Pausing: {reason}. Resuming at {when}.", kind="pause")
         if fresh:
-            self._decide("pacing", "pause", f"{reason}; resuming at {local}")
+            self._decide("pacing", "pause", f"{reason}; resuming at {when}")
         if fresh:
             self.send_digest()
 

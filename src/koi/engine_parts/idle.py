@@ -151,8 +151,8 @@ class IdleMixin:
         if not command:
             if self.store.get("sweep_no_command") != "1":
                 self.store.set("sweep_no_command", "1")
-                self.store.event("sweep_skipped", "no test command (set git.verify_command): sweeps skipped")
-                routines.report(self, "test_sweep", True, "skipped: no test command (set git.verify_command)")
+                self.store.event("sweep_skipped", "no test command (set commands.verify): sweeps skipped")
+                routines.report(self, "test_sweep", True, "skipped: no test command (set commands.verify)")
             return
         self.store.set("sweep_no_command", None)
         if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
@@ -304,6 +304,6 @@ class IdleMixin:
             current[f"{b.file}@{mtime}"] = b
         for key, b in current.items():
             if key not in known:
-                self.notify(f"{b.describe()}. koi skips it until fixed: {b.HINT}.", kind="broken")
+                self.notify(f"{b.describe()}. koi skips it until fixed: {b.hint}.", kind="broken")
         if set(current) != known:
             self.store.set("broken_notified", json.dumps(sorted(current)))

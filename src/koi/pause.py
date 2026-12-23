@@ -9,19 +9,13 @@ from __future__ import annotations
 import datetime as dt
 import json
 
-from koi import reason
+from koi import reason, times
 
 LABEL = {"you": "Paused by you", "week_pace": "Paused by week pacing", "session_pace": "Paused by session pacing",
          "usage_line": "Paused by the usage limit", "unknown_usage": "Paused: koi cannot read your usage",
          "api_cap": "Paused by the API budget", "usage_pause": "Paused for usage"}
+YOU_HINT = "resume with koi resume or Resume on the board"
 USAGE_CAUSES = tuple(k for k in LABEL if k != "you")
-
-
-def when_text(iso) -> str:
-    try:
-        return dt.datetime.fromisoformat(iso).astimezone().strftime("%a %H:%M")
-    except (TypeError, ValueError):
-        return ""
 
 
 def info_of_gate(gate, until: dt.datetime) -> dict:
@@ -62,14 +56,29 @@ def pause_state(store, now: dt.datetime | None = None) -> dict | None:
             "window": str(info.get("window") or ""), "line": line}
 
 
-def pause_text(p: dict | None) -> str:
-    """`Paused: week usage over 90%. Resuming Tue 19:00.` (T-377: what + when it ends); "" when not paused."""
+def pause_text(p: dict | None, raw: bool = False) -> str:
+    """`Paused: week usage over 90%. Resuming Tue 19:00.` (T-377: what + when it ends); "" when not paused.
+    `raw=True` keeps the time token (stored or dashboard text); the default shows local time."""
     if not isinstance(p, dict):
         return ""
     by = p.get("by") or "usage_pause"
-    when = when_text(p.get("until")) if p.get("until") else ""
-    return reason.short("paused" if by == "you" else by, window=p.get("window") or "", line=p.get("line"),
-                        until=when, stop=True)
+    text = reason.short("paused" if by == "you" else by, window=p.get("window") or "", line=p.get("line"),
+                        until=times.token(p.get("until")), stop=True)
+    return text if raw else times.localize(text)
+
+
+def pause_detail(p: dict, raw: bool = False) -> str:
+    """The long form with the numbers, for the tooltip and the details panel:
+    `Paused by week pacing (week 79% used, 69% passed, +10): resuming at Sun 14:55`."""
+    by = p.get("by") or "usage_pause"
+    if by == "you":
+        return f"{LABEL['you']}: {YOU_HINT}"
+    text = LABEL.get(by, LABEL["usage_pause"])
+    if p.get("numbers"):
+        text += f" ({p['numbers']})"
+    when = times.token(p.get("until"))
+    text = f"{text}: resuming at {when}" if when else text
+    return text if raw else times.localize(text)
 
 
 def earliest(pauses: list[dict | None]) -> dict | None:

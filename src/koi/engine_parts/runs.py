@@ -4,19 +4,24 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import shutil
+import re
 from pathlib import Path
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, ops, paths
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
 from koi.runners import RunSpec
-from koi.engine_parts.common import CODING_ROLES, LIMIT_TEXT, MAX_HOST_RESTARTS, _now, _tail, read_result
+from koi.engine_parts.common import BUILD_ROLES, LIMIT_TEXT, MAX_HOST_RESTARTS, RUN_COPIES, _now, _tail, read_result
+
+
+RUN_DIR = re.compile(r"^(\d{5,})-")
 
 
 class RunsMixin:
+    _copies_swept = False  # sweep_run_copies ran in this process
+
     def check_runs(self) -> None:
         timeout = dt.timedelta(minutes=self.cfg.limits.run_timeout_min)
         now = dt.datetime.now(dt.timezone.utc)
@@ -59,6 +64,18 @@ class RunsMixin:
             self.store.event("mcp_usage_error", f"run {run['id']}: {e}", run["ticket_id"])
 
     def finish_run(self, run, interrupted: bool = False, timed_out: bool = False, lost: bool = False) -> None:
+        """Process an ended run. Its repo copy and home are removed on every ending, also after an error (T-399)."""
+        try:
+            self._process_run(run, interrupted, timed_out, lost)
+        except Exception as e:  # T-376: a finished run is never dropped
+            self._finish_error(run, e)
+        finally:
+            # Still "running" = not ended (koi is being killed, or its database failed): the next check finishes
+            # it, and needs the copy because the agent's work may not be saved yet.
+            if self.store.run(run["id"])["status"] != "running":
+                self._cleanup(run)
+
+    def _process_run(self, run, interrupted: bool, timed_out: bool, lost: bool) -> None:
         workdir = Path(run["workdir"])
         out, role, tid = workdir / "out", run["role"], run["ticket_id"]
         executor = executors.get(run["tool"])
@@ -81,7 +98,6 @@ class RunsMixin:
             t = self.board.get(tid)
         except KeyError:
             self.store.update_run(run["id"], status="failed", outcome="ticket_missing")
-            self._cleanup(run)
             return
         except BrokenTicketError as e:
             # The ticket file was broken (e.g. hand-edited) while its agent ran. Without its header there
@@ -89,32 +105,24 @@ class RunsMixin:
             self.store.update_run(run["id"], status="failed", outcome="ticket_broken")
             self.notify(f"{tid}: run {run['id']} ({role}) ended but the ticket file is broken: {e}. "
                         "Fix the file and `koi retry` it.", tid, kind="error")
-            self._cleanup(run)
             return
 
         if role == "resolver":  # merge-conflict resolver: no branch, no handoff; the merge goes on
-            try:
-                self._finish_resolver(run, t, stats, result, interrupted, timed_out, lost)
-            finally:
-                self._cleanup(run)
+            self._finish_resolver(run, t, stats, result, interrupted, timed_out, lost)
             return
 
         # Keep any code the agent wrote, whatever happened.
         repo = workdir / "repo"
         branch = t.meta.get("branch")
         start_head = ""  # the branch tip this run started from (before its harvest), for the progress check
-        if role in CODING_ROLES and branch and repo.exists():
+        if role in BUILD_ROLES and branch and repo.exists():
             try:
                 start_head = gitops.git("rev-parse", "--verify", "-q", f"refs/heads/{branch}",
                                         cwd=self.cfg.repo, check=False).strip() \
                     or gitops.git("rev-parse", "--verify", "-q", self._base_ref(t), cwd=self.cfg.repo, check=False).strip()
             except gitops.GitError:
                 start_head = ""
-            try:
-                gitops.commit_leftovers(repo, f"{tid}: work in progress ({role}, run {run['id']})")
-                gitops.harvest(self.cfg.repo, repo, branch)
-            except gitops.GitError as e:
-                self.notify(f"{tid}: could not save branch {branch}: {e}", tid, kind="error")
+            self._save_work(run, branch)
 
         handoff = out / "handoff.md"
         if handoff.exists() and handoff.read_text().strip():
@@ -129,7 +137,6 @@ class RunsMixin:
             self.notify(f"Agents can't log in to Claude. koi is paused. Add {need} to {paths.secrets_env()} "
                         f"(or {self.cfg.env_path} for this project only), "
                         "restart koi and run `koi resume`.", kind="error")
-            self._cleanup(run)
             return
 
         if lost and not timed_out and not self._lost_too_often(tid, role):
@@ -138,13 +145,11 @@ class RunsMixin:
             self.store.event("run_interrupted", f"{role} run {run['id']}: machine or container stopped", tid)
             self.notify(f"{tid}: {role} run {run['id']} was interrupted (machine or container stopped); "
                         "it will restart.", tid, kind="interrupted", push=False)
-            self._cleanup(run)
             return
 
         if lost and not timed_out:  # lost again and again: still the machine's fault, not the model's
             self.store.update_run(run["id"], status="failed", outcome="host_restart")
             self._infra_fail(t, role, f"run killed from outside {MAX_HOST_RESTARTS} times (machine or container stopped)")
-            self._cleanup(run)
             return
 
         limit_hit = stats.is_error and (LIMIT_TEXT.search(stats.text) or LIMIT_TEXT.search(_tail(out / "stderr.log")))
@@ -154,22 +159,20 @@ class RunsMixin:
             if limit_hit:
                 gate = self.budget.gate(fresh=True)
                 self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at, gate)
-            self._cleanup(run)
             return
 
         ok = not stats.is_error and result.get("status") == "success"
-        bad_tickets = agent_output.check_tickets(out) if ok and role == "planner" else None
+        bad_tickets = agent_output.check_tickets(out) if ok and (role == "planner" or (role == "builder" and t.status == "backlog")) else None
         if bad_tickets:
             ok = False
         out_of_turns = False
         if not ok and not timed_out and stats.subtype == "error_max_turns":
             out_of_turns = self._out_of_turns(t, role, run, stats, out, repo, handoff, start_head)
             if out_of_turns is True:
-                self._cleanup(run)
                 return
             # a reason: no progress, fall through to the normal failure path (keep the run's own result)
         if bad_tickets:
-            outcome, reason = "bad_output", f"planner wrote unreadable ticket files: {bad_tickets}"
+            outcome, reason = "bad_output", f"{role} wrote unreadable ticket files: {bad_tickets}"
         elif timed_out:
             outcome, reason = "timeout", f"timed out after {self.cfg.limits.run_timeout_min} min"
         elif not result:
@@ -183,48 +186,69 @@ class RunsMixin:
 
         if t.meta.get("infra_failures"):
             self.board.update(t.id, infra_failures=0)
-        try:
-            self._record_human_actions(t, role, result)
-            self._file_followups(run["id"], result)
-            if result.get("status") == "needs_human":
-                qs = result.get("questions") or []
-                why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
-                if role == "planner" or result.get("human_only"):
-                    self._needs_human(t, why)
-                else:
-                    self._replan(t, why)
-            elif not ok:
-                self._fail(t, role, reason)
+        self._record_human_actions(t, role, result)
+        self._file_followups(run["id"], result)
+        if result.get("status") == "needs_human":
+            qs = result.get("questions") or []
+            why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
+            if role == "planner" or result.get("human_only"):
+                self._needs_human(t, why)
             else:
-                if t.meta.get("continuations") or t.meta.get("stalled"):
-                    self.board.update(tid, continuations=0, stalled=0)  # a passing stage starts the next one fresh
-                self.stage_brain(tid, out / "brain", role)
-                stage = self._stage(t)
-                if role in CODING_ROLES:
-                    self._after_coding(t, result, workdir)
-                elif role == "planner":
-                    self._after_planner(t, result, workdir)
-                elif role == "reviewer":
-                    self._after_reviewer(t, result, workdir)
-                elif role == "tester":
-                    self._after_tester(t, result, workdir)
-                else:
-                    self._after_custom(t, result, stage)
-        except Exception as e:  # T-376: a finished run is never dropped; a person decides
-            self._finish_error(t, role, run, e)
-        finally:
-            self._cleanup(run)
+                self._replan(t, why)
+        elif not ok:
+            self._fail(t, role, reason)
+        else:
+            if t.meta.get("continuations") or t.meta.get("stalled"):
+                self.board.update(tid, continuations=0, stalled=0)  # a passing stage starts the next one fresh
+            self.stage_brain(tid, out / "brain", role)
+            stage = self._stage(t)
+            if role == "builder":
+                self._after_builder(t, result, workdir, run["id"])
+            elif role in BUILD_ROLES:
+                self._after_coding(t, result, workdir, run["id"])
+            elif role == "planner":
+                self._after_planner(t, result, workdir)
+            elif role == "reviewer":
+                self._after_reviewer(t, result, workdir)
+            elif role == "tester":
+                self._after_tester(t, result, workdir)
+            else:
+                self._after_custom(t, result, stage)
 
-    def _finish_error(self, t: Ticket, role: str, run: dict, e: Exception) -> None:
-        """koi failed while processing a finished run: keep the run, say why, hand the ticket to a person."""
-        why = f"koi could not process {role} run {run['id']}: {type(e).__name__}: {e}"
-        self.store.update_run(run["id"], outcome="finish_error")
-        self.store.event("finish_error", why, t.id)
-        self._decide("finish_error", "human", why, t.id)
+    def _save_work(self, run, branch: str) -> None:
+        """Commit what the agent left and copy its branch into the host repo."""
+        repo, tid = Path(run["workdir"]) / "repo", run["ticket_id"]
         try:
-            self._needs_human(self.board.get(t.id), why)
+            gitops.commit_leftovers(repo, f"{tid}: work in progress ({run['role']}, run {run['id']})")
+            gitops.harvest(self.cfg.repo, repo, branch)
+        except gitops.GitError as e:
+            self.notify(f"{tid}: could not save branch {branch}: {e}", tid, kind="error")
+
+    def _finish_error(self, run, e: Exception) -> None:
+        """koi failed while processing an ended run: save its work, say why, hand the ticket to a person."""
+        tid, role = run["ticket_id"], run["role"]
+        why = f"koi could not process {role} run {run['id']}: {type(e).__name__}: {e}"
+        self.store.event("finish_error", why, tid)
+        t = None
+        try:
+            t = self.board.get(tid)
+        except Exception as e2:
+            self.store.event("finish_error", f"could not read {tid}: {type(e2).__name__}: {e2}", tid)
+        fields = {"outcome": "finish_error"}
+        if self.store.run(run["id"])["status"] == "running":  # failed early: the branch may not be saved yet
+            branch = t.meta.get("branch") if t else None
+            if role in BUILD_ROLES and branch and run["workdir"] and (Path(run["workdir"]) / "repo").exists():
+                self._save_work(run, branch)
+            fields.update(status="failed", ended_at=_now())
+        self.store.update_run(run["id"], **fields)
+        self._decide("finish_error", "human" if role != "resolver" else "retry", why, tid)
+        try:
+            if t and role == "resolver":  # the ticket stays ready to merge: a failed try, the merge is retried
+                self._resolver_failed(t, why, retry=False)
+            elif t:
+                self._needs_human(t, why)
         except Exception as e2:  # never silent: `koi why` shows it
-            self.store.event("finish_error", f"could not hand {t.id} to a person: {type(e2).__name__}: {e2}", t.id)
+            self.store.event("finish_error", f"could not hand {tid} to a person: {type(e2).__name__}: {e2}", tid)
 
     def _file_followups(self, run_id: int, result: dict) -> None:
         """File the run's `followups` as autogenerated ideas. Never changes the ticket, never fails the run."""
@@ -297,7 +321,7 @@ class RunsMixin:
             self.store.event("brain_unstaged", "brain notes un-staged: " + ", ".join(unstaged), tid)
         if problems:
             self.store.event("brain_rejected", "; ".join(problems)[:1000], tid)
-        if not staged and not unstaged and role in CODING_ROLES:
+        if not staged and not unstaged and role in BUILD_ROLES:
             self.store.event("brain_not_updated", f"{role} run staged no brain notes", tid)
 
     def apply_brain(self, t: Ticket) -> None:
@@ -306,7 +330,32 @@ class RunsMixin:
         self.brain_housekeeping()
 
     def _cleanup(self, run) -> None:
-        self.runner.cleanup(run["handle"] or "")
-        workdir = Path(run["workdir"] or "")
-        for sub in ("repo", "home"):
-            shutil.rmtree(workdir / sub, ignore_errors=True)
+        try:
+            self.runner.cleanup(run["handle"] or "")
+        except Exception as e:  # e.g. Docker is gone: the copies are removed all the same
+            self.store.event("cleanup_error", f"run {run['id']}: {type(e).__name__}: {e}", run["ticket_id"])
+        if run["workdir"]:  # `data` and `repo` hold copies of real data (T-419)
+            mount_copy.remove_run_copies(Path(run["workdir"]), RUN_COPIES)
+
+    def sweep_run_copies(self) -> None:
+        """Once per process (first tick): remove copies left by runs that ended without their cleanup, e.g. because
+        koi was killed. Only folders of runs this store knows and that are not running."""
+        if self._copies_swept:
+            return
+        self._copies_swept = True
+        try:
+            removed = []
+            for d in sorted(self.cfg.runs_dir.iterdir()) if self.cfg.runs_dir.is_dir() else []:
+                m = RUN_DIR.match(d.name)
+                if not m or d.is_symlink() or not any((d / sub).exists() for sub in RUN_COPIES):
+                    continue
+                run = self.store.run(int(m.group(1)))
+                if (run is None or run["status"] == "running"
+                        or d.name != f"{run['id']:05d}-{run['ticket_id']}-{run['role']}"):
+                    continue
+                mount_copy.remove_run_copies(d, RUN_COPIES)
+                removed.append(str(run["id"]))
+            if removed:
+                self.store.event("run_copies_removed", "removed leftover repo copies of ended runs: " + ", ".join(removed))
+        except Exception as e:  # housekeeping never stops the loop
+            self.store.event("cleanup_error", f"leftover run copies: {type(e).__name__}: {e}")

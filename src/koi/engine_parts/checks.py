@@ -4,23 +4,20 @@ from __future__ import annotations
 
 import json
 import shutil
-from koi import gitops, routines
+
+from koi import check_reuse, gitops, merge_queue, places, routines
 from koi.board import Ticket
 
 
 class ChecksMixin:
     # ------------------------------------------------- full check (no AI)
     def _check_command(self) -> str:
-        g = self.cfg.git
-        cmd = (g.check_command or "").strip()
-        if not cmd:  # auto: CI parity when the repo has CI, else the verify command
+        def ci_found() -> bool:
             from koi.ci import detect_ci
-            try:
-                found = detect_ci(self.cfg.repo).found
-            except Exception:  # noqa: BLE001
-                found = False
-            cmd = "koi ci-check" if found else (g.verify_command or "").strip()
-        return "" if cmd.lower() == "off" else cmd  # "off": no check job, merge always verifies
+            return detect_ci(self.cfg.repo).found
+
+        g = self.cfg.git  # "": no check job, merge always verifies
+        return places.effective_check_command(g.check_command, g.verify_command, ci_found)
 
     def _start_check(self, t: Ticket) -> bool:
         """After the tester passes: run the full suite once, in koi, on the branch tip (background pool, no agent
@@ -50,9 +47,9 @@ class ChecksMixin:
         from koi import detect
         cap = max(1, int(getattr(self.cfg.limits, "max_checks", 1) or 1))
         cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
-        for t in self.board.tickets():
+        for t in sorted(self.board.tickets(), key=lambda x: merge_queue.sort_key(x, self._hotfix_lane(x))):
             raw = self.store.get(f"check:{t.id}")
-            if not raw or t.id in self._checks:
+            if not raw or t.id in self._checks or t.id in self._refreshing:  # a refresh moves the tip: next tick
                 continue
             if len(self._checks) >= cap:
                 break
@@ -66,29 +63,62 @@ class ChecksMixin:
                 continue
             if _time.time() < float(st.get("after") or 0):
                 continue
+            if self._check_blocked_by(t):  # the slot goes to a ticket with other files
+                continue
             g, runner, repo = self.cfg.git, self.runner, self.cfg.repo
             branch, cmd = t.meta.get("branch"), st["cmd"]
             if cmd.split()[:2] == ["koi", "ci-check"] and "--cpus" not in cmd.split():
                 cmd = f"{cmd} --cpus {cpus}"  # shared by the CI versions, which run side by side
             timeout = (g.check_timeout_min or g.verify_timeout_min) * 60
             ws = self.cfg.runs_dir / f"check-{t.id}"
-            sha = st["sha"]
+            self._pin_check(t, st)
+            sha, base, base_ref = st["sha"], st.get("base"), self._base_ref(t)
 
-            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, tid=t.id, cpus=cpus):
+            def job(ws=ws, branch=branch, cmd=cmd, timeout=timeout, sha=sha, base=base, base_ref=base_ref,
+                    tid=t.id, cpus=cpus):
                 shutil.rmtree(ws, ignore_errors=True)
                 try:
-                    gitops.prepare_workspace(repo, ws, gitops.base_ref(repo, g.remote, g.work_branch), branch)
-                    gitops.git("checkout", "-q", "--detach", sha, cwd=ws)
-                    return runner.run_command(ws, cmd, timeout, name=f"check-{tid}", cpus=cpus)
+                    gitops.prepare_workspace(repo, ws, base_ref, branch)
+                    merged = False
+                    if base:  # test what the merge will push: the branch merged with the work branch
+                        gitops.git("checkout", "-q", "--detach", base, cwd=ws)
+                        merged = gitops.merge_into_workspace(ws, sha, f"{tid}: full check")[0]
+                    if not merged:  # a conflict: the branch alone (the merge resolves it and verifies again)
+                        gitops.git("checkout", "-q", "--detach", sha, cwd=ws)
+                    tree = gitops.tree_id(ws)
+                    code, output = runner.run_command(ws, cmd, timeout, name=f"check-{tid}", cpus=cpus)
+                    return code, output, tree, merged
                 finally:
                     shutil.rmtree(ws, ignore_errors=True)
 
             if self.background.submit(f"check:{t.id}", job, label="full check", ticket_id=t.id):
                 self._checks.add(t.id)
 
+    def _pin_check(self, t: Ticket, st: dict) -> None:
+        """Save in the marker what is about to be tested: the branch tip and the base it is merged with."""
+        repo, ref = self.cfg.repo, f"refs/heads/{t.meta.get('branch')}"
+        if not t.meta.get("branch") or not gitops.ref_exists(repo, ref):
+            return
+        st["sha"] = gitops.git("rev-parse", ref, cwd=repo)
+        st["tree"] = gitops.tree_id(repo, ref)
+        base = gitops.git("rev-parse", "--verify", "--quiet", self._base_ref(t), cwd=repo, check=False)
+        st["base"] = base or None
+        self.store.set(f"check:{t.id}", json.dumps(st))
+
     def _finish_check(self, fin) -> None:
         tid = fin.ticket_id
         self._checks.discard(tid)
+        try:
+            self._apply_check(fin)
+        finally:
+            self._retry_held()
+            try:
+                self._integrate_pending(tid)  # a merge skipped the branch while its check ran
+            except Exception as e:  # noqa: BLE001 - must never break finishing the check
+                self.store.event("integrate_error", f"updating the branch after the check failed: {e}", tid)
+
+    def _apply_check(self, fin) -> None:
+        tid = fin.ticket_id
         raw = self.store.get(f"check:{tid}")
         if not raw:
             return
@@ -98,11 +128,15 @@ class ChecksMixin:
         tip = ""
         if branch and gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}"):
             tip = gitops.git("rev-parse", f"refs/heads/{branch}", cwd=self.cfg.repo)
-        if t.status != "testing" or tip != st["sha"]:
+        base = gitops.git("rev-parse", "--verify", "--quiet", self._base_ref(t), cwd=self.cfg.repo, check=False)
+        if t.status != "testing" or not tip or not check_reuse.same_work(self.cfg.repo, st["sha"], tip, base):
             self.store.set(f"check:{tid}", None)
             self.store.event("check_stale", "branch moved or ticket left testing while the check ran; discarded", tid)
             return
-        code, output = (1, f"the check could not run: {fin.error}") if fin.error is not None else fin.result
+        if fin.error is not None:
+            code, output, tree, merged = 1, f"the check could not run: {fin.error}", st.get("tree"), False
+        else:
+            code, output, tree, merged = fin.result
         if self._infra_command(code, output, tid):  # Docker, not the ticket: keep the marker, retry after the gate opens
             import time as _time
             st["after"] = _time.time() + 60
@@ -145,6 +179,11 @@ class ChecksMixin:
             routines.report(self, "full_check", False, f"CI parity not verified ({why})", kind="unverified")
             self._pass(t, "tester", f"tests passed; CI parity not verified ({why}); merge verifies")
             return
+        if code != 0 and st.get("base") and not check_reuse.still_valid(self.cfg.repo, st, tip, base):
+            st["after"] = 0
+            self.store.set(f"check:{tid}", json.dumps(st))
+            self.store.event("check", "failed, but overlapping files landed: checking again", tid)
+            return
         self.store.set(f"check:{tid}", None)
         n = self.store.get("check_seq")
         n = int(n or 0) + 1
@@ -159,14 +198,16 @@ class ChecksMixin:
                     except ValueError:
                         pass
                     break
-            rec = {"tree": st["tree"], "cmd": st["cmd"], "n": n}
+            rec = {"tree": tree, "sha": st["sha"], "cmd": st["cmd"], "n": n}
+            if merged:  # without the base in the tested tree, only an equal tree may reuse this
+                rec["base"] = st["base"]
             if covers:
                 rec["covers"] = covers
             self.store.set(f"check_result:{tid}", json.dumps(rec))
             self.store.event("check", f"passed (check {n})", tid)
             routines.report(self, "full_check", True, f"passed (check {n})")
-            self._decide("check", "passed", f"full check passed on tree {st['tree'][:12]} (koi check {n})", tid,
-                         {"n": n, "tree": st["tree"][:12]})
+            self._decide("check", "passed", f"full check passed on tree {tree[:12]} (koi check {n})", tid,
+                         {"n": n, "tree": tree[:12]})
             self._pass(t, "tester", f"full check passed (koi check {n})")
             return
         self.store.event("check", f"failed (exit {code})", tid)
@@ -175,6 +216,7 @@ class ChecksMixin:
         tail = "\n".join(output.splitlines()[-200:])[-6000:]
         self.board.add_handoff(tid, "coordinator", (
             f"# {tid} · coordinator\n## The full check failed after the tester passed\n"
-            f"Command: `{st['cmd']}` (exit {code}), run by koi on the branch tip {st['sha'][:12]}.\n\n"
+            f"Command: `{st['cmd']}` (exit {code}), run by koi on the branch tip {st['sha'][:12]} "
+            f"merged with the work branch{'' if merged else ' (not merged: it conflicts, so the branch alone)'}.\n\n"
             f"```\n{tail}\n```\n\n## Next step\nFix the failures; run the related tests yourself first.\n"))
         self._reject(self.board.get(tid), "tester", "full check failed")

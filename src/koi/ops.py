@@ -13,11 +13,13 @@ from typing import Any
 from koi import brain as brain_mod
 from koi import gitops, human_actions, mcp_report
 from koi import pause as pause_mod
+from koi import times
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
+from koi.plan_queue import plan_queue
 from koi.board import Board, Ticket
-from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed,  # noqa: F401  (T-377: moved)
-                       speed_info, speed_sentence)
+from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
+                       gate_line, gate_text, speed_info, speed_sentence)
 from koi.store import Store
 
 STATUS_ICON = {
@@ -30,27 +32,6 @@ CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
 PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
 PERIODS = ("today", "week", "month")
-
-
-def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahead: int) -> tuple[list, list]:
-    """Just-in-time planning: which fresh backlog tickets may go to the planner now, and which must wait.
-
-    Planned-ahead = `planned` tickets without a branch (incl. split children) plus fresh backlog tickets
-    being planned right now. Re-plans (`replans` > 0 or a branch) are never limited or counted.
-    Fresh priority 1/2 tickets are always allowed, even when the queue is full.
-    Returns (allowed, waiting), both ordered by (priority, number)."""
-    status = {t.id: t.status for t in tickets}
-
-    def fresh(t) -> bool:
-        return (t.status == "backlog" and not t.meta.get("branch") and not (t.meta.get("replans") or 0)
-                and all(status.get(d) == "done" for d in t.depends_on))
-
-    ahead = sum(1 for t in tickets if (t.status == "planned" and not t.meta.get("branch"))
-                or (fresh(t) and t.id in planning_ids))
-    idle = sorted((t for t in tickets if fresh(t) and t.id not in planning_ids), key=lambda t: (t.priority, t.number))
-    free = max(0, max(1, int(plan_ahead)) - ahead)
-    urgent = [t for t in idle[free:] if t.priority <= 2]  # p1/p2 ideas jump the queue
-    return sorted(idle[:free] + urgent, key=lambda t: (t.priority, t.number)), [t for t in idle[free:] if t.priority > 2]
 
 
 def _is_union(repo, path: str) -> bool:
@@ -94,81 +75,15 @@ def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
             for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
-def _when(iso) -> str:
-    try:
-        return dt.datetime.fromisoformat(iso).astimezone().strftime("%a %H:%M")
-    except (TypeError, ValueError):
-        return ""
-
-
-def gate_text(gate_info, running: int | None = None, with_resume: bool = True, with_setting: bool = True) -> str:
-    """One muted sentence on why koi runs fewer agents than max_parallel; "" at full capacity or without info.
-
-    The gate only limits new starts, so the wording depends on how many agents R run now vs. allowed A (max M):
-    R <= A: `Slowed to A of M agents: ...`; R > A >= 1: `Slowing down: ...`; A == 0, R > 0: `Pausing: ...`;
-    A == 0, R == 0: `Paused: ...`. Unknown R (old state.json) keeps the old message.
-    Shared by `koi status`, the dashboard, Telegram and the pacing decision record.
-    """
-    if not isinstance(gate_info, dict) or not gate_info.get("message"):
-        return ""
-    allowed, mx = gate_info.get("allowed"), gate_info.get("max")
-    if gate_info.get("kind") in ("", "full", None) or (isinstance(allowed, int) and isinstance(mx, int) and allowed >= mx):
-        return ""
-    if running is None:
-        running = gate_info.get("running")
-    if not isinstance(running, int) or isinstance(running, bool):
-        running = None
-    numbers = str(gate_info.get("numbers") or "")
-    when = _when(gate_info.get("resume_at")) if gate_info.get("resume_at") else ""
-    text = str(gate_info["message"]).rstrip(".")
-    resume_added = False
-    if isinstance(allowed, int) and isinstance(mx, int) and running is not None:
-        if allowed == 0 and running > 0:
-            # "until <time>" is part of the Pausing sentence, so it stays even with with_resume=False
-            text = (f"Pausing: the {running} running agent{'s' if running != 1 else ''} "
-                    f"{'finishes' if running == 1 else 'finish'}, then koi waits" + (f" until {when}" if when else ""))
-            resume_added = True
-        elif allowed >= 1 and running > allowed and numbers:
-            n = running - allowed
-            text = (f"Slowing down: {running} agent{'s' if running != 1 else ''} running, no new agent starts until "
-                    f"{n} finish{'es' if n == 1 else ''} (limit now {allowed} of {mx}: {numbers})")
-        elif allowed >= 1 and numbers:
-            text = f"Slowed to {allowed} of {mx} agents: {numbers}"
-    if with_resume and when and not resume_added:
-        text += f"; back to full about {when}"
-    if with_setting and gate_info.get("setting"):
-        text += f" (your setting: {gate_info['setting']})"
-    return text
-
-
-def gate_line(gate_info, running: int | None = None, with_resume: bool = True, with_setting: bool = True) -> str:
-    """Alias of `gate_text` kept for the dashboard and `koi status` callers."""
-    return gate_text(gate_info, running, with_resume, with_setting)
-
-
-def gate_info_of(gate, max_parallel: int, running: int) -> dict:
-    """Structured gate (same keys as the supervisor's `gate_info`) for callers without a supervisor (Telegram, engine).
-
-    `max` is this project's `max_parallel`; the supervisor's own `_gate_info` uses the global cap instead.
-    `running` should be `Engine.running_for_gate()` (all projects when the subscription budget is shared).
-    """
-    return {"kind": gate.kind or ("full" if gate.allowed >= max_parallel else ""), "allowed": min(gate.allowed, max_parallel),
-            "max": max_parallel, "message": gate.message or gate.reason, "reason": gate.reason, "numbers": gate.numbers,
-            "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
-            "setting": getattr(gate, "setting", None), "running": running,
-            "cause": getattr(gate, "cause", "") or _cause_of_kind(gate.kind),
-            "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", ""),
-            "window": getattr(gate, "window", ""), "line": getattr(gate, "line", None)}
-
-
-def decision_text(d: dict, ticket: bool = True) -> str:
+def decision_text(d: dict, ticket: bool = True, raw: bool = False) -> str:
     """One decision record as a plain sentence: `12-12 13:51 T-3 model: sonnet - why`. Shared by CLI, web and Telegram."""
     try:
         ts = dt.datetime.fromisoformat(d["ts"]).astimezone().strftime("%m-%d %H:%M")
     except (KeyError, ValueError, TypeError):
         ts = ""
     who = f"{d['ticket_id']} " if ticket and d.get("ticket_id") else ""
-    return f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
+    text = f"{ts} {who}{d.get('kind', '')}: {d.get('choice', '')} - {d.get('reason', '')}".strip()
+    return text if raw else times.localize(text)
 
 
 _STEP_ORDER = {"fetch_merge": 0, "verify": 1, "push": 2, "release": 3}  # stored JSON may sort keys
@@ -245,7 +160,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     if running and show_speed:  # a stopped koi runs nothing; the header already says so
         lines.append("  " + speed_sentence(gate_info, running=gr, mx=mx, paused=store.get("paused") == "1",
                                            same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
-                                           pause=own_pause, ready=_int(sp.get("ready"))))
+                                           pause=own_pause, ready=_int(sp.get("ready")), held=sp.get("held")))
     if cfg.runner.kind == "docker":
         from koi import lifecycle
         st = lifecycle.image_state(cfg.runner.image)
@@ -262,7 +177,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
             lines.append(f"  {pl}")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
-    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead)
+    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow)
     waiting_ids = {t.id for t in waiting}
     all_t = tickets
     if not all_tickets:
@@ -302,8 +217,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
                          f"  (koi todo done {t.id} {a['id']})")
     broken = board.broken()
     if broken:
-        lines.append("broken tickets (koi skips them; " + broken[0].HINT + "):")
-        lines += [f"  ✗ {b.describe()}" for b in broken]
+        lines.append("broken tickets (koi skips them):")
+        lines += [f"  ✗ {b.describe_fix()}" for b in broken]
     decs = store.decisions(None, 3)
     if decs:
         lines.append("last decisions (koi show <ticket> for more):")
@@ -313,8 +228,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         lines.append("recent:")
         for e in reversed(events):
             ts = dt.datetime.fromisoformat(e["ts"]).astimezone().strftime("%H:%M")
-            lines.append(f"  {ts} {e['ticket_id'] or '':6} {e['message'].splitlines()[0][:110]}")
-    return "\n".join(lines)
+            lines.append(f"  {ts} {e['ticket_id'] or '':6} {times.localize(e['message'].splitlines()[0])[:110]}")
+    return times.localize("\n".join(lines))  # health alerts, parked reasons and notes may carry tokens too
 
 
 def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3, kind: str = "feature",

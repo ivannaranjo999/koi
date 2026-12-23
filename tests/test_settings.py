@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from koi import config as config_mod, paths, projects, settings
+from koi import config as config_mod, paths, projects, settings, settings_aliases
 from koi.settings import RESET
 
 SECTION_CLASSES = {
@@ -18,6 +18,7 @@ SECTION_CLASSES = {
     "models": config_mod.ModelsConfig,
     "jobs": config_mod.JobsConfig,
     "code": config_mod.CodeConfig,
+    "proof": config_mod.ProofConfig,
 }
 
 
@@ -42,7 +43,7 @@ def test_every_dataclass_field_has_a_setting():
         for f in dataclasses.fields(cls):
             if (cls.__name__, f.name) in settings.NOT_SETTINGS:
                 continue
-            if f"{section}.{f.name}" not in settings.REGISTRY:
+            if settings_aliases.canonical(f"{section}.{f.name}") not in settings.REGISTRY:
                 missing.append(f"{section}.{f.name}")
     for f in dataclasses.fields(config_mod.GlobalConfig):
         if f.name in GLOBAL_FILE_ONLY:
@@ -69,7 +70,7 @@ def test_defaults_come_from_the_dataclasses():
     for section, cls in SECTION_CLASSES.items():
         inst = cls()
         for f in dataclasses.fields(cls):
-            key = f"{section}.{f.name}"
+            key = settings_aliases.canonical(f"{section}.{f.name}")
             if key in settings.REGISTRY and f.name not in ("work_branch", "release_branch"):
                 assert settings.REGISTRY[key].default == getattr(inst, f.name), key
     g = config_mod.GlobalConfig()

@@ -34,20 +34,22 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, paths, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
-TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path", "map")
+TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path", "map", "list")
 GROUPS = {
     "billing": "subscription or API, agents at once, spending caps",
     "limits": "timeouts, attempts, how many agents and tickets at once",
+    "commands": "how to check, run and deploy the project",
     "git": "branches, push, pull requests, merging, releases",
     "models": "which Claude model each tier and role uses",
     "notifications": "Telegram",
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
     "code": "code size limits (advisory file size check)",
+    "proof": "proof before review (agents run the change like a user and leave the output)",
     "mcp": "MCP servers agents may use (assigned per workflow stage)",
     "skills": "skills (SKILL.md folders) each role gets in its runs",
     "sweep": "test sweeps while koi is paused",
@@ -118,12 +120,16 @@ LABELS = {
     "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
     "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
+    "runner.mounts": "Data for agents", "runner.mount_copy_max_mb": "Data copy limit (MB)",
+    "runner.mounts_rw": "Allow writable data",
+    "runner.app_command": "App start command", "runner.app_url": "App address",
     "limits.run_timeout_min": "Run timeout (minutes)", "limits.max_attempts": "Attempts per stage",
     "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
     "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
     "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
-    "git.base_branch": "Base branch", "git.verify_command": "Verify command", "git.check_command": "Check command",
+    "git.base_branch": "Base branch", "commands.verify": "Verify command", "commands.check": "Check command",
     "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
+    "OPENAI_API_KEY": "OpenAI API key for codex",
     "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
     "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled",
 }
@@ -209,6 +215,15 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "image": ("str", "runner", "agent image (build with `koi system image build`)", {}),
         "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
+        "mounts": ("list", "runner", "real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode "
+                   "snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; "
+                   "`[]` = none. See docs/data.md", {}),
+        "mount_copy_max_mb": ("int", "runner", "largest path (MB) copied per run; bigger ones are mounted read-only",
+                              {"min": 0}),
+        "mounts_rw": ("bool", "runner", "allow `rw` entries in runner.mounts (per project only; off: rw becomes ro)", {}),
+        "app_command": ("str", "runner", "shell command that starts the project's app inside the agent container before "
+                        "each agent run (docker only; empty = none). See docs/data.md", {}),
+        "app_url": ("str", "runner", "where that app answers inside the container, e.g. `http://localhost:3000`", {}),
     }),
     "limits": (config_mod.LimitsConfig, {
         "run_timeout_min": ("int", "limits", "minutes before a run is stopped", {"min": 1}),
@@ -224,7 +239,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                            "verify container; landing is one at a time)",
                            {"min": 1}),
         "max_checks": ("int", "limits", "full checks (after the tester) running at once; the others wait their turn "
-                       "without AI. Each uses verify_cpus; several at once slow each other down until they time out",
+                       "without AI. Above 1 only tickets with different files are checked side by side. Each uses verify_cpus; "
+                       "several at once slow each other down until they time out",
                        {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
@@ -262,7 +278,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "push": ("bool", "git", "push branches that pass review and tests", {}),
         "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
         "auto_merge": ("bool", "git", "merge by itself once review and tests pass", {}),
-        "verify_command": ("str", "git", "run on the merged code before pushing (null: skip)", {"nullable": True}),
+        "verify_command": ("str", "commands", "run on the merged code before pushing (null: skip)", {"nullable": True}),
         "co_author": ("str", "git", "Co-authored-by credit on commits: \"Name <email>\" (e.g. a GitHub noreply address) "
                       "instead of the requester's git identity, or off for none (null: the requester)",
                       {"nullable": True}),
@@ -272,8 +288,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "verify_related_first": ("bool", "git", "pytest verify: run the tests related to the change first (a failure "
                                  "stops at once); the full suite always follows", {}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
-        "check_command": ("str", "git", "full check koi runs once on the ticket branch after the tester passes, "
-                          "without AI (empty: auto, `koi ci-check` when the repo has CI, else verify_command; off: none; merge skips its verify only when the check ran it)", {}),
+        "check_command": ("str", "commands", "full check koi runs once on the ticket branch after the tester passes, "
+                          "without AI (empty: auto, `koi ci-check` when the repo has CI, else commands.verify; off: none; merge skips its verify only when the check ran it)", {}),
         "check_timeout_min": ("int", "git", "minutes the check may run (0: verify_timeout_min)", {"min": 0}),
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),
@@ -301,6 +317,12 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
         "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
+    }),
+    "proof": (config_mod.ProofConfig, {
+        "mode": ("enum", "proof", "how strict the review gate is: require, warn or off",
+                 {"choices": config_mod.PROOF_MODES}),
+        "run_command": ("str", "proof", "how a user runs the product (agents use it to produce proof)", {}),
+        "url": ("str", "proof", "page to screenshot once run_command serves it", {}),
     }),
     "mcp": (config_mod.McpConfig, {
         "servers": ("map", "mcp", "MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable "
@@ -368,6 +390,7 @@ _ROLE_FIELDS = {
 _SECRETS = {
     "ANTHROPIC_API_KEY": ("billing", "API key for billing.mode api"),
     "CLAUDE_CODE_OAUTH_TOKEN": ("billing", "subscription token from `claude setup-token`"),
+    "OPENAI_API_KEY": ("billing", "OpenAI API key for codex runs (or log in with `codex login` on the host)"),
     "GITHUB_TOKEN": ("git", "opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write)"),
     "GITEA_TOKEN": ("issues", "issue mirror on Gitea/Forgejo (scope: write:issue on this repo only)"),
     "GITLAB_TOKEN": ("issues", "issue mirror on GitLab (scope: api, project access token of this repo)"),
@@ -376,7 +399,7 @@ _SECRETS = {
 
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
-PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind"}  # never written machine-wide
+PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw"}  # never written machine-wide
 
 
 def _live(s: Setting) -> Setting:
@@ -403,7 +426,7 @@ def _build_registry() -> dict[str, Setting]:
                        "agent tool that runs the roles; a workflow stage can override it", "general",
                        choices=tuple(executors.project_names())))
     out.append(Setting("fallback_tool", "project", "enum", "",
-                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run retries on the primary tool once the gate opens",
+                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run is not repeated on the fallback tool: it retries on the primary tool once the gate opens",
                        "general", choices=("", *executors.project_names())))
     out.append(Setting("fallback_stages", "project", "list_str", [],
                        "workflow stage ids allowed to fall back (empty = none; command stages never do)", "general"))
@@ -416,7 +439,8 @@ def _build_registry() -> dict[str, Setting]:
                        "their own reported cost; `command` stages are never gated; absent = no run cap", "general"))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
-            add(f"{section}.{name}", "project", spec, _default(cls, name))
+            key = settings_aliases.canonical(f"{section}.{name}")
+            add(key, "project", spec, _default(cls, name))
     for name, spec in _LEARNING.items():
         add(f"models.learning.{name}", "project", spec, _default(config_mod.LearningConfig, name))
     routing = config_mod._default_routing()
@@ -448,6 +472,7 @@ def find(key: str) -> Setting:
         raise ValueError("unknown setting 'max_parallel': it was split. Use billing.max_parallel (agents at once "
                          "per project; machine-wide default with --scope global_default) or max_agents_total "
                          "(cap across all projects).")
+    key = settings_aliases.canonical(key)
     if key in REGISTRY:
         return REGISTRY[key]
     close = difflib.get_close_matches(key, list(REGISTRY), n=3)
@@ -517,6 +542,11 @@ def parse(setting: Setting, text: Any) -> Any:
             if not isinstance(v, dict):
                 raise ValueError
             return v
+        if s.type == "list":
+            v = yaml.safe_load(text)
+            if not isinstance(v, list):
+                raise ValueError
+            return v
     except (ValueError, yaml.YAMLError):
         raise ValueError(f"{s.key}: expected {_expect(s)}{_what(s, raw)}") from None
     return text
@@ -527,6 +557,7 @@ def _expect(s: Setting) -> str:
         "int": "a whole number", "float": "a number", "bool": "true or false (yes/no, on/off)",
         "list_int": "a list of whole numbers, e.g. 1,2 or [1, 2]", "list_str": "a list, e.g. a,b or [a, b]",
         "enum": "one of " + ", ".join(map(str, s.choices)), "path": "a path", "str": "text",
+        "list": "a YAML list, e.g. [/data/a.db, {path: /data/b, mode: ro}]",
         "map": "a mapping (name: {...}); use `koi config edit` for long ones",
     }[s.type]
 
@@ -594,6 +625,13 @@ def validate(setting: Setting, value: Any) -> Any:
             except ValueError as e:
                 raise ValueError(f"{s.key}: {e}") from None
         return value
+    if s.type == "list":
+        if value is None:
+            return value
+        if not isinstance(value, list):
+            raise bad
+        mounts_mod.validate(value, s.key)
+        return value
     if s.type in ("list_int", "list_str"):
         item = int if s.type == "list_int" else str
         if not isinstance(value, list) or any(isinstance(v, bool) or not isinstance(v, item) for v in value):
@@ -660,6 +698,15 @@ def _lookup(data: Any, path: list[str]) -> tuple[bool, Any]:
     return True, data
 
 
+def _lookup_named(data: Any, path: list[str]) -> tuple[bool, Any]:
+    """_lookup, falling back to the key's old names in the same file."""
+    for p in (path, *settings_aliases.old_paths(path)):
+        present, value = _lookup(data, p)
+        if present:
+            return True, value
+    return False, None
+
+
 def get(scope: str, name: str | None, key: str) -> dict:
     """{key, value, default, is_default, set, restart}. For secrets only {key, secret, set, is_default}: the
     value is never returned. `set` means the key is in the file; `value` falls back to the default."""
@@ -673,7 +720,7 @@ def get(scope: str, name: str | None, key: str) -> dict:
         data = yaml.safe_load(text) if text else None
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
-    present, value = _lookup(data, _path_for(s, scope))
+    present, value = _lookup_named(data, _path_for(s, scope))
     if not present:
         value = s.default
     return {"key": s.key, "value": value, "default": s.default, "is_default": value == s.default,
@@ -727,10 +774,12 @@ def apply_changes(scope: str, name: str | None, changes: dict[str, Any]) -> Path
             new = yamledit.env_unset(new, s.key) if value is RESET else yamledit.env_set(new, s.key, value)
         elif value is RESET:
             new = yamledit.delete_key(new, _path_for(s, scope))
-            if scope == "global_default":
-                new = _prune_empty(new, ["defaults", *s.path[:-1]])
+            if scope == "global_default" or settings_aliases.old_names(s.key):
+                new = _prune_empty(new, _path_for(s, scope)[:-1])
         else:
             new = yamledit.set_value(new, _path_for(s, scope), value)
+        if scope not in SECRET_SCOPES:
+            new = settings_aliases.drop_old(new, _path_for(s, scope), yamledit.delete_key, _prune_empty)
     if new != old and scope in ("global", "global_default"):
         new = _migrate_legacy(new)
     if new == old:
@@ -824,7 +873,7 @@ def read_path(scope: str, name: str | None, path: list[str]) -> tuple[bool, Any]
         data = yaml.safe_load(text) if text else None
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
-    return _lookup(data, path)
+    return _lookup_named(data, path)
 
 
 class _IndentedDumper(yaml.SafeDumper):

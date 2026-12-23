@@ -26,7 +26,7 @@ import traceback
 from pathlib import Path
 
 from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
-from koi import parity
+from koi import limit_reasons, parity, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
 from koi.store import Store
@@ -236,37 +236,14 @@ class Supervisor:
     def schedule(self) -> None:
         self._cands: list[tuple[Engine, object]] = []
         self._reserved: dict[str, list[str]] = {}
+        self._gates: dict[str, tuple] = {}  # project -> (gate, its max_parallel, shared by projects), for unstarted.py
         try:
             self._schedule()
         finally:
             try:
-                self._explain_unstarted()
+                unstarted.explain(self)  # after the starts: which limit held the others
             except Exception:
                 pass
-
-    def _explain_unstarted(self) -> None:
-        """Queue contract (T-329): every candidate that did not start gets a reason (the cap, the gate or no slot)."""
-        total = self.gcfg.max_agents_total
-        used = sum(len(x.store.active_runs()) for x in self.engines.values())
-        for e in self.engines.values():  # T-365: the pause may have begun after candidates() ran this tick
-            if e.usage_paused() and e.store.get("paused") != "1":
-                e._hold("usage_gate", e._usage_gate_text(), clears_when=e._usage_gate_when())
-        for e, t in self._cands:
-            if (t.id in e.started_tick or any(r["ticket_id"] == t.id for r in e.store.active_runs())
-                    or e.reasons.for_ticket(t.id)):
-                continue
-            n = len(e.store.active_runs())
-            if e.usage_paused() and not e.is_command_role(e.role_for(t)):
-                e._hold("usage_gate", e._usage_gate_text(), t.id, clears_when=e._usage_gate_when())
-            elif self._reserved.get(e.cfg.name):
-                e._hold("resolver_reserved", "the free slot is kept for the conflict resolver", t.id,
-                        clears_when="when the conflict resolver has started")
-            elif total is not None and used >= total:
-                e._hold("agents_total", f"{used} of {total} agents in use (all projects)", t.id,
-                        clears_when="when an agent finishes")
-            else:
-                e._hold("no_slot", f"{n} of {e.cfg.billing.max_parallel} agents in use", t.id,
-                        clears_when="when an agent finishes")
 
     def _schedule(self) -> None:
         pending: list[tuple[bool, int, int, int, Engine, object, str]] = []
@@ -350,6 +327,9 @@ class Supervisor:
         sub_engines = [e for e in self.engines.values() if e.budget is self.sub_budget and self.sub_budget]
         if self.sub_budget and any(p[4] in sub_engines for p in pending):
             gate = self.sub_budget.gate()
+            shared_max = self._shared_max()
+            for e in sub_engines:
+                self._gates[e.cfg.name] = (gate, shared_max or e.cfg.billing.max_parallel, True)
             self.last_gate_info = self._gate_info(gate, sub_engines[0].cfg.billing.max_parallel, self.running_total())
             if gate.allowed == 0:
                 fallbacks(sub_engines)
@@ -367,6 +347,7 @@ class Supervisor:
         for e in self.engines.values():
             if e not in sub_engines:
                 g = e.budget.gate()
+                self._gates[e.cfg.name] = (g, e.cfg.billing.max_parallel, False)
                 if api_info is None or (not api_limited and g.allowed < e.cfg.billing.max_parallel):
                     api_info = self._gate_info(g, e.cfg.billing.max_parallel, len(e.store.active_runs()))  # first limiting gate wins
                     api_limited = g.allowed < e.cfg.billing.max_parallel
@@ -522,12 +503,20 @@ class Supervisor:
                 "paused": bool(engines) and all(e.store.get("paused") == "1" for e in engines),
                 "pause": pause_mod.earliest([pause_mod.pause_state(e.store) for e in engines]),
                 "ready": self.ready_count(),
+                "held": [h for e in engines if getattr(e, "reasons", None) is not None
+                         for h in limit_reasons.held(e.reasons.all(), e.cfg.name if len(engines) > 1 else "")],
                 "same_file": sum(int(getattr(e, "file_capped", 0) or 0) for e in engines)}
 
     def ready_count(self) -> int:
         """Tickets that could start (this tick's candidates) but have no run: "No ready work" only when this is 0."""
         return sum(1 for e, t in getattr(self, "_cands", [])
                    if t.id not in e.started_tick and all(r["ticket_id"] != t.id for r in e.store.active_runs()))
+
+    def _shared_max(self) -> int | None:
+        """`max_parallel` of the shared subscription budget; None when that budget has no config of its own."""
+        billing = getattr(getattr(self.sub_budget, "cfg", None), "billing", None)
+        cap = getattr(billing, "max_parallel", None)
+        return cap if isinstance(cap, int) and cap > 0 else None
 
     def ceiling(self, clamp: bool = True) -> int:
         """Most agents koi may run at once across every project (T-299): each project's max_parallel, summed;
@@ -536,10 +525,8 @@ class Supervisor:
         sub = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]
         own = sum(e.cfg.billing.max_parallel for e in self.engines.values() if e not in sub)
         if sub:
-            shared = getattr(getattr(self.sub_budget, "cfg", None), "billing", None)
-            cap = getattr(shared, "max_parallel", None)
             total_sub = sum(e.cfg.billing.max_parallel for e in sub)
-            own += min(total_sub, cap) if isinstance(cap, int) and cap > 0 else total_sub
+            own += min(total_sub, self._shared_max() or total_sub)
         if clamp and self.gcfg.max_agents_total:
             own = min(own, self.gcfg.max_agents_total)
         return own
@@ -562,7 +549,7 @@ class Supervisor:
             "gate_info": self.last_gate_info,
             "speed": self._safe_speed(),
             "usage": None if not usage else {
-                "summary": usage.summary(),
+                "summary": usage.summary(raw=True),
                 "windows": [{"name": "session" if i == 0 and usage.session else "week", "pct": w.pct,
                              "resets": w.resets.isoformat() if w.resets else None}
                             for i, w in enumerate(usage.windows)],

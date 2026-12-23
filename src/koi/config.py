@@ -14,49 +14,17 @@ from typing import Any
 import yaml
 
 from koi import executors, mcp as mcp_mod, paths, skills as skills_mod
-from koi.workflow import Workflow, default_workflow, parse_workflow, validate
-
-ROLES = ("planner", "programmer", "uiux", "reviewer", "tester", "resolver")
+from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
+from koi.settings_aliases import fold_raw, git_section
+from koi.workflow import Workflow, parse_workflow, preset, validate
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
-SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
+SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
 # Per-project secrets kept only on Config, never put into the shared process environment.
 PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
 
 
-@dataclass
-class RoleConfig:
-    model: str = "auto"  # "auto" = pick by ticket complexity (see ModelsConfig); or a fixed model name
-    max_parallel: int = 1
-    max_turns: int = 60
-    tools: list[str] = field(default_factory=list)
-
-
-DEFAULT_ROLES: dict[str, RoleConfig] = {
-    "planner": RoleConfig("auto", 1, 40, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]),
-    "programmer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "uiux": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "reviewer": RoleConfig("auto", 2, 15, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)"]),
-    "tester": RoleConfig("auto", 1, 15, ["Read", "Glob", "Grep", "Write", "Bash"]),
-    # resolves merge conflicts in koi's merge workspace (auto-merge); see conflicts.py
-    "resolver": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-}
-
-
 TIERS = ("small", "medium", "large")
-
-
-def _default_routing() -> dict[str, dict[str, str]]:
-    # role -> ticket complexity -> model tier. Cheap by default: coding roles use medium even for large tickets;
-    # failures step up (see ModelsConfig.escalate_after).
-    return {
-        "planner": {"small": "medium", "medium": "medium", "large": "large"},
-        "programmer": {"small": "small", "medium": "medium", "large": "medium"},
-        "uiux": {"small": "small", "medium": "medium", "large": "medium"},
-        "reviewer": {"small": "small", "medium": "medium", "large": "medium"},
-        "tester": {"small": "small", "medium": "small", "large": "medium"},
-        "resolver": {"small": "small", "medium": "small", "large": "small"},
-    }
 
 
 @dataclass
@@ -105,6 +73,11 @@ class RunnerConfig:
     image: str = "koi-agent:latest"
     cpus: str = "2"
     memory: str = "4g"
+    mounts: list | None = None  # real data for agents (see koi.mounts); None = not decided yet, [] = none
+    mount_copy_max_mb: int = 500  # a path bigger than this is not copied; it is mounted read-only
+    mounts_rw: bool = False  # allow `rw` mounts (per project only)
+    app_command: str = ""  # shell, run from the repo before the agent (docker only); "" = no app
+    app_url: str = ""  # where the app answers inside the container, e.g. http://localhost:3000
 
 
 @dataclass
@@ -114,7 +87,7 @@ class LimitsConfig:
     max_bounces: int = 3  # review/test rejections before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_background: int = 2  # non-AI commands (tests, rule commands) that may run at once in the background pool
-    max_checks: int = 1  # full checks (after the tester) that run at once; the others wait their turn (no AI)
+    max_checks: int = 1  # full checks at once (only for tickets with different files); the others wait (no AI)
     verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
     max_merging: int = 2  # more tickets than this waiting in Merging hold new programmer/uiux starts (finish before starting)
     conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
@@ -198,6 +171,16 @@ class CodeConfig:
         "*.lock", "**/*.lock", "package-lock.json", "**/package-lock.json", "*.min.*", "**/*.min.*",
         "vendor/**", "**/vendor/**", "node_modules/**", "dist/**", "build/**", "**/migrations/**",
         "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"])
+
+
+PROOF_MODES = ("require", "warn", "off")
+
+
+@dataclass
+class ProofConfig:
+    mode: str = "require"  # require | warn | off: proof (or a no_proof reason) before review
+    run_command: str = ""  # how a user runs the product, e.g. `koi --help`, `npm start`
+    url: str = ""  # page to screenshot once run_command serves it
 
 
 @dataclass
@@ -287,6 +270,7 @@ class Config:
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     code: CodeConfig = field(default_factory=CodeConfig)
+    proof: ProofConfig = field(default_factory=ProofConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     skills: SkillsConfig = field(default_factory=SkillsConfig)
     sweep: SweepConfig = field(default_factory=SweepConfig)
@@ -294,7 +278,7 @@ class Config:
     auto_ideas: AutoIdeasConfig = field(default_factory=AutoIdeasConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
-    workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
+    workflow: Workflow = field(default_factory=lambda: preset("lean"))  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
     fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)
@@ -412,8 +396,22 @@ def _build(cls, data: dict[str, Any] | None):
     return cls(**data)
 
 
+def _yaml_off(value: Any) -> Any:
+    """YAML 1.1 reads an unquoted `off` as False; enum modes take it as "off"."""
+    return "off" if value is False else value
+
+
+def _build_proof(raw: Any) -> ProofConfig:
+    p = _build(ProofConfig, raw)
+    p.mode = _yaml_off(p.mode)
+    if p.mode not in PROOF_MODES:
+        raise ValueError(f"proof.mode must be one of {', '.join(PROOF_MODES)}, not {p.mode!r}")
+    return p
+
+
 def _build_issues(raw: Any) -> IssuesConfig:
     i = _build(IssuesConfig, raw)
+    i.mode = _yaml_off(i.mode)
     if i.mode not in ("off", "mirror"):
         raise ValueError(f"issues.mode must be off or mirror, not {i.mode!r}")
     if i.provider not in ("", "github", "gitea", "gitlab", "forgejo"):
@@ -592,7 +590,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         name = (own.get("project") or {}).get("name", project.stem)
     else:
         name = project
-    raw = deep_merge({k: v for k, v in defaults.items() if k != "project"}, own)
+    raw = deep_merge(fold_raw({k: v for k, v in defaults.items() if k != "project"}), fold_raw(own))
     proj = raw.get("project") or {}
     roles = {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()}
     for role, overrides in (raw.get("roles") or {}).items():
@@ -622,11 +620,12 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         billing=_build(BillingConfig, _legacy_billing(raw.get("billing"))),
         runner=_build(RunnerConfig, raw.get("runner")),
         limits=_build(LimitsConfig, raw.get("limits")),
-        git=_build(GitConfig, raw.get("git")),
+        git=_build(GitConfig, git_section(raw)),
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
         code=_build(CodeConfig, raw.get("code")),
+        proof=_build_proof(raw.get("proof")),
         mcp=mcp,
         skills=skills,
         workflow=_build_workflow(raw.get("workflow"), mcp.parsed(), set(skills_mod.discover())),
@@ -657,6 +656,9 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("runner.kind must be 'docker' or 'local'")
     if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
         raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
+    from koi import mounts as mounts_mod
+    mounts_mod.validate(cfg.runner.mounts)
+    cfg.runner.mounts_rw = mounts_mod.project_rw(own)
     if with_secrets:
         cfg.secrets = load_secrets(name)
     return cfg
@@ -744,7 +746,7 @@ limits:
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
   max_background: 2         # long non-AI commands (tests, git refresh) running at once beside the agents (min 1)
-  max_checks: 1             # full checks running at once (each uses verify_cpus); more slow each other down until they time out
+  max_checks: 1             # full checks at once, only for tickets with different files (each uses verify_cpus)
   verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
   max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
@@ -766,12 +768,14 @@ git:
   release_ask_model: true    # unclear cases: ask the small model (never releases on a model error)
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
-  verify_command: {verify}   # run on the merged code before pushing; empty = skip
   verify_related_first: true # pytest verify: run tests related to the change first (fail fast), the full suite always follows
   open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a compare link
   integrate_early: true      # after each merge, merge work_branch into the other in-flight ticket branches
   # conflict_rules:          # generated files: on a merge conflict take the base version and rebuild it
   #   - {{ glob: "docs/api/*.md", command: "make api-docs" }}
+
+commands:                    # how to check, run and deploy the project
+  verify: {verify}   # run on the merged code before pushing; empty = skip
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
   small: haiku               # programmer/uiux use sonnet even for large tickets (cheap by default)
@@ -793,9 +797,15 @@ brain:                       # project brain: short markdown notes agents read f
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
   # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
 
+# proof:                    # run the change like a user before review
+#   mode: require            # require | warn | off
+#   run_command: ""          # how a user runs the product, e.g. koi --help
+#   url: ""                  # page to screenshot once run_command serves it
+
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN
 
+# workflow: standard         # default: lean (builder + diff review); standard = planner to tester pipeline
 # sweep:                     # test sweeps while paused (on by default)
 #   enabled: false           # false = never sweep
 # lane:                      # solo lane for small, normal-risk tickets (on by default)

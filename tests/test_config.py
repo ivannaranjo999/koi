@@ -5,7 +5,7 @@ import pytest
 def test_cheap_defaults_and_overrides():
     from koi import config as c
     assert c.DEFAULT_ROLES["programmer"].max_turns == 30 and c.DEFAULT_ROLES["uiux"].max_turns == 30
-    assert c.DEFAULT_ROLES["reviewer"].max_turns == 15 and c.DEFAULT_ROLES["tester"].max_turns == 15
+    assert c.DEFAULT_ROLES["reviewer"].max_turns == 25 and c.DEFAULT_ROLES["tester"].max_turns == 15
     assert c.DEFAULT_ROLES["planner"].max_turns == 40 and c.DEFAULT_ROLES["resolver"].max_turns == 30
     r = c._default_routing()
     assert r["programmer"]["large"] == r["uiux"]["large"] == "medium" and r["planner"]["large"] == "large"
@@ -163,3 +163,27 @@ def test_template_has_commented_sweep_and_lane():
     assert "# sweep:" in text and "#   solo: false" in text
     d = yaml.safe_load(text)
     assert "sweep" not in d and "lane" not in d
+
+
+def test_proof_section_loads(tmp_path):
+    cfg = _load_yaml(tmp_path, "proof: {mode: warn, run_command: 'koi --help'}\n")
+    assert (cfg.proof.mode, cfg.proof.run_command, cfg.proof.url) == ("warn", "koi --help", "")
+
+
+def test_proof_default_is_require(tmp_path):
+    assert _load_yaml(tmp_path).proof.mode == "require"
+
+
+def test_proof_bad_mode_raises(tmp_path):
+    import pytest
+    with pytest.raises(ValueError):
+        _load_yaml(tmp_path, "proof: {mode: sometimes}\n")
+
+
+def test_unquoted_off_loads_as_off(tmp_path):
+    import pytest
+    assert _load_yaml(tmp_path, "proof:\n  mode: off\n").proof.mode == "off"
+    assert _load_yaml(tmp_path, "proof:\n  mode: 'off'\n").proof.mode == "off"
+    assert _load_yaml(tmp_path, "issues:\n  mode: off\n").issues.mode == "off"
+    with pytest.raises(ValueError):
+        _load_yaml(tmp_path, "proof:\n  mode: on\n")

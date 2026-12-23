@@ -11,6 +11,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
+from koi import role_shell
+
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
 
 # Roles whose file is the whole system prompt (no `_common.md`: no tickets, documentation or brain duties).
@@ -120,7 +122,10 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 has_stages: bool = False, has_code_skeleton: bool = False,
                 mcp_servers: Sequence[tuple[str, str]] = (), solo: bool = False,
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
-                followups: bool = False, continued: bool = False) -> str:
+                followups: bool = False, continued: bool = False,
+                proof: tuple[str, str] | None = None, has_data: bool = False,
+                data_is_original: bool = False, app_url: str | None = None,
+                commands: Sequence[str] | None = None) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -148,6 +153,13 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if brain_missing and role == "planner":
         lines.append("- This project has no brain yet (no Brief.md). Make the first new ticket \"Build the project brain\" "
                      "(see your role instructions).")
+    if has_data:  # only with runner.mounts: other prompts stay byte for byte
+        lines.append(f"- Real data for this run: see {root}/ctx/data.md " +
+                     ("(some paths are the originals: do not change or delete them unless the ticket asks)."
+                      if data_is_original else "(copies; changes never reach the original)."))
+    if app_url is not None:  # only when an app is started: other prompts stay byte for byte
+        where = f"The app runs at {app_url}" if app_url else "The app was started"
+        lines.append(f"- {where} (log: {root}/ctx/app.log); open it with koi-shot.")
     if rules_files:
         lines.append("- Follow the project's rules in: " + ", ".join(rules_files))
     if has_diff:
@@ -164,6 +176,14 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         f"- {root}/out/handoff.md",
         f"- {root}/out/result.json",
     ]
+    if proof is not None:  # (run_command, url), coding runs with proof on: other prompts stay byte for byte
+        run_command, url = proof
+        lines += ["", "Proof before review: run what you changed like a user and save the output in out/proof/ "
+                      '(screenshots in out/shots/ count); or set "no_proof": "<why>" in result.json.']
+        if run_command:
+            lines.append(f"How to run the product: `{run_command}`")
+        if url:
+            lines.append(f"Page to check: {url} (koi-shot)")
     if solo:  # only for solo-lane tickets: other prompts stay byte for byte
         lines += ["", "Solo lane: this ticket is small and not sensitive, so you plan, build and test it yourself and "
                       "no reviewer follows. Keep the change minimal. If the scope turns out bigger or sensitive, stop "
@@ -182,6 +202,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     elif browser is False:
         lines += ["", "This agent image has no `koi-shot`: do not plan or promise screenshot checks; "
                       "raise one human action for a visual check."]
+    if commands:  # only roles without the whole shell: other prompts stay byte for byte
+        lines += ["", role_shell.prompt_line(commands)]
     if followups:  # only for the last AI stage: other prompts stay byte for byte
         lines += ["", "Optional: if you saw real problems in the project's code outside this ticket, list them as "
                       "`followups` in result.json: up to 5 of `{\"title\", \"why\", \"where\", \"kind\": "
@@ -197,7 +219,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         if continued:
             lines.append("This is a continued run: earlier handoffs hold the progress so far. Read them and "
                          "carry on from the next step; do not start over.")
-    if role == "planner":
+    if role in ("planner", "builder"):  # the working directory is repo/, so the paths must be absolute
         lines.append(f"- {root}/out/tickets/*.md (only if you split the work)")
         lines.append(f"- {root}/out/project-summary.md (only if it is missing or out of date)")
     return "\n".join(lines) + "\n"

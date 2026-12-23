@@ -10,6 +10,7 @@ from pathlib import Path
 
 from koi import config as config_mod, paths, prompt
 from koi.board import STATUSES, Board  # noqa: F401  (tests use cli.STATUSES)
+from koi.broken_tickets import BrokenTicketError
 from koi.commands.daemon import (  # noqa: E402,F401
     cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, cmd_down, _dash_lan_info,
     cmd_dash, _dash_pair, cmd_project, _gate_info, _speed_facts, cmd_status,
@@ -27,7 +28,7 @@ from koi.commands.maintenance import (  # noqa: E402,F401
 )
 
 from koi.commands.config_cmd import (  # noqa: E402,F401
-    CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input, _config_rows,
+    CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input, _config_rows, _config_table,
     _config_list, _config_edit, _config_menu, cmd_config,
 )
 from koi.commands.role_cmd import _role_file, cmd_role  # noqa: E402,F401
@@ -243,7 +244,8 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
             "preset": "switch to a preset: `koi workflow preset NAME` (`--move-to STAGE` for removed stages)",
         },
         "arg": {
-            "standard": "today's pipeline (the default)",
+            "standard": "planner, programmer, reviewer, tester, merge",
+            "lean": "one builder session, a small diff review, merge (the default)",
             "solo": "plan, then build: no review or test stages",
             "strict": "standard plus a security review after review",
             "docs-only": "plan, write, review: no test stage",
@@ -337,6 +339,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         return int(args.fn(args) or 0)
+    except BrokenTicketError as e:
+        print(f"koi: {e}\nfix: {e.hint}", file=sys.stderr)
+        return 1
     except KeyError as e:
         msg = str(e.args[0])
         hint = _hint_for(msg)

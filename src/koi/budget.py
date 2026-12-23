@@ -121,12 +121,17 @@ class SubscriptionBudget:
             resume = max(resets) if resets else None
             # the window that ends last is the real blocker (T-377)
             cause_w = max(over, key=lambda w: w.resets.timestamp() if w.resets else float("-inf"))
-            return Gate(0, f"usage {u.summary()} reached the {stop_at:.0f}% line", resume, "stop_line",
-                        f"Paused: usage {u.summary()} reached the {stop_at:.0f}% line "
+            stop = Gate(0, f"usage {u.summary(raw=True)} reached the {stop_at:.0f}% line", resume, "stop_line",
+                        f"Paused: usage {u.summary(raw=True)} reached the {stop_at:.0f}% line "
                         f"(billing.reserve_for_me: {b.reserve_for_me * 100:.0f}% kept for you)",
                         setting="billing.reserve_for_me",
-                        numbers=f"usage {u.summary()} reached the {stop_at:.0f}% line",
+                        numbers=f"usage {u.summary(raw=True)} reached the {stop_at:.0f}% line",
                         window="session" if cause_w is u.session else "week", line=round(stop_at))
+            paced, _ = self._pace_gate(u)
+            if paced and paced.allowed == 0 and resume and paced.resume_at and paced.resume_at > resume:
+                paced.also = "; ".join(x for x in (stop.numbers, paced.also) if x)
+                return paced  # pacing holds koi longer than the line: name the blocker that ends last
+            return stop
         paced, covered = self._pace_gate(u)
         if paced and paced.allowed == 0:
             return paced
@@ -135,17 +140,17 @@ class SubscriptionBudget:
         fixed = max((w.pct for w in rest), default=0.0)
         if fixed >= slow_at:
             top = max(rest, key=lambda w: w.pct, default=None)  # None: pacing covers all, slow_at 0
-            return Gate(1, f"usage {u.summary()}: slowing to 1 agent", kind="slow_band",
-                        message=f"Slowed to 1 of {b.max_parallel} agents: usage {u.summary()} is within "
+            return Gate(1, f"usage {u.summary(raw=True)}: slowing to 1 agent", kind="slow_band",
+                        message=f"Slowed to 1 of {b.max_parallel} agents: usage {u.summary(raw=True)} is within "
                                 f"{b.slow_band * 100:.0f}% of the {stop_at:.0f}% line (billing.slow_band)",
                         setting="billing.slow_band",
-                        numbers=f"usage {u.summary()} is within {b.slow_band * 100:.0f}% of the {stop_at:.0f}% line",
+                        numbers=f"usage {u.summary(raw=True)} is within {b.slow_band * 100:.0f}% of the {stop_at:.0f}% line",
                         window="" if top is None else "session" if top is u.session else "week",
                         line=None if top is None else round(stop_at))
         if paced:
             return paced
-        return Gate(b.max_parallel, f"usage {u.summary()}", kind="full",
-                    message=f"Running all {b.max_parallel} agents: usage {u.summary()}")
+        return Gate(b.max_parallel, f"usage {u.summary(raw=True)}", kind="full",
+                    message=f"Running all {b.max_parallel} agents: usage {u.summary(raw=True)}")
 
     def _pace_gate(self, u: usage_mod.Usage) -> tuple[Gate | None, set[int]]:
         """`even` pacing of the session (5 h) and/or week (7 d) windows, per `billing.pace`.

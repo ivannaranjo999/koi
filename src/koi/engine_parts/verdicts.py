@@ -6,7 +6,7 @@ from typing import Any
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
-from koi.engine_parts.common import CODING_ROLES, MAX_INFRA_FAILURES
+from koi.engine_parts.common import BUILD_ROLES, build_role, MAX_INFRA_FAILURES
 
 
 class VerdictsMixin:
@@ -62,7 +62,7 @@ class VerdictsMixin:
             self._needs_human(t, why)
             return
         tstage = self.cfg.workflow.get(target)
-        if tstage is not None and tstage.kind == "agent" and tstage.roles and tstage.roles[0] in CODING_ROLES:
+        if tstage is not None and tstage.kind == "agent" and tstage.roles and tstage.roles[0] in BUILD_ROLES:
             self._bounce(t, why, kind=kind, target=target)
             return
         loops = dict(t.meta.get("loops") or {})
@@ -91,7 +91,7 @@ class VerdictsMixin:
 
     def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress") -> None:
         self._clear_merge_ctx(t.id)
-        self._judge(t.id, CODING_ROLES, 0)
+        self._judge(t.id, BUILD_ROLES, 0)
         bounces = int(t.meta.get("bounces") or 0) + 1
         extra: dict = {}
         if kind == "docs":  # still a bounce, but it does not escalate the tier past medium
@@ -100,9 +100,9 @@ class VerdictsMixin:
         if bounces >= self.cfg.limits.max_bounces:
             self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)", **extra)
             self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row",
-                         floor_role=t.role if t.role in CODING_ROLES else "programmer")
+                         floor_role=build_role(t, self.cfg.workflow))
         else:
-            self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'}")
+            self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {build_role(t, self.cfg.workflow)}")
             self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind})
 
     def _conflict(self, t: Ticket, why: str, base_sha: str | None = None) -> None:
@@ -115,7 +115,7 @@ class VerdictsMixin:
             key = f"conflict_base:{t.id}"
             last = self.store.get(key)
             self.store.set(key, base_sha)
-            role = t.role if t.role in CODING_ROLES else "programmer"
+            role = build_role(t, self.cfg.workflow)
             if last and last != base_sha:
                 rkey = f"conflict_races:{t.id}"
                 races = int(self.store.get(rkey) or 0) + 1
@@ -133,7 +133,7 @@ class VerdictsMixin:
             self._needs_human(self.board.get(t.id), f"{why}, {n} times in a row")
         else:
             self.board.update(t.id, status="in_progress", conflicts=n, attempts=0,
-                              log=f"{why}, back to the {t.role if t.role in CODING_ROLES else 'programmer'} to rebase")
+                              log=f"{why}, back to the {build_role(t, self.cfg.workflow)} to rebase")
 
     def _infra_fail(self, t: Ticket, role: str, reason: str) -> None:
         """The agent never ran properly (Docker, start error, machine): no attempt, no judging, no escalation, no replan."""
@@ -174,18 +174,23 @@ class VerdictsMixin:
 
     def _replan(self, t: Ticket, why: str, floor_role: str | None = None) -> None:
         """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
-        self._judge(t.id, "planner", 0)
+        ideas = self.cfg.workflow.get("backlog")
+        lean = ideas is not None and ideas.roles[:1] == ["builder"]
+        who = "builder" if lean else "planner"
+        self._judge(t.id, who, 0)
         replans = int(t.meta.get("replans") or 0)
         if replans >= self.cfg.limits.max_replans:
             self._needs_human(t, f"{why} (already re-planned {replans}x)", return_to=t.status)
             return
+        advice = ("Write a corrected, more concrete plan, then build it." if lean
+                  else "Write a corrected, more concrete plan. Split the ticket if it is too big.")
         self.board.add_handoff(t.id, "coordinator", (
-            f"# {t.id} · coordinator\n## Why this ticket is back with the planner\n{why}\n\n"
-            "## What the planner should do\n- Read every handoff, including reviewer and tester reports.\n"
+            f"# {t.id} · coordinator\n## Why this ticket is back with the {who}\n{why}\n\n"
+            f"## What the {who} should do\n- Read every handoff, including reviewer and tester reports.\n"
             "- Answer any open questions yourself as the product owner. Choose the simplest reasonable option and "
             "write the decision down. Ask a human only for money, security, legal, privacy or irreversible or "
             "public actions (then set \"human_only\": true in result.json).\n"
-            "- Write a corrected, more concrete plan. Split the ticket if it is too big. Work already on the "
+            f"- {advice} Work already on the "
             "branch is kept; say what to keep or undo.\n"))
         role = floor_role or (t.role if t.role in self.cfg.roles else "programmer")
         floors: dict = {}  # normal routing again, unless the failure was about model quality: then floor that role only
@@ -203,7 +208,7 @@ class VerdictsMixin:
         self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0, stalled=0,
                           replans=replans + 1, infra_failures=0,
                           min_tiers=floors, min_tier="", floor_why=fwhy,
-                          log=f"back to the planner: {why}")
+                          log=f"back to the {who}: {why}")
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 

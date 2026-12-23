@@ -532,3 +532,10 @@ def test_slow_band_covering_the_whole_line_with_no_window_left_does_not_crash(cf
     b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: usage.Usage(), clock=lambda: NOW)
     gate = b.gate()
     assert gate.allowed == 1 and gate.window == "" and gate.line is None
+
+
+def test_pacing_that_ends_after_the_line_is_the_named_blocker(cfg, tmp_path):
+    """T-377: session over the line (resets within hours) while the week is paced for days: the week holds koi."""
+    g = _weekly(cfg, tmp_path, 60, 2, session=95, resets=_WEND).gate()
+    assert g.allowed == 0 and (g.cause, g.window) == ("week_pace", "week")
+    assert "session 95%" in g.also  # the other cause stays in the details

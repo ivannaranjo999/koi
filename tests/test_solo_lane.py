@@ -79,5 +79,5 @@ def test_defaults_notice_once(cfg):
     before = e.board.get(t.id).status
     e._defaults_notice()
     e._defaults_notice()
-    assert [r["kind"] for r in e.store.events(50)].count("defaults") == 1
+    assert sum("solo lane" in r["message"] for r in e.store.events(50)) == 1
     assert e.board.get(t.id).status == before

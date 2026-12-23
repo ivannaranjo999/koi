@@ -54,7 +54,7 @@ def agents_line(cfg, store, alive: bool, gate_info, speed) -> str:
     if not alive:
         return f"0 of {mx} (koi is stopped; start it with koi up -d)"
     info = ops.speed_info(gate_info, running=running, mx=mx, paused=False, same_file=_int(sp.get("same_file")) or 0,
-                          uncapped=sp.get("uncapped"), ready=_int(sp.get("ready")))
+                          uncapped=sp.get("uncapped"), ready=_int(sp.get("ready")), held=sp.get("held"))
     if info["cause"] == "full":
         return f"{running} of {mx}"
     return plain(info["text"])
@@ -120,7 +120,7 @@ def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, g
         ("Usage", usage_line(usage, cfg)),
         ("Tickets", counts_line(board)),
         ("Needs you", f"{len(needs)} (koi todo)" if needs else "none"),
-        ("Broken", [plain(b.describe()) for b in broken] or None),
+        ("Broken", [plain(b.describe_fix()) for b in broken] or None),
         ("Warnings", warnings(cfg, store) or None),
     ])
     parts = [head]

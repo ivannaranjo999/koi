@@ -146,7 +146,8 @@ def test_speed_usage_line_and_unknown_usage_and_api_cap():
 
 
 def test_speed_paused_by_you():
-    assert _detail(None, 0, 2, paused=True).startswith("Paused by you.")
+    assert ops.speed_info(None, 0, 2, paused=True)["text"] == "Paused by you."
+    assert "koi resume" in _detail(None, 0, 2, paused=True)
     assert ops.speed_info(_pace("week_pace"), paused=True)["cause"] == "paused"  # your pause wins
 
 

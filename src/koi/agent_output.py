@@ -6,6 +6,7 @@ from pathlib import Path
 import yaml
 
 from koi import board
+from koi.broken_tickets import broken_from
 
 
 def check_tickets(out: Path) -> str | None:
@@ -14,7 +15,7 @@ def check_tickets(out: Path) -> str | None:
         try:
             board.parse(path.read_text())
         except (yaml.YAMLError, ValueError) as e:
-            b = board._broken_from(path, e)
+            b = broken_from(path, e)
             return f"out/tickets/{path.name}{f' line {b.line}' if b.line else ''}: {b.error}"
         except OSError:
             continue

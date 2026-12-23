@@ -22,7 +22,7 @@ def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
     for name in ([project] if project else config_mod.projects()):
         try:
             for d in Store(common.load_project(name).db_path).decisions(normalize_id(ticket) if ticket else None, limit):
-                out.append({**d, "project": name, "text": ops.decision_text(d, ticket=False), "ts": _iso_local(d["ts"])})
+                out.append({**d, "project": name, "text": ops.decision_text(d, ticket=False, raw=True), "ts": _iso_local(d["ts"])})
         except Exception:
             if project:
                 raise
@@ -119,7 +119,8 @@ def overhead_view(name: str) -> dict:
     """Overhead of the last 7 days for the dashboard panel; `summary` is null when there is no data."""
     cfg = common.load_project(name)
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).isoformat()
-    rep = overhead.report(Store(cfg.db_path), Board.for_config(cfg), since)
+    rep = overhead.report(Store(cfg.db_path), Board.for_config(cfg), since, repo=cfg.repo,
+                          work_branch=cfg.git.work_branch)
     return {"summary": overhead.summary(rep), "report": rep, "text": overhead.report_text(rep)}
 
 

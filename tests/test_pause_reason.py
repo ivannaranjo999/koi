@@ -3,7 +3,7 @@ import datetime as dt
 import json
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
-from koi import ops, pause, queue
+from koi import ops, pause, queue, times
 from koi.budget import Gate
 from koi.store import Store
 from koi.web import api_board, server
@@ -118,4 +118,6 @@ def test_cli_api_overview_and_queue_give_the_same_headline(cfg):
         "projects": {}, "speed": {"running": 0, "max": 2, "pause": p}}))
     api = api_board.overview()["speed"]["text"]
     cli = ops.speed_info(None, running=0, mx=2, pause=p)["text"]
-    assert api == cli == queued and api.startswith("Paused: week usage ahead of pace. Resuming ")
+    assert api == queued and times.localize(api) == cli  # the API keeps the UTC time token
+    assert cli.startswith("Paused: week usage ahead of pace. Resuming ")
+    assert queue.render_text(queue.load(e.store)).splitlines()[0].endswith(f". {cli}")

@@ -8,7 +8,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import gitclean, gitops, routines
+from koi import gitclean, gitops, merge_queue, routines
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import integrate_statuses
 
@@ -19,8 +19,8 @@ class IntegrateMixin:
                         wait: bool = True) -> dict[str, str]:
         """Merge the work branch INTO every other in-flight ticket branch (no AI, never forced, never rebased).
 
-        Tickets with a running agent are skipped (their workspace owns the branch) and remembered in the
-        `integrate_pending` state key; `finish_run` retries them when their run ends. `only` limits the pass
+        Tickets with a running agent (their workspace owns the branch) or a running full check are skipped and
+        remembered in the `integrate_pending` state key; `finish_run` / `_finish_check` retry them when their run ends. `only` limits the pass
         to those ticket ids. With `wait=False` the git work goes to the background pool (`refresh:<id>`,
         `poll_background` applies it) and a ticket's result is "queued" (or "busy"/"running" as below).
         Returns {ticket id: "clean" | "conflict" | "uptodate" | "busy" | "error" | "queued"}."""
@@ -40,7 +40,7 @@ class IntegrateMixin:
                 if only is not None and t.id in only:
                     pending.discard(t.id)
                 continue
-            if t.id in busy:
+            if t.id in busy or t.id in self._checks:  # a running check keeps its tip
                 pending.add(t.id)
                 results[t.id] = "busy"
                 continue
@@ -166,20 +166,21 @@ class IntegrateMixin:
 
     def _merge_order(self, base: str) -> list[Ticket]:
         """Ready tickets in the order they are merged: bugs/hotfixes, then clean merges, then conflicted ones
-        (board order within each group), so one conflict waiting for the resolver starves nobody."""
+        (`merge_queue.sort_key` within each group), so one conflict waiting for the resolver starves nobody."""
         ready = [t for t in self.board.tickets() if t.status == "ready_to_merge" and t.meta.get("branch")]
         for gone in set(self._parked_merge) - {t.id for t in ready}:
             self._unpark_merge(gone)
         if len(ready) < 2:
             return ready
 
-        def rank(t: Ticket) -> int:
+        def rank(t: Ticket) -> tuple:
+            key = merge_queue.sort_key(t, self._hotfix_lane(t))
             if self._resolver_budget_spent(t.id):
-                return -1  # resolver budget spent: lands next, without a resolver (T-307)
+                return -1, key  # resolver budget spent: lands next, without a resolver (T-307)
             urgent = t.kind == "bug" or self._hotfix_lane(t)
             conflicted = (t.id in self._parked_merge
                           or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
-            return (0 if urgent else 1) * 2 + (1 if conflicted else 0)
+            return (0 if urgent else 1) * 2 + (1 if conflicted else 0), key
         ordered = sorted(ready, key=rank)
         for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back (T-308)
             ids = [t.id for t in ordered]
