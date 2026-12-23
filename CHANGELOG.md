@@ -3,10 +3,12 @@
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
+## v0.10.25 (2026-12-23)
+- T-399: a run's repo copy, data snapshots and home folder are now removed on every ending, also when koi hits an error while processing the run or the run fails to start; its commits are saved first. At startup koi removes copies left behind by earlier ended runs.
+
 ## v0.10.24 (2026-12-23)
 - T-397: a `T-*.md` file without a header or `id`, with an `id` that does not match its name, or with the number of another ticket is reported as a broken ticket (`koi status`, dashboard banner, `koi doctor`) with the file name and its own fix, never shown as an empty card that says "not found".
 
-- T-399: a run's repo copy, data snapshots and home folder are now removed on every ending, also when koi hits an error while processing the run or the run fails to start; its commits are saved first. At startup koi removes copies left behind by earlier ended runs.
 
 ## v0.10.23 (2026-12-23)
 
