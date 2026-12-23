@@ -23,8 +23,7 @@ EMPTY_NOTE = {
     "gates": "none shown (project settings: pass -p NAME)",
 }
 
-_KEYS = {"git.verify_command": "commands", "git.check_command": "commands",
-         "git.auto_merge": "gates", "git.release": "gates"}  # a human OK before merge or release
+_KEYS = {"git.auto_merge": "gates", "git.release": "gates"}  # a human OK before merge or release
 _GROUPS = {"brain": "knowledge", "mcp": "tools", "skills": "tools"}
 
 
@@ -58,7 +57,7 @@ def effective_check_command(check: str | None, verify: str | None, ci_found: Cal
 
 def detected(repo: Path | None, key: str, value: Any, origin: str, verify: str = "") -> tuple[Any, str]:
     """(value, origin), with origin "detected" when koi works the value out itself. Later stages add keys."""
-    if key != "git.check_command" or origin != "built-in default" or repo is None or not Path(repo).is_dir():
+    if key != "commands.check" or origin != "built-in default" or repo is None or not Path(repo).is_dir():
         return value, origin
 
     def ci_found() -> bool:

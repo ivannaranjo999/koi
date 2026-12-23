@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, mounts as mounts_mod, paths, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -42,6 +42,7 @@ TYPES = ("int", "float", "bool", "str", "enum", "list_int", "list_str", "path", 
 GROUPS = {
     "billing": "subscription or API, agents at once, spending caps",
     "limits": "timeouts, attempts, how many agents and tickets at once",
+    "commands": "how to check, run and deploy the project",
     "git": "branches, push, pull requests, merging, releases",
     "models": "which Claude model each tier and role uses",
     "notifications": "Telegram",
@@ -125,7 +126,7 @@ LABELS = {
     "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
     "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
     "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
-    "git.base_branch": "Base branch", "git.verify_command": "Verify command", "git.check_command": "Check command",
+    "git.base_branch": "Base branch", "commands.verify": "Verify command", "commands.check": "Check command",
     "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
     "OPENAI_API_KEY": "OpenAI API key for codex",
     "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
@@ -273,7 +274,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "push": ("bool", "git", "push branches that pass review and tests", {}),
         "open_pr": ("bool", "git", "open a PR when GITHUB_TOKEN is set (only when auto_merge is off)", {}),
         "auto_merge": ("bool", "git", "merge by itself once review and tests pass", {}),
-        "verify_command": ("str", "git", "run on the merged code before pushing (null: skip)", {"nullable": True}),
+        "verify_command": ("str", "commands", "run on the merged code before pushing (null: skip)", {"nullable": True}),
         "co_author": ("str", "git", "Co-authored-by credit on commits: \"Name <email>\" (e.g. a GitHub noreply address) "
                       "instead of the requester's git identity, or off for none (null: the requester)",
                       {"nullable": True}),
@@ -283,8 +284,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "verify_related_first": ("bool", "git", "pytest verify: run the tests related to the change first (a failure "
                                  "stops at once); the full suite always follows", {}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
-        "check_command": ("str", "git", "full check koi runs once on the ticket branch after the tester passes, "
-                          "without AI (empty: auto, `koi ci-check` when the repo has CI, else verify_command; off: none; merge skips its verify only when the check ran it)", {}),
+        "check_command": ("str", "commands", "full check koi runs once on the ticket branch after the tester passes, "
+                          "without AI (empty: auto, `koi ci-check` when the repo has CI, else commands.verify; off: none; merge skips its verify only when the check ran it)", {}),
         "check_timeout_min": ("int", "git", "minutes the check may run (0: verify_timeout_min)", {"min": 0}),
         "delete_merged_branch": ("bool", "git", "delete a ticket branch after it is merged", {}),
         "self_update": ("bool", "git", "this project is koi itself: pull and restart after merging", {}),
@@ -434,7 +435,8 @@ def _build_registry() -> dict[str, Setting]:
                        "their own reported cost; `command` stages are never gated; absent = no run cap", "general"))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
-            add(f"{section}.{name}", "project", spec, _default(cls, name))
+            key = settings_aliases.canonical(f"{section}.{name}")
+            add(key, "project", spec, _default(cls, name))
     for name, spec in _LEARNING.items():
         add(f"models.learning.{name}", "project", spec, _default(config_mod.LearningConfig, name))
     routing = config_mod._default_routing()
@@ -466,6 +468,7 @@ def find(key: str) -> Setting:
         raise ValueError("unknown setting 'max_parallel': it was split. Use billing.max_parallel (agents at once "
                          "per project; machine-wide default with --scope global_default) or max_agents_total "
                          "(cap across all projects).")
+    key = settings_aliases.canonical(key)
     if key in REGISTRY:
         return REGISTRY[key]
     close = difflib.get_close_matches(key, list(REGISTRY), n=3)
@@ -691,6 +694,15 @@ def _lookup(data: Any, path: list[str]) -> tuple[bool, Any]:
     return True, data
 
 
+def _lookup_named(data: Any, path: list[str]) -> tuple[bool, Any]:
+    """_lookup, falling back to the key's old names in the same file."""
+    for p in (path, *settings_aliases.old_paths(path)):
+        present, value = _lookup(data, p)
+        if present:
+            return True, value
+    return False, None
+
+
 def get(scope: str, name: str | None, key: str) -> dict:
     """{key, value, default, is_default, set, restart}. For secrets only {key, secret, set, is_default}: the
     value is never returned. `set` means the key is in the file; `value` falls back to the default."""
@@ -704,7 +716,7 @@ def get(scope: str, name: str | None, key: str) -> dict:
         data = yaml.safe_load(text) if text else None
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
-    present, value = _lookup(data, _path_for(s, scope))
+    present, value = _lookup_named(data, _path_for(s, scope))
     if not present:
         value = s.default
     return {"key": s.key, "value": value, "default": s.default, "is_default": value == s.default,
@@ -758,10 +770,12 @@ def apply_changes(scope: str, name: str | None, changes: dict[str, Any]) -> Path
             new = yamledit.env_unset(new, s.key) if value is RESET else yamledit.env_set(new, s.key, value)
         elif value is RESET:
             new = yamledit.delete_key(new, _path_for(s, scope))
-            if scope == "global_default":
-                new = _prune_empty(new, ["defaults", *s.path[:-1]])
+            if scope == "global_default" or settings_aliases.old_names(s.key):
+                new = _prune_empty(new, _path_for(s, scope)[:-1])
         else:
             new = yamledit.set_value(new, _path_for(s, scope), value)
+        if scope not in SECRET_SCOPES:
+            new = settings_aliases.drop_old(new, _path_for(s, scope), yamledit.delete_key, _prune_empty)
     if new != old and scope in ("global", "global_default"):
         new = _migrate_legacy(new)
     if new == old:
@@ -855,7 +869,7 @@ def read_path(scope: str, name: str | None, path: list[str]) -> tuple[bool, Any]
         data = yaml.safe_load(text) if text else None
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
-    return _lookup(data, path)
+    return _lookup_named(data, path)
 
 
 class _IndentedDumper(yaml.SafeDumper):
