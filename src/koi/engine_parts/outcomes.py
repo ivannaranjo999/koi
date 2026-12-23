@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, gitops
+from koi import codesize, gitops, investigation
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -20,7 +20,18 @@ class OutcomesMixin:
         out = workdir / "out"
         if (out / "project-summary.md").exists():
             shutil.copy(out / "project-summary.md", self.board.summary_path)
+        found = investigation.read(out)
+        if found:
+            self.board.set_body(t.id, investigation.with_section(self.board.get(t.id).body, found),
+                                log="planner: investigation recorded")
         new_files = sorted((out / "tickets").glob("*.md"))
+        if not new_files and investigation.normalize_resolution(result.get("resolution")) == "not_a_bug":
+            why = str(result.get("summary") or "").strip() or "no explanation given"
+            self.board.update(t.id, status="done", resolution="not_a_bug", attempts=0,
+                              log="planner: closed as not a bug")
+            self._decide("investigate", "not_a_bug", why, t.id)
+            self.notify(f"{t.id} “{t.title}” was closed as not a bug: {why}", t.id, kind="planned", push=False)
+            return
         if new_files:
             created = self._import_tickets(t, new_files)
             self.board.update(t.id, status="split", attempts=0,
