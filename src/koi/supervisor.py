@@ -156,7 +156,9 @@ class Supervisor:
                 except Exception:
                     print(f"[koi] supervisor error: {traceback.format_exc(limit=4)}", file=sys.stderr, flush=True)
                 if self.restart_requested:
-                    return RESTART_EXIT  # runs keep going; the new process adopts them
+                    for e in self.engines.values():
+                        self._guard(e, e.stop_background)
+                    return RESTART_EXIT  # agent runs keep going; the new process adopts them
                 self.stop_event.wait(self.gcfg.tick_seconds)
             for e in self.engines.values():
                 e.shutdown()

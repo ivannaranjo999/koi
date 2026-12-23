@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-458: fixed a false "Docker cannot start containers" alert after koi restarted itself during merge tests. koi now stops its own test containers (merge tests, full checks, sweeps) when it stops or restarts, removes a leftover one before the same job starts, and never treats a taken container name as a broken Docker. Container names now include the project and koi install, so two projects with the same ticket or run number no longer collide.
 
 ## v0.10.30 (2026-12-23)
 - Fixed: a run that ends on Claude's usage limit ("You've hit your 5-hour limit") is no longer counted as a failed attempt. koi recognises Claude's own limit signal instead of only the wording, pauses until that limit resets, and the ticket continues by itself; before, tickets used up their attempts in seconds and landed in Needs you.

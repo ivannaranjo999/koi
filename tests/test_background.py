@@ -62,15 +62,25 @@ def test_limits_default_and_yaml():
 
 
 def test_docker_stop_command_and_named_container():
-    r = DockerRunner(config_mod.RunnerConfig())
-    with mock.patch("koi.runners.docker.subprocess.run") as run:
-        run.return_value = subprocess.CompletedProcess([], 0, "", "")
+    r = DockerRunner(config_mod.RunnerConfig(), "demo")
+    j1 = f"koi-verify-{r.owner}-j1"
+    seen = []
+
+    def docker(args, **kw):
+        if args[1] == "run" and j1 in args:  # stopped while it runs
+            r.stop_command("other")
+            r.stop_command("j1")
+        seen.append(args)
+        return subprocess.CompletedProcess(args, 0, "", "")
+    with mock.patch("koi.runners.docker.subprocess.run", side_effect=docker) as run:
         r.run_command(__import__("pathlib").Path("/x"), "true", 5, name="j1")
-        assert "koi-verify-j1" in run.call_args[0][0]
+        assert j1 in run.call_args[0][0]
         r.run_command(__import__("pathlib").Path("/x"), "true", 5)
         assert any(a.startswith("koi-verify-") for a in run.call_args[0][0])
-        r.stop_command("j1")
-        assert run.call_args[0][0] == ["docker", "rm", "-f", "koi-verify-j1"]
+        assert [a for a in seen if a[1] == "rm"] == [["docker", "rm", "-f", j1]]
+        n = len(seen)
+        r.stop_command("j1")  # nothing runs any more: no docker call
+        assert len(seen) == n
 
 
 def test_local_run_and_stop_command(tmp_path):
