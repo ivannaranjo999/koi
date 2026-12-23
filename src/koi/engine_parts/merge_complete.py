@@ -119,7 +119,8 @@ class MergeCompleteMixin:
         p0 = time.monotonic()
         self._landing = t.id
         try:
-            gitops.publish_merge(repo, ws, info, remote, g.work_branch)
+            with self.showing("merge", [m.id for m in members]):
+                gitops.publish_merge(repo, ws, info, remote, g.work_branch)
         except gitops.GitError:
             if remote:
                 gitops.fetch_remote(repo, remote)

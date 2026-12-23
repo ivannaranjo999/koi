@@ -70,3 +70,30 @@ def test_later_is_retried_sooner_than_the_schedule(engine):
     assert jobs.run_due(engine, T0 + dt.timedelta(hours=23)) is None
     assert jobs.run_due(engine, T0 + dt.timedelta(hours=24))
     assert jobs.status(engine, T0)[0]["next_run"].startswith("2026-01-03")
+
+
+def _listed(engine):
+    return [(r["role"], r["name"], r["ai"]) for r in engine.activities()]
+
+
+def test_worker_job_is_listed_while_its_thread_runs(engine):
+    go = threading.Event()
+    reg("w", fn=lambda e, d: go.wait(5) and "done", alongside=True)
+    jobs.run_due(engine, T0, showing=engine.showing)
+    with engine.showing("merge", ["T-001"]):  # a step of the loop beside it
+        assert _listed(engine) == [("job", "w", False), ("merge", "step:merge:T-001", False)]
+    assert _listed(engine) == [("job", "w", False)]
+    go.set()
+    wait(engine)
+    assert _listed(engine) == []  # ended: not listed, even before the next tick stores its outcome
+    assert jobs.run_due(engine, T0) == "w: ok: done"
+
+
+def test_stopping_koi_unlists_a_worker_job(engine, request):
+    go = threading.Event()
+    request.addfinalizer(go.set)
+    reg("w", fn=lambda e, d: go.wait(5), alongside=True)
+    jobs.run_due(engine, T0)
+    assert _listed(engine)
+    engine.stop_background()
+    assert _listed(engine) == []

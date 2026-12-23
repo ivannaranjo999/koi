@@ -1,6 +1,7 @@
 """T-410: every wait names the limit that causes it, with its setting, and every surface names the same one."""
 
 import json
+import threading
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
 from koi import limit_reasons, ops, queue, speed
@@ -66,13 +67,16 @@ def test_every_surface_names_the_same_limit(cfg):
     assert want in text and "when a planner run ends / when a programmer run ends" in text
 
 
-def test_check_waits_for_the_check_slot_not_an_agent(cfg):
+def test_check_waits_for_the_check_slot_not_an_agent(cfg, request):
     cfg.limits.max_checks = 1
     e = _engine(cfg)
     a, b = (e.board.create(n, status="testing", role="tester") for n in "AB")
     for t in (a, b):
         e.store.set(f"check:{t.id}", json.dumps({"sha": "x", "tree": "y", "cmd": "true", "tries": 0, "after": 0}))
     e._checks.add(a.id)
+    done = threading.Event()
+    request.addfinalizer(done.set)
+    e.background.submit(f"check:{a.id}", lambda: done.wait(30), ticket_id=a.id)
     e.tick()
     snap = _snap(e)
     assert [r["id"] for r in snap["running"]] == [a.id] and snap["now"]["agents_used"] == 0
