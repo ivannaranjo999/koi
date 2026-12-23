@@ -3,6 +3,8 @@
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
+## v0.10.20 (2026-12-23)
+
 - T-417: ticket proof is now visible: `koi show` has a Proof section, the dashboard ticket view shows proof images and text (or why there is none), and board cards carry a `proof` / `no proof` badge.
 - T-282: `koi init` and `koi doctor` now find the test command in multi-line `run: |` blocks of CI files (same parser as CI detection), including `\` continuation lines, and GitLab files with custom tags such as `!reference` are read.
 
