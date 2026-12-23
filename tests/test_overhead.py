@@ -195,18 +195,6 @@ def test_merge_timing_text_orders_steps_and_marks_sub_second():
     assert merge_timing_text("not a dict") == "" and merge_timing_text({"kind": "merge"}) == ""
 
 
-def test_resolver_runs_saved_counts_replayed_and_kept(env):
-    store, board = env
-    store.decision("merge", "merged", "a", "T-1", {"conflict": "replayed"})
-    store.decision("merge", "merged", "b", "T-2", {"conflict": "resolver", "kept_resolution": True})
-    store.decision("merge", "merged", "c", "T-3", {"conflict": "resolver"})
-    store.decision("merge", "merged", "d", "T-4", None)
-    rep = overhead.report(store, board)
-    assert rep["resolver_runs_saved"] == 2
-    assert "Resolver runs saved: 2" in overhead.report_text(rep)
-    assert overhead.resolver_runs_saved(store, "2999-01-01T00:00:00+00:00") == 0
-
-
 def test_ticket_resolver_counter_and_fallback(env):
     store, _ = env
     assert overhead.ticket_resolver(store, "T-1", 3) is None
@@ -230,7 +218,7 @@ def test_resolver_block_weekly_spend_and_redone(env):
     assert b == {"weekly_cost": 0.25, "redone_resolutions": 2}
     assert overhead.resolver_block(store, now=T0 + dt.timedelta(days=9))["weekly_cost"] == 0
     assert "Resolver spend (7 days): $0.25; redone resolutions: 2" in overhead.report_text(
-        {"stages": [], "resolver_runs_saved": 0, "resolver": b})
+        {"stages": [], "resolver": b})
 
 
 def test_why_shows_resolver_line(env):

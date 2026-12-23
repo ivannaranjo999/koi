@@ -60,24 +60,17 @@ def test_zero_means_unlimited(cfg, tmp_path):
     assert e._resolver_runs(t.id)["runs"] == 51
 
 
-def test_no_resolver_while_not_the_head_then_at_the_head(cfg, tmp_path):
+def test_the_clean_ticket_lands_before_the_conflict_is_solved(cfg, tmp_path):
     e, t, _ = _conflicted(cfg, tmp_path)
-    clean = _clean_ticket(e, cfg)  # merges cleanly: it is the head
-    e.merge(t)
+    cfg.git.verify_command = "make test"
+    clean = _clean_ticket(e, cfg)
+    e.sync_remote()
+    assert list(e._merges) == [clean.id] and "another merge" in e._parked_merge[t.id]["why"]
+    assert e._finish_first() == [t.id] and e.runner.started == []  # the next free slot is kept for it
     settle(e)
-    assert e.runner.started == []
-    t2 = e.board.get(t.id)
-    assert t2.status == "ready_to_merge" and "waits for its turn to be resolved" in t2.path.read_text()
-    e.merge(e.board.get(t.id))  # logged once
+    e.sync_remote()
     settle(e)
-    assert e.board.get(t.id).path.read_text().count("waits for its turn to be resolved") == 1
-    e.sync_remote(force=True)  # the clean one lands, then the conflicted one is the head
-    settle(e)
-    e.sync_remote(force=True)
-    settle(e)
-    assert e.board.get(clean.id).status == "done"
-    assert _roles(e) == ["resolver"]
-    assert e.store.get(f"merge_wait:{t.id}") is None
+    assert e.board.get(clean.id).status == "done" and _roles(e) == ["resolver"]
 
 
 def test_integrate_conflict_does_not_start_the_resolver(cfg, tmp_path):

@@ -108,21 +108,16 @@ def test_hotfix_verify_runs_in_the_background(cfg, tmp_path):
     assert git("cat-file", "-t", "v0.1.1", cwd=remote) == "tag"
 
 
-def test_three_ready_tickets_prepare_in_parallel_up_to_the_limit_then_land_one_by_one(cfg, tmp_path):
+def test_three_ready_tickets_are_tested_and_land_one_by_one(cfg, tmp_path):
     from test_merge_parked import _clean_ticket
-    cfg.limits.max_background = 2
     e, t, remote = _pending(cfg, tmp_path)
     c1, c2 = _clean_ticket(e, cfg, "One"), _clean_ticket(e, cfg, "Two")
     e.sync_remote(force=True)
     _wait_started(e)
-    assert len(e._merges) == 2  # limit: the third waits
-    assert all(c["ws"].exists() and c["ws"].name == f"merge-{c['ticket']}" for c in e._merges.values())
-    assert len({c["ws"] for c in e._merges.values()}) == 2
-    cfg.limits.max_background = 3
-    e.sync_remote(force=True)
-    assert len(e._merges) == 3
+    assert list(e._merges) == [t.id]
     e.runner.command_gate.set()
-    for _ in range(6):  # the first to land moves the base: the others prepare again, then land
+    for _ in range(3):  # each one starts at the tick after the one before it landed
         settle(e)
+        e.sync_remote()
     assert [e.board.get(x.id).status for x in (t, c1, c2)] == ["done"] * 3
-    assert not e._merges
+    assert not e._merges and len(e.runner.verified) == 3

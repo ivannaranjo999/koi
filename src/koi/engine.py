@@ -100,14 +100,11 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
         self._parked_merge: dict[str, dict] = {}  # ready tickets waiting for the conflict resolver (memory only)
-        self._waiting_turn: set[str] = set()  # conflicted ready tickets behind another merge (memory only)
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
         self._merges: dict[str, dict] = {}
-        self._kept_resolution: set[str] = set()  # ticket ids whose resolved merge survived a moved base
         self._lane_held: set[str] = set()  # ready tickets waiting for an overlapping check or a merge slot
         self._landing: str | None = None  # ticket whose merge is being pushed right now (memory only, for the dashboard)
-        self._prep_base: dict[str, str | None] = {}  # ticket id -> base sha its merge workspace started from
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
         self.issue_provider = None  # tests inject a provider; None = built from issues.* and the git remote
         self.mirror = None  # koi.issues.mirror.Mirror once built (issues.mode: mirror)

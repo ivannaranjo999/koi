@@ -52,13 +52,9 @@ class HotfixMixin:
         gitops.git("add", "-A", cwd=ws)
         gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
         if g.verify_command:
-            if self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version):
-                return False  # tests run in the background; `_complete_hotfix` finishes the release
-            cmd, cpus = self._verify_plan(ws, related=False)
-            code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
-        else:
-            code, output = 0, ""
-        return self._complete_hotfix(t, ws, remote, rel, tag, version, code, output)
+            self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version)
+            return False  # tests run in the background; `_complete_hotfix` finishes the release
+        return self._complete_hotfix(t, ws, remote, rel, tag, version, 0, "")
 
     def _complete_hotfix(self, t: Ticket, ws: Path, remote: str | None, rel: str, tag: str, version: str,
                          code: int, output: str) -> bool:
@@ -69,6 +65,9 @@ class HotfixMixin:
         changelog = ws / "CHANGELOG.md"
         if code != 0 and self._infra_command(code, output, t.id):
             self.store.event("runner_gate", "hotfix tests could not start (Docker); the hotfix waits", t.id)
+            return False
+        if code == 124:
+            self._merge_timed_out(t)
             return False
         if code != 0:
             self._judge(t.id, "reviewer", 0)

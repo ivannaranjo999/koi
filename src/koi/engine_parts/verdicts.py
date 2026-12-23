@@ -90,7 +90,6 @@ class VerdictsMixin:
             self.store.event("learning_error", f"could not record run quality: {e}", tid)
 
     def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress") -> None:
-        self._clear_merge_ctx(t.id)
         self._judge(t.id, BUILD_ROLES, 0)
         bounces = int(t.meta.get("bounces") or 0) + 1
         extra: dict = {}

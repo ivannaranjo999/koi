@@ -76,8 +76,6 @@ CODES: dict[str, CodeInfo] = {
     "check_lane": CodeInfo("Full check waits for the same files", "check", "🧪"),
     "no_role": CodeInfo("No agent for this stage", "other", "•"),
     "merge_lane": CodeInfo("One merge lands at a time", "merge", "🔀"),
-    "merge_slots": CodeInfo("No free merge slot", "merge", "🔀"),
-    "merge_load": CodeInfo("Machine too busy to merge", "merge", "🔀"),
     "merge_check": CodeInfo("Merge is being verified", "merge", "🧪"),
     "parked_resolver": CodeInfo("Waiting for the conflict resolver", "merge", "🔧"),
     "ships_with": CodeInfo("Waits for its ships_with partners", "merge", "🔗"),

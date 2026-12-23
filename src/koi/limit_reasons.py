@@ -9,11 +9,11 @@ from __future__ import annotations
 from typing import Any, Iterable
 
 SETTING = {"role_limit": "roles.{role}.max_parallel", "check_slot": "limits.max_checks",
-           "wip_full": "limits.max_merging", "merge_slots": "limits.max_background",
+           "wip_full": "limits.max_merging",
            "no_slot": "billing.max_parallel", "agents_total": "max_agents_total",
            "same_files": "limits.max_same_file", "plan_ahead": "limits.plan_ahead"}
 LABEL = {"role_limit": "Role limit", "check_slot": "Check slot", "wip_full": "Merging limit",
-         "merge_slots": "Merge slot", "no_slot": "Agent limit", "agents_total": "Agent limit of all projects",
+         "no_slot": "Agent limit", "agents_total": "Agent limit of all projects",
          "same_files": "Same-file cap", "plan_ahead": "Plan-ahead limit"}
 # Limits that keep an agent from starting, strongest first. Within a tier the one that holds most tickets leads.
 # plan_ahead and check_slot come last: the first follows from builds that wait, the second holds no agent.
@@ -30,7 +30,6 @@ def reason(code: str, used: int, limit: int, role: str = "", who: Iterable[str] 
         "role_limit": (f"{role} limit: {used}/{limit} running", f"when a {role} run ends"),
         "check_slot": (f"no free check slot, {used}/{limit} in use{by}", "when a full check ends"),
         "wip_full": (f"{used} tickets wait in Merging, limit {limit}", "when the Merging queue shrinks"),
-        "merge_slots": (f"no free merge slot, {used}/{limit} in use{by}", "when a merge in flight ends"),
         "no_slot": (f"all {limit} agent slots are busy", "when an agent finishes"),
         "agents_total": (f"{used} of {limit} agents in use (all projects)", "when an agent finishes"),
     }[code]

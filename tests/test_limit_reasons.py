@@ -132,8 +132,6 @@ def test_failed_start_is_not_called_a_busy_slot(cfg, monkeypatch):
 
 
 def test_merge_slot_and_merging_limit_name_their_setting():
-    assert limit_reasons.reason("merge_slots", 2, 2, who=["T-2", "T-1"])["text"] \
-        == "no free merge slot, 2/2 in use: T-1, T-2 (limits.max_background)"
     assert limit_reasons.reason("wip_full", 3, 2)["text"].endswith("limit 2 (limits.max_merging)")
 
 

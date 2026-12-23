@@ -52,7 +52,6 @@ class QueueStateMixin:
         ready = [t for t in self.board.tickets() if t.status == "ready_to_merge"]
         if ready:
             in_check = {m for c in self._merges.values() for m in c["members"]} | set(self._merges)
-            slot_free = self._merge_slot_free()
             blocker = self._resolver_blocker() if self._parked_merge else None
         for t in ready:
             def hold(code, text, clears="", data=None):
@@ -83,13 +82,6 @@ class QueueStateMixin:
             elif self._landing:
                 hold("merge_lane", f"one lane: {self._landing} is landing", f"{self._landing} has landed",
                      {"waits_for": [str(self._landing)]})
-            elif self._merges and not slot_free and len(self._merges) >= max(1, self.cfg.limits.max_background):
-                r = limit_reasons.reason("merge_slots", len(self._merges), max(1, self.cfg.limits.max_background),
-                                         who=self._merges)
-                hold("merge_slots", r["text"], r["clears_when"], r["data"])
-            elif self._merges and not slot_free:
-                hold("merge_load", f"{', '.join(sorted(self._merges))} already merging and the machine is overloaded",
-                     "when a merge in flight ends or the load drops")
             elif self._merges:
                 hold("merge_lane", f"one lane: {', '.join(sorted(self._merges))} merging", "that merge ends",
                      {"waits_for": sorted(self._merges)})

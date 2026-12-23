@@ -66,12 +66,10 @@ class ResolverMixin:
             self._decide("merge", "parked", text, t.id)
 
     def _unpark_merge(self, ticket_id: str) -> None:
-        self._waiting_turn.discard(ticket_id)
         if self._parked_merge.pop(ticket_id, None) is not None or self.store.get(f"merge_parked:{ticket_id}"):
             self.store.set(f"merge_parked:{ticket_id}", None)
 
-    def _start_resolver(self, t: Ticket, members: list[Ticket], at: int, ws: Path, files: list[str],
-                        resolved: dict[str, dict]) -> str:
+    def _start_resolver(self, t: Ticket, members: list[Ticket], at: int, ws: Path, files: list[str]) -> str:
         """Start a resolver run IN the mid-merge ws (moved into the run's repo/). Returns "started", "later"
         (paused, no free slot: the merge is retried later) or "exhausted" (tries used up: the programmer)."""
         m = members[at]
@@ -113,7 +111,7 @@ class ResolverMixin:
             (ctx / "prompt.md").write_text(prompts.resolver_prompt(m.id, root, files, self.cfg.git.verify_command))
             self.store.set(key, json.dumps({
                 "tries": tries, "run": run_id, "trigger": t.id, "members": [x.id for x in members], "at": at,
-                "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre, "resolved": resolved}))
+                "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre}))
             handle = self.runner.start(spec)
         except Exception as e:
             self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
@@ -151,19 +149,6 @@ class ResolverMixin:
         """`limits.max_resolver_runs` reached (0 = unlimited): the ticket merges without a resolver."""
         n = self.cfg.limits.max_resolver_runs
         return n > 0 and self._resolver_runs(tid)["runs"] >= n
-
-    def _is_merge_head(self, t: Ticket, members: list[Ticket]) -> bool:
-        """Is this merge first in the merge queue (`_merge_order`)? Only the head may start a resolver.
-        Tickets that wait for ships_with partners cannot land and are skipped; a group is the head when any
-        member is."""
-        ids = {t.id} | {m.id for m in members}
-        for x in self._merge_order(self.cfg.git.work_branch):
-            if x.id in ids:
-                return True
-            if self.ship_state(x)[1]:
-                continue
-            return False
-        return True
 
     def _resolver_model(self, t: Ticket, tries: int) -> str:
         """Resolver tier: routing (small by default) plus one tier per failed try. A fixed role model wins."""
@@ -232,7 +217,7 @@ class ResolverMixin:
 
     def _finish_resolver(self, run, t: Ticket, stats: StreamStats, result: dict, interrupted: bool,
                          timed_out: bool, lost: bool) -> None:
-        """A resolver run ended: check it, then go on with the merge in its workspace (verify, push)."""
+        """A resolver run ended: check it, then save the solved conflict in the ticket's branch and merge it."""
         workdir, ws = Path(run["workdir"]), Path(run["workdir"]) / "repo"
         out = workdir / "out"
         key = f"resolver:{t.id}"
@@ -280,32 +265,31 @@ class ResolverMixin:
         if problem:
             self._resolver_failed(t, problem)
             return
-        extra = conflicts.extra_changes(ws, state["pre"])
-        diff = gitops.git("show", "--cc", "--format=", "HEAD", cwd=ws, check=False)[-20000:]
-        resolved = dict(state.get("resolved") or {})
-        resolved[t.id] = {"how": "resolver", "extra": extra, "diff": diff, "files": state.get("files") or [],
-                          "base_ids": state.get("base_ids") or []}
-        self._record_pair(t.id, list(state.get("base_ids") or []), list(state.get("files") or []))
-        self._conflict_event(t.id, "resolver", list(state.get("files") or []),
-                             f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
-                             f"tries={int(state.get('tries') or 0) + 1} extra={'yes' if extra else 'no'}")
-        self.store.set(key, json.dumps({"tries": int(state.get("tries") or 0), "files": state.get("files") or []}))
-        g = self.cfg.git
-        remote = g.remote if gitops.has_remote(self.cfg.repo, g.remote) else None
+        files, base_ids = list(state.get("files") or []), list(state.get("base_ids") or [])
+        tries = int(state.get("tries") or 0)
         try:
-            trigger = self.board.get(str(state.get("trigger") or t.id))
-            self._merge_from(trigger, members, ws, int(state["at"]) + 1, remote, resolved)
+            extra = conflicts.extra_changes(ws, state["pre"])
+            diff = gitops.git("show", "--cc", "--format=", "HEAD", cwd=ws, check=False)[-20000:]
+            self._save_resolution(t, ws, "resolver", files, base_ids,
+                                  f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
+                                  f"tries={tries + 1} extra={'yes' if extra else 'no'}")
         except gitops.GitError as e:
-            self.notify(f"{t.id}: auto-merge failed after the conflict was resolved, will retry: {e}", t.id,
-                        kind="error")
+            self.store.set(key, json.dumps({"tries": tries}))
+            self.notify(f"{t.id}: could not save the solved conflict, will retry: {e}", t.id, kind="error")
+            return
+        self.store.set(key, json.dumps({"tries": tries, "files": files}))
+        if extra:
+            self._note_resolution_extra(t.id, {"extra": extra, "diff": diff, "base_ids": base_ids},
+                                        gitops.git("rev-parse", "HEAD", cwd=ws))
+        self.merge(self.board.get(str(state.get("trigger") or t.id)))
 
     def _note_resolution_extra(self, tid: str, r: dict, sha: str) -> None:
         """The resolver changed lines outside the conflict hunks: tell the human and leave the resolution diff
-        as a handoff on the merged ticket and the base-side tickets (the merge is final, nothing is blocked)."""
+        as a handoff on the ticket and the base-side tickets (nothing is blocked)."""
         files = ", ".join(r.get("extra") or [])
         text = (f"# {tid} · coordinator\n## Resolution diff\nkoi's conflict resolver changed lines outside the "
-                f"conflict hunks while merging {tid} ({sha[:12]}): {files}. resolution_extra=True. "
-                "Review it; the merge is already in.\n\n```diff\n" + str(r.get("diff") or "") + "\n```\n")
+                f"conflict hunks while solving the conflict of {tid} ({sha[:12]}): {files}. resolution_extra=True. "
+                "Review it; koi merges it when the tests pass.\n\n```diff\n" + str(r.get("diff") or "") + "\n```\n")
         for oid in [tid] + [b for b in r.get("base_ids") or [] if b != tid]:
             try:
                 self.board.get(oid)

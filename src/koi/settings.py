@@ -243,9 +243,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "learn_turns": ("bool", "limits", "size each run's turn cap from past runs of the same role and complexity "
                         "(the role's max_turns is the floor); off = fixed cap", {}),
         "max_turns_cap": ("int", "limits", "highest learned turn cap (0 = 3x the role's max_turns)", {"min": 0}),
-        "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background; also the "
-                           "number of ready tickets prepared for merging at once (each in its own workspace and "
-                           "verify container; landing is one at a time)",
+        "max_background": ("int", "limits", "non-AI commands (tests, rule commands) running at once in the background "
+                           "(merges are always tested one at a time)",
                            {"min": 1}),
         "max_checks": ("int", "limits", "full checks (after the tester) running at once; the others wait their turn "
                        "without AI. Above 1 only tickets with different files are checked side by side. Each uses verify_cpus; "

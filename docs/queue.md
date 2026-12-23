@@ -131,8 +131,6 @@ A ticket's merge reasons come in this order of checks.
 | `ships_with` | `ships_with` partners are not ready yet (`data.partners`) |
 | `auto_merge_off` | `git.auto_merge` is false: needs you to merge |
 | `docker_gate` | Docker is down: no merge can start (blocks: merge) |
-| `merge_slots` | all `limits.max_background` merges in flight |
-| `merge_load` | a merge is in flight and the machine is overloaded |
 | `merge_retry` | an earlier attempt did not finish; koi retries next tick |
 | `release_wait` | `blocks: release`, global: the release decision is wait (or `git.release` is manual) |
 | `release_failed` | `blocks: release`: the last release attempt failed |

@@ -4,41 +4,29 @@ import pytest
 
 from conftest import git, settle
 from test_conflicts import _replace, _scenario, resolving_agent
-from test_merge_land import _events, _race_once
+from test_merge_land import _events
 
 
 def _restart(e):
-    e._prep_base.clear()
-    e._kept_resolution.clear()
     e._parked_merge.clear()
     e._merges.clear()
 
 
-def _run(cfg, tmp_path, monkeypatch, drop_ctx):
+def test_a_restart_during_the_tests_keeps_the_solved_conflict(cfg, tmp_path):
     cfg.git.verify_command = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
-    _race_once(cfg, monkeypatch, {"other.txt": "x\n"})
-    assert e.merge(t) is False  # the resolver runs
-    assert e.store.get(f"merge_ctx:{t.id}")
+    e.merge(t)
     settle(e)
-    _restart(e)
-    if drop_ctx:
-        e.store.set(f"merge_ctx:{t.id}", None)
-    e.check_runs()
-    for _ in range(8):
+    _restart(e)  # while the resolver runs
+    e.check_runs()  # its result is saved in the branch, and the tests start
+    e.background.cancel_all(lambda key: None)
+    _restart(e)  # while the tests run
+    e.sync_remote(force=True)
+    for _ in range(3):
         settle(e)
-    return e, t, remote
-
-
-@pytest.mark.parametrize("drop_ctx", [False, True])
-def test_restart_between_resolver_and_push_keeps_the_resolution(cfg, tmp_path, monkeypatch, drop_ctx):
-    e, t, remote = _run(cfg, tmp_path, monkeypatch, drop_ctx)
-    assert e.board.get(t.id).status == "done"
-    assert len(e.runner.started) == 1
-    assert "resolved merge kept" in " ".join(_events(e, t.id))
-    assert "other.txt" in git("ls-tree", "-r", "--name-only", "main", cwd=remote)
-    assert e.store.get(f"merge_ctx:{t.id}") is None
+    assert e.board.get(t.id).status == "done" and len(e.runner.started) == 1
+    assert "base and feature" in git("show", "main:app.py", cwd=remote)
 
 
 def test_unmoved_base_push_failure_still_raises(cfg, tmp_path, monkeypatch):

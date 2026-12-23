@@ -143,7 +143,6 @@ class IntegrateMixin:
                 self.board.update(t.id, conflict_with_base=True,
                                   log=f"branch conflicts with {g.work_branch} ({files}); left unchanged")
                 self.store.event("integrate_conflict", f"{branch} conflicts with {g.work_branch}: {files}", t.id)
-            # no merge from here (T-307): the resolver starts only when the ticket is the head of the merge queue
             return status
         changes = {"conflict_with_base": False} if t.meta.get("conflict_with_base") else {}
         if status == "uptodate":
@@ -226,7 +225,11 @@ class IntegrateMixin:
                 elif g.auto_merge:
                     if t.id in self._parked_merge and self._resolver_blocker():
                         continue  # still waiting for the resolver: the others go first
-                    self.merge(t)  # an earlier auto-merge did not finish: try again
+                    self.merge(t)
+                    if (self._merges and t.id not in self._merges and self.cfg.limits.conflict_resolver
+                            and not self._hotfix_lane(t)
+                            and gitops.merges_cleanly(self.cfg.repo, branch, base) is False):
+                        self._park_merge(t, "another merge is being tested")  # keeps the next free slot for it
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
                     self.publish(t)  # an earlier push failed (e.g. no access yet): try again
         self._check_conflicts(base)
