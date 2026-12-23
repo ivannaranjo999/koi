@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from koi import cli, config as config_mod, doctor, paths, projects, usage
+from koi import cli, config as config_mod, doctor, gates, paths, projects, usage
 from koi.board import Board
 from koi.commands import cli_help
 from koi.kai import inside
@@ -131,6 +131,18 @@ def test_todo(proj, capsys):
     assert "Flip a switch" in capsys.readouterr().out
     assert cli.main(["todo", "done", t.id, "A1"]) == 0
     assert "resolved" in capsys.readouterr().out
+
+
+def test_gates(proj, capsys):
+    board = Board.for_config(proj)
+    assert cli.main(["-p", "demo", "workflow", "preset", "design"]) == 0
+    ids = [board.create("Card", "", status="approve").id for _ in range(2)]
+    for tid in ids:
+        board.update(tid, gate=gates.new_gate(None, "approve", [], None, "2026-12-23T10:00:00+00:00"))
+    for argv in (["todo"], ["todo", "show", ids[0], "G1"], ["todo", "done", ids[0], "G1"],
+                 ["todo", "answer", ids[1], "G1", "smaller"]):
+        assert cli.main(["-p", "demo", *argv]) == 0, argv
+    assert [board.get(i).meta["gate"]["state"] for i in ids] == ["approved", "answered"]
 
 
 def test_settings(proj):

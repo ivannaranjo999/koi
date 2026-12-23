@@ -18,9 +18,10 @@ from koi.commands.daemon import (  # noqa: E402,F401
 from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, cmd_set_status, cmd_actions, cmd_retry,
+    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, _skips_gate, cmd_set_status, cmd_retry,
     cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, cmd_edit,
 )
+from koi.commands.todo_cmd import cmd_actions  # noqa: F401
 from koi.commands.reports import (  # noqa: E402,F401
     cmd_usage, cmd_cost, _digest_usage, cmd_digest, cmd_issues, _jobs_engine, cmd_jobs, cmd_models,
     cmd_release, cmd_brain, cmd_logs,
@@ -203,9 +204,9 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
                         "show": "one routine's details and history: koi job show NAME",
                         "run": "run one now, ignoring its schedule: koi job run NAME"}},
     "actions": {"action": {"list": "show what agents asked you to do (default)",
-                           "show": "one item in full, with its data paths: koi todo show DATA A1",
-                           "resolve": "mark one done: koi todo done T-012 A1",
-                           "answer": 'answer a planner question: koi todo answer T-012 Q1 "text", or --defaults for all',
+                           "show": "one item in full: koi todo show DATA A1, or a gate: koi todo show T-012 G1",
+                           "resolve": "mark one done, or say OK: koi todo done T-012 A1 (gate: G1)",
+                           "answer": 'answer a planner question (Q1; --defaults for all) or send a gate (G1) back: koi todo answer T-012 Q1 "text"',
                            "apply": "write the setting it asks for, then mark it done: koi todo apply T-012 A1"}},
     "service": {"action": {
         "install": "start koi at login (systemd user unit) and start it now",

@@ -437,8 +437,8 @@ def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
     for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_ci, check_routines, check_issues, codesize.doctor_check):
         checks.extend(fn(cfg))
-    from koi import deploy_doctor, friction_doctor, local_probe, mounts_doctor, parity
-    checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + friction_doctor.check_friction(cfg) + deploy_doctor.check_deploy(cfg))
+    from koi import deploy_doctor, friction_doctor, gate_doctor, local_probe, mounts_doctor, parity
+    checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + friction_doctor.check_friction(cfg) + deploy_doctor.check_deploy(cfg) + gate_doctor.check_gates(cfg))
     return checks
 
 

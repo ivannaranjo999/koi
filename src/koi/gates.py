@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from koi import times
 from koi.board import Board, Ticket
 
 
@@ -34,7 +35,7 @@ def new_gate(before: dict | None, stage: str, checklist: list | None, run: int |
             "checklist": list(checklist or []), "text": "", "run": run}
 
 
-def _waiting(board: Board, tid: str, gid: str | None) -> tuple[Ticket, dict]:
+def waiting(board: Board, tid: str, gid: str | None) -> tuple[Ticket, dict]:
     t = board.get(tid)
     g, last = open_gate(t), current(t)
     if g and (gid is None or gid.strip().casefold() == str(g["id"]).casefold()):
@@ -49,7 +50,7 @@ def _waiting(board: Board, tid: str, gid: str | None) -> tuple[Ticket, dict]:
 
 def approve(board: Board, tid: str, gid: str | None = None) -> str:
     """Say OK: the engine passes the ticket on. ValueError: nothing waits (or not `gid`)."""
-    t, g = _waiting(board, tid, gid)
+    t, g = waiting(board, tid, gid)
     message = f"{g['id']} approved"
     board.update(t.id, log=f"human: {message}", gate={**g, "state": "approved"})
     return f"{t.id}: {message}"
@@ -58,7 +59,7 @@ def approve(board: Board, tid: str, gid: str | None = None) -> str:
 def answer(board: Board, tid: str, text: str, gid: str | None = None) -> str:
     """Say what to change: the engine sends the ticket back to the agent with `text`. ValueError as in `approve`,
     and for an empty text."""
-    t, g = _waiting(board, tid, gid)
+    t, g = waiting(board, tid, gid)
     text = (text or "").strip()
     if not text:
         raise ValueError(f"say what to change on {t.id} (to say OK: koi todo done {t.id} {g['id']})")
@@ -79,6 +80,23 @@ def describe(t: Ticket) -> str:
         return "waits for your OK"  # koi asks, or acts on the answer, at its next tick
     ok, back = commands(t, g)
     return f"waits for your OK ({g['id']}): {ok}, or {back}"
+
+
+def wait_note(t: Ticket) -> str:
+    """`waits for your OK since <time token>` while a gate is open, else ''; `times.localize` it for people."""
+    g = open_gate(t)
+    if g is None:
+        return ""
+    since = times.token(g.get("asked_at"))
+    return "waits for your OK" + (f" since {since}" if since else "")
+
+
+def skip_refusal(t: Ticket) -> str:
+    """Why `t` cannot be marked done by hand now (an open gate), else ''."""
+    g = open_gate(t)
+    if g is None:
+        return ""
+    return f"{t.id} waits for your OK: marking it done would skip the gate and the merge. To say OK: {commands(t, g)[0]}"
 
 
 def question(t: Ticket, g: dict) -> str:
