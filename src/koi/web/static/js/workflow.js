@@ -101,7 +101,7 @@ function wfReleased(r){
 }
 function renderWorkflow(focusId){
   const pane = $("#tab-workflow"); const d = WF.data; const kids = [];
-  kids.push(el("p",{class:"muted small"}, `Project ${WF.project}: ${d.source==="default"?"standard pipeline (no workflow: in the project file)":d.source==="preset"?"preset “"+d.preset+"”":"custom stages"}. Stage ids are ticket statuses; tickets pass through the stages in order via “on pass”. The running engine picks the change up live.`));
+  kids.push(el("p",{class:"muted small"}, `Project ${WF.project}: ${d.source==="default"?"lean pipeline (no workflow: in the project file)":d.source==="preset"?"preset “"+d.preset+"”":"custom stages"}. Stage ids are ticket statuses; tickets pass through the stages in order via “on pass”. The running engine picks the change up live.`));
   const presetSel = el("select",{id:"wfPreset","aria-label":"Load a preset (replaces the stages below, unsaved)"}, el("option",{value:""},"Load a preset…"), d.presets.map(p=>el("option",{value:p},p)));
   presetSel.addEventListener("change",async e=>{ if(!e.target.value) return;
     const name = e.target.value;

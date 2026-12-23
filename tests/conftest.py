@@ -9,6 +9,7 @@ import pytest
 
 from koi.config import Config
 from koi.runners import RunState
+from koi.workflow import preset
 
 
 @pytest.fixture(autouse=True)
@@ -95,6 +96,7 @@ def cfg(tmp_path, repo) -> Config:
     c.git.push = False
     c.sweep.enabled = False  # sweeps and the solo lane are on by default; tests opt in
     c.lane.solo = False
+    c.workflow = preset("standard")  # the default is lean; tests of other presets set their own
     return c
 
 
