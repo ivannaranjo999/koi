@@ -149,7 +149,8 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
 
 def report(store, cfg, now: dt.datetime | None = None, bug_ids: set[str] = frozenset()) -> dict:
     """What has been learned, for `koi models` and the dashboard: `rows` (one per tool/role/complexity/risk/model
-    with judged/total runs) and `picks` (what `choose` would pick now per role/complexity/risk) and `effort` (koi.effortstats). No explore roll.
+    with judged/total runs), `picks` (what `choose` would pick now per role/complexity/risk, no explore roll) and
+    `effort` (koi.effortstats).
     `bug_ids`: tickets of kind bug, they have their own effort level."""
     from koi import effort, effortstats
     from koi.config import TIERS
