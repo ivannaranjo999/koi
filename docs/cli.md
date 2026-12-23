@@ -23,7 +23,7 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). |
 | `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause or resume a project, or one ticket. `--force` also ignores a usage or budget pause. |
-| `koi todo` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: what agents asked a person to do. `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. |
+| `koi todo` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: what agents asked a person to do. `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. `koi todo show T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-todo)): `koi todo show DATA A1` lists them numbered, `koi todo apply DATA A1 [--only 1,3]` allows them, `koi todo done DATA A1` skips them for good. |
 
 ### Management commands
 

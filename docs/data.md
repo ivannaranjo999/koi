@@ -27,6 +27,32 @@ It prints a numbered list with size and why (`file:line`, never the line itself)
 
 Never proposed, besides the list below: `.env*` files (never even read), the repo itself or a folder above it, paths git tracks completely, dependency and build folders (`node_modules`, `.venv`, `vendor`, `dist`, ...), system folders (`/usr`, `/etc`, ...), top-level folders such as `/tmp`, koi's own folder, and a path inside an already proposed folder.
 
+## Choosing later (`koi todo`)
+A project where `runner.mounts` was never set gets one item in Needs you, `DATA A1` "Choose data for agents". koi looks with the same detection at the first tick after it starts and then once a day until it finds something; nothing found means no item. The list stays as it is until you answer. Agents work without the data meanwhile: nothing waits for your answer.
+
+```sh
+koi todo                               # DATA rows come after the ticket rows
+koi todo show DATA A1                  # the paths, numbered, with size and where koi saw them
+koi todo apply DATA A1                 # allow all (asks first; --yes skips the question)
+koi todo apply DATA A1 --only 1,3      # allow only these (`none` = no data)
+koi todo done DATA A1                  # no, and never ask again
+```
+
+Allowed paths are added to `runner.mounts` in the project's config, as snapshots, and used from the next run. With `runner.mounts` set (also `[]`) there is no such item.
+
+### Paths agents ask for
+An agent that misses a database or folder can name it in `result.json` and keeps working without it:
+
+```json
+"data_paths": [{"path": "~/data/shop.db", "why": "the report needs real orders"}]
+```
+
+Each new path becomes an item `DATA R1`, `R2`, ...: `koi todo apply DATA R1` adds it to `runner.mounts`, `koi todo done DATA R1` skips it. This also works with `runner.mounts: []`.
+
+- Each path is asked once, whichever ticket or agent names it. koi remembers skipped paths, dismissed proposals and paths left out with `--only`, and does not ask for them again; add one to `runner.mounts` yourself if you change your mind.
+- Not listed: secret paths (below), paths missing on this machine, the repo itself or a folder above it, koi's own folder, paths already in `runner.mounts` or in the open proposal, malformed entries, and more than 10 paths from one run.
+- koi tells you about new items in one message, at most once a day.
+
 ## What is never offered
 `~/.ssh`, `~/.gnupg`, `~/.claude`, `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.kube`, `~/.docker`, browser profiles, koi's `config/` folder, any `.env` / `*.env` file, any `docker.sock`, your whole home folder and `/`. A path that contains one of these is refused too, with the reason: `~`, or a folder with an `.env` file or a `docker.sock` anywhere inside (the reason names the file). A folder koi cannot read completely is refused. Paths missing on this machine are skipped.
 

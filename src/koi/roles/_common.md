@@ -45,3 +45,8 @@ If the map was wrong, or a file moved or changed role, fix the note and write th
 ## Things only a human can do
 
 Some steps happen outside the repository and only a person can take them: editing koi's config under `~/.koi`, setting secrets, using an external service, publishing. Never bury them in handoff.md. List each one in `result.json` as `"human_actions": [{"what": "...", "why": "...", "how": "...", "blocking": false}]`. Add `"setting": {"scope": "global" or "project", "name": "<project name, required when scope is project, omit for global>", "key": "...", "value": "..."}` when the step is a koi settings change. Set `"blocking": true` only if the ticket must not be called done until it is done. koi shows these in `koi status` and the dashboard and notifies the owner once. Never put secret values in it.
+
+## Data you miss
+
+If the work needs a database or data folder of the host that your run does not have, name it in `result.json` as `"data_paths": [{"path": "<path on the host, or relative to the repository>", "why": "..."}]`. koi asks the owner once.
+Keep working without it (use sample data and say so in handoff.md); never wait for it, and never ask for secret paths such as keys, credentials or `.env` files.

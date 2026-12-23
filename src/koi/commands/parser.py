@@ -143,10 +143,13 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cli.cmd_resume)
 
     s = add("todo", "what agents asked you to do (Needs you)",
-            epilog="Examples: koi todo | koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done)")
-    s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "done", "apply"], ["list", "resolve"]))
-    s.add_argument("id", nargs="?", help="ticket id (done, apply)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1 (done, apply)")
+            epilog="Examples: koi todo | koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
+                   "Rows of ticket DATA are data paths for agents: koi todo show DATA A1 | koi todo apply DATA A1 --only 1,3 "
+                   "| koi todo done DATA R2 (skip, never asked again)")
+    s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "show", "done", "apply"], ["list", "resolve"]))
+    s.add_argument("id", nargs="?", help="ticket id, or DATA (show, done, apply)")
+    s.add_argument("action_id", nargs="?", help="item id such as A1 (show, done, apply)")
+    s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
     s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
     s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"ls": "list", "done": "resolve"}), cmd="todo")

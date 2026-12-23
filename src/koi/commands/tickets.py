@@ -11,6 +11,7 @@ from koi import prompt
 from koi.board import Board
 from koi.board import normalize_id
 from koi import cli
+from koi.commands import data_todo
 
 
 def _idea_flow(args) -> tuple[str, str | None, int] | None:
@@ -141,7 +142,10 @@ def cmd_set_status(args, status: str, note: str) -> int:
 
 
 def cmd_actions(args) -> int:
-    board = Board.for_config(cli._cfg(args))
+    if data_todo.handles(args):
+        return data_todo.run(args)
+    cfg = cli._cfg(args)
+    board = Board.for_config(cfg)
     if args.action in ("resolve", "apply"):
         apply = args.action == "apply"
         if not args.id or not args.action_id:
@@ -168,7 +172,7 @@ def cmd_actions(args) -> int:
         return 0
     from koi import textfmt
 
-    rows = ops.open_human_actions(board)
+    rows = ops.open_human_actions(board) + data_todo.rows(cfg)
     if not rows:
         return textfmt.empty("Nothing to do: no open human actions.")
     if getattr(args, "verbose", False):

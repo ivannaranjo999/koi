@@ -168,7 +168,7 @@ def _is_sqlite(path: Path) -> bool:
         return False
 
 
-def _size(path: Path) -> int:
+def size_of(path: Path) -> int:
     if path.is_file():
         return path.stat().st_size
     total = count = 0
@@ -203,7 +203,7 @@ def detect(repo: Path, run=subprocess.run) -> list[Candidate]:
             if out is None:
                 continue
             kind = "folder" if real.is_dir() else "sqlite" if _is_sqlite(real) else "config"
-            kept.append((real, Candidate(out, kind, _size(real), f.source)))
+            kept.append((real, Candidate(out, kind, size_of(real), f.source)))
         except (OSError, RuntimeError):
             continue
     folders = {real for real, c in kept if c.kind == "folder"}
