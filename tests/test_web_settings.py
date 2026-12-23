@@ -33,6 +33,32 @@ def test_get_global_and_project_schema_grouped(web):
     assert call(web + "/api/projects/nope/settings")[0] == 404
 
 
+def test_places_on_items_and_detected_origin_t426(web, tmp_path):
+    p = json.loads(call(web + "/api/projects/webby/settings")[1])
+    assert [x["id"] for x in p["places"]] == ["commands", "gates", "rules", "data", "knowledge", "tools", "koi"]
+    assert [x["title"] for x in p["places"]][-1] == "How koi runs"
+    empty = {x["id"]: x["empty"] for x in p["places"]}
+    assert empty["rules"].startswith("none yet") and empty["commands"] is None
+    by = {s["key"]: s for s in p["settings"]}
+    assert all(s["place"] in empty for s in p["settings"])
+    assert by["commands.check"]["place"] == "commands" and by["git.auto_merge"]["place"] == "gates"
+    assert by["commands.check"]["origin"] == "built-in default"  # no CI, no verify command: nothing to detect
+    flows = tmp_path / "repos" / "webby" / ".github" / "workflows"
+    flows.mkdir(parents=True)
+    (flows / "ci.yml").write_text("on: push\njobs:\n  t:\n    runs-on: x\n    steps:\n      - run: pytest -q\n")
+    check = {s["key"]: s for s in json.loads(call(web + "/api/projects/webby/settings")[1])["settings"]}["commands.check"]
+    assert (check["origin"], check["value"], check["set_in_project"]) == ("detected", "koi ci-check", False)
+    g = json.loads(call(web + "/api/settings")[1])
+    assert all("place" in s for s in g["settings"]) and len(g["places"]) == 7
+
+
+def test_settings_page_groups_projects_by_place_t426():
+    html = page_source()
+    render = html[html.index("function renderSettings"):html.index("async function saveSettings")]
+    assert "d.project ? placeSections(d) : groupSections(d)" in render
+    assert "koi worked this out from the repo" in html and ".setempty" in assets.css_bundle().decode()
+
+
 def test_secrets_never_in_get_or_post_responses(web):
     status, body = post(web, "/api/settings", {"changes": {"ANTHROPIC_API_KEY": SECRET}})
     assert status == 200 and body["changed"]
