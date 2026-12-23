@@ -8,7 +8,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import conflicts, gitops, paths
+from koi import conflicts, gitops, paths, sweep
 from koi.board import Ticket
 
 
@@ -179,6 +179,7 @@ class MergeMixin:
         if not self._is_merge_head(t, members):
             if ws.exists():
                 gitops.abort_merge(ws)
+            self._waiting_turn.add(t.id)  # `_finish_first` resolves it as soon as the merge before it landed
             if not self.store.get(f"merge_wait:{t.id}"):
                 self.store.set(f"merge_wait:{t.id}", "1")
                 text = (f"conflict in {', '.join(rules.remaining)}: waits for its turn to be resolved "
@@ -232,6 +233,8 @@ class MergeMixin:
                               "members": [m.id for m in members], "base": self._merge_ctx(t.id).get("base"),
                               "verify_t0": time.monotonic(), **ctx}
         cmd, cpus = self._verify_plan(ws, related=kind == "merge")
+        self._merges[t.id].setdefault("related_first", kind == "merge" and self._verify_plan(ws, related=False)[0] != cmd)
+        cmd = ctx.get("rerun") or cmd
         timeout = g.verify_timeout_min * 60
         runner = self.runner
         if not self.background.submit(f"merge:{t.id}", lambda: runner.run_command(ws, cmd, timeout, name=name, cpus=cpus),
@@ -241,6 +244,27 @@ class MergeMixin:
         for m in members:
             self.board.update(m.id, log="merging: running tests")
         return True
+
+    def _rerun_failed(self, t: Ticket, members: list[Ticket], ctx: dict, output: str) -> bool:
+        """Tests failed on a merge whose conflict was resolved: before that resolution is thrown away, run only the
+        failed tests once more, alone. A test that fails only now and then must not cost a new resolution."""
+        if not ctx["resolved"] or ctx.get("rerun"):
+            return False
+        plan = sweep.confirm_command(self.cfg.git.verify_command or "", output, bool(ctx.get("related_first")))
+        if plan is None:
+            return False
+        cmd, ids = plan
+        if not self._submit_verify("merge", t, ctx["ws"], ctx["remote"], members=members, info=ctx["info"],
+                                   resolved=ctx["resolved"], tries=ctx.get("tries", 0),
+                                   timings=ctx.get("timings") or {}, rerun=cmd, rerun_ids=ids):
+            return False
+        self.store.event("merge", f"tests failed on the resolved merge, running them once more: {', '.join(ids)}", t.id)
+        return True
+
+    def _note_flaky(self, t: Ticket, ids: list[str]) -> None:
+        text = f"passed when run again, so the resolved merge is kept (unreliable test): {', '.join(ids)}"
+        self.store.event("merge", text, t.id)
+        self.board.update(t.id, log=f"merging: {text}")
 
     def poll_background(self) -> None:
         """Finish the merge or hotfix whose verify command ended (engine thread; called every tick)."""
@@ -283,6 +307,10 @@ class MergeMixin:
                     self._complete_hotfix(t, ws, ctx["remote"], ctx["rel"], ctx["tag"], ctx["version"], code, output)
                 else:
                     code, output = fin.result
+                    if code == 1 and self._rerun_failed(t, members, ctx, output):
+                        continue  # the merge waits for the failed tests alone
+                    if code == 0 and ctx.get("rerun"):
+                        self._note_flaky(t, ctx["rerun_ids"])
                     now = self._base_sha()
                     if code == 0 and ctx.get("base") and now and now != ctx["base"]:
                         # another merge landed meanwhile: re-merge on the new tip (no AI), reuse or re-run the tests

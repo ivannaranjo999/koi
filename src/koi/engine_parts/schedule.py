@@ -294,25 +294,37 @@ class ScheduleMixin:
 
     def _finish_first(self) -> list[str]:
         """Finish before starting (T-300): retry merges parked for the conflict resolver (oldest first) before
-        any new start, then return the parked ids whose next free slot stays reserved for the resolver."""
-        if not self._parked_merge or not (self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver):
+        any new start, then return the parked ids whose next free slot stays reserved for the resolver.
+        A conflicted ticket behind another merge (`_waiting_turn`) counts too, but only while a merge is being tested
+        or pushed: that ends soon, and a merge that is stuck must not keep a slot empty."""
+        if not (self._parked_merge or self._waiting_turn) or not (self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver):
             return []
         waiting = []
-        for tid in sorted(self._parked_merge, key=lambda i: (len(i), i)):
+        for tid in sorted(set(self._parked_merge) | self._waiting_turn, key=lambda i: (len(i), i)):
             try:
                 t = self.board.get(tid)
             except (KeyError, BrokenTicketError):
+                self._waiting_turn.discard(tid)
                 continue
             if t.status != "ready_to_merge" or not t.meta.get("branch"):
+                self._waiting_turn.discard(tid)
+                continue
+            parked = tid in self._parked_merge
+            if not parked and not self._is_merge_head(t, self.ship_state(t)[0] or [t]):
+                if self._merges or self._landing:
+                    waiting.append(tid)
                 continue
             if self._resolver_blocker() is None and self.store.get("paused") != "1":
                 others = [c for c, _ in self.candidates() if c.id != tid]
+                self._waiting_turn.discard(tid)  # its turn: `merge` parks it when the resolver cannot start
                 self.merge(t)
-                if tid not in self._parked_merge and others:
+                if parked and tid not in self._parked_merge and others:
                     self._decide("resolver", "start", f"resolver for {tid} starts before {others[0].id} "
                                  "(finish before starting)", tid)
             try:
-                if self.board.get(tid).status == "ready_to_merge" and tid in self._parked_merge:
+                preparing = self._merges.get(tid, {}).get("kind") == "rules"
+                if self.board.get(tid).status == "ready_to_merge" and (
+                        tid in self._parked_merge or tid in self._waiting_turn or preparing):
                     waiting.append(tid)
             except (KeyError, BrokenTicketError):
                 pass
