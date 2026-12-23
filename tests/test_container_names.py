@@ -121,7 +121,7 @@ def dead_pid():
 def test_leftover_of_an_earlier_process_is_removed_first(docker, tmp_path, pid):
     r = runner()
     docker.add(name_of(r), owner=r.owner, job="merge-T-457", instance="old",
-               pid=str(os.getpid()) if pid == "same" else dead_pid())  # self-restart keeps the pid
+               process=str(os.getpid()) if pid == "same" else dead_pid())  # self-restart keeps the pid
     assert r.run_command(tmp_path, "true", 5, name="merge-T-457") == (0, "ok\n")
     assert docker.removed() == [name_of(r)] and docker.ran() == [name_of(r)]
 
@@ -134,7 +134,7 @@ def test_containers_of_others_stay(docker, tmp_path):
         "postgres": {},
     }
     for name, labels in keep.items():
-        docker.add(name, instance="old", pid=dead_pid(), **labels)
+        docker.add(name, instance="old", process=dead_pid(), **labels)
     assert r.run_command(tmp_path, "true", 5, name="merge-T-457")[0] == 0
     assert docker.removed() == [] and set(docker.containers) == set(keep)
 
@@ -150,7 +150,7 @@ def test_conflict_is_retried_and_never_an_infra_problem(docker, tmp_path):
 
 def test_job_of_another_live_koi_process_stays(docker, tmp_path):
     r = runner()
-    docker.add(name_of(r), owner=r.owner, job="merge-T-457", instance="x", pid=str(os.getppid()))
+    docker.add(name_of(r), owner=r.owner, job="merge-T-457", instance="x", process=str(os.getppid()))
     assert r.run_command(tmp_path, "true", 5, name="merge-T-457")[0] == 0
     assert docker.removed() == [] and len(docker.ran()) == 2
 
@@ -199,7 +199,7 @@ def test_same_job_running_in_this_process_is_not_removed(docker, tmp_path):
 def test_stop_commands_stops_named_and_unnamed_but_no_agent_run(docker, tmp_path):
     docker.slow.add("slow")
     r = runner()
-    docker.add(f"koi-run-{r.owner}-7", owner=r.owner, job="run-7", instance=containers.INSTANCE, pid=str(os.getpid()))
+    docker.add(f"koi-run-{r.owner}-7", owner=r.owner, job="run-7", instance=containers.INSTANCE, process=str(os.getpid()))
     t1, _ = in_thread(r, tmp_path)
     t2, _ = in_thread(r, tmp_path, name=None)
     assert wait_for(lambda: len(docker.containers) == 3)
@@ -225,7 +225,7 @@ def test_agent_run_conflict_never_kills_a_running_agent(docker, tmp_path, monkey
     monkeypatch.setattr("koi.runners.docker.write_script", lambda *a, **k: None)
     r = runner()
     name = f"koi-run-{r.owner}-7"
-    docker.add(name, state, owner=r.owner, job="run-7", instance="old", pid="1")
+    docker.add(name, state, owner=r.owner, job="run-7", instance="old", process="1")
     handle = r.start(_spec(tmp_path))
     assert handle != name and handle in docker.containers
     assert (name in docker.containers) is (state == "running")
