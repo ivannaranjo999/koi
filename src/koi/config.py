@@ -76,6 +76,8 @@ class RunnerConfig:
     mounts: list | None = None  # real data for agents (see koi.mounts); None = not decided yet, [] = none
     mount_copy_max_mb: int = 500  # a path bigger than this is not copied; it is mounted read-only
     mounts_rw: bool = False  # allow `rw` mounts (per project only)
+    app_command: str = ""  # shell, run from the repo before the agent (docker only); "" = no app
+    app_url: str = ""  # where the app answers inside the container, e.g. http://localhost:3000
 
 
 @dataclass

@@ -122,7 +122,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
                 followups: bool = False, continued: bool = False,
                 proof: tuple[str, str] | None = None, has_data: bool = False,
-                data_is_original: bool = False) -> str:
+                data_is_original: bool = False, app_url: str | None = None) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -154,6 +154,9 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         lines.append(f"- Real data for this run: see {root}/ctx/data.md " +
                      ("(some paths are the originals: do not change or delete them unless the ticket asks)."
                       if data_is_original else "(copies; changes never reach the original)."))
+    if app_url is not None:  # only when an app is started: other prompts stay byte for byte
+        where = f"The app runs at {app_url}" if app_url else "The app was started"
+        lines.append(f"- {where} (log: {root}/ctx/app.log); open it with koi-shot.")
     if rules_files:
         lines.append("- Follow the project's rules in: " + ", ".join(rules_files))
     if has_diff:

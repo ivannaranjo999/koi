@@ -122,6 +122,7 @@ LABELS = {
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
     "runner.mounts": "Data for agents", "runner.mount_copy_max_mb": "Data copy limit (MB)",
     "runner.mounts_rw": "Allow writable data",
+    "runner.app_command": "App start command", "runner.app_url": "App address",
     "limits.run_timeout_min": "Run timeout (minutes)", "limits.max_attempts": "Attempts per stage",
     "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
     "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
@@ -220,6 +221,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "mount_copy_max_mb": ("int", "runner", "largest path (MB) copied per run; bigger ones are mounted read-only",
                               {"min": 0}),
         "mounts_rw": ("bool", "runner", "allow `rw` entries in runner.mounts (per project only; off: rw becomes ro)", {}),
+        "app_command": ("str", "runner", "shell command that starts the project's app inside the agent container before "
+                        "each agent run (docker only; empty = none). See docs/data.md", {}),
+        "app_url": ("str", "runner", "where that app answers inside the container, e.g. `http://localhost:3000`", {}),
     }),
     "limits": (config_mod.LimitsConfig, {
         "run_timeout_min": ("int", "limits", "minutes before a run is stopped", {"min": 1}),
