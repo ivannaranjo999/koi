@@ -15,7 +15,7 @@ from koi import __version__
 from koi import workflow as w
 from koi.board import STATUSES
 from koi import cli
-from koi.commands.cli_help import _Choices, _TopHelp, _verbs, _with_verbs
+from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
 from koi.commands.argsets import (  # noqa: F401
     _args_actions,
     _args_brain,
