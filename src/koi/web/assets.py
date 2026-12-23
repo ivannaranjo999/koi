@@ -13,8 +13,25 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parent / "static"
 CSS_DIR = STATIC / "css"
 JS_DIR = STATIC / "js"
-JS_PARTS = ["core.js", "home.js", "board.js", "ticket.js", "settings.js", "workflow.js", "mcp.js", "data.js", "questions.js", "main.js"]
-CSS_PARTS = ["tokens.css", "base.css", "components.css", "views.css"]
+JS_PARTS = ["core.js", "home.js", "board.js", "ticket.js", "settings.js", "workflow.js", "mcp.js", "data.js", "questions.js", "kai.js", "main.js"]
+CSS_PARTS = ["tokens.css", "base.css", "components.css", "views.css", "kai.css"]
+
+VENDOR_DIR = STATIC / "vendor"
+# Third-party files of the kAI panel (static/vendor/README.md). Only these names are ever read from disk.
+VENDOR = {
+    "xterm.js": "text/javascript; charset=utf-8",
+    "addon-fit.js": "text/javascript; charset=utf-8",
+    "xterm.css": "text/css; charset=utf-8",
+    "JetBrainsMono-Regular.woff2": "font/woff2",
+    "JetBrainsMono-Bold.woff2": "font/woff2",
+    "NerdSymbols.woff2": "font/woff2",
+}
+
+
+def vendor_file(name: str) -> tuple[bytes, str] | None:
+    """(body, content type) of a listed vendor file, None for any other name."""
+    ctype = VENDOR.get(name)
+    return ((VENDOR_DIR / name).read_bytes(), ctype) if ctype else None
 
 
 def css_bundle() -> bytes:

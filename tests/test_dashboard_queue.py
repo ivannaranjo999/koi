@@ -52,7 +52,8 @@ def test_queue_never_uses_innerhtml_and_missing_snapshot_is_calm():
 
 def test_queue_css_uses_tokens_and_no_motion():
     a = CSS.index("/* queue tab and Home card (T-332)")
-    block = CSS[a:]
+    end = CSS.find("\n/* ", a + 1)  # only this section: later ones may animate
+    block = CSS[a:end if end > 0 else len(CSS)]
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", block)
     assert "animation" not in block and "transition" not in block
     assert "overflow-x:auto" in block

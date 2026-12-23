@@ -22,7 +22,7 @@ koi = "koi.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-koi = ["roles/*.md", "kai/*.md", "kai/*.sh", "kai/*.conf", "docs/*.md", "agent_image/*", "web/static/*", "web/static/css/*", "web/static/js/*", "skills/*.md", "skills/**/*", "skills/*/*", "skills/*/*/*", "skills/*/*/*/*"]
+koi = ["roles/*.md", "kai/*.md", "kai/*.sh", "kai/*.conf", "docs/*.md", "agent_image/*", "web/static/*", "web/static/css/*", "web/static/js/*", "web/static/vendor/*", "skills/*.md", "skills/**/*", "skills/*/*", "skills/*/*/*", "skills/*/*/*/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

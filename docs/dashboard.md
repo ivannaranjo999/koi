@@ -78,3 +78,20 @@ At most 8 terminals can be open at once. Tokens, cookies and terminal content ar
 ## Times in API texts
 
 Sentences from the API, `state.json` and `--json` output carry UTC timestamps (`2026-12-22T20:23+00:00`). The page formats them in the viewer's timezone, so the queue and the banner agree even when the container runs in UTC. The CLI and Telegram show the host's local time.
+
+## The kAI panel
+
+The **kAI** button in the header (or **Ctrl+Shift+K**) opens and closes a terminal with kAI, the assistant for
+using koi ([kai.md](kai.md)), on the right of every page. On a wide screen the page gets narrower; drag the
+panel's left edge (or focus it and use the arrow keys) to change the width. On a phone it covers the page.
+The width and whether it is open are remembered in the browser, so a reload reattaches to the same session.
+Closing the panel only disconnects: kAI keeps running.
+
+While the terminal has the focus it gets every key, also Escape and Tab; Ctrl+Shift+K closes the panel and
+puts the focus back on the button. Firefox uses Ctrl+Shift+K for its web console and may
+keep it; there, use the **kAI** button and the panel's close button. Until the terminal is ready the panel says why (starting, stopped, error,
+unavailable) and what to do. A lost connection is retried with growing pauses.
+
+The terminal (xterm.js) and its fonts (JetBrains Mono and Nerd Font symbols) are served by the dashboard itself
+from `/vendor/`, only once the panel is first opened (a reload with the panel open loads them again at once);
+nothing comes from another host.
