@@ -2,6 +2,7 @@
 
 SubscriptionBudget reads `/usage` (free) and keeps `reserve_for_me` of each window for the human.
 ApiBudget sums recorded run costs against per-day and per-month caps.
+ToolOnlyBudget is for projects that never run claude; `tool_gate` holds the caps of every other tool.
 """
 
 from __future__ import annotations
@@ -323,25 +324,51 @@ class ApiBudget:
         return max(round(left, 2), 0.01)
 
 
-def tool_gate(cfg: Config, store: Store, tool: str, clock: Callable[[], dt.datetime] | None = None) -> Gate:
-    """Gate for a run of a tool that is not billed to the Claude subscription (e.g. codex, local-ai).
+class ToolOnlyBudget:
+    """A project that never runs claude: nothing to wait for but each tool's own caps (`tool_gate`). Never reads `/usage`."""
 
-    `command`/`human` runs and subscription-billed tools (claude) are never gated here (allowed = max_parallel).
-    API-billed tools stop at the API-style day/month caps on *their own* recorded cost (from `parse_usage`); these and
-    free tools (billing none) stop at the optional `tool_limits.<tool>.runs_per_day`.
-    Runs are counted by `runs.tool` (NULL = claude)."""
-    from koi import executors
+    def __init__(self, cfg: Config, store: Store):
+        self.cfg, self.store = cfg, store
+
+    def gate(self, fresh: bool = False) -> Gate:
+        return Gate(self.cfg.billing.max_parallel, "no Claude runs: per-tool caps only", kind="full")
+
+    def ticket_over_budget(self, ticket_id: str) -> bool:
+        return False
+
+    def run_budget_usd(self, ticket_id: str) -> float | None:
+        return None
+
+
+def uses_claude(cfg: Config) -> bool:
+    """claude is the project `tool`, the `fallback_tool` or the `tool` of a workflow stage."""
+    from koi import executors, image_tools
+    return executors.DEFAULT in image_tools.config_tools(cfg)
+
+
+def tool_gate(cfg: Config, store: Store, tool: str, clock: Callable[[], dt.datetime] | None = None) -> Gate:
+    """Gate for a run of any AI tool but claude, which waits for the budget of the project instead.
+
+    Every such tool stops at the optional `tool_limits.<tool>.runs_per_day` and after it hit a usage limit of its own
+    (`tool_hold`); API-billed ones also stop at the day/month caps on *their own* recorded cost (`parse_usage`).
+    Runs are counted by `runs.tool` (NULL = claude). The reason always starts with the tool's name."""
+    from koi import executors, tool_hold
     b = cfg.billing
     now = (clock or (lambda: dt.datetime.now(dt.timezone.utc)))()
+    cap = (cfg.tool_limits.get(tool) or {}).get("runs_per_day")
     try:
-        billing = executors.get(tool).needs.billing
+        api = executors.get(tool).needs.billing == "api"
     except executors.UnknownExecutorError:
-        billing = "unknown"
-    if billing not in ("api", "none") or tool in ("command", "human"):
+        api = False
+    if tool in (executors.DEFAULT, "command", "human"):
+        return Gate(b.max_parallel, f"{tool}: not metered by koi")
+    if until := tool_hold.held_until(store, tool, now):
+        return Gate(0, f"{tool}: usage limit reached", until)
+    if not api and cap is None:
         return Gate(b.max_parallel, f"{tool}: not metered by koi")
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     tomorrow = day + dt.timedelta(days=1)
-    if billing == "api":
+    if api:
         month = _month_start(now)
         spent_day, spent_month = store.cost_since(day.isoformat(), tool), store.cost_since(month.isoformat(), tool)
         if spent_month >= b.per_month_usd:
@@ -349,7 +376,6 @@ def tool_gate(cfg: Config, store: Store, tool: str, clock: Callable[[], dt.datet
                         (month + dt.timedelta(days=32)).replace(day=1))
         if spent_day >= b.per_day_usd:
             return Gate(0, f"{tool}: daily cap reached (${spent_day:.2f} of ${b.per_day_usd:.2f})", tomorrow)
-    cap = (cfg.tool_limits.get(tool) or {}).get("runs_per_day")
     if cap is not None:
         n = store.runs_since(day.isoformat(), tool)
         if n >= cap:
@@ -358,4 +384,6 @@ def tool_gate(cfg: Config, store: Store, tool: str, clock: Callable[[], dt.datet
 
 
 def make(cfg: Config, store: Store):
-    return ApiBudget(cfg, store) if cfg.billing.mode == "api" else SubscriptionBudget(cfg, store)
+    if cfg.billing.mode == "api":
+        return ApiBudget(cfg, store)
+    return SubscriptionBudget(cfg, store) if uses_claude(cfg) else ToolOnlyBudget(cfg, store)

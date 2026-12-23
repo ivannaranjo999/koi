@@ -14,6 +14,7 @@ from koi import brain as brain_mod
 from koi import gitops, human_actions, mcp_report
 from koi import pause as pause_mod
 from koi import times
+from koi import tool_hold
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.plan_queue import plan_queue
@@ -422,6 +423,7 @@ def resume(store: Store, board: Board, tid: str | None = None, force: bool = Fal
     if force:
         store.set("paused_until", None)
         store.set("pause_info", None)
+        tool_hold.clear(store)
     return "koi resumed"
 
 

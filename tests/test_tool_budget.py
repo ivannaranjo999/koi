@@ -5,7 +5,7 @@ import datetime as dt
 
 import pytest
 
-from koi import budget, executors
+from koi import budget, executors, tool_hold
 from koi.config import _build_tool_limits
 from koi.store import Store
 from test_engine import FixedBudget, make_engine
@@ -52,6 +52,26 @@ def test_api_tool_cost_cap_counts_only_its_own_cost(cfg, api_tool):
     assert budget.tool_gate(cfg, store, "fake", lambda: NOW).allowed > 0
     add_runs(store, "fake", 1, cost=cfg.billing.per_day_usd)
     assert budget.tool_gate(cfg, store, "fake", lambda: NOW).allowed == 0
+
+
+@pytest.mark.parametrize("billing", ["subscription", "none"])
+def test_run_cap_applies_whatever_the_billing_but_money_caps_only_to_api(cfg, fake_tool, billing):
+    fake_tool.needs = executors.Needs(binary="fake", billing=billing)
+    store = Store(cfg.db_path)
+    add_runs(store, "fake", 2, cost=cfg.billing.per_month_usd)
+    g = budget.tool_gate(cfg, store, "fake", lambda: NOW)
+    assert g.allowed > 0 and g.reason == "fake: not metered by koi"
+    cfg.tool_limits = {"fake": {"runs_per_day": 2}}
+    g = budget.tool_gate(cfg, store, "fake", lambda: NOW)
+    assert g.allowed == 0 and g.reason.startswith("fake: 2 runs today")
+
+
+def test_tool_hold_ends_by_itself(cfg, api_tool):
+    store = Store(cfg.db_path)
+    until = tool_hold.hold(store, "fake", NOW)
+    g = budget.tool_gate(cfg, store, "fake", lambda: NOW)
+    assert (g.allowed, g.reason, g.resume_at) == (0, "fake: usage limit reached", until)
+    assert budget.tool_gate(cfg, store, "fake", lambda: until).allowed > 0
 
 
 def test_tool_limits_validation():
