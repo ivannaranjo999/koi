@@ -32,11 +32,20 @@ def refused(workdir: str | None) -> int:
     return 0
 
 
-def problems(store) -> list[tuple[str, str]]:
-    """(role, what keeps happening) for each role where at least half of the recent runs had the problem."""
+def current_roles(cfg) -> set[str]:
+    """Roles this project can still start. Runs of other roles stop coming, so their warning could never clear."""
+    from koi.board import Board
+    from koi.engine_parts.common import startable_roles
+    from koi.prompts import STANDALONE_ROLES
+    roles = startable_roles(cfg.workflow, {t.status for t in Board(cfg.board_dir).tickets()})
+    return roles | set(STANDALONE_ROLES if cfg.limits.conflict_resolver else ())
+
+
+def problems(store, roles: set[str]) -> list[tuple[str, str]]:
+    """(role, what keeps happening) for each of `roles` where at least half of the recent runs had the problem."""
     out = []
-    roles = [r[0] for r in store.db.execute("SELECT DISTINCT role FROM runs ORDER BY role")]
-    for role in roles:
+    ran = [r[0] for r in store.db.execute("SELECT DISTINCT role FROM runs ORDER BY role")]
+    for role in (r for r in ran if r in roles):
         rows = store.db.execute(
             "SELECT outcome, workdir FROM runs WHERE role = ? AND status != 'running' AND num_turns > 0"
             " ORDER BY id DESC LIMIT ?", (role, RECENT)).fetchall()
@@ -56,7 +65,7 @@ def check_friction(cfg) -> list:
     from koi.doctor import Check
     from koi.store import Store
     try:
-        found = problems(Store(cfg.db_path))
+        found = problems(Store(cfg.db_path), current_roles(cfg))
     except Exception:  # noqa: BLE001  never breaks doctor
         return []
     return [Check(f"runs {role}", False, f"last runs: {what}",
