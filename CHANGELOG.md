@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.10.34 (2026-12-23)
+- T-453: kAI's container runs a terminal server: a WebSocket on the unix socket `/run/koi-kai/term.sock` that attaches to the tmux session `kai`, for the dashboard panel that comes next. No network port is opened (docs/kai.md, "Terminal server").
+- Fixed: `koi release`, `koi brain`, `koi jobs` and the dashboard's jobs view could delete the checkout of a merge while koi was testing it, so its tests failed with "file not found" and the resolved conflict was thrown away.
+- When the whole test suite has to run again after an unreliable test, it runs in parallel like the first time.
+
 ## v0.10.33 (2026-12-23)
 - Merge conflicts finish much sooner. Conflicts in documents (`.md`, `.rst`, `.adoc`) where both sides' changes fit together are merged by plain code, without an AI agent, even inside one long line. When tests fail after a conflict was resolved, koi runs the failed tests once more before it throws the resolution away. The conflict resolver no longer runs the whole test suite that koi runs again right after it, and a conflicted ticket gets the next free agent slot as soon as the merge before it landed.
 - T-429: new agent tool `local-ai`: runs agents on your own OpenAI-compatible server (Ollama, llama.cpp, LM Studio, vLLM) through the Codex CLI, as the main `tool`, the `fallback_tool` while Claude is paused, or the tool of chosen stages. Set `local.model` (and `local.base_url`, `local.wire_api`); runs cost 0, never wait for the Claude usage gate and stop at `tool_limits.local-ai.runs_per_day`. Agent containers now reach the host as `host.docker.internal` on Linux too. `tool_limits` now also counts and stops fallback runs, and the merge-conflict resolver of a project on codex or local-ai follows that tool's caps instead of Claude's usage (docs/executors.md).

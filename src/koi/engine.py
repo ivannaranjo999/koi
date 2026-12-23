@@ -113,9 +113,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self._mirror_off = False  # building the mirror failed: stay off until issues.mode changes
         self.board.observer = self._board_changed
         self._startup_refreshed = False  # the first sync_remote after start refreshes the in-flight branches
-        for stale in (list(cfg.runs_dir.glob("merge-*")) + list(cfg.runs_dir.glob("integrate-*"))
-                      if cfg.runs_dir.is_dir() else []):
-            shutil.rmtree(stale, ignore_errors=True)  # a merge or refresh cut short by a restart is redone
         self._solo_sup = None
         self.reasons = queue_mod.TickReasons()  # why tickets do not start this tick (T-329)
         self.ranked: list[dict] = []  # candidates in scheduler order with their named sort key
