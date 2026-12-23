@@ -1,6 +1,7 @@
 """Copying for `koi.mounts`: SQLite backup, reflink or plain copy, and what of a repo folder git lacks."""
 from __future__ import annotations
 
+import contextlib
 import os
 import re
 import shutil
@@ -9,6 +10,7 @@ import subprocess
 from pathlib import Path, PurePosixPath
 
 SQLITE_MAGIC = b"SQLite format 3\x00"
+SIDECARS = ("-wal", "-shm", "-journal")
 
 
 def _size_capped(path: Path, cap: int) -> int:
@@ -30,6 +32,8 @@ def _size_capped(path: Path, cap: int) -> int:
 
 
 def _is_sqlite(path: Path) -> bool:
+    if not path.is_file():  # opening a FIFO would wait forever for a writer
+        return False
     try:
         with open(path, "rb") as fh:
             return fh.read(16) == SQLITE_MAGIC
@@ -37,15 +41,23 @@ def _is_sqlite(path: Path) -> bool:
         return False
 
 
-def _sqlite_backup(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.unlink(missing_ok=True)
+def _drop_sidecars(db: Path) -> None:
+    for suffix in SIDECARS:
+        Path(f"{db}{suffix}").unlink(missing_ok=True)
+
+
+def _opens_cleanly(src: Path) -> bool:
+    """False for a WAL database without its -wal and -shm: even a read-only open would create them beside it."""
+    with open(src, "rb") as fh:
+        wal_mode = fh.read(20)[19:] == b"\x02"  # the file format's "read version"
+    return not wal_mode or all(Path(f"{src}{suffix}").exists() for suffix in ("-wal", "-shm"))
+
+
+def _backup_read_only(src: Path, dst: Path) -> None:
+    # as_uri() escapes `#`, `?` and `%`, which would otherwise change the file SQLite opens
+    source = sqlite3.connect(src.absolute().as_uri() + "?mode=ro", uri=True)
     try:
-        source = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
-        source.execute("select 1 from sqlite_master limit 1")
-    except sqlite3.Error:
-        source = sqlite3.connect(str(src))
-    try:
+        source.execute("select 1 from sqlite_master limit 1").fetchone()
         target = sqlite3.connect(str(dst))
         try:
             source.backup(target)
@@ -53,15 +65,62 @@ def _sqlite_backup(src: Path, dst: Path) -> None:
             target.close()
     finally:
         source.close()
-    for suffix in ("-wal", "-shm", "-journal"):
-        Path(str(dst) + suffix).unlink(missing_ok=True)
+
+
+def _copy_and_recover(src: Path, dst: Path) -> None:
+    """Copy the database with its -wal and -journal, then let SQLite recover the copy."""
+    shutil.copy2(src, dst)
+    for suffix in ("-wal", "-journal"):  # not -shm: SQLite rebuilds it
+        extra = Path(f"{src}{suffix}")
+        if extra.is_file() and not extra.is_symlink():
+            shutil.copy2(extra, f"{dst}{suffix}")
+            os.chmod(f"{dst}{suffix}", 0o600)
+    mode = dst.stat().st_mode
+    dst.chmod(mode | 0o600)  # recovery writes to the copy
+    con = sqlite3.connect(str(dst))
+    try:
+        con.execute("select 1 from sqlite_master limit 1").fetchone()
+    finally:
+        con.close()
+    dst.chmod(mode)
+
+
+def _sqlite_backup(src: Path, dst: Path) -> None:
+    """A consistent copy of the database `src`, which is only ever opened read-only. Raises when unreadable."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    dst.unlink(missing_ok=True)
+    _drop_sidecars(dst)
+    done = False
+    if _opens_cleanly(src):
+        try:
+            _backup_read_only(src, dst)
+            done = True
+        except sqlite3.Error:
+            dst.unlink(missing_ok=True)
+            _drop_sidecars(dst)
+    if not done:
+        _copy_and_recover(src, dst)
+    _drop_sidecars(dst)
 
 
 def _remove(path: Path) -> None:
+    """Delete a copy (never a source), also when `cp -a` kept its folders read-only."""
     if path.is_dir() and not path.is_symlink():
+        path.chmod(0o700)
+        for root, dirs, _files in os.walk(path):
+            for d in dirs:
+                if not os.path.islink(os.path.join(root, d)):
+                    os.chmod(os.path.join(root, d), 0o700)
         shutil.rmtree(path, ignore_errors=True)
     else:
         path.unlink(missing_ok=True)
+
+
+def discard(copies: list[Path]) -> None:
+    """Clean up after a failed copy; what cannot be deleted is left rather than failing the run."""
+    for dst in copies:
+        with contextlib.suppress(OSError):
+            _remove(dst)
 
 
 def _cp(src: Path, dst: Path, reflink: str) -> bool:
@@ -140,7 +199,7 @@ def inside(clone: Path, target: Path) -> bool:
 
 
 def _sidecar(path: Path) -> bool:
-    for suffix in ("-wal", "-shm", "-journal"):
+    for suffix in SIDECARS:
         if path.name.endswith(suffix) and _is_sqlite(path.with_name(path.name[: -len(suffix)])):
             return True
     return False
