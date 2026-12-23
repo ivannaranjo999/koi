@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from koi import cli, config as config_mod, lifecycle, paths, projects, settings as settings_mod
+from koi import agent_images, cli, config as config_mod, lifecycle, paths, projects, settings as settings_mod
 from koi.runners import docker as docker_runner
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
@@ -70,7 +70,7 @@ class _Run:
 
 
 def test_update_rebuild_keeps_tools(monkeypatch):
-    monkeypatch.setattr(lifecycle, "agent_images", lambda: ["a:1", "b:1", "user:1"])
+    monkeypatch.setattr(agent_images, "agent_images", lambda: ["a:1", "b:1", "user:1"])
     run = _Run({("a:1", "koi.code"): "old", ("a:1", "koi.tools"): "claude,codex",
                 ("b:1", "koi.code"): "old", ("b:1", "koi.tools"): ""})  # user:1 has no label: never rebuilt
     built = []

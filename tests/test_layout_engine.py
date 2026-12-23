@@ -32,6 +32,8 @@ MIXINS = {
     "schedule": "ScheduleMixin",
     "models": "ModelsMixin",
     "gate": "GateMixin",
+    "merge_lane": "MergeLaneMixin",
+    "queue_state": "QueueStateMixin",
 }
 REEXPORTS = (
     "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "
