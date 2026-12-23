@@ -84,7 +84,7 @@ function deployRow(d){
       again));
 }
 
-// Needs you: loads and draws both lists. Returns how many rows there are, or null when unknown.
+// Needs you: loads and draws gates, held tickets (holds.js) and failed deploys. Returns how many rows there are, or null when unknown.
 async function loadGates(){
   let d;
   try{ d = await api("/api/gates"); }
@@ -94,10 +94,13 @@ async function loadGates(){
   }
   $("#gatesErr").textContent = "";
   renderGateList("#gatesList", d.gates||[], gateRow);
+  renderGateList("#holdsList", d.holds||[], holdRow);
   renderGateList("#deploysList", d.deploys||[], deployRow);
   const live = new Set((d.gates||[]).map(gateKey));
   for (const k of GATE_DRAFTS.keys()) if (!live.has(k)) GATE_DRAFTS.delete(k);
-  return loadGates.count = (d.gates||[]).length + (d.deploys||[]).length;
+  const held = new Set((d.holds||[]).map(holdKey));
+  for (const k of HOLD_DRAFTS.keys()) if (!held.has(k)) HOLD_DRAFTS.delete(k);
+  return loadGates.count = (d.gates||[]).length + (d.holds||[]).length + (d.deploys||[]).length;
 }
 function renderGateList(selector, list, draw){
   const box = $(selector), key = JSON.stringify(list);

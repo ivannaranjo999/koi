@@ -43,12 +43,10 @@ def details(cfg, t: Ticket, g: dict) -> str:
     ])
 
 
-def show_open(cfg, board: Board, args) -> bool:
-    """The gates part of `koi todo`; False (and nothing printed) when no gate is open."""
-    rows = [(t, g) for t in board.tickets() if (g := gates.open_gate(t))]
-    if not rows:
-        return False
-    if getattr(args, "verbose", False):
+def show_open(cfg, items, verbose: bool) -> None:
+    """The gates part of `koi todo`: the `gate` items of `koi.needs`."""
+    rows = [(n.obj, n.raw) for n in items]
+    if verbose:
         for t, g in rows:
             print(details(cfg, t, g) + "\n")
     else:
@@ -57,7 +55,6 @@ def show_open(cfg, board: Board, args) -> bool:
                              for t, g in rows], flex=4))
     print('\nOK: koi todo done TICKET G1. Change: koi todo answer TICKET G1 "text". '
           "Look: koi todo show TICKET G1.", file=sys.stderr)
-    return True
 
 
 def _ask(g: dict, args) -> str:

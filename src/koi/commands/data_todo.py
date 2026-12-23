@@ -2,17 +2,10 @@
 from __future__ import annotations
 
 import sys
-from types import SimpleNamespace
 
 from koi import cli, data_requests, human_actions, prompt, textfmt
 from koi.board import Board
 from koi.commands.data_init import picked
-
-
-def rows(cfg) -> list[tuple[SimpleNamespace, dict]]:
-    """The open DATA items, shaped like `ops.open_human_actions`: (ticket, action)."""
-    store, _ = cli._stores(cfg)
-    return [(SimpleNamespace(id=i["ticket"]), i) for i in data_requests.items(cfg, data_requests.load(store))]
 
 
 def handles(args) -> bool:
@@ -34,7 +27,7 @@ def _paths(item: dict) -> str:
 
 def _find(cfg, ticket_id: str, action_id: str) -> tuple[str, dict]:
     if ticket_id.upper() == data_requests.TICKET:
-        tid, found = data_requests.TICKET, [a for _, a in rows(cfg)]
+        tid, found = data_requests.TICKET, data_requests.items(cfg, data_requests.load(cli._stores(cfg)[0]))
     else:
         t = Board.for_config(cfg).get(ticket_id)
         tid, found = t.id, human_actions.actions(t)

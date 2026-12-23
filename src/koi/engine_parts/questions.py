@@ -71,7 +71,7 @@ class QuestionsMixin:
         self._decide("questions", choice, "; ".join(q["text"] for q in new) or "the planner asked nothing", t.id,
                      {"asked": len(new), "waited": len(wait), "sections": written})
         if wait:
-            # web/api_board.blocked_info reads the questions out of this reason: keep its form
+            # koi.needs reads the questions out of this reason: keep its form
             self._needs_human(self.board.get(t.id), "planner has questions: " + "; ".join(q["text"] for q in wait),
                               push=push, how=f'koi retry {t.id} --note "your answer" (the planner reads it and '
                                              "plans again; without a note it asks again)")

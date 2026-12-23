@@ -8,7 +8,6 @@ from __future__ import annotations
 import datetime as dt
 import json
 import subprocess
-from types import SimpleNamespace
 
 from koi import agent_images, image_tools, jobs, paths, tool_smoke, tool_versions
 from koi.deploy_process import redact
@@ -160,11 +159,6 @@ def failures(cfg) -> list[dict]:
     return [{"id": ACTION, "blocking": False, "what": f"agent tools were not updated: {rec['error']}",
              "why": "agents keep working with the old image; koi tries again in a week",
              "how": f"koi job run {JOB}"}]
-
-
-def todo_rows(cfg) -> list[tuple[SimpleNamespace, dict]]:
-    """The failures shaped like `ops.open_human_actions`: (ticket, action)."""
-    return [(SimpleNamespace(id=TICKET), f) for f in failures(cfg)]
 
 
 def dismiss(cfg) -> None:

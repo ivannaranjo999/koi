@@ -6,7 +6,7 @@ import argparse
 
 from koi import cli
 from koi.board import STATUSES
-from koi.commands.cli_help import _verbs, _with_verbs
+from koi.commands.cli_help import _Choices, _verbs, _with_verbs
 
 
 def _args_init(s, verb_note: str = "") -> None:
@@ -69,6 +69,19 @@ def _args_actions(s) -> None:
     s.add_argument("action_id", nargs="?", help="action id such as A1 (resolve, apply)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
     s.set_defaults(fn=cli.cmd_actions)
+
+
+def _args_todo(s) -> None:
+    s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
+    s.add_argument("id", nargs="?", help="ticket id, DATA (show, done, apply) or DEPLOY (show, done)")
+    s.add_argument("action_id", nargs="?", help="item id such as A1 or a deploy environment (show, done, apply), question Q1 (answer) or gate G1")
+    s.add_argument("text", nargs="*", help="answer: your answer or change (asked for when missing, in a terminal)")
+    s.add_argument("--defaults", action="store_true", help="answer: take the default of every open question")
+    s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
+    s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
+    s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
+    s.add_argument("--json", action="store_true", help="ls: machine-readable output")
+    s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"ls": "list", "done": "resolve"}), cmd="todo")
 
 
 def _args_move(s) -> None:
