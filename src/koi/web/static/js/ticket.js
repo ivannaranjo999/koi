@@ -57,7 +57,7 @@ async function openTicket(project, id){
       (t.decisions||[]).length ? decisionList(t.decisions, false) : el("p",{class:"muted small"},"No decisions recorded for this ticket yet.")),
     sec("Cost", el("div",{class:"tags"}, el("span",{class:"tag"}, money(t.cost)))),
     sec("Code",
-      el("div",{class:"tags"}, t.branch?el("span",{class:"tag"}, t.branch):el("span",{class:"muted small"},"No branch yet."), t.pr?el("a",{href:t.pr,target:"_blank",rel:"noopener"},"pull request"):null),
+      el("div",{class:"tags"}, t.branch?el("span",{class:"tag"}, t.branch):el("span",{class:"muted small"},"No branch yet."), t.pr?prLink(t.pr,"pull request"):null),
       ...((t.resolutions||[]).length ? [el("h3",{},"Merge conflicts"), el("ul",{}, ...t.resolutions.map(r=>el("li",{}, r.text)))] : []),
       el("h3",{},"Runs"), tr,
       el("h3",{},`Handoffs (${t.handoffs.length})`),
