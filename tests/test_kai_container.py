@@ -216,3 +216,11 @@ def test_code_hash_covers_every_suffix(tmp_path, monkeypatch):
 def test_shell_files_ship_in_the_package():
     text = (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
     assert '"kai/*.sh"' in text and '"kai/*.conf"' in text
+
+
+def test_building_is_announced_only_when_an_image_is_built(home, docker):
+    said = []
+    assert container.ensure(building=lambda: said.append(docker.count("build"))) is True
+    assert said == [0]  # before the build, not after
+    docker.running = None
+    assert container.ensure(building=lambda: said.append("again")) is True and said == [0]
