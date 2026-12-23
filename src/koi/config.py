@@ -16,7 +16,7 @@ import yaml
 from koi import executors, mcp as mcp_mod, paths, skills as skills_mod
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
 from koi.settings_aliases import fold_raw, git_section
-from koi.workflow import Workflow, default_workflow, parse_workflow, validate
+from koi.workflow import Workflow, parse_workflow, preset, validate
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
 SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
@@ -276,7 +276,7 @@ class Config:
     auto_ideas: AutoIdeasConfig = field(default_factory=AutoIdeasConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
-    workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
+    workflow: Workflow = field(default_factory=lambda: preset("lean"))  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
     fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)
@@ -803,6 +803,7 @@ brain:                       # project brain: short markdown notes agents read f
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN
 
+# workflow: standard         # default: lean (builder + diff review); standard = planner to tester pipeline
 # sweep:                     # test sweeps while paused (on by default)
 #   enabled: false           # false = never sweep
 # lane:                      # solo lane for small, normal-risk tickets (on by default)

@@ -12,7 +12,7 @@ from koi import cli
 
 
 def _workflow_problems(raw) -> tuple[w.Workflow | None, list[str]]:
-    """(workflow, errors) for a project file's `workflow:` value (None = absent = standard)."""
+    """(workflow, errors) for a project file's `workflow:` value (None = absent = lean)."""
     try:
         wf = w.parse_workflow(raw)
     except ValueError as e:
@@ -35,7 +35,7 @@ def cmd_workflow_show(args) -> int:
     name = cli._project_name(args)
     present, raw = settings.read_path("project", name, ["workflow"])
     if not present or raw is None:
-        source = "the default (standard; the file has no workflow: key)"
+        source = "the default (lean; the file has no workflow: key)"
     elif isinstance(raw, str):
         source = f"the preset {raw}"
     else:
@@ -136,7 +136,7 @@ def cmd_workflow_edit(args) -> int:
     name = cli._project_name(args)
     present, raw = settings.read_path("project", name, ["workflow"])
     if not present or raw is None:
-        raw = "standard"
+        raw = "lean"
     body = raw + "\n" if isinstance(raw, str) else yaml.safe_dump(raw, default_flow_style=False,
                                                                  sort_keys=False, allow_unicode=True)
     header = (f"# koi workflow: a preset name ({', '.join(w.PRESETS)}) or a list of stages.\n"

@@ -93,6 +93,7 @@ class HousekeepingMixin:
 
     def _defaults_notice(self) -> None:
         """Once per project: say that sweeps and the solo lane are now on by default (an event only; no ticket changes)."""
+        self._lean_notice()
         if self.store.get("defaults_notice_t254"):
             return
         try:
@@ -106,6 +107,19 @@ class HousekeepingMixin:
             return
         self.store.event("defaults", "test sweeps and the solo lane are now on by default; turn them off with "
                          "`sweep.enabled: false` and `lane.solo: false` in koi.yaml")
+
+    def _lean_notice(self) -> None:
+        """Once per project without `workflow:`: say that the default is now lean (an event only)."""
+        if self.store.get("lean_notice_t414"):
+            return
+        try:
+            _, raw = config_mod.layers(self.cfg.name)
+        except Exception:
+            raw = {}
+        self.store.set("lean_notice_t414", "1")
+        if raw.get("workflow") is None:
+            self.store.event("defaults", "the default workflow is now lean (one builder session + a cheap diff review); "
+                             "set `workflow: standard` to keep the old pipeline; compare with `koi cost --overhead`")
 
     def build_digest(self, now: dt.datetime | None = None):
         from koi import digest
