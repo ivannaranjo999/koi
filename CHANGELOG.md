@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- T-417: ticket proof is now visible: `koi show` has a Proof section, the dashboard ticket view shows proof images and text (or why there is none), and board cards carry a `proof` / `no proof` badge.
 - The check and verify commands are now `commands.check` and `commands.verify` (their own "Commands" settings section); the old names `git.check_command` and `git.verify_command` keep working in files, `koi config` and the dashboard.
 
 - T-419: agent runs now get the data in `runner.mounts` (copies for snapshots, binds or links for `ro`/`rw`, listed in `ctx/data.md`), and `koi doctor` warns about risky mounts and slow copies. The copies are deleted when the run ends or fails to start.
