@@ -269,7 +269,7 @@ def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> l
             reach.add(cur)
             todo.extend(nxt.get(cur, []))
     if wf.stages[0].roles[:1] == ["builder"]:
-        reach.add("testing")  # lean keeps it, unreachable, for tickets already there when the preset is switched
+        reach.update(("planned", "testing"))  # lean: split parts land in planned; testing only finishes old tickets
     for s in wf.stages:
         if s.id not in reach:
             errs.append(f"stage {s.id!r} is not reachable from the first stage {wf.stages[0].id!r}")
