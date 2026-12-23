@@ -13,6 +13,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("status", "What koi is doing, why, and what needs you (the default)"),
         ("up", "Start koi and the dashboard (-d: in the background)"),
         ("down", "Stop koi; running work is kept"),
+        ("chat", "Talk to kAI, the assistant for using koi"),
         ("idea", "Give the team an idea or a bug (--bug)"),
         ("ls", "List tickets and what each one waits for"),
         ("show", "A ticket: plan, latest decisions, runs and handoff"),

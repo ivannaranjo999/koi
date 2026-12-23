@@ -19,6 +19,7 @@ def cmd_smoke(args) -> int:
 
 def cmd_doctor(args) -> int:
     from koi import doctor, migrate
+    from koi.kai import inside
 
     try:
         cfg = cli._cfg(args)
@@ -29,7 +30,12 @@ def cmd_doctor(args) -> int:
         lines = ["Old layout:", doctor.table(doctor.check_layout(None))]
         print("\n".join(lines))
         return 0
-    text, code = doctor.doctor(cfg)
+    if inside.inside():
+        from koi.kai import doctor as kai_doctor
+
+        text, code = kai_doctor.report(cfg)
+    else:
+        text, code = doctor.doctor(cfg)
     print(text)
     return code
 

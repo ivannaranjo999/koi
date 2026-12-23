@@ -3,8 +3,48 @@
 kAI is the assistant for using koi: Claude Code in a terminal that knows what koi is. koi does not build
 its own chat: history, `/resume`, `/model` and the permission questions come from Claude Code.
 
-This page describes what exists now: kAI's container, its home folder and its model setting. Nothing opens
-it yet: `koi chat` and the dashboard panel come next.
+Open it with `koi chat`. The dashboard panel comes later.
+
+## Open it: `koi chat`
+
+```sh
+koi chat
+```
+
+It needs a terminal, Docker and your Claude login. It starts the container when needed and connects your
+terminal to kAI's session. The first time, and after a koi update, it builds the image first, which can take a
+few minutes. There is one session for all projects; two terminals show the same chat.
+
+- **Leave without stopping it:** Ctrl-b, then d. Inside your own tmux, press Ctrl-b twice, then d.
+- **Stop it:** `koi down`. The chat is kept, and the next `koi chat` continues it.
+
+| Message | What to do |
+|---|---|
+| `needs a terminal` (exit code 2) | do not run it from a script or a pipe |
+| `kAI needs Docker, ...` | install or start Docker |
+| `kAI needs a Claude login: set ... in ...` | add the token to the file it names |
+| `kAI's secrets guard stopped it: ...` | run `koi chat` again; see [the guard](#what-kai-can-see) |
+| `its terminal did not open within 10 seconds` | look at `docker logs koi-kai` |
+
+## koi commands inside the container
+
+kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` lists what works there.
+
+| Works | Refused: "run this on your computer: koi ..." |
+|---|---|
+| `status`, `ls`, `show`, `logs`, `usage`, `cost`, `models`, `digest` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
+| `idea`, `edit`, `retry`, `pause`, `resume`, `todo` | `project new`, `project add` |
+| `project ls`, `job ls`, `job show` | `job run` |
+| `config`, `workflow`, `role`, `skill` | the ones that open an editor, unless `$EDITOR` is set |
+| `mcp`, without the health check after `add` and `edit` | `mcp test` |
+| `doctor`, for what can be checked there | setting a secret, `config edit secrets` |
+
+- **Running or stopped** comes from the age of `state/state.json` (at most 60 seconds), because the container
+  cannot see the host's processes. During a very long step of koi it can say "stopped" for a moment.
+- **Secrets** are shown as `hidden from kAI`, never as missing. `koi mcp add` saves the server without its
+  secret value and names the file to put it in.
+- **`koi doctor`** says what it did not check (Docker, images, MCP servers, secrets) and does not change the
+  health alerts of `koi status`.
 
 ## The container: `koi-kai`
 
@@ -73,7 +113,7 @@ Only koi commands that read: `status`, `ls`, `show`, `logs`, `todo ls`, `todo sh
 `workflow show`, `config ls`, `config get`, `config path`, `usage`, `cost`, `models`, `digest` (without
 flags) and `-h`. Each also exists as `koi -p NAME ...` for every project. Everything that changes
 something gets Claude Code's permission question, which is your confirmation. `koi doctor` asks too,
-because it starts the configured MCP servers.
+because it calls Claude to check your usage.
 
 Reading `config/secrets.env`, `config/projects/*.env` and their backups is denied. koi does not accept the
 folder trust question for you and does not skip permissions.

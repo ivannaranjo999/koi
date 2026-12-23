@@ -88,8 +88,13 @@ def cmd_import(args) -> int:
 def _import_secrets(args, scope: str, pname: str | None, secrets: dict[str, str]) -> None:
     """Store secret values found in the personal configs, only after a person confirms (prompt or --store-secrets)."""
     from koi import mcp_cli
+    from koi.kai import inside
 
     if not secrets:
+        return
+    if inside.inside():
+        print(f"note: {', '.join(secrets)} not copied: secrets are hidden from kAI; put them in "
+              f"{settings.file_for(*mcp_cli._secret_files(scope, pname))} on your computer", file=sys.stderr)
         return
     sc, n = mcp_cli._secret_files(scope, pname)
     new = {k: v for k, v in secrets.items() if not mcp_cli._secret_is_set(pname, k)}

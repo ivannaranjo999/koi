@@ -14,6 +14,7 @@ import sys
 from typing import Any
 
 from koi import config as config_mod, mcp as mcp_mod, mcp_health_cli, mcp_usage_cli, prompt, settings, workflow as w, yamledit
+from koi.kai import inside
 
 ACTIONS = ("list", "add", "edit", "remove", "enable", "disable", "assign", "import", "test", "status", "usage")
 
@@ -100,6 +101,10 @@ def _secret_is_set(pname: str | None, var: str) -> bool:
 def _store_secrets(args, scope: str, pname: str | None, names: list[str]) -> None:
     """Ask for (or read from the environment) each secret value and write it to the env file. Never echoes."""
     if not names:
+        return
+    if inside.inside():
+        print(f"note: values of {', '.join(names)} are hidden from kAI and were not saved here; put them in "
+              f"{settings.file_for(*_secret_files(scope, pname))} on your computer", file=sys.stderr)
         return
     sc, n = _secret_files(scope, pname)
     mapping: dict[str, str] = {}
@@ -235,7 +240,7 @@ def cmd_list(args) -> int:
         if s.writes_outside_repo:
             state += ", writes outside repo"
         rows.append((name, origin, s.transport, state, ", ".join(stages.get(name, [])) or "-",
-                     ", ".join(f"{v}: {'set' if _secret_is_set(pname, v) else 'missing'}" for v in secrets) or "-",
+                     ", ".join(f"{v}: {inside.secret_state(_secret_is_set(pname, v), 'missing')}" for v in secrets) or "-",
                      what))
     print(textfmt.table(["NAME", "SCOPE", "TRANSPORT", "STATE", "STAGES", "SECRETS", "COMMAND"], rows, flex=6))
     return 0
