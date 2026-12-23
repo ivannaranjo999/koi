@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 from koi import times
-from koi import conflicts, gitops, prompts
+from koi import conflicts, effort as effort_mod, gitops, prompts
 from koi.executors import credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
@@ -80,7 +80,8 @@ class ResolverMixin:
             self._park_merge(t, why)
             return "later"
         model = self._resolver_model(m, tries)
-        run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool)
+        effort = self._effort(m, "resolver", self.cfg.tool, escalated=tries > 0)
+        run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool, effort=effort)
         self._count_resolver_run(m.id)  # every run counts toward limits.max_resolver_runs, whatever its outcome
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
         try:
@@ -96,6 +97,7 @@ class ResolverMixin:
             spec = RunSpec(
                 run_id=run_id, ticket_id=m.id, role="resolver", model=model, workdir=workdir,
                 tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool=self.cfg.tool,
+                effort=effort_mod.flag(effort),
                 max_budget_usd=self.budget.run_budget_usd(m.id),
                 secret_env=credentials.secret_env(self.cfg.tool, self.cfg.billing.mode),
                 auth_files=[(str(h), r) for h, r in credentials.auth_files(self.cfg.tool)],

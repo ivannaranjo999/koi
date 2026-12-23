@@ -5,6 +5,7 @@
 | path | purpose |
 | --- | --- |
 | `src/koi/engine.py` | hub: `Engine`, tick loop, state, shutdown, re-exports of `common.py` names |
+| `effort.py`, `effortstats.py` | thinking effort per role and ticket size: levels, defaults, choice; how each level did and suggestions |
 | `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing (re-exported by `config.py`) |
 | `plan_queue.py` | `plan_queue`: which fresh backlog tickets may be planned now and which wait (re-exported by `ops.py`) |
 | `agent_output.py` | checks of files an agent wrote (planner ticket files) before koi acts on them; no engine import |

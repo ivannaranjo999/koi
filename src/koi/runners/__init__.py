@@ -39,6 +39,7 @@ class RunSpec:
     mounts: list[tuple[str, str, bool]] = field(default_factory=list)
     app_command: str = ""  # the project's app, started before the agent (docker only, `koi.runners.app`)
     app_url: str = ""
+    effort: str = ""  # thinking effort level; "" = the tool's default (only executors with `effort = True` use it)
 
 
 @dataclass

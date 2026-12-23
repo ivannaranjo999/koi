@@ -203,14 +203,17 @@ def cmd_models(args) -> int:
 
     cfg = cli._cfg(args)
     store, _ = cli._stores(cfg)
-    rep = modelstats.report(store, cfg)
+    board = Board.for_config(cfg)
+    rep = modelstats.report(store, cfg, bug_ids={t.id for t in board.tickets() if t.kind == "bug"})
     if args.role:
         rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
-               "picks": [p for p in rep["picks"] if p["role"] == args.role]}
+               "picks": [p for p in rep["picks"] if p["role"] == args.role],
+               "effort": {"rows": [r for r in rep["effort"]["rows"] if r["role"] == args.role],
+                          "suggestions": [s for s in rep["effort"]["suggestions"] if s["key"].split(".")[2] == args.role]}}
     from koi import overhead
 
     if args.json:
-        oh = overhead.report(store, Board.for_config(cfg), ops.period_start("week").isoformat(), repo=cfg.repo,
+        oh = overhead.report(store, board, ops.period_start("week").isoformat(), repo=cfg.repo,
                              work_branch=cfg.git.work_branch)
         print(_json.dumps({**rep, "overhead": oh}, indent=2))
     else:

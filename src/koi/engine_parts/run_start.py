@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from koi import mcp_health
 from koi import mcp as mcp_mod, skills as skills_mod
-from koi import modelstats, mount_copy, mounts
+from koi import effort as effort_mod, modelstats, mount_copy, mounts
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
@@ -91,11 +91,12 @@ class RunStartMixin:
         model, why_model, escalated = self._model_plan(t, role)
         if stage.model != "auto" and stage.model in TIERS:
             model, why_model, escalated = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}", False
+        effort = self._effort(t, role, tool, escalated)
         run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
                                     risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool,
-                                    fallback=bool(tool_override), escalated=escalated)
+                                    fallback=bool(tool_override), escalated=escalated, effort=effort)
         self._decide("start", role, self._start_reason(t, role), t.id, {"run": run_id, "tool": tool})
-        self._decide("model", model, why_model, t.id, {"role": role, "run": run_id})
+        self._decide("model", model, why_model, t.id, {"role": role, "run": run_id, **({"effort": effort} if effort else {})})
         if tool_override:
             self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: Claude paused)", t.id)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
@@ -195,7 +196,7 @@ class RunStartMixin:
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
                 tools=role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command),
-                max_turns=max_turns, tool=tool,
+                max_turns=max_turns, tool=tool, effort=effort_mod.flag(effort),
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
                 secret_env=secrets,
@@ -252,5 +253,6 @@ class RunStartMixin:
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
         self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)
-        self.store.event("run_started", f"{role} run {run_id} ({model}, {max_turns} turns: {cap_why})", t.id)
+        thinks = f", {effort} effort" if effort_mod.flag(effort) else ""
+        self.store.event("run_started", f"{role} run {run_id} ({model}{thinks}, {max_turns} turns: {cap_why})", t.id)
         return run_id

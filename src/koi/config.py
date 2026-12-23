@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from koi import executors, mcp as mcp_mod, paths, skills as skills_mod
+from koi import effort as effort_mod, executors, mcp as mcp_mod, paths, skills as skills_mod
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
 from koi.settings_aliases import fold_raw, git_section
 from koi.workflow import Workflow, parse_workflow, preset, validate
@@ -47,6 +47,7 @@ class ModelsConfig:
     escalate_after: int = 2  # failures per tier step (1 = one tier up per failure)
     routing: dict[str, dict[str, str]] = field(default_factory=_default_routing)
     learning: LearningConfig = field(default_factory=LearningConfig)
+    effort: dict[str, dict[str, str]] = field(default_factory=effort_mod.default_table)  # thinking effort, see koi.effort
 
     def model(self, tier: str) -> str:
         return getattr(self, tier)
@@ -428,7 +429,9 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
     for role, table in (data.pop("routing", None) or {}).items():
         routing.setdefault(role, {}).update(table or {})
     learning = _build(LearningConfig, dict(data.pop("learning", None) or {}))
+    effort = effort_mod.build(data.pop("effort", None))
     m = _build(ModelsConfig, data)
+    m.effort = effort
     m.routing = routing
     m.learning = learning
     for name in ("max_worse", "explore_rate"):
@@ -784,6 +787,9 @@ models:                      # koi picks per ticket: small → haiku, medium →
   escalate_after: 2          # failures before a run moves up a tier; 1 = faster. Last allowed attempt and a stall also move up
   # routing:                 # for speed, e.g. programmer large tickets on opus straight away:
   #   programmer: {{ large: large }}
+  # effort:                  # thinking effort: default (Claude's own) | low | medium | high | xhigh | max
+  #   programmer: {{ small: low, medium: default, large: default }}
+  #   planner: {{ large: high, bug: high }}   # `bug` (planner, builder): bug tickets of any size
   # learning:                # koi learns from its own run history which model is good enough (all optional)
   #   enabled: true          # false = always use the routing above
   #   max_worse: 0.10        # a cheaper model may score this far below the best one (success rate)

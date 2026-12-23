@@ -31,7 +31,8 @@ def test_models_empty(proj, capsys):
     assert cli.main(["models", "--json"]) == 0
     out = json.loads(capsys.readouterr().out)
     out.pop("overhead")
-    assert out == {"rows": [], "picks": [], "learning": True, "min_samples": 5}
+    assert out == {"rows": [], "picks": [], "learning": True, "min_samples": 5,
+                   "effort": {"rows": [], "suggestions": []}}
 
 
 def test_models_populated_text_and_json(proj, capsys):

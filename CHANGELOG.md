@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-393: thinking effort per role and ticket size (`models.effort.<role>.<complexity>`, passed to Claude as `--effort`). By default small tickets and testers think at `low`, large ideas and bugs at `high` for planner and builder, everything else at Claude's own level. Runs record their effort; `koi models` and the dashboard's Models view compare success, sent-back runs, cost and tokens per level and suggest changes (docs/workflow.md).
 - T-422: the dashboard shows data questions (`DATA` rows) in Needs you with Allow and Skip, and a project's Settings tab has a "Data for agents" checklist that saves `runner.mounts`. The dashboard container now gets the host's `HOME`, so `~` and secret folders such as `~/.ssh` are recognised there (docs/dashboard.md).
 - T-421: projects that never chose `runner.mounts` get one "Choose data for agents" item in `koi todo`, and agents can ask for a missing data path (`data_paths` in `result.json`). `koi todo show|apply|done DATA A1` lists, allows (`--only 1,3`) or skips; each path is asked once, new ones are told at most once a day, and no ticket waits (docs/data.md).
 - T-446: `koi ls --queue` (also `--json`), `/api/queue` and the dashboard's Queue tab show the merge queue: which tickets are in line for the full check and the merge, in which order, and what each one waits for.

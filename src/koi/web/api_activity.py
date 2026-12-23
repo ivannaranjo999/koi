@@ -118,7 +118,8 @@ def sweeps_view() -> dict:
 
 def models_view(name: str) -> dict:
     cfg = common.load_project(name)
-    return modelstats.report(Store(cfg.db_path), cfg)
+    bugs = {t.id for t in Board.for_config(cfg).tickets() if t.kind == "bug"}
+    return modelstats.report(Store(cfg.db_path), cfg, bug_ids=bugs)
 
 
 def overhead_view(name: str) -> dict:

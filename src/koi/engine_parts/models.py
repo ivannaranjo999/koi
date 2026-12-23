@@ -6,7 +6,7 @@ import datetime as dt
 import random
 from typing import Any
 
-from koi import executors, modelstats
+from koi import effort, executors, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import Stage
@@ -140,6 +140,13 @@ class ModelsMixin:
     def model_for(self, t: Ticket, role: str) -> str:
         """Pick the lightest model that fits (see _tier_index, choose_model)."""
         return self.choose_model(t, role)[0]
+
+    def _effort(self, t: Ticket, role: str, tool: str, escalated: bool = False) -> str | None:
+        """Thinking effort of a run (`models.effort`, see koi.effort); None when the tool has no such levels."""
+        if not getattr(executors.get(tool), "effort", False):
+            return None
+        return effort.pick(self.cfg.models.effort, role, self._complexity(t), bug=t.kind == "bug",
+                           sensitive=t.meta.get("risk") == "sensitive", escalated=escalated)
 
     def _explore_roll(self) -> float:
         return random.random()
