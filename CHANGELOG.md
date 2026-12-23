@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Draft design of an at-a-glance look (symbols, bars, short words) in docs/glance.md, waiting for the owner's OK; no output changes yet (T-485).
+
 ## v0.10.51 (2026-12-23)
 
 - Knowledge sources: agents can read notes from outside the repo first, e.g. the brief and decision log of an Obsidian vault (`knowledge.sources`, docs/knowledge.md). Each run gets its own copy of the text notes, so the originals never change; dotfiles, `.env` files, other file types and links are left out. `koi doctor` warns about missing or refused sources, and `koi config set` now writes lists inside a mapping (T-495).

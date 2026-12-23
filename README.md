@@ -57,6 +57,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Merging, conflicts and releases](docs/merging.md): merge queue, resolver, full check, hotfix lane, CI parity
 - [Roles, brain, skills](docs/roles.md): override and custom roles, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
+- [At a glance](docs/glance.md): draft of the planned short, visual look for the terminal, dashboard and Telegram (not built yet)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
 - [Knowledge sources](docs/knowledge.md): `knowledge.sources`, notes from outside the repo (an Obsidian vault) that agents read first
 - [Deploys](docs/deploy.md): deploy after a merge or a release, health checks, failures, and who may set the commands
