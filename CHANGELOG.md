@@ -2,15 +2,17 @@
 
 ## Unreleased
 
+## v0.11.0 (2026-12-24)
+
 - Pictures in the kAI panel: click (or tap) the path of an agent's screenshot and it opens over the page, with the other pictures of that run one arrow key away.
 
 - koi fetches the data of `data.remote` on your machine (first right after you add it, then every `every_hours`) and gives each agent run its own copy in `data/<name>`. Agents never get the command or your keys, and never wait for a fetch; a failed fetch keeps the last good copy (docs/data.md) (T-497).
 
 - New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
+- Knowledge sources: agents can read notes from outside the repo first, e.g. the brief and decision log of an Obsidian vault (`knowledge.sources`, docs/knowledge.md). Each run gets its own copy of the text notes, so the originals never change; dotfiles, `.env` files, other file types and links are left out. `koi doctor` warns about missing or refused sources, and `koi config set` now writes lists inside a mapping (T-495).
 
 ## v0.10.51 (2026-12-23)
 
-- Knowledge sources: agents can read notes from outside the repo first, e.g. the brief and decision log of an Obsidian vault (`knowledge.sources`, docs/knowledge.md). Each run gets its own copy of the text notes, so the originals never change; dotfiles, `.env` files, other file types and links are left out. `koi doctor` warns about missing or refused sources, and `koi config set` now writes lists inside a mapping (T-495).
 
 - Closing or pausing a ticket (also `koi edit --status needs_human` and the like, from the CLI, the dashboard, Telegram or kAI) now stops its running agent, command, full check or merge tests within a tick or two. The work so far is kept, no failed attempt counts, and the run says why, e.g. `stopped: the ticket was closed` (T-469).
 
