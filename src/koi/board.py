@@ -342,6 +342,17 @@ class Board:
         self._observed("updated", t, {**changes, **({"log": log} if log else {})})
         return t
 
+    def set_body(self, tid: str, body: str, log: str | None = None) -> Ticket:
+        """Replace the ticket body (re-read from disk first), optionally add a log line, save."""
+        t = self.get(tid)
+        t.body = append_log(body, log) if log else body
+        t.meta["updated"] = now_str()
+        tmp = t.path.with_suffix(".md.tmp")
+        tmp.write_text(t.text())
+        tmp.replace(t.path)
+        self._observed("updated", t, {"body": True})
+        return t
+
     def add_handoff(self, tid: str, role: str, text: str) -> Path:
         folder = self.handoffs_dir / normalize_id(tid)
         folder.mkdir(parents=True, exist_ok=True)
