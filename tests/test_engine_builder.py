@@ -1,5 +1,6 @@
 """The lean preset: one builder session, a diff-only review, merge (T-412)."""
 
+from koi.config import _build_workflow
 from koi.workflow import default_workflow, parse_workflow, preset
 
 from conftest import git, write_result
@@ -48,6 +49,10 @@ def test_preset_names_and_standard_unchanged():
     assert preset("lean").name == "lean" and default_workflow().name == "standard"
     assert parse_workflow([{"id": "done"}]).name == "custom"
     assert preset("standard").get("backlog").roles == ["planner"]
+
+
+def test_lean_loads_from_config():
+    assert _build_workflow("lean").ids == default_workflow().ids
 
 
 def test_idea_is_built_reviewed_and_merged(cfg):
