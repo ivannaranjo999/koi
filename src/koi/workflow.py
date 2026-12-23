@@ -109,7 +109,7 @@ def _lean() -> Workflow:
     st["backlog"].roles, st["backlog"].on_pass = ["builder"], "review"
     st["in_progress"].roles = ["builder"]
     review = st["review"]
-    review.roles, review.model, review.max_turns = ["reviewer", "diffreview"], "small", 10
+    review.roles, review.model = ["reviewer", "diffreview"], "small"  # no max_turns: the learned cap applies
     review.on_pass = "ready_to_merge"
     wf.name = "lean"
     return wf

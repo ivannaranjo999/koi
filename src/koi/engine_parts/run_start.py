@@ -12,7 +12,7 @@ from koi import modelstats, mount_copy, mounts
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
-from koi import executors, gitops, prompts
+from koi import executors, gitops, prompts, role_shell
 from koi import paths, proof
 from koi.executors import credentials
 from koi.board import Ticket
@@ -194,7 +194,7 @@ class RunStartMixin:
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
-                tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
+                tools=role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command),
                 max_turns=max_turns, tool=tool,
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
@@ -227,6 +227,7 @@ class RunStartMixin:
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),
+                                    commands=role_shell.allowed_commands(spec.tools),
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)

@@ -5,7 +5,7 @@ import pytest
 def test_cheap_defaults_and_overrides():
     from koi import config as c
     assert c.DEFAULT_ROLES["programmer"].max_turns == 30 and c.DEFAULT_ROLES["uiux"].max_turns == 30
-    assert c.DEFAULT_ROLES["reviewer"].max_turns == 15 and c.DEFAULT_ROLES["tester"].max_turns == 15
+    assert c.DEFAULT_ROLES["reviewer"].max_turns == 25 and c.DEFAULT_ROLES["tester"].max_turns == 15
     assert c.DEFAULT_ROLES["planner"].max_turns == 40 and c.DEFAULT_ROLES["resolver"].max_turns == 30
     r = c._default_routing()
     assert r["programmer"]["large"] == r["uiux"]["large"] == "medium" and r["planner"]["large"] == "large"
