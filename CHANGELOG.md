@@ -3,6 +3,8 @@
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
+## v0.10.19 (2026-12-23)
+
 - T-414: **behaviour change:** projects without a `workflow:` key now run `lean` (one builder session and a cheap diff review, no tester run). Set `workflow: standard` to keep planner → programmer → reviewer → tester; tickets in flight finish, and koi records a one-time notice.
 - The check and verify commands are now `commands.check` and `commands.verify` (their own "Commands" settings section); the old names `git.check_command` and `git.verify_command` keep working in files, `koi config` and the dashboard.
 
