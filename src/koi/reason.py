@@ -34,7 +34,7 @@ def _what(cause: str, window: str, line, stop: bool) -> str:
     return "usage limit reached"
 
 
-def short(cause: str, *, window: str = "", line=None, until: str = "", running=None, mx=None, allowed=None,
+def short(cause: str, *, window: str = "", line=None, until: str = "", running=None, mx=None,
           stop: bool = False, same_file: int = 0, ready: int = 0) -> str:
     """The headline for `cause` (paused | week_pace | session_pace | usage_line | unknown_usage | api_cap | usage_pause |
     same_file_cap | held | no_work | full). `stop` = koi starts nothing (a pause or an allowed-0 gate); `until` is the

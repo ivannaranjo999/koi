@@ -155,8 +155,8 @@ function renderHome(o){
   let txt, cls = "ok";
   if (!on){ txt = "koi is not running. Start it with koi up -d."; cls = "bad"; }
   else if (o.projects.length && o.projects.every(p=>p.paused)){ txt = "Paused by you. Nothing new starts until you resume."; cls = "warn"; }
-  else if (speedOf(o) && o.speed.paused){ txt = o.speed.text; cls = "warn"; }
-  else if (speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap"){ txt = o.speed.text; cls = "warn"; }
+  else if (speedOf(o) && o.speed.paused){ txt = "Paused."; cls = "warn"; }
+  else if (speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap"){ txt = "Slower than full speed."; cls = "warn"; }  // #gateLine below names the reason (T-377)
   else if (runs) txt = `Running: ${runs} agent${runs===1?"":"s"} working.`;
   else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
   else txt = "Running: ready for work.";

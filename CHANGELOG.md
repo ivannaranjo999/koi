@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- T-377: short reason messages. One sentence names the one cause that stops or slows koi and when it ends (`Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`), the same in `koi status`, the dashboard, the Queue tab and Telegram. Details stay in `koi usage` and the speed panel.
+- T-377: short reason messages. One sentence names the one cause that stops or slows koi and when it ends (`Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`), the same in `koi status`, the dashboard, the Queue tab and Telegram. Limits read the same way (`3 of 5 agents: role limits, 5 tickets wait.`). The numbers and settings stay in `koi usage`, the queue's Waiting list, the speed panel and the new API fields `speed.detail` and `now.limit.detail`.
 
 ## v0.10.28 (2026-12-23)
 - Dashboard: a project's Settings tab is now grouped by the places koi adapts to the project (Commands, Gates, Rules, Data, Knowledge, Tools, How koi runs) and marks values koi worked out from the repo as `detected`.

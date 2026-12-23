@@ -121,3 +121,9 @@ def test_cli_api_overview_and_queue_give_the_same_headline(cfg):
     assert api == queued and times.localize(api) == cli  # the API keeps the UTC time token
     assert cli.startswith("Paused: week usage ahead of pace. Resuming ")
     assert queue.render_text(queue.load(e.store)).splitlines()[0].endswith(f". {cli}")
+
+
+def test_status_text_says_the_pause_once(cfg):
+    e, _ = _paused_engine(cfg)
+    assert ops.status_text(cfg, e.store, e.board, True).count("week usage ahead of pace") == 1
+    assert ops.status_text(cfg, e.store, e.board, False).count("week usage ahead of pace") == 1  # stopped: header only
