@@ -21,7 +21,7 @@ from typing import Callable
 
 from koi import paths
 
-SHARED_KEYS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "TELEGRAM_BOT_TOKEN")
+SHARED_KEYS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "TELEGRAM_BOT_TOKEN")
 RESERVED = {"config", "projects", "state", "venv"}
 _BRAIN_DIRS = {"brain", "brain-pending"}
 _DB_SIDECARS = ("koi.db-wal", "koi.db-shm", "koi.db-journal")

@@ -29,6 +29,7 @@ class RunSpec:
     max_budget_usd: float | None = None
     secret_env: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
+    auth_files: list[tuple[str, str]] = field(default_factory=list)  # (host login file, path relative to HOME), read-only
     tool: str = "claude"  # executor name, see koi.executors
     command: str | None = None  # the shell command of a `tool: command` stage
     mcp: dict | None = None  # the stage's MCP servers as `{"mcpServers": {...}}` (${NAME} refs only); None = none

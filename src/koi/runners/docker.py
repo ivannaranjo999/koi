@@ -61,6 +61,10 @@ class DockerRunner:
     def start(self, spec: RunSpec) -> str:
         write_script(spec, ROOT)
         name = self._name(spec)
+        mounts: list[str] = []
+        for host, rel in spec.auth_files:  # the tool's own login file, read-only; parent made here so Docker doesn't (as root)
+            (spec.workdir / "home" / rel).parent.mkdir(parents=True, exist_ok=True)
+            mounts += ["-v", f"{host}:{ROOT}/home/{rel}:ro"]
         args = [
             "docker", "run", "-d", "--name", name,
             "--label", "koi.run=1", "--label", f"koi.ticket={spec.ticket_id}",
@@ -70,6 +74,7 @@ class DockerRunner:
             "-e", f"HOME={ROOT}/home",
             "--cpus", self.cfg.cpus, "--memory", self.cfg.memory,
         ]
+        args += mounts
         for key, value in spec.env.items():
             args += ["-e", f"{key}={value}"]
         for key in spec.secret_env:

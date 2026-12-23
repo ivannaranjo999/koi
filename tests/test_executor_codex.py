@@ -42,7 +42,7 @@ def test_script_stdin_is_system_then_prompt(tmp_path):
 
 def test_needs_and_selectable():
     ex = executors.get("codex")
-    assert (ex.needs.binary, ex.needs.billing, ex.needs.env) == ("codex", "api", ())
+    assert (ex.needs.binary, ex.needs.billing, ex.needs.env) == ("codex", "api", ("OPENAI_API_KEY",))
     assert "codex" in executors.project_names()
 
 
