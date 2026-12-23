@@ -275,7 +275,7 @@ def test_list_one_place(proj, capsys):
     out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
     lines = out.splitlines()
     assert lines[0] == places.heading("commands")
-    assert [ln.split()[0] for ln in lines[2:]] == ["git.verify_command", "git.check_command"]
+    assert [ln.split()[0] for ln in lines[2:]] == ["commands.verify", "commands.check"]
     code, _, err = run(capsys, "-p", "demo", "config", "ls", "--place", "bogus")
     assert code == 2 and all(p in err for p in places.PLACES)
 
@@ -283,7 +283,7 @@ def test_list_one_place(proj, capsys):
 def test_list_detected_check_command(proj, repo, capsys):
     def row():
         out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
-        return next(ln for ln in out.splitlines() if ln.startswith("git.check_command "))
+        return next(ln for ln in out.splitlines() if ln.startswith("commands.check "))
 
     ci = repo / ".github" / "workflows"
     ci.mkdir(parents=True)

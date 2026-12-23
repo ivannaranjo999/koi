@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from http import HTTPStatus
-from koi import config as config_mod, prompts, paths, settings as settings_mod, skills as skills_mod, yamledit
+from koi import config as config_mod, prompts, paths, settings as settings_mod, settings_aliases, skills as skills_mod, yamledit
 from typing import Any
 from koi.web import common
 from koi.web.common import ApiError
@@ -93,6 +93,9 @@ def save_settings(project: str | None, body: dict) -> dict:
     changes, reset = body.get("changes", {}), body.get("reset", [])
     if not isinstance(changes, dict) or not isinstance(reset, list) or not all(isinstance(k, str) for k in reset):
         raise ApiError(HTTPStatus.BAD_REQUEST, "changes must be an object and reset a list of keys")
+    reset = [settings_aliases.canonical(k) for k in reset]  # old setting names keep working; the new one wins
+    changes = {settings_aliases.canonical(k): v
+               for k, v in sorted(changes.items(), key=lambda kv: kv[0] not in settings_aliases.ALIASES)}
     known = {s.key: s for s in _settings_for(project)}
     plan: dict = {}
     errors: dict[str, str] = {}

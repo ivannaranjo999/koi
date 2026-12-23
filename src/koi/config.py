@@ -15,6 +15,7 @@ import yaml
 
 from koi import executors, mcp as mcp_mod, paths, skills as skills_mod
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
+from koi.settings_aliases import fold_raw, git_section
 from koi.workflow import Workflow, default_workflow, parse_workflow, validate
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
@@ -587,7 +588,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         name = (own.get("project") or {}).get("name", project.stem)
     else:
         name = project
-    raw = deep_merge({k: v for k, v in defaults.items() if k != "project"}, own)
+    raw = deep_merge(fold_raw({k: v for k, v in defaults.items() if k != "project"}), fold_raw(own))
     proj = raw.get("project") or {}
     roles = {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()}
     for role, overrides in (raw.get("roles") or {}).items():
@@ -617,7 +618,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         billing=_build(BillingConfig, _legacy_billing(raw.get("billing"))),
         runner=_build(RunnerConfig, raw.get("runner")),
         limits=_build(LimitsConfig, raw.get("limits")),
-        git=_build(GitConfig, raw.get("git")),
+        git=_build(GitConfig, git_section(raw)),
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
@@ -765,12 +766,14 @@ git:
   release_ask_model: true    # unclear cases: ask the small model (never releases on a model error)
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
-  verify_command: {verify}   # run on the merged code before pushing; empty = skip
   verify_related_first: true # pytest verify: run tests related to the change first (fail fast), the full suite always follows
   open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a compare link
   integrate_early: true      # after each merge, merge work_branch into the other in-flight ticket branches
   # conflict_rules:          # generated files: on a merge conflict take the base version and rebuild it
   #   - {{ glob: "docs/api/*.md", command: "make api-docs" }}
+
+commands:                    # how to check, run and deploy the project
+  verify: {verify}   # run on the merged code before pushing; empty = skip
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
   small: haiku               # programmer/uiux use sonnet even for large tickets (cheap by default)
