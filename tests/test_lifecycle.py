@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from koi import cli, config as config_mod, lifecycle, supervisor
+from koi import agent_images, cli, config as config_mod, lifecycle, supervisor
 from koi.runners import docker as docker_runner
 
 
@@ -126,7 +126,7 @@ def test_update_no_tags_uses_main_and_rebuilds(home, monkeypatch):
 
 def test_rebuild_only_on_hash_change(home, monkeypatch):
     code = docker_runner.agent_image_hash()
-    monkeypatch.setattr(lifecycle, "agent_images", lambda: ["koi-agent:latest", "koi-agent:old", "koi-agent:gone"])
+    monkeypatch.setattr(agent_images, "agent_images", lambda: ["koi-agent:latest", "koi-agent:old", "koi-agent:gone"])
     run = FakeRun({"docker image inspect -f {{ index .Config.Labels \"koi.code\" }} koi-agent:latest": (0, code + "\n"),
                    "docker image inspect -f {{ index .Config.Labels \"koi.code\" }} koi-agent:old": (0, "deadbeef\n"),
                    "docker image inspect": (1, "")})
