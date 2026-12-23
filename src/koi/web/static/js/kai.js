@@ -68,7 +68,7 @@ function kaiJoin(text){
 
 function kaiTerminal(){
   const term = new Terminal({allowProposedApi:true, cursorBlink:!matchMedia("(prefers-reduced-motion: reduce)").matches,
-    fontFamily:'"koi-term","koi-nerd",ui-monospace,SFMono-Regular,Menlo,monospace', fontSize:13, scrollback:2000,
+    fontFamily:'"koi-term","koi-nerd",ui-monospace,SFMono-Regular,Menlo,monospace', fontSize:innerWidth > 700 ? 17 : 13, scrollback:2000,
     minimumContrastRatio:4.5, theme:kaiTheme()});
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
