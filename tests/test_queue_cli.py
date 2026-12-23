@@ -42,13 +42,13 @@ def test_render_text_parts_and_unknown_code():
 
 def test_render_merge_queue():
     line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "checking", "text": "runs", "blocked_by": []},
-            {"pos": 2, "id": "T-2", "title": "B", "stage": "waiting_check", "text": "no slot", "blocked_by": ["T-1"]}]
+            {"pos": 2, "id": "T-2", "title": "B", "stage": "waiting_check", "text": "no slot: T-10", "blocked_by": ["T-1"]}]
     lines = queue.render_text({**SNAP, "merge_queue": line}).splitlines()
     at = lines.index("MERGE QUEUE")
     assert lines.index("RUNNING") < at < lines.index("NEXT")
     assert lines[at + 1].split() == ["#", "ID", "STAGE", "WAITS", "FOR"]
     assert lines[at + 2].split() == ["1", "T-1", "checking", "runs"]
-    assert lines[at + 3].endswith("waiting check  T-1; no slot")
+    assert lines[at + 3].endswith("waiting check  T-1; no slot: T-10")
     assert "MERGE QUEUE\nnone" in queue.render_text({**SNAP, "merge_queue": []})
     assert "MERGE QUEUE" not in queue.render_text(SNAP)  # written by an older koi
 

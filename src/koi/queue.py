@@ -280,10 +280,12 @@ def _g(d: Any, key: str, default: Any = None) -> Any:
 
 def _line_row(e: Any) -> tuple:
     """One MERGE QUEUE row; tickets it waits for lead when its text does not name them."""
+    import re
+
     from koi.textfmt import plain
 
     text = plain(str(_g(e, "text") or "-"))
-    ids = [str(i) for i in _g(e, "blocked_by", []) or [] if str(i) not in text]
+    ids = [str(i) for i in _g(e, "blocked_by", []) or [] if not re.search(rf"{re.escape(str(i))}\b", text)]
     return (_g(e, "pos", "-"), _g(e, "id"), str(_g(e, "stage") or "-").replace("_", " "),
             f"{', '.join(ids)}; {text}" if ids else text)
 
