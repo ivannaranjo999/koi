@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.
 
 ## v0.10.16 (2026-12-23)
 - T-405: the agent-image functions moved from `lifecycle.py` to `agent_images.py` (no behaviour change; `lifecycle` re-exports every name).
