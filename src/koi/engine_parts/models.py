@@ -10,13 +10,13 @@ from koi import executors, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import Stage
-from koi.engine_parts.common import CODING_ROLES
+from koi.engine_parts.common import BUILD_ROLES
 
 
 class ModelsMixin:
     def _failures(self, t: Ticket, role: str) -> int:
         failures = int(t.meta.get("attempts") or 0)
-        if role in CODING_ROLES:
+        if role in BUILD_ROLES:
             failures += int(t.meta.get("bounces") or 0)
         if role == "planner":
             failures += int(t.meta.get("replans") or 0)
@@ -31,7 +31,7 @@ class ModelsMixin:
         """The kept tier floor of `role` on this ticket (`min_tiers[role]`; the old single `min_tier` counts for the current role)."""
         floors = t.meta.get("min_tiers")
         kept = floors.get(role) if isinstance(floors, dict) else None
-        if kept not in TIERS and (role == t.role or role in CODING_ROLES):
+        if kept not in TIERS and (role == t.role or role in BUILD_ROLES):
             kept = t.meta.get("min_tier")
         return TIERS.index(kept) if kept in TIERS else None
 
@@ -49,7 +49,7 @@ class ModelsMixin:
             tier = max(tier, TIERS.index("medium"))
         if m.escalate and failures:
             nfail = self._failures(t, role)
-            docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in CODING_ROLES else 0
+            docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in BUILD_ROLES else 0
             step = max(1, m.escalate_after)
             # the resolver's own retry (extra) always steps up one tier, as documented for conflicts
             plain_step = (nfail - docs) // step
@@ -68,7 +68,7 @@ class ModelsMixin:
     def _plain_steps(self, t: Ticket, role: str) -> int:
         """Tiers the ordinary failure count alone would add (without the last-attempt rule)."""
         nfail = self._failures(t, role)
-        docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in CODING_ROLES else 0
+        docs = min(int(t.meta.get("docs_bounces") or 0), nfail) if role in BUILD_ROLES else 0
         step = max(1, self.cfg.models.escalate_after)
         return (nfail - docs) // step
 

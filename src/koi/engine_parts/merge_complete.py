@@ -9,7 +9,7 @@ from pathlib import Path
 
 from koi import check_reuse, conflicts, gitops, paths
 from koi.board import Ticket
-from koi.engine_parts.common import CODING_ROLES
+from koi.engine_parts.common import BUILD_ROLES
 
 
 class MergeCompleteMixin:
@@ -233,7 +233,7 @@ class MergeCompleteMixin:
                           "(they ship together); any of them may cause it.\n") if grouped else ""
             for m in members:
                 self._judge(m.id, "reviewer", 0)  # approved code that fails once merged
-                self._judge(m.id, CODING_ROLES, 0)
+                self._judge(m.id, BUILD_ROLES, 0)
                 self.board.add_handoff(m.id, "coordinator", (
                     f"# {m.id} · coordinator\n## Checks failed after merging with the latest "
                     f"{g.work_branch}\nCommand: `{g.verify_command}` (exit {code})\n{group_note}\n"

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-412: new opt-in workflow preset `lean` (`workflow: lean`): one `builder` session takes a ticket from idea to a checked branch, then a small-model diff review, then merge. New role settings `roles.builder`. `standard` is unchanged and stays the default.
 - T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
 - T-424: `koi config ls` groups settings into the six places (`--place P` shows one) and marks values koi works out itself (the check command) as `detected`.
 
