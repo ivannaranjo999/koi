@@ -72,7 +72,7 @@ def render(d: dict, all_rows: bool = False) -> str:
 
 
 def overhead(rep: dict, all_rows: bool = False) -> str:
-    from koi import pipeline_compare
+    from koi import pipeline_compare, question_stats
     from koi.overhead import _na
 
     parts = []
@@ -110,6 +110,8 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
         share = _na(None if mo["opus_share"] is None else round(mo["opus_share"] * 100), "{}%")
         facts.append(("Opus share", f"{share} of the cost ({usd(mo['opus_cost'])} of {usd(mo['cost'])})"))
     parts.append(kv(facts))
+    if rep.get("questions"):
+        parts.append(question_stats.line(rep["questions"]))
     if mo and mo["per_model"]:
         parts.append(section("By model", table(["MODEL", "RUNS", "COST", "ESCALATED", "ESCALATED COST"],
                                                [(k, m["runs"], usd(m["cost"]), m["escalated_runs"], usd(m["escalated_cost"]))

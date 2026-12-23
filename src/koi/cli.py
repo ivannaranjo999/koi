@@ -205,6 +205,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "actions": {"action": {"list": "show what agents asked you to do (default)",
                            "show": "one item in full, with its data paths: koi todo show DATA A1",
                            "resolve": "mark one done: koi todo done T-012 A1",
+                           "answer": 'answer a planner question: koi todo answer T-012 Q1 "text", or --defaults for all',
                            "apply": "write the setting it asks for, then mark it done: koi todo apply T-012 A1"}},
     "service": {"action": {
         "install": "start koi at login (systemd user unit) and start it now",

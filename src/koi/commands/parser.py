@@ -151,10 +151,15 @@ def _build_parser() -> argparse.ArgumentParser:
     s = add("todo", "what agents asked you to do (Needs you)",
             epilog="Examples: koi todo | koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
                    "Rows of ticket DATA are data paths for agents: koi todo show DATA A1 | koi todo apply DATA A1 --only 1,3 "
-                   "| koi todo done DATA R2 (skip, never asked again)")
-    s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "show", "done", "apply"], ["list", "resolve"]))
+                   "| koi todo done DATA R2 (skip, never asked again). "
+                   "Planner questions: koi todo answer T-12 Q1 \"keep it\" | koi todo answer T-12 Q1 (asks, Enter takes "
+                   "the default) | koi todo answer T-12 --defaults. A question that `waits` holds its ticket until you "
+                   "answer; one that `goes on` does not.")
+    s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
     s.add_argument("id", nargs="?", help="ticket id, or DATA (show, done, apply)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1 (show, done, apply)")
+    s.add_argument("action_id", nargs="?", help="item id such as A1 (show, done, apply), or question id such as Q1 (answer)")
+    s.add_argument("text", nargs="*", help="answer: your answer (asked for when missing, in a terminal)")
+    s.add_argument("--defaults", action="store_true", help="answer: take the default of every open question")
     s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
     s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
