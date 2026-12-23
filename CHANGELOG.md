@@ -1,13 +1,15 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.37 (2026-12-23)
 - T-454: the dashboard server can start kAI, show its state and connect a browser to its terminal (`GET /api/kai`, `POST /api/kai/open`, WebSocket `/api/kai/ws`); the panel that uses it comes next. Only the dashboard's own page can open the terminal, on this computer or on a paired device, and revoking a device cuts its open terminals within seconds (docs/dashboard.md, "Who can open kAI's terminal").
 - Agents may read their ticket folder and write their result folder without being refused: Claude is now told about both (`--add-dir`). Before, reviewers and planners lost turns on it in most runs.
 - Dashboard: koi health alerts are one closed line above the board (open it to read them), so tickets keep the space. Telegram that was never set up is no longer an alert.
+- T-431: model tiers per agent tool: `models.tools.<tool>.small|medium|large` names the models of codex (and local-ai), so routing, escalation, stage models and fallback runs pick a model of the tool that runs. A tier without a name uses the tool's own default (shown as `codex default`). `models.small|medium|large` stay the Claude models. A stage, ticket or role `model: large` means the large tier of its tool, and model and turn-cap learning is kept per tool and is off for a tool whose three tiers are not different models (docs/settings.md).
 
 ## v0.10.36 (2026-12-23)
 - Merging is much simpler and cannot lose work: one merge at a time, and a solved conflict is saved in the ticket's branch at once, so a restart, failed tests or another merge never causes the same conflict to be solved twice. When tests fail after a solved conflict, the builder continues from that branch.
-- T-431: model tiers per agent tool: `models.tools.<tool>.small|medium|large` names the models of codex (and local-ai), so routing, escalation, stage models and fallback runs pick a model of the tool that runs. A tier without a name uses the tool's own default (shown as `codex default`). `models.small|medium|large` stay the Claude models. A stage, ticket or role `model: large` means the large tier of its tool, and model and turn-cap learning is kept per tool and is off for a tool whose three tiers are not different models (docs/settings.md).
 - T-409: answer the planner's questions in the dashboard: each open question is a row in Needs you and in the ticket view, with a text box that starts with the proposed answer (Answer, Use default) or Yes and No buttons. Held tickets say "waits for your answer since …" on the board. API: `GET /api/questions`, `POST /api/questions/<ticket>/<id>/answer` (docs/dashboard.md).
 - T-430: `koi doctor` checks your local AI server when a project uses `local-ai`: it answers, `local.model` is there, agent containers can reach it, and a tiny prompt gets a reply; each problem comes with its fix. New guide for Ollama, model choice and other servers (docs/local-ai.md).
 
