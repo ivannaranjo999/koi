@@ -25,7 +25,17 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` is how you answer an agent's question; for a planner question with an id (`Q1`) use [`koi todo answer`](#answer-planner-questions). |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause or resume a project, or one ticket. `--force` also ends a usage or budget pause: koi then checks the real Claude usage and pauses again only when it is still too high. |
 | `koi todo` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: what agents asked a person to do. `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. `koi todo show T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-todo)): `koi todo show DATA A1` lists them numbered, `koi todo apply DATA A1 [--only 1,3]` allows them, `koi todo done DATA A1` skips them for good. |
+| `koi todo show T-3 G1` · `koi todo done T-3 G1` · `koi todo answer T-3 G1 "…"` | An [approval gate](workflow.md#approval-gates): look at it, say OK, or send it back with what to change. See [approval gates](#approval-gates). |
 | `koi todo answer T-3 Q1 "…"` · `koi todo answer T-3 Q1` · `koi todo answer T-3 --defaults` | Answer a planner question: with text, in a prompt (Enter takes the default), or every open question with its default. See [answering planner questions](#answer-planner-questions). |
+
+#### Approval gates
+
+A ticket in an approve stage waits for your OK. `koi todo` lists these gates first, because they hold work: ticket, gate id, since when, branch and title. `-v` and `koi todo show T-3 G1` print the checklist, the branch and the paths of the latest screenshots.
+
+- `koi todo done T-3 G1` says OK.
+- `koi todo answer T-3 G1 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`. `--defaults` never answers a gate.
+
+A ticket without an open gate, a gate already decided or an older gate id changes nothing (exit 1). `koi done`, `koi edit --status done` and `koi move … done` refuse while a gate is open. See [approval gates](workflow.md#approval-gates).
 
 #### Answer planner questions
 
@@ -140,7 +150,7 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 | `/status` | Board and state |
 | `/goal <text>` | Add an idea |
 | `/show T-3` | One ticket with its latest handoff |
-| `/retry T-3 [note]` · `/done T-3` | Send back to work, or close |
+| `/retry T-3 [note]` · `/done T-3` | Send back to work, or close. `/done` refuses while the ticket has an open [approval gate](#approval-gates) |
 | `/pause [T-3]` · `/resume [T-3]` | Pause or resume koi or one ticket |
 | `/cost [today\|week\|month]` · `/usage` | Spend, usage |
 | `/digest` | The digest now (does not reset its period) |

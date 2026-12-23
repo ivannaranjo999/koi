@@ -1,17 +1,17 @@
-"""Command handlers: koi idea/ls/show/edit/retry/pause/resume/todo, and the older goal/new/why/queue/done/move/actions."""
+"""Command handlers: koi idea/ls/show/edit/retry/pause/resume, and the older goal/new/why/queue/done/move."""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
 from koi import coauthor
-from koi import human_actions
 from koi import ops
 from koi import prompt
 from koi.board import Board
 from koi.board import normalize_id
 from koi import cli
-from koi.commands import answers_cmd, data_todo
+from koi import gates
+from koi.commands import answers_cmd
 
 
 def _idea_flow(args) -> tuple[str, str | None, int] | None:
@@ -127,11 +127,19 @@ def cmd_queue(args) -> int:
     return 0
 
 
+def _skips_gate(board: Board, tid: str, status: str) -> bool:
+    """True (and says why) when marking `tid` done by hand would skip its open approval gate."""
+    why = gates.skip_refusal(board.get(tid)) if status == "done" else ""
+    if why:
+        print(f"koi: {why}", file=sys.stderr)
+    return bool(why)
+
+
 def cmd_set_status(args, status: str, note: str) -> int:
     cfg = cli._cfg(args)
     board = Board.for_config(cfg)
     tid = cli._pick_ticket(args, board, args.cmd, skip=("done",))
-    if tid is None:
+    if tid is None or _skips_gate(board, tid, status):
         return 1
     if status == "done":
         store, board = cli._stores(cfg)
@@ -139,54 +147,6 @@ def cmd_set_status(args, status: str, note: str) -> int:
     else:
         print(ops.set_status(board, tid, status, note))
     return 0
-
-
-def cmd_actions(args) -> int:
-    if answers_cmd.handles(args):
-        return answers_cmd.run(args)
-    if data_todo.handles(args):
-        return data_todo.run(args)
-    cfg = cli._cfg(args)
-    board = Board.for_config(cfg)
-    if args.action in ("resolve", "apply"):
-        apply = args.action == "apply"
-        if not args.id or not args.action_id:
-            cli._missing(args.cmd, "ticket, action id")
-        try:
-            if apply:
-                t = board.get(args.id)
-                a = next((x for x in human_actions.actions(t) if str(x["id"]).upper() == args.action_id.upper()), None)
-                if a is None:
-                    raise KeyError(f"no action {args.action_id!r} on {t.id}")
-                scope, value = human_actions.check_setting(a)
-                st = a["setting"]
-                where = scope + (f" {st['name']}" if st.get("name") else "")
-                if not args.yes and not prompt.confirm(f"Set {st['key']} = {value!r} ({where}) and resolve {a['id']}?", False):
-                    print("nothing changed")
-                    return 1
-            print(ops.resolve_human_action(board, args.id, args.action_id, apply=apply))
-        except KeyError as e:
-            print(f"koi: {e.args[0]}", file=sys.stderr)
-            return 1
-        except ValueError as e:
-            print(f"koi: {e}; nothing changed", file=sys.stderr)
-            return 1
-        return 0
-    from koi import textfmt
-
-    rows = ops.open_human_actions(board) + data_todo.rows(cfg)
-    if not rows:
-        return answers_cmd.show_open(board, args)
-    if getattr(args, "verbose", False):
-        for t, a in rows:
-            print(textfmt.kv([("Ticket", t.id), ("Action", a["id"]), ("Blocking", "yes" if a.get("blocking") else "no"),
-                              ("What", a.get("what") or "-"), ("Why", a.get("why")), ("How", a.get("how"))]) + "\n")
-    else:
-        print(textfmt.table(["TICKET", "ACTION", "BLOCKING", "WHAT"],
-                            [(t.id, a["id"], "yes" if a.get("blocking") else "no", a.get("what", ""))
-                             for t, a in rows], flex=3))
-    print("\nDetails: koi todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
-    return answers_cmd.show_open(board, args, after_actions=True)
 
 
 def cmd_retry(args) -> int:
@@ -219,6 +179,8 @@ def cmd_move(args) -> int:
         legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
         cli._SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
+    if _skips_gate(board, tid, status):
+        return 1
     print(ops.set_status(board, tid, status, f"moved to {status}"))
     return 0
 
@@ -382,6 +344,8 @@ def cmd_edit(args) -> int:
         legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
         cli._SUBS["edit"].error(f"invalid status: {args.status!r}\nstatus is one of:\n{legend}")
+    if args.status is not None and _skips_gate(board, t.id, args.status):
+        return 1  # before any other change: a refused command changes nothing
     if args.title is not None:
         title = " ".join(args.title.split())
         if not title:

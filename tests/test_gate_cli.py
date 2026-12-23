@@ -1,0 +1,163 @@
+"""Approval gates from the terminal and Telegram: `koi todo`, `done`, `answer`, `show`, and no skipping (T-465)."""
+import json
+import sys
+
+import pytest
+
+from koi import cli, config, gate_doctor, gates, ops, paths, places, proof, questions
+from koi.board import Board
+from koi.store import Store
+from koi.telegram import TelegramBot
+from koi.workflow import preset
+
+
+@pytest.fixture
+def board(repo, monkeypatch):
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
+    assert cli.main(["init", str(repo), "--name", "p", "--runner", "local", "--yes"]) == 0
+    assert cli.main(["-p", "p", "workflow", "preset", "design"]) == 0
+    return Board.for_config(config.load("p"))
+
+
+def koi(*argv):
+    return cli.main(["-p", "p", *argv])
+
+
+def mk(board, checklist=("Real phone",), **meta):
+    t = board.create("Card", "", status="approve", branch="koi/card", **meta)
+    board.update(t.id, gate=gates.new_gate(None, "approve", list(checklist), None, "2026-12-23T10:00:00+00:00"))
+    return t.id
+
+
+def gate(board, tid):
+    return board.get(tid).meta["gate"]
+
+
+def shot(tid, tmp_path):
+    out = tmp_path / "out" / "shots"
+    out.mkdir(parents=True)
+    (out / "home.png").write_bytes(b"png")
+    proof.collect(tmp_path / "out", paths.proofs_dir("p") / tid, 7, "uiux")
+
+
+def test_list_puts_gates_first(board, capsys):
+    t = board.create("Other", "", status="needs_human")
+    board.update(t.id, human_actions=[{"id": "A1", "what": "Flip a switch", "status": "open"}])
+    tid = mk(board)
+    capsys.readouterr()
+    assert koi("todo") == 0
+    out = capsys.readouterr().out
+    assert out.index(tid) < out.index("Flip a switch") and "koi/card" in out
+
+
+def test_only_a_gate_is_not_nothing_to_do(board, capsys):
+    mk(board)
+    capsys.readouterr()
+    assert koi("todo") == 0
+    assert "Nothing to do" not in "".join(capsys.readouterr())
+
+
+@pytest.mark.parametrize("argv", [["todo", "show", "{}", "g1"], ["todo", "-v"]])
+def test_details(board, capsys, tmp_path, argv):
+    tid = mk(board)
+    shot(tid, tmp_path)
+    capsys.readouterr()
+    assert koi(*[a.format(tid) for a in argv]) == 0
+    out = capsys.readouterr().out
+    assert "Real phone" in out and "koi/card" in out and "home.png" in out and "waits for your OK since" in out
+    assert "2026-12-23T10:00" not in out
+
+
+def test_done_approves_once(board, capsys):
+    tid = mk(board)
+    assert koi("todo", "done", tid, "G1") == 0 and gate(board, tid)["state"] == "approved"
+    assert board.get(tid).status == "approve"  # the engine moves it
+    assert koi("todo", "done", tid, "G1") == 1
+    assert "already approved" in capsys.readouterr().err
+
+
+def test_answer_keeps_the_text(board, capsys, monkeypatch):
+    tid = mk(board)
+    assert koi("todo", "answer", tid, "G1", "make the", "title smaller") == 0
+    assert gate(board, tid)["state"] == "answered" and gate(board, tid)["text"] == "make the title smaller"
+    other = mk(board)
+    assert koi("todo", "answer", other, "G1") == 1 and "missing answer" in capsys.readouterr().err
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr("builtins.input", lambda *a: "bigger button")
+    assert koi("todo", "answer", other, "G1") == 0 and gate(board, other)["text"] == "bigger button"
+
+
+@pytest.mark.parametrize("argv, why", [
+    (["done", "{plain}", "G1"], "does not wait for your OK"),
+    (["answer", "{plain}", "G1", "x"], "does not wait for your OK"),
+    (["show", "{plain}", "G1"], "does not wait for your OK"),
+    (["done", "{tid}", "G2"], "no open gate G2"),
+    (["apply", "{tid}", "G1"], "approval gate"),
+    (["done", "T-99", "G1"], "T-099"),
+])
+def test_errors_change_nothing(board, capsys, argv, why):
+    ids = {"tid": mk(board), "plain": board.create("Plain", "", status="planned").id}
+    assert koi("todo", *[a.format(**ids) for a in argv]) == 1
+    assert why in capsys.readouterr().err and gate(board, ids["tid"])["state"] == "open"
+
+
+def test_defaults_never_answers_a_gate(board, capsys):
+    raw = [{"text": "Colour?", "default": "blue"}]
+    tid = mk(board, questions=questions.normalize(raw, now="2026-12-23 10:00"))
+    assert koi("todo", "answer", tid, "--defaults") == 0 and gate(board, tid)["state"] == "open"
+    with pytest.raises(SystemExit):
+        koi("todo", "answer", tid, "G1", "--defaults")
+    assert gate(board, tid)["state"] == "open"
+
+
+def test_status_ls_show_say_it_waits(board, capsys):
+    tid = mk(board)
+    for argv in (["status"], ["ls"], ["ls", "--json"], ["show", tid]):
+        capsys.readouterr()
+        assert koi(*argv) == 0
+        out = capsys.readouterr().out
+        assert "waits for your OK since" in out, argv
+        assert "2026-12-23T10:00+00:00" not in out, argv
+    capsys.readouterr()
+    koi("status")
+    assert "1 (koi todo)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("argv", [["done", "{}"], ["edit", "{}", "--status", "done", "--title", "New"],
+                                  ["move", "{}", "done"]])
+def test_done_cannot_skip_the_gate(board, capsys, argv):
+    tid = mk(board)
+    assert koi(*[a.format(tid) for a in argv]) == 1
+    assert f"koi todo done {tid} G1" in capsys.readouterr().err
+    t = board.get(tid)
+    assert t.status == "approve" and t.title == "Card"
+    assert koi("pause", tid) == 0 and koi(*[a.format(tid) for a in argv]) == 1  # a paused ticket keeps its gate
+
+
+def test_telegram(board):
+    tid = mk(board)
+    cfg = config.load("p")
+
+    class Engine:
+        store, running_for_gate = Store(cfg.db_path), None
+    e = Engine()
+    e.cfg, e.board = cfg, board
+    reply = TelegramBot(e, [1], transport=None).handle(f"/done {tid}")
+    assert f"koi todo done {tid} G1" in reply and board.get(tid).status == "approve"
+    status = ops.status_text(cfg, e.store, board, running=False)
+    assert "Needs you:" in status and "waits for your OK since" in status
+
+
+def test_config_ls_and_doctor(board, capsys):
+    capsys.readouterr()
+    assert koi("config", "ls", "--place", "gates") == 0
+    out = capsys.readouterr().out
+    assert "approve: asks for your OK about design work" in out and "git.auto_merge" in out
+    cfg = config.load("p")
+    [ok] = gate_doctor.check_gates(cfg)
+    assert ok.ok and "design work" in ok.detail
+    cfg.proof.mode = "off"
+    [warn] = gate_doctor.check_gates(cfg)
+    assert not warn.ok and not warn.required and "proof.mode is off" in warn.detail
+    cfg.workflow = preset("lean")
+    assert gate_doctor.check_gates(cfg) == [] and places.gate_lines(cfg.workflow) == []

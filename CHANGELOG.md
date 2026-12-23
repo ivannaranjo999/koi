@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Approval gates can be handled from the terminal: `koi todo` lists them, `koi todo show|done|answer T-12 G1` shows, approves or sends back; `koi status`, `ls`, `show`, Telegram `/status`, `koi doctor` and `koi config ls` show them, and `koi done` / `/done` refuse to skip an open gate (T-465).
 - T-461: koi runs the deploys in `commands.deploy` on your machine: after a merge, after a release, then the health check. It tells you when one fails and never tries the same commit again by itself. New settings never deploy what is already there. Environments you set before this version are live now, from the next merge or release on (docs/deploy.md).
 
 ## v0.10.48 (2026-12-23)
