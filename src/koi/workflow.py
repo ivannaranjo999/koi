@@ -6,7 +6,7 @@ The engine drives dispatch and transitions from it (engine.py: active_statuses, 
 from __future__ import annotations
 
 from dataclasses import dataclass, field, fields
-from typing import Any
+from typing import Any, Iterable
 
 from koi import executors, mcp as mcp_mod, skills as skills_mod
 from koi.executors import human
@@ -207,6 +207,19 @@ def removed_stages(old: Workflow, new: Workflow) -> list[str]:
     return [i for i in old.ids if i not in keep]
 
 
+def reachable(wf: Workflow, starts: Iterable[str]) -> set[str]:
+    """Stage ids a ticket in one of `starts` can get to by on_pass and on_fail, those included."""
+    ids = set(wf.ids)
+    nxt = {s.id: (s.on_pass, s.on_fail) for s in wf.stages if s.id != END}
+    reach, todo = set(), [s for s in starts if s in ids]
+    while todo:
+        cur = todo.pop()
+        if cur not in reach:
+            reach.add(cur)
+            todo.extend(t for t in nxt.get(cur, ()) if t in ids)
+    return reach
+
+
 def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> list[str]:
     """Structural errors, as readable strings (empty list = valid).
 
@@ -262,12 +275,7 @@ def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> l
         errs.append(f"workflow needs exactly one end stage with id {END!r}")
     # reachability from the first stage
     nxt = {s.id: [t for t in (s.on_pass, s.on_fail) if t in ids] if s.id != END else [] for s in wf.stages}
-    reach, todo = set(), [wf.stages[0].id]
-    while todo:
-        cur = todo.pop()
-        if cur not in reach:
-            reach.add(cur)
-            todo.extend(nxt.get(cur, []))
+    reach = reachable(wf, [wf.stages[0].id])
     if wf.stages[0].roles[:1] == ["builder"]:
         reach.update(("planned", "testing"))  # lean: split parts land in planned; testing only finishes old tickets
     for s in wf.stages:
