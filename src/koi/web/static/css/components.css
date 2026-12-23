@@ -160,7 +160,7 @@ fieldset.setg legend{padding:0 8px;color:var(--koi2);font-weight:600;text-transf
 .setf:last-child{border-bottom:0}
 .setf label.name{display:block;font-weight:600;margin-bottom:4px;font-size:13.5px}
 .setf label.name .key{margin-left:8px;font-weight:400;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11px}
-.setf .ro{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
+.setf .ro{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px;overflow-wrap:anywhere}
 .setshow{display:inline-flex;gap:6px;align-items:center;font-size:12.5px}
 .setf .ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .setf .ctl input:not([type=checkbox]),.setf .ctl select{flex:1;min-width:160px;max-width:420px}

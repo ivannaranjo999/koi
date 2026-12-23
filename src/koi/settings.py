@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, effort as effort_mod, executors, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, settings_models, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, deploy_config, effort as effort_mod, executors, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, settings_models, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -407,7 +407,7 @@ _SECRETS = {
 
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
-PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw"}  # never written machine-wide
+PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw", deploy_config.KEY}  # never written machine-wide
 
 
 def _live(s: Setting) -> Setting:
@@ -451,6 +451,10 @@ def _build_registry() -> dict[str, Setting]:
         for name, spec in specs.items():
             key = settings_aliases.canonical(f"{section}.{name}")
             add(key, "project", spec, _default(cls, name))
+    out.append(Setting(deploy_config.KEY, "project", "map", {},
+                       "how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, "
+                       "timeout_min}` (docs/deploy.md). Settings only: koi does not run deploys yet. Set it yourself with "
+                       "`koi config edit`; agents and the dashboard cannot", "commands"))
     out += settings_models.build(Setting)
     for role in config_mod.ROLES:
         base = config_mod.DEFAULT_ROLES[role]
@@ -618,6 +622,8 @@ def validate(setting: Setting, value: Any) -> Any:
                 config_mod._build_tool_limits(value)
             except ValueError as e:
                 raise ValueError(str(e)) from None
+        if s.key == deploy_config.KEY:
+            deploy_config.parse(value)
         if s.key == "skills.roles":
             errs = skills_mod.check_roles(value)
             if errs:

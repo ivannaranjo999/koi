@@ -19,6 +19,14 @@ function machineField(s){
     el("div",{class:"ro"}, v, s.is_default?" (default)":""), s.help?el("div",{class:"help"},s.help+(s.readonly?" (read-only here; change it under Machine-wide, applies after a restart)":"")):"",
     el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key)));
 }
+// a setting only the person may change, in a terminal: shown as lines, without an input (so Save never sends it)
+function readonlyField(s){
+  const id = "set-"+s.key.replace(/[^a-z0-9]/gi,"-");
+  return el("div",{class:"setf"},
+    el("div",{class:"sethd"}, el("div",{class:"name"}, s.label||s.key), s.origin ? originBadge(s, id) : ""),
+    s.lines.length ? s.lines.map(l=>el("div",{class:"ro"},l)) : el("div",{class:"ro"},"none"),
+    el("div",{class:"help"}, s.help), el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key), " · read-only here"));
+}
 function originBadge(s, id){
   const why = s.origin==="detected" ? "koi worked this out from the repo" : "";
   const text = s.origin==="machine-wide" && s.set_in_project!==undefined ? "machine-wide (inherited)" : s.origin;
@@ -26,6 +34,7 @@ function originBadge(s, id){
     text, why ? el("span",{class:"sr"},": "+why) : "");
 }
 function setField(s){
+  if (s.readonly) return readonlyField(s);
   const id = "set-"+s.key.replace(/[^a-z0-9]/gi,"-");
   const wrap = el("div",{class:"setf","data-key":s.key});
   const err = SET.errors[s.key];

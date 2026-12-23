@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-460: describe a project's deploy environments under `commands.deploy` (command, when, health check). koi checks and shows them (`koi config ls`, dashboard, `koi doctor`) but does not run deploys yet. Only you can set them: agents' proposals and the dashboard are refused (docs/deploy.md).
 
 ## v0.10.38 (2026-12-23)
 - Fix local AI runs: `local.wire_api` is now `responses` by default, because current Codex CLI versions refuse `chat` and every local-ai run failed. Set `chat` only with an old `CODEX_VERSION`.
