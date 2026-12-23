@@ -156,3 +156,16 @@ def test_index_backfills_stored_for_old_entries(tmp_path):
     assert files == [{"name": "a.txt", "kind": "text", "bytes": 3, "stored": "r3-a.txt"}]
     assert proof.read(dest, files[0]["stored"])[0] == b"old"
     assert proof.copy_latest(dest, tmp_path / "t") == ["a.txt"]
+
+
+@pytest.mark.parametrize("sub,name", [("proof", "notes.txt"), ("shots", "page.png")])
+def test_collect_refuses_linked_directory(tmp_path, sub, name):
+    host, out = tmp_path / "host", tmp_path / "out"
+    host.mkdir()
+    out.mkdir()
+    (host / name).write_bytes(b"host only")
+    (out / sub).symlink_to(host, target_is_directory=True)
+    res = proof.collect(out, tmp_path / "store", 1, "programmer")
+    assert res.files == []
+    assert res.skipped == [f"{sub}/: linked directory"]
+    assert not (tmp_path / "store").exists()

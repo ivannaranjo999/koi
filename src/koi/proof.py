@@ -50,11 +50,15 @@ def _load(dest_dir: Path) -> dict:
     return data
 
 
-def _candidates(out_dir: Path) -> list[tuple[Path, bool]]:
+def _candidates(out_dir: Path, skipped: list[str]) -> list[tuple[Path, bool]]:
+    """Files in proof/ and shots/. A linked directory is refused: it could point anywhere on the host."""
     found = []
     for sub, images_only in (("proof", False), ("shots", True)):
         d = Path(out_dir) / sub
         try:
+            if d.is_symlink() or (d.exists() and Path(out_dir).resolve() not in d.resolve().parents):
+                skipped.append(f"{sub}/: linked directory")
+                continue
             entries = sorted(d.iterdir())
         except OSError:
             continue
@@ -65,7 +69,7 @@ def _candidates(out_dir: Path) -> list[tuple[Path, bool]]:
 def collect(out_dir: Path, dest_dir: Path, run_id: int, role: str) -> Collected:
     res = Collected()
     dest_dir = Path(dest_dir)
-    for f, images_only in _candidates(out_dir):
+    for f, images_only in _candidates(out_dir, res.skipped):
         label = f"{f.parent.name}/{f.name}"
         if f.is_symlink() or not f.is_file() or not safe_name(f.name) or (images_only and _kind(f.name) != "image"):
             res.skipped.append(f"{label}: not a plain proof file")
