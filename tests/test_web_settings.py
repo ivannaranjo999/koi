@@ -56,6 +56,7 @@ def test_settings_page_groups_projects_by_place_t426():
     html = page_source()
     render = html[html.index("function renderSettings"):html.index("async function saveSettings")]
     assert "d.project ? placeSections(d) : groupSections(d)" in render
+    assert "dataSection(), ...fieldNodes(items" in html  # Data is one flat list, without group headings (T-496)
     assert "koi worked this out from the repo" in html and ".setempty" in assets.css_bundle().decode()
 
 

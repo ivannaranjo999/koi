@@ -113,7 +113,8 @@ function placeSections(d){
     const parts = groups.map(g=>[g, groupBody(g, items)]).filter(([,body])=>body.length);
     // one group only: the place heading is enough (and the git group's help would mislead under Gates or Data)
     const body = parts.flatMap(([g,nodes])=> parts.length>1 ? [el("h4",{class:"setsub"},g.id==="mcp"?"MCP":g.id), ...nodes] : nodes.slice(1));
-    if (p.id==="data") body.unshift(dataSection());
+    // Data: one list from several groups, whose headings (Git, Runner) would mislead here
+    if (p.id==="data") body.splice(0, body.length, dataSection(), ...fieldNodes(items.filter(s=>!setHidden(s))));
     return el("fieldset",{class:"setg place","data-sec":p.id}, el("legend",{},p.title),
       body.length ? body : el("div",{class:"muted small setempty"}, p.empty||"none shown"));
   });

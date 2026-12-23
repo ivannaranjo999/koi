@@ -43,7 +43,7 @@ GROUPS = {
     "billing": "subscription or API, agents at once, spending caps",
     "limits": "timeouts, attempts, how many agents and tickets at once",
     "commands": "how to check, run and deploy the project",
-    "data": "data on other machines koi fetches for agents",
+    "data": "how to fetch data from other machines",
     "git": "branches, push, pull requests, merging, releases",
     "models": "which Claude model each tier and role uses",
     "notifications": "Telegram",
