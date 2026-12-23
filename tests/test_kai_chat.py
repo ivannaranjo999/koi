@@ -5,7 +5,7 @@ import sys
 import pytest
 
 from kai_helpers import make_home
-from koi import cli
+from koi import cli, config as config_mod
 from koi.commands import chat_cmd
 from koi.kai import container
 
@@ -136,12 +136,14 @@ def test_docker_is_not_running(docker, capsys):
     assert "not running or not reachable" in err and "Cannot connect" in err and not docker.attached
 
 
-def test_no_claude_login_names_the_file(home, terminal, monkeypatch, capsys):
-    (home / "config/secrets.env").write_text("CLAUDE_CODE_OAUTH_TOKEN=\n")
+def test_no_api_key_names_the_file(home, terminal, monkeypatch, capsys):
+    (home / "config/secrets.env").write_text("ANTHROPIC_API_KEY=\n")
+    monkeypatch.setattr(container.config_mod, "load_global",
+                        lambda: config_mod.GlobalConfig(defaults={"billing": {"mode": "api"}}))
     monkeypatch.setattr(container, "_docker", Docker())
     assert cli.main(["chat"]) == 1
     err = capsys.readouterr().err
-    assert "Claude login" in err and str(home / "config/secrets.env") in err
+    assert "needs an API key" in err and str(home / "config/secrets.env") in err
 
 
 def test_ctrl_c_while_starting(docker, monkeypatch):

@@ -191,3 +191,23 @@ def test_tmux_offers_no_plain_shell():
     assert "unbind -a -T prefix" in conf
     keys = [line.split()[1:] for line in conf.splitlines() if line.startswith("bind ")]
     assert {k[1] for k in keys} == {"send-prefix", "detach-client", "choose-tree", "next-window", "previous-window", "copy-mode"}
+
+
+def test_kai_has_all_of_claude_code_but_no_updates(box, monkeypatch):
+    base, home = box
+    monkeypatch.setenv("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
+    monkeypatch.setenv("DISABLE_AUTOUPDATER", "1")
+    fake(base, "claude", 'echo "${CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC-unset} $DISABLE_AUTOUPDATER" >> "$LOG"')
+    run_chat(home, 0)
+    assert (base / "log").read_text().splitlines()[0] == "unset 1"
+
+
+@pytest.mark.parametrize("login, used", [('{"claudeAiOauth": {}}', "none"), ('{"mcpOAuth": {}}', "token"), (None, "token")])
+def test_a_login_made_in_kai_comes_before_the_token(box, monkeypatch, login, used):
+    base, home = box
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "token")
+    if login:
+        write(home / "kai/.claude/.credentials.json", login)
+    fake(base, "claude", 'echo "${CLAUDE_CODE_OAUTH_TOKEN-none}" >> "$LOG"')
+    run_chat(home, 0)
+    assert (base / "log").read_text().splitlines()[0] == used

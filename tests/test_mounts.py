@@ -44,6 +44,7 @@ def test_secret_matrix(sub):
 def test_secret_others(tmp_path):
     from koi import paths
     assert mounts.is_secret(paths.config_dir())
+    assert mounts.is_secret(paths.kai_home() / ".claude")
     assert mounts.is_secret(paths.config_dir() / "secrets.env")
     assert mounts.is_secret(paths.home())  # contains config
     assert mounts.is_secret("/")

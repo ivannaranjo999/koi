@@ -111,3 +111,8 @@ def test_panel_script():
     assert "kai.css" in assets.CSS_PARTS
     assert '["koi-kai", TOKEN]' in KAI_JS and "innerHTML" not in KAI_JS
     assert not re.search(r"https?://", KAI_JS)
+
+
+def test_the_terminal_can_write_the_clipboard_but_not_read_it():
+    js = (assets.STATIC / "js" / "kai.js").read_text()
+    assert "registerOscHandler(52, kaiCopy)" in js and "clipboard.read" not in js

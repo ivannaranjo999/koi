@@ -62,8 +62,9 @@ def _private_dir(path: Path) -> None:
     os.chmod(path, 0o700)
 
 
-def ensure_home() -> HomeResult:
-    """Create or refresh ~/.koi/kai. A second call with nothing new writes nothing."""
+def ensure_home(credential: bool = True) -> HomeResult:
+    """Create or refresh ~/.koi/kai. A second call with nothing new writes nothing. Without a `credential` Claude Code's
+    welcome is not skipped: it is where the human logs in."""
     home = paths.kai_home()
     claude = home / ".claude"
     for folder in (home, claude):
@@ -85,6 +86,6 @@ def ensure_home() -> HomeResult:
         _write(result, record, merged[1])
 
     state = home / ".claude.json"
-    if not os.path.lexists(state):  # Claude Code's own file from the first start on
+    if credential and not os.path.lexists(state):  # Claude Code's own file from the first start on
         _write(result, state, json.dumps({"hasCompletedOnboarding": True}) + "\n")
     return result

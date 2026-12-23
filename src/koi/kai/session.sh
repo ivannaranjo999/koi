@@ -11,9 +11,23 @@ KAI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PYTHON=(env "PYTHONPATH=$KAI/../.." python3 -P -m)
 GUARD=("${PYTHON[@]}" koi.kai.guard)
 
+# The image turns this on for the agents. A person chats here: it would switch off /buddy, /feedback and more. Any value
+# counts as on, so it has to go. Updates stay off (DISABLE_AUTOUPDATER): koi picks Claude Code's version.
+unset CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC
+
 # Claude Code keeps the chats of a folder in ~/.claude/projects/<path with every other character as ->.
 has_chat() {
   compgen -G "$HOME/.claude/projects/$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')/*.jsonl" >/dev/null
+}
+
+# A login the human made in kAI (`/login`, or the first start without a token) comes before the token koi passes in, which
+# Claude Code would prefer. Without that login (never made, or after /logout) the token is used.
+run_claude() {
+  if grep -qs '"claudeAiOauth"' "$HOME/.claude/.credentials.json"; then
+    env -u CLAUDE_CODE_OAUTH_TOKEN claude "$@"
+  else
+    claude "$@"
+  fi
 }
 
 # After /exit: send every terminal back to where it came from (a shell, or the dashboard, which closes its panel), and
@@ -34,7 +48,7 @@ chat() {
     if [ -n "$first" ]; then args+=("$first")
     elif [ "$skip" = 0 ] && has_chat; then args+=(--continue); fi
     started=$SECONDS
-    claude "${args[@]}"
+    run_claude "${args[@]}"
     code=$?
     quick=0
     if [ "$code" != 0 ] && [ $((SECONDS - started)) -lt 5 ]; then quick=1; fi

@@ -115,6 +115,7 @@ def _secret_roots() -> list[tuple[Path, str]]:
     home = Path.home()
     roots = [(home / part, part) for part in SECRET_PARTS]
     roots.append((paths.config_dir(), "koi config (~/.koi/config)"))
+    roots.append((paths.kai_home(), "kAI's folder (~/.koi/kai)"))  # may hold its Claude login
     roots += [(Path(p), "docker socket") for p in SECRET_ABSOLUTE]
     return [(r.resolve(), why) for r, why in roots]
 

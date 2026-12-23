@@ -81,8 +81,18 @@ function kaiTerminal(){
   term.onData(d => send(enc.encode(d)));
   term.onBinary(d => send(Uint8Array.from(d, ch => ch.charCodeAt(0))));
   term.onResize(kaiSendSize);
+  term.parser.registerOscHandler(52, kaiCopy);
   kai.term = term; kai.fit = fit;
   new ResizeObserver(kaiFit).observe($("#kaiTerm"));
+}
+
+// "c to copy" in the terminal (OSC 52, e.g. the login link): write to the clipboard, never read it
+function kaiCopy(data){
+  const text = data.slice(data.indexOf(";") + 1);
+  if (!text || text === "?" || !navigator.clipboard) return true;
+  try { navigator.clipboard.writeText(new TextDecoder().decode(Uint8Array.from(atob(text), ch => ch.charCodeAt(0)))).catch(() => {}); }
+  catch (e) { /* not base64 */ }
+  return true;
 }
 
 function kaiFit(){ if (kai.open && kai.fit && $("#kaiTerm").offsetHeight) kai.fit.fit(); }
