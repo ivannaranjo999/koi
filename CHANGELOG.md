@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.38 (2026-12-23)
 - Fix local AI runs: `local.wire_api` is now `responses` by default, because current Codex CLI versions refuse `chat` and every local-ai run failed. Set `chat` only with an old `CODEX_VERSION`.
 
 - Dashboard: a **kAI** button (Ctrl+Shift+K) opens a terminal with kAI on the right of every page; the dashboard image is now rebuilt when only script, style, font or shell files change (T-455).
