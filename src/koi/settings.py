@@ -57,6 +57,7 @@ GROUPS = {
     "lane": "solo lane: small non-sensitive tickets built by one agent",
     "issues": "mirror tickets to issues on GitHub, Gitea/Forgejo or GitLab",
     "jobs": "idle jobs: free housekeeping when no agent is running",
+    "planner": "questions the planner asks you",
     "general": "dashboard, where projects live, project on/off",
 }
 
@@ -374,6 +375,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "label_prefix": ("str", "issues", "prefix of the labels koi puts on issues", {}),
         "events": ("list_str", "issues", "ticket events that update the issue: created, status, started, merged, "
                    "released, needs_human", {}),
+    }),
+    "planner": (config_mod.PlannerConfig, {
+        "questions": ("enum", "planner", "may planner questions hold a ticket: auto (the planner decides per question), "
+                      "never_wait (work starts on the default answer), always_wait (work waits for your answer); "
+                      "used once koi asks these questions", {"choices": config_mod.QUESTION_MODES}),
     }),
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
