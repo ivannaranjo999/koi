@@ -2,7 +2,7 @@
 
 A run is judged by the engine: quality 1 (good), 0 (bad) or NULL (unjudged, ignored here).
 `scores` aggregates judged runs per (tool, role, complexity, risk, model); `choose` picks the cheapest
-tier whose success rate is within `max_worse` of the best one.
+tier whose success rate, lowered by the damage its good runs did (`damage_report.harm`), is within `max_worse` of the best one.
 """
 
 from __future__ import annotations
@@ -18,6 +18,12 @@ class Score:
     samples: int  # judged runs
     avg_cost: float
     avg_tokens: float
+    damage: float = 0.0  # recency-weighted share of damage (0..1) in the runs judged good
+    value: float | None = None  # success rate after damage: what `choose` compares
+
+    def __post_init__(self) -> None:
+        if self.value is None:
+            self.value = self.rate
 
 
 @dataclass
@@ -39,11 +45,13 @@ def _parse(ts: str) -> dt.datetime:
     return d if d.tzinfo else d.replace(tzinfo=dt.timezone.utc)
 
 
-def scores(store, now: dt.datetime | None = None, half_life_days: float = 30) -> dict[tuple, Score]:
+def scores(store, now: dt.datetime | None = None, half_life_days: float = 30,
+           harm: dict[int, float] | None = None, damage_weight: float = 1.0) -> dict[tuple, Score]:
+    """`harm` (run id -> 0..1, `damage_report.harm`) lowers what a run judged good counts for; a bad run already counts 0."""
     now = now or dt.datetime.now(dt.timezone.utc)
-    acc: dict[tuple, list[float]] = {}  # key -> [weight, weighted good, n, cost, tokens]
+    acc: dict[tuple, list[float]] = {}  # key -> [weight, weighted good, n, cost, tokens, weighted harm]
     rows = store.db.execute(
-        "SELECT COALESCE(tool, 'claude') AS tool, role, COALESCE(complexity, '') AS complexity,"
+        "SELECT id, COALESCE(tool, 'claude') AS tool, role, COALESCE(complexity, '') AS complexity,"
         " COALESCE(risk, '') AS risk, model, quality, started_at, cost_usd, input_tokens, output_tokens,"
         " cache_read_tokens FROM runs WHERE quality IS NOT NULL AND model IS NOT NULL"
         " AND COALESCE(outcome, '') NOT IN ('max_turns', 'max_turns_continue')"  # cap too small, not model quality
@@ -51,13 +59,17 @@ def scores(store, now: dt.datetime | None = None, half_life_days: float = 30) ->
     for r in rows:
         age_days = max(0.0, (now - _parse(r["started_at"])).total_seconds() / 86400)
         w = 0.5 ** (age_days / half_life_days)
-        a = acc.setdefault((r["tool"], r["role"], r["complexity"], r["risk"], r["model"]), [0.0, 0.0, 0, 0.0, 0.0])
+        a = acc.setdefault((r["tool"], r["role"], r["complexity"], r["risk"], r["model"]),
+                           [0.0, 0.0, 0, 0.0, 0.0, 0.0])
         a[0] += w
         a[1] += w * int(r["quality"])
+        a[5] += w * int(r["quality"]) * (harm or {}).get(r["id"], 0.0)
         a[2] += 1
         a[3] += r["cost_usd"] or 0
         a[4] += (r["input_tokens"] or 0) + (r["output_tokens"] or 0) + (r["cache_read_tokens"] or 0)
-    return {k: Score(a[1] / a[0] if a[0] else 0.0, int(a[2]), a[3] / a[2], a[4] / a[2]) for k, a in acc.items()}
+    return {k: Score(a[1] / a[0] if a[0] else 0.0, int(a[2]), a[3] / a[2], a[4] / a[2],
+                     a[5] / a[1] if a[1] else 0.0, (a[1] - damage_weight * a[5]) / a[0] if a[0] else 0.0)
+            for k, a in acc.items()}
 
 
 def out_of_turns(store, now: dt.datetime | None = None, days: int = STUCK_DAYS) -> dict[tuple, tuple[int, int]]:
@@ -107,6 +119,10 @@ def _pct(x: float) -> str:
     return f"{round(x * 100)}%"
 
 
+def _rate(s: Score) -> str:
+    return _pct(s.rate) + (f" ({_pct(s.value)} after damage)" if s.value < s.rate - 0.005 else "")
+
+
 def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, risk: str, models: list[str],
            default_tier: int, cfg, explore_roll: float = 1.0, failures: int = 0, stuck: dict | None = None) -> Choice | None:
     """Pick a tier index for the ticket, or None to keep the default routing.
@@ -124,15 +140,15 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
     cands = [i for i in range(len(models)) if (s := get(i)) and s.samples >= cfg.min_samples
              and not (sensitive and i < default_tier) and i not in skipped]
     if len(cands) >= 2:
-        best = max(cands, key=lambda i: get(i).rate)
-        ok = [i for i in cands if get(i).rate >= get(best).rate - cfg.max_worse - 1e-9]
+        best = max(cands, key=lambda i: get(i).value)
+        ok = [i for i in cands if get(i).value >= get(best).value - cfg.max_worse - 1e-9]
         pick = min(ok, key=lambda i: (round(get(i).avg_cost, 6), i))
         sp, sb = get(pick), get(best)
         n = sp.samples
         if pick == best:
-            reason = f"learned: {models[pick]} {_pct(sp.rate)} best, ${sp.avg_cost:.2f}, n={n}"
+            reason = f"learned: {models[pick]} {_rate(sp)} best, ${sp.avg_cost:.2f}, n={n}"
         else:
-            reason = (f"learned: {models[pick]} {_pct(sp.rate)} vs {models[best]} {_pct(sb.rate)}, "
+            reason = (f"learned: {models[pick]} {_rate(sp)} vs {models[best]} {_rate(sb)}, "
                       f"${sp.avg_cost:.2f} vs ${sb.avg_cost:.2f}, n={n}")
         return Choice(pick, "learned", reason + (f"; {skip_note}" if skip_note else ""))
     if not sensitive and failures == 0 and default_tier > 0 and explore_roll < cfg.explore_rate \
@@ -147,14 +163,14 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
     return None
 
 
-def report(store, cfg, now: dt.datetime | None = None) -> dict:
+def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | None = None) -> dict:
     """What has been learned, for `koi models` and the dashboard: `rows` (one per tool/role/complexity/risk/model
     with judged/total runs) and `picks` (what `choose` would pick now per role/complexity/risk). No explore roll."""
     from koi.config import TIERS
 
     m = cfg.models
     lc = m.learning
-    table = scores(store, now, lc.half_life_days)
+    table = scores(store, now, lc.half_life_days, harm, lc.damage_weight)
     totals = {(r["tool"], r["role"], r["complexity"], r["risk"], r["model"]): r["n"] for r in store.db.execute(
         "SELECT COALESCE(tool, 'claude') AS tool, role, COALESCE(complexity, '') AS complexity,"
         " COALESCE(risk, '') AS risk, model, COUNT(*) AS n FROM runs WHERE model IS NOT NULL GROUP BY 1, 2, 3, 4, 5")}
@@ -170,6 +186,7 @@ def report(store, cfg, now: dt.datetime | None = None) -> dict:
         rows.append({"tool": k[0], "role": k[1], "complexity": k[2], "risk": k[3], "model": k[4],
                      "judged": s.samples if s else 0, "total": totals.get(k, 0), "out_of_turns": oot.get(k, 0),
                      "success_rate": round(s.rate, 4) if s else None,
+                     "damage": round(s.damage, 4) if s else None,
                      "avg_cost": round(s.avg_cost, 4) if s else None,
                      "avg_tokens": round(s.avg_tokens) if s else None})
     models = [m.model(x) for x in TIERS]
