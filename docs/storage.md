@@ -32,9 +32,11 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   state/config-backups/          copies of config files before `koi config` changed them (newest 20 per file)
   state/logs/koi.log             log of `koi up -d`
   state/projects/<n>/koi.db      run history, costs, events
-  state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts
+  state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts (see below)
   venv/                          only when install.sh fell back to a private venv
 ```
+
+**Run folders** (`runs/<id>-<ticket>-<role>/`): `ctx/` and `out/` (prompt, handoff, transcript, proof) stay; `repo/`, `home/` and `data/` (copies, often several MB) are removed when the run ends, however it ends. If koi itself fails while processing a finished run, it first copies the agent's commits into your repo, marks the run `finish_error` and moves the ticket to `needs_human` (a merge-conflict resolver run counts as a failed try and the merge is retried). When `koi up` starts, it also removes copies left by ended runs, for example after koi was killed (event `run_copies_removed`).
 
 **Upgrading from the old flat layout** (`~/.koi/config.yaml`, `~/.koi/<project>/koi.yaml`, …): the first `koi` command of the new version (except `koi down` and `koi doctor`) moves everything to the layout above, once. It refuses (nothing moved) while the old koi is running or an agent run is still alive: `koi down` stops the old koi, then start again with `koi up`. Runs left marked running by a koi that crashed or a machine that rebooted do not block it: the new koi marks them interrupted and restarts them. It never overwrites an existing file, logs each `moved A -> B`, writes `state/backup-<time>.tar.gz` (mode 600) with your old config and `.env` files, rewrites run paths in the run history, and builds `config/secrets.env` from the first project's tokens. Per-project `brain/`, `brain-pending/` and any other folder move to `projects/<n>/`; a folder with only brain dirs (no `koi.yaml`) becomes `projects/<n>/brain`. `state.json`/`koi.pid` already written by the new koi are kept (the old ones are dropped) and the old `koi.log` is kept as `state/logs/koi.log.pre-migration`. `koi doctor` only reports leftovers and unknown items in `~/.koi` with a suggested fix (it never migrates). `~/.koi/README.md` explains the tree.
 
