@@ -1,6 +1,7 @@
 """The lean preset: one builder session, a diff-only review, merge (T-412)."""
 
 from koi.config import _build_workflow
+from koi.prompts import user_prompt
 from koi.workflow import default_workflow, parse_workflow, preset
 
 from conftest import git, write_result
@@ -161,3 +162,39 @@ def test_stuck_ticket_goes_back_to_the_builder(cfg):
     text = e.board.handoffs(t.id)[-1].read_text()
     assert "back with the builder" in text and "planner" not in text
     assert e._failures(got, "builder") == 1
+
+
+def test_prompt_names_the_absolute_tickets_path():
+    """The agent works in repo/, so a relative out/tickets would be written where koi never reads."""
+    def prompt(role):
+        return user_prompt(role, "T-1", "/work", [], False, "b", False, max_turns=60)
+
+    assert "- /work/out/tickets/*.md" in prompt("builder") and "- /work/out/project-summary.md" in prompt("builder")
+    assert "/work/out/tickets" not in prompt("programmer")
+
+
+def test_run_prompt_names_the_folder_koi_reads_and_summary_is_kept(cfg):
+    prompts = []
+    inner = builder_agent([])
+
+    def script(role, spec):
+        if role == "builder":
+            prompts.append((spec.workdir / "ctx" / "prompt.md").read_text())
+            (spec.workdir / "out" / "project-summary.md").write_text("# Summary\n")
+        inner(role, spec)
+
+    e = make_engine(lean(cfg), script)
+    e.board.create("Job", status="backlog")
+    run_until_quiet(e)
+    assert "/out/tickets/*.md" in prompts[0]
+    assert e.board.summary_path.read_text() == "# Summary\n"
+
+
+def test_builder_with_questions_is_judged_and_replanned(cfg):
+    e = make_engine(lean(cfg), lambda role, spec: write_result(
+        spec, {"status": "needs_human", "questions": ["which one?"]}))
+    t = e.board.create("Vague", status="backlog")
+    e.tick()
+    e.tick()
+    assert e.board.get(t.id).meta["replans"] >= 1
+    assert e.store.db.execute("SELECT quality FROM runs WHERE role='builder' ORDER BY id").fetchone()[0] == 0

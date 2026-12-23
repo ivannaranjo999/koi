@@ -15,6 +15,7 @@ from koi.engine_parts.common import CODING_ROLES, RISKS, _brain_areas, _coding_c
 class BuilderMixin:
     def _after_builder(self, t: Ticket, result: dict, workdir: Path) -> None:
         t = self.board.get(t.id)
+        self._keep_summary(workdir)
         tickets = any((workdir / "out" / "tickets").glob("*.md"))
         if t.status == "backlog" and not self._has_plan(t):
             commits = self._has_commits(workdir / "repo", t)
@@ -35,12 +36,16 @@ class BuilderMixin:
         """Re-planned, or a planner left a handoff (from before a switch to lean): built, never split."""
         return bool(t.meta.get("replans")) or any(h.stem.endswith("-planner") for h in self.board.handoffs(t.id))
 
+    def _keep_summary(self, workdir: Path) -> None:
+        summary = workdir / "out" / "project-summary.md"
+        if summary.exists():
+            shutil.copy(summary, self.board.summary_path)
+
     def _split_from(self, t: Ticket, result: dict, workdir: Path, who: str) -> bool:
         """What a planning run may do instead of a plan: close as not a bug, or split into new tickets.
         Also keeps its project summary and investigation. True: the ticket is dealt with."""
         out = workdir / "out"
-        if (out / "project-summary.md").exists():
-            shutil.copy(out / "project-summary.md", self.board.summary_path)
+        self._keep_summary(workdir)
         found = investigation.read(out)
         if found:
             self.board.set_body(t.id, investigation.with_section(self.board.get(t.id).body, found),
