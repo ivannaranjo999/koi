@@ -15,6 +15,7 @@ from koi.web.common import ApiError, _text
 from koi.web.api_activity import resolve_action, run_job
 from koi.web.api_data import data_action
 from koi.web.api_mcp import mcp_action
+from koi.web.api_questions import answer_action
 from koi.web.api_settings import save_settings, save_skill_role
 from koi.web.api_workflow import reset_role, save_role, save_workflow
 
@@ -47,6 +48,8 @@ def post_action(path: str, body: dict, method: str = "POST") -> dict:
         return mcp_action(method, path, body)
     if path.startswith("/api/data/"):
         return data_action(method, path, body)
+    if path.startswith("/api/questions/"):
+        return answer_action(method, path, body)
     m = re.fullmatch(r"/api/projects/([^/]+)/jobs/([^/]+)/run", path)
     if m:
         return run_job(m.group(1), unquote(m.group(2)))

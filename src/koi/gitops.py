@@ -259,6 +259,20 @@ def _resolve_union(ws: Path, files: list[str]) -> bool:
     return True
 
 
+def save_resolution(host: Path, ws: Path, branch: str, remote: str | None) -> None:
+    """Move the host's ticket branch forward to the merge commit in ws whose second parent is the branch (a solved
+    conflict), and push it when the branch is already on the remote. Raises when the branch moved meanwhile."""
+    git("fetch", "-q", str(ws), "+HEAD:refs/koi/update", cwd=host)
+    try:
+        if git("rev-parse", f"refs/heads/{branch}", cwd=host) != git("rev-parse", "HEAD^2", cwd=ws):
+            raise GitError(f"{branch} moved while its merge conflict was being solved")
+        advance_local_branch(host, branch, "refs/koi/update")
+    finally:
+        git("update-ref", "-d", "refs/koi/update", cwd=host, check=False)
+    if remote and ref_exists(host, f"refs/remotes/{remote}/{branch}"):
+        push(host, remote, branch, force_with_lease=False)
+
+
 def publish_merge(host: Path, ws: Path, sha: str, remote: str | None, base_branch: str) -> None:
     """Bring the merge commit into the host repo and push it to the remote's base branch (never forced)."""
     git("fetch", "-q", str(ws), f"+{sha}:refs/koi/merge", cwd=host)
@@ -345,51 +359,6 @@ def merge_keep_conflict(ws: Path, ref: str, message: str) -> tuple[bool, str | l
         git("merge", "--abort", cwd=ws, check=False)
         raise GitError(f"git merge {ref}: {proc.stderr.strip() or proc.stdout.strip()}")
     return False, files
-
-
-def enable_rerere(ws: Path, cache: Path) -> None:
-    """Turn on git rerere in ws and seed its rr-cache from the project cache dir (a COPY: the resolver commits
-    inside a container where a host path would not exist)."""
-    git("config", "rerere.enabled", "true", cwd=ws)
-    git("config", "rerere.autoupdate", "true", cwd=ws)
-    if cache.is_dir():
-        shutil.copytree(cache, ws / ".git" / "rr-cache", dirs_exist_ok=True)
-
-
-def save_rerere(ws: Path, cache: Path) -> None:
-    """Copy the resolutions recorded in ws into the project cache dir (only call for tested merges)."""
-    src = ws / ".git" / "rr-cache"
-    if src.is_dir():
-        cache.mkdir(parents=True, exist_ok=True)
-        shutil.copytree(src, cache, dirs_exist_ok=True)
-
-
-def _has_markers(ws: Path, path: str) -> bool:
-    try:
-        text = (ws / path).read_text(errors="replace")
-    except OSError:
-        return False
-    return any(line.startswith(("<<<<<<< ", ">>>>>>> ")) for line in text.splitlines())
-
-
-def merge_with_memory(ws: Path, ref: str, message: str) -> tuple[bool, str | list[str], list[str]]:
-    """Like `merge_keep_conflict`, but a conflict that git rerere fully replays from memory is concluded.
-
-    Returns (True, sha, replayed files) (replayed is empty for a clean merge), or (False, conflicted files, []).
-    A partial replay (some files still conflicted) returns (False, remaining files, [])."""
-    proc = subprocess.run(["git", "-c", "merge.conflictStyle=diff3", "merge", "--no-ff", "-m", message, ref],
-                          cwd=ws, capture_output=True, text=True)
-    if proc.returncode == 0:
-        return True, git("rev-parse", "HEAD", cwd=ws), []
-    files = unmerged_files(ws)
-    if files:
-        return False, files, []
-    if merging(ws) and not git("rerere", "remaining", cwd=ws, check=False).strip():
-        replayed = re.findall(r"(?:Resolved|Staged) '(.+?)' using previous resolution", proc.stdout + proc.stderr)
-        if not any(_has_markers(ws, f) for f in replayed):
-            return True, conclude_merge(ws), replayed or ["(unknown)"]
-    git("merge", "--abort", cwd=ws, check=False)
-    raise GitError(f"git merge {ref}: {proc.stderr.strip() or proc.stdout.strip()}")
 
 
 def merge_base(ws: Path, a: str, b: str) -> str:

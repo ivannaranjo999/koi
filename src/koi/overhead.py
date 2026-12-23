@@ -211,26 +211,6 @@ def verify_saved_min(store, since_iso: str | None = None) -> float:
     return round(total / 60, 1)
 
 
-def resolver_runs_saved(store, since_iso: str | None = None) -> int:
-    """Merges whose conflict needed no resolver run: replayed from git rerere memory or a kept resolved merge."""
-    try:
-        rows = store.decisions(None, 100000)
-    except Exception:  # noqa: BLE001
-        return 0
-    since = _parse(since_iso)
-    n = 0
-    for d in rows:
-        data = d.get("data")
-        if d.get("kind") != "merge" or not isinstance(data, dict):
-            continue
-        if data.get("conflict") != "replayed" and not data.get("kept_resolution"):
-            continue
-        if since is not None and ((_parse(d.get("ts")) or since) < since):
-            continue
-        n += 1
-    return n
-
-
 def ticket_resolver(store, tid: str, max_runs: int = 0) -> dict | None:
     """Resolver effort of one ticket (None without runs): counter `resolver_runs:<id>`, else resolver `runs` rows."""
     import json
@@ -270,7 +250,7 @@ def report(store, board=None, since_iso: str | None = None, now: dt.datetime | N
            work_branch: str | None = None) -> dict:
     rows = _runs(store, since_iso)
     return {"verify_saved_min": verify_saved_min(store, since_iso),
-            "resolver_runs_saved": resolver_runs_saved(store, since_iso), "resolver": resolver_block(store, since_iso),
+            "resolver": resolver_block(store, since_iso),
             "stages": stages(rows),
             "split": split_vs_unsplit(rows, board),
             "overlap": overlaps(rows, board, store, now, since_iso, repo), "models": models(rows),
@@ -284,7 +264,6 @@ def _na(v, fmt="{}"):
 
 def report_text(rep: dict) -> str:
     saved = f"Merge verify minutes saved by reusing koi check results: {rep.get('verify_saved_min', 0)}"
-    saved += f"\nResolver runs saved: {rep.get('resolver_runs_saved', 0)}"
     if rep.get("resolver"):
         saved += (f"\nResolver spend (7 days): ${rep['resolver']['weekly_cost']:.2f}; "
                   f"redone resolutions: {rep['resolver']['redone_resolutions']}")

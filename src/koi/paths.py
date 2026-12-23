@@ -149,11 +149,6 @@ def proofs_dir(name: str) -> Path:
     return project_state_dir(name) / "proofs"
 
 
-def rerere_dir(name: str) -> Path:
-    """git rerere memory (tested conflict resolutions) of a project; survives merge workspaces."""
-    return project_state_dir(name) / "rr-cache"
-
-
 def history_json(name: str) -> Path:
     """The supervisor's git snapshot for the dashboard (which cannot see the repo from Docker)."""
     return project_state_dir(name) / "history.json"

@@ -83,6 +83,19 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .setf .ctl.dataadd input[type=text]{flex:1 1 0;min-width:0}
 .dataadd button{flex:none}
 .datasave{margin-top:10px}
+/* planner questions (T-409): in Needs you and in the ticket view */
+.question .qtext{margin:6px 0 8px;font-weight:600;overflow-wrap:anywhere}
+.question .why{margin:0 0 8px}
+.qans{display:flex;gap:8px;flex-wrap:wrap}
+.qans input{flex:1 1 240px;width:auto;min-width:0}
+.qans button{flex:none;min-width:72px;min-height:var(--tap)}
+@media (max-width:700px){.qans input{flex-basis:100%}.qans button{flex:1 1 0}}
+#questionsErr{margin:0 0 8px}#questionsErr:empty{display:none}
+#questionsList:not(:empty)+#needsList:not(:empty){border-top:1px solid var(--line);padding-top:10px}
+.tk .tag.since{border-radius:var(--r-sm)}  /* wraps on a narrow card */
+.questions .na{padding:10px 0;border-top:1px solid var(--line)}
+.questions .na:first-child{border-top:0}
+.questions .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .needsyou .howrow{display:flex;justify-content:flex-end;margin-top:4px}
 .tag.blk{color:var(--bad);border-color:var(--bad-line);font-weight:600}
 .blocked{border:1px solid var(--bad);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--card2)}
