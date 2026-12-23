@@ -34,13 +34,19 @@ Look (no permission question):
 
 Change things, or not pre-approved (Claude Code asks the human first):
 
-- `koi project new NAME --idea "..."`, `koi project add PATH`: a new project, an existing repository.
 - `koi idea "..."`: give the team an idea or, with `--bug`, a bug.
 - `koi config set KEY VALUE`, `koi config unset KEY`: change a setting.
 - `koi workflow preset PRESET`, `koi role ls`, `koi mcp ls`, `koi skill ls`: pipeline, agent prompts, tools.
 - `koi edit`, `koi retry`, `koi pause`, `koi resume`, `koi todo done`: steer tickets and koi.
 
-Starting and stopping koi (`koi up`, `koi down`) is for the human, on the host. So is `koi doctor`.
+- `koi doctor`: check the setup. Here it cannot check Docker, MCP servers or secrets; it says so.
+
+Only the human can run these, on their computer (here koi refuses and prints the command to pass on):
+
+- `koi up`, `koi down`, `koi dash`, `koi update`, `koi release`, and the `system` commands (service, image, uninstall).
+- `koi project new NAME --idea "..."`, `koi project add PATH`: a new project, an existing repository.
+- `koi mcp test`, `koi job run NAME`, setting a secret, and `edit` commands that open an editor
+  (use `koi config set`, `koi workflow preset` or `koi workflow edit --stage ID --tool NAME` instead).
 
 ## Where things are
 

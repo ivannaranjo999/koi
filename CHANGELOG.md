@@ -1,7 +1,8 @@
 # Changelog
 
 ## Unreleased
-- T-451: the `koi-kai` container for kAI (nothing opens it yet): Claude Code in tmux with `~/.koi` (writable) and every project's repository (read-only), `.env` files and their backups hidden, and a guard that stops the container when a hidden file under `~/.koi` can be read. `koi down` stops it; `koi system uninstall` also removes its image and volume. The dashboard container is recreated once: it now shares the docker volume `koi-kai-run` (docs/kai.md).
+- T-452: `koi chat` opens kAI, the assistant for using koi, in your terminal: it starts the `koi-kai` container when needed and connects to its session (Ctrl-b, then d leaves without stopping it). Inside the container the `koi` command shows whether koi really runs, refuses commands that need your computer and prints what to run there, and shows secrets as hidden instead of missing (docs/kai.md).
+- T-451: the `koi-kai` container for kAI: Claude Code in tmux with `~/.koi` (writable) and every project's repository (read-only), `.env` files and their backups hidden, and a guard that stops the container when a hidden file under `~/.koi` can be read. `koi down` stops it; `koi system uninstall` also removes its image and volume. The dashboard container is recreated once: it now shares the docker volume `koi-kai-run` (docs/kai.md).
 
 ## v0.10.31 (2026-12-23)
 - T-457: a ticket moves to Building as soon as a role that writes code starts on it from Ideas (the `lean` workflow's builder, or a custom workflow), so the board, `koi ls`, `koi status`, the queue and Telegram agree; a planner's ticket stays in Ideas (docs/workflow.md).

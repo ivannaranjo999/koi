@@ -12,17 +12,19 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+from typing import Callable
 
 from koi import __version__, image_tools, paths, times
 from koi import config as config_mod
 from koi.dashboard import VERSION_FILE
 from koi.executors import credentials
-from koi.kai import CONTAINER, IMAGE, RUN_DIR, RUN_VOLUME, ensure_home, mounts
+from koi.kai import CONTAINER, IMAGE, RUN_DIR, RUN_VOLUME, SESSION, ensure_home, mounts
 from koi.runners import docker as docker_runner
 
 PACKAGE = Path(__file__).resolve().parent.parent
 BASE_IMAGE = config_mod.RunnerConfig().image
 SRC = "/opt/koi-src"
+NO_DOCKER = "kAI needs Docker, which is not installed on this machine"
 IGNORED = ("__pycache__", "*.pyc", VERSION_FILE)
 
 DOCKERFILE = f"""\
@@ -44,6 +46,17 @@ KOI_COMMAND = f'#!/bin/sh\nPYTHONPATH={SRC} exec python3 -P -m koi "$@"\n'
 
 def _docker(*args: str, env: dict | None = None) -> subprocess.CompletedProcess:
     return subprocess.run(["docker", *args], capture_output=True, text=True, env=env)
+
+
+def check_docker() -> None:
+    """Raise RuntimeError when Docker is missing or does not answer."""
+    try:
+        p = _docker("version", "--format", "{{.Server.Version}}")
+    except FileNotFoundError as e:
+        raise RuntimeError(NO_DOCKER) from e
+    if p.returncode != 0:
+        why = (p.stderr.strip().splitlines() or ["no answer"])[-1]
+        raise RuntimeError(f"kAI needs Docker, which is not running or not reachable for your user: {why}")
 
 
 # ------------------------------------------------------------------ image
@@ -144,8 +157,9 @@ def _empty_file() -> None:
     path.touch(mode=0o444)
 
 
-def ensure(gcfg: config_mod.GlobalConfig | None = None) -> bool:
-    """Make sure koi-kai runs with the current code, model and mounts. Returns whether it was (re)started."""
+def ensure(gcfg: config_mod.GlobalConfig | None = None, building: Callable[[], None] = lambda: None) -> bool:
+    """Make sure koi-kai runs with the current code, model and mounts. Returns whether it was (re)started.
+    `building` is called before an image is built, which takes minutes."""
     gcfg = gcfg or config_mod.load_global()
     notes = ensure_home().warnings
     _empty_file()
@@ -162,6 +176,7 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None) -> bool:
         if container_labels() == _labels(args):
             return False
         if _image_label(IMAGE, "koi.code") != code:
+            building()
             build(code)
             plan, args = wanted()  # a build takes minutes: a new .env may be there by now
         for project, why in plan.skipped:
@@ -176,9 +191,30 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None) -> bool:
             return False
     except FileNotFoundError as e:
         if e.filename == "docker":
-            raise RuntimeError("kAI needs Docker, which is not installed on this machine") from e
+            raise RuntimeError(NO_DOCKER) from e
         raise
     raise RuntimeError(f"could not start kAI: {p.stderr.strip()[-500:]}")
+
+
+def running() -> bool | None:
+    """Whether the container runs; None when there is none."""
+    p = _docker("inspect", "-f", "{{.State.Running}}", CONTAINER)
+    return p.stdout.strip() == "true" if p.returncode == 0 else None
+
+
+def log_lines() -> list[str]:
+    """The end of the container's log (the guard and session.sh; the chat itself is not in it)."""
+    p = _docker("logs", "--tail", "20", CONTAINER)
+    return (p.stdout + p.stderr).splitlines() if p.returncode == 0 else []
+
+
+def has_session() -> bool:
+    return _docker("exec", CONTAINER, "tmux", "has-session", "-t", f"={SESSION}").returncode == 0
+
+
+def attach() -> int:
+    """Connect this terminal to the session until the user leaves it; docker's exit code."""
+    return subprocess.run(["docker", "exec", "-it", CONTAINER, "tmux", "attach", "-t", SESSION]).returncode
 
 
 def stop() -> bool:

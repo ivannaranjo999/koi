@@ -38,7 +38,7 @@ open http://localhost:7777
 
 (`koi system image build` builds the agent image again if the installer skipped it because Docker was not running. More on the image, `koi init`, hand-edited tickets and the runners: [Getting started](docs/getting-started.md).)
 
-From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
+From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
 
 ## How it works
 
@@ -57,7 +57,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Dashboard and phone access](docs/dashboard.md)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
 - [Commands and Telegram](docs/cli.md)
-- [kAI](docs/kai.md): the assistant's container, what it can see, its home folder and model (in progress)
+- [kAI](docs/kai.md): `koi chat`, the assistant for using koi: what it can see and do, its container and model
 - [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi config`
 - [Issue mirror and where koi keeps things](docs/storage.md)
 - [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Testing](docs/testing.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)

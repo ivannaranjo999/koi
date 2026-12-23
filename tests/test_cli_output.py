@@ -64,7 +64,7 @@ COMMANDS = [
     ["cost"], ["cost", "-a"], ["cost", "--overhead"], ["models"], ["models", "-a"], ["usage"], ["usage", "--full"],
     ["digest"], ["doctor"], ["job", "ls"], ["job", "show", "selfcheck"], ["skill", "ls"], ["mcp", "ls"],
     ["mcp", "status"], ["mcp", "usage"], ["project", "ls"], ["todo"], ["todo", "-v"], ["config", "ls"],
-    ["role", "ls"], ["workflow", "show"], ["dash", "devices"], ["-h"], ["ls", "-h"], ["show", "-h"],
+    ["role", "ls"], ["workflow", "show"], ["dash", "devices"], ["-h"], ["ls", "-h"], ["show", "-h"], ["chat"], ["chat", "-h"],
 ]
 
 
