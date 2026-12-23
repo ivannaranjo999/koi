@@ -3,6 +3,7 @@
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
+- Codex runs work with the default model tiers (Claude names are no longer passed as `--model`), a failed `fallback_tool` run now waits for the primary tool, and end-to-end tests run codex stages with a fake CLI (`docs/testing.md`).
 ## v0.10.17 (2026-12-23)
 - T-445: waiting full checks and ready merges follow one order (bugs and hotfixes, then priority, then number), and nothing lands that would spoil a running check: overlapping merges wait for it, and with `limits.max_checks` above 1 only tickets with different files are checked side by side.
 - T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.

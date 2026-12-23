@@ -58,7 +58,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Commands and Telegram](docs/cli.md)
 - [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi config`
 - [Issue mirror and where koi keeps things](docs/storage.md)
-- [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)
+- [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Testing](docs/testing.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)
 
 ## Billing, honestly
 
