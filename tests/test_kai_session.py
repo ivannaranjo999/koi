@@ -23,6 +23,7 @@ def box(tmp_path, monkeypatch):
     monkeypatch.setenv("KOI_HOME", str(home))
     monkeypatch.setenv("HOME", str(home / "kai"))
     monkeypatch.setenv("KOI_KAI_MODEL", "opus")
+    monkeypatch.delenv("TMUX_PANE", raising=False)
     monkeypatch.setenv("KOI_KAI_SOCKET", str(tmp_path / "term.sock"))
     monkeypatch.setenv("LOG", str(tmp_path / "log"))
     monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
@@ -84,6 +85,31 @@ def test_a_prompt_that_was_never_seen_is_kept(box):
     fake(base, "claude", 'echo "$@" >> "$LOG"; false')
     run_chat(home, 1, "set up")
     assert (base / "log").read_text().splitlines() == ["--model opus set up"] * 2
+
+
+def test_exit_leaves_the_terminal_and_opening_it_again_continues(box, monkeypatch):
+    base, home = box
+    make_chat(home)
+    monkeypatch.setenv("TMUX_PANE", "%1")
+    fake(base, "claude", 'echo "claude $@" >> "$LOG"')
+    fake(base, "tmux", f'''echo "$1" >> "$LOG"; case "$1" in
+      detach-client) rm -f {base}/open;;
+      list-clients) [ -e {base}/open ] && echo tty;;
+      display-message) [ -e {base}/open ] && echo 1 || echo 0;; esac''')
+    write(base / "open", "")
+
+    def log(word):
+        lines = (base / "log").read_text().splitlines() if (base / "log").exists() else []
+        return [line for line in lines if line.startswith(word)]
+
+    with subprocess.Popen(["bash", str(SCRIPT), "chat"], cwd=home, stdout=subprocess.PIPE, text=True) as p:
+        try:
+            wait_for(lambda: len(log("display-message")) >= 2)
+            assert log("claude") == ["claude --model opus --continue"] and log("detach-client")
+            write(base / "open", "")  # `koi chat` or the panel attaches again
+            wait_for(lambda: len(log("claude")) == 2)
+        finally:
+            p.kill()
 
 
 def start(home):

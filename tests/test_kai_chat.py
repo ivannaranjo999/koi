@@ -71,7 +71,7 @@ def test_attaches_and_returns_the_exit_code(docker, capsys):
     assert cli.main(["chat"]) == 3
     assert docker.attached == [["docker", "exec", "-it", "koi-kai", "tmux", "attach", "-t", "kai"]]
     out, err = capsys.readouterr()
-    assert out == "Opening kAI. To leave without stopping it: Ctrl-b, then d.\n" and err == ""
+    assert out == "Opening kAI. To leave: /exit, or Ctrl-b then d while it works. `koi chat` continues the chat.\n" and err == ""
 
 
 def test_waits_for_the_session_of_a_fresh_container(docker):

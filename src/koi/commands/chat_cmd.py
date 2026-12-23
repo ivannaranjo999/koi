@@ -9,7 +9,7 @@ from koi.kai import CONTAINER, container
 WAIT_S = 10.0  # how long a fresh container gets to open its session
 POLL_S = 0.25
 BUILDING = "Building kAI's image (the first time and after a koi update; this can take a few minutes) ..."
-LEAVE = "Opening kAI. To leave without stopping it: Ctrl-b, then d."
+LEAVE = "Opening kAI. To leave: /exit, or Ctrl-b then d while it works. `koi chat` continues the chat."
 
 
 def _error(text: str) -> None:

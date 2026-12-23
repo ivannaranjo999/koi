@@ -95,6 +95,10 @@ def test_vendor_readme_sums_match():
         assert hashlib.sha256((assets.VENDOR_DIR / name).read_bytes()).hexdigest() == digest, name
 
 
+def test_exit_closes_the_panel_instead_of_reconnecting():
+    assert "if (e.code === 1000) return kaiShow(false" in KAI_JS
+
+
 def test_panel_script():
     assert assets.JS_PARTS.index("kai.js") < assets.JS_PARTS.index("main.js")
     assert "kai.css" in assets.CSS_PARTS
