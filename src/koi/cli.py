@@ -244,6 +244,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         },
         "arg": {
             "standard": "today's pipeline (the default)",
+            "lean": "one builder session, a small diff review, merge (opt-in)",
             "solo": "plan, then build: no review or test stages",
             "strict": "standard plus a security review after review",
             "docs-only": "plan, write, review: no test stage",

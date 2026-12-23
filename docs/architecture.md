@@ -5,6 +5,8 @@
 | path | purpose |
 | --- | --- |
 | `src/koi/engine.py` | hub: `Engine`, tick loop, state, shutdown, re-exports of `common.py` names |
+| `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing (re-exported by `config.py`) |
+| `plan_queue.py` | `plan_queue`: which fresh backlog tickets may be planned now and which wait (re-exported by `ops.py`) |
 | `agent_output.py` | checks of files an agent wrote (planner ticket files) before koi acts on them; no engine import |
 | `check_reuse.py` | when a passed full check still counts after branches moved, and the one file-overlap rule (git only, no engine import) |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
@@ -12,6 +14,7 @@
 | `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool` |
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
 | `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `checks.py`, `verdicts.py` | run lifecycle, stage outcomes, full check, verdicts |
+| `engine_parts/builder.py` | `BuilderMixin`: what happens after a lean builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |

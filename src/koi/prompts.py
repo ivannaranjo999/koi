@@ -197,7 +197,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         if continued:
             lines.append("This is a continued run: earlier handoffs hold the progress so far. Read them and "
                          "carry on from the next step; do not start over.")
-    if role == "planner":
+    if role in ("planner", "builder"):  # the working directory is repo/, so the paths must be absolute
         lines.append(f"- {root}/out/tickets/*.md (only if you split the work)")
         lines.append(f"- {root}/out/project-summary.md (only if it is missing or out of date)")
     return "\n".join(lines) + "\n"

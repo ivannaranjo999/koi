@@ -12,7 +12,7 @@ from koi import pause as pause_mod
 from koi import queue as queue_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.workflow import END, NEEDS_HUMAN
-from koi.engine_parts.common import CODING_ROLES, holding_statuses, touches_overlap
+from koi.engine_parts.common import BUILD_ROLES, holding_statuses, touches_overlap
 
 
 class ScheduleMixin:
@@ -63,7 +63,7 @@ class ScheduleMixin:
         for r in active:
             per_role[r["role"]] = per_role.get(r["role"], 0) + 1
         # tickets whose branches are in flight; a fresh ticket waits only when max_same_file of them share a file
-        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead)
+        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead, self.cfg.workflow)
         waiting_ids = {t.id for t in waiting}
         cap = max(1, int(self.cfg.limits.max_same_file))
         holders = [(t.id, ops.effective_touches(self.cfg.repo, t)) for t in tickets
@@ -71,7 +71,7 @@ class ScheduleMixin:
         holders = [(hid, ht) for hid, ht in holders if ht]
 
         def is_fresh(t: Ticket) -> bool:
-            return self.role_for(t) in CODING_ROLES and not t.meta.get("branch") and bool(t.touches)
+            return self.role_for(t) in BUILD_ROLES and not t.meta.get("branch") and bool(t.touches)
 
         def overlap_count(t: Ticket) -> int:
             if not is_fresh(t):
@@ -141,7 +141,7 @@ class ScheduleMixin:
                 self._hold("usage_gate", self._usage_gate_text() + "; only shell-command stages run", t.id,
                            clears_when=self._usage_gate_when())
                 continue
-            if wip_full and role in CODING_ROLES:
+            if wip_full and role in BUILD_ROLES:
                 self._hold("wip_full", f"{merging} tickets wait in Merging (limit {self.cfg.limits.max_merging})",
                            t.id, clears_when="when the Merging queue shrinks", stage=self._first_coding_status(),
                            data={"merging": merging})

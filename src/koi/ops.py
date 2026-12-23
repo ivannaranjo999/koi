@@ -16,6 +16,7 @@ from koi import pause as pause_mod
 from koi import times
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
+from koi.plan_queue import plan_queue
 from koi.board import Board, Ticket
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
                        gate_line, gate_text, speed_info, speed_sentence)
@@ -31,27 +32,6 @@ CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
 PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
 PERIODS = ("today", "week", "month")
-
-
-def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahead: int) -> tuple[list, list]:
-    """Just-in-time planning: which fresh backlog tickets may go to the planner now, and which must wait.
-
-    Planned-ahead = `planned` tickets without a branch (incl. split children) plus fresh backlog tickets
-    being planned right now. Re-plans (`replans` > 0 or a branch) are never limited or counted.
-    Fresh priority 1/2 tickets are always allowed, even when the queue is full.
-    Returns (allowed, waiting), both ordered by (priority, number)."""
-    status = {t.id: t.status for t in tickets}
-
-    def fresh(t) -> bool:
-        return (t.status == "backlog" and not t.meta.get("branch") and not (t.meta.get("replans") or 0)
-                and all(status.get(d) == "done" for d in t.depends_on))
-
-    ahead = sum(1 for t in tickets if (t.status == "planned" and not t.meta.get("branch"))
-                or (fresh(t) and t.id in planning_ids))
-    idle = sorted((t for t in tickets if fresh(t) and t.id not in planning_ids), key=lambda t: (t.priority, t.number))
-    free = max(0, max(1, int(plan_ahead)) - ahead)
-    urgent = [t for t in idle[free:] if t.priority <= 2]  # p1/p2 ideas jump the queue
-    return sorted(idle[:free] + urgent, key=lambda t: (t.priority, t.number)), [t for t in idle[free:] if t.priority > 2]
 
 
 def _is_union(repo, path: str) -> bool:
@@ -197,7 +177,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
             lines.append(f"  {pl}")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
-    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead)
+    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow)
     waiting_ids = {t.id for t in waiting}
     all_t = tickets
     if not all_tickets:
