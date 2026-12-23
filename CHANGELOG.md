@@ -5,6 +5,7 @@
 - T-415: proof store (`koi.proof`), `proof.mode` / `proof.run_command` / `proof.url` settings and role texts: agents run their change like a user and leave proof in `out/proof/` or a `no_proof` reason (part 1 of T-386; nothing enforces it yet). An unquoted `off` in `proof.mode` / `issues.mode` yaml now loads as `off`.
 
 ## v0.10.16 (2026-12-23)
+- T-405: the agent-image functions moved from `lifecycle.py` to `agent_images.py` (no behaviour change; `lifecycle` re-exports every name).
 - T-402: each tool gets its own login in a run: codex runs get `OPENAI_API_KEY` (by name) and the host `~/.codex/auth.json` (or `$CODEX_HOME`) read-only (mounted in Docker, symlinked locally) instead of Claude's secret. `OPENAI_API_KEY` joins the secrets list; `koi doctor` accepts the auth file.
 - T-392: the planner investigates bugs first (reproduce, logs, git history, root cause with evidence). Findings go into the ticket as `## Investigation`; the fix needs a regression test, an unreproducible bug gets diagnostics, and `resolution: not_a_bug` closes a ticket straight to done.
 
