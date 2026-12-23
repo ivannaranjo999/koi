@@ -1,14 +1,16 @@
 """Damage of a diff, reports per ticket and model, and its weight in the model choice (T-390)."""
 
 import datetime as dt
+import json
+import re
 
 import pytest
 
-from koi import damage, damage_report, modelstats
+from koi import cli, config as config_mod, damage, damage_report, modelstats, ops, projects
 from koi.board import Board
 from koi.config import LearningConfig
 from koi.store import Store
-from koi.views import damage as view
+from koi.views import damage as view, models as models_view
 
 from conftest import git
 
@@ -202,6 +204,58 @@ def test_reverts_on_either_branch_count_once(env):
     git("checkout", "-q", "koi/dev", cwd=cfg.repo)
     revert(cfg, "T-003")
     assert sorted(tid for tid, _ in damage_report.reverts(cfg)) == ["T-001", "T-002", "T-003"]
+
+
+# ------------------------------------------------------------ `koi cost` and `koi models`
+
+@pytest.fixture
+def proj(repo, monkeypatch):
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    pdir = projects.init_project(repo, "demo")
+    monkeypatch.chdir(repo)
+    return config_mod.load(pdir.name)
+
+
+def cells(out, title, first):
+    """The columns of the row starting with `first` in the table under `title`, by header (single-space safe)."""
+    lines = out.split(title, 1)[1].splitlines()[1:]
+    split = [re.split(r"  +", ln.strip()) for ln in lines]
+    return dict(zip(split[0], next(c for c in split[1:] if c[0] == first), strict=True))
+
+
+def test_cost_and_models_commands_show_the_damage(proj, capsys):
+    store, board = Store(proj.db_path), Board.for_config(proj)
+    t, rid = merged(store, board, "haiku")
+    store.update_run(rid, started_at=ops.period_start("month").isoformat())
+    store.add_damage(rid, t.id, damage.Damage(True, [damage.FileDamage("b.py", 5, 7, outside=True)]), False, False, "")
+    revert(proj, t.id)
+
+    assert cli.main(["cost"]) == 0
+    out = capsys.readouterr().out
+    row = cells(out, "DAMAGE BY TICKET, WORST FIRST", t.id)
+    assert (row["MODEL"], row["REVERTS"], row["LINES OUTSIDE PLAN"]) == ("haiku", "1", "12")
+    assert cells(out, "DAMAGE BY MODEL", "haiku")["REVERTS"] == "1"
+
+    assert cli.main(["models"]) == 0
+    out = capsys.readouterr().out
+    row = cells(out, "SCORES", "programmer")
+    assert (row["SUCCESS"], row["DAMAGE"]) == ("100%", "100%")
+    assert cells(out, "DAMAGE BY MODEL", "haiku")["LINES OUTSIDE PLAN"] == "12"
+    assert "DAMAGE BY TICKET" not in out
+
+    for command in ("cost", "models"):
+        assert cli.main([command, "--json"]) == 0
+        d = json.loads(capsys.readouterr().out)
+        assert [(x["ticket"], x["reverts"]) for x in d["damage"]["tickets"]] == [(t.id, 1)]
+        assert d["damage"]["models"]["haiku"]["outside_lines"] == 12
+    assert d["rows"][0]["damage"] == 1
+
+
+def test_models_shows_the_damage_before_any_run_was_judged():
+    rep = {"rows": [], "picks": [], "damage": {"tickets": [], "models": {"haiku": {
+        "tickets": 1, "reverts": 1, "bugs": 0, "outside_lines": 0, "deleted_tests": 0, "sent_back": 0}}}}
+    out = models_view.render(rep)
+    assert out.startswith("No data yet") and cells(out, "DAMAGE BY MODEL", "haiku")["REVERTS"] == "1"
 
 
 # ------------------------------------------------------------ model choice

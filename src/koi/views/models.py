@@ -11,8 +11,9 @@ def _pct(v) -> str:
 
 def render(rep: dict, all_rows: bool = False) -> str:
     rows, picks = rep["rows"], rep["picks"]
+    damage = damage_view.sections(rep["damage"], all_rows, tickets=False) if rep.get("damage") else []
     if not rows:
-        return "No data yet: model scores appear once agent runs have been judged."
+        return "\n\n".join(["No data yet: model scores appear once agent runs have been judged.", *damage])
     parts = [section("Picks now", table(
         ["ROLE", "SIZE", "RISK", "MODEL", "WHY"],
         [(p["role"], p["complexity"] or "-", p["risk"] or "-", p["model"],
@@ -28,6 +29,4 @@ def render(rep: dict, all_rows: bool = False) -> str:
                                  "-" if r["avg_cost"] is None else f"${r['avg_cost']:.2f}",
                                  "-" if r["avg_tokens"] is None else human(r["avg_tokens"]), r.get("out_of_turns", 0))
                                 for r in shown], right=range(5, 12))))
-    if rep.get("damage"):
-        parts += damage_view.sections(rep["damage"], all_rows, tickets=False)
-    return "\n\n".join(parts)
+    return "\n\n".join(parts + damage)
