@@ -23,7 +23,7 @@ returns a generic entry, never an error.
 ## Snapshot
 
 `{"ts", "now": {"agents_used", "agents_max", "limit", "changes_at"}, "stages": [{status, count, gates}],
-"running", "next", "waiting", "unexplained"}`. Entries have `id, title, status, role, rank, tags, key, lost_to,
+"running", "next", "waiting", "unexplained", "release", "merge_queue"}`. Entries have `id, title, status, role, rank, tags, key, lost_to,
 reasons`. `key` holds the named parts of the scheduler sort key (bug, priority, depth, overlap, number);
 `lost_to` names the first part where the ticket lost to the one ranked above it. `running` entries carry
 `model` (`no AI` for command stages and full checks). `waiting` is grouped by the first reason code.
@@ -31,19 +31,35 @@ reasons`. `key` holds the named parts of the scheduler sort key (bug, priority, 
 reason: it must stay empty (`tests/test_queue_contract.py`). Every `ready_to_merge` ticket must also have a reason with `blocks: merge` (T-330). `release` lists the
 global reasons with `blocks: release`.
 
+### Merge queue (T-446)
+
+`merge_queue` lists the tickets in line for the full check and the merge, in order: every `ready_to_merge` ticket and
+every `testing` ticket whose full check is pending. Each entry is `{pos, id, title, stage, text, blocked_by}`:
+
+- `pos` counts from 1; `text` is the ticket's recorded reason; `blocked_by` lists the tickets it waits for (same files,
+  `ships_with` partners, or the merge in the lane). The first `waiting_check` entry with an empty `blocked_by` is
+  the next check koi starts (one in a short wait after a failed try, `check_retry`, is skipped until the wait ends).
+- `stage`, first in line first: `landing`, `merging`, `checking`, `waiting_merge`, `waiting_check`. Inside a stage:
+  bugs and hotfixes, then priority, then ticket number. Waiting merges use the merge order (`merge_queue.merge_rank`):
+  resolver budget spent first, conflicted after clean. Only a merge already parked for a conflict counts as conflicted
+  here, and ping-pong pairs are not paired up, so such a merge can land later than its number says.
+
+The supervisor builds the list (`koi.merge_queue.build`); the CLI and the dashboard only show it. A snapshot written by an
+older koi has no `merge_queue`: readers then show no such section.
+
 ## Reading the snapshot (T-331)
 
 `koi ls --queue [-p project]` prints it as plain tables (T-383): an `Agents:` line (`2 of 3, paused by the usage
 limit, until 2026-12-22 19:00`) and a `Stages:` line with the count per status, then `RUNNING` (id, role, model or
-`no AI`, since), `NEXT` (rank, id, why) and `WAITING` (one row per reason: count, tickets, starts when). `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
+`no AI`, since), `MERGE QUEUE` (`#`, id, stage, waits for; `none` when empty), `NEXT` (rank, id, why) and `WAITING` (one row per reason: count, tickets, starts when). `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
 `No queue yet`. `GET /api/queue?project=<n>` returns `{"queue": <snapshot or null>}` (`project` may be left out
 when koi has one project). An unknown code shows its plain `text`.
 
 ## Dashboard (T-332)
 
-Board place → **Queue** tab (next to Board and Dependencies) renders `/api/queue` in three parts: the Now sentence,
+Board place → **Queue** tab (next to Board and Dependencies) renders `/api/queue`: the Now sentence,
 a pipeline strip (one chip per stage with its count; a gate icon and short text where a rule holds the flow), then
-RUNNING NOW, NEXT UP (rank + tags) and WAITING grouped by reason code with "starts when ...". Click a row for
+RUNNING NOW, MERGE QUEUE (position, stage and what the ticket waits for; T-446), NEXT UP (rank + tags) and WAITING grouped by reason code with "starts when ...". Click a row for
 the ordering rule, its key parts, `lost_to` and all its reasons. Home shows the Now sentence and the first 3
 tickets of NEXT UP for the selected project, or "No queue yet." before the first tick. Known codes get a nicer
 icon and title from a small map in `src/koi/web/static/js/board.js` (`Q_CODES`); an unknown code shows the server icon (or a bullet)
@@ -94,6 +110,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `check_running` | the full check runs in the background |
 | `check_slot` | all `limits.max_checks` full checks in use; `text` names the tickets that hold them |
 | `check_lane` | its full check waits for a merge or check that changes the same files |
+| `check_waiting` | nothing else holds its full check, it starts when its turn comes (e.g. its branch is being updated); `text` has its number in the merge queue |
 | `check_retry` | its full check starts again shortly (it timed out, or Docker was down) |
 | `no_role` | the stage has no agent |
 | `status:<status>` | e.g. `status:needs_human`: a person must move it on |
@@ -107,7 +124,7 @@ A ticket's merge reasons come in this order of checks.
 | --- | --- |
 | `no_branch` | ready to merge but no branch (blocks: merge) |
 | `merge_check` | its merge is prepared; the verify command runs in the background |
-| `merge_lane` | one lane: another ticket is landing or merging, or a running full check changes the same files (`data.checks`) |
+| `merge_lane` | one lane: another ticket is landing or merging, or a running full check changes the same files (`data.checks`; else `data.waits_for`) |
 | `parked_resolver` | conflict; waits for the conflict resolver (`clears_when` has the resolver blocker) |
 | `ships_with` | `ships_with` partners are not ready yet (`data.partners`) |
 | `auto_merge_off` | `git.auto_merge` is false: needs you to merge |

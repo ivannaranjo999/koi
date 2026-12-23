@@ -22,7 +22,7 @@
 | `engine_parts/queue_state.py` | merge and release holds, the queue snapshot |
 | `limit_reasons.py` | the wording of every limit a ticket waits for, and `summary`: the one status, queue and dashboard name (pure) |
 | `unstarted.py` | after each scheduling round: why a candidate did not start |
-| `merge_queue.py` | order of waiting checks and ready merges (pure) |
+| `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |

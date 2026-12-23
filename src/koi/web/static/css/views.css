@@ -216,6 +216,7 @@ table.rows td.act{text-align:right;white-space:nowrap}
 .qrow .id{color:var(--koi2);font-weight:600}
 .qrow .qt{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
 .qrank{font-weight:600;min-width:1.6em;color:var(--muted)}
+.qrow .qwhy{flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
 .qdet{padding:0 10px 8px}
 .qdet p{margin:4px 0}
 .qicon{display:inline-block;min-width:1.4em;text-align:center}
