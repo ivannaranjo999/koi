@@ -2,7 +2,11 @@
 
 ## Unreleased
 
+## v0.11.1 (2026-12-24)
+- Every ticket in Needs you now shows in `koi todo` (also `-v` and the new `--json`), `koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you, with the reason (an agent's question, too many failures, a conflict, a used-up budget) and the command that lets it go on, mostly `koi retry T-3 --note "your answer"`. Before, `koi todo` and `koi status` could say that nothing needs you while a ticket waited. All places use one list, so their counts are the same; the count now also includes questions that go on with their default, and DATA rows (T-499).
+
 ## v0.11.0 (2026-12-24)
+
 
 - Pictures in the kAI panel: click (or tap) the path of an agent's screenshot and it opens over the page, with the other pictures of that run one arrow key away.
 

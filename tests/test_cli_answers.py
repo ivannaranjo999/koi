@@ -152,7 +152,7 @@ def test_ls_and_status_show_the_wait(board, capsys):
     assert koi("ls", "--json") == 0 and json.loads(capsys.readouterr().out)[0]["note"] == note
     assert koi("status") == 0
     out = capsys.readouterr().out
-    assert note in out and "1 (koi todo)" in out
+    assert note in out and "2 (koi todo)" in out  # the one that waits and the one that goes on
     board.update(tid, status="planned")  # the human let it go on without an answer
     assert koi("ls") == 0 and "waits for your answer" not in capsys.readouterr().out
     board.update(tid, status="needs_human")

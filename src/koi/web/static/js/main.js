@@ -77,7 +77,7 @@ function renderNeeds(list, nq, error){
       if (!ok) b.disabled = false;
     }}, `Apply ${st.key} = ${st.value}`) : null;
     const head = el("div",{class:"head"},
-      el("a",{href:"#", onclick:e=>{ e.preventDefault(); openTicket(a.project, a.ticket); }, title:a.title||""}, a.ticket),
+      a.kind==="tools" ? el("b",{}, a.title) : el("a",{href:"#", onclick:e=>{ e.preventDefault(); openTicket(a.project, a.ticket); }, title:a.title||""}, a.ticket),
       el("span",{class:"muted small"}, a.project),
       a.blocking ? el("span",{class:"tag blk", title:"the ticket cannot be done until this is resolved"}, "blocking") : null,
       el("span",{class:"what"}, a.id+" · "+(a.what||"")),

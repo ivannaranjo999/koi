@@ -24,13 +24,28 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). Closing it [stops its agent](#closing-or-pausing-a-ticket). |
 | `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` is how you answer an agent's question; for a planner question with an id (`Q1`) use [`koi todo answer`](#answer-planner-questions). |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause or resume a project, or one ticket. Pausing a project starts no new runs and lets the running ones finish; pausing a ticket [stops its agent](#closing-or-pausing-a-ticket). `--force` also ends a usage or budget pause: koi then checks the real Claude usage and pauses again only when it is still too high. |
-| `koi todo` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: what agents asked a person to do. `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. `koi todo show T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-todo)): `koi todo show DATA A1` lists them numbered, `koi todo apply DATA A1 [--only 1,3]` allows them, `koi todo done DATA A1` skips them for good. |
+| `koi todo [-v] [--json]` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: [everything that waits for you](#what-koi-todo-lists). For what an agent asked a person to do (`A1`), `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. `koi todo show T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-todo)): `koi todo show DATA A1` lists them numbered, `koi todo apply DATA A1 [--only 1,3]` allows them, `koi todo done DATA A1` skips them for good. |
 | `koi todo show T-3 G1` · `koi todo done T-3 G1` · `koi todo answer T-3 G1 "…"` | An [approval gate](workflow.md#approval-gates): look at it, say OK, or send it back with what to change. See [approval gates](#approval-gates). |
 | `koi todo answer T-3 Q1 "…"` · `koi todo answer T-3 Q1` · `koi todo answer T-3 --defaults` | Answer a planner question: with text, in a prompt (Enter takes the default), or every open question with its default. See [answering planner questions](#answer-planner-questions). |
 
+#### What koi todo lists
+
+One table per kind, what holds work first:
+
+- approval gates (`G1`), see [below](#approval-gates);
+- held tickets: every ticket in Needs you (`needs_human`), with the reason and the command that lets it go on;
+- actions for a person (`A1`), and the rows `DEPLOY` (a failed deploy), `TOOLS` (a failed update of the agent tools) and `DATA` (data for agents);
+- planner questions (`Q1`), see [below](#answer-planner-questions).
+
+The command for a held ticket depends on the reason. It is `koi retry T-3 --note "your answer"` when an agent asked something and `koi retry T-3` after a failure (a note is welcome there too). When a retry alone would stop at the same point, the command also removes the cause, for example `koi config set billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own planner question or blocking action shows as that `Q1` or `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
+
+`-v` prints each item in full. `--json` prints one list of `{kind, ticket, id, title, text, command, waits, since, why, how, default}`; `kind` is `gate`, `hold`, `question`, `action`, `deploy`, `tools` or `data`, and `waits` says whether work is held.
+
+`koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you show the same items with the same count. The digest prints the first three and how many more there are.
+
 #### Approval gates
 
-A ticket in an approve stage waits for your OK. `koi todo` lists these gates first, because they hold work: ticket, gate id, since when, branch and title. `-v` and `koi todo show T-3 G1` print the checklist, the branch and the paths of the latest screenshots.
+A ticket in an approve stage waits for your OK. `koi todo` lists these gates first: ticket, gate id, since when, branch and title. `-v` and `koi todo show T-3 G1` print the checklist, the branch and the paths of the latest screenshots.
 
 - `koi todo done T-3 G1` says OK.
 - `koi todo answer T-3 G1 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`. `--defaults` never answers a gate.

@@ -145,7 +145,7 @@ def test_telegram(board):
     reply = TelegramBot(e, [1], transport=None).handle(f"/done {tid}")
     assert f"koi todo done {tid} G1" in reply and board.get(tid).status == "approve"
     status = ops.status_text(cfg, e.store, board, running=False)
-    assert "Needs you:" in status and "waits for your OK since" in status
+    assert "Needs you (1):" in status and "waits for your OK since" in status
 
 
 def test_config_ls_and_doctor(board, capsys):

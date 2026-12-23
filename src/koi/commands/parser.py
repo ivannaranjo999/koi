@@ -15,7 +15,7 @@ from koi import __version__
 from koi import workflow as w
 from koi.board import STATUSES
 from koi import cli
-from koi.commands.cli_help import _Choices, _TopHelp, _verbs, _with_verbs
+from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
 from koi.commands.argsets import (  # noqa: F401
     _args_actions,
     _args_brain,
@@ -31,6 +31,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_service,
     _args_skills,
     _args_status,
+    _args_todo,
     _args_uninstall,
     _args_why,
     _BRAIN_DESC,
@@ -148,8 +149,8 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause")
     s.set_defaults(fn=cli.cmd_resume)
 
-    s = add("todo", "what agents asked you to do (Needs you)",
-            epilog="Examples: koi todo | koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
+    s = add("todo", "what waits for you: held tickets, questions, approvals, actions (Needs you)",
+            epilog="Examples: koi todo | koi todo --json | koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
                    "Rows of ticket DATA are data paths for agents: koi todo show DATA A1 | koi todo apply DATA A1 --only 1,3 "
                    "| koi todo done DATA R2 (skip, never asked again). "
                    "A failed deploy is a row of ticket DEPLOY: koi todo show DEPLOY dev | koi todo done DEPLOY dev (dismiss) | "
@@ -157,16 +158,9 @@ def _build_parser() -> argparse.ArgumentParser:
                    "Planner questions: koi todo answer T-12 Q1 \"keep it\" | koi todo answer T-12 Q1 (asks, Enter takes "
                    "the default) | koi todo answer T-12 --defaults. A question that `waits` holds its ticket until you "
                    "answer; one that `goes on` does not. Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
-                   "(OK) | koi todo answer T-12 G1 \"smaller title\" (send back).")
-    s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
-    s.add_argument("id", nargs="?", help="ticket id, DATA (show, done, apply) or DEPLOY (show, done)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1 or a deploy environment (show, done, apply), question Q1 (answer) or gate G1")
-    s.add_argument("text", nargs="*", help="answer: your answer or change (asked for when missing, in a terminal)")
-    s.add_argument("--defaults", action="store_true", help="answer: take the default of every open question")
-    s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
-    s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
-    s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
-    s.set_defaults(fn=_with_verbs(cli.cmd_actions, {"ls": "list", "done": "resolve"}), cmd="todo")
+                   "(OK) | koi todo answer T-12 G1 \"smaller title\" (send back). A ticket an agent or koi handed to you is "
+                   "listed with the reason and the command that lets it go on, mostly koi retry T-12 --note \"your answer\".")
+    _args_todo(s)
 
     # ---------------------------------------------------------------- management
     s = add("project", "list projects, create a new one from an idea, or add a repository",
