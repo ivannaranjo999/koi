@@ -16,10 +16,10 @@ from pathlib import Path
 import yaml
 
 from koi import codesize, gitops, migrate, paths, usage
-from koi.executors import credentials
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
+from koi.tool_doctor import check_tools, tools_in_use  # noqa: F401 - re-exported
 
 
 @dataclass
@@ -135,59 +135,6 @@ def check_credentials(cfg: Config) -> list[Check]:
     present = bool(cfg.secret(var))
     return [Check(f"credentials ({var})", present, "set" if present else "missing",
                   f"add {var}=... to {env_file} (or {cfg.env_path} for this project only)" + (" (get it with `claude setup-token`)" if var == "CLAUDE_CODE_OAUTH_TOKEN" else ""))]
-
-
-def tools_in_use(cfg: Config) -> dict[str, list[str]]:
-    """Executors this project can run -> where they are used (`project`, `stage <id>`), unknown names skipped."""
-    from koi import executors
-    use: dict[str, list[str]] = {}
-    if cfg.tool != executors.DEFAULT or any(not s.tool for s in cfg.workflow.stages if s.kind != "human"):
-        use.setdefault(cfg.tool, []).append("project")
-    for s in cfg.workflow.stages:
-        if s.tool:
-            use.setdefault(s.tool, []).append(f"stage {s.id}")
-    return use
-
-
-def check_tools(cfg: Config) -> list[Check]:
-    """For each non-Claude executor in use: its binary, credential variable names (never values) and billing.
-    Problems are warnings that name the stage; Claude has its own checks above."""
-    from koi import executors
-    out: list[Check] = []
-    for tool, where in sorted(tools_in_use(cfg).items()):
-        if tool == executors.DEFAULT:
-            continue
-        try:
-            needs = executors.get(tool).needs
-        except executors.UnknownExecutorError as e:
-            out.append(Check(f"tool {tool}", False, f"{e} (used by {', '.join(where)})",
-                             "pick a known tool in koi.yaml or the workflow", required=False))
-            continue
-        label = f"tool {tool} ({', '.join(where)})"
-        if tool == "command":  # a shell command, no binary or credentials of its own
-            out.append(Check(label, True, "billing none", required=False))
-            continue
-        out.append(Check(label, True, f"billing {needs.billing}", required=False))
-        if cfg.runner.kind == "local":
-            found = bool(shutil.which(needs.binary))
-            where_txt = "on PATH"
-            fix = f"install `{needs.binary}` and put it on PATH"
-        else:
-            r = _run(["docker", "run", "--rm", "--entrypoint", "sh", cfg.runner.image, "-c", f"command -v {needs.binary}"], 60)
-            found = r is not None and r.returncode == 0
-            where_txt = f"in image {cfg.runner.image}"
-            fix = f"add `{needs.binary}` to the agent image (`koi system image build`)"
-        out.append(Check(f"{tool} binary `{needs.binary}`", found, where_txt if found else f"not found {where_txt}; "
-                         f"needed by {', '.join(where)}", fix, required=False))
-        for var in needs.env:
-            present = bool(cfg.secret(var)) or (var == "OPENAI_API_KEY" and bool(credentials.auth_files(tool)))
-            out.append(Check(f"{tool} credential {var}", present, "set" if present else f"missing; needed by {', '.join(where)}",
-                             f"add {var}=... to {paths.secrets_env()} (or {cfg.env_path})", required=False))
-        lim = (cfg.tool_limits.get(tool) or {}).get("runs_per_day")
-        if needs.billing == "api" and lim is None:
-            out.append(Check(f"{tool} run cap", False, "no tool_limits runs_per_day: usage is only capped by the $ budget",
-                             f"optional: set `tool_limits: {{{tool}: {{runs_per_day: 20}}}}` in {cfg.config_path}", required=False))
-    return out
 
 
 def check_env_perms(cfg: Config) -> list[Check]:

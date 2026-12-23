@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- T-403: `koi doctor` checks the binary and login of every non-Claude tool in use, including `fallback_tool`, and gives the exact fix (the image build command, or `codex login` / `OPENAI_API_KEY`).
 - Codex runs work with the default model tiers (Claude names are no longer passed as `--model`), a failed `fallback_tool` run now waits for the primary tool, and end-to-end tests run codex stages with a fake CLI (`docs/testing.md`).
 ## v0.10.17 (2026-12-23)
 - T-445: waiting full checks and ready merges follow one order (bugs and hotfixes, then priority, then number), and nothing lands that would spoil a running check: overlapping merges wait for it, and with `limits.max_checks` above 1 only tickets with different files are checked side by side.
