@@ -5,6 +5,9 @@ from koi import doctor
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 
+from conftest import git, settle
+from test_conflicts import _replace, _scenario, resolving_agent
+
 
 @pytest.fixture
 def board(cfg):
@@ -57,6 +60,7 @@ def test_every_view_names_the_file_and_its_own_fix(cfg, board):
     board.create("real")
     (board.root / "T-001.md").write_text("notes\n")
     (board.root / "T-009.md").write_text("notes\n")
+    from koi import cli  # noqa: F401  (first, or views.status hits an import cycle when this test runs alone)
     from koi.views import status
     from koi.web.api_board import broken_row
     store = Store(cfg.db_path)
@@ -79,3 +83,29 @@ def test_show_on_a_broken_ticket_prints_the_fix(cfg, board, monkeypatch, capsys)
     assert cli.main(["show", "T-387"]) == 1
     err = capsys.readouterr().err
     assert "broken: T-387.md: no header" in err and "fix: add a header" in err
+
+
+@pytest.mark.parametrize("content", [None, "line 1\nbase and feature\n" + "".join(f"line {i}\n" for i in range(3, 11))
+                                     + "outside the conflict\n"])
+def test_resolver_merges_when_the_base_side_ticket_file_is_broken(cfg, tmp_path, content):
+    """A conflict's base-side ticket overwritten by hand notes: the resolver must not abort the merge."""
+    cfg.git.verify_command = "make test"
+    agent = resolving_agent(content) if content else resolving_agent()
+    seen = []
+
+    def play(role, spec):
+        seen.append((spec.workdir / "ctx" / "tickets.md").read_text())
+        agent(role, spec)
+
+    e, t, remote = _scenario(cfg, tmp_path, play, {"app.py": _replace(1, "base\n")},
+                             {"app.py": _replace(1, "feature\n")})
+    e.board.get("T-002").path.write_text("notes appended by hand\n")  # the base-side ticket
+    assert t.id == "T-003" and e.board.broken()
+    e.merge(t)
+    settle(e)
+    e.check_runs()
+    settle(e)
+    settle(e)
+    assert e.board.get(t.id).status == "done"
+    assert "base and feature" in git("show", "main:app.py", cwd=remote)
+    assert "ticket file is broken" in seen[0]
