@@ -85,7 +85,7 @@ function renderSpeed(o){
     const b = $(id); if (!b) continue;
     b.hidden = !sp; fill(b, el("span",{}, ...timeNodes(txt || "")));  // one child: the pill is a flex box
     b.classList.toggle("warn", !!warn);
-    if (sp){ b.title = timeStr(sp.text) + " (details)"; b.onclick = ()=>openSpeed(); }
+    if (sp){ b.title = timeStr(sp.detail || sp.text) + " (click for details)"; b.onclick = ()=>openSpeed(); }
   }
   const dlg = $("#speedPanel"); if (dlg && dlg.open) fillSpeed(sp);
 }
@@ -96,8 +96,9 @@ function winRow(w, lead){
     el("td",{}, ahead), el("td",{}, `full speed up to +${w.full}, 1 agent up to +${w.slow}, then wait`), el("td",{}, w.resets ? fmtTime(w.resets) : "unknown"));
 }
 function fillSpeed(sp){
-  fill($("#speedText"), ...timeNodes(sp ? sp.text + "." : "koi is not running."));
+  fill($("#speedText"), ...timeNodes(sp ? sp.text : "koi is not running."));
   const wb = $("#speedWins"); wb.replaceChildren();
+  if (sp && sp.detail) wb.append(el("p",{class:"muted small"}, ...timeNodes(sp.detail)));
   const ws = sp && sp.windows || [];
   if (ws.length){
     const leadName = sp.cause === "week_pace" ? "week" : sp.cause === "session_pace" ? "session" : "";
@@ -154,12 +155,12 @@ function renderHome(o){
   let txt, cls = "ok";
   if (!on){ txt = "koi is not running. Start it with koi up -d."; cls = "bad"; }
   else if (o.projects.length && o.projects.every(p=>p.paused)){ txt = "Paused by you. Nothing new starts until you resume."; cls = "warn"; }
-  else if (speedOf(o) && o.speed.paused){ txt = o.speed.text + "."; cls = "warn"; }
-  else if (speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap"){ txt = `Slower than full speed: ${o.speed.label.toLowerCase()}.`; cls = "warn"; }
+  else if (speedOf(o) && o.speed.paused){ txt = "Paused."; cls = "warn"; }
+  else if (speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap"){ txt = "Slower than full speed."; cls = "warn"; }  // #gateLine below names the reason (T-377)
   else if (runs) txt = `Running: ${runs} agent${runs===1?"":"s"} working.`;
   else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
   else txt = "Running: ready for work.";
-  if (on && need && !txt.startsWith("Slower than full speed") && !(speedOf(o) && o.speed.paused)) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
+  if (on && need && !(speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap") && !(speedOf(o) && o.speed.paused)) txt += ` ${need} ticket${need===1?"":"s"} need${need===1?"s":""} you.`;
   st.className = "statline "+cls; fill(st, ...timeNodes(txt));
   const d = state.project, nx = $("#homeNext"), rl = $("#homeRel");
   nx.replaceChildren(); rl.replaceChildren();

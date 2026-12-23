@@ -483,11 +483,11 @@ class Supervisor:
         return {"kind": kind, "allowed": min(gate.allowed, cap), "max": cap,
                 # unclamped by max_agents_total: ops.speed_info scales the gate's scope to whole-koi numbers with them
                 "scope_max": max_parallel, "scope_allowed": min(gate.allowed, max_parallel),
-                "message": message, "reason": gate.reason,
-                "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
+                "message": message, "reason": gate.reason, "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
                 "setting": getattr(gate, "setting", None), "numbers": getattr(gate, "numbers", ""),
                 "running": running, "cause": getattr(gate, "cause", "") or budget_mod.CAUSE_OF_KIND.get(kind, ""),
-                "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", "")}
+                "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", ""),
+                "window": getattr(gate, "window", ""), "line": getattr(gate, "line", None)}
 
     def _safe_speed(self) -> dict | None:
         try:

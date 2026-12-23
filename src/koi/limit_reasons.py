@@ -51,7 +51,8 @@ def held(reasons: Iterable, project: str = "") -> list[dict[str, Any]]:
         role = str(r.data.get("role") or "")
         e = out.setdefault((r.code, role), {
             "code": r.code, "project": project, "role": role, "used": r.data.get("used"), "limit": r.data.get("limit"),
-            "setting": r.data.get("setting") or SETTING.get(r.code, "").format(role=role), "text": r.text, "count": 0})
+            "setting": r.data.get("setting") or SETTING.get(r.code, "").format(role=role), "text": r.text, "count": 0,
+            **({"headline": r.data["headline"]} if r.data.get("headline") else {})})
         e["count"] += len(r.tickets)
     return list(out.values())
 
@@ -86,5 +87,6 @@ def summary(entries: Any) -> dict[str, Any] | None:
     main = groups[order[0]]
     name = label(order[0]) + ("s" if order[0] == "role_limit" and len({e.get("role") for e in main}) > 1 else "")
     return {"code": order[0], "label": name, "text": f"{name}: {_numbers(main)}", "count": count[order[0]],
+            "headline": main[0].get("headline") or "",  # T-377: the short sentence of a budget slow-down
             "settings": sorted({e["setting"] for e in main if e.get("setting")}),
             "also": [label(c) for c in order[1:] if c in SETTING]}

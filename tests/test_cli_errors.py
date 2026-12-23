@@ -167,7 +167,7 @@ def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
     _state(paths, gate)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 123)
     assert cli.main(["status"]) == 0
-    assert "Slowed to 1 of 3 agents" in capsys.readouterr().out
+    assert "usage limit near" in capsys.readouterr().out
     _state(paths, {**gate, "allowed": 3})  # full capacity: no line
     cli.main(["status"])
     assert "Slowed" not in capsys.readouterr().out

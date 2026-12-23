@@ -8,9 +8,6 @@ from koi.textfmt import kv, plain, section, table, when
 
 # statuses `koi status` lists by default (the rest are counted only; `koi ls` lists everything)
 QUIET = ("backlog", "done", "split", "paused")
-PAUSE_CAUSE = {"you": "paused by you (koi resume)", "week_pace": "week pacing", "session_pace": "session pacing",
-               "usage_line": "usage limit", "unknown_usage": "usage unknown", "api_cap": "API budget",
-               "usage_pause": "usage"}
 
 
 def _int(v):
@@ -53,19 +50,14 @@ def agents_line(cfg, store, alive: bool, gate_info, speed) -> str:
     mx = _int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel
     p = pause_mod.pause_state(store)
     if p:
-        cause = PAUSE_CAUSE.get(p.get("by") or "usage_pause", "usage")
-        until = f", until {when(p['until'])}" if p.get("until") else ""
-        return f"{running} of {mx}, paused: {cause}{until}"
+        return plain(pause_mod.pause_text(p))
     if not alive:
         return f"0 of {mx} (koi is stopped; start it with koi up -d)"
     info = ops.speed_info(gate_info, running=running, mx=mx, paused=False, same_file=_int(sp.get("same_file")) or 0,
                           uncapped=sp.get("uncapped"), ready=_int(sp.get("ready")), held=sp.get("held"))
     if info["cause"] == "full":
         return f"{running} of {mx}"
-    reason = plain(info["text"].split(":", 1)[1] if ":" in info["text"] else info["text"]).strip()
-    reason = reason.removesuffix(f". {running} of {mx} agents")  # the line already starts with it
-    by = "" if info["cause"] == "held" else "limited by "  # held: tickets wait, but no limit holds them (e.g. a retry)
-    return f"{running} of {mx}, {by}{info['label'].lower()}: {reason}"
+    return plain(info["text"])
 
 
 def counts_line(board) -> str:
