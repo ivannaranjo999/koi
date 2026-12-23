@@ -139,7 +139,7 @@ def cmd_workflow_edit(args) -> int:
         raw = "standard"
     body = raw + "\n" if isinstance(raw, str) else yaml.safe_dump(raw, default_flow_style=False,
                                                                  sort_keys=False, allow_unicode=True)
-    header = ("# koi workflow: a preset name (standard, solo, strict, docs-only) or a list of stages.\n"
+    header = (f"# koi workflow: a preset name ({', '.join(w.PRESETS)}) or a list of stages.\n"
               "# Saved only when it is valid. Tickets in a stage you remove need --move-to STAGE.\n")
     original = header + body
     editor = shlex.split(os.environ.get("VISUAL") or os.environ.get("EDITOR") or "vi")
