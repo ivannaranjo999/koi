@@ -33,7 +33,9 @@ It asks you rarely: at most 3 questions, in one round, each with a default answe
 | `go` | the normal case | work starts at once on the default; answer whenever you like |
 | `wait` | a wrong guess is costly or permanent: deleting data, a public API or data format, money, security, a big product choice | only this ticket goes to `needs_human` (one notification, no timeout); all other tickets go on |
 
-**How to answer a `wait` question today:** `koi retry T-123 --note "Q1: yes, delete it"`, "Send answer" on the ticket in the dashboard, or `/retry T-123 yes, delete it` in Telegram. The ticket goes back to planning and the planner reads your note. If it asked several questions, answer all of them in one note. Without a note, `koi retry` tells the planner nothing: it plans again, will usually ask the same question, and the ticket waits again without a second notification. `--to planned` skips planning, so work starts although the question is still open; use it only if you have settled the point in the ticket yourself. A note is text for the planner: koi does not store it as the answer to `Q1`. Commands and buttons that do are not there yet; the rules below are for those stored answers.
+**How to answer:** `koi todo` lists the open questions; `koi todo answer T-123 Q1 "yes"` stores your answer, `koi todo answer T-123 --defaults` takes every default ([all forms](cli.md#answer-planner-questions)). `koi status` and `koi ls` show `waits for your answer since …` on a ticket that is held.
+
+**With a note instead:** `koi retry T-123 --note "Q1: yes, delete it"`, "Send answer" on the ticket in the dashboard, or `/retry T-123 yes, delete it` in Telegram. The ticket goes back to planning and the planner reads your note. If it asked several questions, answer all of them in one note. Without a note, `koi retry` tells the planner nothing: it plans again, will usually ask the same question, and the ticket waits again without a second notification. `--to planned` skips planning, so work starts although the question is still open; use it only if you have settled the point in the ticket yourself. A note is text for the planner: koi does not store it as the answer to `Q1`, so the rules below are only for answers given with `koi todo answer`.
 
 What a stored answer does, at the next tick (while an agent works on the ticket or it is being merged, right after that):
 
@@ -44,7 +46,7 @@ What a stored answer does, at the next tick (while an agent works on the ticket 
 - **Different, after the ticket is done or split:** koi files a follow-up ticket with the question, the assumption and your answer.
 - **Paused ticket:** the answer is used once you resume it.
 
-`planner.questions` changes who waits: `never_wait` makes every question `go`, `always_wait` makes every question `wait` ([settings.md](settings.md)). A planner that stops with plain-text questions, or without saying `go`, still waits for you. Each planner run records a `questions` decision (`none`, `go` or `wait`). This is for the `planner` role; the `lean` workflow's builder decides by itself and asks as before.
+`planner.questions` changes who waits: `never_wait` makes every question `go`, `always_wait` makes every question `wait` ([settings.md](settings.md)). A planner that stops with plain-text questions, or without saying `go`, still waits for you. Each planner run records a `questions` decision (`none`, `go` or `wait`); `koi cost --overhead` shows [how often it asks](cli.md#how-often-the-planner-asks). This is for the `planner` role; the `lean` workflow's builder decides by itself and asks as before.
 
 ## Idle jobs
 
