@@ -55,6 +55,29 @@ def test_merge_in_flight_and_lane(cfg):
     assert _codes(s, a.id) == ["merge_lane"] and _codes(s, b.id) == ["merge_lane"]
 
 
+def _merge_reason(snap, tid):
+    return next(r for g in snap["waiting"] for en in g["entries"] if en["id"] == tid
+                for r in en["reasons"] if r["blocks"] == "merge")
+
+
+def test_overloaded_machine_is_not_called_a_full_merge_slot(cfg, monkeypatch):
+    """T-410: below limits.max_background the load holds the merge; at the cap the setting is named."""
+    cfg.git.auto_merge = True
+    cfg.limits.max_background = 2
+    e = make_engine(cfg, happy_agent)
+    a, b, c = (_ready(e, n) for n in "ABC")
+    e._merges[a.id] = {"members": [a.id]}
+    monkeypatch.setattr("os.getloadavg", lambda: (1e6, 0.0, 0.0))
+    r = _merge_reason(_snap(e), c.id)
+    assert r["code"] == "merge_load"
+    assert r["text"] == f"{a.id} already merging and the machine is overloaded"
+    e._merges[b.id] = {"members": [b.id]}
+    r = _merge_reason(_snap(e), c.id)
+    assert r["code"] == "merge_slots"
+    assert r["text"] == f"no free merge slot, 2/2 in use: {a.id}, {b.id} (limits.max_background)"
+    assert r["data"]["setting"] == "limits.max_background"
+
+
 def test_parked_for_resolver(cfg):
     cfg.git.auto_merge = True
     e = make_engine(cfg, happy_agent)

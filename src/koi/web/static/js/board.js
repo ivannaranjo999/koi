@@ -90,7 +90,7 @@ function renderQueue(name, snap){
   for (const g of wait){
     const es = g.entries||[], first = ((es[0]||{}).reasons||[]).find(r=>r.code===g.code) || {};
     const known = !!Q_CODES[g.code], i = qInfo(g.code, g);
-    const title = g.code==="usage_gate" && first.text ? first.text : known ? i.title : (first.text ? `${g.code}: ${first.text}` : g.code);
+    const title = g.code==="usage_gate" && first.text ? first.text : g.summary ? g.summary : known ? i.title : (first.text ? `${g.code}: ${first.text}` : g.code);
     sec3.append(el("div",{class:"qgrp"}, el("h4",{}, el("span",{class:"qicon","aria-hidden":"true"}, known ? i.icon : (g.icon||"•")), " ", el("span",{}, ...timeNodes(title)), " ", el("span",{class:"pill"}, String(es.length))),
       first.clears_when ? el("p",{class:"muted small"}, ...timeNodes(`Starts when ${first.clears_when}`)) : null,
       ...es.map(e=>qRow(name, e, null))));

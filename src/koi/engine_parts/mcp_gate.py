@@ -46,6 +46,8 @@ class McpGateMixin:
             if not mcp_health.fresh(e, cache_s):
                 self._mcp_probe_submit(name, t.id)
                 self._mcp_once("mcp_checking", t, name, f"checking MCP server {name} before the run")
+                self._hold("mcp_wait", f"koi checks the MCP server {name} before the run", t.id,
+                           clears_when="when the server answers")
                 ready = False
             elif e.get("status") == "down":
                 if self.cfg.mcp.health_on_down == "fail":
@@ -54,6 +56,8 @@ class McpGateMixin:
                                          "Then move the ticket back.")
                     return False
                 self._mcp_once("mcp_down", t, name, f"MCP server {name} is down; the run waits")
+                self._hold("mcp_wait", f"the MCP server {name} is down (koi mcp status)", t.id,
+                           clears_when="when the server answers")
                 ready = False
         return ready
 

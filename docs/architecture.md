@@ -20,6 +20,8 @@
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |
 | `engine_parts/queue_state.py` | merge and release holds, the queue snapshot |
+| `limit_reasons.py` | the wording of every limit a ticket waits for, and `summary`: the one status, queue and dashboard name (pure) |
+| `unstarted.py` | after each scheduling round: why a candidate did not start |
 | `merge_queue.py` | order of waiting checks and ready merges (pure) |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |

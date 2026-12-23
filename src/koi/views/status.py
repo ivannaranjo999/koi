@@ -59,11 +59,13 @@ def agents_line(cfg, store, alive: bool, gate_info, speed) -> str:
     if not alive:
         return f"0 of {mx} (koi is stopped; start it with koi up -d)"
     info = ops.speed_info(gate_info, running=running, mx=mx, paused=False, same_file=_int(sp.get("same_file")) or 0,
-                          uncapped=sp.get("uncapped"), ready=_int(sp.get("ready")))
+                          uncapped=sp.get("uncapped"), ready=_int(sp.get("ready")), held=sp.get("held"))
     if info["cause"] == "full":
         return f"{running} of {mx}"
     reason = plain(info["text"].split(":", 1)[1] if ":" in info["text"] else info["text"]).strip()
-    return f"{running} of {mx}, limited by {info['label'].lower()}: {reason}"
+    reason = reason.removesuffix(f". {running} of {mx} agents")  # the line already starts with it
+    by = "" if info["cause"] == "held" else "limited by "  # held: tickets wait, but no limit holds them (e.g. a retry)
+    return f"{running} of {mx}, {by}{info['label'].lower()}: {reason}"
 
 
 def counts_line(board) -> str:
