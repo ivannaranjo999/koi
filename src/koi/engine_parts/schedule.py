@@ -31,8 +31,8 @@ class ScheduleMixin:
         return nxt is None or (now or jobs.utcnow()) >= nxt or bool(jobs.load_state(self, job.name).get("running"))
 
     def _usage_gate_text(self) -> str:
-        """`Paused by week pacing (numbers): resuming at Sun 14:55` for the queue (one source: `pause.pause_text`)."""
-        return pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True) or "Paused for usage"
+        """`Paused: week usage ahead of pace. Resuming Sun 14:55.` for the queue (one source: `pause.pause_text`)."""
+        return pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True) or "Paused for usage."
 
     def _usage_gate_when(self) -> str:
         p = pause_mod.pause_state(self.store)
@@ -47,7 +47,7 @@ class ScheduleMixin:
         self.file_capped = 0  # T-299: tickets held this tick by limits.max_same_file (the speed sentence's cause)
         self._check_holds()  # first: full checks also run while koi is paused, so a pause is not what they wait for
         if self.store.get("paused") == "1":
-            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True) + "; nothing starts",
+            self._hold("paused", pause_mod.pause_text(pause_mod.pause_state(self.store), raw=True),
                        clears_when="until you resume (koi resume)")
             return []
         if self._runner_gate_closed():  # Docker itself is broken: no run of any kind can start
@@ -137,7 +137,7 @@ class ScheduleMixin:
                 continue
             if only_commands and not self.is_command_role(role) and not self.fallback_tool(t, role) \
                     and not self.is_unmetered_by_claude(t, role):
-                self._hold("usage_gate", self._usage_gate_text() + "; only shell-command stages run", t.id,
+                self._hold("usage_gate", self._usage_gate_text() + " Only shell-command stages run.", t.id,
                            clears_when=self._usage_gate_when())
                 continue
             if wip_full and role in BUILD_ROLES:

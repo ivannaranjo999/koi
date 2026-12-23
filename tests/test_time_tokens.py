@@ -51,15 +51,16 @@ def test_usage_and_pause_texts(server_tz):
     assert "2026-12-22T20:23+00:00" in u.summary(raw=True)
     assert "resets Tue 21:23" in u.summary()
     p = {"by": "usage_line", "until": when.isoformat(), "numbers": u.summary(raw=True)}
-    assert pause_mod.pause_text(p, raw=True).count("2026-12-22T20:23+00:00") == 2
-    assert pause_mod.pause_text(p).count("Tue 21:23") == 2
+    assert pause_mod.pause_detail(p, raw=True).count("2026-12-22T20:23+00:00") == 2
+    assert pause_mod.pause_detail(p).count("Tue 21:23") == 2
+    assert pause_mod.pause_text(p) == "Paused: usage limit reached. Resuming Tue 21:23."
 
 
 def test_old_stored_pause_text_is_shown_as_is():
     text = "Pausing: usage. Resuming at Tue 21:23."
     assert times.localize(text) == text
     p = {"by": "week_pace", "until": None, "numbers": "resuming at Tue 21:23"}
-    assert "Tue 21:23" in pause_mod.pause_text(p)
+    assert "Tue 21:23" in pause_mod.pause_detail(p)
 
 
 def test_queue_and_overview_share_tokens_in_any_server_timezone(cfg, web, server_tz):  # noqa: F811

@@ -37,6 +37,9 @@ class Gate:
     cause: str = ""
     windows: list = field(default_factory=list)
     also: str = ""  # numbers of a second window that limits too (the stricter one is this gate)
+    # T-377: the one window that causes this gate ("session" | "week" | "") and the stop line in % (None = unknown)
+    window: str = ""
+    line: int | None = None
 
 
 CAUSE_OF_KIND = {"week_pace": "week_pace", "session_pace": "session_pace", "slow_band": "usage_line",
@@ -116,22 +119,34 @@ class SubscriptionBudget:
         if over:
             resets = [w.resets for w in over if w.resets]
             resume = max(resets) if resets else None
-            return Gate(0, f"usage {u.summary(raw=True)} reached the {stop_at:.0f}% line", resume, "stop_line",
+            # the window that ends last is the real blocker (T-377)
+            cause_w = max(over, key=lambda w: w.resets.timestamp() if w.resets else float("-inf"))
+            stop = Gate(0, f"usage {u.summary(raw=True)} reached the {stop_at:.0f}% line", resume, "stop_line",
                         f"Paused: usage {u.summary(raw=True)} reached the {stop_at:.0f}% line "
                         f"(billing.reserve_for_me: {b.reserve_for_me * 100:.0f}% kept for you)",
                         setting="billing.reserve_for_me",
-                        numbers=f"usage {u.summary(raw=True)} reached the {stop_at:.0f}% line")
+                        numbers=f"usage {u.summary(raw=True)} reached the {stop_at:.0f}% line",
+                        window="session" if cause_w is u.session else "week", line=round(stop_at))
+            paced, _ = self._pace_gate(u)
+            if paced and paced.allowed == 0 and resume and paced.resume_at and paced.resume_at > resume:
+                paced.also = "; ".join(x for x in (stop.numbers, paced.also) if x)
+                return paced  # pacing holds koi longer than the line: name the blocker that ends last
+            return stop
         paced, covered = self._pace_gate(u)
         if paced and paced.allowed == 0:
             return paced
         # the fixed slow-down line only looks at windows that pacing does not already cover
-        fixed = max((w.pct for w in u.windows if id(w) not in covered), default=0.0)
+        rest = [w for w in u.windows if id(w) not in covered]
+        fixed = max((w.pct for w in rest), default=0.0)
         if fixed >= slow_at:
+            top = max(rest, key=lambda w: w.pct, default=None)  # None: pacing covers all, slow_at 0
             return Gate(1, f"usage {u.summary(raw=True)}: slowing to 1 agent", kind="slow_band",
                         message=f"Slowed to 1 of {b.max_parallel} agents: usage {u.summary(raw=True)} is within "
                                 f"{b.slow_band * 100:.0f}% of the {stop_at:.0f}% line (billing.slow_band)",
                         setting="billing.slow_band",
-                        numbers=f"usage {u.summary(raw=True)} is within {b.slow_band * 100:.0f}% of the {stop_at:.0f}% line")
+                        numbers=f"usage {u.summary(raw=True)} is within {b.slow_band * 100:.0f}% of the {stop_at:.0f}% line",
+                        window="" if top is None else "session" if top is u.session else "week",
+                        line=None if top is None else round(stop_at))
         if paced:
             return paced
         return Gate(b.max_parallel, f"usage {u.summary(raw=True)}", kind="full",
@@ -155,7 +170,7 @@ class SubscriptionBudget:
                                   message=f"Slowed to 1 of {b.max_parallel} agents: session {w.pct:.0f}% used and "
                                           f"the reset time is unknown (billing.pace: {b.pace})",
                                   numbers=f"session {w.pct:.0f}% used, reset time unknown",
-                                  setting="billing.pace"))
+                                  setting="billing.pace", window="session"))
             else:
                 g, known = self._pace_window("session", "window", w, SESSION_SECONDS, PACE_MARGIN,
                                                  PACE_MARGIN + PACE_SLOW_BAND, "session_pace")
@@ -202,14 +217,14 @@ class SubscriptionBudget:
             return Gate(1, f"{text}: pacing to 1 agent", kind=kind,
                         message=f"Slowed to 1 of {self.cfg.billing.max_parallel} agents: {text} "
                                 f"(billing.pace: {self.cfg.billing.pace})", setting=setting,
-                        numbers=numbers), True
+                        numbers=numbers, window=name), True
         # wait until elapsed catches up enough to be only "slightly ahead" again (never past the reset)
         need = w.pct - slow * 100
         resume = w.resets - dt.timedelta(seconds=length_s * (1 - min(need, 100) / 100))
         resume = min(max(resume, now + dt.timedelta(minutes=1)), w.resets)
         return Gate(0, f"{text}: pacing, waiting for the {noun} to catch up", resume, kind,
                     f"Paused: {text}; waiting for the {noun} to catch up (billing.pace: {self.cfg.billing.pace})",
-                    setting=setting, numbers=numbers), True
+                    setting=setting, numbers=numbers, window=name), True
 
     @staticmethod
     def _named(u: usage_mod.Usage) -> list[tuple[str, usage_mod.Window]]:

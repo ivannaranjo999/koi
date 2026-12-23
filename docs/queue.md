@@ -49,8 +49,8 @@ older koi has no `merge_queue`: readers then show no such section.
 
 ## Reading the snapshot (T-331)
 
-`koi ls --queue [-p project]` prints it as plain tables (T-383): an `Agents:` line (`2 of 3, paused by the usage
-limit, until 2026-12-22 19:00`) and a `Stages:` line with the count per status, then `RUNNING` (id, role, model or
+`koi ls --queue [-p project]` prints it as plain tables (T-383): an `Agents:` line (`0 of 3. Paused: week usage
+over 90%. Resuming Tue 19:00.` or `3 of 5 agents: role limits, 5 tickets wait.`) and a `Stages:` line with the count per status, then `RUNNING` (id, role, model or
 `no AI`, since), `MERGE QUEUE` (`#`, id, stage, waits for; `none` when empty), `NEXT` (rank, id, why) and `WAITING` (one row per reason: count, tickets, starts when). `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
 `No queue yet`. `GET /api/queue?project=<n>` returns `{"queue": <snapshot or null>}` (`project` may be left out
 when koi has one project). An unknown code shows its plain `text`.
@@ -69,12 +69,14 @@ and the reason's own text. All server text goes in as text nodes.
 
 `src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
 `limit_reasons.summary` picks the main one. The `Agents` line of `koi status`, `koi ls --queue`, Telegram `/status`, the
-dashboard's speed sentence and its queue all read it, so they name the same cause:
-`Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`.
+dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
+`src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: planner 1/1,
+programmer 2/2 (roles.<role>.max_parallel)`, are in the Waiting list, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else the main limit while agents are free.
+  `now.limit.text` is the headline; `now.limit.detail` (limits only) keeps the long text.
 - The limit that holds the most tickets leads. `plan_ahead` and `check_slot` lead only when nothing else holds a ticket.
-- A failed start (`start_retry`) is no limit: it is listed under Waiting only, and `koi status` says `held back`, not `limited by`.
+- A failed start (`start_retry`) is no limit: it is listed under Waiting only, and `koi status` says `0 of 5 agents: 1 ready ticket waits. See koi ls.`
 - Each `waiting` group has a `summary` with the numbers of its limit, or null when its code is no numbered limit.
 - `now.agents_used` counts agents only. `running` lists a full check only while it really runs.
 - `state.json` carries the same facts as `speed.held`; with several projects each number names its project.
@@ -91,7 +93,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | --- | --- |
 | `paused` | koi is paused (global) |
 | `docker_gate` | Docker is down (global) |
-| `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused by week pacing (week 79% used, 69% of the week passed, 10 ahead): resuming at Sun 14:55; only shell-command stages run`. Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`) |
+| `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused: week usage ahead of pace. Resuming Sun 14:55.` (T-377: one short headline, the same text as `koi status` and the dashboard; the numbers are in `koi usage`). Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`) |
 | `tool_gate` | an unmetered tool (e.g. codex) reached its own cap |
 | `agents_total` | `max_agents_total` reached across projects |
 | `no_slot` | all `billing.max_parallel` agents in use (never used while a slot is free) |
