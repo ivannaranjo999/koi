@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.28 (2026-12-23)
 - Dashboard: a project's Settings tab is now grouped by the places koi adapts to the project (Commands, Gates, Rules, Data, Knowledge, Tools, How koi runs) and marks values koi worked out from the repo as `detected`.
 
 ## v0.10.27 (2026-12-23)
