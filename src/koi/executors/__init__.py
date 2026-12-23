@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
 
+from koi.live_usage import LimitSignal, from_event
+
 if TYPE_CHECKING:
     from koi.runners import RunSpec
 
@@ -42,6 +44,8 @@ class Usage:
     subtype: str = "no_result"
     text: str = ""
     api_error: str | None = None
+    limit: LimitSignal | None = None  # the last usage reading in the output (claude only)
+    limit_hit: bool = False  # the run ended because a usage limit was reached
 
 
 class Executor(Protocol):
@@ -106,6 +110,7 @@ def parse_stream_json(path: Path) -> Usage:
             continue
         if event.get("session_id"):
             usage.session_id = event["session_id"]
+        usage.limit = from_event(event) or usage.limit
         if event.get("type") == "result":
             u = event.get("usage") or {}
             usage.cost_usd = float(event.get("total_cost_usd") or 0)
@@ -117,4 +122,6 @@ def parse_stream_json(path: Path) -> Usage:
             usage.subtype = str(event.get("subtype") or "")
             usage.text = str(event.get("result") or "")
             usage.api_error = event.get("api_error")
+            usage.limit_hit = usage.is_error and (event.get("api_error_status") == 429
+                                                  or bool(usage.limit and usage.limit.rejected))
     return usage
