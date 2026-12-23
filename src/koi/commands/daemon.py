@@ -85,7 +85,19 @@ def _stop_dashboard() -> None:
         print(f"dashboard not stopped: {e}", file=sys.stderr)
 
 
+def _stop_kai() -> None:
+    """`koi down` ends the kAI container too. Without Docker there is none, so nothing is said."""
+    from koi.kai import container
+
+    try:
+        if container.stop():
+            print("kAI stopped (its chats are kept)")
+    except OSError:
+        pass
+
+
 def cmd_down(args) -> int:
+    _stop_kai()  # first, so every way out below has done it
     pid = cli._pid_alive()
     if not pid:
         print("koi is not running")

@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Callable
 
 from koi import config as config_mod, paths
+from koi.kai import IMAGE as KAI_IMAGE, RUN_VOLUME as KAI_VOLUME
 
 DEFAULT_REPO = "https://github.com/ivannaranjo999/koi"
 PACKAGE_NAME = "koi-factory"
@@ -239,7 +240,7 @@ def what_is_lost(home: Path) -> list[str]:
 
 
 def plan_uninstall(install: dict | None, home: Path, *, delete_home: bool = False, pid: int | None = None,
-                   containers=(), images=(), dashboard_image: str = "koi-dash:latest",
+                   containers=(), images=(), volumes=(), dashboard_image: str = "koi-dash:latest",
                    unit: Path | None = None, local_bin: Path | None = None, project_repos=(),
                    run=subprocess.run, stop=stop_pid, service_uninstall=None) -> list[Step]:
     """Ordered uninstall steps. Building the plan has no side effects; each step's action does the work."""
@@ -253,10 +254,14 @@ def plan_uninstall(install: dict | None, home: Path, *, delete_home: bool = Fals
     if names:
         steps.append(Step("remove containers: " + ", ".join(names),
                           lambda: run(["docker", "rm", "-f", *names], capture_output=True, text=True)))
-    imgs = [i for i in images if i.split(":")[0] == AGENT_IMAGE_REPO or i == dashboard_image]
+    imgs = [i for i in images if i.split(":")[0] == AGENT_IMAGE_REPO or i in (dashboard_image, KAI_IMAGE)]
     if imgs:
         steps.append(Step("remove images: " + ", ".join(imgs),
                           lambda: run(["docker", "rmi", "-f", *imgs], capture_output=True, text=True)))
+    vols = [v for v in volumes if v == KAI_VOLUME]
+    if vols:
+        steps.append(Step("remove docker volume: " + ", ".join(vols),
+                          lambda: run(["docker", "volume", "rm", "-f", *vols], capture_output=True, text=True)))
     if unit is not None and unit.exists():
         if service_uninstall is None:
             from koi import service
@@ -310,6 +315,7 @@ def discover(run=subprocess.run) -> dict:
     return {
         "containers": [c for c in _docker_names(["ps", "-a", "--format", "{{.Names}}"], run) if c.startswith("koi-")],
         "images": _docker_names(["images", "--format", "{{.Repository}}:{{.Tag}}"], run),
+        "volumes": _docker_names(["volume", "ls", "--format", "{{.Name}}"], run),
         "dashboard_image": config_mod.load_global().dashboard_image,
         "unit": service.unit_path(),
         "local_bin": Path.home() / ".local" / "bin" / "koi",
