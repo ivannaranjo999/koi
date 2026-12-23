@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.35 (2026-12-23)
 - Merging blames nobody without a reason: merge tests that time out run again (after 3 timeouts you are asked) instead of sending the ticket back to a builder, and tests that fail on any merge run once more, alone, before the ticket goes back.
 - koi waits up to 10 minutes for running merge tests before it restarts on a new version of itself, so they do not start over.
 - A ticket that becomes ready, or that is next after another merge landed, starts merging at the next tick instead of within 5 minutes.
