@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- T-316: a long unbroken word in a ticket title no longer pushes the Close button off the ticket drawer, and `koi-shot` screenshots show panels after their slide-in or fade has finished (before, a drawer opened by `--click` looked cut off at the right edge).
+
 ## v0.10.20 (2026-12-23)
 
 - T-417: ticket proof is now visible: `koi show` has a Proof section, the dashboard ticket view shows proof images and text (or why there is none), and board cards carry a `proof` / `no proof` badge.
