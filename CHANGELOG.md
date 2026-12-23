@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- T-282: `koi init` and `koi doctor` now find the test command in multi-line `run: |` blocks of CI files (same parser as CI detection), including `\` continuation lines, and GitLab files with custom tags such as `!reference` are read.
+
 ## v0.10.19 (2026-12-23)
 
 - T-414: **behaviour change:** projects without a `workflow:` key now run `lean` (one builder session and a cheap diff review, no tester run). Set `workflow: standard` to keep planner → programmer → reviewer → tester; tickets in flight finish, and koi records a one-time notice.
