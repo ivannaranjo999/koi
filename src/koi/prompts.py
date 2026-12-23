@@ -121,7 +121,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 mcp_servers: Sequence[tuple[str, str]] = (), solo: bool = False,
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
                 followups: bool = False, continued: bool = False,
-                proof: tuple[str, str] | None = None) -> str:
+                proof: tuple[str, str] | None = None, has_data: bool = False,
+                data_is_original: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -149,6 +150,10 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if brain_missing and role == "planner":
         lines.append("- This project has no brain yet (no Brief.md). Make the first new ticket \"Build the project brain\" "
                      "(see your role instructions).")
+    if has_data:  # only with runner.mounts: other prompts stay byte for byte
+        lines.append(f"- Real data for this run: see {root}/ctx/data.md " +
+                     ("(some paths are the originals: do not change or delete them unless the ticket asks)."
+                      if data_is_original else "(copies; changes never reach the original)."))
     if rules_files:
         lines.append("- Follow the project's rules in: " + ", ".join(rules_files))
     if has_diff:
