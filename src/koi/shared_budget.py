@@ -33,11 +33,12 @@ def refresh(sup) -> None:
             e.set_budget(budget_mod.ToolOnlyBudget(e.cfg, e.store))
             e.store.set("paused_until", None)
             e.store.set("pause_info", None)
-            _left(sup, e.cfg)
+            left(sup, e.cfg.name, e.cfg)
 
 
-def _left(sup, cfg) -> None:
+def left(sup, name: str, cfg) -> None:
     """A project left the shared budget: it no longer lends it its settings; without projects `/usage` is not read."""
+    getattr(sup.sub_budget, "_streams", {}).pop(name, None)
     rest = [e for e in sup.engines.values() if e.budget is sup.sub_budget]
     if not rest:
         sup.sub_budget = None
