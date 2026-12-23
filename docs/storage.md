@@ -37,6 +37,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   state/projects/<n>/koi.db      run history, costs, events
   state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts (see below)
   state/projects/<n>/deploys/    output and exit codes of deploys, newest 20 per environment, mode 700 ([Deploys](deploy.md))
+  state/projects/<n>/remote-data/ fetched copies of `data.remote`, one folder per source: current/, new/ while fetching, run/ (log), mode 700 ([Real data](data.md#data-on-another-machine))
   venv/                          only when install.sh fell back to a private venv
 ```
 

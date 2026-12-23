@@ -36,6 +36,7 @@ MIXINS = {
     "queue_state": "QueueStateMixin",
     "questions": "QuestionsMixin",
     "deploying": "DeployMixin",
+    "remote_fetch": "RemoteFetchMixin",
 }
 REEXPORTS = (
     "CODING_ROLES RISKS ACTIVE_STATUSES HOLDING_STATUSES INTEGRATE_STATUSES active_statuses holding_statuses "

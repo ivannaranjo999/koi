@@ -147,6 +147,6 @@ def test_dashboard_shows_but_never_writes_it(web):  # noqa: F811
     assert "data.remote" not in {s["key"] for s in json.loads(call(web + "/api/settings")[1])["settings"]}
 
 
-def test_kai_texts_know_the_setting_and_that_koi_does_not_fetch_yet(tmp_path):
+def test_kai_texts_know_the_setting(tmp_path):
     for text in (kai_home.brief_text(["demo"]), setup.opening_prompt("demo", tmp_path)):
-        assert "data.remote" in text and "does not fetch" in text
+        assert "data.remote" in text and "exports only what agents need" in text and "does not fetch" not in text
