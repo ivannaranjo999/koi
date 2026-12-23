@@ -63,7 +63,8 @@ def touches_overlap(a: list[str], b: list[str]) -> bool:
                 return True
     return False
 IDLE_STATES = ("idle", "blocked")
-LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|out of (?:extra )?usage|credit", re.I)
+LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|hit your .{0,40}limit"
+                        r"|out of (?:extra )?usage|credit", re.I)
 
 
 StreamStats = Usage  # kept for older callers
@@ -188,6 +189,12 @@ def _tail(path: Path, size: int = 4000) -> str:
         return path.read_text(errors="replace")[-size:]
     except OSError:
         return ""
+
+
+def limit_hit(stats: Usage, out: Path) -> bool:
+    """The run ended because of a usage limit: Claude's own signal first, else the wording (other tools)."""
+    return stats.is_error and bool(stats.limit_hit or LIMIT_TEXT.search(stats.text)
+                                   or LIMIT_TEXT.search(_tail(out / "stderr.log")))
 
 
 def _pr_body(t: Ticket, board: Board) -> str:

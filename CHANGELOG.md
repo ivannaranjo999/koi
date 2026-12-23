@@ -3,6 +3,10 @@
 ## Unreleased
 - T-457: a ticket moves to Building as soon as a role that writes code starts on it from Ideas (the `lean` workflow's builder, or a custom workflow), so the board, `koi ls`, `koi status`, the queue and Telegram agree; a planner's ticket stays in Ideas (docs/workflow.md).
 
+## v0.10.30 (2026-12-23)
+- Fixed: a run that ends on Claude's usage limit ("You've hit your 5-hour limit") is no longer counted as a failed attempt. koi recognises Claude's own limit signal instead of only the wording, pauses until that limit resets, and the ticket continues by itself; before, tickets used up their attempts in seconds and landed in Needs you.
+- koi also reads the usage that running agents report. `/usage` can lag behind by many minutes, so koi could run past the part of the window kept for you (`billing.reserve_for_me`). When a window has just ended, koi waits a minute instead of pausing and resuming several times.
+
 ## v0.10.29 (2026-12-23)
 - T-406: new setting `planner.questions` (`auto`, `never_wait`, `always_wait`) and the shared data model for planner questions, answers and assumptions; koi does not ask these questions yet (docs/settings.md).
 - T-390: koi measures damage, not only success: per ticket and per model it counts reverts, bugs filed after the merge that point to the ticket (`caused_by`, or the one merged ticket the bug names), lines changed outside the files the plan named, and deleted tests. `koi cost` and `koi models` show them, and the model choice lowers a model's success rate by them (`models.learning.damage_weight`, 0 = ignore). A diff that deletes or rewrites unrelated code goes back before review (`code.max_unrelated_lines`, default 40, 0 = off) unless the agent gives a `removal_reason`. The files a builder lists after its run are not a plan: on an unplanned ticket every deleted file needs that reason.

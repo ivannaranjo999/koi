@@ -11,6 +11,7 @@ import json
 import shutil
 import threading
 import time
+from pathlib import Path
 from contextlib import contextmanager
 from dataclasses import fields as dc_fields
 
@@ -75,6 +76,9 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.board.ensure()
         self.runner = runner or runners_mod.make(cfg)
         self.budget = budget or budget_mod.make(cfg, self.store)
+        if hasattr(self.budget, "watch"):
+            self.budget.watch(cfg.name, lambda: [Path(r["workdir"]) / "out" / "stream.jsonl"
+                                                 for r in self.store.active_runs() if r["workdir"]])
         self._tool_gate_reason: dict[str, str] = {}
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
         self.stop_event = threading.Event()
