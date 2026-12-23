@@ -62,6 +62,22 @@ koi config path [KEY]                         # where the files are
 - Before each write the old file is copied to `state/config-backups/<UTC time>-<file>` (newest 20 per file; copies of `.env` files are mode 600); files are replaced atomically and `.env` files are mode 600. `koi config unset` of a secret leaves an empty `KEY=` placeholder.
 - A running koi applies project settings live (see Configuration). Machine-wide settings, secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled` and `runner.kind` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
 
+#### The six places
+
+koi adapts to each project through six places. `koi config ls` prints the settings under them, plus "How koi runs" for the rest.
+
+| place (`--place`) | what it holds | current keys |
+| --- | --- | --- |
+| Commands (`commands`) | how to check, run and deploy the project | `git.verify_command`, `git.check_command` |
+| Gates (`gates`) | where a human must say OK | `git.auto_merge`, `git.release` |
+| Rules (`rules`) | topics agents never decide alone | none yet (always-ask topics come with T-384) |
+| Data (`data`) | real data and secrets agents get or never get | the secrets (UPPER_CASE keys) |
+| Knowledge (`knowledge`) | what agents read first | group `brain` |
+| Tools (`tools`) | MCP servers and skills per stage | groups `mcp`, `skills` |
+| How koi runs (`koi`) | billing, limits, models, runner, git branches, notifications | every other key |
+
+`--place P` shows one place (an unknown one exits 2). `--group G` prints one group as a single table, without place headings. The origin `detected` marks a value koi works out itself: today only an unset `git.check_command`, shown as the command koi will run (`koi ci-check` when the repo has CI, else the verify command).
+
 #### How settings are resolved
 
 A project setting is looked up in three levels, first hit wins: the **project** file (`config/projects/<n>.yaml`), then the **machine-wide** defaults (`defaults:` in `config/koi.yaml`, written with `--global`), then the **built-in default**. `max_parallel` (`billing.max_parallel`) is per project; `max_agents_total` is the optional machine-wide cap over all projects. Secrets resolve environment > `config/projects/<n>.env` > `config/secrets.env`.
@@ -75,7 +91,7 @@ koi config unset billing.max_parallel               # drops the project value: f
 koi config unset billing.max_parallel --global      # falls back to the built-in default (2)
 ```
 
-`get --show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi config list` has an ORIGIN column. For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled` and `runner.kind` cannot be set machine-wide.
+`get --show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi config list` has an ORIGIN column, which can also say `detected` (`get` still reports `built-in default` then). For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled` and `runner.kind` cannot be set machine-wide.
 
 The settings table below is generated from `src/koi/settings.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*` and `models.routing.<role>.<complexity>` exist for each role (planner, programmer, uiux, reviewer, tester) and complexity (small, medium, large). Role tool lists (`roles.<role>.tools`) are only changed with `koi config edit`.
 
@@ -95,7 +111,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `project.enabled` | bool | `true` |  | no | project | koi works on this project (false: it is skipped) |
 | `project.repo` | path | (required) |  | yes | project | the project's git repository (required) |
 | `tool` | enum | `claude` | claude \| codex | no | project and machine-wide | agent tool that runs the roles; a workflow stage can override it |
-| `fallback_tool` | enum | `""` |  \| claude \| codex | no | project and machine-wide | agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run retries on the primary tool once the gate opens |
+| `fallback_tool` | enum | `""` |  \| claude \| codex | no | project and machine-wide | agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run is not repeated on the fallback tool: it retries on the primary tool once the gate opens |
 | `fallback_stages` | list_str | `[]` |  | no | project and machine-wide | workflow stage ids allowed to fall back (empty = none; command stages never do) |
 | `fallback_max_complexity` | enum | `small` | small \| medium \| large | no | project and machine-wide | largest ticket complexity that may fall back (sensitive tickets never do) |
 | `tool_limits` | map | `{}` |  | no | project and machine-wide | optional per-day run cap for a non-Claude tool, `<tool>: {runs_per_day: N}` (e.g. codex: 20 runs); such tools skip the Claude `/usage` gate and also stop at `billing.per_day_usd`/`per_month_usd` of their own reported cost; `command` stages are never gated; absent = no run cap |
@@ -114,6 +130,9 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi system image build`) |
 | `runner.cpus` | str | `"2"` |  | no | project and machine-wide | CPU limit of an agent container (docker --cpus) |
 | `runner.memory` | str | `4g` |  | no | project and machine-wide | memory limit of an agent container (docker --memory) |
+| `runner.mounts` | list | `null` |  | no | project and machine-wide | real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; `[]` = none. See docs/data.md |
+| `runner.mount_copy_max_mb` | int | `500` | ≥ 0 | no | project and machine-wide | largest path (MB) copied per run; bigger ones are mounted read-only |
+| `runner.mounts_rw` | bool | `false` |  | no | project | allow `rw` entries in runner.mounts (per project only; off: rw becomes ro) |
 | `limits.run_timeout_min` | int | `45` | ≥ 1 | no | project and machine-wide | minutes before a run is stopped |
 | `limits.max_attempts` | int | `2` | ≥ 1 | no | project and machine-wide | failed runs per stage before a human is asked |
 | `limits.max_bounces` | int | `3` | ≥ 0 | no | project and machine-wide | review/test rejections before re-planning |
@@ -169,6 +188,9 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `code.max_file_lines` | int | `400` | ≥ 0 | no | project and machine-wide | files a ticket grows past this get a note for the reviewer (0 = off) |
 | `code.max_test_file_lines` | int | `800` | ≥ 0 | no | project and machine-wide | the same limit for test files (0 = no limit) |
 | `code.size_exclude` | list_str | `["*.lock", "**/*.lock", package-lock.json, "**/package-lock.json", "*.min.*", "**/*.min.*", vendor/**, "**/vendor/**", node_modules/**, dist/**, build/**, "**/migrations/**", "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"]` |  | no | project and machine-wide | globs the size check ignores (lockfiles, vendored code, markdown, json, ...) |
+| `proof.mode` | enum | `require` | require \| warn \| off | no | project and machine-wide | how strict the review gate is: require, warn or off (the gate itself arrives with the engine change) |
+| `proof.run_command` | str | `""` |  | no | project and machine-wide | how a user runs the product (agents use it to produce proof) |
+| `proof.url` | str | `""` |  | no | project and machine-wide | page to screenshot once run_command serves it |
 | `mcp.servers` | map | `{}` |  | no | project and machine-wide | MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable NAMES, headers, secret_headers = header -> variable NAME, description, enabled, writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values stay in the .env files. A project's entry for a server name overrides the machine-wide one. Edit with `koi config edit` |
 | `mcp.health_interval_min` | int | `30` | ≥ 0 | no | project and machine-wide | background MCP health check every N minutes (0 = none) |
 | `mcp.health_cache_s` | int | `300` | ≥ 0 | no | project and machine-wide | a health result younger than this many seconds is reused |

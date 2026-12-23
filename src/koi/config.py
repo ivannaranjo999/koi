@@ -105,6 +105,9 @@ class RunnerConfig:
     image: str = "koi-agent:latest"
     cpus: str = "2"
     memory: str = "4g"
+    mounts: list | None = None  # real data for agents (see koi.mounts); None = not decided yet, [] = none
+    mount_copy_max_mb: int = 500  # a path bigger than this is not copied; it is mounted read-only
+    mounts_rw: bool = False  # allow `rw` mounts (per project only)
 
 
 @dataclass
@@ -200,6 +203,16 @@ class CodeConfig:
         "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"])
 
 
+PROOF_MODES = ("require", "warn", "off")
+
+
+@dataclass
+class ProofConfig:
+    mode: str = "require"  # require | warn | off: proof (or a no_proof reason) before review
+    run_command: str = ""  # how a user runs the product, e.g. `koi --help`, `npm start`
+    url: str = ""  # page to screenshot once run_command serves it
+
+
 @dataclass
 class McpConfig:
     servers: dict = field(default_factory=dict)  # name -> server definition (see koi.mcp); none by default
@@ -287,6 +300,7 @@ class Config:
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     code: CodeConfig = field(default_factory=CodeConfig)
+    proof: ProofConfig = field(default_factory=ProofConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     skills: SkillsConfig = field(default_factory=SkillsConfig)
     sweep: SweepConfig = field(default_factory=SweepConfig)
@@ -412,8 +426,22 @@ def _build(cls, data: dict[str, Any] | None):
     return cls(**data)
 
 
+def _yaml_off(value: Any) -> Any:
+    """YAML 1.1 reads an unquoted `off` as False; enum modes take it as "off"."""
+    return "off" if value is False else value
+
+
+def _build_proof(raw: Any) -> ProofConfig:
+    p = _build(ProofConfig, raw)
+    p.mode = _yaml_off(p.mode)
+    if p.mode not in PROOF_MODES:
+        raise ValueError(f"proof.mode must be one of {', '.join(PROOF_MODES)}, not {p.mode!r}")
+    return p
+
+
 def _build_issues(raw: Any) -> IssuesConfig:
     i = _build(IssuesConfig, raw)
+    i.mode = _yaml_off(i.mode)
     if i.mode not in ("off", "mirror"):
         raise ValueError(f"issues.mode must be off or mirror, not {i.mode!r}")
     if i.provider not in ("", "github", "gitea", "gitlab", "forgejo"):
@@ -627,6 +655,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
         code=_build(CodeConfig, raw.get("code")),
+        proof=_build_proof(raw.get("proof")),
         mcp=mcp,
         skills=skills,
         workflow=_build_workflow(raw.get("workflow"), mcp.parsed(), set(skills_mod.discover())),
@@ -657,6 +686,9 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("runner.kind must be 'docker' or 'local'")
     if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
         raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
+    from koi import mounts as mounts_mod
+    mounts_mod.validate(cfg.runner.mounts)
+    cfg.runner.mounts_rw = mounts_mod.project_rw(own)
     if with_secrets:
         cfg.secrets = load_secrets(name)
     return cfg
@@ -792,6 +824,11 @@ brain:                       # project brain: short markdown notes agents read f
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
   # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
+
+# proof:                    # run the change like a user before review
+#   mode: require            # require | warn | off
+#   run_command: ""          # how a user runs the product, e.g. koi --help
+#   url: ""                  # page to screenshot once run_command serves it
 
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN

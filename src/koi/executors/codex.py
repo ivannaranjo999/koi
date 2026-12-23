@@ -15,6 +15,8 @@ from pathlib import Path
 from koi.executors import McpUnsupportedError, Needs, Usage, register
 
 
+# koi's default model tiers are Claude names, which the Codex API rejects: then Codex uses its own configured model
+_CLAUDE_MODEL = re.compile(r"^(haiku|sonnet|opus|fable)$|^claude-")
 _REF = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
 
 
@@ -87,7 +89,10 @@ class CodexExecutor:
         q = shlex.quote
         args = ["codex", "exec", "--json", "--skip-git-repo-check",
                 "--sandbox", "workspace-write", "--add-dir", f"{root}/out",
-                "-C", f"{root}/repo", "--model", spec.model, *mcp_overrides(spec), "-"]
+                "-C", f"{root}/repo"]
+        if not _CLAUDE_MODEL.match(spec.model):
+            args += ["--model", spec.model]
+        args += [*mcp_overrides(spec), "-"]
         cmd = " ".join(q(a) for a in args)
         # process substitution (run.sh is bash) keeps `$?` the exit code of codex, not of `cat`
         return (f"{cmd} < <(cat {q(root + '/ctx/system.md')} {q(root + '/ctx/prompt.md')})"

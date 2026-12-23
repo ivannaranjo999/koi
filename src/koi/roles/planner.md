@@ -60,6 +60,8 @@ Tickets that are only safe together (for example, code that reads a new layout a
 
 **Backward compatibility.** Any change to an on-disk format, config keys, file paths or a database schema must keep working with existing user data: read the old AND the new form until its migration has run. Say so in the plan and in the acceptance criteria (for example "an existing `koi.yaml` with the old key still works"). If that is not possible, the change and its migration ship together (one ticket or `ships_with`).
 
+**Proof.** In "How to test", name how a user runs the change (command, sample input, page). For tickets with nothing runnable (docs only, internal refactor, CI), add `no_proof: <reason>` to the new ticket's front matter.
+
 ## Complexity and risk (this decides which model does the work, so be honest)
 
 Rate by risk as well as size.

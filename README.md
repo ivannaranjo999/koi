@@ -55,10 +55,11 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Merging, conflicts and releases](docs/merging.md): merge queue, resolver, full check, hotfix lane, CI parity
 - [Roles, brain, skills](docs/roles.md): override and custom roles, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
+- [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
 - [Commands and Telegram](docs/cli.md)
 - [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi config`
 - [Issue mirror and where koi keeps things](docs/storage.md)
-- [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)
+- [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Testing](docs/testing.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)
 
 ## Billing, honestly
 
