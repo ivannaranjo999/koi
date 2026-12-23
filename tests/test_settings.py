@@ -19,6 +19,7 @@ SECTION_CLASSES = {
     "jobs": config_mod.JobsConfig,
     "code": config_mod.CodeConfig,
     "proof": config_mod.ProofConfig,
+    "planner": config_mod.PlannerConfig,
 }
 
 

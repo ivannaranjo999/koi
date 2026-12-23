@@ -191,6 +191,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
                         "show": "one routine's details and history: koi job show NAME",
                         "run": "run one now, ignoring its schedule: koi job run NAME"}},
     "actions": {"action": {"list": "show what agents asked you to do (default)",
+                           "show": "one item in full, with its data paths: koi todo show DATA A1",
                            "resolve": "mark one done: koi todo done T-012 A1",
                            "apply": "write the setting it asks for, then mark it done: koi todo apply T-012 A1"}},
     "service": {"action": {

@@ -52,6 +52,7 @@ function renderNeeds(list, error){
   const body = $("#needsList"); body.replaceChildren();
   if (!list.length) body.append(el("div",{class:"empty lily"}, lilyPad(), el("p",{}, "Nothing needs you. The pond is calm.")));
   for (const a of list){
+    if (a.kind==="data"){ body.append(dataNeedRow(a)); continue; }
     const btn = el("button",{class:"primary", "aria-label":`Mark ${a.ticket} ${a.id} done`, onclick:async e=>{
       const b = e.currentTarget; b.disabled = true;
       const ok = await act(`/api/actions/${encodeURIComponent(a.ticket)}/${encodeURIComponent(a.id)}/resolve`, {project:a.project}, `${a.ticket} ${a.id} marked done`);
