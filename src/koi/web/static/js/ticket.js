@@ -8,7 +8,7 @@ async function openTicket(project, id){
     t.status==="paused" ? el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/resume`)},"Resume")
                         : el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/pause`)},"Pause"),
     el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/done`)},"Mark done"));
-  const asked = ticketQuestions(t);
+  const asked = ticketQuestions(t), gate = ticketGate(t);
   let blocked = null;
   if (t.waiting_since && asked && t.blocked.reason.startsWith("planner has questions")){  // the planner's own questions hold it
     blocked = el("div",{class:"blocked"},
@@ -45,16 +45,17 @@ async function openTicket(project, id){
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   const [front, body] = splitFront(t.text);
   const ownAsked = blocked && blocked.contains(asked) ? null : asked;
-  const needs = (blocked||asked||prio||kindRow) ? [blocked, ownAsked, prio, kindRow] : [el("p",{class:"muted"},"Nothing: no decision is waiting for you.")];
+  const needs = gate && !(blocked||asked||prio||kindRow) ? [el("p",{class:"muted"},"Your OK: see the top of this view.")] : (blocked||asked||prio||kindRow) ? [blocked, ownAsked, prio, kindRow] : [el("p",{class:"muted"},"Nothing: no decision is waiting for you.")];
   const tr = t.runs.length ? el("div",{class:"scrollx"}, runs) : el("p",{class:"muted small"},"No runs yet.");
   const proofBox = el("div",{}, el("p",{class:"muted small"},"Loading…"));
   const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Status key",t.status],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
     .flatMap(([k,v])=>[el("dt",{},k), el("dd",{}, v)]));
   fill($("#dBody"),
+    gate ? sec("Waits for your OK", gate) : null,
     sec("What and why", body ? el("pre",{}, body) : el("p",{class:"muted"},"No description yet."), t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null, requestedBy(t.requested_by)),
     sec("Status and next step",
       el("div",{class:"tags"}, el("span",{class:"pill "+t.status}, t.status), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t)),
-      el("p",{}, nextStepText(t)),
+      el("p",{}, gate ? "It waits for your OK (see above)." : nextStepText(t)),
       ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
       ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w)),
       actions),

@@ -11,11 +11,12 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, autoideas, image_tools, lifecycle, proof, config as config_mod, workflow as workflow_mod, depgraph, gitops, overhead, ops, pause as pause_mod, paths
+from koi import __version__, autoideas, config as config_mod, depgraph, gates, gitops, image_tools, lifecycle, ops, overhead, paths, pause as pause_mod, proof, workflow as workflow_mod
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
 from koi.web import common
+from koi.web.api_gates import gate_row, waiting_counts
 from koi.web.api_questions import question_rows, waiting_since
 from koi.web.common import _now, ApiError, _iso_local, _part, read_state
 
@@ -118,6 +119,7 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
         "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
         "waiting_since": waiting_since(t),
+        "waits_ok": bool(gates.open_gate(t)),
         "human_actions": t.human_actions, "split_summary": split_summary,
         "proof": int(t.meta.get("proof") or 0),
         "no_proof": "" if t.meta.get("proof") else proof.shown_reason(t.meta, store.decisions(t.id, 200)),
@@ -177,6 +179,7 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
         "state": pstate.get("state"), "detail": pstate.get("detail"),
         "paused": store.get("paused") == "1", "max_parallel": cfg.billing.max_parallel, "paused_until": _iso_local(store.get("paused_until")),
         "waiting_to_plan": len(_waiting_ids(cfg, tickets, {r["ticket_id"] for r in store.active_runs()})),
+        **waiting_counts(cfg, store, tickets),
         "counts": counts, "open": sum(v for k, v in counts.items() if k != "done"),
         "active": [run_row(r) for r in store.active_runs()],
         "cost_today": round(store.cost_since(day.isoformat()), 2),
@@ -328,6 +331,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow,
                           max_resolver=cfg.limits.max_resolver_runs), "text": t.text(), "blocked": blocked_info(t),
             "questions": _part(warnings, "questions", lambda: question_rows(name, t), []),
+            "gate": _part(warnings, "gate", lambda: gate_row(name, t), None),
             **({"requested_by": t.requested_by} if t.requested_by else {}),  # key only when set (T-142)
             "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
