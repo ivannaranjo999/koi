@@ -148,11 +148,12 @@ def _kai_docker(monkeypatch, reply):
 
 
 def test_down_stops_kai_in_every_branch(monkeypatch, capsys):
-    for pids, code in (([None], 0), ([123, None], 0), ([123], 1)):  # not running, stopped, still stopping
+    # not running, stopped (again at the end: koi may have started kAI while stopping), still stopping
+    for pids, code, stops in (([None], 0, 1), ([123, None], 0, 2), ([123], 1, 1)):
         _fake_down(monkeypatch, pids)
         calls = _kai_docker(monkeypatch, "koi-kai\n")
         assert cli.cmd_down(None) == code
-        assert calls == [("rm", "-f", "koi-kai")]
+        assert calls == [("rm", "-f", "koi-kai")] * stops
         assert "kAI stopped" in capsys.readouterr().out
 
 
