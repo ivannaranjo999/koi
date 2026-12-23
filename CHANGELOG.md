@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.10.50 (2026-12-23)
+
 - Checks, merges, branch updates, command stages, deploys and idle jobs now show as running: in `koi ls --queue` and the dashboard Queue (counted apart from the agents, e.g. `2 of 2, 1 check, 1 merge`), as a blue `no AI` badge on the board card, and in the notes of `koi status` and `koi ls` (T-441).
 
 ## v0.10.49 (2026-12-23)
