@@ -1,7 +1,11 @@
 """Model routing, re-planning instead of asking a human, auto-merge and the idle state."""
 
+import pytest
+
 from conftest import git, write_result
 from test_engine import happy_agent, make_engine, run_until_quiet
+
+pytestmark = pytest.mark.usefixtures("manual_release")
 
 
 # ------------------------------------------------------------------ routing

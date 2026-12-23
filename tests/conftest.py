@@ -119,6 +119,12 @@ def cfg(tmp_path, repo) -> Config:
     return c
 
 
+@pytest.fixture
+def manual_release(cfg):
+    """For tests about merging and checks: the default automatic release would release their repo and verify again."""
+    cfg.git.release = "manual"
+
+
 class FakeTool:
     """A second executor (not Claude) for tests: registered under `name` while a test runs."""
 
