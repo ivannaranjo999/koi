@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.10.41 (2026-12-23)
+- kAI: bigger text in the dashboard panel (17 px, 13 px on phones); the last line is no longer cut off; the bar at the bottom only shows with several chats; tmux keys that opened a plain shell or split the window are off.
+
 ## v0.10.40 (2026-12-23)
 - kAI: `/exit` now really leaves: your terminal is back at its shell, or the dashboard panel closes, and opening kAI again continues the chat. Before, it only offered to press Enter to start kAI again.
 

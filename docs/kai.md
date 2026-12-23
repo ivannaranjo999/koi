@@ -32,7 +32,8 @@ few minutes. There is one session for all projects; two terminals show the same 
 
 `koi init` in a terminal registers the project, then opens a new chat in its own tmux window, named after the
 project. The chat starts with a prompt (`src/koi/kai/setup_prompt.md`) that names the project, its path and
-whether it is empty. Older chats stay: `/resume` lists them, Ctrl-b then w switches windows.
+whether it is empty. Older chats stay: `/resume` lists them. With several
+chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux keys, such as opening a plain shell, are off.
 
 1. kAI reads the settings and the repository (CLAUDE.md, package.json, pyproject.toml, Makefile, CI, `.env.example`).
 2. It asks what it cannot detect, and shows each change with the reason.
