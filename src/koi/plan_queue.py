@@ -8,7 +8,7 @@ def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahea
     """Just-in-time planning: which fresh backlog tickets may go to the planner now, and which must wait.
 
     Planned-ahead = `planned` tickets without a branch (incl. split children) plus fresh backlog tickets
-    being planned right now. Re-plans (`replans` > 0 or a branch) are never limited or counted.
+    being planned right now. Re-plans (`replans` > 0, a branch, or planner questions) are never limited or counted.
     Fresh priority 1/2 tickets are always allowed, even when the queue is full.
     A workflow whose Ideas stage runs the builder (lean) plans and builds in one run: nothing waits.
     Returns (allowed, waiting), both ordered by (priority, number)."""
@@ -16,6 +16,7 @@ def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahea
 
     def fresh(t) -> bool:
         return (t.status == "backlog" and not t.meta.get("branch") and not (t.meta.get("replans") or 0)
+                and not t.meta.get("questions")  # planned before: back with the human's answers
                 and all(status.get(d) == "done" for d in t.depends_on))
 
     ahead = sum(1 for t in tickets if (t.status == "planned" and not t.meta.get("branch"))
