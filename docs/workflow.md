@@ -94,3 +94,5 @@ A stage of `kind: approve` holds a ticket until a person says OK. Use it for wha
 - Hotfix and solo-lane tickets wait at the gate too. Agents cannot give the OK.
 - The stage has no agent, so `roles`, `tool`, `command`, `mcp` and `skills` are errors there. `ready_to_merge` and the statuses koi uses itself cannot be approve stages.
 - The question is in the ticket's front matter (`gate`). `kind: human` is different: a column without a question, which you move the ticket out of yourself.
+
+You can also approve or answer in the dashboard, under **Needs you** or in the ticket view, with the screenshots next to the buttons ([dashboard](dashboard.md)).

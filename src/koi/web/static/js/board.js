@@ -200,6 +200,7 @@ async function renderProject(cached){
           prioTag(t),
           blocked ? el("span",{class:"tag blk"}, "blocked") : null,
           t.status==="needs_human" ? el("span",{class:"tag warn"+(t.waiting_since?" since":"")}, t.waiting_since ? sinceNodes("waits for your answer since ", t.waiting_since) : "waiting for you") : null,
+          t.waits_ok ? el("span",{class:"tag warn"}, "waits for your OK") : null,
           t.role_tag ? el("span",{class:"tag"+(t.run?" live":"")}, t.role_tag) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
           t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,

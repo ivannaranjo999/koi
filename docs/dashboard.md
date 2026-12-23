@@ -95,3 +95,15 @@ unavailable) and what to do. A lost connection is retried with growing pauses.
 The terminal (xterm.js) and its fonts (JetBrains Mono and Nerd Font symbols) are served by the dashboard itself
 from `/vendor/`, only once the panel is first opened (a reload with the panel open loads them again at once);
 nothing comes from another host.
+
+## Your OK and failed deploys
+
+**Needs you** (and the ticket view) shows each ticket that waits for your OK: since when, the screenshots of its latest
+run (click one for the full image), the checklist, **Approve**, and a text field with **Answer** to say what to change
+(Ctrl/Cmd+Enter sends it; an empty answer is refused). koi moves the ticket a few seconds later. On the board such a
+card is tagged "waits for your OK".
+
+A failed deploy is in the same list with the environment, project, commit or tag, result and the end of the log.
+**Try again** asks for confirmation and queues one deploy (the row shows "queued" until koi starts it). **Dismiss**
+removes the row without deploying. Both work when the dashboard runs in Docker without your repositories. The count
+next to "Needs you" and in the browser tab includes these rows.

@@ -14,6 +14,7 @@ from koi.web import common
 from koi.web.common import ApiError, _text
 from koi.web.api_activity import resolve_action, run_job
 from koi.web.api_data import data_action
+from koi.web.api_gates import gate_action
 from koi.web.api_kai import open_kai
 from koi.web.api_mcp import mcp_action
 from koi.web.api_questions import answer_action
@@ -51,6 +52,8 @@ def post_action(path: str, body: dict, method: str = "POST") -> dict:
         return data_action(method, path, body)
     if path.startswith("/api/questions/"):
         return answer_action(method, path, body)
+    if path.startswith(("/api/gates/", "/api/deploys/")):
+        return gate_action(method, path, body)
     if path == "/api/kai/open" and method == "POST":
         return open_kai()
     m = re.fullmatch(r"/api/projects/([^/]+)/jobs/([^/]+)/run", path)

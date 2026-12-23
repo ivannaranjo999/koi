@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Dashboard: Approve or Answer a ticket that waits for your OK next to its screenshots, and Try again or Dismiss a failed deploy (T-466).
 - Deploys are jobs: `koi job ls|show|run deploy-<env>` lists and retries them, and a failed deploy is a `DEPLOY` item in `koi todo` and `koi status`.
 
 - Approval gates can be handled from the terminal: `koi todo` lists them, `koi todo show|done|answer T-12 G1` shows, approves or sends back; `koi status`, `ls`, `show`, Telegram `/status`, `koi doctor` and `koi config ls` show them, and `koi done` / `/done` refuse to skip an open gate (T-465).
