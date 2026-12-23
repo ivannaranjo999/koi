@@ -62,9 +62,11 @@ def _explain_ticket(sup, e, t, used: int, total: int | None) -> None:
         gate, cap, shared = scope
         n = sup.running_total() if shared else len(active)
         if gate.allowed < cap and n >= gate.allowed:
-            text = speed.gate_text(speed.gate_info_of(gate, cap, n), raw=True)
+            facts = speed.gate_info_of(gate, cap, n)
+            text = speed.gate_text(facts, raw=True)
             e._hold("usage_slow", text or f"the budget allows {gate.allowed} of {cap} agents now", t.id,
-                    clears_when="when an agent finishes or the budget allows more")
+                    clears_when="when an agent finishes or the budget allows more",
+                    data={"headline": speed.speed_info(facts, raw=True)["text"]} if text else None)
             return
         if n >= cap:  # projects on one subscription share its max_parallel
             e._hold("no_slot", tid=t.id, **limit_reasons.reason("no_slot", n, cap))

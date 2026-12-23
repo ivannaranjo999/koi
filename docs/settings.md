@@ -200,6 +200,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `brain.skeleton` | bool | `true` |  | no | project and machine-wide | give agents code outlines per ticket area and refresh them while paused |
 | `code.max_file_lines` | int | `400` | ≥ 0 | no | project and machine-wide | files a ticket grows past this get a note for the reviewer (0 = off) |
 | `code.max_test_file_lines` | int | `800` | ≥ 0 | no | project and machine-wide | the same limit for test files (0 = no limit) |
+| `code.max_unrelated_lines` | int | `40` | ≥ 0 | no | project and machine-wide | a diff that removes this many lines outside the files the plan named goes back before review (0 = off) |
 | `code.size_exclude` | list_str | `["*.lock", "**/*.lock", package-lock.json, "**/package-lock.json", "*.min.*", "**/*.min.*", vendor/**, "**/vendor/**", node_modules/**, dist/**, build/**, "**/migrations/**", "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"]` |  | no | project and machine-wide | globs the size check ignores (lockfiles, vendored code, markdown, json, ...) |
 | `proof.mode` | enum | `require` | require \| warn \| off | no | project and machine-wide | how strict the review gate is: require, warn or off |
 | `proof.run_command` | str | `""` |  | no | project and machine-wide | how a user runs the product (agents use it to produce proof) |
@@ -225,6 +226,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `issues.base_url` | str | `""` |  | no | project and machine-wide | tracker URL of a self-hosted host (empty: detect from the git remote) |
 | `issues.label_prefix` | str | `koi` |  | no | project and machine-wide | prefix of the labels koi puts on issues |
 | `issues.events` | list_str | `[created, status, started, merged, released, needs_human]` |  | no | project and machine-wide | ticket events that update the issue: created, status, started, merged, released, needs_human |
+| `planner.questions` | enum | `auto` | auto \| never_wait \| always_wait | no | project and machine-wide | may planner questions hold a ticket: auto (the planner decides per question), never_wait (work starts on the default answer), always_wait (work waits for your answer); used once koi asks these questions |
 | `jobs.enabled` | bool | `true` |  | no | project and machine-wide | run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults: |
 | `jobs.disabled` | list_str | `[]` |  | no | project and machine-wide | names of idle jobs that never run |
 | `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
@@ -233,6 +235,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `models.learning.min_samples` | int | `5` | ≥ 1 | no | project and machine-wide | judged runs a model needs before the history counts |
 | `models.learning.explore_rate` | float | `0.1` | 0–1 | no | project and machine-wide | chance to try one tier below the default (never on sensitive tickets) |
 | `models.learning.half_life_days` | float | `30` | ≥ 0.1 | no | project and machine-wide | older runs count half as much every this many days |
+| `models.learning.damage_weight` | float | `1.0` | 0–1 | no | project and machine-wide | how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore) |
 | `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | no | project and machine-wide | model tier this role uses for tickets of this complexity |
 | `roles.<role>.model` | str | `auto` |  | no | project and machine-wide | auto (pick by ticket complexity) or a fixed model for this role, e.g. opus |
 | `roles.<role>.max_parallel` | int | planner `1`, builder `2`, programmer `2`, uiux `1`, reviewer `2`, tester `1`, resolver `1` | ≥ 0 | no | project and machine-wide | agents of this role at once |
@@ -243,6 +246,8 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `GITHUB_TOKEN` | secret | — | secret | yes | project .env | opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write) |
 | `TELEGRAM_BOT_TOKEN` | secret | — | secret | yes | project .env, shared .env | token of your Telegram bot |
 <!-- settings:end -->
+
+**Planner questions (`planner.questions`, default `auto`):** set with `koi config set planner.questions never_wait`. A planner question has a default answer and is either `go` (work starts on the default) or `wait` (work waits for you). `auto` keeps the planner's choice, `never_wait` makes every question `go`, `always_wait` makes every question `wait`. A ticket holds at most 3 questions. koi does not ask or show these questions yet: this release adds the data model and the setting.
 
 **Solo lane (`lane.*`, on by default):** with `lane.solo` on (set `false` to turn it off), a ticket the planner rated `complexity: small` and `risk: normal` (and not a hotfix) is built by one programmer run (the prompt says to plan, build and test it itself) and skips the reviewer when it passes: it goes straight to the tester, then the normal merge gates. `lane.solo_review: always` keeps the reviewer; `never` and `sensitive_or_medium` (default) skip it for solo tickets (medium, large and sensitive tickets never take the lane, so they are always reviewed). No AI classifies the ticket; each skip is recorded as a `lane` decision. If the programmer finds the scope bigger it reports `needs_human` and the planner re-plans. (The key is `lane.*`, not `workflow.*`, because `workflow` is the stage list.)
 

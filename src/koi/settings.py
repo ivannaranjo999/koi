@@ -57,6 +57,7 @@ GROUPS = {
     "lane": "solo lane: small non-sensitive tickets built by one agent",
     "issues": "mirror tickets to issues on GitHub, Gitea/Forgejo or GitLab",
     "jobs": "idle jobs: free housekeeping when no agent is running",
+    "planner": "questions the planner asks you",
     "general": "dashboard, where projects live, project on/off",
     "kai": "kAI, the assistant for using koi",
 }
@@ -188,6 +189,8 @@ _LEARNING: dict[str, tuple] = {
     "explore_rate": ("float", "models", "chance to try one tier below the default (never on sensitive tickets)",
                      {"min": 0, "max": 1}),
     "half_life_days": ("float", "models", "older runs count half as much every this many days", {"min": 0.1}),
+    "damage_weight": ("float", "models", "how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)",
+                      {"min": 0, "max": 1}),
 }
 
 _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
@@ -317,6 +320,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "code": (config_mod.CodeConfig, {
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
         "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
+        "max_unrelated_lines": ("int", "code", "a diff that removes this many lines outside the files the plan named goes back before review (0 = off)", {"min": 0}),
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
     }),
     "proof": (config_mod.ProofConfig, {
@@ -372,6 +376,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "label_prefix": ("str", "issues", "prefix of the labels koi puts on issues", {}),
         "events": ("list_str", "issues", "ticket events that update the issue: created, status, started, merged, "
                    "released, needs_human", {}),
+    }),
+    "planner": (config_mod.PlannerConfig, {
+        "questions": ("enum", "planner", "may planner questions hold a ticket: auto (the planner decides per question), "
+                      "never_wait (work starts on the default answer), always_wait (work waits for your answer); "
+                      "used once koi asks these questions", {"choices": config_mod.QUESTION_MODES}),
     }),
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),

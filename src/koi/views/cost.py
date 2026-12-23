@@ -1,6 +1,7 @@
 """`koi cost` and `koi cost --overhead` as tables (T-383). The top 10 rows by default, `-a` for all."""
 from __future__ import annotations
 
+from koi.views import damage as damage_view
 from koi.textfmt import human, kv, section, table, usd, when
 
 TOP = 10
@@ -11,7 +12,7 @@ def _more(n: int, shown: int, flag: str = "-a") -> str:
 
 
 def data(cfg, store, board, period: str) -> dict:
-    from koi import mcp_report, ops
+    from koi import damage_report, mcp_report, ops
 
     since = ops.period_start(period)
     iso = since.isoformat()
@@ -19,13 +20,16 @@ def data(cfg, store, board, period: str) -> dict:
     brain = {}
     for r in store.tokens_by_brain(iso):
         brain.setdefault(r["role"], {})["with" if int(r["brain"]) else "without"] = float(r["avg_tokens"] or 0)
-    done = [t for t in board.tickets() if t.status == "done"]
+    tickets = board.tickets()
+    done = [t for t in tickets if t.status == "done"]
+    by_ticket = [dict(r) for r in store.cost_by_ticket(iso)]
     per = [store.cost_for_ticket(t.id) for t in done]
     return {"period": period, "since": iso, "total": sum(r["cost"] or 0 for r in roles), "roles": roles,
-            "brain": brain, "tickets": [dict(r) for r in store.cost_by_ticket(iso)],
+            "brain": brain, "tickets": by_ticket,
             "runs": [dict(r) for r in store.top_runs(iso, 5)],
             "avg_done": (sum(per) / len(per)) if per else None, "done": len(done),
-            "merges": ops.conflict_totals(store, iso), "mcp": mcp_report.report(store, iso)}
+            "merges": ops.conflict_totals(store, iso), "mcp": mcp_report.report(store, iso),
+            "damage": damage_report.report(cfg, store, tickets, {r["ticket_id"] for r in by_ticket})}
 
 
 def render(d: dict, all_rows: bool = False) -> str:
@@ -47,6 +51,7 @@ def render(d: dict, all_rows: bool = False) -> str:
         shown = t if all_rows else t[:TOP]
         parts.append(section(f"Tickets, most expensive first {_more(len(t), len(shown))}".strip(),
                              table(["TICKET", "RUNS", "COST"], [(r["ticket_id"], r["runs"], usd(r["cost"])) for r in shown])))
+    parts += damage_view.sections(d["damage"], all_rows)
     if d["runs"]:
         parts.append(section("Most expensive runs", table(
             ["RUN", "TICKET", "ROLE", "MODEL", "TURNS", "CACHED", "COST"],

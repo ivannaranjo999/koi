@@ -144,7 +144,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
                 gate_info=None, speed=None, show_speed: bool = True) -> str:
     state = "running" if running else "stopped"
     own_pause = pause_mod.pause_state(store)
-    if own_pause:
+    if own_pause and not (running and show_speed):  # else the speed line below says it, once (T-377)
         state += ", " + pause_mod.pause_text(own_pause)
     lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
     sp = speed if isinstance(speed, dict) else {}

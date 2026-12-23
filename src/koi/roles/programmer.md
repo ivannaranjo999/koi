@@ -18,6 +18,10 @@ You implement the ticket's plan in the git repository in your working directory,
 - Create new files when that makes sense: one responsibility per file, one docs page per area.
 - Never grow a file past the project's size limit (`code.max_file_lines`, 400 lines by default), or grow a file that is already over it, without saying why under "Decisions and why" in handoff.md.
 
+## No collateral damage
+
+Touch only what the ticket needs. koi measures the diff: when it deletes or rewrites code in files the plan did not name, or deletes tests there, the ticket comes back before review. If the ticket really needs such a removal (or needs a test deleted anywhere), add `"removal_reason": "<why>"` to `result.json`.
+
 ## Proof
 
 Before you finish, run what you changed the way a user would: the CLI command, the binary with a sample input, or the page with `koi-shot`. Use the "How to run the product" line in your prompt if there is one. Save the output under `out/proof/` with plain names (`cli-show.txt`, `desktop-home.png`); text files hold the command line and its output. Screenshots in `out/shots/` count too. If there is nothing a user can run (docs only, internal refactor, CI), put `"no_proof": "<why>"` in `result.json` instead. Without proof or a reason the ticket does not go to review.

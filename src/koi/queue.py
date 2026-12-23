@@ -6,10 +6,11 @@ See docs/queue.md."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import limit_reasons
+from koi import limit_reasons, reason
 
 BLOCKS = ("start", "merge", "release")
 
@@ -245,10 +246,15 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
     top = reasons.global_()
     if not top:
         top = [r for r in reasons.all() if r.code in ("no_slot", "agents_total")][:1]
-    limit = top[0].to_dict() if top else None
     used, mx = sum(1 for r in active_runs if r.get("role") != "check"), limits.get("agents_max")  # a check is no agent
-    if limit is None and (mx is None or used < mx) and (main := limit_reasons.summary(limit_reasons.held(reasons.all()))):
-        limit = {**Reason(main["code"], main["text"]).to_dict(), "data": {"settings": main["settings"]}}
+    held = limit_reasons.held(top if top else reasons.all()) if top or mx is None or used < mx else []
+    limit, main = top[0].to_dict() if top else None, limit_reasons.summary(held)
+    if main:  # T-377: `text` is the short headline of koi status, `detail` keeps the numbers and the setting
+        limit = limit or {**Reason(main["code"], main["text"]).to_dict(), "data": {"settings": main["settings"]}}
+        n, cap = used, mx
+        if main["code"] in ("no_slot", "agents_total"):  # these count their own scope (all projects of one budget)
+            n, cap = limit["data"].get("used", used), limit["data"].get("limit", mx)
+        limit = {**limit, "text": reason.limit(main, n, cap), "detail": limit["text"]}
     return {"ts": now,
             "now": {"agents_used": used, "agents_max": mx, "limit": limit, "changes_at": limits.get("changes_at")},
             "stages": stages, "running": running, "next": nxt, "waiting": waiting, "unexplained": unexplained,
@@ -300,13 +306,17 @@ def render_text(snap: dict[str, Any]) -> str:
     agents = f"{used} of {mx}" if mx is not None else f"{used}"
     limit = _g(now, "limit")
     changes = when(now["changes_at"]) if _g(now, "changes_at") else None
-    if limit:  # the cause without its numbers (koi usage has them): "paused by the usage limit, until ..."
+    if limit:  # T-377: the short headline, as in koi status; it names the agents itself when it is no pause
         why = plain(str(_g(limit, "text") or _g(limit, "code") or "a limit"))
-        if _g(limit, "code") not in limit_reasons.SETTING:  # a limit keeps its numbers and its setting
+        if re.match(r"\d+ of \d+ agents", why):
+            agents = why
+        elif why.endswith("."):
+            agents += f". {why}"
+        else:  # no headline (e.g. a snapshot saved by an older koi): the cause without its numbers
             why = why.split(" (")[0].split(":")[0]
-        agents += f", {why[0].lower()}{why[1:]}"
-        if changes:  # a time ("until 2026-12-22 19:00") or a sentence ("when T-1 finishes")
-            agents += f", until {changes}" if changes[:1].isdigit() else f", {changes}"
+            agents += f", {why[0].lower()}{why[1:]}"
+            if changes:  # a time ("until 2026-12-22 19:00") or a sentence ("when T-1 finishes")
+                agents += f", until {changes}" if changes[:1].isdigit() else f", {changes}"
         changes = None
     stages = ", ".join(f"{str(_g(s, 'status', '')).replace('_', ' ')} {_g(s, 'count', 0)}"
                        for s in _g(snap, "stages", []) or [])
