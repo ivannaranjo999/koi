@@ -1,9 +1,8 @@
 """OpenAI Codex CLI (`codex exec --json`) as an executor.
 
 Codex has no system-prompt flag, so the role prompt (`ctx/system.md`) is put in front of the user prompt.
-It reads provider and auth settings from the user's own Codex config (`~/.codex/config.toml`, `OPENAI_API_KEY`
-or whatever that config names), which also lets it drive a local OpenAI-compatible server. koi passes
-`OPENAI_API_KEY` (by name) and mounts the host `auth.json` (`$CODEX_HOME` or `~/.codex`) read-only. An unauthenticated run fails with Codex's own message in `out/stderr.log`."""
+A run has its own empty HOME, so your `~/.codex/config.toml` does not apply; for a local OpenAI-compatible server use
+the `local-ai` executor (`local_ai.py`), which builds on this one. koi passes `OPENAI_API_KEY` (by name) and mounts the host `auth.json` (`$CODEX_HOME` or `~/.codex`) read-only. An unauthenticated run fails with Codex's own message in `out/stderr.log`."""
 
 from __future__ import annotations
 
@@ -85,14 +84,19 @@ class CodexExecutor:
     mcp = True  # servers are passed as `-c mcp_servers.<name>.*` overrides
     needs = Needs(binary="codex", env=("OPENAI_API_KEY",), billing="api")
 
+    def model_args(self, spec) -> list[str]:
+        return [] if _CLAUDE_MODEL.match(spec.model) else ["--model", spec.model]
+
+    def provider_args(self, spec) -> list[str]:
+        """Extra `-c` arguments that pick the model provider (none: Codex's own default)."""
+        return []
+
     def script(self, spec, root: str) -> str:
         q = shlex.quote
         args = ["codex", "exec", "--json", "--skip-git-repo-check",
                 "--sandbox", "workspace-write", "--add-dir", f"{root}/out",
                 "-C", f"{root}/repo"]
-        if not _CLAUDE_MODEL.match(spec.model):
-            args += ["--model", spec.model]
-        args += [*mcp_overrides(spec), "-"]
+        args += [*self.model_args(spec), *self.provider_args(spec), *mcp_overrides(spec), "-"]
         cmd = " ".join(q(a) for a in args)
         # process substitution (run.sh is bash) keeps `$?` the exit code of codex, not of `cat`
         return (f"{cmd} < <(cat {q(root + '/ctx/system.md')} {q(root + '/ctx/prompt.md')})"

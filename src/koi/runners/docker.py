@@ -12,6 +12,7 @@ from pathlib import Path
 
 from koi import mounts as data_mounts, runner_health
 from koi.config import RunnerConfig
+from koi.local_ai import HOST_ALIAS
 from koi.runners import RunSpec, RunState, containers, read_exit_code, write_script
 
 ROOT = "/work"
@@ -97,6 +98,7 @@ class DockerRunner:
             "-w", f"{ROOT}/repo",
             "-e", f"HOME={ROOT}/home",
             "--cpus", self.cfg.cpus, "--memory", self.cfg.memory,
+            "--add-host", f"{HOST_ALIAS}:host-gateway",  # Docker Desktop has the name already, Linux does not
         ]
         args += mounts
         for key, value in spec.env.items():

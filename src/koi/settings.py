@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, effort as effort_mod, executors, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, effort as effort_mod, executors, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -59,6 +59,7 @@ GROUPS = {
     "jobs": "idle jobs: free housekeeping when no agent is running",
     "planner": "questions the planner asks you",
     "general": "dashboard, where projects live, project on/off",
+    "local": "local AI: one OpenAI-compatible endpoint (Ollama…)",
     "kai": "kAI, the assistant for using koi",
 }
 
@@ -133,6 +134,7 @@ LABELS = {
     "git.base_branch": "Base branch", "commands.verify": "Verify command", "commands.check": "Check command",
     "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
     "OPENAI_API_KEY": "OpenAI API key for codex",
+    "local.base_url": "Server address", "local.wire_api": "Server API", local_ai.KEY_ENV: "Local AI server key",
     "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
     "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled",
 }
@@ -394,6 +396,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
 }
 
+_SECTIONS["local"] = local_ai.SETTINGS
+
 _ROLE_FIELDS = {
     "model": ("str", "models", "auto (pick by ticket complexity) or a fixed model for this role, e.g. opus", {}),
     "max_parallel": ("int", "limits", "agents of this role at once", {"min": 0}),
@@ -404,6 +408,7 @@ _SECRETS = {
     "ANTHROPIC_API_KEY": ("billing", "API key for billing.mode api"),
     "CLAUDE_CODE_OAUTH_TOKEN": ("billing", "subscription token from `claude setup-token`"),
     "OPENAI_API_KEY": ("billing", "OpenAI API key for codex runs (or log in with `codex login` on the host)"),
+    local_ai.KEY_ENV: ("local", "optional key of the local AI server (`local.base_url`); Ollama needs none"),
     "GITHUB_TOKEN": ("git", "opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write)"),
     "GITEA_TOKEN": ("issues", "issue mirror on Gitea/Forgejo (scope: write:issue on this repo only)"),
     "GITLAB_TOKEN": ("issues", "issue mirror on GitLab (scope: api, project access token of this repo)"),

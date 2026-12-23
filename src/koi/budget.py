@@ -324,29 +324,30 @@ class ApiBudget:
 
 
 def tool_gate(cfg: Config, store: Store, tool: str, clock: Callable[[], dt.datetime] | None = None) -> Gate:
-    """Gate for a run of a tool that is not billed to the Claude subscription (e.g. codex).
+    """Gate for a run of a tool that is not billed to the Claude subscription (e.g. codex, local-ai).
 
     `command`/`human` runs and subscription-billed tools (claude) are never gated here (allowed = max_parallel).
-    API-billed tools stop at the API-style day/month caps on *their own* recorded cost (from `parse_usage`),
-    and at the optional `tool_limits.<tool>.runs_per_day`. Runs are counted by `runs.tool` (NULL = claude)."""
+    API-billed tools stop at the API-style day/month caps on *their own* recorded cost (from `parse_usage`); these and
+    free tools (billing none) stop at the optional `tool_limits.<tool>.runs_per_day`. Runs are counted by `runs.tool` (NULL = claude)."""
     from koi import executors
     b = cfg.billing
     now = (clock or (lambda: dt.datetime.now(dt.timezone.utc)))()
     try:
         billing = executors.get(tool).needs.billing
     except executors.UnknownExecutorError:
-        billing = "none"
-    if billing != "api":
+        billing = "unknown"
+    if billing not in ("api", "none") or tool in ("command", "human"):
         return Gate(b.max_parallel, f"{tool}: not metered by koi")
     day = now.replace(hour=0, minute=0, second=0, microsecond=0)
     tomorrow = day + dt.timedelta(days=1)
-    month = _month_start(now)
-    spent_day, spent_month = store.cost_since(day.isoformat(), tool), store.cost_since(month.isoformat(), tool)
-    if spent_month >= b.per_month_usd:
-        return Gate(0, f"{tool}: monthly cap reached (${spent_month:.2f} of ${b.per_month_usd:.2f})",
-                    (month + dt.timedelta(days=32)).replace(day=1))
-    if spent_day >= b.per_day_usd:
-        return Gate(0, f"{tool}: daily cap reached (${spent_day:.2f} of ${b.per_day_usd:.2f})", tomorrow)
+    if billing == "api":
+        month = _month_start(now)
+        spent_day, spent_month = store.cost_since(day.isoformat(), tool), store.cost_since(month.isoformat(), tool)
+        if spent_month >= b.per_month_usd:
+            return Gate(0, f"{tool}: monthly cap reached (${spent_month:.2f} of ${b.per_month_usd:.2f})",
+                        (month + dt.timedelta(days=32)).replace(day=1))
+        if spent_day >= b.per_day_usd:
+            return Gate(0, f"{tool}: daily cap reached (${spent_day:.2f} of ${b.per_day_usd:.2f})", tomorrow)
     cap = (cfg.tool_limits.get(tool) or {}).get("runs_per_day")
     if cap is not None:
         n = store.runs_since(day.isoformat(), tool)

@@ -3,7 +3,7 @@
 Less isolated than Docker: the agent's Bash runs as you. Tool allowlists still apply.
 Like Docker, the agent gets an empty HOME (the run's home/ dir), so your own ~/.claude (CLAUDE.md,
 agents, skills, hooks, MCP) never applies. Credentials come from the secrets files (spec.secret_env: CLAUDE_CODE_OAUTH_TOKEN,
-ANTHROPIC_API_KEY or OPENAI_API_KEY) or a login file symlinked into home/ (spec.auth_files).
+ANTHROPIC_API_KEY, OPENAI_API_KEY or KOI_LOCAL_API_KEY) or a login file symlinked into home/ (spec.auth_files).
 """
 
 from __future__ import annotations
@@ -19,6 +19,7 @@ import time
 from pathlib import Path
 
 from koi import mounts as data_mounts
+from koi.config import SECRET_NAMES
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
 
 
@@ -47,7 +48,7 @@ class LocalRunner:
     def start(self, spec: RunSpec) -> str:
         script = write_script(spec, str(spec.workdir))
         env = {**os.environ, **spec.env}
-        for key in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN"):
+        for key in SECRET_NAMES:
             if key not in spec.secret_env:
                 env.pop(key, None)
         for key in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
@@ -151,7 +152,7 @@ class LocalRunner:
     def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None,
                     cpus: str | None = None) -> tuple[int, str]:
         env = {k: v for k, v in os.environ.items()
-               if k not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")}
+               if k not in SECRET_NAMES}
         with self._cmd_lock:
             if self._stopping:
                 return 137, "koi is stopping"

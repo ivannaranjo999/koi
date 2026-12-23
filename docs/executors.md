@@ -1,7 +1,8 @@
 # Executors (agent tools) and how to write an adapter
 
 A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
-Built in: `claude` (default), `codex` (OpenAI Codex CLI), and the stage-only `command` (no AI).
+Built in: `claude` (default), `codex` (OpenAI Codex CLI), `local-ai` (the Codex CLI on your own
+OpenAI-compatible server), and the stage-only `command` (no AI).
 Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi config set tool codex` or the
 Settings dropdown for the project, `koi workflow edit --stage ID --tool NAME` or the stage's Tool dropdown on the
 dashboard's Workflow page for one stage. The dropdowns list `executors.project_names()`.
@@ -13,7 +14,8 @@ list. The tools come from config: every enabled project's `tool`, `fallback_tool
 always joined with the tools the image already has, so a rebuild never drops one. Without `--tools`, `image build` uses
 that list and prints `tools: claude,codex (from config)`. When config needs a tool the image lacks, the `image_rebuild`
 idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi system image build --tools claude,codex`. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
-`src/koi/agent_image/Dockerfile` and its name to `IMAGE_TOOLS` in `runners/docker.py`. A user image set in
+`src/koi/agent_image/Dockerfile` and its name to `IMAGE_TOOLS` in `runners/docker.py`; one that runs on another
+tool's CLI (`local-ai` on codex) goes in `CLI_OF` in `image_tools.py`. A user image set in
 `runner.image` (built elsewhere, no `koi.code` label) is never rebuilt by koi.
 
 ## The contract (`koi.executors.Executor`)
@@ -56,7 +58,40 @@ The run row still shows koi's tier name. The path is tested end to end with a fa
 Billing is `api`; koi passes the tool's own login, never Claude's: set `OPENAI_API_KEY` in
 `~/.koi/config/secrets.env` (passed by name, never on a command line) or run `codex login` on the host; the host
 `auth.json` (`$CODEX_HOME` or `~/.codex`) is mounted read-only into the run's HOME (symlinked by the local runner).
-Read-only means Codex cannot refresh a ChatGPT login inside a run: re-run `codex login` when it expires. A local
-OpenAI-compatible server works through a provider in `~/.codex/config.toml`. Usage comes from `turn.completed`
+Read-only means Codex cannot refresh a ChatGPT login inside a run: re-run `codex login` when it expires. A run has its
+own empty HOME, so a provider in your `~/.codex/config.toml` does not apply; for a local server use `local-ai`. Usage comes from `turn.completed`
 events (`input_tokens`, `cached_input_tokens`, `output_tokens`); Codex reports no cost, so cost is 0.0.
 Check flags with `codex exec --help` for your installed version.
+
+## local-ai
+Runs on a model on your own hardware: the Codex CLI is the agent loop and talks to one OpenAI-compatible server
+(Ollama, llama.cpp, LM Studio, vLLM). Everything is set in koi; no file in your home is read.
+
+```yaml
+local:
+  base_url: http://localhost:11434/v1   # as seen from this machine
+  model: qwen2.5-coder:14b              # required
+  wire_api: chat                        # chat | responses
+```
+
+Set the model first (`koi config set local.model qwen2.5-coder:14b`), then use it in one or more of three ways:
+- **Main tool:** `koi config set tool local-ai`.
+- **Fallback while Claude is paused:** `fallback_tool: local-ai`, limited by `fallback_stages` and
+  `fallback_max_complexity`; `risk: sensitive` tickets never fall back.
+- **Chosen stages:** `koi workflow edit --stage ID --tool local-ai`.
+
+Good to know:
+- Every local-ai run uses `local.model`; ticket, role and stage models are Claude names and are ignored.
+- Runs cost 0 and never wait for the Claude usage gate. Cap them with `tool_limits: {local-ai: {runs_per_day: 20}}`;
+  the cap counts fallback runs too.
+- **`wire_api`:** Codex CLI versions differ, and the agent image installs the latest one unless you build it with
+  another `CODEX_VERSION`. If a run fails and `out/stderr.log` says `chat` is no longer supported, run
+  `koi config set local.wire_api responses`; the server must then offer `/v1/responses`.
+- **Docker runner:** `localhost`, `127.0.0.1` and `::1` in `base_url` become `host.docker.internal` inside the
+  container (koi adds that name on Linux too). On Linux the server must listen beyond 127.0.0.1, because containers
+  reach the host through the Docker gateway: for Ollama set `OLLAMA_HOST=0.0.0.0`. That also opens it to your network,
+  so use a firewall or bind it to the gateway address (often `172.17.0.1`).
+- **Key:** only if the server asks for one, set `KOI_LOCAL_API_KEY` in `~/.koi/config/secrets.env`. It is passed by
+  name; `base_url` must not contain a login.
+- The agent image needs the codex CLI; `koi system image build` adds it when a project uses `local-ai`.
+- Agents need a model that handles tool calls and a large context window; small models often fail to finish a ticket.
