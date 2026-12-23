@@ -6,6 +6,7 @@ host (new projects, stopping containers) are queued as requests for the supervis
 
 Security: meant to listen on localhost only. Every POST must carry the per-start token that is
 embedded in the page (X-Koi-Token), so other sites in your browser can't drive it.
+kAI's terminal (a WebSocket) has its own checks: `api_kai.terminal`.
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from koi.web.common import ApiError, STATIC, _iso_local, _now, _part, _pid_alive
 from koi.web.api_board import COLUMN_LABELS, DISK_TTL, MERGE_STAGE_LABELS, _clock, _disk_cache, _disk_lock, _paused_digest, _tree_bytes, _waiting_ids, blocked_info, blocked_reason, board_columns, broken_row, disk_usage, merge_stage, overview, project_detail, project_summary, release_info, role_tag, run_row, ticket_detail, ticket_row  # noqa: F401 (re-exported)
 from koi.web.api_activity import MAX_SHOTS, SHOT_TYPES, _jobs_engine, _read_snapshot, _shots_dir, actions_view, commit_detail, decisions_view, history, jobs_view, models_view, overhead_view, resolve_action, run_job, shot_file, shots, sweeps_view, transcript  # noqa: F401 (re-exported)
 from koi.web.api_data import data_view
+from koi.web import api_kai
 from koi.web.api_proof import proof_file, proof_view  # noqa: F401 (re-exported)
 from koi.web.api_actions import _kind, _priority, detect_repo, device_action, post_action  # noqa: F401 (re-exported)
 from koi.web.api_settings import RESTART_COMMAND, SettingsError, _SKILL_ROLES_PATH, _machine_items, _role_map, _scope_of, _settings_for, _settings_target, _skills_project, save_settings, save_skill_role, settings_view, skills_view  # noqa: F401 (re-exported)
@@ -55,6 +57,7 @@ def queue_view(project: str | None) -> dict:
 
 # --------------------------------------------------------------------- HTTP
 GETS = [
+    (re.compile(r"/api/kai"), lambda m: api_kai.kai_view()),
     (re.compile(r"/api/actions"), lambda m: actions_view()),
     (re.compile(r"/api/sweeps"), lambda m: sweeps_view()),
     (re.compile(r"/api/projects/([^/]+)/workflow"), lambda m: workflow_view(m.group(1))),
@@ -215,6 +218,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
             path = urlparse(self.path).path
             if self._gate("GET", path):
                 return
+            if path == "/api/kai/ws":
+                on_lan = getattr(self.server, "koi_lan", False)
+                return api_kai.terminal(self, token, (lambda: self._device() is not None) if on_lan else None)
             try:
                 if path in ("/", "/index.html"):
                     html = (STATIC / "index.html").read_text().replace("__KOI_TOKEN__", token)

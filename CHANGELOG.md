@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-454: the dashboard server can start kAI, show its state and connect a browser to its terminal (`GET /api/kai`, `POST /api/kai/open`, WebSocket `/api/kai/ws`); the panel that uses it comes next. Only the dashboard's own page can open the terminal, on this computer or on a paired device, and revoking a device cuts its open terminals within seconds (docs/dashboard.md, "Who can open kAI's terminal").
 
 ## v0.10.35 (2026-12-23)
 - Merging blames nobody without a reason: merge tests that time out run again (after 3 timeouts you are asked) instead of sending the ticket back to a builder, and tests that fail on any merge run once more, alone, before the ticket goes back.

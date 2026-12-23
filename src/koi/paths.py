@@ -72,6 +72,11 @@ def kai_empty_file() -> Path:
     return state_dir() / "kai-empty"
 
 
+def kai_status_json() -> Path:
+    """Progress of the last kAI start the dashboard asked for (`koi.kai.requests`)."""
+    return state_dir() / "kai.json"
+
+
 def backup_archives_glob() -> str:
     """Name pattern, inside state_dir(), of the archives `koi.migrate` makes (old config and .env files)."""
     return "backup-*.tar.gz"

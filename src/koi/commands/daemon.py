@@ -107,6 +107,7 @@ def cmd_down(args) -> int:
     for _ in range(120):
         if not cli._pid_alive():
             print("koi stopped")
+            _stop_kai()  # again: koi may have finished starting it for the dashboard while it was stopping
             _stop_dashboard()
             return 0
         time.sleep(0.5)
