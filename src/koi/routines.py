@@ -4,6 +4,7 @@ Pure logic, no AI. `overview` describes every idle job (`koi.jobs`) and every en
 digest, weekly overhead line, release check, branch refresh, test sweep, ...) with its schedule, whether it is on
 (and if not, why and which setting turns it on), when it last ran and when it should run next. Engine routines
 write their outcome with `report` (store key `routine:<name>`, JSON); jobs keep their own `job:<name>` state.
+Deploys (`deploy-<env>`, `koi.deploy_jobs`) are listed and queued here too.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import json
 from dataclasses import dataclass
 from typing import Callable
 
-from koi import jobs
+from koi import deploy_jobs, jobs
 
 CHIPS = ("ok", "off", "failing", "never ran", "overdue")
 GRACE_HOURS = 1.0  # overdue = next run passed by more than half the interval plus this
@@ -249,11 +250,13 @@ def overview(engine, now=None) -> list[dict]:
                     "last_ok": st.get("last_ok"), "last_error": st.get("last_error"),
                     "duration_s": st.get("duration_s"), "runnable": r.runnable,
                     "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, r.every_hours, since, now)})
-    return out
+    return out + deploy_jobs.rows(engine.cfg, engine.store)
 
 
 def history(engine, name: str, limit: int = 20) -> list[dict]:
     """Newest first: store events of the routine's kinds (`job` events filtered by the job name)."""
+    if deploy_jobs.is_deploy(name):
+        return deploy_jobs.history(engine.cfg, engine.store, name, limit)
     if name in jobs.REGISTRY:
         kinds, prefix = ("job",), f"{name}:"
     elif name in BY_NAME:
@@ -270,8 +273,15 @@ def history(engine, name: str, limit: int = 20) -> list[dict]:
     return [{"ts": r[0], "kind": r[1], "message": r[2]} for r in rows]
 
 
-def run(engine, name: str) -> str:
-    """Start a runnable routine by hand; anything else raises ValueError."""
+def run(engine, name: str, running: bool | None = None) -> str:
+    """Start a runnable routine by hand; anything else raises ValueError. A deploy is only queued for the running
+    koi (`running`: whether it runs; None = as `state.json` says, for the dashboard)."""
+    if deploy_jobs.is_deploy(name):
+        if running is None:
+            from koi.kai import inside
+
+            running = inside.supervisor_pid() is not None
+        return deploy_jobs.queue(engine.cfg, engine.store, name, running)
     if name in jobs.REGISTRY:
         return jobs.run_now(engine, name)
     r = BY_NAME.get(name)

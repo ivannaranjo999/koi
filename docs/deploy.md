@@ -1,6 +1,6 @@
 # Deploys
 
-koi can deploy your project after a merge or a release: it runs your command on your machine, checks the result and tells you when something went wrong. No AI takes part. Asking for a deploy by hand (`koi job run deploy-<env>`) comes with the next update; until then an environment with `after: manual` does not start.
+koi can deploy your project after a merge or a release: it runs your command on your machine, checks the result and tells you when something went wrong. No AI takes part.
 
 ## Settings
 
@@ -47,11 +47,32 @@ While `koi up` runs, it compares the newest commit or release with the last one 
 
 - `after: merge`: a new commit on the work branch (`git.work_branch`). It does not matter how it got there: a merge by koi, a merge by hand and **a push by a person all count**, and so does the commit of a release. koi sees a push at its next fetch (`limits.remote_sync_minutes`).
 - `after: release`: a new highest `vX.Y.Z` tag, by koi or by a person. It waits until a running release is published. A deleted tag never brings back an older release.
-- `after: manual`: only when you ask.
+- `after: manual`: only when you ask (`koi job run deploy-<env>`).
 
 **First run.** A new environment, or one whose `after` you changed, does not deploy what is already there. It starts with the next merge or release. An environment you removed and added again counts as new.
 
 One deploy runs at a time per project. Commits that arrive meanwhile lead to one more deploy, of the newest commit. Pausing koi does not hold deploys back, just as it does not hold back merges; to stop them set `after: manual`. Commits that arrived while koi was not running are deployed when it starts.
+
+## See and retry deploys
+
+Each environment is a job named `deploy-<env>`. There is no `koi deploy` command.
+
+```sh
+koi job ls                    # every environment with its last result
+koi job show deploy-dev       # details and history
+koi job run deploy-dev        # deploy the newest commit (or release) again
+```
+
+`job run` only queues the request: the running `koi up` starts it within seconds, or when koi next starts. It is refused while a deploy of that environment runs or waits, and it does not wait for agents. For an `after: release` environment it asks y/N in a terminal (`--yes` skips the question; without a terminal it does not ask). It does not work inside kAI's container. The dashboard's Maintenance tab lists deploys too, with "Run now".
+
+A failed deploy is also an item of Needs you (ticket `DEPLOY`), listed by `koi todo` and `koi status`:
+
+```sh
+koi todo show DEPLOY dev      # commit, times and the end of the output
+koi todo done DEPLOY dev      # dismiss it without deploying
+```
+
+It disappears when a later deploy of that environment succeeds.
 
 ## What runs, and where
 
