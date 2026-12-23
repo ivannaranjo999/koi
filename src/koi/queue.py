@@ -79,6 +79,7 @@ CODES: dict[str, CodeInfo] = {
     "merge_check": CodeInfo("Merge is being verified", "merge", "🧪"),
     "parked_resolver": CodeInfo("Waiting for the conflict resolver", "merge", "🔧"),
     "ships_with": CodeInfo("Waits for its ships_with partners", "merge", "🔗"),
+    "approval": CodeInfo("Waits for your OK", "status", "✋"),
     "auto_merge_off": CodeInfo("Needs you to merge", "merge", "✋"),
     "merge_retry": CodeInfo("Merge will be retried", "merge", "🔀"),
     "no_branch": CodeInfo("Branch is missing", "merge", "⚠"),

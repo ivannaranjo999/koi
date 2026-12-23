@@ -141,7 +141,7 @@ def test_workflow_view_offers_presets_and_page_has_tab(web):
 
 def test_view_carries_legend_side_lanes_and_release_only_when_branches_differ(web):
     d = get(web, W)[1]
-    assert d["legend"]["agent"] == "an AI works on it" and set(d["legend"]) == {"agent", "automatic", "human"}
+    assert d["legend"]["agent"] == "an AI works on it" and set(d["legend"]) == {"agent", "automatic", "human", "approve"}
     assert [s["id"] for s in d["side_lanes"]] == ["needs_human", "paused"]
     assert [s["label"] for s in d["side_lanes"]] == ["Needs you", "Paused"]
     settings_mod.set_value("project", "webby", "git.work_branch", "main")  # same as release_branch

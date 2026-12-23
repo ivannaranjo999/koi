@@ -1,0 +1,101 @@
+"""Approve stages in the engine (T-464): ask a person for an OK, then pass the ticket on or send the answer back.
+
+`koi.gates` holds the question and records the decision; here only the ticket status follows from it. An answer is
+feedback, not a failure: no bounce, no failed attempt, no loop and no judgement of the model that did the work.
+"""
+
+from __future__ import annotations
+
+from koi import gates, proof
+from koi.board import Ticket
+from koi.engine_parts.common import BUILD_ROLES, _now
+from koi.workflow import Stage
+
+
+class ApprovalMixin:
+    @property
+    def approve_stages(self) -> tuple[str, ...]:
+        return tuple(s.id for s in self.cfg.workflow.stages if s.kind == "approve")
+
+    def approvals_tick(self) -> None:
+        """Every tick. Never raises; one bad ticket does not stop the others, and its error is recorded once."""
+        failed = self.__dict__.setdefault("_approval_errors", {})  # ticket id -> last error
+        for t in self.board.tickets():
+            try:
+                self._approval(t)
+                failed.pop(t.id, None)
+            except Exception as e:  # noqa: BLE001
+                error = f"could not handle the approval: {type(e).__name__}: {e}"
+                if failed.get(t.id) != error:
+                    failed[t.id] = error
+                    self.store.event("approval_error", error, t.id)
+
+    def _approval(self, t: Ticket) -> None:
+        g = gates.current(t)
+        if t.status not in self.approve_stages:
+            if g and t.status != "paused":  # a paused ticket comes back to its question
+                self._left_gate(t, g)
+            return
+        if self._answer_must_wait(t):
+            return
+        stage = self.cfg.workflow.get(t.status)
+        last = self.store.last_run(t.id, BUILD_ROLES)
+        run = last["id"] if last else None
+        mine = g if g and g.get("stage") == stage.id else None
+        if mine and mine["state"] == "answered" and not mine.get("handled"):
+            self._send_back(t, mine, stage)
+        elif mine and mine["state"] == "approved" and mine.get("run") == run:
+            self._decide("approval", "approved", f"{mine['id']}: you said OK", t.id, {"gate": mine["id"]})
+            self._pass(t, "", f"{stage.id}: you said OK ({mine['id']})")
+        elif mine and mine["state"] == "open" and mine.get("run") == run:
+            return
+        elif not (mine and mine["state"] != "approved") and (why := self._no_ok_needed(t, stage)):
+            # once asked, koi asks until there is an OK: a fix without screenshots does not slip through
+            self._decide("approval", "skipped", why, t.id)
+            self._pass(t, "", f"{stage.id}: no OK needed, {why}")
+        else:
+            self._ask(t, g, stage, run)
+
+    def _no_ok_needed(self, t: Ticket, stage: Stage) -> str:
+        """Why this stage does not ask about the ticket (`when`), or ''."""
+        if stage.when != "design" or t.role == "uiux":
+            return ""
+        latest = proof.latest(self._proofs(t.id)) or {}
+        if any(proof._kind(str(f.get("name") or "")) == "image" for f in latest.get("files") or []):
+            return ""
+        return "it is not design work (not a uiux ticket, no screenshots in its latest proof)"
+
+    def _ask(self, t: Ticket, before: dict | None, stage: Stage, run: int | None) -> None:
+        g = gates.new_gate(before, stage.id, stage.checklist, run, _now())
+        self.board.update(t.id, gate=g, log=f"waits for your OK ({g['id']})")  # first: a restart never asks twice
+        self._decide("approval", "asked", f"{g['id']} asks for your OK in {stage.id}", t.id, {"gate": g["id"], "run": run})
+        self.notify(gates.question(t, g), t.id, kind="needs_human")
+
+    def _answer_handoff(self, t: Ticket, g: dict) -> None:
+        said = "\n".join(f"> {line}" for line in str(g.get("text") or "").splitlines())
+        self.board.add_handoff(t.id, "coordinator", (
+            f"# {t.id} · coordinator\n## The person looked at the work and wants a change ({g['id']})\n{said}\n\n"
+            "## Next step\n- Make this change; it wins over the plan and earlier handoffs. Keep the rest of the work "
+            "on the branch.\n- Leave new proof (screenshots for anything visible): the person is asked again.\n"))
+
+    def _send_back(self, t: Ticket, g: dict, stage: Stage) -> None:
+        self._answer_handoff(t, g)
+        self.board.update(t.id, status=stage.on_fail, attempts=0, return_to=None, gate={**g, "handled": True},
+                          log=f"{stage.id}: your answer to {g['id']} goes to the agent, back to {stage.on_fail}")
+        self._decide("approval", "answered", f"{g['id']}: {g.get('text')}", t.id, {"gate": g["id"]})
+
+    def _left_gate(self, t: Ticket, g: dict) -> None:
+        """The ticket was moved out of its approve stage: nothing waits any more, and no answer gets lost."""
+        if g["state"] == "open":
+            self.board.update(t.id, gate={**g, "state": "closed"},
+                              log=f"{g['id']} closed: the ticket was moved to {t.status} without your OK")
+        elif g["state"] == "answered" and not g.get("handled"):
+            self._answer_handoff(t, g)
+            self.board.update(t.id, gate={**g, "handled": True})
+
+    def _queued_text(self, open_: list[Ticket]) -> str:
+        """The detail of `project_state` while work is queued: says so when all of it waits for an OK."""
+        gated = self.approve_stages
+        if any(t.status in self.active + self.human_stages and t.status not in gated for t in open_):
+            return "work queued"
+        return f"{sum(t.status in gated for t in open_)} ticket(s) wait for your OK"

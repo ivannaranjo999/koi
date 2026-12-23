@@ -266,8 +266,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi release`",
                     {"choices": ("auto", "manual")}),
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
-        "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only needs_human ones "
-                                      "older than this many hours remain (0 = off)", {"min": 0}),
+        "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only ones waiting for "
+                                      "you (needs_human, approval gates) older than this many hours remain (0 = off)", {"min": 0}),
         "release_max_wait_days": ("float", "git", "release finished work anyway after it waited this many days without a "
                                   "clear release signal (docs-only or unclear; 0 = never force)", {"min": 0}),
         "release_debounce_minutes": ("float", "git", "after a merge wait this many minutes before a finished-feature "

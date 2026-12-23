@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-464: a workflow stage of `kind: approve` holds a ticket until you say OK or answer what to change, with a checklist and `when: all | design`. The new preset `design` is `lean` plus that stop for design work. The commands that answer (`koi todo done` and `koi todo answer`) come with the next ticket (docs/workflow.md#approval-gates).
 
 ## v0.10.45 (2026-12-23)
 - After a Claude usage reset koi goes on by itself: while it waits for usage it looks again, and once an hour it asks Claude for the real numbers with one tiny request, because `/usage` can go on showing the old ones. `koi resume --force` does that at once, and `koi usage` shows the corrected numbers.

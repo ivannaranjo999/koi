@@ -26,7 +26,13 @@ def _workflow_table(wf: w.Workflow) -> str:
         rows.append((s.id, w.lane_label(s.id, wf), s.title, s.kind, ",".join(s.roles) or "-", s.on_pass, s.on_fail, s.model,
                      s.tool or "-"))
     widths = [max(len(r[i]) for r in rows) for i in range(len(rows[0]))]
-    return "\n".join("  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip() for r in rows)
+    lines = ["  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip() for r in rows]
+    for s in wf.stages:
+        if s.kind == "approve":
+            lines.append(f"{s.id} asks for your OK on {'design tickets' if s.when == 'design' else 'every ticket'}"
+                         f" (when: {s.when or 'all'})" + ("; checklist:" if s.checklist else ""))
+            lines += [f"  - {item}" for item in s.checklist or []]
+    return "\n".join(lines)
 
 
 def cmd_workflow_show(args) -> int:

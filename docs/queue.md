@@ -115,6 +115,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `check_waiting` | nothing else holds its full check, it starts when its turn comes (e.g. its branch is being updated); `text` has its number in the merge queue |
 | `check_retry` | its full check starts again shortly (it timed out, or Docker was down) |
 | `no_role` | the stage has no agent |
+| `approval` | an approve stage waits for your OK; `text` has the gate id and the commands |
 | `status:<status>` | e.g. `status:needs_human`: a person must move it on |
 
 ### Merge and release codes (T-330)
