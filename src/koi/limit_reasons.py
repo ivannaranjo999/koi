@@ -69,7 +69,7 @@ def _numbers(entries: list[dict[str, Any]]) -> str:
 
 def summary(entries: Any) -> dict[str, Any] | None:
     """The main limit of `held` facts: `code`, `label`, `text` (label and numbers), `count` (tickets it holds),
-    `settings` and `also` `also` (the labels; None when no limit holds a ticket."""
+    `settings` and `also` (labels of the other limits). None when no limit holds a ticket."""
     groups: dict[str, list[dict[str, Any]]] = {}
     for e in entries if isinstance(entries, list) else []:
         if isinstance(e, dict) and e.get("code"):
