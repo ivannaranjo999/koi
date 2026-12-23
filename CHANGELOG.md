@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-430: `koi doctor` checks your local AI server when a project uses `local-ai`: it answers, `local.model` is there, agent containers can reach it, and a tiny prompt gets a reply; each problem comes with its fix. New guide for Ollama, model choice and other servers (docs/local-ai.md).
 - T-429: new agent tool `local-ai`: runs agents on your own OpenAI-compatible server (Ollama, llama.cpp, LM Studio, vLLM) through the Codex CLI, as the main `tool`, the `fallback_tool` while Claude is paused, or the tool of chosen stages. Set `local.model` (and `local.base_url`, `local.wire_api`); runs cost 0, never wait for the Claude usage gate and stop at `tool_limits.local-ai.runs_per_day`. Agent containers now reach the host as `host.docker.internal` on Linux too. `tool_limits` now also counts and stops fallback runs, and the merge-conflict resolver of a project on codex or local-ai follows that tool's caps instead of Claude's usage (docs/executors.md).
 
 ## v0.10.32 (2026-12-23)

@@ -58,6 +58,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Roles, brain, skills](docs/roles.md): override and custom roles, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
+- [Local AI](docs/local-ai.md): run agents on your own hardware with Ollama or another OpenAI-compatible server
 - [Commands and Telegram](docs/cli.md)
 - [kAI](docs/kai.md): `koi chat`, the assistant for using koi: what it can see and do, its container and model
 - [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi config`

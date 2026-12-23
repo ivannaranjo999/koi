@@ -66,6 +66,7 @@ Check flags with `codex exec --help` for your installed version.
 ## local-ai
 Runs on a model on your own hardware: the Codex CLI is the agent loop and talks to one OpenAI-compatible server
 (Ollama, llama.cpp, LM Studio, vLLM). Everything is set in koi; no file in your home is read.
+Setup guide, model choice and the `koi doctor` checks: [Local AI](local-ai.md).
 
 ```yaml
 local:
