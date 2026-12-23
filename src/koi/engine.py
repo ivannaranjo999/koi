@@ -57,13 +57,14 @@ from koi.engine_parts.mcp_gate import McpGateMixin
 from koi.engine_parts.merge_lane import MergeLaneMixin
 from koi.engine_parts.queue_state import QueueStateMixin
 from koi.engine_parts.damage_gate import DamageGate
+from koi.engine_parts.questions import QuestionsMixin
 from koi.engine_parts.proof_gate import ProofGate
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
-             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate):
+             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -254,6 +255,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self._poll_bot, "reading Telegram"),
                     (self.check_runs, "checking runs"),
                     (self.poll_background, "finishing merges"),
+                    (self._process_answers, "reading answers"),
                     (self.resume_checks, "starting full checks"),
                     (self.sync_remote, "updating in-flight branches"),
                     (self.runner_gate_tick, "probing Docker"),
@@ -316,16 +318,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
         self.stop_runs(pause=False)
-        stop = getattr(self.runner, "stop_command", lambda name: None)
-        self.background.cancel_all(lambda key: stop(key.replace("merge:", "merge-", 1).replace("rules:", "merge-", 1))
-                                   if not key.startswith(("refresh:", "sweep:")) else None)
-        for tid in list(self._refreshing):
-            shutil.rmtree(self.cfg.runs_dir / f"integrate-{tid}", ignore_errors=True)
-        self._refreshing.clear()
-        self._sweep_jobs.clear()
-        for c in self._merges.values():  # tickets stay ready_to_merge: the next start merges them again
-            shutil.rmtree(c["ws"], ignore_errors=True)
-        self._merges.clear()
+        self.stop_background()
         self.notify("koi stopped", push=False)
 
     def stop_runs(self, pause: bool = True) -> int:

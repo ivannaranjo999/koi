@@ -67,7 +67,7 @@ def run_row(r) -> dict:
         "id": r["id"], "ticket": r["ticket_id"], "role": r["role"], "model": r["model"], "status": r["status"],
         "outcome": r["outcome"], "started": _iso_local(r["started_at"]), "ended": _iso_local(r["ended_at"]),
         "cost": round(r["cost_usd"] or 0, 4), "turns": r["num_turns"], "summary": r["summary"],
-        "model_reason": r["model_reason"],
+        "model_reason": r["model_reason"], "effort": r["effort"],
         "input_tokens": (r["input_tokens"] or 0) + (r["cache_read_tokens"] or 0), "output_tokens": r["output_tokens"],
     }
 

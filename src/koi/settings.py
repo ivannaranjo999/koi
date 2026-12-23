@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, executors, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, effort as effort_mod, executors, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -66,6 +66,7 @@ GROUPS = {
 NOT_SETTINGS = {
     ("RoleConfig", "tools"): "tool allow-lists: edit with `koi config edit`",
     ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
+    ("ModelsConfig", "effort"): "generated keys models.effort.<role>.<complexity>",
     ("ModelsConfig", "learning"): "generated keys models.learning.<name> (see _LEARNING)",
     ("GitConfig", "conflict_rules"): "list of {glob, command} mappings: edit with `koi config edit`",
 }
@@ -145,6 +146,8 @@ def label_for(key: str) -> str:
         return f"{parts[1].capitalize()}: {parts[2].replace('_', ' ')}"
     if key.startswith("models.routing.") and len(parts) == 4:
         return f"{parts[2].capitalize()}, {parts[3]} tickets: model tier"
+    if key.startswith("models.effort.") and len(parts) == 4:
+        return f"{parts[2].capitalize()}, {'bugs' if parts[3] == effort_mod.BUG else parts[3] + ' tickets'}: thinking effort"
     text = " ".join(parts[1:] if len(parts) > 1 else parts).replace("_", " ")
     return text[:1].upper() + text[1:]
 
@@ -379,8 +382,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
     "planner": (config_mod.PlannerConfig, {
         "questions": ("enum", "planner", "may planner questions hold a ticket: auto (the planner decides per question), "
-                      "never_wait (work starts on the default answer), always_wait (work waits for your answer); "
-                      "used once koi asks these questions", {"choices": config_mod.QUESTION_MODES}),
+                      "never_wait (work starts on the default answer), always_wait (work waits for your answer)",
+                      {"choices": config_mod.QUESTION_MODES}),
     }),
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
@@ -461,6 +464,13 @@ def _build_registry() -> dict[str, Setting]:
             out.append(Setting(f"models.routing.{role}.{complexity}", "project", "enum", routing[role][complexity],
                                "model tier this role uses for tickets of this complexity", "models",
                                choices=config_mod.TIERS, family="models.routing.<role>.<complexity>"))
+    for role, row in effort_mod.default_table().items():
+        for size, level in row.items():
+            out.append(Setting(f"models.effort.{role}.{size}", "project", "enum", level,
+                               "how hard this role thinks on tickets of this complexity (`claude --effort`; other tools ignore it); "
+                               "`default` passes nothing. `bug` exists for planner and builder and replaces the size for bug "
+                               "tickets. Sensitive tickets and escalated runs never go below `default`", "models",
+                               choices=effort_mod.LEVELS, family="models.effort.<role>.<complexity>"))
     for role in config_mod.ROLES:
         base = config_mod.DEFAULT_ROLES[role]
         for name, spec in _ROLE_FIELDS.items():

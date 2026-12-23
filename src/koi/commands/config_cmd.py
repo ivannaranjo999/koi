@@ -10,6 +10,7 @@ from koi import paths
 from koi import places
 from koi import prompt
 from koi import cli
+from koi.kai import inside
 
 
 # ------------------------------------------------------------------ koi config
@@ -120,7 +121,7 @@ def _config_rows(args, group: str | None):
         info = settings.resolve(project, s.key)
         origin = info["origin"]
         if s.secret:
-            value, default = ("set" if info["set"] else "not set"), "-"
+            value, default = inside.secret_state(info["set"]), "-"
         else:
             raw, origin = places.detected(repo, s.key, info["value"], origin, verify)
             value = settings.show(raw)
@@ -225,14 +226,14 @@ def _config_menu(args) -> int:
             print("these are project settings: pass -p NAME or run inside a project's repo")
             return 1
         infos = [settings.get(*_setting_scope(args, s), s.key) for s in items]
-        labels = [f"{s.key} = {('set' if i['set'] else 'not set') if s.secret else settings.show(i['value'])}"
+        labels = [f"{s.key} = {inside.secret_state(i['set']) if s.secret else settings.show(i['value'])}"
                   for s, i in zip(items, infos)]
         k = prompt.choose("Which setting?", labels)
         s, info = items[k], infos[k]
         scope, name = _setting_scope(args, s)
         print(f"\n{s.key}: {s.help}")
         if s.secret:
-            print(f"  currently {'set' if info['set'] else 'not set'} in {settings.file_for(scope, name)}")
+            print(f"  currently {inside.secret_state(info['set'])} in {settings.file_for(scope, name)}")
         else:
             print(f"  current: {settings.show(info['value'])}   default: {settings.show(s.default)}")
             allowed = settings._allowed(s).replace(" \\|", ",")
@@ -240,6 +241,8 @@ def _config_menu(args) -> int:
                 print(f"  allowed: {allowed}")
         action = prompt.choose("What now?", ["set a new value", "reset to the default", "cancel"])
         try:
+            if s.secret and action != 2:
+                inside.check_secret(s.key, name)
             if action == 0:
                 if s.secret:
                     try:
@@ -303,9 +306,11 @@ def cmd_config(args) -> int:
             else:
                 info = settings.resolve(name if scope in ("project", "secret_project") else None, s.key)
                 origin = info["origin"]
-            text = ("set" if info["set"] else "not set") if s.secret else settings.show(info["value"])
+            text = inside.secret_state(info["set"]) if s.secret else settings.show(info["value"])
             print(f"{text}\t{origin}" if args.show_origin else text)
             return 0
+        if s.secret:
+            inside.check_secret(s.key, name)
         if action == "unset":
             _changed(settings.reset_to_default(scope, name, s.key), s)
             return 0

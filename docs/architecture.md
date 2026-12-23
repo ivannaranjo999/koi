@@ -5,6 +5,7 @@
 | path | purpose |
 | --- | --- |
 | `src/koi/engine.py` | hub: `Engine`, tick loop, state, shutdown, re-exports of `common.py` names |
+| `effort.py`, `effortstats.py` | thinking effort per role and ticket size: levels, defaults, choice; how each level did and suggestions |
 | `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing (re-exported by `config.py`) |
 | `plan_queue.py` | `plan_queue`: which fresh backlog tickets may be planned now and which wait (re-exported by `ops.py`) |
 | `agent_output.py` | checks of files an agent wrote (planner ticket files) before koi acts on them; no engine import |
@@ -16,6 +17,7 @@
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
 | `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `checks.py`, `verdicts.py` | run lifecycle, stage outcomes, full check, verdicts |
 | `engine_parts/builder.py` | `BuilderMixin`: what happens after a lean builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
+| `runners/containers.py` | container names, ownership labels and removal of leftover containers (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |
@@ -26,10 +28,11 @@
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
 | `damage.py`, `damage_report.py`, `store_damage.py` | the damage of one diff (git only); reverts, later bugs and totals per ticket and model, `harm` for the model choice; the `damage` table |
+| `engine_parts/questions.py`, `questions.py`, `answers.py` | `QuestionsMixin`: stores planner questions and acts on answers; the rules (pure); the board write of an answer |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
 | `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
-| `kai/` | the kAI assistant: its home `~/.koi/kai` (brief, permissions), see [kAI](kai.md) |
+| `kai/` | the kAI assistant: its home `~/.koi/kai` (`home.py`, `permissions.py`), setup mode for `koi init` (`setup.py`, `setup_prompt.md`; the command's flow is `commands/init_cmd.py`), the `koi-kai` container (`container.py`), what it can see (`mounts.py`), the check from inside (`guard.py`) its start script (`session.sh`, `tmux.conf`), and the `koi` command inside it: what works there (`inside.py`) and its `koi doctor` (`doctor.py`), see [kAI](kai.md) |
 | `brainmaint.py`, `brainpaths.py`, `mdcode.py` | brain checks and fixes without AI; new path of a moved file from git; markdown without its code (pure) |
 | `mcp_cli.py`, `mcp_assign_cli.py`, `mcp_import_cli.py` | `koi mcp`: shared helpers, dispatch and add/edit/remove; `assign`; `import` (the last two call the shared helpers as `mcp_cli._x`) |
 

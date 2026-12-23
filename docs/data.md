@@ -19,6 +19,8 @@ Relative paths are relative to the project repo; `~` is your home.
 - `rw`: the original, writable. Only with `runner.mounts_rw: true` in the project's own config (it cannot be set machine-wide, and a hand-written `defaults:` entry is ignored); otherwise it becomes `ro`.
 
 ## Detection at `koi init`
+When `koi init` opens [kAI](kai.md#setup-mode-koi-init), it does not ask this: what it found is saved as the open item "Choose data for agents" (`koi todo show DATA A1`), and kAI goes through it with you.
+
 `koi init` (and `koi project add`) looks for data the project uses, without AI (`src/koi/datadetect.py`):
 - untracked and ignored files: SQLite files (`*.db`, `*.sqlite`, `*.sqlite3`, checked by their header) and folders named `data`, `var`, `instance`, `storage`, `uploads` or `media` (at most 2000 files looked at);
 - strings in tracked `*.py`, `*.js`, `*.ts`, `*.toml`, `*.yaml`, `*.yml`, `*.json` and `*.ini` files (at most 300 files of up to 200 KB): `sqlite:///...`, `file:....db`, bind volumes in `docker-compose*.yml`, and absolute paths that exist on this machine.

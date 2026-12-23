@@ -31,19 +31,21 @@ Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents 
 ```sh
 claude setup-token                # subscription: you'll paste this token into ~/.koi/config/secrets.env
 koi project new habit-tracker --idea "A web app to track daily habits with streaks"
-#   or, for an existing repo:  cd ~/Code/your-project && koi init
+#   or, in your own repo (an empty one works too):  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
 open http://localhost:7777
 ```
 
 (`koi system image build` builds the agent image again if the installer skipped it because Docker was not running. More on the image, `koi init`, hand-edited tickets and the runners: [Getting started](docs/getting-started.md).)
 
-From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram.
+`koi init` registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI).
+
+From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
 
 ## How it works
 
 - **The default pipeline is `lean`** (one builder session and a cheap diff review); `workflow: standard` keeps planner, programmer, reviewer and tester ([presets](docs/workflow.md#workflow-presets-standard-lean-solo-strict-docs-only)).
-- **The planner is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only about money, security, legal, privacy, or irreversible or public actions.
+- **The planner is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only when a wrong guess is costly or permanent, and only that ticket waits; for other questions work goes on with a default you can still change ([planner questions](docs/workflow.md#planner-questions-and-assumptions)).
 - **Planning is just in time**, models are picked per ticket, and runs are paced around your usage limits or API budget ([workflow](docs/workflow.md)).
 - **koi merges by itself** once review, tests and the full check pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the programmer) and releases are tagged for you ([merging](docs/merging.md)).
 - **No AI in the coordinator.** Plain code does the scheduling, git work and budgets.
@@ -57,7 +59,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Dashboard and phone access](docs/dashboard.md)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
 - [Commands and Telegram](docs/cli.md)
-- [kAI](docs/kai.md): the assistant's home folder and model (in progress)
+- [kAI](docs/kai.md): `koi chat`, the assistant for using koi: what it can see and do, its container and model
 - [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi config`
 - [Issue mirror and where koi keeps things](docs/storage.md)
 - [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Testing](docs/testing.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)

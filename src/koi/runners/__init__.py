@@ -39,6 +39,7 @@ class RunSpec:
     mounts: list[tuple[str, str, bool]] = field(default_factory=list)
     app_command: str = ""  # the project's app, started before the agent (docker only, `koi.runners.app`)
     app_url: str = ""
+    effort: str = ""  # thinking effort level; "" = the tool's default (only executors with `effort = True` use it)
 
 
 @dataclass
@@ -58,6 +59,7 @@ class Runner(Protocol):
     def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None,
                     cpus: str | None = None) -> tuple[int, str]: ...
     def stop_command(self, name: str) -> None: ...
+    def stop_commands(self) -> None: ...
 
 
 def write_script(spec: RunSpec, root: str, start_app: bool = False) -> Path:
@@ -95,4 +97,4 @@ def make(cfg: Config) -> Runner:
         return LocalRunner()
     from koi.runners.docker import DockerRunner
 
-    return DockerRunner(cfg.runner)
+    return DockerRunner(cfg.runner, cfg.name)

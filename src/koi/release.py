@@ -407,7 +407,7 @@ def ask_model(prompt: str, model: str, timeout: int = 90, claude_bin: str = "cla
     with tempfile.TemporaryDirectory(prefix="koi-release-") as tmp:
         proc = subprocess.run(
             [claude_bin, "-p", prompt, "--model", model, "--output-format", "json", "--no-session-persistence",
-             "--max-turns", "1"],
+             "--max-turns", "1", "--effort", "low"],
             capture_output=True, text=True, timeout=timeout, cwd=tmp, env=usage_env(dict(os.environ)))
     data = json.loads(proc.stdout)
     if data.get("is_error"):

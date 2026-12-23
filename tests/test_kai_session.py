@@ -1,0 +1,115 @@
+"""session.sh with fake `claude` and `tmux` (T-451)."""
+
+import os
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from kai_helpers import write
+from koi import kai
+
+SCRIPT = Path(kai.__file__).resolve().parent / "session.sh"
+
+
+@pytest.fixture
+def box(tmp_path, monkeypatch):
+    """A KOI_HOME `.koi` with HOME inside it, and a bin/ first on PATH."""
+    home = tmp_path / "my_user" / ".koi"
+    (home / "kai").mkdir(parents=True)
+    monkeypatch.setenv("KOI_HOME", str(home))
+    monkeypatch.setenv("HOME", str(home / "kai"))
+    monkeypatch.setenv("KOI_KAI_MODEL", "opus")
+    monkeypatch.setenv("LOG", str(tmp_path / "log"))
+    monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
+    return tmp_path, home
+
+
+def fake(base, name, body):
+    write(base / "bin" / name, f"#!/bin/bash\n{body}\n").chmod(0o755)
+
+
+def run_chat(home, enters, *prompt):
+    """Press Enter `enters` times, then close the terminal."""
+    with subprocess.Popen(["bash", str(SCRIPT), "chat", *prompt], cwd=home, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, text=True) as p:
+        p.stdin.write("\n" * enters)
+        p.stdin.flush()
+        seen = ""
+        while seen.count("Press Enter to start kAI again") <= enters:
+            seen += p.stdout.read(1)
+        p.kill()
+
+
+def make_chat(home):
+    folder = "".join(c if c.isascii() and c.isalnum() else "-" for c in str(home))
+    write(home / "kai/.claude/projects" / folder / "1.jsonl", "{}")
+
+
+def test_continue_only_with_a_chat_for_this_folder(box):
+    base, home = box
+    fake(base, "claude", 'echo "$@" >> "$LOG"')
+    write(home / "kai/.claude/projects/-other/1.jsonl", "{}")
+    run_chat(home, 0)
+    make_chat(home)
+    run_chat(home, 1)
+    assert (base / "log").read_text().splitlines() == ["--model opus"] + ["--model opus --continue"] * 2
+
+
+def test_a_chat_that_cannot_continue_does_not_block_a_new_one(box):
+    base, home = box
+    make_chat(home)
+    fake(base, "claude", 'echo "$@" >> "$LOG"; [ $# = 2 ]')
+    run_chat(home, 1)
+    assert (base / "log").read_text().splitlines() == ["--model opus --continue", "--model opus"]
+
+
+def test_a_prompt_starts_a_new_chat_once(box):
+    base, home = box
+    make_chat(home)
+    fake(base, "claude", 'printf "%s|" "$@" >> "$LOG"; echo >> "$LOG"')
+    run_chat(home, 1, "set up $(touch pwned) 'x'\"")
+    assert (base / "log").read_text().splitlines() == [
+        "--model|opus|set up $(touch pwned) 'x'\"|", "--model|opus|--continue|"]
+    assert not (home / "pwned").exists()
+
+
+def test_a_prompt_that_was_never_seen_is_kept(box):
+    base, home = box
+    make_chat(home)
+    fake(base, "claude", 'echo "$@" >> "$LOG"; false')
+    run_chat(home, 1, "set up")
+    assert (base / "log").read_text().splitlines() == ["--model opus set up"] * 2
+
+
+def start(home):
+    return subprocess.run(["bash", str(SCRIPT)], cwd=home, capture_output=True, text=True, timeout=15)
+
+
+TMUX = 'echo "$@" >> "$LOG"; case " $* " in *" has-session "*) [ ! -e "$LOG.end" ];; esac'
+
+
+def test_a_visible_secret_never_starts_claude(box):
+    base, home = box
+    fake(base, "tmux", TMUX)
+    write(home / "config/secrets.env")
+    assert start(home).returncode == 1
+    assert not (base / "log").exists()
+
+
+def test_a_secret_that_appears_ends_the_container(box):
+    base, home = box
+    env = home / "config/projects/new.env"
+    fake(base, "tmux", TMUX + f'\ncase " $* " in *" new-session "*) mkdir -p {env.parent}; echo A=1 > {env};; esac')
+    p = start(home)
+    assert p.returncode == 1 and "new.env" in p.stderr
+    first = (base / "log").read_text().splitlines()[0]
+    assert "new-session -d -s kai" in first and first.endswith("session.sh chat")
+
+
+def test_the_end_of_tmux_ends_the_container(box):
+    base, home = box
+    fake(base, "tmux", TMUX)
+    write(base / "log.end", "")
+    p = start(home)
+    assert p.returncode == 1 and "tmux session ended" in p.stderr

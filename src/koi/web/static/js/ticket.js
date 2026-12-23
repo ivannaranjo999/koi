@@ -36,7 +36,7 @@ async function openTicket(project, id){
     const sel = prioSelect("Ticket priority", t.priority);
     prio = el("div",{class:"row"}, sel, el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/priority`,{priority:Number(sel.value)})},"Set priority"));
   }
-  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model, r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
+  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   const [front, body] = splitFront(t.text);
   const needs = (blocked||prio||kindRow) ? [blocked, prio, kindRow] : [el("p",{class:"muted"},"Nothing: no decision is waiting for you.")];
   const tr = t.runs.length ? el("div",{class:"scrollx"}, runs) : el("p",{class:"muted small"},"No runs yet.");
@@ -180,9 +180,20 @@ async function loadModels(){
   const scores = rowsTable(["role","tool","model","complexity","risk","runs (judged/total)","success","avg cost","avg tokens"],
     rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.tool), el("td",{},r.model), el("td",{},r.complexity||"-"), el("td",{},r.risk||"-"),
       el("td",{},r.judged<min ? `${r.judged} of ${min} judged runs needed (too few samples; ${r.total} total)` : `${r.judged}/${r.total}`), el("td",{},r.success_rate==null?pct(r.success_rate):miniMeter(r.success_rate, `success rate of ${r.model} for ${r.role}`)), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens))), "Model scores", "No judged runs yet. Tick \"show unused\" to see every row.");
-  const picks = rowsTable(["role","complexity","risk","would pick now","why"],
-    d.picks.map(p=>el("tr",{}, el("td",{},p.role), el("td",{},p.complexity||"-"), el("td",{},p.risk||"-"), el("td",{},p.model), el("td",{},p.reason))), "Models koi would pick now", "No picks yet.");
-  pane.replaceChildren(el("h2",{},"Scores"), intro, scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks);
+  const picks = rowsTable(["role","complexity","risk","would pick now","effort","why"],
+    d.picks.map(p=>el("tr",{}, el("td",{},p.role), el("td",{},p.complexity||"-"), el("td",{},p.risk||"-"), el("td",{},p.model), el("td",{},p.effort||"-"), el("td",{},p.reason))), "Models koi would pick now", "No picks yet.");
+  pane.replaceChildren(el("h2",{},"Scores"), intro, scores, el("h2",{style:"margin-top:18px"},"Would pick now"), picks, ...effortNodes(d.effort, pct));
+}
+// Success, sent-back runs, cost and tokens per thinking effort level, with koi's suggestions (T-393).
+function effortNodes(e, pct){
+  const rows = e.rows.filter(r=>state.modelsShowUnused||r.judged);
+  const out = [el("h2",{style:"margin-top:18px"},"Thinking effort"),
+    el("p",{class:"muted small"},"Last 90 days. \"default\" is Claude's own level. \"Sent back\" counts runs that a later stage refused. Change a level under Settings, models.effort.")];
+  if (e.suggestions.length) out.push(el("ul",{}, ...e.suggestions.map(s=>el("li",{}, `${s.reason}. Suggested: `, el("code",{},`${s.key} = ${s.value}`)))));
+  out.push(rowsTable(["role","size","risk","model","effort","runs (judged/total)","success","sent back","avg cost","avg tokens"],
+    rows.map(r=>el("tr",{}, el("td",{},r.role), el("td",{},r.size||"-"), el("td",{},r.risk), el("td",{},r.model), el("td",{},r.effort), el("td",{},`${r.judged}/${r.total}`),
+      el("td",{},pct(r.success_rate)), el("td",{},r.sent_back), el("td",{},r.avg_cost==null?"-":money(r.avg_cost)), el("td",{},r.avg_tokens==null?"-":r.avg_tokens))), "Thinking effort", "No judged runs yet."));
+  return out;
 }
 
 // ---- Maintenance tab: every routine from /api/projects/<n>/jobs (routines.overview), "Run now" posts to .../jobs/<name>/run.

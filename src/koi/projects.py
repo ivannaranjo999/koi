@@ -7,6 +7,8 @@ import json
 import subprocess
 from pathlib import Path
 
+import yaml
+
 from koi import coauthor, config as config_mod, paths
 from koi.board import Board
 
@@ -14,6 +16,10 @@ NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
 
 
 class ProjectError(ValueError):
+    pass
+
+
+class ProjectExists(ProjectError):
     pass
 
 
@@ -57,6 +63,16 @@ def ensure_union_changelog(repo: Path) -> bool:
         return False
 
 
+def _yaml_text(text: str) -> str:
+    """`text` as a YAML value: as it is when that reads back the same, else quoted (`: `, ` #`, line breaks)."""
+    try:
+        if yaml.safe_load(f"x: {text}") == {"x": text}:
+            return text
+    except yaml.YAMLError:
+        pass
+    return yaml.safe_dump(text, default_style='"', allow_unicode=True, width=float("inf")).strip()
+
+
 def init_project(repo: Path, name: str | None = None, billing: str = "subscription", runner: str = "docker",
                  auto_merge: bool = False, verify: str | None = None, base_branch: str = "main",
                  work_branch: str | None = "koi/dev") -> Path:
@@ -66,10 +82,10 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
     name = check_name(name or repo.name)
     cfg_path = paths.project_config(name)
     if cfg_path.exists():
-        raise ProjectError(f"project {name!r} already exists at {cfg_path}")
+        raise ProjectExists(f"project {name!r} already exists at {cfg_path}")
     cfg_path.parent.mkdir(parents=True, exist_ok=True)
     cfg_path.write_text(config_mod.TEMPLATE.format(
-        name=name, repo=repo, billing=billing, runner=runner, release_branch=base_branch,
+        name=name, repo=_yaml_text(str(repo)), billing=billing, runner=runner, release_branch=base_branch,
         work_branch=work_branch or base_branch,
         auto_merge="true" if auto_merge else "false", verify=json.dumps(verify) if verify else "null"))
     paths.ensure_secret_file(paths.project_env(name), PROJECT_ENV)
