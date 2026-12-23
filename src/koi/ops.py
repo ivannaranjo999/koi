@@ -11,7 +11,7 @@ import json
 from typing import Any
 
 from koi import brain as brain_mod
-from koi import gitops, human_actions, mcp_report
+from koi import deploy_jobs, gitops, human_actions, mcp_report
 from koi import pause as pause_mod
 from koi import pause_check
 from koi import times
@@ -211,12 +211,12 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     if any(tot[k]["count"] for k in CONFLICT_KINDS[1:]):
         lines.append("merges: " + ", ".join(f"{k} {v['count']}" + (f" (${v['cost']:.2f})" if v["cost"] else "")
                                             for k, v in tot.items()))
-    mine = open_human_actions(board)
+    mine = open_human_actions(board) + deploy_jobs.todo_rows(cfg, store)
     if mine:
         lines.append("Needs you:")
         for t, a in mine:
             lines.append(f"  {t.id} {a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}"
-                         f"  (koi todo done {t.id} {a['id']})")
+                         f"  ({a['how'] if t.id == deploy_jobs.TICKET else 'koi todo done ' + t.id + ' ' + a['id']})")
     broken = board.broken()
     if broken:
         lines.append("broken tickets (koi skips them):")

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Deploys are jobs: `koi job ls|show|run deploy-<env>` lists and retries them, and a failed deploy is a `DEPLOY` item in `koi todo` and `koi status`.
 - T-461: koi runs the deploys in `commands.deploy` on your machine: after a merge, after a release, then the health check. It tells you when one fails and never tries the same commit again by itself. New settings never deploy what is already there. Environments you set before this version are live now, from the next merge or release on (docs/deploy.md).
 
 ## v0.10.48 (2026-12-23)
