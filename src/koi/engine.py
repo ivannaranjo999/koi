@@ -59,6 +59,7 @@ from koi.engine_parts.merge_lane import MergeLaneMixin
 from koi.engine_parts.queue_state import QueueStateMixin
 from koi.engine_parts.damage_gate import DamageGate
 from koi.engine_parts.questions import QuestionsMixin
+from koi.engine_parts.activity import ActivityMixin
 from koi.engine_parts.approvals import ApprovalMixin
 from koi.engine_parts.proof_gate import ProofGate
 
@@ -67,7 +68,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin,
-             DeployMixin, ApprovalMixin):
+             DeployMixin, ApprovalMixin, ActivityMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg

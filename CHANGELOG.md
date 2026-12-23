@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Checks, merges, branch updates, command stages, deploys and idle jobs now show as running: in `koi ls --queue` and the dashboard Queue (counted apart from the agents, e.g. `2 of 2, 1 check, 1 merge`), as a blue `no AI` badge on the board card, and in the notes of `koi status` and `koi ls` (T-441).
 - Dashboard: Approve or Answer a ticket that waits for your OK next to its screenshots, and Try again or Dismiss a failed deploy (T-466).
 - Deploys are jobs: `koi job ls|show|run deploy-<env>` lists and retries them, and a failed deploy is a `DEPLOY` item in `koi todo` and `koi status`.
 

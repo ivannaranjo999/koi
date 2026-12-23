@@ -93,6 +93,8 @@ def in_flight(cfg, store, board, all_open: bool = False) -> str:
 
     notes = _queue_notes(queue_mod.load(store))
     for r in store.active_runs():
+        if r["role"] == "command":  # a command stage: the snapshot names it by its stage, as koi ls does
+            continue
         notes[r["ticket_id"]] = f"running: {r['role']} (run {r['id']})"
     rows = [t for t in board.tickets() if t.status != "done" and (all_open or t.status not in QUIET)]
     notes = with_waits(notes, rows)

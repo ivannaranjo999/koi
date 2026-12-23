@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import threading
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Callable
 
@@ -173,14 +174,16 @@ def _run(engine, job: Job, now: dt.datetime) -> str:
     return f"{job.name}: {'ok' if ok else 'failed'}: {result}"
 
 
-def run_due(engine, now: dt.datetime | None = None) -> str | None:
-    """Run the first due job (at most one, none while an agent run is active). Returns its event text or None."""
+def run_due(engine, now: dt.datetime | None = None, showing: Callable | None = None) -> str | None:
+    """Run the first due job (at most one, none while an agent run is active). Returns its event text or None.
+    `showing(kind, name=...)`: a context manager around the run, so the queue lists it (`Engine.showing`)."""
     now = now or utcnow()
     if not engine.cfg.jobs.enabled or engine.store.active_runs() or _any_running(engine, now):
         return None
     for job in list(REGISTRY.values()):
         if due(engine, job, now):
-            return _run(engine, job, now)
+            with showing("job", name=job.name) if showing else nullcontext():
+                return _run(engine, job, now)
     return None
 
 

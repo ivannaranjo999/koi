@@ -321,3 +321,4 @@ class MergeMixin:
         for c in self._merges.values():  # tickets stay ready_to_merge: the next start merges them again
             shutil.rmtree(c["ws"], ignore_errors=True)
         self._merges.clear()
+        self.show_running()  # nothing of it runs any more: koi status must not say so while koi is stopped
