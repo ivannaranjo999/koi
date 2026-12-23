@@ -6,7 +6,7 @@ import datetime as dt
 import random
 from typing import Any
 
-from koi import effort, executors, modelstats
+from koi import damage_report, effort, executors, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import Stage
@@ -97,7 +97,8 @@ class ModelsMixin:
         choice = None
         if lc.enabled:
             try:
-                table = modelstats.scores(self.store, half_life_days=lc.half_life_days)
+                table = modelstats.scores(self.store, half_life_days=lc.half_life_days,
+                                          harm=self._harm(), damage_weight=lc.damage_weight)
                 names = [m.model(x) for x in TIERS]
                 roll = self._explore_roll()
                 stuck = modelstats.out_of_turns(self.store)
@@ -140,6 +141,16 @@ class ModelsMixin:
     def model_for(self, t: Ticket, role: str) -> str:
         """Pick the lightest model that fits (see _tier_index, choose_model)."""
         return self.choose_model(t, role)[0]
+
+    def _harm(self) -> dict[int, float]:
+        """Damage per run; an error there leaves the plain success rate in charge."""
+        if not self.cfg.models.learning.damage_weight:
+            return {}
+        try:
+            return damage_report.harm(self.cfg, self.store, self.board.tickets())
+        except Exception as e:  # noqa: BLE001
+            self.store.event("learning_error", f"could not read the damage of past runs: {e}")
+            return {}
 
     def _effort(self, t: Ticket, role: str, tool: str, escalated: bool = False) -> str | None:
         """Thinking effort of a run (`models.effort`, see koi.effort); None when the tool has no such levels."""

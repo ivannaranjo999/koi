@@ -62,7 +62,7 @@ def test_the_waiting_resolver_never_says_no_ai(tmp_path):
 def test_ticket_row_carries_the_stage(tmp_path):
     store = Store(tmp_path / "k.db")
     stage = server.merge_stage(tk(), store, [{"kind": "merge", "ticket": "T-1"}])
-    row = server.ticket_row(SimpleNamespace(id="T-1", status="ready_to_merge", title="x", role="auto", priority=2,
+    row = server.ticket_row(SimpleNamespace(id="T-1", status="ready_to_merge", origin="ready_to_merge", title="x", role="auto", priority=2,
                                             kind="feature", depends_on=[], meta={}, human_actions=[],
                                             text=lambda: ""),
                             store, {}, merge=stage)

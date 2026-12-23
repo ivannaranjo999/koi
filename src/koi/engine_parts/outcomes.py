@@ -27,6 +27,8 @@ class OutcomesMixin:
         status = self._after_plan_status(t)
         extra = self._plan_meta(t, result, role)
         complexity = extra.pop("complexity")
+        if "plan_touches" in t.meta and "touches" in extra:
+            extra["plan_touches"] = list(extra["touches"])  # a new plan replaces the one from before a builder's run
         if result.get("hotfix") is True and not self.board.get(t.id).meta.get("branch"):
             extra["hotfix"] = True  # a branch already cut from the work branch cannot switch lanes
         self._decide("split", "single", str(t.meta.get("split_reason") or "") or "single ticket", t.id)
@@ -199,11 +201,13 @@ class OutcomesMixin:
             self._fail(t, role, "finished without any commits")
             return
         self._collect_proof(t, role, run_id, workdir / "out", result)
+        if not self._damage_gate(t, role, run_id, base, branch, result):
+            return
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]
             self._decay_floor(t, t.role)
-            self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
+            self.board.update(t.id, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{role}: {count} commit(s) on {branch}, {nxt} continues")
             return
         if not self._proof_gate(t, role):

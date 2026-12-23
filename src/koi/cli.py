@@ -12,9 +12,11 @@ from koi import config as config_mod, paths, prompt
 from koi.board import STATUSES, Board  # noqa: F401  (tests use cli.STATUSES)
 from koi.broken_tickets import BrokenTicketError
 from koi.commands.daemon import (  # noqa: E402,F401
-    cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, cmd_down, _dash_lan_info,
+    cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, _stop_kai, cmd_down, _dash_lan_info,
     cmd_dash, _dash_pair, cmd_project, _gate_info, _speed_facts, cmd_status,
 )
+from koi.commands import init_cmd
+from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
 from koi.commands.tickets import (  # noqa: E402,F401
     _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, cmd_set_status, cmd_actions, cmd_retry,
     cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, cmd_edit,
@@ -64,6 +66,10 @@ def _cfg(args) -> config_mod.Config:
 
 def _pid_alive(cfg=None) -> int | None:
     """The supervisor's pid (one `koi up` for all projects), if it is running."""
+    from koi.kai import inside
+
+    if inside.inside():  # a pid of the host means nothing in kAI's container
+        return inside.supervisor_pid()
     from koi.migrate import old_pid_path
     from koi.supervisor import pid_path
 
@@ -83,8 +89,9 @@ def _pid_alive(cfg=None) -> int | None:
 
 
 # ---------------------------------------------------------------- commands
-def _add_project(args, repo_arg: str | None) -> Path | None:
-    """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS."""
+def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
+    """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS.
+    `kai`: kAI does the setup afterwards, so ask nothing and leave the check and NEXT STEPS out."""
     from koi import projects, wizard
 
     if repo_arg is None and args.cmd == "project" and prompt.interactive(args) and not args.yes:
@@ -96,9 +103,11 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
             return None
     repo = Path(repo_arg or ".").expanduser().resolve()
     name, auto_merge, verify, branch, runner = args.name, args.auto_merge, args.verify, args.branch, args.runner
-    interactive = prompt.interactive(args) and not args.yes
+    interactive = prompt.interactive(args) and not args.yes and not kai
     if not (repo / ".git").exists():
         print(f"koi: {repo} is not a git repository", file=sys.stderr)
+        if args.cmd == "init":
+            init_cmd.explain_no_git(repo)
         return None
     from koi import detect
 
@@ -139,11 +148,14 @@ def _add_project(args, repo_arg: str | None) -> Path | None:
                                      **({"work_branch": found.work_branch} if found.work_branch else {}))
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
+        if args.cmd == "init" and isinstance(e, projects.ProjectExists):
+            print(init_cmd.CHANGE_IT, file=sys.stderr)
         return None
     print(f"\nCreated koi project {pdir.name!r}\n  config: {paths.project_config(pdir.name)}\n"
           f"  secrets: {paths.secrets_env()} (shared), {paths.project_env(pdir.name)} (this project)\n"
           f"  board: {pdir / 'board'}")
-    wizard.report(pdir, bool(_pid_alive()))
+    if not kai:
+        wizard.report(pdir, bool(_pid_alive()))
     return pdir
 
 
@@ -333,10 +345,17 @@ class _KoiParser(argparse.ArgumentParser):
 def main(argv: list[str] | None = None) -> int:
     args = _build_parser().parse_args(argv)
     from koi import migrate
+    from koi.kai import inside
 
+    in_kai = inside.inside()
+    why = inside.refusal(args, sys.argv[1:] if argv is None else argv) if in_kai else None
+    if why:
+        print(f"koi: {why}", file=sys.stderr)
+        return 1
+    # in kAI's container: never migrate, its check for a running koi cannot see the host's processes
     # `down` must be able to stop an old koi that blocks the migration; `doctor` reports leftovers
     # `smoke` is read-only: it must see the data exactly as it is, so it never migrates
-    if args.cmd not in ("down", "doctor", "smoke", "ci-check") and migrate.run_once(lambda m: print(f"koi: {m}", file=sys.stderr)):
+    if not in_kai and args.cmd not in ("down", "doctor", "smoke", "ci-check") and migrate.run_once(lambda m: print(f"koi: {m}", file=sys.stderr)):
         return 1
     try:
         return int(args.fn(args) or 0)

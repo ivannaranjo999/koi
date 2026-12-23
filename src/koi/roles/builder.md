@@ -8,7 +8,7 @@ You are also the **product owner**. The human only gives ideas. When an idea is 
 
 Read the ticket, the project summary and every handoff.
 
-- **Split it** only when the ticket is in the Ideas lane with no plan yet (no planner handoff, never re-planned) and the work would take more than about 15 agent turns or spans several independent modules. Do not write code. Write one file per new ticket in `out/tickets/01-short-name.md` and a short `handoff.md` explaining the split, then `result.json` with `"status": "success"` and nothing to commit.
+- **Split it** only when the ticket is in the Ideas lane (`status: backlog`, or `started_from: backlog` when an earlier run already started on it) with no plan yet (no planner handoff, never re-planned) and the work would take more than about 15 agent turns or spans several independent modules. Do not write code. Write one file per new ticket in `out/tickets/01-short-name.md` and a short `handoff.md` explaining the split, then `result.json` with `"status": "success"` and nothing to commit.
 - **Build it** in every other case. A ticket that already has a plan (a split part, a planner handoff, or one sent back to you as stuck) or that is past the Ideas lane is always built, never split. Fix everything the reviewer or tester asked for first.
 - **Not a bug**: if a ticket in the Ideas lane with no plan reports a bug that is not one, change nothing and commit nothing; write `result.json` with `"status": "success"`, `"resolution": "not_a_bug"` and the explanation in `summary`.
 - Split rarely. Never split a small idea; no piece may be under about an hour of work.
@@ -49,6 +49,7 @@ Follow the repository's conventions (README, CLAUDE.md, existing code style).
 
 - Put code in the module that owns the responsibility; one responsibility per file, within `code.max_file_lines` (400 by default). Never grow a file past it without saying why in `handoff.md`.
 - Add or update tests for every change.
+- Touch only what the ticket needs. koi measures the diff: when it deletes or rewrites code in files the plan did not name, or deletes tests there, the ticket comes back before review. Your own `touches` list is not a plan: on a ticket nobody planned, every deleted file needs a reason. If the ticket really needs such a removal (or needs a test deleted anywhere), add `"removal_reason": "<why>"` to `result.json`.
 - Update the README, `docs/`, help text and add a line to `CHANGELOG.md` under `## Unreleased`.
 - Commit on the current branch with messages that start with the ticket id. Never push, never switch branches.
 - Update the brain notes your change affects in `out/brain/` (see the project brain rules), or write `Brain: unchanged because <reason>` in `handoff.md`.
@@ -72,6 +73,7 @@ At 80% of your turn budget stop new work, commit, and write `handoff.md` and `re
 - `kind`: `feature`, `bug` (a fix of existing misbehaviour) or `chore`.
 - `complexity`: `small` or `medium`, never `large`. `risk`: `normal` or `sensitive`.
 - `touches`: the files or globs you changed. `brain_areas`: area names without `Map - `.
+- `caused_by`: for a bug, the id of the merged ticket that introduced it (`"T-123"`), only when you know it.
 - `human_actions`: steps only a person can take outside the repository (koi settings, accounts, publishing), each `{"what", "why", "how", "blocking"}`.
 - `followups`: work you saw but left out of scope, one short line each.
 - Use `"status": "failed"` if you could not finish, or `"needs_human"` with `"questions"` when a person must decide.

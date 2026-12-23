@@ -11,7 +11,7 @@ from koi import conflicts, effort as effort_mod, gitops, prompts
 from koi.executors import credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
-from koi.engine_parts.common import LIMIT_TEXT, RESOLVER_TRIES, StreamStats, _now, _tail
+from koi.engine_parts.common import RESOLVER_TRIES, StreamStats, _now, limit_hit
 from koi.runners import RunSpec
 
 
@@ -232,15 +232,14 @@ class ResolverMixin:
         out = workdir / "out"
         key = f"resolver:{t.id}"
         state = json.loads(self.store.get(key) or "{}")
-        limit_hit = stats.is_error and (LIMIT_TEXT.search(stats.text) or LIMIT_TEXT.search(_tail(out / "stderr.log")))
-        if interrupted or limit_hit or (lost and not timed_out and not self._lost_too_often(t.id, "resolver")):
+        hit = limit_hit(stats, out)
+        if interrupted or hit or (lost and not timed_out and not self._lost_too_often(t.id, "resolver")):
             # not the resolver's fault: same tier, retried later
-            self.store.update_run(run["id"], status="interrupted", outcome="limit" if limit_hit else "stopped")
+            self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
             self.store.set(key, json.dumps({"tries": int(state.get("tries") or 0)}))
             self.board.update(t.id, log=f"resolver: run {run['id']} interrupted; the merge is retried later")
-            if limit_hit:
-                gate = self.budget.gate(fresh=True)
-                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at, gate)
+            if hit:
+                self._pause_on_limit(stats)
             return
         ok = not stats.is_error and result.get("status") == "success"
         if timed_out:

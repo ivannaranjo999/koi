@@ -310,3 +310,24 @@ class MergeMixin:
         landing = [{"kind": "landing", "ticket": self._landing, "state": "pushing to the base branch"}] \
             if self._landing else []
         return merges + landing + checks
+
+    def stop_background(self) -> None:
+        """koi stops or restarts itself: end the background commands (merge tests, full checks, sweeps), whose result
+        nobody would read. Agent runs are not touched; tickets keep their status, so the next start runs them again."""
+        job_of = {"merge": "merge", "rules": "merge", "check": "check"}  # background key -> `run_command` job name
+        stop = getattr(self.runner, "stop_command", lambda name: None)
+
+        def stop_job(key: str) -> None:
+            kind, _, tid = key.partition(":")
+            if kind in job_of:
+                stop(f"{job_of[kind]}-{tid}")
+
+        self.background.cancel_all(stop_job)
+        getattr(self.runner, "stop_commands", lambda: None)()  # the unnamed ones too (sweeps)
+        for tid in list(self._refreshing):
+            shutil.rmtree(self.cfg.runs_dir / f"integrate-{tid}", ignore_errors=True)
+        self._refreshing.clear()
+        self._sweep_jobs.clear()
+        for c in self._merges.values():  # tickets stay ready_to_merge: the next start merges them again
+            shutil.rmtree(c["ws"], ignore_errors=True)
+        self._merges.clear()

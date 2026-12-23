@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 
 from koi import effort as effort_mod, executors, mcp as mcp_mod, paths, skills as skills_mod
+from koi.questions import MODES as QUESTION_MODES
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
 from koi.settings_aliases import fold_raw, git_section
 from koi.workflow import Workflow, parse_workflow, preset, validate
@@ -35,6 +36,7 @@ class LearningConfig:
     min_samples: int = 5  # judged runs a model needs before it counts
     explore_rate: float = 0.1  # chance to try one tier below the default (never on sensitive tickets)
     half_life_days: float = 30  # older runs weigh less
+    damage_weight: float = 1.0  # how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)
 
 
 @dataclass
@@ -168,6 +170,7 @@ class BrainConfig:
 class CodeConfig:
     max_file_lines: int = 400  # files a ticket grows past this get a note for the reviewer (0 = off)
     max_test_file_lines: int = 800  # same for test files (0 = no limit)
+    max_unrelated_lines: int = 40  # removing this many lines outside the plan's files goes back before review (0 = off)
     size_exclude: list[str] = field(default_factory=lambda: [
         "*.lock", "**/*.lock", "package-lock.json", "**/package-lock.json", "*.min.*", "**/*.min.*",
         "vendor/**", "**/vendor/**", "node_modules/**", "dist/**", "build/**", "**/migrations/**",
@@ -209,6 +212,11 @@ def default_skill_roles(known) -> dict:
 @dataclass
 class SkillsConfig:
     roles: dict = field(default_factory=dict)  # role -> skill names copied into that role's runs (see koi.skills)
+
+
+@dataclass
+class PlannerConfig:
+    questions: str = "auto"  # auto | never_wait | always_wait: may the planner's questions hold a ticket
 
 
 @dataclass
@@ -279,6 +287,7 @@ class Config:
     auto_ideas: AutoIdeasConfig = field(default_factory=AutoIdeasConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
+    planner: PlannerConfig = field(default_factory=PlannerConfig)
     workflow: Workflow = field(default_factory=lambda: preset("lean"))  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
@@ -410,6 +419,13 @@ def _build_proof(raw: Any) -> ProofConfig:
     return p
 
 
+def _build_planner(raw: Any) -> PlannerConfig:
+    p = _build(PlannerConfig, raw)
+    if p.questions not in QUESTION_MODES:
+        raise ValueError(f"planner.questions must be one of {', '.join(QUESTION_MODES)}, not {p.questions!r}")
+    return p
+
+
 def _build_issues(raw: Any) -> IssuesConfig:
     i = _build(IssuesConfig, raw)
     i.mode = _yaml_off(i.mode)
@@ -434,7 +450,7 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
     m.effort = effort
     m.routing = routing
     m.learning = learning
-    for name in ("max_worse", "explore_rate"):
+    for name in ("max_worse", "explore_rate", "damage_weight"):
         v = getattr(learning, name)
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1:
             raise ValueError(f"models.learning.{name} must be a number between 0 and 1")
@@ -457,6 +473,13 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
 
 
 @dataclass
+class KaiConfig:
+    """`kai:` in config/koi.yaml: the assistant for using koi."""
+
+    model: str = "opus"
+
+
+@dataclass
 class GlobalConfig:
     """config/koi.yaml: settings shared by every project on this machine."""
 
@@ -472,6 +495,7 @@ class GlobalConfig:
     dashboard_lan_hostname: str = ""  # optional extra Host name, e.g. mypc.local
     dashboard_device_days: int = 30  # how long a paired device stays signed in (1..365)
     tick_seconds: int = 5
+    kai: KaiConfig = field(default_factory=KaiConfig)
 
     @property
     def projects_path(self) -> Path:
@@ -483,6 +507,12 @@ def load_global(path: Path | None = None) -> GlobalConfig:
     path = path or paths.global_config()
     raw = yaml.safe_load(path.read_text()) if path.exists() else None
     g = _build(GlobalConfig, raw)
+    kai = (raw or {}).get("kai")
+    if kai is not None and not isinstance(kai, dict):
+        raise ValueError("kai must be a mapping, e.g. `kai: {model: opus}`")
+    g.kai = _build(KaiConfig, kai)
+    if not isinstance(g.kai.model, str) or not g.kai.model or any(ch.isspace() for ch in g.kai.model):
+        raise ValueError("kai.model must be a model name without spaces (e.g. opus or sonnet)")
     if not isinstance(g.defaults, dict):
         raise ValueError("defaults must be a mapping")
     if g.max_agents_total is not None and (not isinstance(g.max_agents_total, int) or g.max_agents_total < 1):
@@ -637,6 +667,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         auto_ideas=_build(AutoIdeasConfig, raw.get("auto_ideas")),
         jobs=_build(JobsConfig, raw.get("jobs")),
         issues=_build_issues(raw.get("issues")),
+        planner=_build_planner(raw.get("planner")),
         tool=tool,
         fallback_tool=fallback_tool,
         fallback_stages=list(fallback_stages),
@@ -796,6 +827,7 @@ models:                      # koi picks per ticket: small → haiku, medium →
   #   min_samples: 5         # judged runs a model needs per (role, complexity, risk) before it counts
   #   explore_rate: 0.1      # chance to try one tier below the default (never on sensitive tickets)
   #   half_life_days: 30     # older runs count half as much every N days
+  #   damage_weight: 1       # how much reverts, later bugs and deleted tests lower a good run (0 = ignore)
 
 brain:                       # project brain: short markdown notes agents read first (Obsidian-friendly)
   enabled: true

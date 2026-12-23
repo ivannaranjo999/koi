@@ -74,7 +74,13 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--once", action="store_true", help="run a single tick (debugging)")
     s.set_defaults(fn=cli.cmd_up)
 
-    add("down", "stop koi and its runs (work is kept)").set_defaults(fn=cli.cmd_down)
+    add("down", "stop koi, its runs, the dashboard and kAI (work is kept)").set_defaults(fn=cli.cmd_down)
+
+    s = add("chat", "talk to kAI, the assistant for using koi",
+            epilog="Leave without stopping it: Ctrl-b, then d. `koi down` stops it; the chat is kept.")
+    s.description = ("Open kAI (Claude Code that knows koi) in this terminal. Starts its container koi-kai when needed "
+                     "(needs Docker and your Claude login) and continues the last chat. It is one chat for all projects.")
+    s.set_defaults(fn=cli.cmd_chat)
 
     s = add("idea", "give the team an idea; the planner takes it from there",
             epilog="Examples: koi idea \"Dark mode\" -P 2 | koi idea \"Login fails on Safari\" --bug --details \"...\" | "
@@ -319,7 +325,10 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cli.cmd_digest)
 
     # ---------------------------------------------------------------- system
-    _args_init(add("init", "set up koi for a git repository (same as `koi project add PATH`)"))
+    _args_init(add("init", "set up koi for a git repository", description=(
+        "Set up koi for a git repository, also an empty one. In a terminal koi registers it with what it detects and "
+        "opens kAI, which sets up the rest with you in a chat. When kAI cannot start (no Docker, no Claude login), "
+        "koi asks a few questions instead. With --yes, --no-input or without a terminal: no questions and no AI.")))
 
     s = add("release", "release the work branch: version bump, changelog, tag, push")
     s.description = ("Merge release-branch hotfixes back, bump the version (from CHANGELOG.md "

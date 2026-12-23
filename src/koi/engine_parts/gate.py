@@ -119,6 +119,15 @@ class GateMixin:
                 self.store.event("usage_timing", text.format(", ".join(names)))
             self._timing_warned[kind] = bool(names)
 
+    def _pause_on_limit(self, stats) -> None:
+        """A run ended on a usage limit: pause until that limit resets, even if `/usage` does not show it yet."""
+        if hasattr(self.budget, "note_live"):
+            self.budget.note_live(stats.limit)
+        gate = self.budget.gate(fresh=True)
+        resume = gate.resume_at or (stats.limit.resets if stats.limit else None)
+        now = dt.datetime.now(dt.timezone.utc)
+        self._pause_for(f"usage limit hit ({gate.reason})", resume if resume and resume > now else None, gate)
+
     def _pause_for(self, reason: str, resume_at: dt.datetime | None, gate=None) -> None:
         resume_at = resume_at or dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=30)
         try:

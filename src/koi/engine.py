@@ -11,6 +11,7 @@ import json
 import shutil
 import threading
 import time
+from pathlib import Path
 from contextlib import contextmanager
 from dataclasses import fields as dc_fields
 
@@ -31,7 +32,7 @@ from koi.engine_parts.common import (  # noqa: F401  re-exports
     INFRA_OUTCOMES, INTEGRATE_STATUSES, LIMIT_TEXT, MAX_CONTINUATIONS, MAX_HOST_RESTARTS,
     MAX_INFRA_FAILURES, RESOLVER_TRIES, RISKS, StreamStats, USAGE_WARN_AFTER, _brain_areas, _child_priority,
     _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
-    integrate_statuses, parse_stream, read_result, role_for, touches_overlap,
+    integrate_statuses, parse_stream, read_result, role_for, stage_of, touches_overlap,
 )
 from koi.engine_parts.housekeeping import HousekeepingMixin
 from koi.engine_parts.hotfix import HotfixMixin
@@ -55,13 +56,14 @@ from koi.engine_parts.gate import GateMixin
 from koi.engine_parts.mcp_gate import McpGateMixin
 from koi.engine_parts.merge_lane import MergeLaneMixin
 from koi.engine_parts.queue_state import QueueStateMixin
+from koi.engine_parts.damage_gate import DamageGate
 from koi.engine_parts.proof_gate import ProofGate
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
-             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate):
+             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -74,6 +76,9 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.board.ensure()
         self.runner = runner or runners_mod.make(cfg)
         self.budget = budget or budget_mod.make(cfg, self.store)
+        if hasattr(self.budget, "watch"):
+            self.budget.watch(cfg.name, lambda: [Path(r["workdir"]) / "out" / "stream.jsonl"
+                                                 for r in self.store.active_runs() if r["workdir"]])
         self._tool_gate_reason: dict[str, str] = {}
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
         self.stop_event = threading.Event()
@@ -311,16 +316,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
         self.stop_runs(pause=False)
-        stop = getattr(self.runner, "stop_command", lambda name: None)
-        self.background.cancel_all(lambda key: stop(key.replace("merge:", "merge-", 1).replace("rules:", "merge-", 1))
-                                   if not key.startswith(("refresh:", "sweep:")) else None)
-        for tid in list(self._refreshing):
-            shutil.rmtree(self.cfg.runs_dir / f"integrate-{tid}", ignore_errors=True)
-        self._refreshing.clear()
-        self._sweep_jobs.clear()
-        for c in self._merges.values():  # tickets stay ready_to_merge: the next start merges them again
-            shutil.rmtree(c["ws"], ignore_errors=True)
-        self._merges.clear()
+        self.stop_background()
         self.notify("koi stopped", push=False)
 
     def stop_runs(self, pause: bool = True) -> int:
@@ -350,7 +346,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
 
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
         workflow's stage for it stands in, so built-in result handling still has somewhere to go."""
-        stage = self.cfg.workflow.get(t.status)
+        stage = stage_of(t, self.cfg.workflow)
         if role and (stage is None or (role not in stage.roles and not (role in CODING_ROLES and stage.kind != "human"))):
             stage = next((s for s in default_workflow().stages if role in s.roles), stage)
         return stage or Stage(id=t.status)

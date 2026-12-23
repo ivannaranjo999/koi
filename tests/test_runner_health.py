@@ -121,7 +121,7 @@ def test_docker_start_failure(tmp_path, monkeypatch):
     with pytest.raises(rh.InfraError) as e:
         r.start(spec)
     assert e.value.problem.kind == "network"
-    assert any(c[:4] == ["docker", "rm", "-f", "koi-run-r1"] for c in calls)
+    assert any(c[:4] == ["docker", "rm", "-f", f"koi-run-{r.owner}-r1"] for c in calls)
     stderr[0] = "invalid reference format"
     with pytest.raises(RuntimeError) as e2:
         r.start(spec)

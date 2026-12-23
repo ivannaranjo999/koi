@@ -2,7 +2,7 @@
 dashboard. Pure and importable (no CLI or web code).
 
 Scopes and files (all under KOI_HOME, see paths.py):
-    global          config/koi.yaml                 keys without a dot, e.g. `max_agents_total`
+    global          config/koi.yaml                 machine-wide keys, e.g. `max_agents_total`, `kai.model`
     project         config/projects/<n>.yaml        dotted keys, e.g. `billing.max_parallel`
     global_default  config/koi.yaml, under `defaults:`  any project key except PROJECT_ONLY: the machine-wide
                     default every project inherits (a project's own value wins)
@@ -57,7 +57,9 @@ GROUPS = {
     "lane": "solo lane: small non-sensitive tickets built by one agent",
     "issues": "mirror tickets to issues on GitHub, Gitea/Forgejo or GitLab",
     "jobs": "idle jobs: free housekeeping when no agent is running",
+    "planner": "questions the planner asks you",
     "general": "dashboard, where projects live, project on/off",
+    "kai": "kAI, the assistant for using koi",
 }
 
 # dataclass fields that deliberately have no Setting (the coverage test reads this)
@@ -114,7 +116,7 @@ LABELS = {
     "max_agents_total": "Agents at once (all projects)", "projects_root": "Projects folder", "dashboard": "Start dashboard",
     "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",
     "dashboard_lan": "Dashboard on the LAN", "dashboard_lan_bind": "LAN address", "dashboard_lan_hostname": "LAN host name",
-    "dashboard_device_days": "Paired device days", "tick_seconds": "Seconds between ticks",
+    "dashboard_device_days": "Paired device days", "kai.model": "kAI model", "tick_seconds": "Seconds between ticks",
     "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
     "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.pace_week_full": "Week: full speed up to", "billing.pace_week_slow": "Week: wait beyond", "billing.slow_band": "Slow-down band",
@@ -190,6 +192,8 @@ _LEARNING: dict[str, tuple] = {
     "explore_rate": ("float", "models", "chance to try one tier below the default (never on sensitive tickets)",
                      {"min": 0, "max": 1}),
     "half_life_days": ("float", "models", "older runs count half as much every this many days", {"min": 0.1}),
+    "damage_weight": ("float", "models", "how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)",
+                      {"min": 0, "max": 1}),
 }
 
 _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
@@ -319,6 +323,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "code": (config_mod.CodeConfig, {
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
         "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
+        "max_unrelated_lines": ("int", "code", "a diff that removes this many lines outside the files the plan named goes back before review (0 = off)", {"min": 0}),
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
     }),
     "proof": (config_mod.ProofConfig, {
@@ -375,6 +380,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "events": ("list_str", "issues", "ticket events that update the issue: created, status, started, merged, "
                    "released, needs_human", {}),
     }),
+    "planner": (config_mod.PlannerConfig, {
+        "questions": ("enum", "planner", "may planner questions hold a ticket: auto (the planner decides per question), "
+                      "never_wait (work starts on the default answer), always_wait (work waits for your answer); "
+                      "used once koi asks these questions", {"choices": config_mod.QUESTION_MODES}),
+    }),
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
         "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),
@@ -421,6 +431,8 @@ def _build_registry() -> dict[str, Setting]:
 
     for name, spec in _GLOBAL.items():
         add(name, "global", spec, _default(config_mod.GlobalConfig, name))
+    add("kai.model", "global", ("str", "kai", "Claude model of the kAI assistant, e.g. opus or sonnet", {}),
+        _default(config_mod.KaiConfig, "model"))
     out.append(Setting("project.enabled", "project", "bool", _default(config_mod.Config, "enabled"),
                        "koi works on this project (false: it is skipped)", "general"))
     out.append(Setting("project.repo", "project", "path", None, "the project's git repository (required)",

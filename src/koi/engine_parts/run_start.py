@@ -20,7 +20,7 @@ from koi.config import TIERS
 from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
-from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now
+from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now, building_status
 
 
 class RunStartMixin:
@@ -250,6 +250,8 @@ class RunStartMixin:
         changes: dict[str, Any] = {}
         if stage.kind == "automatic" and stage.id != END:  # pick-up stage: the work starts, the ticket moves on
             changes["status"] = stage.on_pass
+        elif building := building_status(t, role, self.cfg.workflow):  # code is written in Building, not in Ideas
+            changes.update(status=building, started_from=t.status)
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
         self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)

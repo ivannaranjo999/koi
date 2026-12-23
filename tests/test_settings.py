@@ -19,6 +19,7 @@ SECTION_CLASSES = {
     "jobs": config_mod.JobsConfig,
     "code": config_mod.CodeConfig,
     "proof": config_mod.ProofConfig,
+    "planner": config_mod.PlannerConfig,
 }
 
 
@@ -48,7 +49,7 @@ def test_every_dataclass_field_has_a_setting():
     for f in dataclasses.fields(config_mod.GlobalConfig):
         if f.name in GLOBAL_FILE_ONLY:
             continue
-        if f.name not in settings.REGISTRY:
+        if f.name != "kai" and f.name not in settings.REGISTRY:
             missing.append(f.name)
     for f in dataclasses.fields(config_mod.RoleConfig):
         if ("RoleConfig", f.name) in settings.NOT_SETTINGS:
@@ -79,7 +80,10 @@ def test_defaults_come_from_the_dataclasses():
     for f in dataclasses.fields(g):
         if f.name in GLOBAL_FILE_ONLY:
             continue
-        assert settings.REGISTRY[f.name].default == getattr(g, f.name)
+        if f.name == "kai":
+            assert settings.REGISTRY["kai.model"].default == g.kai.model
+        else:
+            assert settings.REGISTRY[f.name].default == getattr(g, f.name)
     assert settings.REGISTRY["roles.programmer.max_turns"].default == config_mod.DEFAULT_ROLES["programmer"].max_turns
     assert settings.REGISTRY["models.routing.tester.large"].default == config_mod._default_routing()["tester"]["large"]
     src = Path(settings.__file__).read_text()
