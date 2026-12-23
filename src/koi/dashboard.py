@@ -32,7 +32,8 @@ def code_hash() -> str:
     h = hashlib.sha256()
     h.update(f"version={__version__}".encode())
     for path in sorted(PACKAGE.rglob("*")):
-        if path.is_file() and "__pycache__" not in path.parts and path.suffix in (".py", ".html", ".svg", ".md"):
+        if path.is_file() and "__pycache__" not in path.parts and path.suffix in (
+                ".py", ".html", ".svg", ".md", ".js", ".css", ".woff2", ".sh"):
             h.update(str(path.relative_to(PACKAGE)).encode())
             h.update(path.read_bytes())
     return h.hexdigest()[:16]

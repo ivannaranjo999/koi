@@ -51,7 +51,7 @@ def test_all_three_uses_load_and_need_a_model(tmp_path, use):
 @pytest.mark.parametrize("raw,msg", [
     ("x", "mapping"), ({"nope": 1}, "unknown local keys: nope"), ({"model": 3}, "local.model"),
     ({"base_url": "localhost:11434"}, "http"), ({"base_url": "http://"}, "http"),
-    ({"base_url": "http://h:port/v1"}, "http"), ({"wire_api": "grpc"}, "chat, responses"),
+    ({"base_url": "http://h:port/v1"}, "http"), ({"wire_api": "grpc"}, "responses, chat"),
 ])
 def test_build_rejects(raw, msg):
     with pytest.raises(ValueError, match=msg):
@@ -84,7 +84,7 @@ def test_container_url(url, want):
 
 
 def test_codex_overrides():
-    args = local_ai.codex_overrides(LocalConfig(wire_api="responses"), "http://h/v1", False)
+    args = local_ai.codex_overrides(LocalConfig(), "http://h/v1", False)
     assert args == ["-c", 'model_provider="koi_local"', "-c", 'model_providers.koi_local.name="koi local"',
                     "-c", 'model_providers.koi_local.base_url="http://h/v1"',
                     "-c", 'model_providers.koi_local.wire_api="responses"']

@@ -34,10 +34,9 @@ or in the project's settings file (dashboard: Settings, group "local"):
 local:
   base_url: http://localhost:11434/v1   # as seen from this machine; this is Ollama's default
   model: qwen2.5-coder:14b              # required
-  wire_api: chat                        # chat | responses
+  wire_api: responses                   # responses | chat (only old Codex versions)
 ```
-Codex CLI versions differ: if a run fails and `out/stderr.log` says `chat` is no longer supported, run
-`koi config set local.wire_api responses`. The server must then offer `/v1/responses` (recent Ollama versions do).
+The server must offer `/v1/responses` (recent Ollama versions do), because current Codex CLI versions refuse `chat`.
 
 With the Docker runner the agent image needs the Codex CLI: `koi system image build` adds it once a project uses
 `local-ai`.
@@ -62,7 +61,7 @@ Limit the runs per day, fallback runs included, with `tool_limits: {local-ai: {r
 | `local AI endpoint` | asks `base_url` for its models | start the server (`ollama serve`) or fix `local.base_url` |
 | `local AI model` | looks for `local.model` in that list | `ollama pull <model>`, or use a listed name |
 | `local AI from containers` | Docker runner: asks again from inside the agent image | see the next section |
-| `local AI prompt` | sends a tiny prompt, up to 60 s because the model may have to load | use a smaller model or the other `local.wire_api` |
+| `local AI prompt` | sends a tiny prompt, up to 60 s because the model may have to load | use a smaller model, or update a server that does not offer `/v1/responses` |
 
 These are warnings; they never make `koi doctor` fail. koi's own hourly health scan runs the first three only, so it never
 loads a model. A working prompt does not prove that the model is good enough, only that it answers.

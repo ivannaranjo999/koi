@@ -1,3 +1,4 @@
 CHANGELOG.md merge=union
 # Bundled third-party skill (upstream ui-ux-pro-max): not koi code, no file size limit
 src/koi/skills/ui-ux-pro-max/** linguist-vendored
+src/koi/web/static/vendor/** linguist-vendored

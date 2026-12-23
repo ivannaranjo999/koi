@@ -252,7 +252,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
 | `local.base_url` | str | `http://localhost:11434/v1` |  | no | project and machine-wide | address of the OpenAI-compatible server as seen from this machine (`localhost` is rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner |
 | `local.model` | str | `""` |  | no | project and machine-wide | model name on that server, e.g. qwen2.5-coder:14b, for every tier without a `models.tools.local-ai.<tier>`; required before `local-ai` can be the `tool`, the `fallback_tool` or a stage's tool |
-| `local.wire_api` | enum | `chat` | chat \| responses | no | project and machine-wide | API the server speaks: chat (/chat/completions) or responses (/responses); use responses when the Codex CLI says chat is no longer supported |
+| `local.wire_api` | enum | `responses` | responses \| chat | no | project and machine-wide | API the server speaks: responses (/responses) or chat (/chat/completions); current Codex CLI versions refuse chat, so use it only with an old CODEX_VERSION |
 | `models.learning.enabled` | bool | `true` |  | no | project and machine-wide | learn from past runs which model is good enough per kind of work |
 | `models.learning.max_worse` | float | `0.1` | 0–1 | no | project and machine-wide | a cheaper model may score this far below the best one (success rate) |
 | `models.learning.min_samples` | int | `5` | ≥ 1 | no | project and machine-wide | judged runs a model needs before the history counts |

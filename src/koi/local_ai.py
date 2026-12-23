@@ -14,7 +14,7 @@ from koi.executors.codex import _toml
 TOOL = "local-ai"
 KEY_ENV = "KOI_LOCAL_API_KEY"  # optional secret: only servers that ask for a key need it (Ollama does not)
 BASE_URL_ENV, MODEL_ENV, WIRE_API_ENV = "KOI_LOCAL_BASE_URL", "KOI_LOCAL_MODEL", "KOI_LOCAL_WIRE_API"
-WIRE_APIS = ("chat", "responses")
+WIRE_APIS = ("responses", "chat")
 HOST_ALIAS = "host.docker.internal"  # the host as seen from a container (`--add-host` in runners/docker.py)
 _LOOPBACK = ("localhost", "127.0.0.1", "::1")
 _PROVIDER = "koi_local"
@@ -24,7 +24,7 @@ _PROVIDER = "koi_local"
 class LocalConfig:
     base_url: str = "http://localhost:11434/v1"  # as seen from the host
     model: str = ""
-    wire_api: str = "chat"
+    wire_api: str = "responses"
 
 
 SETTINGS: tuple[type, dict[str, tuple]] = (LocalConfig, {
@@ -32,8 +32,8 @@ SETTINGS: tuple[type, dict[str, tuple]] = (LocalConfig, {
                  "rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner", {}),
     "model": ("str", "local", "model name on that server, e.g. qwen2.5-coder:14b, for every tier without a `models.tools.local-ai.<tier>`; required before `local-ai` can be "
               "the `tool`, the `fallback_tool` or a stage's tool", {}),
-    "wire_api": ("enum", "local", "API the server speaks: chat (/chat/completions) or responses (/responses); use "
-                 "responses when the Codex CLI says chat is no longer supported", {"choices": WIRE_APIS}),
+    "wire_api": ("enum", "local", "API the server speaks: responses (/responses) or chat (/chat/completions); "
+                 "current Codex CLI versions refuse chat, so use it only with an old CODEX_VERSION", {"choices": WIRE_APIS}),
 })
 
 
