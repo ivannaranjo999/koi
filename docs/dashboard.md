@@ -93,4 +93,5 @@ keep it; there, use the **kAI** button and the panel's close button. Until the t
 unavailable) and what to do. A lost connection is retried with growing pauses.
 
 The terminal (xterm.js) and its fonts (JetBrains Mono and Nerd Font symbols) are served by the dashboard itself
-from `/vendor/`, only after the first open; nothing comes from another host.
+from `/vendor/`, only once the panel is first opened (a reload with the panel open loads them again at once);
+nothing comes from another host.
