@@ -93,6 +93,24 @@ def test_text_smoke(tmp_path):
     assert "hello koi" in r.stdout
 
 
+@pytest.mark.skipif(not shutil.which("chromium"), reason="chromium not installed")
+def test_screenshot_waits_for_transitions(tmp_path):
+    """T-316: a panel opened by --click was captured mid-slide and reported as overflowing the screen."""
+    pytest.importorskip("playwright.sync_api")
+    page = ("<style>body{margin:0}#p{position:fixed;inset:0;background:#f00;transform:%s;transition:transform 20s}"
+            "#p.open{transform:none}button{position:fixed;left:0;top:0}</style>"
+            "<button onclick=\"p.classList.add('open')\">o</button><div id=p%s></div>")
+    shots = []
+    for name, html, click in (("slide", page % ("translateX(100%)", ""), ["--click", "button"]),
+                              ("open", page % ("translateX(100%)", " class=open"), [])):
+        f, out = tmp_path / f"{name}.html", tmp_path / f"{name}.png"
+        f.write_text(html)
+        subprocess.run([sys.executable, str(SCRIPT), f.as_uri(), "--size", "200x100", "--out", str(out), *click],
+                       capture_output=True, text=True, check=True, timeout=60)
+        shots.append(out.read_bytes())
+    assert shots[0] == shots[1]
+
+
 def test_missing_playwright_exits_3(tmp_path):
     fake = tmp_path / "fake" / "playwright"
     fake.mkdir(parents=True)
