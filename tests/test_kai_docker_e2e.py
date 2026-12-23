@@ -79,6 +79,8 @@ def test_hidden_files_are_empty_and_repos_read_only(kai):
 
     assert wait_for(lambda: "FAKE CLAUDE --model opus" in sh("tmux capture-pane -p -t kai").stdout), \
         docker("logs", name).stderr
+    assert wait_for(lambda: sh("test -S /run/koi-kai/term.sock").returncode == 0)
+    assert sh("stat -c %a /run/koi-kai/term.sock").stdout.strip() == "600"
     assert len(plan.hidden) == 7
     for path in plan.hidden:
         seen = sh(f"cat '{path}'")

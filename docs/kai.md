@@ -24,6 +24,37 @@ edit the token in place, run `koi down` once so that kAI gets the new one.
 `koi system uninstall` also removes the image and the docker volume `koi-kai-run`. That volume is shared with
 the dashboard container for kAI's terminal; no network port is opened.
 
+## Terminal server
+
+For developers: how a browser terminal reaches the tmux session. The dashboard container has no Docker
+access, so koi-kai runs a small server (`koi.kai.term`) on the unix socket `/run/koi-kai/term.sock`, in the
+volume `koi-kai-run`. The socket has mode 600 and there is no other check: whoever connects controls kAI, so
+the dashboard must check the device and the `Origin` before it forwards a browser. `session.sh` starts the
+server again when it crashes.
+
+The protocol is WebSocket (RFC 6455, version 13, no extensions or subprotocols, any path). Each connection
+gets its own `tmux attach`, so several browsers show the same session.
+
+| Direction | Frame | Meaning |
+|---|---|---|
+| browser to server | binary | keyboard input, as bytes |
+| browser to server | text | `{"type":"resize","cols":N,"rows":N}`, whole numbers, kept within 2 to 500; anything else is ignored |
+| server to browser | binary | raw terminal output. A frame can end inside a UTF-8 character: use a streaming decoder, or give xterm.js the bytes |
+| server to browser | ping | every 30 seconds; browsers answer by themselves |
+
+Send a resize right after the connection opens; until then the terminal is 80 by 24.
+
+| Close code | When |
+|---|---|
+| 1000 | the terminal ended (for example detached from tmux) |
+| 1002, 1007, 1009 | broken frame, text that is not UTF-8, message over 1 MB |
+| 1013 | the session `kai` was not there within 10 seconds; try again later |
+| none (connection lost) | no answer to a ping before the next one, or the server crashed; connect again |
+
+Before the upgrade the server can answer `400` or `426` (not a WebSocket request) or `503` (8 connections are
+already open). A slow browser pauses only its own terminal and loses no output. When a browser goes away, only
+its `tmux attach` ends; the session keeps running. Terminal content is never logged.
+
 ## What kAI can see
 
 | Path | Access |

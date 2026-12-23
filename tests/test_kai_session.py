@@ -1,7 +1,10 @@
 """session.sh with fake `claude` and `tmux` (T-451)."""
 
 import os
+import signal
+import stat
 import subprocess
+import time
 from pathlib import Path
 
 import pytest
@@ -20,6 +23,7 @@ def box(tmp_path, monkeypatch):
     monkeypatch.setenv("KOI_HOME", str(home))
     monkeypatch.setenv("HOME", str(home / "kai"))
     monkeypatch.setenv("KOI_KAI_MODEL", "opus")
+    monkeypatch.setenv("KOI_KAI_SOCKET", str(tmp_path / "term.sock"))
     monkeypatch.setenv("LOG", str(tmp_path / "log"))
     monkeypatch.setenv("PATH", f"{tmp_path / 'bin'}:{os.environ['PATH']}")
     return tmp_path, home
@@ -95,3 +99,44 @@ def test_the_end_of_tmux_ends_the_container(box):
     write(base / "log.end", "")
     p = start(home)
     assert p.returncode == 1 and "tmux session ended" in p.stderr
+
+
+def server_pid(path):
+    """The process that listens on the unix socket `path`, found through /proc; 0 when there is none."""
+    wanted = str(path).encode()
+    for proc in Path("/proc").glob("[0-9]*"):
+        try:
+            args = (proc / "cmdline").read_bytes()
+            if b"koi.kai.term" in args and wanted in (proc / "environ").read_bytes():
+                return int(proc.name)
+        except OSError:
+            continue
+    return 0
+
+
+def wait_for(check, seconds=15):
+    deadline = time.monotonic() + seconds
+    while not (found := check()):
+        assert time.monotonic() < deadline, "timed out"
+        time.sleep(0.05)
+    return found
+
+
+def test_the_terminal_server_is_restarted_after_a_crash(box):
+    base, home = box
+    fake(base, "tmux", TMUX)
+    sock = base / "term.sock"
+    with subprocess.Popen(["bash", str(SCRIPT)], cwd=home, stderr=subprocess.PIPE, text=True) as p:
+        try:
+            wait_for(sock.exists)
+            first, inode = server_pid(sock), sock.stat().st_ino
+            os.kill(first, signal.SIGKILL)
+            wait_for(lambda: server_pid(sock) not in (0, first))
+            wait_for(lambda: sock.exists() and sock.stat().st_ino != inode)
+            assert stat.S_IMODE(sock.stat().st_mode) == 0o600
+            assert p.poll() is None  # the container, and the chat in it, keep running
+        finally:
+            write(base / "log.end", "")  # tmux ends
+            _, err = p.communicate(timeout=15)
+    assert "the terminal server ended (code 137)" in err
+    assert not server_pid(sock)
