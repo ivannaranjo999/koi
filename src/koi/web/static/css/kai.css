@@ -12,12 +12,12 @@ body.kai-narrow main{grid-template-columns:minmax(0,1fr)}
 .kaistate[hidden],.kaiterm[hidden]{display:none}
 .kaistate p{margin:0;flex:1 1 220px;overflow-wrap:anywhere}
 .kaistate button{flex:none;min-height:var(--tap)}
-.kaiterm{flex:1;min-height:0;padding:var(--sp-2) 0 var(--sp-2) var(--sp-3);overflow:hidden;border:2px solid transparent}
-.kaiterm:focus-within{border-color:var(--koi-ink)}
-.kaiterm .xterm{height:100%}
+.kaiterm{position:relative;flex:1;min-height:0;overflow:hidden}  /* no padding or border here: xterm's fit does not subtract them and cuts the last line */
+.kaiterm:focus-within::after{content:"";position:absolute;inset:0;z-index:20;border:2px solid var(--koi-ink);pointer-events:none}
+.kaiterm .xterm{height:100%;padding:var(--sp-2) 0 var(--sp-2) var(--sp-3)}
 .kaiterm .xterm-rows{font-variant-ligatures:contextual;font-feature-settings:"calt"}
 .kaiterm .xterm .xterm-viewport{background-color:var(--code)!important}
-.kaigrip{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:col-resize;touch-action:none}
+.kaigrip{position:absolute;left:-5px;top:0;bottom:0;width:10px;z-index:21;cursor:col-resize;touch-action:none}
 .kaigrip:hover,.kaigrip:focus-visible{background:var(--koi-glow);outline:none}
 .kaigrip:focus-visible{box-shadow:inset 0 0 0 2px var(--koi-ink)}
 @media (max-width:700px){

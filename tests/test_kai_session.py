@@ -184,3 +184,10 @@ def test_the_terminal_server_is_restarted_after_a_crash(box):
             _, err = p.communicate(timeout=15)
     assert "the terminal server ended (code 137)" in err
     assert not server_pid(sock)
+
+
+def test_tmux_offers_no_plain_shell():
+    conf = (SCRIPT.parent / "tmux.conf").read_text()
+    assert "unbind -a -T prefix" in conf
+    keys = [line.split()[1:] for line in conf.splitlines() if line.startswith("bind ")]
+    assert {k[1] for k in keys} == {"send-prefix", "detach-client", "choose-tree", "next-window", "previous-window", "copy-mode"}
