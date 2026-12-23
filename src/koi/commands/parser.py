@@ -139,7 +139,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--note", help="add a note for the agents")
     s.set_defaults(fn=cli.cmd_retry)
 
-    s = add("pause", "pause koi, or one ticket")
+    s = add("pause", "pause koi (running agents finish), or one ticket (its agent stops)")
     s.add_argument("id", nargs="?")
     s.set_defaults(fn=cli.cmd_pause)
 

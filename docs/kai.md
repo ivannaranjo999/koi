@@ -68,6 +68,9 @@ kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` l
 - **`koi doctor`** says what it did not check (Docker, images, MCP servers, secrets) and does not change the
   health alerts of `koi status`.
 
+Closing or pausing a ticket here only changes the ticket; the koi on your computer then
+[stops its agent](cli.md#closing-or-pausing-a-ticket). kAI needs no access to Docker for that.
+
 ## The container: `koi-kai`
 
 One container per koi install, for every project. `koi.kai.container.ensure()` starts it and `koi down` stops

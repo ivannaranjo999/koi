@@ -14,7 +14,7 @@ import urllib.request
 from typing import Any, Protocol
 
 from koi import times
-from koi import coauthor, gates, limit_reasons, ops
+from koi import coauthor, gates, limit_reasons, ops, person_stop
 from koi.board import normalize_id
 
 BACKOFF_S = 60
@@ -115,6 +115,10 @@ class TelegramBot:
         self.transport.call("sendMessage", {"chat_id": chat_id, "text": times.localize(reply)[:MAX_REPLY],
                                             "disable_web_page_preview": "true"}, 5)
 
+    def _stops(self, tid: str) -> str:
+        """What this koi will stop after the status change, to add to the answer."""
+        return person_stop.notice(self.engine.cfg, self.engine.store, self.engine.board, tid, koi_runs=True)
+
     def handle(self, text: str) -> str:
         e = self.engine
         cmd, args = parse(text)
@@ -141,10 +145,10 @@ class TelegramBot:
         if cmd == "done":
             if not args:
                 return "usage: /done T-3"
-            return gates.skip_refusal(e.board.get(args[0])) or ops.mark_done(e.cfg, e.store, e.board, args[0],
-                                                                            "marked done (telegram)")
+            return gates.skip_refusal(e.board.get(args[0])) or ops.mark_done(
+                e.cfg, e.store, e.board, args[0], "marked done (telegram)") + self._stops(args[0])
         if cmd == "pause":
-            return ops.pause(e.store, e.board, args[0] if args else None)
+            return ops.pause(e.store, e.board, args[0] if args else None) + (self._stops(args[0]) if args else "")
         if cmd == "resume":
             return ops.resume(e.store, e.board, args[0] if args else None)
         if cmd == "cost":

@@ -21,9 +21,9 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi ls [-a] [-s STATUS] [-P N] [--bug] [--parent ID] [-q] [--json]` | Tickets as a table (ID, status, priority, kind, title) with a NOTE that says what each one does or waits for, from the queue snapshot koi saves every tick: `running: tester (haiku)`, `running: check (no AI)`, `next #1`, `waits: Same-file cap`, `waits for your answer since 2026-12-23 10:00` (a [planner question](#answer-planner-questions)). Open tickets only, the ones closest to done first; `-a` adds done ones. Filters combine; `-s` and `-P` take several values (`-s testing,review`). `-q` prints only the ids (for scripts), `--json` every field. `--queue` prints the grouped queue view instead (running now, the merge queue with each ticket's position, stage and what it waits for, next up, waiting by reason; `--json` the raw snapshot; see [queue](queue.md)). |
 | `koi show T-3 [-n N]` | One ticket: its file, files shared with tickets in flight, the latest handoff, the latest N decisions (default 5) in plain words with merge timing and resolver cost, and its runs with the model reason. It ends with a **Proof** section: for the newest 3 runs that left proof, `run <id> <role> <time>`, then each file (text files as their first 20 lines, images as the full path to open), and `No proof: <reason>` when the latest coding round gave a reason instead; `Proof: none yet` when there is neither. `koi show release` shows the latest release decisions with their exact input. |
 | `koi logs T-3` · `koi logs RUN` | Readable transcript of an agent run (a list of recent runs without an argument) |
-| `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). |
+| `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). Closing it [stops its agent](#closing-or-pausing-a-ticket). |
 | `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` is how you answer an agent's question; for a planner question with an id (`Q1`) use [`koi todo answer`](#answer-planner-questions). |
-| `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause or resume a project, or one ticket. `--force` also ends a usage or budget pause: koi then checks the real Claude usage and pauses again only when it is still too high. |
+| `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause or resume a project, or one ticket. Pausing a project starts no new runs and lets the running ones finish; pausing a ticket [stops its agent](#closing-or-pausing-a-ticket). `--force` also ends a usage or budget pause: koi then checks the real Claude usage and pauses again only when it is still too high. |
 | `koi todo` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: what agents asked a person to do. `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. `koi todo show T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-todo)): `koi todo show DATA A1` lists them numbered, `koi todo apply DATA A1 [--only 1,3]` allows them, `koi todo done DATA A1` skips them for good. |
 | `koi todo show T-3 G1` · `koi todo done T-3 G1` · `koi todo answer T-3 G1 "…"` | An [approval gate](workflow.md#approval-gates): look at it, say OK, or send it back with what to change. See [approval gates](#approval-gates). |
 | `koi todo answer T-3 Q1 "…"` · `koi todo answer T-3 Q1` · `koi todo answer T-3 --defaults` | Answer a planner question: with text, in a prompt (Enter takes the default), or every open question with its default. See [answering planner questions](#answer-planner-questions). |
@@ -46,6 +46,19 @@ A ticket without an open gate, a gate already decided or an older gate id change
 - `koi todo answer T-3 --defaults` takes the default of every open question. If one has no default, nothing is stored and koi names it.
 
 An unknown ticket or question, or one already answered, changes nothing (exit 1). The command only stores the answer; a running koi acts on it at its next tick ([what an answer does](workflow.md#planner-questions-and-assumptions)). Questions of finished tickets are not listed, but you can still answer them: a different answer becomes a follow-up ticket.
+
+### Closing or pausing a ticket
+
+When you close a ticket (`koi edit T-3 --status done`, `koi done T-3`), pause it (`koi pause T-3`) or move it to
+another status koi does not work on (e.g. `needs_human`), the running koi stops what works on that ticket within a
+tick or two: its agent (any AI tool, any runner), its command stage, its full check and its merge tests. The same
+holds for the dashboard, Telegram and kAI. The answer says so when something was running.
+
+- The work so far is committed to the ticket's branch, its cost is recorded, and no failed attempt counts.
+- The run's outcome, the ticket's log and the notification say why: `stopped: the ticket was closed`.
+- `koi resume T-3` goes on from the saved branch. A closed ticket does not start again by itself.
+- A run that ends by itself at that moment keeps its result, but no next stage starts.
+- Only your decision stops a run, never a status koi sets itself. When koi is not running, only the status changes.
 
 ### Management commands
 
@@ -151,7 +164,7 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 | `/goal <text>` | Add an idea |
 | `/show T-3` | One ticket with its latest handoff |
 | `/retry T-3 [note]` · `/done T-3` | Send back to work, or close. `/done` refuses while the ticket has an open [approval gate](#approval-gates) |
-| `/pause [T-3]` · `/resume [T-3]` | Pause or resume koi or one ticket |
+| `/pause [T-3]` · `/resume [T-3]` | Pause or resume koi or one ticket ([pausing a ticket stops its agent](#closing-or-pausing-a-ticket)) |
 | `/cost [today\|week\|month]` · `/usage` | Spend, usage |
 | `/digest` | The digest now (does not reset its period) |
 | `/release [X.Y.Z]` | Release now (same as `koi release`) |
