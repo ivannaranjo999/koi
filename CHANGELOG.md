@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.36 (2026-12-23)
 - Merging is much simpler and cannot lose work: one merge at a time, and a solved conflict is saved in the ticket's branch at once, so a restart, failed tests or another merge never causes the same conflict to be solved twice. When tests fail after a solved conflict, the builder continues from that branch.
 - T-409: answer the planner's questions in the dashboard: each open question is a row in Needs you and in the ticket view, with a text box that starts with the proposed answer (Answer, Use default) or Yes and No buttons. Held tickets say "waits for your answer since …" on the board. API: `GET /api/questions`, `POST /api/questions/<ticket>/<id>/answer` (docs/dashboard.md).
 - T-430: `koi doctor` checks your local AI server when a project uses `local-ai`: it answers, `local.model` is there, agent containers can reach it, and a tiny prompt gets a reply; each problem comes with its fix. New guide for Ollama, model choice and other servers (docs/local-ai.md).
