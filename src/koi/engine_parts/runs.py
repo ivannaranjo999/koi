@@ -13,7 +13,7 @@ from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
 from koi.runners import RunSpec
-from koi.engine_parts.common import BUILD_ROLES, LIMIT_TEXT, MAX_HOST_RESTARTS, RUN_COPIES, _now, _tail, read_result
+from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, RUN_COPIES, _now, limit_hit, read_result
 
 
 RUN_DIR = re.compile(r"^(\d{5,})-")
@@ -152,13 +152,12 @@ class RunsMixin:
             self._infra_fail(t, role, f"run killed from outside {MAX_HOST_RESTARTS} times (machine or container stopped)")
             return
 
-        limit_hit = stats.is_error and (LIMIT_TEXT.search(stats.text) or LIMIT_TEXT.search(_tail(out / "stderr.log")))
-        if interrupted or limit_hit:
-            self.store.update_run(run["id"], status="interrupted", outcome="limit" if limit_hit else "stopped")
-            self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if limit_hit else 'stopped'})")
-            if limit_hit:
-                gate = self.budget.gate(fresh=True)
-                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at, gate)
+        hit = limit_hit(stats, out)
+        if interrupted or hit:
+            self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
+            self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if hit else 'stopped'})")
+            if hit:
+                self._pause_on_limit(stats)
             return
 
         ok = not stats.is_error and result.get("status") == "success"

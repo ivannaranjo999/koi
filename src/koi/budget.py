@@ -7,10 +7,13 @@ ApiBudget sums recorded run costs against per-day and per-month caps.
 from __future__ import annotations
 
 import datetime as dt
+import sqlite3
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Callable
 
+from koi import live_usage
 from koi import usage as usage_mod
 from koi.config import Config
 from koi.store import Store
@@ -72,12 +75,33 @@ class SubscriptionBudget:
         self._cache: usage_mod.Usage | None = None
         self._cached_at = 0.0
         self.read_failures = 0  # consecutive real reads of /usage that returned nothing usable
+        self._streams: dict[str, Callable[[], list[Path]]] = {}  # project -> outputs of its running agents
+        self._live: dict[str, usage_mod.Window] = {}  # newest reading per window seen in agents' output
+
+    def watch(self, project: str, streams: Callable[[], list[Path]]) -> None:
+        """Read usage from this project's running agents too: `/usage` can lag behind by many minutes."""
+        self._streams[project] = streams
+
+    def note_live(self, signal: live_usage.LimitSignal | None) -> None:
+        for name, w in (signal.windows if signal else {}).items():
+            self._live[name] = live_usage.newest(self._live.get(name), w)
+
+    def _read_live(self) -> None:
+        for streams in list(self._streams.values()):
+            try:
+                paths = streams()
+            except sqlite3.Error:  # a project that was removed: its store is closed
+                continue
+            for path in paths:
+                self.note_live(live_usage.read_tail(path))
 
     def usage(self, fresh: bool = False) -> usage_mod.Usage | None:
         if fresh or time.monotonic() - self._cached_at > self.max_age_s:
-            self._cache = self.fetch()
+            read = self.fetch()
+            self.read_failures = 0 if read is not None else self.read_failures + 1
+            self._read_live()
+            self._cache = live_usage.merge(read, self._live, self.clock())
             self._cached_at = time.monotonic()
-            self.read_failures = 0 if self._cache is not None else self.read_failures + 1
         return self._cache
 
     def gate(self, fresh: bool = False) -> Gate:
@@ -118,7 +142,8 @@ class SubscriptionBudget:
         over = [w for w in u.windows if w.pct >= stop_at]
         if over:
             resets = [w.resets for w in over if w.resets]
-            resume = max(resets) if resets else None
+            # `/usage` may show the old window for a few seconds after it ended: look again soon, not at once
+            resume = max(*resets, self.clock() + dt.timedelta(minutes=1)) if resets else None
             # the window that ends last is the real blocker (T-377)
             cause_w = max(over, key=lambda w: w.resets.timestamp() if w.resets else float("-inf"))
             stop = Gate(0, f"usage {u.summary(raw=True)} reached the {stop_at:.0f}% line", resume, "stop_line",
