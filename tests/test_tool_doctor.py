@@ -1,7 +1,8 @@
-"""`koi doctor` per-tool checks (no real docker: `doctor._run` and the image label are patched)."""
+"""`koi doctor` per-tool checks (no real docker: patched, or absent from PATH)."""
 
 from __future__ import annotations
 
+import subprocess
 from types import SimpleNamespace
 
 import pytest
@@ -60,3 +61,17 @@ def test_login_from_auth_file_or_missing(cfg, image_without_codex, monkeypatch, 
     (home / ".codex" / "auth.json").write_text("{}")
     c = named(cfg, "codex credential")
     assert c.ok and c.detail == "set (codex auth file)"
+
+
+def test_docker_absent_still_reports(cfg, monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))  # no docker binary: image_label is not patched
+    c = named(cfg, "codex binary")
+    assert not c.ok and "koi system image build --tools claude,codex" in c.fix
+
+
+def test_docker_timeout_still_reports(cfg, monkeypatch):
+    def hang(cmd, *a, **k):
+        raise subprocess.TimeoutExpired(cmd, k.get("timeout"))
+
+    monkeypatch.setattr(subprocess, "run", hang)
+    assert "--tools claude,codex" in named(cfg, "codex binary").fix

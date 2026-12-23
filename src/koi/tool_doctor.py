@@ -5,7 +5,9 @@ inside functions because it imports this module."""
 
 from __future__ import annotations
 
+import functools
 import shutil
+import subprocess
 from typing import TYPE_CHECKING
 
 from koi import image_tools, paths
@@ -35,7 +37,11 @@ def _build_fix(cfg: Config, tool: str, binary: str) -> str:
     if tool not in image_tools.IMAGE_TOOLS:
         return f"add `{binary}` to the agent image (`koi system image build`)"
     from koi import lifecycle
-    label = lifecycle.image_label(cfg.runner.image, key="koi.tools") or None
+    try:
+        label = lifecycle.image_label(cfg.runner.image, functools.partial(subprocess.run, timeout=30),
+                                      key="koi.tools") or None
+    except (OSError, subprocess.SubprocessError):  # no docker or it hangs: the docker check reports that
+        label = None
     wanted = {*image_tools.configured_tools(label), *image_tools.tools_for(cfg)}
     hint = image_tools.build_hint([t for t in image_tools.IMAGE_TOOLS if t in wanted])
     return f"add `{binary}` to the agent image: `{hint}`"
