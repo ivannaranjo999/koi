@@ -187,6 +187,7 @@ class RunsMixin:
         if t.meta.get("infra_failures"):
             self.board.update(t.id, infra_failures=0)
         self._record_human_actions(t, role, result)
+        self._record_data_paths(run["id"], tid, role, result)
         self._file_followups(run["id"], result)
         if result.get("status") == "needs_human":
             qs = result.get("questions") or []

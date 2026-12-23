@@ -263,6 +263,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self._scan_outcomes, "checking outcomes"),
                     (self._idle_work, None),
                     (self.report_broken, None),
+                    (self.data_tick, None),
                     (self.update_state, None),
                     (self.maybe_daily_digest, "daily digest")]
         raise ValueError(f"unknown tick phase {phase!r}")
