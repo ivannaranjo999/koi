@@ -17,6 +17,7 @@ import sys
 import threading
 from pathlib import Path
 
+from koi import mounts as data_mounts
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
 
 
@@ -54,11 +55,24 @@ class LocalRunner:
             link.parent.mkdir(parents=True, exist_ok=True)
             link.unlink(missing_ok=True)
             link.symlink_to(host)
+        self._link_data(spec)
         log = open(spec.workdir / "out" / "runner.log", "ab")
         proc = subprocess.Popen(["bash", str(script)], env=env, stdout=log, stderr=log,
                                 stdin=subprocess.DEVNULL, start_new_session=True)
         log.close()
         return f"pid:{proc.pid}"
+
+    @staticmethod
+    def _link_data(spec: RunSpec) -> None:
+        """Data mounts as symlinks to the originals (read-only cannot be enforced without a container)."""
+        for host, path, _read_only in spec.mounts:
+            why = data_mounts.is_secret(host)
+            if why:
+                print(f"koi: not linking {host}: {why}", file=sys.stderr)
+                continue
+            link = Path(path)
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.symlink_to(host)
 
     @staticmethod
     def _pid(handle: str) -> int:

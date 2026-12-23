@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from koi import mcp_health
 from koi import mcp as mcp_mod, skills as skills_mod
-from koi import modelstats
+from koi import modelstats, mounts
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
@@ -205,11 +205,16 @@ class RunStartMixin:
             if tool != "command":
                 (ctx / "system.md").write_text(prompts.system_prompt(
                     stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
+            has_data = False
+            if tool != "command":
+                spec.mounts, has_data = mounts.for_run(self.cfg, workdir, root,
+                                                       lambda kind, msg: self.store.event(kind, msg, t.id))
             browser = self._image_browser() if tool != "command" else None
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
+                                    has_data=has_data, data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],

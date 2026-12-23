@@ -11,9 +11,9 @@ import os
 import sqlite3
 import subprocess
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from koi import mount_copy, paths
 
@@ -248,3 +248,47 @@ def write_listing(ctx_dir: Path, prepared: list[Prepared], agent_root: str,
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")
     return out
+
+
+# ------------------------------------------------------------------ one run
+def reaches_original(spec_mounts: list[tuple[str, str, bool]], cfg: Any) -> bool:
+    """Can the agent change an original? A writable mount, or any mount on the local runner."""
+    return any(cfg.runner.kind == "local" or not read_only for _host, _path, read_only in spec_mounts)
+
+
+def for_run(cfg: Any, workdir: Path, agent_root: str,
+            store_event: Callable[[str, str], None]) -> tuple[list[tuple[str, str, bool]], bool]:
+    """Copies and `ctx/data.md` for one run -> (RunSpec.mounts, is there data). Never raises.
+
+    Events: `mount_copy` per offered path (read by `koi doctor`), `mount_error` per path left out.
+    """
+    if not isinstance(cfg.runner.mounts, list) or not cfg.runner.mounts:
+        return [], False
+    try:
+        kept, dropped = plan(normalize(cfg.runner.mounts, cfg.repo), cfg.runner)
+        for m, why in dropped:
+            store_event("mount_error", f"{m.host}: {why}")
+        prepared: list[Prepared] = []
+        for m in kept:  # one at a time: a failure loses only its own path
+            try:
+                p, = prepare(workdir, workdir / "repo", [m], cfg.runner)
+                if p.agent_rel is None:  # mounted, not copied: the runner puts it under data/<name>
+                    if cfg.runner.kind == "docker" and ":" in f"{p.source}{p.name}":
+                        raise ValueError("a path with `:` cannot be mounted in a container")
+                    note = p.note
+                    if cfg.runner.kind == "local" and p.mode == "ro":
+                        note = "; ".join(n for n in (note, "local runner: read-only is not enforced") if n)
+                    p = replace(p, agent_rel=f"data/{p.name}", note=note)
+                prepared.append(p)
+                store_event("mount_copy", f"{p.source}: mode={p.mode} method={p.method} seconds={p.seconds:.1f}"
+                            + (f" ({p.note})" if p.note else ""))
+            except Exception as e:  # noqa: BLE001  data never stops a run
+                dropped.append((m, f"could not be prepared ({type(e).__name__})"))
+                store_event("mount_error", f"{m.host}: {type(e).__name__}: {e}")
+        write_listing(workdir / "ctx", prepared, agent_root, dropped)
+        spec_mounts = [(str(p.source), f"{agent_root}/{p.agent_rel}", p.mode == "ro")
+                       for p in prepared if p.mode in ("ro", "rw")]
+        return spec_mounts, bool(prepared)
+    except Exception as e:  # noqa: BLE001  data never stops a run
+        store_event("mount_error", f"data mounts skipped: {type(e).__name__}: {e}")
+        return [], False

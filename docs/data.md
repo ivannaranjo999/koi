@@ -44,4 +44,14 @@ Each run gets `ctx/data.md` listing the original path, where the agent finds it,
 - A SQLite file larger than `mount_copy_max_mb` is cloned with copy-on-write where the disk supports it, without the backup API. A program writing to it at that moment can leave the copy inconsistent.
 - `ro` and `rw` show the original as it is, including links that lead out of the folder.
 
-This page describes the core (`src/koi/mounts.py`); runner wiring comes with a later ticket.
+## In a run
+Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` runs as before.
+
+- The agent's prompt points to `ctx/data.md`.
+- Snapshots are copies in the run folder (the clone, or `data/<name>`).
+- `ro` and `rw` paths appear at `data/<name>` in the run folder (`/work/data/<name>` in Docker), as `-v` binds, `ro` ones with `:ro`. Secret paths are checked again before binding. In Docker, a path with `:` cannot be bound and is left out.
+- **Local runner:** there is no container, so `ro` and `rw` are symlinks to the originals and **read-only is not enforced**.
+- A path that fails is left out and the run starts without it. `koi` records a `mount_copy` event per path (mode, method, seconds) and a `mount_error` event per path left out.
+
+## `koi doctor`
+Warnings (never failures), only when `runner.mounts` is set: refused or missing paths, `rw` paths with `mounts_rw` on, snapshots over `mount_copy_max_mb`, and `slow data copies` when the median of the last 10 copies is over 30 s.
