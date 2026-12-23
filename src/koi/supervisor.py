@@ -2,7 +2,8 @@
 
 - Optional total agent cap across projects (`max_agents_total` in ~/.koi/config/koi.yaml; unset = none);
   each project's own `billing.max_parallel` still applies.
-- One shared SubscriptionBudget: Claude usage limits are per account, not per project.
+- One shared SubscriptionBudget: Claude usage limits are per account, not per project. Projects that never run claude
+  are not on it (`shared_budget.py`).
 - Picks up new or re-enabled projects while running.
 - Handles requests from the dashboard (~/.koi/state/requests/*.json) that need the host: new projects, stopping runs.
 - Writes ~/.koi/state/state.json every tick for the dashboard.
@@ -26,11 +27,10 @@ import traceback
 from pathlib import Path
 
 from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
-from koi import limit_reasons, parity, unstarted
+from koi import limit_reasons, parity, shared_budget, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
-from koi.store import Store
 
 RESTART_EXIT = 75
 RESTART_WAIT_MIN = 10  # how long a restart waits for merge tests that are running
@@ -111,7 +111,7 @@ class Supervisor:
         `Engine.tick` / `Engine.schedule` (tests and helpers). Never reads ~/.koi; errors are re-raised."""
         sup = cls(gcfg=config_mod.GlobalConfig(), smoke_fn=lambda *a, **k: None)
         sup.engines = {engine.cfg.name: engine}
-        if engine.cfg.billing.mode == "subscription":
+        if engine.cfg.billing.mode == "subscription" and budget_mod.uses_claude(engine.cfg):
             sup.sub_budget = engine.budget
         sup.strict = True
         return sup
@@ -133,14 +133,7 @@ class Supervisor:
             self._known_projects.add(name)
             if not cfg.enabled:
                 continue
-            budget = None
-            if cfg.billing.mode == "subscription":
-                if self.sub_budget is None:
-                    store = Store(paths.global_db())
-                    kwargs = {"fetch": self.usage_fetch} if self.usage_fetch else {}
-                    self.sub_budget = budget_mod.SubscriptionBudget(cfg, store, **kwargs)
-                budget = self.sub_budget
-            self.engines[name] = self.engine_factory(cfg, budget)
+            self.engines[name] = self.engine_factory(cfg, shared_budget.join(self, cfg))
             self.engines[name].clear_stale_workspaces()
             self.engines[name].notify(f"{name}: joined ({cfg.billing.mode}, {cfg.runner.kind} runner)", push=False)
 
@@ -252,6 +245,7 @@ class Supervisor:
                 pass
 
     def _schedule(self) -> None:
+        shared_budget.refresh(self)  # the settings may have changed: who waits on the Claude budget now
         pending: list[tuple[bool, int, int, int, Engine, object, str]] = []
         reserved: dict[str, list[str]] = {}
 
@@ -393,10 +387,10 @@ class Supervisor:
         resume = gate.resume_at or dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=30)
         for i, e in enumerate(engines):
             if i == 0:
-                e._pause_for(gate.reason, resume, gate)  # one notification for the account
+                e._pause_for(gate.reason, resume, gate, pause_mod.claude_pause_tool(e.cfg))  # one notification for the account
             else:
                 e.store.set("paused_until", resume.astimezone(dt.timezone.utc).isoformat())
-                e.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume)))
+                e.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume, pause_mod.claude_pause_tool(e.cfg))))
 
     # --------------------------------------------------------------- requests
     def process_requests(self) -> None:

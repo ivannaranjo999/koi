@@ -150,7 +150,7 @@ class TelegramBot:
                 return f"usage: /cost [{'|'.join(ops.PERIODS)}]"
             return ops.cost_text(e.cfg, e.store, e.board, period)
         if cmd == "usage":
-            if e.cfg.billing.mode == "api":
+            if not hasattr(e.budget, "usage"):  # API billing, or a project that never runs claude
                 return e.budget.gate().reason
             return ops.usage_text(e.budget.usage())
         if cmd == "digest":

@@ -436,7 +436,7 @@ def _build_registry() -> dict[str, Setting]:
                        "agent tool that runs the roles; a workflow stage can override it", "general",
                        choices=tuple(executors.project_names())))
     out.append(Setting("fallback_tool", "project", "enum", "",
-                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run is not repeated on the fallback tool: it retries on the primary tool once the gate opens",
+                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: <primary tool> paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run is not repeated on the fallback tool: it retries on the primary tool once the gate opens",
                        "general", choices=("", *executors.project_names())))
     out.append(Setting("fallback_stages", "project", "list_str", [],
                        "workflow stage ids allowed to fall back (empty = none; command stages never do)", "general"))
@@ -444,9 +444,9 @@ def _build_registry() -> dict[str, Setting]:
                        "largest ticket complexity that may fall back (sensitive tickets never do)", "general",
                        choices=config_mod.TIERS))
     out.append(Setting("tool_limits", "project", "map", {},
-                       "optional per-day run cap for a non-Claude tool, `<tool>: {runs_per_day: N}` (codex, local-ai; fallback runs count too); "
-                       "such tools skip the Claude `/usage` gate and also stop at `billing.per_day_usd`/`per_month_usd` of "
-                       "their own reported cost; `command` stages are never gated; absent = no run cap", "general"))
+                       "optional per-day run cap for every tool except claude, `<tool>: {runs_per_day: N}` (codex, local-ai; fallback runs count too); "
+                       "such tools never wait for the Claude `/usage` gate; those billed by API (codex) also stop at "
+                       "`billing.per_day_usd`/`per_month_usd` of their own reported cost; `command` stages are never gated; absent = no run cap", "general"))
     for section, (cls, specs) in _SECTIONS.items():
         for name, spec in specs.items():
             key = settings_aliases.canonical(f"{section}.{name}")

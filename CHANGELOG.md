@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-432: only claude runs wait for the Claude usage gate. Projects that use only codex or a local tool never read or pause on it; `tool_limits.<tool>.runs_per_day` caps every other tool, and a usage limit hit by codex holds codex only. In a project that mixes tools, pause sentences name Claude ("Paused: Claude week usage ahead of pace").
 
 ## v0.10.37 (2026-12-23)
 - T-454: the dashboard server can start kAI, show its state and connect a browser to its terminal (`GET /api/kai`, `POST /api/kai/open`, WebSocket `/api/kai/ws`); the panel that uses it comes next. Only the dashboard's own page can open the terminal, on this computer or on a paired device, and revoking a device cuts its open terminals within seconds (docs/dashboard.md, "Who can open kAI's terminal").

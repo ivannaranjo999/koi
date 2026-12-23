@@ -157,7 +157,7 @@ class RunsMixin:
             self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
             self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if hit else 'stopped'})")
             if hit:
-                self._pause_on_limit(stats)
+                self._pause_on_limit(stats, run["tool"])
             return
 
         ok = not stats.is_error and result.get("status") == "success"

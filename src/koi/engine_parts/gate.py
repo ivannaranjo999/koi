@@ -8,7 +8,7 @@ import random
 from typing import Any
 
 from koi import times
-from koi import ops, runner_health
+from koi import ops, runner_health, tool_hold
 from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
 
@@ -119,16 +119,22 @@ class GateMixin:
                 self.store.event("usage_timing", text.format(", ".join(names)))
             self._timing_warned[kind] = bool(names)
 
-    def _pause_on_limit(self, stats) -> None:
-        """A run ended on a usage limit: pause until that limit resets, even if `/usage` does not show it yet."""
+    def _pause_on_limit(self, stats, tool: str | None = None) -> None:
+        """A run ended on a usage limit: pause until that limit resets, even if `/usage` does not show it yet.
+        The limit of a tool other than claude says nothing about Claude: it holds only that tool's runs."""
+        if tool and self._tool_unmetered(tool):
+            until = tool_hold.hold(self.store, tool)
+            self.notify(f"{tool}: usage limit reached. Its runs start again at {times.token(until)}.", kind="pause")
+            return
         if hasattr(self.budget, "note_live"):
             self.budget.note_live(stats.limit)
         gate = self.budget.gate(fresh=True)
         resume = gate.resume_at or (stats.limit.resets if stats.limit else None)
         now = dt.datetime.now(dt.timezone.utc)
-        self._pause_for(f"usage limit hit ({gate.reason})", resume if resume and resume > now else None, gate)
+        self._pause_for(f"usage limit hit ({gate.reason})", resume if resume and resume > now else None, gate,
+                        pause_mod.claude_pause_tool(self.cfg) if self.cfg.billing.mode == "subscription" else None)
 
-    def _pause_for(self, reason: str, resume_at: dt.datetime | None, gate=None) -> None:
+    def _pause_for(self, reason: str, resume_at: dt.datetime | None, gate=None, tool: str | None = None) -> None:
         resume_at = resume_at or dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=30)
         try:
             prev = self.paused_until()
@@ -136,7 +142,7 @@ class GateMixin:
             prev = None
         fresh = prev is None or prev <= dt.datetime.now(dt.timezone.utc)
         self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
-        self.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume_at)))  # T-365: why, for every surface
+        self.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume_at, tool)))  # T-365: why, for every surface
         when = times.token(resume_at)
         self.notify(f"Pausing: {reason}. Resuming at {when}.", kind="pause")
         if fresh:

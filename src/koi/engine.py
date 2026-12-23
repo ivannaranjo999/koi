@@ -76,10 +76,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.board = Board.for_config(cfg)
         self.board.ensure()
         self.runner = runner or runners_mod.make(cfg)
-        self.budget = budget or budget_mod.make(cfg, self.store)
-        if hasattr(self.budget, "watch"):
-            self.budget.watch(cfg.name, lambda: [Path(r["workdir"]) / "out" / "stream.jsonl"
-                                                 for r in self.store.active_runs() if r["workdir"]])
+        self.set_budget(budget or budget_mod.make(cfg, self.store))
         self._tool_gate_reason: dict[str, str] = {}
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
         self.stop_event = threading.Event()
@@ -207,6 +204,13 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             return bool(st.get("browser"))
         except Exception:
             return None
+
+    def set_budget(self, budget) -> None:
+        """Use this budget from now on (`shared_budget.refresh` changes it when the project's tools change)."""
+        self.budget = budget
+        if hasattr(budget, "watch"):
+            budget.watch(self.cfg.name, lambda: [Path(r["workdir"]) / "out" / "stream.jsonl"
+                                                 for r in self.store.active_runs() if r["workdir"]])
 
     # Fixed while koi runs: identity, paths and secrets (the runner kind is kept too, see reload_config).
     _CFG_KEEP = ("name", "repo", "dir", "state_dir", "secrets")

@@ -11,34 +11,34 @@ MAX_LEN = 80  # a headline never needs more
 PACE = ("week_pace", "session_pace")
 
 
-def _noun(window: str, cause: str) -> str:
+def _noun(window: str, cause: str, tool: str = "") -> str:
     w = window if window in ("session", "week") else "session" if cause == "session_pace" else "week" if cause == "week_pace" else ""
-    return f"{w} usage" if w else "usage"
+    return " ".join(x for x in (tool, w, "usage") if x)
 
 
-def _what(cause: str, window: str, line, stop: bool) -> str:
+def _what(cause: str, window: str, line, stop: bool, tool: str = "") -> str:
     """The cause as a clause: `week usage over 90%` (stopped) or `week usage near the 90% line` (slowed)."""
-    noun = _noun(window, cause)
+    noun = _noun(window, cause, tool)
+    limit_of = f"{tool} usage" if tool else "usage"
     if cause in PACE:
         return f"{noun} ahead of pace"
     if cause in ("usage_line", "usage_pause"):
-        if cause == "usage_pause" and not window:
-            return "usage limit reached" if stop else "usage limit near"
-        if not isinstance(line, int) or isinstance(line, bool):
-            return "usage limit reached" if stop else "usage limit near"
+        if (cause == "usage_pause" and not window) or not isinstance(line, int) or isinstance(line, bool):
+            return f"{limit_of} limit reached" if stop else f"{limit_of} limit near"
         return f"{noun} over {line}%" if stop else f"{noun} near the {line}% line"
     if cause == "unknown_usage":
-        return "koi cannot read your usage"
+        return f"koi cannot read your {limit_of}"
     if cause == "api_cap":
         return "API budget reached"
     return "usage limit reached"
 
 
 def short(cause: str, *, window: str = "", line=None, until: str = "", running=None, mx=None,
-          stop: bool = False, same_file: int = 0, ready: int = 0) -> str:
+          stop: bool = False, same_file: int = 0, ready: int = 0, tool: str = "") -> str:
     """The headline for `cause` (paused | week_pace | session_pace | usage_line | unknown_usage | api_cap | usage_pause |
     same_file_cap | held | no_work | full). `stop` = koi starts nothing (a pause or an allowed-0 gate); `until` is the
-    local time text when it ends ("Tue 19:00"), "" when unknown."""
+    local time text when it ends ("Tue 19:00"), "" when unknown; `tool` = the name of the tool whose gate it is, if the
+    sentence should say it ("Claude week usage ahead of pace")."""
     agents = f"{running} of {mx} agents" if isinstance(running, int) and isinstance(mx, int) else ""
     pre = f"{agents}: " if agents else ""
     if cause == "paused":
@@ -54,8 +54,9 @@ def short(cause: str, *, window: str = "", line=None, until: str = "", running=N
     if cause == "no_work":
         return f"{pre}no ready work." if pre else "No ready work."
     if cause == "usage_pause" and not window:
-        return f"Paused for usage. Resuming {until}." if until else "Paused for usage."
-    what = _what(cause, window, line, stop)
+        text = f"Paused for {_noun('', cause, tool)}."
+        return f"{text} Resuming {until}." if until else text
+    what = _what(cause, window, line, stop, tool)
     if stop:
         if cause == "unknown_usage":
             return f"Paused: {what}."

@@ -49,6 +49,24 @@ tool's CLI (`local-ai` on codex) goes in `CLI_OF` in `image_tools.py`. A user im
    file. Tests never call the real CLI.
 6. List it in the `tool` setting in docs/settings.md setting, add it to the agent image if it needs a binary, and add a `CHANGELOG.md` line.
 
+## Usage gate per tool
+
+Only claude runs wait for the Claude subscription (`claude -p "/usage"`). Every other tool has its own caps
+(`budget.tool_gate`), however it is billed:
+
+| cap | applies to |
+| --- | --- |
+| `tool_limits.<tool>.runs_per_day` | every tool except claude (`command` stages are never capped) |
+| `billing.per_day_usd` / `per_month_usd`, on that tool's own recorded cost | tools with `Needs.billing == "api"` |
+| a 30 minute hold after a run ended on the tool's own usage limit (`koi.tool_hold`) | every tool except claude |
+
+A cap holds only that tool's runs, and the reason starts with the tool's name (`codex: 20 runs today, limit 20 ...`).
+`koi resume --force` ends the 30 minute hold early.
+
+A project that uses claude nowhere (`tool`, `fallback_tool`, a stage's `tool`) never reads `/usage` and never pauses for
+it, also with `billing.mode: subscription`. Changing the tool while koi runs takes effect at the next tick.
+In a project that mixes tools, Claude's gate pauses only the claude stages, and the pause names Claude.
+
 ## codex specifics
 `codex exec --json --skip-git-repo-check --sandbox workspace-write --add-dir <root>/out -C <root>/repo --model <model> -`.
 koi names no Codex model by itself: `--model` is left out, Codex uses its own default model and the run row says
