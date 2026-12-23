@@ -55,6 +55,7 @@ def test_ensure_reuses_existing_and_remote_only(cfg, tmp_path):
     assert git("rev-parse", "dev", cwd=cfg.repo) == dev
 
 
+@pytest.mark.usefixtures("manual_release")
 def test_auto_merge_lands_on_dev_and_leaves_main(cfg, tmp_path):
     remote = _with_remote(cfg, tmp_path)
     cfg.git.work_branch = "dev"
@@ -69,6 +70,7 @@ def test_auto_merge_lands_on_dev_and_leaves_main(cfg, tmp_path):
     assert not e.self_updated
 
 
+@pytest.mark.usefixtures("manual_release")
 def test_local_only_dev(cfg):
     cfg.git.work_branch = "dev"
     cfg.git.auto_merge = True

@@ -7,6 +7,8 @@ from koi import gitops
 from conftest import git, write_result
 from test_engine import make_engine, run_until_quiet
 
+pytestmark = pytest.mark.usefixtures("manual_release")
+
 
 @pytest.fixture(autouse=True)
 def no_proof_gate(cfg):

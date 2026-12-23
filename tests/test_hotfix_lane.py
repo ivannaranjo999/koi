@@ -2,6 +2,8 @@
 
 import json
 
+import pytest
+
 from conftest import git
 from koi import cli
 from koi.board import Board
@@ -51,6 +53,7 @@ def test_hotfix_branches_from_main(cfg, tmp_path):
     assert e._base_ref(e.board.create("x")).endswith("dev")
 
 
+@pytest.mark.usefixtures("manual_release")
 def test_single_branch_hotfix_is_a_normal_ticket(cfg, tmp_path):
     _with_remote(cfg, tmp_path)
     e = make_engine(cfg, happy_agent)
