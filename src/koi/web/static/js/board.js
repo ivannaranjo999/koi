@@ -181,6 +181,8 @@ async function renderProject(cached){
           t.role_tag ? el("span",{class:"tag"+(t.run?" live":"")}, t.role_tag) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
           t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,
+          t.proof>0 ? el("span",{class:"tag ok",title:`${t.proof} proof file(s)`}, "proof")
+            : t.no_proof ? el("span",{class:"tag",title:t.no_proof,"aria-label":`no proof: ${t.no_proof}`}, "no proof") : null,
           t.cost ? el("span",{class:"tag"}, money(t.cost)) : null,
           t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
           t.merge_stage ? el("span",{class:"tag merge-"+t.merge_stage.stage, title:"Merge queue"}, t.merge_stage.label) : null,
