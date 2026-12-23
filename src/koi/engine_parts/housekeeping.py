@@ -147,12 +147,15 @@ class HousekeepingMixin:
         try:
             today = today or dt.date.today().isoformat()
             for fin in self._data_pool.poll() if self._data_pool else []:
-                if fin.error is not None:
-                    self.store.event("data_request_error", f"{fin.key} failed: {type(fin.error).__name__}")
-                elif fin.key == "proposal":
-                    data_requests.save_proposal(self.cfg, self.store, fin.result)
-                else:
-                    data_requests.add_requests(self.cfg, self.store, *fin.result, today)
+                try:  # one bad result must not drop the others: poll() hands each out only once
+                    if fin.error is not None:
+                        raise fin.error
+                    if fin.key == "proposal":
+                        data_requests.save_proposal(self.cfg, self.store, fin.result)
+                    else:
+                        data_requests.add_requests(self.cfg, self.store, *fin.result, today)
+                except Exception as e:
+                    self.store.event("data_request_error", f"{fin.key} failed: {type(e).__name__}")
             if self._data_day != today:
                 self._data_day = today
                 if data_requests.needs_proposal(self.cfg, data_requests.load(self.store)):

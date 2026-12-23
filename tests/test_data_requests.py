@@ -212,6 +212,19 @@ def test_engine_keeps_ticking_when_detection_fails(pcfg, monkeypatch):
     assert "OSError" in e.store.events_of_kind("data_request_error")[0]["message"]
 
 
+def test_one_failing_result_does_not_drop_the_others(pcfg, monkeypatch):
+    def fail(*a):
+        raise OSError("disk")
+
+    monkeypatch.setattr(dr, "save_proposal", fail)
+    e = make_engine(pcfg, happy_agent)
+    e.data_tick(DAY)
+    e._record_data_paths(1, "T-1", "builder", {"data_paths": [{"path": "data", "why": "real rows"}]})
+    drain(e, DAY)
+    assert ids(pcfg, e.store) == ["R1"]
+    assert "proposal failed: OSError" in e.store.events_of_kind("data_request_error")[0]["message"]
+
+
 @pytest.mark.parametrize("raw, want", [([{"path": "data", "why": "real rows"}], ["R1"]), ("junk", []), ([{"path": 3}, 7], [])])
 def test_engine_records_a_runs_data_paths_without_blocking(pcfg, raw, want):
     pcfg.runner.mounts = []

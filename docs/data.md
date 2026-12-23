@@ -33,7 +33,7 @@ A project where `runner.mounts` was never set gets one item in Needs you, `DATA 
 ```sh
 koi todo                               # DATA rows come after the ticket rows
 koi todo show DATA A1                  # the paths, numbered, with size and where koi saw them
-koi todo apply DATA A1                 # allow all (asks first; -y does not)
+koi todo apply DATA A1                 # allow all (asks first; --yes skips the question)
 koi todo apply DATA A1 --only 1,3      # allow only these (`none` = no data)
 koi todo done DATA A1                  # no, and never ask again
 ```

@@ -28,7 +28,7 @@ MAX_WHY = 300
 def _shape(raw: Any) -> dict[str, Any]:
     raw = raw if isinstance(raw, dict) else {}
     out: dict[str, Any] = {k: bool(raw.get(k)) for k in ("decided", "dismissed", "proposal_notified")}
-    for k in ("proposal", "requests"):
+    for k in ("requests", "proposal"):
         out[k] = [x for x in raw.get(k) or [] if isinstance(x, dict)]
     out["skipped"] = list(raw.get("skipped") or [])
     out["last_notified"] = raw.get("last_notified")
