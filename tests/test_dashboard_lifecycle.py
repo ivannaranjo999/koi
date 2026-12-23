@@ -22,6 +22,12 @@ def test_run_args_passes_the_host_timezone():
     assert not any(x.startswith("TZ=") for x in dashboard.run_args(gcfg(), "c1", "/h", None, 1000, 1000))
 
 
+def test_dashboard_shares_the_kai_volume():
+    a = dashboard.run_args(gcfg(), "c1", "/h", None, 1000, 1000)
+    assert a[a.index("koi-kai-run:/run/koi-kai") - 1] == "-v"
+    assert "mkdir -p /run/koi-kai && chmod 1777 /run/koi-kai" in dashboard.DOCKERFILE
+
+
 class Docker:
     """Fake `docker`: records calls; `policy` is what `inspect` reports for the restart policy."""
 
@@ -124,3 +130,36 @@ def test_down_with_docker_error_when_koi_runs_still_exits_zero(monkeypatch):
 
     _fake_down(monkeypatch, [123, None], docker=no_docker)
     assert cli.cmd_down(None) == 0
+
+
+def _kai_docker(monkeypatch, reply):
+    from koi.kai import container
+
+    calls = []
+
+    def docker(*args, env=None):
+        calls.append(args)
+        if isinstance(reply, Exception):
+            raise reply
+        return subprocess.CompletedProcess(args, 0, reply, "")
+
+    monkeypatch.setattr(container, "_docker", docker)
+    return calls
+
+
+def test_down_stops_kai_in_every_branch(monkeypatch, capsys):
+    for pids, code in (([None], 0), ([123, None], 0), ([123], 1)):  # not running, stopped, still stopping
+        _fake_down(monkeypatch, pids)
+        calls = _kai_docker(monkeypatch, "koi-kai\n")
+        assert cli.cmd_down(None) == code
+        assert calls == [("rm", "-f", "koi-kai")]
+        assert "kAI stopped" in capsys.readouterr().out
+
+
+def test_down_is_quiet_about_kai_without_docker_or_container(monkeypatch, capsys):
+    for reply in (FileNotFoundError("docker"), ""):  # new docker versions exit 0 when there is no container
+        _fake_down(monkeypatch, [None])
+        _kai_docker(monkeypatch, reply)
+        assert cli.cmd_down(None) == 0
+        out = capsys.readouterr()
+        assert "kAI" not in out.out + out.err

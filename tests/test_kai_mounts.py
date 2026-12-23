@@ -1,0 +1,99 @@
+"""What kAI's container can see (T-451)."""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from kai_helpers import add_project, make_home, write
+from koi.kai import mounts
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    h = make_home(tmp_path)
+    monkeypatch.setenv("KOI_HOME", str(h))
+    return h
+
+
+def args():
+    return [m.arg() for m in mounts.plan().mounts]
+
+
+def test_exact_mounts_for_two_projects(home, tmp_path):
+    empty, code = f"{home}/state/kai-empty", tmp_path / "code"
+    assert args() == [
+        f"{home}:{home}",
+        f"{empty}:{empty}:ro",
+        f"{empty}:{home}/config/secrets.env:ro",
+        f"{empty}:{home}/config/projects/a.env:ro",
+        f"{empty}:{home}/config/projects/b.env:ro",
+        f"{empty}:{home}/state/config-backups/20260101T000000Z-a.env:ro",
+        f"{empty}:{home}/state/backup-20260101.tar.gz:ro",
+        f"{code}/a:{code}/a:ro",
+        f"{empty}:{code}/a/.env:ro",
+        f"{empty}:{code}/a/.env.local:ro",
+        f"{code}/b:{code}/b:ro",
+    ]
+
+
+def test_editor_copies_of_env_files_are_hidden_but_project_settings_are_not(home, tmp_path):
+    for name in ("secrets.env~", ".secrets.env.swp", "secrets.env.bak"):
+        write(home / "config" / name)
+    (tmp_path / "code/c").mkdir()
+    add_project(home, "my.env", tmp_path / "code/c")
+    hidden = {p.name for p in mounts.plan().hidden}
+    assert {"secrets.env~", ".secrets.env.swp", "secrets.env.bak", "my.env.env"} <= hidden
+    assert "my.env.yaml" not in hidden
+
+
+def test_refused_missing_and_broken_projects_are_reported(home, tmp_path):
+    user = Path.home()
+    (user / ".ssh").mkdir()
+    for name, repo in (("home", user), ("above", user.parent), ("ssh", user / ".ssh"), ("koihome", home),
+                       ("config", home / "config"), ("gone", tmp_path / "gone")):
+        add_project(home, name, repo)
+    write(home / "config/projects/broken.yaml", "project: [")
+    colon = tmp_path / "x:y"
+    colon.mkdir()
+    add_project(home, "colon", colon)
+    plan = mounts.plan()
+    assert {n for n, _ in plan.skipped} == {"home", "above", "ssh", "koihome", "config", "gone", "broken", "colon"}
+    repos = {m.path for m in plan.mounts if m.host == m.path} - {str(home), f"{home}/state/kai-empty"}
+    assert repos == {f"{tmp_path}/code/a", f"{tmp_path}/code/b"}
+
+
+def test_a_link_to_a_refused_place_is_refused(home, tmp_path):
+    (Path.home() / ".ssh").mkdir()
+    (tmp_path / "link").symlink_to(Path.home() / ".ssh")
+    add_project(home, "link", tmp_path / "link")
+    assert [n for n, _ in mounts.plan().skipped] == ["link"]
+
+
+def test_two_projects_on_one_repo_mount_it_once(home, tmp_path):
+    add_project(home, "again", tmp_path / "code/a")
+    found = args()
+    assert len(found) == len({a.split(":")[1] for a in found})
+
+
+def test_env_folder_and_dangling_link_are_left_alone_but_a_pipe_is_hidden(home, tmp_path):
+    b = tmp_path / "code/b"
+    (b / ".env").mkdir()  # a python venv
+    (b / ".env.gone").symlink_to(b / "nowhere")
+    os.mkfifo(b / ".env.pipe")
+    assert [p.name for p in mounts.plan().hidden if p.parent == b] == [".env.pipe"]
+
+
+def test_a_secret_docker_cannot_hide_stops_the_start(home):
+    write(home / "config/projects/a:b.env")
+    with pytest.raises(RuntimeError, match="cannot mount"):
+        mounts.plan()
+
+
+def test_identity_changes_when_a_hidden_file_is_replaced(home):
+    before = mounts.plan().identity()
+    secrets = home / "config/secrets.env"
+    secrets.write_text("CLAUDE_CODE_OAUTH_TOKEN=other\n")  # in place: the cover stays
+    assert mounts.plan().identity() == before
+    os.replace(write(home / "config/new"), secrets)
+    assert mounts.plan().identity() != before

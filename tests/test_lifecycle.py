@@ -225,6 +225,21 @@ def test_plan_per_method(home, method, tool):
     assert run.calls == []  # planning has no side effects
 
 
+def test_uninstall_removes_the_kai_image_and_volume(home):
+    steps, run = _plan(home, install(home), containers=["koi-kai"], images=["koi-kai:latest", "my/koi-kai:latest"],
+                       volumes=["koi-kai-run", "pgdata"])
+    text = [s.description for s in steps]
+    assert text[:3] == ["remove containers: koi-kai", "remove images: koi-kai:latest",
+                        "remove docker volume: koi-kai-run"]
+    steps[2].action()
+    assert run.joined() == ["docker volume rm -f koi-kai-run"]
+
+
+def test_discover_lists_volumes(home):
+    found = lifecycle.discover(FakeRun({"docker volume ls": (0, "koi-kai-run\npgdata\n")}))
+    assert found["volumes"] == ["koi-kai-run", "pgdata"]
+
+
 def test_plan_purge_and_dry_run_cli(home, monkeypatch, capsys):
     install(home, method="venv")
     (home / "projects" / "proj" / "board").mkdir(parents=True)
