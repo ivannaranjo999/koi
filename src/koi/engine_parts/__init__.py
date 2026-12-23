@@ -16,6 +16,7 @@
 - proof_gate.py: ProofGate (collects proof of coding runs; no review without proof or a reason).
 - questions.py: QuestionsMixin (planner questions, assumptions, what an answer does to a ticket).
 - activity.py: ActivityMixin (the one list of what runs now, with and without AI).
+- person_stops.py: PersonStopsMixin (stops the work on a ticket a person closed, paused or moved away).
 - approvals.py: ApprovalMixin (approve stages: ask for an OK, pass on, or send the answer to the agent).
 - schedule.py, models.py, gate.py: ScheduleMixin, ModelsMixin, GateMixin (candidates and starting runs, model choice, runner gate and pauses).
 

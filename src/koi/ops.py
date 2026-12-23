@@ -19,7 +19,7 @@ from koi import tool_hold
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.plan_queue import plan_queue
-from koi.board import Board, Ticket
+from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
                        gate_line, gate_text, speed_info, speed_sentence)
 from koi.store import Store
@@ -296,7 +296,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
 def set_status(board: Board, tid: str, status: str, note: str) -> str:
     t = board.get(tid)
     extra = {"return_to": t.origin} if status == "paused" else {}
-    board.update(t.id, status=status, log=f"human: {note}", **extra)
+    board.update(t.id, status=status, log=f"human: {note}", **extra, **{HUMAN_STATUS: status})
     return f"{t.id} moved to {status}"
 
 

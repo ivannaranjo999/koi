@@ -230,6 +230,9 @@ class MergeMixin:
     def poll_background(self) -> None:
         """Finish the merge or hotfix whose verify command ended (engine thread; called every tick)."""
         for fin in self.background.poll():
+            if (why := self._stopped_jobs.pop(fin.key, None)):
+                self._finish_stopped_job(fin, why)
+                continue
             if fin.key.startswith("refresh:"):
                 self._finish_refresh(fin)
                 continue

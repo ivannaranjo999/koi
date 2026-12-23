@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Closing or pausing a ticket (also `koi edit --status needs_human` and the like, from the CLI, the dashboard, Telegram or kAI) now stops its running agent, command, full check or merge tests within a tick or two. The work so far is kept, no failed attempt counts, and the run says why, e.g. `stopped: the ticket was closed` (T-469).
+
 ## v0.10.50 (2026-12-23)
 
 - Checks, merges, branch updates, command stages, deploys and idle jobs now show as running: in `koi ls --queue` and the dashboard Queue (counted apart from the agents, e.g. `2 of 2, 1 check, 1 merge`), as a blue `no AI` badge on the board card, and in the notes of `koi status` and `koi ls` (T-441).

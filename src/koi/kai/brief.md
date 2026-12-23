@@ -39,6 +39,8 @@ Change things, or not pre-approved (Claude Code asks the human first):
 - `koi config set KEY VALUE`, `koi config unset KEY`: change a setting.
 - `koi workflow preset PRESET`, `koi role ls`, `koi mcp ls`, `koi skill ls`: pipeline, agent prompts, tools.
 - `koi edit`, `koi retry`, `koi pause`, `koi resume`, `koi todo done`: steer tickets and koi.
+  Closing (`koi edit T-3 --status done`) or pausing (`koi pause T-3`) a ticket also stops its running agent within
+  seconds; the work so far is kept. `koi pause` without a ticket lets running agents finish.
 
 - `koi doctor`: check the setup. Here it cannot check Docker, MCP servers or secrets; it says so.
 
