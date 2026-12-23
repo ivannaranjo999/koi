@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Knowledge sources: agents can read notes from outside the repo first, e.g. the brief and decision log of an Obsidian vault (`knowledge.sources`, docs/knowledge.md). Each run gets its own copy of the text notes, so the originals never change; dotfiles, `.env` files, other file types and links are left out. `koi doctor` warns about missing or refused sources, and `koi config set` now writes lists inside a mapping (T-495).
+
 - Closing or pausing a ticket (also `koi edit --status needs_human` and the like, from the CLI, the dashboard, Telegram or kAI) now stops its running agent, command, full check or merge tests within a tick or two. The work so far is kept, no failed attempt counts, and the run says why, e.g. `stopped: the ticket was closed` (T-469).
 
 - Releases (manual, automatic and hotfix) work in projects without a CHANGELOG.md: the notes come from the ticket titles and no file is created. With the default `git.release: auto` such a project now releases by itself.

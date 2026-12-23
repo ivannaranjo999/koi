@@ -168,8 +168,6 @@ def format_scalar(value: Any, flow: bool = False) -> str:
     if isinstance(value, str):
         return value if _plain_ok(value, flow) else json.dumps(value, ensure_ascii=False)
     if isinstance(value, (list, tuple)):
-        if flow:
-            raise ValueError("nested lists are not supported")
         return "[" + ", ".join(format_scalar(v, flow=True) for v in value) + "]"
     if isinstance(value, dict) and flow:  # a mapping inside a list: `[a, {path: b, mode: ro}]`
         return "{" + ", ".join(f"{format_scalar(k, True)}: {format_scalar(v, True)}" for k, v in value.items()) + "}"
