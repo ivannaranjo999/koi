@@ -12,12 +12,12 @@ from koi import ops
 from koi import paths
 from koi import prompt
 from koi import cli
-from koi.commands import data_init
+from koi.commands import data_init, init_cmd
 from koi.commands.reports import _digest_usage
 
 
 def cmd_init(args) -> int:
-    return data_init.add_project(args, args.repo)
+    return init_cmd.run(args)
 
 
 def cmd_up(args) -> int:

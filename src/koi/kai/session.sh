@@ -2,6 +2,7 @@
 # Start of the koi-kai container: the guard, then Claude Code in the tmux session `kai`.
 #   session.sh        the container's main process; ends (and so does the container) with the guard or tmux
 #   session.sh chat   what the tmux window runs: Claude Code, again after each exit
+#   session.sh chat PROMPT   the same in a window of its own, starting a new chat with PROMPT (`koi init`)
 set -u
 KAI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
@@ -14,17 +15,21 @@ has_chat() {
 }
 
 chat() {
-  local args code started skip=0
+  local first="${1:-}" args code started quick skip=0
   trap : INT  # Ctrl-C belongs to Claude Code; it must not end this loop
   while true; do
     args=(--model "$KOI_KAI_MODEL")
-    if [ "$skip" = 0 ] && has_chat; then args+=(--continue); fi
-    skip=0
+    if [ -n "$first" ]; then args+=("$first")
+    elif [ "$skip" = 0 ] && has_chat; then args+=(--continue); fi
     started=$SECONDS
     claude "${args[@]}"
     code=$?
+    quick=0
+    if [ "$code" != 0 ] && [ $((SECONDS - started)) -lt 5 ]; then quick=1; fi
     # a chat that cannot be continued fails at once: start a new one next time instead of failing forever
-    if [ "$code" != 0 ] && [ "${#args[@]}" = 3 ] && [ $((SECONDS - started)) -lt 5 ]; then skip=1; fi
+    skip=0
+    if [ "$quick" = 1 ] && [ "${args[-1]}" = --continue ]; then skip=1; fi
+    if [ "$quick" = 0 ]; then first=""; fi  # Claude Code that failed at once never saw the prompt: keep it
     printf '\nPress Enter to start kAI again '
     read -r || sleep 1
   done
@@ -36,7 +41,7 @@ watch_tmux() {
 }
 
 if [ "${1:-}" = chat ]; then
-  chat
+  chat "${2:-}"
   exit
 fi
 

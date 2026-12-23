@@ -22,7 +22,7 @@ def home(tmp_path, monkeypatch):
 
 @pytest.fixture
 def terminal(monkeypatch):
-    monkeypatch.setattr(chat_cmd, "_in_terminal", lambda: True)
+    monkeypatch.setattr(chat_cmd, "in_terminal", lambda: True)
 
 
 class Docker:

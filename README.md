@@ -31,12 +31,14 @@ Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents 
 ```sh
 claude setup-token                # subscription: you'll paste this token into ~/.koi/config/secrets.env
 koi project new habit-tracker --idea "A web app to track daily habits with streaks"
-#   or, for an existing repo:  cd ~/Code/your-project && koi init
+#   or, in your own repo (an empty one works too):  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
 open http://localhost:7777
 ```
 
 (`koi system image build` builds the agent image again if the installer skipped it because Docker was not running. More on the image, `koi init`, hand-edited tickets and the runners: [Getting started](docs/getting-started.md).)
+
+`koi init` registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI).
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
 

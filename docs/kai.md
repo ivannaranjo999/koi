@@ -3,7 +3,7 @@
 kAI is the assistant for using koi: Claude Code in a terminal that knows what koi is. koi does not build
 its own chat: history, `/resume`, `/model` and the permission questions come from Claude Code.
 
-Open it with `koi chat`. The dashboard panel comes later.
+Open it with `koi chat`; `koi init` opens it for a new project. The dashboard panel comes later.
 
 ## Open it: `koi chat`
 
@@ -25,6 +25,25 @@ few minutes. There is one session for all projects; two terminals show the same 
 | `kAI needs a Claude login: set ... in ...` | add the token to the file it names |
 | `kAI's secrets guard stopped it: ...` | run `koi chat` again; see [the guard](#what-kai-can-see) |
 | `its terminal did not open within 10 seconds` | look at `docker logs koi-kai` |
+
+## Setup mode: `koi init`
+
+`koi init` in a terminal registers the project, then opens a new chat in its own tmux window, named after the
+project. The chat starts with a prompt (`src/koi/kai/setup_prompt.md`) that names the project, its path and
+whether it is empty. Older chats stay: `/resume` lists them, Ctrl-b then w switches windows.
+
+1. kAI reads the settings and the repository (CLAUDE.md, package.json, pyproject.toml, Makefile, CI, `.env.example`).
+2. It asks what it cannot detect, and shows each change with the reason.
+3. After your yes it runs koi commands such as `koi config set`; Claude Code asks for permission each time.
+4. It ends with the project's settings and a short summary.
+
+In an empty repository it also asks what the project is, proposes a stack and files one "Project skeleton" ticket
+after your yes. Otherwise it files no ticket. It never asks for a secret: it names the file to put it in.
+
+There is no separate setup command for later. Open `koi chat` and say "set up NAME" or "change the check command".
+Rules, approval gates and deploys have no settings yet.
+
+If kAI cannot start, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
 
 ## koi commands inside the container
 

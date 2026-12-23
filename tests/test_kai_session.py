@@ -29,9 +29,9 @@ def fake(base, name, body):
     write(base / "bin" / name, f"#!/bin/bash\n{body}\n").chmod(0o755)
 
 
-def run_chat(home, enters):
+def run_chat(home, enters, *prompt):
     """Press Enter `enters` times, then close the terminal."""
-    with subprocess.Popen(["bash", str(SCRIPT), "chat"], cwd=home, stdin=subprocess.PIPE,
+    with subprocess.Popen(["bash", str(SCRIPT), "chat", *prompt], cwd=home, stdin=subprocess.PIPE,
                           stdout=subprocess.PIPE, text=True) as p:
         p.stdin.write("\n" * enters)
         p.stdin.flush()
@@ -62,6 +62,24 @@ def test_a_chat_that_cannot_continue_does_not_block_a_new_one(box):
     fake(base, "claude", 'echo "$@" >> "$LOG"; [ $# = 2 ]')
     run_chat(home, 1)
     assert (base / "log").read_text().splitlines() == ["--model opus --continue", "--model opus"]
+
+
+def test_a_prompt_starts_a_new_chat_once(box):
+    base, home = box
+    make_chat(home)
+    fake(base, "claude", 'printf "%s|" "$@" >> "$LOG"; echo >> "$LOG"')
+    run_chat(home, 1, "set up $(touch pwned) 'x'\"")
+    assert (base / "log").read_text().splitlines() == [
+        "--model|opus|set up $(touch pwned) 'x'\"|", "--model|opus|--continue|"]
+    assert not (home / "pwned").exists()
+
+
+def test_a_prompt_that_was_never_seen_is_kept(box):
+    base, home = box
+    make_chat(home)
+    fake(base, "claude", 'echo "$@" >> "$LOG"; false')
+    run_chat(home, 1, "set up")
+    assert (base / "log").read_text().splitlines() == ["--model opus set up"] * 2
 
 
 def start(home):
