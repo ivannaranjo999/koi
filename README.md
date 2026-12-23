@@ -58,6 +58,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Roles, brain, skills](docs/roles.md): override and custom roles, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
+- [Knowledge sources](docs/knowledge.md): `knowledge.sources`, notes from outside the repo (an Obsidian vault) that agents read first
 - [Deploys](docs/deploy.md): deploy after a merge or a release, health checks, failures, and who may set the commands
 - [Local AI](docs/local-ai.md): run agents on your own hardware with Ollama or another OpenAI-compatible server
 - [Commands and Telegram](docs/cli.md)

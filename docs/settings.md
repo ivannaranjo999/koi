@@ -92,7 +92,7 @@ koi adapts to each project through six places. `koi config ls` prints the settin
 | Gates (`gates`) | where a human must say OK | `git.auto_merge`, `git.release`; a stage of kind `approve` in `workflow:` ([approval gates](workflow.md#approval-gates)) |
 | Rules (`rules`) | topics agents never decide alone | none yet (always-ask topics come with T-384) |
 | Data (`data`) | real data and secrets agents get or never get | the secrets (UPPER_CASE keys) |
-| Knowledge (`knowledge`) | what agents read first | group `brain` |
+| Knowledge (`knowledge`) | what agents read first | groups `brain`, `knowledge` ([knowledge sources](knowledge.md)) |
 | Tools (`tools`) | MCP servers and skills per stage | groups `mcp`, `skills` |
 | How koi runs (`koi`) | billing, limits, models, runner, git branches, notifications | every other key |
 
@@ -222,6 +222,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `brain.max_context_bytes` | int | `24000` | ≥ 0 | no | project and machine-wide | area notes stop being added to a run's context past this size |
 | `brain.append_only` | list_str | `[Decisions.md, Log.md]` |  | no | project and machine-wide | notes agents only add lines to |
 | `brain.skeleton` | bool | `true` |  | no | project and machine-wide | give agents code outlines per ticket area and refresh them while paused |
+| `knowledge.sources` | list | `[]` |  | no | project and machine-wide | notes from outside the repo that agents read first: paths (`~/notes/style.md`) or `{path, read_first}` with files of that folder to read before the work. Each run gets its own copy of the text notes; the originals never change. See docs/knowledge.md |
 | `code.max_file_lines` | int | `400` | ≥ 0 | no | project and machine-wide | files a ticket grows past this get a note for the reviewer (0 = off) |
 | `code.max_test_file_lines` | int | `800` | ≥ 0 | no | project and machine-wide | the same limit for test files (0 = no limit) |
 | `code.max_unrelated_lines` | int | `40` | ≥ 0 | no | project and machine-wide | a diff that removes this many lines outside the files the plan named goes back before review (0 = off) |

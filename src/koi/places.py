@@ -24,7 +24,7 @@ EMPTY_NOTE = {
 }
 
 _KEYS = {"git.auto_merge": "gates", "git.release": "gates"}  # a human OK before merge or release
-_GROUPS = {"brain": "knowledge", "mcp": "tools", "skills": "tools"}
+_GROUPS = {"brain": "knowledge", "knowledge": "knowledge", "mcp": "tools", "skills": "tools"}
 
 
 def heading(place: str) -> str:

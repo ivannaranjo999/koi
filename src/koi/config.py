@@ -141,6 +141,11 @@ class BrainConfig:
 
 
 @dataclass
+class KnowledgeConfig:
+    sources: list = field(default_factory=list)  # notes from outside the repo, copied for each run (see koi.knowledge)
+
+
+@dataclass
 class CodeConfig:
     max_file_lines: int = 400  # files a ticket grows past this get a note for the reviewer (0 = off)
     max_test_file_lines: int = 800  # same for test files (0 = no limit)
@@ -252,6 +257,7 @@ class Config:
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    knowledge: KnowledgeConfig = field(default_factory=KnowledgeConfig)
     code: CodeConfig = field(default_factory=CodeConfig)
     proof: ProofConfig = field(default_factory=ProofConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
@@ -591,6 +597,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
+        knowledge=_build(KnowledgeConfig, raw.get("knowledge")),
         code=_build(CodeConfig, raw.get("code")),
         proof=_build_proof(raw.get("proof")),
         mcp=mcp,
@@ -629,7 +636,8 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
     if cfg.runner.tool_versions not in ("latest", "pinned"):
         raise ValueError("runner.tool_versions must be 'latest' or 'pinned'")
-    from koi import mounts as mounts_mod
+    from koi import knowledge as knowledge_mod, mounts as mounts_mod
+    knowledge_mod.validate(cfg.knowledge.sources)
     mounts_mod.validate(cfg.runner.mounts)
     cfg.runner.mounts_rw = mounts_mod.project_rw(own)
     if with_secrets:
@@ -787,6 +795,10 @@ brain:                       # project brain: short markdown notes agents read f
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
   # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
+
+# knowledge:                 # notes from outside the repo that agents read first (copies; docs/knowledge.md)
+#   sources:
+#     - {{ path: ~/vault/{name}, read_first: [Agent Brief.md] }}
 
 # proof:                    # run the change like a user before review
 #   mode: require            # require | warn | off
