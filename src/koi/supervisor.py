@@ -27,7 +27,7 @@ import traceback
 from pathlib import Path
 
 from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
-from koi import gone, limit_reasons, parity, pause_check, shared_budget, unstarted
+from koi import gone, limit_reasons, parity, pause_check, reserve, shared_budget, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
@@ -243,14 +243,22 @@ class Supervisor:
         self._gates: dict[str, tuple] = {}  # project -> (gate, its max_parallel, shared by projects), for unstarted.py
         try:
             self._schedule()
+            self._gate_while_busy()
         finally:
             try:
                 unstarted.explain(self)  # after the starts: which limit held the others
             except Exception:
                 pass
 
+    def _gate_while_busy(self) -> None:
+        """With every slot busy nothing asks the gate, but it still says whether the next agent may start."""
+        subs = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]
+        if self.last_gate_info is None and reserve.claude_runs(subs):
+            self.last_gate_info = self._gate_info(self.sub_budget.gate(), subs[0].cfg.billing.max_parallel, self.running_total())
+
     def _schedule(self) -> None:
         pause_check.recheck(self)
+        reserve.protect(self)
         shared_budget.refresh(self)  # the settings may have changed: who waits on the Claude budget now
         pending: list[tuple[bool, int, int, int, Engine, object, str]] = []
         reserved: dict[str, list[str]] = {}

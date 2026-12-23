@@ -819,7 +819,7 @@ def _fin_sup(home, tmp_path, names=("alpha",), total=1, max_parallel=1):
 
         def merge(t, e=e):
             merged.append((e.cfg.name, t.id))
-            busy.append({"role": "resolver", "ticket_id": t.id})
+            busy.append({"role": "resolver", "ticket_id": t.id, "tool": "claude", "workdir": "/none"})
             e._unpark_merge(t.id)
         e.merge = merge
     return sup, started, merged
@@ -895,7 +895,7 @@ def test_supervisor_resolver_waits_when_global_cap_full(home, tmp_path):
     sup, started, merged = _fin_sup(home, tmp_path, names=("alpha", "beta"), total=1)
     a, b = sup.engines["alpha"], sup.engines["beta"]
     _park(a)
-    b.store.active_runs = lambda: [{"role": "programmer", "ticket_id": "T-001"}]
+    b.store.active_runs = lambda: [{"role": "programmer", "ticket_id": "T-001", "tool": "claude", "workdir": "/none"}]
     sup.schedule()
     assert merged == [] and started == []  # max_agents_total already full: the resolver does not start
 
