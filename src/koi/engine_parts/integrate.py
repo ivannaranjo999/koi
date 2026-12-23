@@ -189,7 +189,9 @@ class IntegrateMixin:
 
     def sync_remote(self, force: bool = False) -> None:
         now = dt.datetime.now(dt.timezone.utc)
-        if not force and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
+        ready = {t.id for t in self.board.tickets() if t.status == "ready_to_merge"}
+        changed, self._ready_seen = ready != self._ready_seen, ready  # one arrived or landed: look now
+        if not force and not changed and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
             return
         self._last_remote_sync = now
         g = self.cfg.git

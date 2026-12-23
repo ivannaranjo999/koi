@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import shutil
 import time
@@ -10,6 +11,9 @@ from pathlib import Path
 from koi import check_reuse, conflicts, gitops, paths
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
+
+
+MERGE_TIMEOUTS = 3  # test runs of one merge that may time out before a human looks
 
 
 class MergeCompleteMixin:
@@ -205,6 +209,19 @@ class MergeCompleteMixin:
         except (ValueError, TypeError, gitops.GitError):
             return 0
 
+    def _merge_timed_out(self, t: Ticket) -> None:
+        g, key = self.cfg.git, f"merge_timeouts:{t.id}"
+        n = int(self.store.get(key) or 0) + 1
+        self.store.set(key, str(n) if n < MERGE_TIMEOUTS else None)
+        self.store.event("merge", f"tests timed out after {g.verify_timeout_min} min ({n} of {MERGE_TIMEOUTS})", t.id)
+        if n < MERGE_TIMEOUTS:
+            self.board.update(t.id, log=f"merging: tests timed out after {g.verify_timeout_min} min, trying again")
+            self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)  # at the next tick
+            return
+        self._needs_human(t, f"the merge tests timed out {n} times (limit {g.verify_timeout_min} min, "
+                             "git.verify_timeout_min): a test may hang, or the tests need more time or CPUs "
+                             "(limits.verify_cpus)")
+
     def _complete_merge(self, t: Ticket, members: list[Ticket], ws: Path, info: str, remote: str | None,
                         resolved: dict[str, dict], code: int, output: str, reused: int = 0, tries: int = 0,
                         timings: dict[str, float] | None = None) -> bool:
@@ -215,6 +232,9 @@ class MergeCompleteMixin:
         if code != 0 and self._infra_command(code, output, t.id):
             self.store.event("runner_gate", "merge tests could not start (Docker); the merge waits", t.id)
             return False  # stays ready_to_merge; no bounce, no counters; `merge` waits for the gate
+        if code == 124:  # too slow or a hanging test, not failed code: nobody is blamed, the merge starts over
+            self._merge_timed_out(t)
+            return False
         if code != 0:
             if any(r.get("how") == "replayed" for r in resolved.values()):
                 shutil.rmtree(paths.rerere_dir(self.cfg.name), ignore_errors=True)
@@ -280,6 +300,7 @@ class MergeCompleteMixin:
         ids = [m.id for m in members]
         for m in members:
             self.store.set(f"resolver:{m.id}", None)
+            self.store.set(f"merge_timeouts:{m.id}", None)
             together = f", together with {', '.join(i for i in ids if i != m.id)}" if grouped else ""
             extra = {"conflict_with_base": False} if self.board.get(m.id).meta.get("conflict_with_base") else {}
             self._judge_merged(m.id)

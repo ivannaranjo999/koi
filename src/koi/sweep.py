@@ -20,6 +20,7 @@ class SweepResult:
     output_tail: str = ""
     duration_s: float = 0.0
     command: str = ""
+    timed_out: bool = False
 
 
 def parse_failures(output: str, code: int = 1) -> list[str]:
@@ -60,16 +61,18 @@ def fingerprint(branch: str, test_id: str) -> str:
     return f"sweep:{branch}:{test_id}"
 
 
-def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3) -> SweepResult:
-    """Run `command`; rerun failing ids up to `reruns` times. All failed = failing, any pass = flaky."""
+def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3, full: str | None = None,
+          cpus: str | None = None) -> SweepResult:
+    """Run `command`; rerun failing ids up to `reruns` times. All failed = failing, any pass = flaky.
+    `full` is the form of the whole run (default `command`; e.g. the parallel one)."""
     t0 = time.monotonic()
-    code, out = runner.run_command(ws, command, timeout_s)
+    code, out = runner.run_command(ws, full or command, timeout_s, cpus=cpus)
     tail = out[-3000:]
     if code == 0:
         return SweepResult(True, [], [], tail, time.monotonic() - t0, command)
     failing = parse_failures(out, code)
     if code == 124:  # timeout: nothing to rerun
-        return SweepResult(False, failing, [], tail, time.monotonic() - t0, command)
+        return SweepResult(False, failing, [], tail, time.monotonic() - t0, command, timed_out=True)
     flaky: list[str] = []
     for _ in range(max(0, reruns)):
         if not failing:
