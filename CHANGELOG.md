@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.48 (2026-12-23)
 - koi says that it is slowing down also while every agent slot is busy, not "Full speed".
 - The usage kept for you (`billing.reserve_for_me`) is now also kept from running agents: at that line koi stops them, saves their work and goes on after the reset. Before, it only started no new ones.
 
