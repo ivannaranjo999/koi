@@ -3,6 +3,7 @@
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
+- T-417: ticket proof is now visible: `koi show` has a Proof section, the dashboard ticket view shows proof images and text (or why there is none), and board cards carry a `proof` / `no proof` badge.
 ## v0.10.19 (2026-12-23)
 
 - T-414: **behaviour change:** projects without a `workflow:` key now run `lean` (one builder session and a cheap diff review, no tester run). Set `workflow: standard` to keep planner → programmer → reviewer → tester; tickets in flight finish, and koi records a one-time notice.

@@ -26,6 +26,7 @@ from koi.web import assets
 from koi.web.common import ApiError, STATIC, _iso_local, _now, _part, _pid_alive, _text, load_project, read_state  # noqa: F401 (re-exported)
 from koi.web.api_board import COLUMN_LABELS, DISK_TTL, MERGE_STAGE_LABELS, _clock, _disk_cache, _disk_lock, _paused_digest, _tree_bytes, _waiting_ids, blocked_info, blocked_reason, board_columns, broken_row, disk_usage, merge_stage, overview, project_detail, project_summary, release_info, role_tag, run_row, ticket_detail, ticket_row  # noqa: F401 (re-exported)
 from koi.web.api_activity import MAX_SHOTS, SHOT_TYPES, _jobs_engine, _read_snapshot, _shots_dir, actions_view, commit_detail, decisions_view, history, jobs_view, models_view, overhead_view, resolve_action, run_job, shot_file, shots, sweeps_view, transcript  # noqa: F401 (re-exported)
+from koi.web.api_proof import proof_file, proof_view  # noqa: F401 (re-exported)
 from koi.web.api_actions import _kind, _priority, detect_repo, device_action, post_action  # noqa: F401 (re-exported)
 from koi.web.api_settings import RESTART_COMMAND, SettingsError, _SKILL_ROLES_PATH, _machine_items, _role_map, _scope_of, _settings_for, _settings_target, _skills_project, save_settings, save_skill_role, settings_view, skills_view  # noqa: F401 (re-exported)
 from koi.web.api_mcp_health import mcp_health_view, mcp_test_request  # noqa: F401
@@ -71,6 +72,7 @@ GETS = [
     (re.compile(r"/api/projects/([^/]+)/overhead"), lambda m: overhead_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
+    (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)/proof"), lambda m: proof_view(m.group(1), unquote(m.group(2)))),
     (re.compile(r"/api/projects/([^/]+)/history"), lambda m: history(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/commits/([^/]+)"), lambda m: commit_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/transcript"), lambda m: transcript(m.group(1), int(m.group(2)))),
@@ -79,6 +81,9 @@ GETS = [
 
 
 SHOT_FILE = re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots/([^/]+)")
+
+
+PROOF_FILE = re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)/proof/([^/]+)")
 
 
 COOKIE = "koi_device"
@@ -224,6 +229,10 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 m = SHOT_FILE.fullmatch(path)
                 if m:
                     body, ctype = shot_file(m.group(1), int(m.group(2)), unquote(m.group(3)))
+                    return self._send(200, body, ctype)
+                m = PROOF_FILE.fullmatch(path)
+                if m:
+                    body, ctype = proof_file(m.group(1), unquote(m.group(2)), unquote(m.group(3)))
                     return self._send(200, body, ctype)
                 if path == "/api/decisions":
                     q = parse_qs(urlparse(self.path).query)

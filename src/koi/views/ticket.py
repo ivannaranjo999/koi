@@ -1,7 +1,9 @@
 """`koi show`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
 from __future__ import annotations
 
-from koi import times
+import re
+
+from koi import paths, proof, times
 from koi.textfmt import human, kv, plain, section, table, usd, when
 
 PRIORITY = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
@@ -53,6 +55,34 @@ def _body(text: str) -> str:
     return "\n".join(out).strip()
 
 
+PROOF_RUNS = 3
+PROOF_LINES = 20
+_CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")  # agent-written text must not drive the terminal
+
+
+def proof_section(cfg, store, ticket) -> str:
+    """The newest runs' proof files (text excerpts, image paths) and the no-proof reason."""
+    dest = paths.proofs_dir(cfg.name) / ticket.id
+    out = []
+    for run in proof.index(dest)[:PROOF_RUNS]:
+        out.append(f"run {run.get('run')} {run.get('role')} {when(run.get('at'))}")
+        for f in run["files"]:
+            name = str(f.get("stored"))
+            if f.get("kind") == "image":
+                out.append(f"  {dest / name}")
+                continue
+            out.append(f"  {f.get('name')}")
+            try:
+                out += ["    " + ln for ln in proof.excerpt(dest, name, PROOF_LINES).splitlines()]
+            except OSError:
+                out.append("    (file missing)")
+    if reason := proof.shown_reason(ticket.meta, store.decisions(ticket.id, 200)):
+        out.append(f"No proof: {reason}")
+    if not out:
+        return "Proof: none yet"
+    return "PROOF\n" + _CONTROL.sub("", "\n".join(out))
+
+
 def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None = None) -> str:
     from koi.ops import shares_with
 
@@ -92,7 +122,8 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     hs = board.handoffs(t.id)
     if hs:
         parts.append(f"LATEST HANDOFF ({hs[-1].name})\n" + hs[-1].read_text().strip())
-    return times.localize("\n\n".join(p for p in parts if p))  # log and handoffs may carry tokens
+    text = times.localize("\n\n".join(p for p in parts if p))  # log and handoffs may carry tokens
+    return f"{text}\n\n{proof_section(cfg, store, t)}"  # proof is shown as the agent wrote it
 
 
 def release_text(store, limit: int) -> str:
