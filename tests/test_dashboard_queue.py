@@ -62,3 +62,10 @@ def test_queue_keeps_open_rows_on_rerender():
     js = _queue_js()
     assert '"data-id":e.id' in js
     assert 'details.qrow[open]' in js and "d.open = true" in js
+
+
+def test_merge_queue_section_after_running_and_optional():
+    js = _queue_js()
+    assert js.index('"Running now"') < js.index('"Merge queue"') < js.index('"Next up"')
+    assert "Array.isArray(snap.merge_queue)" in js  # a snapshot of an older koi shows no section
+    assert "check_waiting:" in js and '"merge:"+e.id' in js  # own row key: the ticket is also in another section

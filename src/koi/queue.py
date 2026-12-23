@@ -70,6 +70,7 @@ CODES: dict[str, CodeInfo] = {
     "ticket_budget": CodeInfo("Ticket budget used up", "budget", "💰"),
     "check_running": CodeInfo("Full check running", "check", "🧪"),
     "check_slot": CodeInfo("No free check slot", "check", "🧪"),
+    "check_waiting": CodeInfo("Waiting for its full check", "check", "🧪"),
     "check_retry": CodeInfo("Full check will be retried", "check", "🧪"),
     "check_lane": CodeInfo("Full check waits for the same files", "check", "🧪"),
     "no_role": CodeInfo("No agent for this stage", "other", "•"),
@@ -277,8 +278,19 @@ def _g(d: Any, key: str, default: Any = None) -> Any:
     return d.get(key, default) if isinstance(d, dict) else default
 
 
+def _line_row(e: Any) -> tuple:
+    """One MERGE QUEUE row; tickets it waits for lead when its text does not name them."""
+    from koi.textfmt import plain
+
+    text = plain(str(_g(e, "text") or "-"))
+    ids = [str(i) for i in _g(e, "blocked_by", []) or [] if str(i) not in text]
+    return (_g(e, "pos", "-"), _g(e, "id"), str(_g(e, "stage") or "-").replace("_", " "),
+            f"{', '.join(ids)}; {text}" if ids else text)
+
+
 def render_text(snap: dict[str, Any]) -> str:
-    """The snapshot for `koi ls --queue`: an Agents/Stages header, then RUNNING, NEXT and WAITING tables (T-383)."""
+    """The snapshot for `koi ls --queue`: an Agents/Stages header, then RUNNING, MERGE QUEUE, NEXT and WAITING
+    tables (T-383, T-446)."""
     from koi.textfmt import kv, plain, section, table, when
 
     now = _g(snap, "now", {}) or {}
@@ -303,6 +315,10 @@ def render_text(snap: dict[str, Any]) -> str:
     out.append(section("Running", table(["ID", "ROLE", "MODEL", "SINCE"],
                                         [(_g(r, "id"), _g(r, "role") or "-", _g(r, "model") or "no AI",
                                           when(_g(r, "since"))) for r in run])) if run else "RUNNING\nnone")
+    line = _g(snap, "merge_queue")
+    if isinstance(line, list):  # a snapshot of an older koi has no merge queue: no section
+        out.append(section("Merge queue", table(["#", "ID", "STAGE", "WAITS FOR"],
+                                                [_line_row(e) for e in line], flex=3)) if line else "MERGE QUEUE\nnone")
     nxt = _g(snap, "next", []) or []
     out.append(section("Next", table(["RANK", "ID", "WHY"],
                                      [(_g(e, "rank", "-"), _g(e, "id"),

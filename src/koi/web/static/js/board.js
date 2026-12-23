@@ -34,7 +34,8 @@ function renderDeps(name, d){
 }
 // Queue (T-332): why tickets run or wait, from /api/queue. Text nodes only (server text is never parsed as markup).
 // Known codes get nicer titles/icons; any other code renders with a generic icon and the reason's own text.
-const Q_CODES = {paused:["⏸","Paused"], usage_gate:["⏳","Paused for usage"], docker_gate:["🐳","Docker is down"], no_slot:["🚦","All agent slots busy"], role_limit:["👥","Role limit reached"], depends_on:["🔗","Waiting on other tickets"], plan_ahead:["📋","Enough planned ahead"], same_files:["📄","Same files in use"], wip_full:["📦","Merging is full"]};
+const Q_CODES = {paused:["⏸","Paused"], usage_gate:["⏳","Paused for usage"], docker_gate:["🐳","Docker is down"], no_slot:["🚦","All agent slots busy"], role_limit:["👥","Role limit reached"], depends_on:["🔗","Waiting on other tickets"], plan_ahead:["📋","Enough planned ahead"], same_files:["📄","Same files in use"], wip_full:["📦","Merging is full"], check_waiting:["🧪","Waiting for its full check"]};
+const Q_MERGE_RULE = "Order: what lands, merges or is checked now, then ready merges, then waiting checks; in each group bug fixes first, then priority, then ticket number. A merge with a conflict goes after clean ones.";
 const Q_RULE = "Order: bug fixes first, then priority, then closer to done, then fewer overlapping files, then ticket number.";
 const Q_PART = {bug:"bug fix", priority:"priority", depth:"closeness to done", overlap:"overlapping files", number:"ticket number"};
 function qInfo(code, r){ const k = Q_CODES[code]; return {icon: k ? k[0] : ((r && r.icon) || "•"), title: k ? k[1] : ((r && r.title) || code)}; }
@@ -61,6 +62,16 @@ function qRow(name, e, lead, ...after){
       ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)), ...after),
     el("div",{class:"qdet"}, ...qDetail(e)));
 }
+// One ticket in line for the full check or the merge (T-446). Its own data-id: the ticket also has a row in another section.
+function qMergeRow(name, e){
+  const row = qRow(name, {id:e.id, title:e.title}, el("span",{class:"qrank"}, String(e.pos)),
+    el("span",{class:"tag"}, String(e.stage||"").replace("_"," ")), e.text ? el("span",{class:"qwhy small muted"}, ...timeNodes(e.text)) : null);
+  row.dataset.id = "merge:"+e.id;
+  const by = e.blocked_by||[];
+  row.querySelector(".qdet").replaceChildren(el("p",{class:"muted small"}, Q_MERGE_RULE),
+    el("p",{class:"small"}, by.length ? "Waits for: "+by.join(", ") : "Waits for no other ticket."));
+  return row;
+}
 function renderQueue(name, snap){
   const box = $("#tab-queue");
   // Polling re-renders every few seconds: keep the rows the user opened.
@@ -81,6 +92,12 @@ function renderQueue(name, snap){
   if (!run.length) sec1.append(el("p",{class:"muted small"}, "Nothing is running."));
   for (const e of run) sec1.append(qRow(name, e, null, el("span",{class:"tag"}, e.model||"no AI"), e.since ? relEl(e.since) : null));
   box.append(sec1);
+  if (Array.isArray(snap.merge_queue)){  // missing in a snapshot of an older koi
+    const secM = el("section",{class:"qsec qmerge"}, el("h3",{}, "Merge queue"));
+    if (!snap.merge_queue.length) secM.append(el("p",{class:"muted small"}, "Nothing is in line to be checked or merged."));
+    for (const e of snap.merge_queue) secM.append(qMergeRow(name, e));
+    box.append(secM);
+  }
   const sec2 = el("section",{class:"qsec"}, el("h3",{}, "Next up"));
   if (!nxt.length) sec2.append(el("p",{class:"muted small"}, "Nothing is ready to start."));
   for (const e of nxt) sec2.append(qRow(name, e, el("span",{class:"qrank"}, String(e.rank==null?"-":e.rank))));
