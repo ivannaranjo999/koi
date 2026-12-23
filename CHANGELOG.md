@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-410: `koi status`, `koi ls --queue`, Telegram and the dashboard name the limit tickets really wait for, with its numbers and setting (`Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`), instead of "No ready work" or "No free agent slot". A full check waiting for `limits.max_checks` is no longer shown as running or counted as an agent.
 
 ## v0.10.24 (2026-12-23)
 - T-397: a `T-*.md` file without a header or `id`, with an `id` that does not match its name, or with the number of another ticket is reported as a broken ticket (`koi status`, dashboard banner, `koi doctor`) with the file name and its own fix, never shown as an empty card that says "not found".

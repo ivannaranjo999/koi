@@ -49,6 +49,19 @@ tickets of NEXT UP for the selected project, or "No queue yet." before the first
 icon and title from a small map in `src/koi/web/static/js/board.js` (`Q_CODES`); an unknown code shows the server icon (or a bullet)
 and the reason's own text. All server text goes in as text nodes.
 
+## Which limit is named (T-410)
+
+`src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
+`limit_reasons.summary` picks the main one. The `Agents` line of `koi status`, `koi ls --queue`, Telegram `/status`, the
+dashboard's speed sentence and its queue all read it, so they name the same cause:
+`Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`.
+
+- `now.limit` is the global reason (a pause, Docker), else a full agent total, else the main limit while agents are free.
+- The limit that holds the most tickets leads. `plan_ahead` and `check_slot` lead only when nothing else holds a ticket.
+- Each `waiting` group has a `summary` with the numbers of its limit, or null when its code is no numbered limit.
+- `now.agents_used` counts agents only. `running` lists a full check only while it really runs.
+- `state.json` carries the same facts as `speed.held`; with several projects each number names its project.
+
 ## Adding a rule
 
 Where your rule holds or skips a start, call `self._hold(code, text, tid, clears_when=..., stage=...)` next to
@@ -64,8 +77,11 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused by week pacing (week 79% used, 69% of the week passed, 10 ahead): resuming at Sun 14:55; only shell-command stages run`. Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`) |
 | `tool_gate` | an unmetered tool (e.g. codex) reached its own cap |
 | `agents_total` | `max_agents_total` reached across projects |
-| `no_slot` | all `billing.max_parallel` agents in use |
-| `role_limit` | the role's `max_parallel` reached |
+| `no_slot` | all `billing.max_parallel` agents in use (never used while a slot is free) |
+| `usage_slow` | the usage or API budget allows fewer agents than `billing.max_parallel` right now, and they are all in use |
+| `role_limit` | the role's limit reached (`roles.<role>.max_parallel`) |
+| `mcp_wait` | an MCP server of its stage is being checked or is down |
+| `start_retry` | the start itself did not work; koi tries again next tick |
 | `resolver_reserved` | the free slot is kept for the conflict resolver |
 | `wip_full` | more than `limits.max_merging` tickets in Merging |
 | `depends_on` | open `depends_on` tickets |
@@ -75,6 +91,9 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `image_rebuild` | the agent image is being rebuilt |
 | `ticket_budget` | the per-ticket budget is used up |
 | `check_running` | the full check runs in the background |
+| `check_slot` | all `limits.max_checks` full checks in use; `text` names the tickets that hold them |
+| `check_lane` | its full check waits for a merge or check that changes the same files |
+| `check_retry` | its full check starts again shortly (it timed out, or Docker was down) |
 | `no_role` | the stage has no agent |
 | `status:<status>` | e.g. `status:needs_human`: a person must move it on |
 
@@ -92,7 +111,8 @@ A ticket's merge reasons come in this order of checks.
 | `ships_with` | `ships_with` partners are not ready yet (`data.partners`) |
 | `auto_merge_off` | `git.auto_merge` is false: needs you to merge |
 | `docker_gate` | Docker is down: no merge can start (blocks: merge) |
-| `merge_slots` | `limits.max_background` merges (or machine load) in flight |
+| `merge_slots` | all `limits.max_background` merges in flight |
+| `merge_load` | a merge is in flight and the machine is overloaded |
 | `merge_retry` | an earlier attempt did not finish; koi retries next tick |
 | `release_wait` | `blocks: release`, global: the release decision is wait (or `git.release` is manual) |
 | `release_failed` | `blocks: release`: the last release attempt failed |

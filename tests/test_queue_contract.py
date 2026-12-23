@@ -102,11 +102,19 @@ def s_check(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("A", status="testing", role="tester")
     e.store.set(f"check:{t.id}", json.dumps({"after": 9e12}))
+    e._checks.add(t.id)
     return e, "check_running"
 
 
+def s_check_retry(cfg):
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("A", status="testing", role="tester")
+    e.store.set(f"check:{t.id}", json.dumps({"after": 9e12}))
+    return e, "check_retry"
+
+
 SCENARIOS = [s_paused, s_usage, s_depends, s_needs_human, s_role_limit, s_wip_full, s_same_files,
-             s_plan_ahead, s_no_slot, s_check]
+             s_plan_ahead, s_no_slot, s_check, s_check_retry]
 
 
 @pytest.mark.parametrize("build", SCENARIOS, ids=lambda f: f.__name__[2:])
