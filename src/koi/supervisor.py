@@ -510,10 +510,15 @@ class Supervisor:
                 "uncapped": self.ceiling(clamp=False),
                 "paused": bool(engines) and all(e.store.get("paused") == "1" for e in engines),
                 "pause": pause_mod.earliest([pause_mod.pause_state(e.store) for e in engines]),
-                "ready": self.ready_count(),
+                "ready": self.ready_count(), "windows": self._usage_windows(),
                 "held": [h for e in engines if getattr(e, "reasons", None) is not None
                          for h in limit_reasons.held(e.reasons.all(), e.cfg.name if len(engines) > 1 else "")],
                 "same_file": sum(int(getattr(e, "file_capped", 0) or 0) for e in engines)}
+
+    def _usage_windows(self) -> list[dict]:
+        """The shared budget's windows, also while no gate was asked because every agent slot is busy. Never reads `/usage`."""
+        u = getattr(self.sub_budget, "_cache", None)
+        return self.sub_budget.windows_info(u) if u is not None else []
 
     def ready_count(self) -> int:
         """Tickets that could start (this tick's candidates) but have no run: "No ready work" only when this is 0."""
