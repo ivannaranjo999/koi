@@ -140,6 +140,18 @@ def test_usage(cfg, monkeypatch):
     assert doctor.check_usage(cfg) == []
 
 
+def test_usage_is_read_only_for_a_project_that_can_run_claude(cfg, monkeypatch):
+    reads = []
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: reads.append(1) or (USAGE_FIX / "new.txt").read_text())
+    assert cfg.billing.mode == "subscription"
+    cfg.tool = "codex"
+    assert doctor.check_usage(cfg) == [] and reads == []
+    cfg.fallback_tool = "claude"  # claude may still run here, so its usage matters
+    assert doctor.check_usage(cfg)[0].ok and reads == [1]
+    cfg.tool, cfg.fallback_tool = "claude", ""
+    assert doctor.check_usage(cfg)[0].ok and reads == [1, 1]
+
+
 def test_usage_cli_failure_is_blocking(cfg, monkeypatch):
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
     [c] = doctor.check_usage(cfg)

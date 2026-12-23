@@ -2,6 +2,7 @@ import urllib.error
 
 import pytest
 
+from koi import budget, usage
 from koi.telegram import TelegramBot, parse
 from test_engine import make_engine
 
@@ -93,6 +94,20 @@ def test_cost_usage_stop_help(env):
     assert "/status" in say(env, "/help")
     assert "/status" in say(env, "/whatever")
     assert "/status" in say(env, "status")
+
+
+def test_usage_reads_claude_only_for_a_project_that_runs_it(env, monkeypatch):
+    e, reads = env[0], []
+    text = "subscription\nCurrent session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)"
+    fetch = lambda *a, **k: reads.append(1) or usage.parse(text)  # noqa: E731
+    monkeypatch.setattr(usage, "fetch", fetch)
+    monkeypatch.setattr(budget.SubscriptionBudget.__init__, "__defaults__", (fetch, 60, None))
+    e.cfg.tool = "codex"
+    e.set_budget(budget.make(e.cfg, e.store))
+    assert say(env, "/usage") == "no Claude runs: per-tool caps only" and reads == []
+    e.cfg.tool = "claude"
+    e.set_budget(budget.make(e.cfg, e.store))
+    assert "Current session: 63% used" in say(env, "/usage") and reads
 
 
 def test_unknown_ticket_and_error(env):
