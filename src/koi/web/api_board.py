@@ -5,13 +5,12 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
-import re
 import threading
 import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, activities, autoideas, config as config_mod, depgraph, gates, gitops, image_tools, lifecycle, ops, overhead, paths, pause as pause_mod, proof, queue, workflow as workflow_mod
+from koi import __version__, activities, autoideas, config as config_mod, depgraph, gates, gitops, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, workflow as workflow_mod
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
@@ -300,24 +299,15 @@ def project_detail(name: str) -> dict:
 
 
 def blocked_reason(text: str) -> str | None:
-    """The reason of the LAST `needs human: ...` log line of a ticket, or None."""
-    found = None
-    for line in text.splitlines():
-        m = re.match(r"\s*-\s+(?:\S+\s+\S+\s+)?(?:\S+:\s+)?needs human: (.*)", line)
-        if m:
-            found = m.group(1).strip()
-    return found
+    """Why the ticket was handed to a person the last time (`needs.held`), or None."""
+    return needs.held(text)[0]
 
 
 def blocked_info(t) -> dict | None:
     if t.status != "needs_human":
         return None
     reason = blocked_reason(t.text()) or ""
-    questions: list[str] = []
-    m = re.match(r"\w+ has questions: (.*)", reason, re.S)
-    if m:
-        questions = [q.strip() for q in m.group(1).split("; ") if q.strip()]
-    return {"reason": reason, "questions": questions, "return_to": t.meta.get("return_to")}
+    return {"reason": reason, "questions": needs.asked(reason), "return_to": t.meta.get("return_to")}
 
 
 def ticket_detail(name: str, tid: str) -> dict:

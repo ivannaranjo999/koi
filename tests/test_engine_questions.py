@@ -238,11 +238,11 @@ def test_the_notice_says_how_to_answer_and_the_note_reaches_the_planner(cfg):
     assert t.status == "ready_to_merge" and len(seen) == 3 and not questions.waiting(t)
 
 
-def test_other_holds_keep_the_plain_retry_hint(cfg):
+def test_a_planner_that_needs_a_decision_gets_the_answer_as_a_note(cfg):
     e = _engine(cfg, _asks())
     t = e.board.create("Colour")
     run_until_quiet(e)
-    assert f"→ koi retry {t.id} | koi show {t.id}" in e.pushed[0]
+    assert f'→ koi retry {t.id} --note "your answer" | koi show {t.id}' in e.pushed[0]
 
 
 @pytest.mark.parametrize("mode,question,blamed", [("never_wait", WAIT, False), ("auto", GO, True)])
