@@ -39,6 +39,10 @@ class MergeMixin:
             return False  # e.g. its conflict resolver is still running
         if any(m.id in c["members"] for c in self._merges.values() for m in members):
             return False  # a member is already part of a prepared merge
+        if self._merge_blocked_by(members):
+            self._lane_held.add(t.id)  # landing now would spoil a running check (merge_lane.py)
+            return False
+        self._lane_held.discard(t.id)
         remote = g.remote if gitops.has_remote(repo, g.remote) else None
         ws = self.cfg.runs_dir / f"merge-{t.id}"
         shutil.rmtree(ws, ignore_errors=True)

@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import datetime as dt
 import json
 import shutil
-from koi import check_reuse, gitops, routines
+from koi import check_reuse, gitops, merge_queue, routines
 from koi.board import Ticket
 
 
@@ -50,7 +51,7 @@ class ChecksMixin:
         from koi import detect
         cap = max(1, int(getattr(self.cfg.limits, "max_checks", 1) or 1))
         cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
-        for t in self.board.tickets():
+        for t in sorted(self.board.tickets(), key=lambda x: merge_queue.sort_key(x, self._hotfix_lane(x))):
             raw = self.store.get(f"check:{t.id}")
             if not raw or t.id in self._checks or t.id in self._refreshing:  # a refresh moves the tip: next tick
                 continue
@@ -65,6 +66,8 @@ class ChecksMixin:
                 self.store.set(f"check:{t.id}", None)
                 continue
             if _time.time() < float(st.get("after") or 0):
+                continue
+            if self._check_blocked_by(t):  # the slot goes to a ticket with other files
                 continue
             g, runner, repo = self.cfg.git, self.runner, self.cfg.repo
             branch, cmd = t.meta.get("branch"), st["cmd"]
@@ -112,6 +115,8 @@ class ChecksMixin:
         try:
             self._apply_check(fin)
         finally:
+            if self._lane_held:  # held merges are retried in this tick, not after remote_sync_minutes
+                self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
             try:
                 self._integrate_pending(tid)  # a merge skipped the branch while its check ran
             except Exception as e:  # noqa: BLE001 - must never break finishing the check

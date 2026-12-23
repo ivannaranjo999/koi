@@ -114,7 +114,7 @@ class LimitsConfig:
     max_bounces: int = 3  # review/test rejections before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_background: int = 2  # non-AI commands (tests, rule commands) that may run at once in the background pool
-    max_checks: int = 1  # full checks (after the tester) that run at once; the others wait their turn (no AI)
+    max_checks: int = 1  # full checks at once (only for tickets with different files); the others wait (no AI)
     verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
     max_merging: int = 2  # more tickets than this waiting in Merging hold new programmer/uiux starts (finish before starting)
     conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
@@ -744,7 +744,7 @@ limits:
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
   max_background: 2         # long non-AI commands (tests, git refresh) running at once beside the agents (min 1)
-  max_checks: 1             # full checks running at once (each uses verify_cpus); more slow each other down until they time out
+  max_checks: 1             # full checks at once, only for tickets with different files (each uses verify_cpus)
   verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
   max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer

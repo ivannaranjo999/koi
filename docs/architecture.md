@@ -13,6 +13,9 @@
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
 | `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `checks.py`, `verdicts.py` | run lifecycle, stage outcomes, full check, verdicts |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
+| `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |
+| `engine_parts/queue_state.py` | merge and release holds, the queue snapshot |
+| `merge_queue.py` | order of waiting checks and ready merges (pure) |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
 | `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
