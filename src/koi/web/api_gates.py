@@ -1,6 +1,6 @@
-"""Approval gates and failed deploys in the dashboard (T-466): the Needs you rows and their four actions.
+"""Approval gates, held tickets and failed deploys in the dashboard (T-466): the Needs you rows and their actions.
 
-Approve and Answer only write gate meta through `koi.gates`; Try again only queues a deploy request and Dismiss only
+A held ticket is answered with the ticket actions `retry` and `done`. Approve and Answer only write gate meta through `koi.gates`; Try again only queues a deploy request and Dismiss only
 marks the failure handled (`koi.deploy_jobs`). The running koi does the rest, so no repository is needed here.
 """
 
@@ -10,7 +10,7 @@ import re
 from http import HTTPStatus
 from urllib.parse import quote, unquote
 
-from koi import config as config_mod, deploy_jobs, deploys, gates, paths, proof
+from koi import config as config_mod, deploy_jobs, deploys, gates, needs, paths, proof
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.web import common
@@ -49,6 +49,17 @@ def gate_rows(project: str, tickets) -> list[dict]:
     return [row for t in tickets if (row := gate_row(project, t))]
 
 
+def hold_rows(cfg, store: Store, tickets) -> list[dict]:
+    """Tickets in `needs_human` that no other row covers, and why. `command`: what to run instead, when a retry alone
+    is not enough. `finish`: only marking
+    it done makes sense (it is merged)."""
+    return [{"project": cfg.name, "ticket": n.ticket, "title": n.title, "reason": n.raw["reason"],
+             "questions": needs.asked(n.raw["reason"]), "answer": needs.wants_answer(n.raw["reason"]),
+             "command": "" if n.chat else n.command, "finish": n.command.startswith("koi done "),
+             "since": _iso_local(n.since)}
+            for t in tickets if (n := needs.hold(t, cfg, store))]
+
+
 def deploy_rows(cfg, store: Store) -> list[dict]:
     """The open failures of one project, with what was deployed and the end of its log."""
     out = []
@@ -63,21 +74,23 @@ def deploy_rows(cfg, store: Store) -> list[dict]:
 
 
 def waiting_counts(cfg, store: Store, tickets) -> dict:
-    """What the overview adds to "need you"."""
-    return {"waiting_ok": sum(1 for t in tickets if gates.open_gate(t)),
-            "failed_deploys": len(deploy_jobs.failures(cfg, store)) if cfg.deploy else 0}
+    """The overview's "need you" (every item of `koi todo`), and how many of them are gates and failed deploys."""
+    kinds = [n.kind for n in needs.items(cfg, store, tickets)]
+    return {"needs_you": len(kinds), "waiting_ok": kinds.count("gate"), "failed_deploys": kinds.count("deploy")}
 
 
 def gates_view() -> dict:
-    """Open gates and failed deploys of all projects. An unreadable project does not hide the others."""
-    out: dict = {"gates": [], "deploys": []}
+    """Open gates, held tickets and failed deploys of all projects. An unreadable project does not hide the others."""
+    out: dict = {"gates": [], "holds": [], "deploys": []}
     for name in config_mod.projects():
         try:
             cfg = common.load_project(name)
         except Exception:
             continue
         try:
-            out["gates"] += gate_rows(name, Board.for_config(cfg).tickets())
+            tickets = Board.for_config(cfg).tickets()
+            out["gates"] += gate_rows(name, tickets)
+            out["holds"] += hold_rows(cfg, Store(cfg.db_path), tickets)
         except Exception:
             pass
         try:
@@ -85,7 +98,8 @@ def gates_view() -> dict:
                 out["deploys"] += deploy_rows(cfg, Store(cfg.db_path))
         except Exception:
             pass
-    out["gates"].sort(key=lambda r: r["since"] or "")  # the longest wait first
+    for key in ("gates", "holds"):
+        out[key].sort(key=lambda r: r["since"] or "")  # the longest wait first
     return out
 
 

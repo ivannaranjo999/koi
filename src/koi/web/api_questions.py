@@ -9,12 +9,10 @@ import re
 from http import HTTPStatus
 from urllib.parse import unquote
 
-from koi import answers, config as config_mod, questions
+from koi import answers, config as config_mod, needs, questions
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.web import common
 from koi.web.common import ApiError, _iso_local, _text
-
-HIDDEN = ("paused", "dropped")  # the human stopped these tickets: they ask for nothing (as in the engine)
 
 
 def waiting_since(t) -> str | None:
@@ -45,7 +43,7 @@ def questions_view() -> dict:
         except Exception:
             continue  # an unreadable project must not hide the questions of the others
         for t in tickets:
-            if t.meta.get("questions") and t.status not in HIDDEN:
+            if needs.open_questions(t):
                 out += question_rows(name, t)
     return {"questions": sorted(out, key=_waits_first)}
 

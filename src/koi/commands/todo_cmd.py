@@ -1,12 +1,12 @@
 """`koi todo`: what waits for a person. Routes approval gates, planner questions and DATA rows to their modules,
-and lists all of them with the human actions."""
+and lists everything `koi.needs` finds (`todo_list`)."""
 from __future__ import annotations
 
 import sys
 
-from koi import cli, human_actions, ops, prompt, textfmt
+from koi import cli, human_actions, needs, ops, prompt
 from koi.board import Board
-from koi.commands import answers_cmd, data_todo, deploy_todo, gate_todo, tools_todo
+from koi.commands import answers_cmd, data_todo, deploy_todo, gate_todo, todo_list, tools_todo
 
 
 def cmd_actions(args) -> int:
@@ -15,6 +15,8 @@ def cmd_actions(args) -> int:
         return gate_todo.run(args)
     if is_answer:
         return answers_cmd.run(args)
+    if getattr(args, "json", False) and args.action != "list":
+        cli._SUBS[args.cmd].error("--json lists: use it with `koi todo` or `koi todo ls`")
     if deploy_todo.handles(args):  # a failed deploy: the DEPLOY pseudo ticket
         return deploy_todo.run(args)
     if tools_todo.handles(args):  # a failed tool update: the TOOLS pseudo ticket
@@ -47,19 +49,4 @@ def cmd_actions(args) -> int:
             print(f"koi: {e}; nothing changed", file=sys.stderr)
             return 1
         return 0
-    gated = gate_todo.show_open(cfg, board, args)  # first: they hold work
-    rows = ops.open_human_actions(board) + deploy_todo.rows(cfg) + tools_todo.rows(cfg) + data_todo.rows(cfg)
-    if not rows:
-        return answers_cmd.show_open(board, args, after_actions=gated)
-    if gated and not getattr(args, "verbose", False):
-        print()
-    if getattr(args, "verbose", False):
-        for t, a in rows:
-            print(textfmt.kv([("Ticket", t.id), ("Action", a["id"]), ("Blocking", "yes" if a.get("blocking") else "no"),
-                              ("What", a.get("what") or "-"), ("Why", a.get("why")), ("How", a.get("how"))]) + "\n")
-    else:
-        print(textfmt.table(["TICKET", "ACTION", "BLOCKING", "WHAT"],
-                            [(t.id, a["id"], "yes" if a.get("blocking") else "no", a.get("what", ""))
-                             for t, a in rows], flex=3))
-    print("\nDetails: koi todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
-    return answers_cmd.show_open(board, args, after_actions=True)
+    return todo_list.show(cfg, needs.items(cfg, cli._stores(cfg)[0], board.tickets()), args)
