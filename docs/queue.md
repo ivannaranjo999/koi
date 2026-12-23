@@ -54,7 +54,7 @@ one entry each with the same `activity`: one merge). `now.work` counts the work 
 
 A background job of a new type shows up by itself, with the first part of its key as its kind. Work that waits for a free
 background worker is not listed. A command stage counts as work, not as an agent, but it still takes an agent slot, so
-all slots can be busy with fewer agents than `agents_max`. A push and an idle job block koi's loop, so koi updates
+all slots can be busy with fewer agents than `agents_max`. A push and most idle jobs block koi's loop, so koi updates
 `running` when they start and end; everything else is as of the last tick.
 
 ### Merge queue (T-446)

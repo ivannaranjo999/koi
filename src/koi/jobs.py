@@ -213,9 +213,14 @@ def _workers(engine) -> dict:
     return engine.__dict__.setdefault("_job_workers", {})
 
 
-def _shows(engine) -> dict:
-    """Open `showing` contexts of worker jobs: name -> context manager, exited when the worker is collected."""
-    return engine.__dict__.setdefault("_job_shows", {})
+def working(engine) -> list[tuple[str, str]]:
+    """(name, start time) of the jobs whose worker thread runs right now (`Engine.activities`)."""
+    return [(name, _iso(started)) for name, (_, started, th, _) in _workers(engine).items() if th.is_alive()]
+
+
+def forget_workers(engine) -> None:
+    """koi stops: the worker threads end with the process and nobody collects them."""
+    _workers(engine).clear()
 
 
 def _collect(engine, now: dt.datetime) -> str | None:
@@ -225,8 +230,6 @@ def _collect(engine, now: dt.datetime) -> str | None:
         if th.is_alive() and now < started + dt.timedelta(minutes=job.max_minutes):
             continue
         del _workers(engine)[name]
-        if (shown := _shows(engine).pop(name, None)) is not None:
-            shown.__exit__(None, None, None)
         text = _finish(engine, job, started, {} if th.is_alive() else box)
         if not load_state(engine, name).get("last_ok"):
             engine.notify(f"{engine.cfg.name}: {text}", kind="human_action")
@@ -235,8 +238,8 @@ def _collect(engine, now: dt.datetime) -> str | None:
 
 def run_due(engine, now: dt.datetime | None = None, showing: Callable | None = None) -> str | None:
     """Run the first due job (at most one; beside active agent runs only an `alongside` job). Returns the event text
-    of a job that ended, or None. `showing(kind, name=...)`: a context manager around the run, so the queue lists it
-    (`Engine.showing`); a worker job stays listed until its worker is collected."""
+    of a job that ended, or None. `showing(kind, name=...)`: a context manager around a run that holds the loop, so the
+    queue lists it (`Engine.showing`); worker jobs are listed through `working`."""
     now = now or utcnow()
     ended = _collect(engine, now)
     if not engine.cfg.jobs.enabled or _any_running(engine, now):
@@ -248,14 +251,7 @@ def run_due(engine, now: dt.datetime | None = None, showing: Callable | None = N
         if not job.alongside:
             with showing("job", name=job.name) if showing else nullcontext():
                 return _run(engine, job, now)
-        shown = showing("job", name=job.name) if showing else nullcontext()
-        shown.__enter__()  # held open until _collect sees the worker end
-        try:
-            _workers(engine)[job.name] = (job, now, *_start(engine, job, now))
-        except BaseException:
-            shown.__exit__(None, None, None)
-            raise
-        _shows(engine)[job.name] = shown
+        _workers(engine)[job.name] = (job, now, *_start(engine, job, now))
         return ended
     return ended
 

@@ -6,7 +6,7 @@ import datetime as dt
 import json
 from contextlib import contextmanager
 
-from koi import activities, deploys
+from koi import activities, deploys, jobs
 from koi import queue as queue_mod
 
 
@@ -35,6 +35,7 @@ class ActivityMixin:
             state = deploys.load(self.store, env)
             if state.get("state") == "running":
                 rows.append(activities.row(f"deploy:{env}", "deploy", None, f"deploy-{env}", state.get("started")))
+        rows += [activities.row(f"job:{name}", "job", None, name, since) for name, since in jobs.working(self)]
         return rows + list(self._steps)
 
     @contextmanager
