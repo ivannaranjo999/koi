@@ -23,8 +23,10 @@ Setup mode: the human just ran `koi init`. Set up the koi project `{{name}}` wit
   `koi -p {{name}} todo apply DATA A1 --yes` (add `--only 1,3` for some) or `koi -p {{name}} todo done DATA A1` (none).
 - Secrets: never ask for one here. The human writes them into {{env}} on their computer.
 - Knowledge and tools: mention the project brain, MCP servers and skills only if they matter for this project.
-- Coming later, so do not offer or invent settings for them: deploys, approval gates, rules about topics agents must
-  always ask about.
+- Deploys: only if the human asks. koi stores the environments (`commands.deploy`) but does not run deploys yet; say so.
+  You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
+- Coming later, so do not offer or invent settings for them: approval gates, rules about topics agents must always ask
+  about.
 
 ## If the repository is empty
 

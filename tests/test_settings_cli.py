@@ -275,7 +275,7 @@ def test_list_one_place(proj, capsys):
     out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
     lines = out.splitlines()
     assert lines[0] == places.heading("commands")
-    assert [ln.split()[0] for ln in lines[2:]] == ["commands.verify", "commands.check"]
+    assert [ln.split()[0] for ln in lines[2:]] == ["commands.verify", "commands.check", "commands.deploy"]
     code, _, err = run(capsys, "-p", "demo", "config", "ls", "--place", "bogus")
     assert code == 2 and all(p in err for p in places.PLACES)
 
