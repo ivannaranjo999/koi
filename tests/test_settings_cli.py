@@ -7,6 +7,7 @@ import sys
 import pytest
 
 from koi import cli, config as config_mod, paths, projects
+from koi import places
 
 
 @pytest.fixture
@@ -261,3 +262,32 @@ def test_show_origin_secret_never_prints_value(proj, capsys, monkeypatch):
     assert run(capsys, "config", "set", key, "--stdin", "--global")[0] == 0
     code, out, _ = run(capsys, "-p", "demo", "config", "get", key, "--show-origin")
     assert out == "set\tmachine-wide\n" and "sekrit" not in out
+
+
+def test_list_groups_by_place(proj, capsys):
+    out = run(capsys, "-p", "demo", "config", "ls")[1]
+    heads = [places.heading(p) for p in places.PLACES]
+    assert [ln for ln in out.splitlines() if ln in heads] == heads
+    assert f"{places.heading('rules')}\n{places.EMPTY_NOTE['rules']}\n" in out
+
+
+def test_list_one_place(proj, capsys):
+    out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
+    lines = out.splitlines()
+    assert lines[0] == places.heading("commands")
+    assert [ln.split()[0] for ln in lines[2:]] == ["git.verify_command", "git.check_command"]
+    code, _, err = run(capsys, "-p", "demo", "config", "ls", "--place", "bogus")
+    assert code == 2 and all(p in err for p in places.PLACES)
+
+
+def test_list_detected_check_command(proj, repo, capsys):
+    def row():
+        out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
+        return next(ln for ln in out.splitlines() if ln.startswith("git.check_command "))
+
+    ci = repo / ".github" / "workflows"
+    ci.mkdir(parents=True)
+    (ci / "ci.yml").write_text("on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n")
+    assert "koi ci-check" in row() and row().endswith("detected")
+    run(capsys, "-p", "demo", "config", "set", "git.check_command", "make full")
+    assert "make full" in row() and row().endswith("project")

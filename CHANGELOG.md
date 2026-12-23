@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
+- T-424: `koi config ls` groups settings into the six places (`--place P` shows one) and marks values koi works out itself (the check command) as `detected`.
 
 - Codex runs work with the default model tiers (Claude names are no longer passed as `--model`), a failed `fallback_tool` run now waits for the primary tool, and end-to-end tests run codex stages with a fake CLI (`docs/testing.md`).
 ## v0.10.17 (2026-12-23)
