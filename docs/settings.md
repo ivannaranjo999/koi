@@ -216,6 +216,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `models.default_complexity` | enum | `medium` | small \| medium \| large | no | project and machine-wide | complexity of tickets the planner has not rated |
 | `models.escalate` | bool | `true` |  | no | project and machine-wide | failed attempts or rejections move the next run up a tier |
 | `models.escalate_after` | int | `2` | ≥ 1 | no | project and machine-wide | failures per tier step (1: one tier up per failure); the last allowed attempt always runs one tier up, and a stall (out of turns, no progress) moves the next run one tier up |
+| `models.quality_bias` | enum | `quality` | cost \| balanced \| quality | no | project and machine-wide | where code is written and reviewed (builder, programmer, reviewer), cost: cheapest good-enough model; balanced: the large tier on large tickets; quality: also on medium tickets. `koi models` shows the expected cost |
 | `brain.enabled` | bool | `true` |  | no | project and machine-wide | give agents the project brain and update it after merges |
 | `brain.path` | path | `null` | or null | no | project and machine-wide | where the notes live (null: projects/<n>/brain) |
 | `brain.max_note_lines` | int | `60` | ≥ 1 | no | project and machine-wide | longer notes are split into an index and sub-notes |
@@ -267,7 +268,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `models.learning.half_life_days` | float | `30` | ≥ 0.1 | no | project and machine-wide | older runs count half as much every this many days |
 | `models.learning.damage_weight` | float | `1.0` | 0–1 | no | project and machine-wide | how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore) |
 | `models.tools.<tool>.<tier>` | str | `""` |  | no | project and machine-wide | model this agent tool uses for the tier; empty = the tool's own default model (codex: its own choice; local-ai: `local.model`) |
-| `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | no | project and machine-wide | model tier this role uses for tickets of this complexity |
+| `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | no | project and machine-wide | model tier this role uses for tickets of this complexity; unset, builder, programmer and reviewer follow `models.quality_bias` |
 | `models.effort.<role>.<complexity>` | enum | per role (`koi config list`) | default \| low \| medium \| high \| xhigh \| max | no | project and machine-wide | how hard this role thinks on tickets of this complexity (`claude --effort`; other tools ignore it); `default` passes nothing. `bug` exists for planner and builder and replaces the size for bug tickets. Sensitive tickets and escalated runs never go below `default` |
 | `roles.<role>.model` | str | `auto` |  | no | project and machine-wide | auto (pick by ticket complexity) or a fixed model for this role, e.g. opus |
 | `roles.<role>.max_parallel` | int | planner `1`, builder `2`, programmer `2`, uiux `1`, reviewer `2`, tester `1`, resolver `1` | ≥ 0 | no | project and machine-wide | agents of this role at once |

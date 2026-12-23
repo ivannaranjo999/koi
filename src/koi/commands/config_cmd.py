@@ -125,7 +125,7 @@ def _config_rows(args, group: str | None):
         else:
             raw, origin = places.detected(repo, s.key, info["value"], origin, verify)
             value = settings.show(raw)
-            default = "(required)" if s.key == "project.repo" else settings.show(s.default)
+            default = "(required)" if s.key == "project.repo" else settings.show(info["default"])
         # one row per deploy environment or remote data source, so each is readable
         values = settings.OWNER_ONLY[s.key].lines(info["value"]) if s.key in settings.OWNER_ONLY else []
         rows += [(places.place_of(s.key, s.group), s.key, v, default, "restart" if s.restart else "live", origin)
@@ -240,7 +240,7 @@ def _config_menu(args) -> int:
         if s.secret:
             print(f"  currently {inside.secret_state(info['set'])} in {settings.file_for(scope, name)}")
         else:
-            print(f"  current: {settings.show(info['value'])}   default: {settings.show(s.default)}")
+            print(f"  current: {settings.show(info['value'])}   default: {settings.show(info['default'])}")
             allowed = settings._allowed(s).replace(" \\|", ",")
             if allowed:
                 print(f"  allowed: {allowed}")

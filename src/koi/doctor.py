@@ -219,12 +219,13 @@ def check_tickets(cfg: Config) -> list[Check]:
 def check_routing(cfg: Config) -> list[Check]:
     """Informational: a `models.routing` override that only repeats the built-in default."""
     import yaml
+    from koi import quality_bias
     from koi.config import _default_routing
     try:
         raw = (yaml.safe_load(cfg.config_path.read_text()) or {}).get("models") or {}
     except (OSError, yaml.YAMLError):
         return []
-    defaults = _default_routing()
+    defaults = quality_bias.apply_routing(_default_routing(), cfg.models.quality_bias)
     same = [f"{role}.{cx}" for role, table in (raw.get("routing") or {}).items() if isinstance(table, dict)
             for cx, tier in table.items() if defaults.get(role, {}).get(cx) == tier]
     if not same:

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Stronger models where code is written and reviewed: builder, programmer and reviewer now run medium and large tickets on the large tier (opus), and learning no longer moves them to a cheaper model. This costs more; `koi models` shows the expected change per week. New setting `models.quality_bias`: `quality` (default), `balanced` (only large tickets) or `cost` (as before). A tier you set in `models.routing` still wins (T-388).
 - New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). koi checks and shows it but does not fetch yet. Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
 
 ## v0.10.51 (2026-12-23)

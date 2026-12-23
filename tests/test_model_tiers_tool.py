@@ -117,7 +117,7 @@ def test_codex_model_flag(tmp_path, model, flag):
     assert ("--model" in CodexExecutor().script(spec, "/work")) is flag
 
 
-def test_codex_routing_escalation_and_floor(cfg, specs):
+def test_codex_routing_escalation_and_floor(cfg, cost_bias, specs):
     cfg.tool, cfg.models.tools = "codex", {"codex": CODEX}
     e = engine(cfg, specs)
     assert start(e, ticket(e))["model"] == "a"
@@ -160,7 +160,7 @@ def test_fallback_uses_the_names_of_the_fallback_tool(cfg, specs):
     assert start(e, ticket(e))["model"] == "haiku"  # the primary tool keeps Claude's names
 
 
-def test_local_ai_tiers_and_default(cfg, specs):
+def test_local_ai_tiers_and_default(cfg, cost_bias, specs):
     cfg.tool, cfg.local.model, cfg.models.tools = "local-ai", "base", {"local-ai": {"medium": "bigger"}}
     e = engine(cfg, specs)
     assert start(e, ticket(e))["model"] == "base"
@@ -190,7 +190,7 @@ def test_stall_escalation_reads_a_store_row(cfg, specs):
 
 
 # ------------------------------------------------------------------ learning
-def test_learning_stays_within_the_tool(cfg, specs):
+def test_learning_stays_within_the_tool(cfg, cost_bias, specs):
     cfg.models.tools = {"codex": CODEX}
     e = engine(cfg, specs)
     history(e, "codex", "a", good=8, cost=0.1)
@@ -203,7 +203,7 @@ def test_learning_stays_within_the_tool(cfg, specs):
     assert picks == {"codex": "a"}
 
 
-def test_same_model_names_in_two_tools_do_not_mix(cfg, specs):
+def test_same_model_names_in_two_tools_do_not_mix(cfg, cost_bias, specs):
     cfg.models.tools = {"codex": {"small": "haiku", "medium": "sonnet", "large": "opus"}}
     e = engine(cfg, specs)
     history(e, "codex", "haiku", good=8, cost=0.1)
@@ -211,7 +211,7 @@ def test_same_model_names_in_two_tools_do_not_mix(cfg, specs):
     assert e._model_plan(ticket(e, complexity="medium"), "programmer")[0] == "sonnet"
 
 
-def test_learning_is_off_without_three_distinct_names(cfg, specs):
+def test_learning_is_off_without_three_distinct_names(cfg, cost_bias, specs):
     cfg.models.tools = {"codex": {"small": "a", "medium": "b", "large": "b"}}
     e = engine(cfg, specs)
     history(e, "codex", "a", good=8, cost=0.1)

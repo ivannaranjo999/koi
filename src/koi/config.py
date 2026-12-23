@@ -780,12 +780,14 @@ commands:                    # how to check, run and deploy the project
 #       timeout_min: 15      # limit of `run`
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
-  small: haiku               # programmer/uiux use sonnet even for large tickets (cheap by default)
+  small: haiku
   medium: sonnet
   large: opus
   escalate_after: 2          # failures before a run moves up a tier; 1 = faster. Last allowed attempt and a stall also move up
-  # routing:                 # for speed, e.g. programmer large tickets on opus straight away:
-  #   programmer: {{ large: large }}
+  # quality_bias: quality    # cost | balanced | quality: opus for builder, programmer and reviewer on medium and large tickets
+  #                          # (balanced: only large; cost: cheapest good-enough model). `koi models` shows the expected cost
+  # routing:                 # tier per role and ticket size; a value here wins over quality_bias, e.g.:
+  #   programmer: {{ medium: medium }}
   # tools:                   # models of the other agent tools per tier; without it a tool uses its own default model
   #   codex: {{ small: NAME, medium: NAME, large: NAME }}
   # effort:                  # thinking effort: default (Claude's own) | low | medium | high | xhigh | max
