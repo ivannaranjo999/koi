@@ -74,7 +74,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--once", action="store_true", help="run a single tick (debugging)")
     s.set_defaults(fn=cli.cmd_up)
 
-    add("down", "stop koi and its runs (work is kept)").set_defaults(fn=cli.cmd_down)
+    add("down", "stop koi, its runs, the dashboard and kAI (work is kept)").set_defaults(fn=cli.cmd_down)
 
     s = add("idea", "give the team an idea; the planner takes it from there",
             epilog="Examples: koi idea \"Dark mode\" -P 2 | koi idea \"Login fails on Safari\" --bug --details \"...\" | "

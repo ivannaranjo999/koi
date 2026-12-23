@@ -67,6 +67,16 @@ def kai_home() -> Path:
     return home() / "kai"
 
 
+def kai_empty_file() -> Path:
+    """The empty file mounted over every secret file in kAI's container."""
+    return state_dir() / "kai-empty"
+
+
+def backup_archives_glob() -> str:
+    """Name pattern, inside state_dir(), of the archives `koi.migrate` makes (old config and .env files)."""
+    return "backup-*.tar.gz"
+
+
 # ---------------------------------------------------------------- projects/
 def projects_dir() -> Path:
     return home() / "projects"

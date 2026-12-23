@@ -52,6 +52,15 @@ def no_real_release_model(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_kai_container(monkeypatch):
+    """`koi down` removes the koi-kai container: tests must never reach the developer's own."""
+    from koi.kai import container
+
+    monkeypatch.setattr(container, "_docker",
+                        lambda *args, env=None: subprocess.CompletedProcess(args, 1, "", "no docker in tests"))
+
+
+@pytest.fixture(autouse=True)
 def machine_free_detection(monkeypatch):
     """`koi init` detection must not depend on this machine: no AI CLIs, no Docker, never run `docker`.
 

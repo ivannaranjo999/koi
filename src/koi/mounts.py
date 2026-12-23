@@ -121,7 +121,17 @@ def _secret_roots() -> list[tuple[Path, str]]:
 
 def is_secret(path: Path | str) -> str | None:
     """Why `path` must never be offered to an agent, or None. Also refuses a path that contains a secret."""
-    p = Path(os.path.abspath(Path(path).expanduser())).resolve()
+    return secret_place(path) or _secret_inside(_real(path))
+
+
+def _real(path: Path | str) -> Path:
+    return Path(os.path.abspath(Path(path).expanduser())).resolve()
+
+
+def secret_place(path: Path | str) -> str | None:
+    """`is_secret` by location only (home, credential folders, docker socket), without searching the folder for
+    `.env` files: for callers that hide those files themselves (`koi.kai.mounts`)."""
+    p = _real(path)
     home = Path.home().resolve()
     if p == Path(p.anchor):
         return "the whole filesystem"
@@ -135,7 +145,7 @@ def is_secret(path: Path | str) -> str | None:
             return f"inside {why} (credentials)"
         if p in root.parents:
             return f"contains {why} (credentials)"
-    return _secret_inside(p)
+    return None
 
 
 def _secret_name(name: str) -> str | None:
