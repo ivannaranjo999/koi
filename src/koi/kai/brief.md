@@ -15,7 +15,8 @@ koi. You do not do the team's work: the agents write the code.
 - **Gates**: where a human must say OK. Today only who merges and releases (`git.auto_merge`,
   `git.release`). Approval gates come in a later stage.
 - **Rules**: topics agents never decide alone. No settings yet; they come in a later stage.
-- **Data**: real data and secrets agents get or never get (`runner.mounts`, `.env` files).
+- **Data**: real data and secrets agents get or never get (`runner.mounts`, `.env` files;
+  `data.remote`: data on another machine).
 - **Knowledge**: what agents read first: the project brain, and notes from outside the repository such as an Obsidian
   vault (`knowledge.sources`).
 - **Tools**: MCP servers and skills per stage.
@@ -89,6 +90,10 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   settings for them.
 - Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), and koi runs them on
   the human's computer. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
+- Data on another machine (for example over ssh): the sources are settings (`data.remote`, see
+  `/opt/koi/docs/data.md`). Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
+  koi runs the command on the human's computer and gives each agent run its own copy; agents never get the keys. The
+  copy may hold personal data: propose a command that exports only what agents need.
 
 ## Logins
 

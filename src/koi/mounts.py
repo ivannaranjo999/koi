@@ -13,9 +13,10 @@ import subprocess
 import time
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterable
 
 from koi import mount_copy, paths
+from koi.remote_data import RemoteCopy
 
 MODES = ("snapshot", "ro", "rw")
 
@@ -85,12 +86,13 @@ def entries(raw: Any) -> list[tuple[str, str]]:
     return [_entry(item) for item in raw or []]
 
 
-def normalize(raw: Any, repo: Path) -> list[Mount]:
-    """Entries -> Mounts: `~` expanded, relative paths resolved against `repo`, names made unique."""
+def normalize(raw: Any, repo: Path, taken: Iterable[str] = ()) -> list[Mount]:
+    """Entries -> Mounts: `~` expanded, relative paths resolved against `repo`, names made unique (also
+    against `taken`, the names of the remote data sources)."""
     validate(raw)
     repo = Path(repo).resolve()
     out: list[Mount] = []
-    used: set[str] = set()
+    used = set(taken)
     for item in raw or []:
         text, mode = _entry(item)
         p = Path(text).expanduser()
@@ -251,16 +253,26 @@ def prepare(workdir: Path, repo_clone: Path, mounts: list[Mount], cfg_runner: An
 
 
 def write_listing(ctx_dir: Path, prepared: list[Prepared], agent_root: str,
-                  dropped: list[tuple[Mount, str]] | None = None) -> Path:
-    """ctx/data.md: where each path is, for the agent. Paths and modes only, never contents."""
-    lines = ["# Data you may use", "",
-             "original on the host | where you find it | mode | note", "--- | --- | --- | ---"]
+                  dropped: list[tuple[Mount, str]] | None = None,
+                  remote: list[tuple[str, str | None, str]] | None = None) -> Path:
+    """ctx/data.md: where each path is, for the agent. Paths and modes only, never contents.
+
+    `remote`: (source name, path relative to `agent_root` or None, note) per remote data source.
+    """
+    lines = ["# Data you may use", ""]
+    if prepared or dropped or not remote:
+        lines += ["original on the host | where you find it | mode | note", "--- | --- | --- | ---"]
     for p in prepared:
         seen = p.source if p.agent_rel is None else Path(agent_root) / p.agent_rel
         note = p.note or ("a copy made for this run; changes are lost" if p.mode == "snapshot" else "")
         lines.append(f"{p.source} | {seen} | {p.mode} | {note}")
     for m, why in dropped or []:
         lines.append(f"{m.host} | (not available) | {m.mode} | {why}")
+    if remote:
+        lines += [""] * bool(prepared or dropped) + [
+            "Data from another machine:", "", "name | where you find it | note", "--- | --- | ---"]
+        lines += [f"{name} | {Path(agent_root) / rel if rel else '(not available)'} | {note}"
+                  for name, rel, note in remote]
     out = Path(ctx_dir) / "data.md"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text("\n".join(lines) + "\n")
@@ -273,16 +285,44 @@ def reaches_original(spec_mounts: list[tuple[str, str, bool]], cfg: Any) -> bool
     return any(cfg.runner.kind == "local" or not read_only for _host, _path, read_only in spec_mounts)
 
 
-def for_run(cfg: Any, workdir: Path, agent_root: str,
-            store_event: Callable[[str, str], None]) -> tuple[list[tuple[str, str, bool]], bool]:
+def _remote_for_run(cfg: Any, workdir: Path, source: RemoteCopy,
+                    store_event: Callable[[str, str], None]) -> tuple[str, str | None, str]:
+    """This run's own copy of one remote data source, as a row for `write_listing`. Never raises.
+
+    Always a copy or nothing, never a mount: a fetch replaces the stored copy while agents run.
+    """
+    if source.folder is None:
+        return source.name, None, "not fetched yet"
+    try:
+        why = is_secret(source.folder)
+        if why:
+            why = f"refused: {why}"
+        else:
+            p, = prepare(workdir, workdir / "repo", [Mount(source.folder, name=source.name)], cfg.runner)
+            if p.agent_rel is not None:
+                store_event("mount_copy", f"{p.source}: mode={p.mode} method={p.method} seconds={p.seconds:.1f}"
+                            + (f" ({p.note})" if p.note else ""))
+                note = f"copy of remote data, fetched {source.fetched}; changes are lost"
+                return source.name, p.agent_rel, "; ".join(n for n in (note, p.note) if n)
+            why = p.note.removesuffix(", mounted read-only")
+    except Exception as e:  # noqa: BLE001  data never stops a run
+        why = f"could not be prepared ({type(e).__name__})"
+    store_event("mount_error", f"remote data {source.name}: {why}")
+    return source.name, None, why
+
+
+def for_run(cfg: Any, workdir: Path, agent_root: str, store_event: Callable[[str, str], None],
+            remote: Iterable[RemoteCopy] = ()) -> tuple[list[tuple[str, str, bool]], bool]:
     """Copies and `ctx/data.md` for one run -> (RunSpec.mounts, is there data). Never raises.
 
     Events: `mount_copy` per offered path (read by `koi doctor`), `mount_error` per path left out.
     """
-    if not isinstance(cfg.runner.mounts, list) or not cfg.runner.mounts:
+    remote = list(remote)
+    own = cfg.runner.mounts if isinstance(cfg.runner.mounts, list) else []
+    if not own and not remote:
         return [], False
     try:
-        kept, dropped = plan(normalize(cfg.runner.mounts, cfg.repo), cfg.runner)
+        kept, dropped = plan(normalize(own, cfg.repo, [r.name for r in remote]), cfg.runner)
         for m, why in dropped:
             store_event("mount_error", f"{m.host}: {why}")
         prepared: list[Prepared] = []
@@ -302,10 +342,11 @@ def for_run(cfg: Any, workdir: Path, agent_root: str,
             except Exception as e:  # noqa: BLE001  data never stops a run
                 dropped.append((m, f"could not be prepared ({type(e).__name__})"))
                 store_event("mount_error", f"{m.host}: {type(e).__name__}: {e}")
-        write_listing(workdir / "ctx", prepared, agent_root, dropped)
+        rows = [_remote_for_run(cfg, workdir, r, store_event) for r in remote]
+        write_listing(workdir / "ctx", prepared, agent_root, dropped, rows)
         spec_mounts = [(str(p.source), f"{agent_root}/{p.agent_rel}", p.mode == "ro")
                        for p in prepared if p.mode in ("ro", "rw")]
-        return spec_mounts, bool(prepared)
+        return spec_mounts, bool(prepared or rows)
     except Exception as e:  # noqa: BLE001  data never stops a run
         store_event("mount_error", f"data mounts skipped: {type(e).__name__}: {e}")
         return [], False

@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Draft design of an at-a-glance look (symbols, bars, short words) in docs/glance.md, waiting for the owner's OK; no output changes yet (T-485).
+- koi fetches the data of `data.remote` on your machine (first right after you add it, then every `every_hours`) and gives each agent run its own copy in `data/<name>`. Agents never get the command or your keys, and never wait for a fetch; a failed fetch keeps the last good copy (docs/data.md) (T-497).
+
+- New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
 
 ## v0.10.51 (2026-12-23)
 

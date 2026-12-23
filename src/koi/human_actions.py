@@ -130,9 +130,9 @@ def describe(a: dict) -> str:
 
 def check_setting(a: dict) -> tuple[str, Any]:
     """Validate an action's `setting` without writing. Returns (scope, typed value); raises ValueError.
-    Secret settings are never applied this way (their values must not travel through tickets), nor is
-    `commands.deploy`, which runs on the host."""
-    from koi import deploy_config, paths, settings
+    Secret settings are never applied this way (their values must not travel through tickets), nor are
+    `settings.OWNER_ONLY` ones, whose commands run on the host."""
+    from koi import paths, settings
     st = a.get("setting")
     if not isinstance(st, dict) or not st.get("key"):
         raise ValueError(f"action {a.get('id')} has no setting to apply")
@@ -142,8 +142,8 @@ def check_setting(a: dict) -> tuple[str, Any]:
     s = settings.find(st["key"])
     if s.secret:
         raise ValueError(f"{s.key} is a secret: set it yourself with `koi config set`")
-    if s.key == deploy_config.KEY:
-        raise ValueError(deploy_config.REFUSAL)
+    if s.key in settings.OWNER_ONLY:
+        raise ValueError(settings.OWNER_ONLY[s.key].REFUSAL)
     settings._check_scope(s, scope)
     if scope == "project" and not (name and paths.project_config(name).exists()):
         raise ValueError(f"unknown project {name!r}")

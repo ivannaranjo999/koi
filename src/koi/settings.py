@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, deploy_config, effort as effort_mod, executors, knowledge, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, settings_models, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, deploy_config, effort as effort_mod, executors, knowledge, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, remote_data_config, settings_aliases, settings_models, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -43,6 +43,7 @@ GROUPS = {
     "billing": "subscription or API, agents at once, spending caps",
     "limits": "timeouts, attempts, how many agents and tickets at once",
     "commands": "how to check, run and deploy the project",
+    "data": "how to fetch data from other machines",
     "git": "branches, push, pull requests, merging, releases",
     "models": "which Claude model each tier and role uses",
     "notifications": "Telegram",
@@ -128,7 +129,7 @@ LABELS = {
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
     "runner.tool_versions": "Agent tool versions", "runner.tool_check_paid": "Paid test prompts after an update",
     "runner.mounts": "Data for agents", "runner.mount_copy_max_mb": "Data copy limit (MB)",
-    "runner.mounts_rw": "Allow writable data",
+    "runner.mounts_rw": "Allow writable data", "data.remote": "Data on another machine",
     "runner.app_command": "App start command", "runner.app_url": "App address",
     "limits.run_timeout_min": "Run timeout (minutes)", "limits.max_attempts": "Attempts per stage",
     "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
@@ -420,7 +421,10 @@ _SECRETS = {
 
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
-PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw", deploy_config.KEY}  # never written machine-wide
+# settings whose commands run on the host with the owner's keys: only `koi config edit` writes them, never an agent's
+# proposal or the dashboard. key -> module with KEY, REFUSAL, parse and lines
+OWNER_ONLY = {m.KEY: m for m in (deploy_config, remote_data_config)}
+PROJECT_ONLY = {"project.repo", "project.enabled", "runner.kind", "runner.mounts_rw", *OWNER_ONLY}  # never written machine-wide
 
 
 def _live(s: Setting) -> Setting:
@@ -468,6 +472,10 @@ def _build_registry() -> dict[str, Setting]:
                        "how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, "
                        "timeout_min}` (docs/deploy.md). koi runs the commands on this machine with your keys. Set it yourself with "
                        "`koi config edit`; agents and the dashboard cannot", "commands"))
+    out.append(Setting(remote_data_config.KEY, "project", "map", {},
+                       "how to fetch a copy of data from another machine, `<name>: {run, every_hours, timeout_min}` "
+                       "(docs/data.md). koi runs the commands on this machine with your keys; each run gets its own copy. Set it "
+                       "yourself with `koi config edit`; agents and the dashboard cannot", "data"))
     out += settings_models.build(Setting)
     for role in config_mod.ROLES:
         base = config_mod.DEFAULT_ROLES[role]
@@ -637,8 +645,8 @@ def validate(setting: Setting, value: Any) -> Any:
                 config_mod._build_tool_limits(value)
             except ValueError as e:
                 raise ValueError(str(e)) from None
-        if s.key == deploy_config.KEY:
-            deploy_config.parse(value)
+        if s.key in OWNER_ONLY:
+            OWNER_ONLY[s.key].parse(value)
         if s.key == "skills.roles":
             errs = skills_mod.check_roles(value)
             if errs:

@@ -174,7 +174,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if brain_missing and role == "planner":
         lines.append("- This project has no brain yet (no Brief.md). Make the first new ticket \"Build the project brain\" "
                      "(see your role instructions).")
-    if has_data:  # only with runner.mounts: other prompts stay byte for byte
+    if has_data:  # only with runner.mounts or data.remote: other prompts stay byte for byte
         lines.append(f"- Real data for this run: see {root}/ctx/data.md " +
                      ("(some paths are the originals: do not change or delete them unless the ticket asks)."
                       if data_is_original else "(copies; changes never reach the original)."))

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from koi import mcp_health
 from koi import mcp as mcp_mod, skills as skills_mod
-from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts
+from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts, remote_data
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
@@ -218,7 +218,8 @@ class RunStartMixin:
             has_data, notes = False, []
             if tool != "command":
                 spec.mounts, has_data = mounts.for_run(self.cfg, workdir, root,
-                                                       lambda kind, msg: self.store.event(kind, msg, t.id))
+                                                       lambda kind, msg: self.store.event(kind, msg, t.id),
+                                                       remote_data.copies(self.cfg, self.store))
                 notes = knowledge.for_run(self.cfg, workdir, lambda kind, msg: self.store.event(kind, msg, t.id))
                 spec.read_dirs = [knowledge.FOLDER] if notes else []
             spec.app_command, spec.app_url = app_service.for_run(

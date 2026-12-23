@@ -43,6 +43,7 @@ from koi.engine_parts.merge import MergeMixin
 from koi.engine_parts.merge_complete import MergeCompleteMixin
 from koi.engine_parts.release_auto import AutoReleaseMixin
 from koi.engine_parts.releasing import ReleaseMixin
+from koi.engine_parts.remote_fetch import RemoteFetchMixin
 from koi.engine_parts.resolver import ResolverMixin
 from koi.engine_parts.shipping import ShippingMixin
 from koi.engine_parts.run_start import RunStartMixin
@@ -69,7 +70,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin,
-             DeployMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin):
+             DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -276,10 +277,10 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.run_idle_jobs, "running idle jobs"),
                     (self.auto_release, "checking for a release"),
                     (self.deploy_tick, "checking deploys"),  # after the release: one deploy covers both
+                    (self.remote_data_tick, "fetching remote data"),
                     (self._scan_outcomes, "checking outcomes"),
                     (self._idle_work, None),
-                    (self.report_broken, None),
-                    (self.data_tick, None),
+                    (self.report_broken, None), (self.data_tick, None),
                     (self.update_state, None),
                     (self.maybe_daily_digest, "daily digest")]
         raise ValueError(f"unknown tick phase {phase!r}")
