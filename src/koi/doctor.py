@@ -371,10 +371,10 @@ def check_ci(cfg: Config) -> list[Check]:
     out = []
     g = cfg.git
     if g.verify_command:
-        out.append(Check("verify command", True, f"{g.verify_command} (setting git.verify_command)", required=False))
+        out.append(Check("verify command", True, f"{g.verify_command} (setting commands.verify)", required=False))
     elif det.verify_command:
         out.append(Check("verify command", True, f"{det.verify_command} (detected {det.verify_source})", required=False))
-    cmd, src = ((g.check_command, "setting git.check_command") if g.check_command
+    cmd, src = ((g.check_command, "setting commands.check") if g.check_command
                 else (det.check_command, f"detected: {det.check_source}") if det.check_command else ("", ""))
     if cmd:
         if cmd.split()[:2] == ["koi", "ci-check"]:
