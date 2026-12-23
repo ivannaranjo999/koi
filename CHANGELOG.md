@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi doctor` and `koi status` no longer warn about runs of roles your workflow no longer starts (for example `planner` on the lean workflow); such a warning could never clear.
 
 ## v0.10.44 (2026-12-23)
 - kAI in the dashboard: Ctrl+click (Cmd on a Mac) opens a link, also one that runs over several lines.
