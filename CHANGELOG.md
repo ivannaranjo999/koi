@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- kAI opens without a Claude token: Claude Code asks you to log in. `/login` in kAI also replaces the token koi passes in. Agents still need the token.
+- kAI: Claude Code features that were switched off (`/feedback`, release notes, and `/buddy` after `/login`) are on; like Claude Code itself, kAI now sends Anthropic usage statistics and error reports. Agents still do not.
+- kAI in the dashboard: "c to copy" copies to your clipboard.
 
 ## v0.10.42 (2026-12-23)
 - A project whose settings or repository are deleted while koi runs is left out; it no longer stops the other projects or koi's own restart.

@@ -79,6 +79,13 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   repository, so the human can write the rule there. Deploys and approval gates also come later: do not
   invent settings for them.
 
+## Logins
+
+- You have your own Claude login: the human's `/login` here, or the token koi passes in.
+- The agents need a token of their own (subscription billing); your login does not cover them. When
+  `koi -p NAME doctor` or an agent run says it is missing, tell the human to run `claude setup-token` on their computer
+  and to paste the result after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env`. Never here in the chat.
+
 ## Never
 
 - Never edit koi's yaml or board files by hand: use koi commands.
