@@ -15,12 +15,12 @@ function kaiSay(text, retry){
 // ---- width
 function kaiWidth(px){
   const max = Math.max(320, innerWidth - 360);
-  const w = Math.round(Math.min(max, Math.max(320, px || Number(kaiStore(KAI_WIDTH)) || 480)));
+  const w = Math.round(Math.min(max, Math.max(320, px ?? (Number(kaiStore(KAI_WIDTH)) || 480))));
   document.documentElement.style.setProperty("--kai-w", w + "px");
   document.body.classList.toggle("kai-narrow", kai.open && innerWidth - w < 1100);
   const grip = $("#kaiGrip");
   grip.setAttribute("aria-valuemin", "320"); grip.setAttribute("aria-valuemax", String(max)); grip.setAttribute("aria-valuenow", String(w));
-  if (px) kaiStore(KAI_WIDTH, String(w));
+  if (px !== undefined) kaiStore(KAI_WIDTH, String(w));
 }
 
 // ---- loading xterm and the fonts

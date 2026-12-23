@@ -88,7 +88,8 @@ The width and whether it is open are remembered in the browser, so a reload reat
 Closing the panel only disconnects: kAI keeps running.
 
 While the terminal has the focus it gets every key, also Escape and Tab; Ctrl+Shift+K closes the panel and
-puts the focus back on the button. Until the terminal is ready the panel says why (starting, stopped, error,
+puts the focus back on the button. Firefox uses Ctrl+Shift+K for its web console and may
+keep it; there, use the **kAI** button and the panel's close button. Until the terminal is ready the panel says why (starting, stopped, error,
 unavailable) and what to do. A lost connection is retried with growing pauses.
 
 The terminal (xterm.js) and its fonts (JetBrains Mono and Nerd Font symbols) are served by the dashboard itself
