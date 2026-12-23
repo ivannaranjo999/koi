@@ -155,6 +155,8 @@ class IdleMixin:
                 routines.report(self, "test_sweep", True, "skipped: no test command (set commands.verify)")
             return
         self.store.set("sweep_no_command", None)
+        if self._merges:  # merges go first: both need the CPUs
+            return
         if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
             return
         for branch in dict.fromkeys([g.work_branch, g.release_branch]):
@@ -188,8 +190,10 @@ class IdleMixin:
         shutil.rmtree(ws, ignore_errors=True)
         try:
             gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
+            from koi import detect
+            cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
             return sweep_mod.sweep(self.runner, ws, command, self.cfg.git.verify_timeout_min * 60,
-                                   self.cfg.sweep.reruns)
+                                   self.cfg.sweep.reruns, full=detect.parallel_verify(command, cpus), cpus=cpus)
         finally:
             shutil.rmtree(ws, ignore_errors=True)
 
@@ -202,6 +206,11 @@ class IdleMixin:
             routines.report(self, "test_sweep", False, f"{branch}: sweep failed: {str(fin.error)[:200]}")
             return
         res = fin.result
+        if res.timed_out:  # says nothing about the tests: no failing result, no ticket
+            self.store.set(f"sweep_error_ts:{branch}", dt.datetime.now(dt.timezone.utc).isoformat())
+            self.store.event("sweep_error", f"{branch}: the tests timed out")
+            routines.report(self, "test_sweep", False, f"{branch}: the tests timed out")
+            return
         try:
             self.store.add_sweep(branch, sha, res.ok, res.failing, res.flaky, res.duration_s, command)
             self.store.event("sweep", f"{branch}@{sha[:8]}: {'ok' if res.ok else 'failing'}"

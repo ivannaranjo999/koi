@@ -77,6 +77,38 @@ def test_another_engine_does_not_delete_a_running_merge(cfg):
     assert not ws.exists()
 
 
+def test_a_normal_merge_is_not_sent_back_for_an_unreliable_test(cfg, tmp_path):
+    cfg.git.verify_command = "pytest -q"
+    e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")}, {"app.py": _replace(7, "feature\n")})
+    left = [(1, FAIL), (0, "1 passed in 0.10s")]
+    e.runner.verify_result = lambda command: left.pop(0)
+    e.merge(t)
+    settle(e)
+    settle(e)
+    assert e.board.get(t.id).status == "done" and not e.board.get(t.id).meta.get("bounces")
+
+
+def test_a_timeout_runs_again_and_asks_a_human_after_three(cfg, tmp_path):
+    cfg.git.verify_command = "pytest -q"
+    e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")}, {"app.py": _replace(7, "feature\n")})
+    e.runner.verify_result = (124, "timed out after 1200s")
+    for want in ("ready_to_merge", "ready_to_merge", "needs_human"):
+        e.sync_remote()  # not forced: it does not wait for the 5 minutes
+        settle(e)
+        assert e.board.get(t.id).status == want
+    assert not e.board.get(t.id).meta.get("bounces")
+
+
+def test_a_ticket_that_becomes_ready_is_merged_at_the_next_tick(cfg, tmp_path):
+    e, t, _ = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")}, {"app.py": _replace(7, "feature\n")})
+    e.board.update(t.id, status="review")
+    e.sync_remote()
+    e.board.update(t.id, status="ready_to_merge")
+    e.sync_remote()
+    settle(e)
+    assert e.board.get(t.id).status == "done"
+
+
 def _behind_another_merge(cfg, tmp_path):
     e, t, _ = _scenario(cfg, tmp_path, lambda role, spec: None, {"app.py": _replace(1, "base\n")},
                         {"app.py": _replace(1, "feature\n")})

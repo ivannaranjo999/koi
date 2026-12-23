@@ -32,6 +32,7 @@ from koi.engine import Engine
 from koi.store import Store
 
 RESTART_EXIT = 75
+RESTART_WAIT_MIN = 10  # how long a restart waits for merge tests that are running
 SMOKE_TIMEOUT = 60  # seconds for `koi smoke` with the new code
 
 
@@ -87,6 +88,7 @@ class Supervisor:
         self.usage_fetch = usage_fetch
         self.update_fn = update_fn or lifecycle.update  # self-update of an install.sh install
         self.smoke_fn = smoke_fn or _run_smoke  # read-only probe of the new code before a restart
+        self._restart_since: float | None = None  # when the restart that waits for merge tests was asked for
         self._smoke_failed_head: str | None = None  # checkout HEAD whose update failed the smoke test
         self.sub_budget: budget_mod.SubscriptionBudget | None = None
         self.stop_event = threading.Event()
@@ -208,7 +210,7 @@ class Supervisor:
         if self.sub_budget:
             self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.
         self.write_state()
-        if any(e.self_updated for e in self.engines.values()):
+        if any(e.self_updated for e in self.engines.values()) and not self._restart_waits():
             self.maybe_restart()
 
     def tick_engines(self) -> None:
@@ -609,6 +611,18 @@ class Supervisor:
             if r.returncode == 0:
                 return r.stdout.strip()
         return None
+
+    def _restart_waits(self) -> bool:
+        """A restart stops the merge tests that are running, and they start over. Wait for them, but at most
+        RESTART_WAIT_MIN; no new merge starts meanwhile."""
+        now = time.monotonic()
+        self._restart_since = self._restart_since or now
+        waits = any(getattr(e, "merges_under_test", bool)() for e in self.engines.values()) and now - self._restart_since < RESTART_WAIT_MIN * 60
+        for e in self.engines.values():
+            e.restart_pending = waits
+        if not waits:
+            self._restart_since = None
+        return waits
 
     def maybe_restart(self) -> None:
         """koi merged a change to its own code: update the install (if install.sh made it), restart if the new
