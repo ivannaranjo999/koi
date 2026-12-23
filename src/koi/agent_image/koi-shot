@@ -75,7 +75,8 @@ def run(args) -> int:
                 print(page.inner_text("body"))
             else:
                 os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-                page.screenshot(path=args.out)
+                # jump transitions to their end, so a panel that slides in on a click is not caught half off-screen
+                page.screenshot(path=args.out, animations="disabled")
                 print(args.out)
         finally:
             browser.close()
