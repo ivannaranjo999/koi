@@ -124,6 +124,17 @@ def no_proof_reason(result: dict, meta: dict) -> str:
     return ""
 
 
+def shown_reason(meta: dict, decisions: list[dict]) -> str:
+    """The no-proof reason to display (`decisions` newest first). The gate empties the ticket's
+    `no_proof_reason` once a round passes, so the latest `proof` decision keeps it after that."""
+    if meta.get("no_proof_reason"):
+        return str(meta["no_proof_reason"])
+    last = next((d for d in decisions if d.get("kind") == "proof"), None)
+    if last:
+        return str(last.get("reason") or "") if last.get("choice") == "none" else ""
+    return "" if meta.get("proof") else no_proof_reason({}, meta)
+
+
 def index(dest_dir: Path) -> list[dict]:
     """Runs newest first. Each file entry carries `stored`, the on-disk name to pass to read/excerpt."""
     runs = [r for r in _load(dest_dir)["runs"] if isinstance(r, dict)]

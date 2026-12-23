@@ -40,6 +40,7 @@ async function openTicket(project, id){
   const [front, body] = splitFront(t.text);
   const needs = (blocked||prio||kindRow) ? [blocked, prio, kindRow] : [el("p",{class:"muted"},"Nothing: no decision is waiting for you.")];
   const tr = t.runs.length ? el("div",{class:"scrollx"}, runs) : el("p",{class:"muted small"},"No runs yet.");
+  const proofBox = el("div",{}, el("p",{class:"muted small"},"Loading…"));
   const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Status key",t.status],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
     .flatMap(([k,v])=>[el("dt",{},k), el("dd",{}, v)]));
   fill($("#dBody"),
@@ -51,6 +52,7 @@ async function openTicket(project, id){
       ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w)),
       actions),
     sec("What it needs from me", ...needs),
+    sec("Proof", proofBox),
     sec("History and decisions",
       (t.decisions||[]).length ? decisionList(t.decisions, false) : el("p",{class:"muted small"},"No decisions recorded for this ticket yet.")),
     sec("Cost", el("div",{class:"tags"}, el("span",{class:"tag"}, money(t.cost)))),
@@ -62,6 +64,33 @@ async function openTicket(project, id){
       ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text)))),
     el("details",{class:"sec details"}, el("summary",{},"Details"), dl, front ? el("pre",{}, cleanTicketText(front)) : null));
   openSheet(`${t.id} · ${t.title}`);
+  loadProof(project, t.id, proofBox);
+}
+const PROOF_LINES = 60;
+async function loadProof(project, id, box){
+  const base = `/api/projects/${encodeURIComponent(project)}/tickets/${encodeURIComponent(id)}/proof`;
+  let d; try{ d = await api(base); }catch(e){ box.replaceChildren(el("p",{class:"muted small"}, `Could not load the proof: ${e.message}`)); return; }
+  const url = f=>`${base}/${encodeURIComponent(f.stored)}`;
+  const link = (f, ...kids)=>el("a",{href:url(f),target:"_blank",rel:"noopener",title:f.name}, ...kids);
+  const runs = d.runs.map((r,i)=>{
+    const images = r.files.filter(f=>f.kind==="image"), texts = r.files.filter(f=>f.kind!=="image");
+    const body = [
+      images.length ? el("div",{class:"shots"}, ...images.map(f=>link(f, el("img",{src:url(f),alt:f.name,loading:"lazy"})))) : null,
+      ...texts.map(f=>{
+        const pre = el("pre",{tabindex:0,"aria-label":f.name},"loading…");
+        fetch(url(f)).then(async res=>{
+          if (!res.ok) throw new Error(res.statusText);
+          const lines = (await res.text()).replace(/\n$/,"").split("\n");
+          pre.textContent = lines.slice(0,PROOF_LINES).join("\n") + (lines.length>PROOF_LINES ? `\n[… ${lines.length-PROOF_LINES} more lines]` : "");
+        }).catch(()=>{ pre.textContent = "Could not load this file."; });
+        return el("div",{class:"prooffile"}, el("div",{class:"proofname"}, el("span",{}, f.name), link(f, "open")), pre);
+      })];
+    const title = `run ${r.run} · ${r.role} · ${fmtTime(r.at)}`;
+    return i===0 ? el("div",{}, el("h3",{}, title), ...body.filter(Boolean)) : el("details",{}, el("summary",{}, title), ...body.filter(Boolean));
+  });
+  const none = d.no_proof ? el("p",{}, el("span",{class:"tag warn"},"no proof"), " ", d.no_proof) : null;
+  box.replaceChildren(...[none, ...runs].filter(Boolean));
+  if (!none && !runs.length) box.append(el("p",{class:"muted small"},"No proof yet."));
 }
 async function renderHistory(name){
   let h; try{ h = await api(`/api/projects/${name}/history`); }catch(e){ return; }

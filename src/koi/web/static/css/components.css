@@ -104,6 +104,11 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px
 .shots a{display:block;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:160px}
 .shots a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .shots img{display:block;width:100%;max-width:160px;height:auto}
+.prooffile{margin-top:10px}
+.proofname{display:flex;gap:10px;align-items:center;justify-content:space-between;font-size:13px;overflow-wrap:anywhere}
+.proofname a{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px}
+.prooffile pre{margin-top:0}
+.prooffile pre:focus-visible,.proofname a:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .drawer.open{transform:none;visibility:visible}
 .drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
 .drawer .bd{padding:16px 18px;overflow:auto;flex:1}

@@ -11,7 +11,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, autoideas, image_tools, lifecycle, config as config_mod, workflow as workflow_mod, depgraph, gitops, overhead, ops, pause as pause_mod, paths
+from koi import __version__, autoideas, image_tools, lifecycle, proof, config as config_mod, workflow as workflow_mod, depgraph, gitops, overhead, ops, pause as pause_mod, paths
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
@@ -117,6 +117,8 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
         "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
         "human_actions": t.human_actions, "split_summary": split_summary,
+        "proof": int(t.meta.get("proof") or 0),
+        "no_proof": "" if t.meta.get("proof") else proof.shown_reason(t.meta, store.decisions(t.id, 200)),
     }
 
 
