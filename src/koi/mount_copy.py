@@ -123,6 +123,11 @@ def discard(copies: list[Path]) -> None:
             _remove(dst)
 
 
+def remove_run_copies(workdir: Path, subs: tuple[str, ...]) -> None:
+    """Delete these folders of an ended run; links in them are removed, never followed."""
+    discard([Path(workdir) / sub for sub in subs])
+
+
 def _cp(src: Path, dst: Path, reflink: str) -> bool:
     dst.parent.mkdir(parents=True, exist_ok=True)
     try:

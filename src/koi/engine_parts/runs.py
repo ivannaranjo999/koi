@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import shutil
 from pathlib import Path
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, ops, paths
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
@@ -310,5 +309,5 @@ class RunsMixin:
     def _cleanup(self, run) -> None:
         self.runner.cleanup(run["handle"] or "")
         workdir = Path(run["workdir"] or "")
-        for sub in ("repo", "home"):
-            shutil.rmtree(workdir / sub, ignore_errors=True)
+        if run["workdir"]:  # `data` and `repo` hold copies of real data (T-419)
+            mount_copy.remove_run_copies(workdir, ("data", "repo", "home"))

@@ -55,11 +55,15 @@ def _data_args(spec: RunSpec) -> list[str]:
             print(f"koi: not mounting {host}: {why}", file=sys.stderr)
             continue
         point = spec.workdir / Path(path).relative_to(ROOT)
-        point.parent.mkdir(parents=True, exist_ok=True)
-        if Path(host).is_dir():
-            point.mkdir(exist_ok=True)
-        else:
-            point.touch()
+        try:
+            point.parent.mkdir(parents=True, exist_ok=True)
+            if Path(host).is_dir():
+                point.mkdir(exist_ok=True)
+            else:
+                point.touch()
+        except OSError as e:  # data never stops a run
+            print(f"koi: not mounting {host}: {e}", file=sys.stderr)
+            continue
         args += ["-v", f"{host}:{path}" + (":ro" if read_only else "")]
     return args
 

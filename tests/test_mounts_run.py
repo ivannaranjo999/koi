@@ -152,3 +152,68 @@ def test_local_listing_says_read_only_is_not_enforced(cfg, data, tmp_path):
     (work / "repo").mkdir(parents=True)
     _, has = mounts.for_run(cfg, work, str(work), lambda *a: None)
     assert has and "read-only is not enforced" in (work / "ctx" / "data.md").read_text()
+
+
+@pytest.fixture
+def folder(data):
+    """A directory mount with a read-only subfolder, which `cp -a` keeps read-only."""
+    sub = data / "set" / "locked"
+    sub.mkdir(parents=True)
+    (sub / "a.txt").write_text("a")
+    sub.chmod(0o500)
+    yield data / "set"
+    sub.chmod(0o700)
+
+
+@pytest.mark.parametrize("kind", ["docker", "local"])
+def test_copies_are_deleted_after_the_run(cfg, data, folder, kind):
+    cfg.runner.kind = kind
+    cfg.runner.mounts_rw = True
+    cfg.runner.mounts = [str(data / "snap.txt"), str(folder), {"path": str(data / "ro.txt"), "mode": "ro"},
+                         {"path": str(data / "rw.txt"), "mode": "rw"}]
+    seen = {}
+
+    def script(role, spec):
+        seen.setdefault("work", spec.workdir)
+        assert (spec.workdir / "data" / "set" / "locked" / "a.txt").is_file()
+        if kind == "local":  # what the local runner does with ro/rw entries
+            local_mod.LocalRunner._link_data(spec)
+            assert (spec.workdir / "data" / "rw.txt").is_symlink()
+        happy_agent(role, spec)
+
+    engine = make_engine(cfg, script)
+    engine.board.create("thing", body="do it")
+    engine.tick()
+    engine.tick()
+    assert seen["work"].is_dir() and not (seen["work"] / "data").exists()
+    for name in ("snap.txt", "ro.txt", "rw.txt"):
+        assert (data / name).read_text() == name
+    assert (folder / "locked" / "a.txt").read_text() == "a"
+
+
+def test_a_run_that_fails_to_start_leaves_no_copies(cfg, data, monkeypatch):
+    (cfg.repo / "local.db.txt").write_text("in the repo, not tracked")
+    cfg.runner.mounts = [str(data / "snap.txt"), "local.db.txt"]
+    engine = make_engine(cfg, happy_agent)
+    seen = []
+
+    def start(spec):
+        assert (spec.workdir / "data" / "snap.txt").is_file() and (spec.workdir / "repo" / "local.db.txt").is_file()
+        seen.append(spec.workdir)
+        raise RuntimeError("docker is down")
+
+    monkeypatch.setattr(engine.runner, "start", start)
+    t = engine.board.create("thing", body="do it")
+    with pytest.raises(RuntimeError):
+        engine.start_run(engine.board.get(t.id), "programmer")
+    assert not (seen[0] / "data").exists() and not (seen[0] / "repo").exists()
+    assert (data / "snap.txt").is_file() and (cfg.repo / "local.db.txt").is_file()
+
+
+def test_a_path_that_cannot_be_linked_is_skipped(tmp_path, data):
+    work = tmp_path / "work"
+    (work / "data" / "ro.txt").mkdir(parents=True)  # in the way of the link
+    s = spec(work, mounts=[(str(data / "ro.txt"), f"{work}/data/ro.txt", True),
+                           (str(data / "rw.txt"), f"{work}/data/rw.txt", False)])
+    local_mod.LocalRunner._link_data(s)
+    assert (work / "data" / "rw.txt").is_symlink()

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 from koi import mcp_health
 from koi import mcp as mcp_mod, skills as skills_mod
-from koi import modelstats, mounts
+from koi import modelstats, mount_copy, mounts
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
@@ -230,6 +230,8 @@ class RunStartMixin:
             self.store.update_run(run_id, status="failed", ended_at=_now(),
                                   outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed",
                                   workdir=str(workdir))
+            if self.cfg.runner.mounts:  # a retry gets a new folder: never leave copies of real data behind
+                mount_copy.remove_run_copies(workdir, ("data", "repo"))
             raise
         self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
         if mcp_servers:

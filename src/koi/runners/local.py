@@ -71,8 +71,11 @@ class LocalRunner:
                 print(f"koi: not linking {host}: {why}", file=sys.stderr)
                 continue
             link = Path(path)
-            link.parent.mkdir(parents=True, exist_ok=True)
-            link.symlink_to(host)
+            try:
+                link.parent.mkdir(parents=True, exist_ok=True)
+                link.symlink_to(host)
+            except OSError as e:  # data never stops a run
+                print(f"koi: not linking {host}: {e}", file=sys.stderr)
 
     @staticmethod
     def _pid(handle: str) -> int:
