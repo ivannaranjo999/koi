@@ -3,7 +3,8 @@
 kAI is the assistant for using koi: Claude Code in a terminal that knows what koi is. koi does not build
 its own chat: history, `/resume`, `/model` and the permission questions come from Claude Code.
 
-Open it with `koi chat`; `koi init` opens it for a new project. The dashboard panel comes later.
+Open it with `koi chat`; `koi init` opens it for a new project. The dashboard server can already start it and connect to its
+terminal ([below](#from-the-dashboard)); the panel comes later.
 
 ## Open it: `koi chat`
 
@@ -113,6 +114,32 @@ Send a resize right after the connection opens; until then the terminal is 80 by
 Before the upgrade the server can answer `400` or `426` (not a WebSocket request) or `503` (8 connections are
 already open). A slow browser pauses only its own terminal and loses no output. When a browser goes away, only
 its `tmux attach` ends; the session keeps running. Terminal content is never logged.
+
+## From the dashboard
+
+For developers: `src/koi/web/api_kai.py`. Who may connect: [the dashboard](dashboard.md#who-can-open-kais-terminal).
+
+| Request | What it does |
+|---|---|
+| `GET /api/kai` | `{state, message}`, see below |
+| `POST /api/kai/open` | asks koi to start kAI, or to refresh it when koi's code or the projects changed; returns the same as `GET`. Call it each time the panel opens |
+| `GET /api/kai/ws` | the terminal, as `new WebSocket(url, ["koi-kai", TOKEN])`; the protocol is [the terminal server's](#terminal-server) |
+
+| State | Meaning |
+|---|---|
+| `ready` | the terminal accepts connections |
+| `starting` | koi is starting it; the first time it builds an image, which takes minutes |
+| `stopped` | not running. The message says so when koi itself is stopped: `koi up` or `koi chat` |
+| `error` | the last start failed; the message says why. A start that takes over 15 minutes counts as failed |
+| `unavailable` | this dashboard has no access to the volume (`koi dash --local`): use `koi chat` |
+
+The dashboard has no Docker access, so `open` queues a `kai_start` request. The running koi handles it in the
+background (`src/koi/kai/requests.py`) and writes its progress to `~/.koi/state/kai.json`. A refresh recreates
+the container and ends open terminals: when the connection is lost, connect again once the state is `ready`.
+
+Before the upgrade the dashboard answers `401` (device not paired), `403` (wrong host, origin or token), `400` or
+`426` (not a WebSocket request), `503` (kAI is not running, or 8 terminals are open) or `502` (the terminal server
+did not answer). A browser shows all of these to the page as close code 1006.
 
 ## What kAI can see
 

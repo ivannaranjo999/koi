@@ -14,8 +14,10 @@ from typing import Any
 import yaml
 
 from koi import effort as effort_mod, executors, local_ai, mcp as mcp_mod, paths, skills as skills_mod
+from koi.config_build import build as _build
+from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models  # noqa: F401  (re-exported)
 from koi.questions import MODES as QUESTION_MODES
-from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
+from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
 from koi.settings_aliases import fold_raw, git_section
 from koi.workflow import Workflow, parse_workflow, preset, validate
 
@@ -23,36 +25,6 @@ from koi.workflow import Workflow, parse_workflow, preset, validate
 SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", local_ai.KEY_ENV, "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
 # Per-project secrets kept only on Config, never put into the shared process environment.
 PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
-
-
-TIERS = ("small", "medium", "large")
-
-
-@dataclass
-class LearningConfig:
-    """Pick the cheapest good-enough model from the `runs` history (see modelstats.py)."""
-    enabled: bool = True
-    max_worse: float = 0.10  # a cheaper model may score this far below the best one
-    min_samples: int = 5  # judged runs a model needs before it counts
-    explore_rate: float = 0.1  # chance to try one tier below the default (never on sensitive tickets)
-    half_life_days: float = 30  # older runs weigh less
-    damage_weight: float = 1.0  # how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)
-
-
-@dataclass
-class ModelsConfig:
-    small: str = "haiku"
-    medium: str = "sonnet"
-    large: str = "opus"
-    default_complexity: str = "medium"  # for tickets the planner has not rated
-    escalate: bool = True  # failed attempts or rejections move the next run up a tier
-    escalate_after: int = 2  # failures per tier step (1 = one tier up per failure)
-    routing: dict[str, dict[str, str]] = field(default_factory=_default_routing)
-    learning: LearningConfig = field(default_factory=LearningConfig)
-    effort: dict[str, dict[str, str]] = field(default_factory=effort_mod.default_table)  # thinking effort, see koi.effort
-
-    def model(self, tier: str) -> str:
-        return getattr(self, tier)
 
 
 @dataclass
@@ -398,15 +370,6 @@ def _legacy_billing(data: Any) -> Any:
     return data
 
 
-def _build(cls, data: dict[str, Any] | None):
-    data = data or {}
-    known = {f.name for f in fields(cls)}
-    unknown = set(data) - known
-    if unknown:
-        raise ValueError(f"unknown {cls.__name__} keys: {', '.join(sorted(unknown))}")
-    return cls(**data)
-
-
 def _yaml_off(value: Any) -> Any:
     """YAML 1.1 reads an unquoted `off` as False; enum modes take it as "off"."""
     return "off" if value is False else value
@@ -438,39 +401,6 @@ def _build_issues(raw: Any) -> IssuesConfig:
     if bad:
         raise ValueError(f"unknown issues.events: {', '.join(map(str, bad))} (known: {', '.join(ISSUE_EVENTS)})")
     return i
-
-
-def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
-    data = dict(data or {})
-    routing = _default_routing()
-    for role, table in (data.pop("routing", None) or {}).items():
-        routing.setdefault(role, {}).update(table or {})
-    learning = _build(LearningConfig, dict(data.pop("learning", None) or {}))
-    effort = effort_mod.build(data.pop("effort", None))
-    m = _build(ModelsConfig, data)
-    m.effort = effort
-    m.routing = routing
-    m.learning = learning
-    for name in ("max_worse", "explore_rate", "damage_weight"):
-        v = getattr(learning, name)
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or not 0 <= v <= 1:
-            raise ValueError(f"models.learning.{name} must be a number between 0 and 1")
-    if isinstance(learning.min_samples, bool) or not isinstance(learning.min_samples, int) or learning.min_samples < 1:
-        raise ValueError("models.learning.min_samples must be an integer >= 1")
-    if isinstance(learning.half_life_days, bool) or not isinstance(learning.half_life_days, (int, float)) \
-            or learning.half_life_days <= 0:
-        raise ValueError("models.learning.half_life_days must be a number > 0")
-    if not isinstance(learning.enabled, bool):
-        raise ValueError("models.learning.enabled must be true or false")
-    for role, table in routing.items():
-        for complexity, tier in table.items():
-            if complexity not in TIERS or tier not in TIERS:
-                raise ValueError(f"models.routing.{role}: use tiers {', '.join(TIERS)}")
-    if not isinstance(m.escalate_after, int) or isinstance(m.escalate_after, bool) or m.escalate_after < 1:
-        raise ValueError("models.escalate_after must be an integer >= 1")
-    if m.default_complexity not in TIERS:
-        raise ValueError(f"models.default_complexity must be one of {', '.join(TIERS)}")
-    return m
 
 
 @dataclass
@@ -825,6 +755,8 @@ models:                      # koi picks per ticket: small → haiku, medium →
   escalate_after: 2          # failures before a run moves up a tier; 1 = faster. Last allowed attempt and a stall also move up
   # routing:                 # for speed, e.g. programmer large tickets on opus straight away:
   #   programmer: {{ large: large }}
+  # tools:                   # models of the other agent tools per tier; without it a tool uses its own default model
+  #   codex: {{ small: NAME, medium: NAME, large: NAME }}
   # effort:                  # thinking effort: default (Claude's own) | low | medium | high | xhigh | max
   #   programmer: {{ small: low, medium: default, large: default }}
   #   planner: {{ large: high, bug: high }}   # `bug` (planner, builder): bug tickets of any size

@@ -105,3 +105,11 @@ def test_doctor_idea_lines_report_errors(cfg, monkeypatch):
     monkeypatch.setattr(autoideas, "health_alerts", boom)
     lines = doctor._idea_lines(cfg, [])
     assert lines == ["koi health: could not read alerts/ideas: RuntimeError"]
+
+
+def test_telegram_nobody_set_up_is_no_alert(cfg, monkeypatch):
+    from koi import doctor
+    monkeypatch.setattr(type(cfg), "secret", lambda self, name: "")
+    assert autoideas.health_alerts(cfg, doctor.check_telegram(cfg)) == []
+    cfg.telegram.chat_ids = [1]  # half configured: something is missing
+    assert "TELEGRAM_BOT_TOKEN" in autoideas.health_alerts(cfg, doctor.check_telegram(cfg))[0]["text"]

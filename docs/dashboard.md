@@ -65,6 +65,16 @@ What is exposed: the same dashboard (board, runs, settings, actions) on a second
 
 **Risk: plain HTTP on Wi-Fi.** The connection is not encrypted. Anyone on the same network who can watch the traffic can steal the cookie and act as you, including starting work that spends your budget. Use it only on a network you trust (not a café or office guest Wi-Fi), and revoke devices you no longer use. Tailscale or self-signed HTTPS are possible future options. `koi doctor` warns while `dashboard_lan` is on.
 
+## Who can open kAI's terminal
+
+[kAI](kai.md)'s terminal can change koi's settings and tickets, so the dashboard server checks every connection:
+
+- **On this computer:** only the dashboard's own page. Another website open in your browser is refused, because the request must come from the page's own address (`Origin`) and carry the page's token.
+- **On the local network:** the same, and only from a paired device. While a terminal is open koi checks the device again every 3 seconds, and closes the terminal when the device was revoked or its pairing expired.
+- **Nobody else.** No setting opens it further: `dashboard_lan` is off by default and is the only switch. The Wi-Fi risk above applies to the terminal too: what you type and see is not encrypted.
+
+At most 8 terminals can be open at once. Tokens, cookies and terminal content are never logged. `koi dash --local` cannot reach kAI's terminal and says so; use `koi chat`.
+
 ## Times in API texts
 
 Sentences from the API, `state.json` and `--json` output carry UTC timestamps (`2026-12-22T20:23+00:00`). The page formats them in the viewer's timezone, so the queue and the banner agree even when the container runs in UTC. The CLI and Telegram show the host's local time.

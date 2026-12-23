@@ -32,6 +32,7 @@ class ClaudeExecutor:
             "--exclude-dynamic-system-prompt-sections",
             "--strict-mcp-config",
             "--setting-sources", "project",  # only the repo's own .claude/ settings, never the user's
+            "--add-dir", f"{root}/ctx", f"{root}/out",  # else reading the ticket or writing the result is refused
             "--settings", NO_ATTRIBUTION_SETTINGS,  # before --allowedTools (variadic)
         ]
         if spec.effort:

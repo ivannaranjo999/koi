@@ -9,6 +9,7 @@ from typing import Any
 from koi import damage_report, effort, executors, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
+from koi.config_models import shown
 from koi.workflow import Stage
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -75,35 +76,40 @@ class ModelsMixin:
     def choose_model(self, t: Ticket, role: str) -> tuple[str, str]:
         """(model, reason). A fixed ticket or role model wins; else default routing, refined by what the
         run history says is good enough (modelstats). Escalation and the kept floor lift it; the reason says which."""
-        model, reason, _ = self._model_plan(t, role)
+        model, reason, _ = self._model_plan(t, role, self._tool(self._stage(t, role)))
         return model, reason
 
-    def _model_plan(self, t: Ticket, role: str) -> tuple[str, str, bool]:
-        """(model, reason, escalated). `escalated` = the tier is above what routing/learning alone would pick,
-        because of this stage's failures or a kept floor; such runs never teach modelstats (T-290)."""
+    def _model_plan(self, t: Ticket, role: str, tool: str = executors.DEFAULT) -> tuple[str, str, bool]:
+        """(model of `tool`, reason, escalated); "" = the tool's own default model.
+
+        `escalated` = the tier is above what routing/learning alone would pick, because of this stage's
+        failures or a kept floor; such runs never teach modelstats (T-290)."""
         fixed = str(t.meta.get("model") or "auto")
         if fixed != "auto":
-            return fixed, "fixed by ticket", False
+            return self.cfg.models.fixed(fixed, tool), "fixed by ticket", False
         if self.cfg.roles[role].model != "auto":
-            return self.cfg.roles[role].model, f"fixed by {role} config", False
+            return self.cfg.models.fixed(self.cfg.roles[role].model, tool), f"fixed by {role} config", False
         m = self.cfg.models
+        names = m.names(tool)
+        label = [shown(x, tool) for x in names]
         complexity = self._complexity(t)
         risk = str(t.meta.get("risk") or "normal")
         plain = self._tier_index(t, role, failures=False, floor=False)  # routing + risk floor
         default = self._tier_index(t, role)
         failures = self._failures(t, role)
         lc = m.learning
-        pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {m.model(TIERS[plain])}"
+        pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {label[plain]}"
         choice = None
-        if lc.enabled:
+        if lc.enabled and not m.can_learn(tool):
+            pick_reason += f" (learning off: {tool} tiers share one model)"
+        elif lc.enabled:
             try:
                 table = modelstats.scores(self.store, half_life_days=lc.half_life_days,
                                           harm=self._harm(), damage_weight=lc.damage_weight)
-                names = [m.model(x) for x in TIERS]
                 roll = self._explore_roll()
                 stuck = modelstats.out_of_turns(self.store)
-                choice = modelstats.choose(table, "claude", role, complexity, risk, names, default, lc, roll, failures, stuck=stuck)
-                base_choice = modelstats.choose(table, "claude", role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck)
+                choice = modelstats.choose(table, tool, role, complexity, risk, names, default, lc, roll, failures, stuck=stuck)
+                base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck)
             except Exception as e:  # learning must never stop a run from starting
                 self.store.event("learning_error", f"model learning failed: {e}", t.id)
                 choice = base_choice = None
@@ -117,8 +123,8 @@ class ModelsMixin:
                 tier = max(tier, default)
             if choice.kind == "explore" and tier != choice.tier:
                 tier = default
-        if tier > pick:
-            lower = m.model(TIERS[pick])
+        if tier > pick and (names[tier] or names[pick]):  # no names at all: every tier is the same model
+            lower = label[pick]
             if failures and self._tier_index(t, role, floor=False) > pick:
                 why = f"{failures} failure{'s' if failures != 1 else ''} of {lower} on this stage"
                 if self._tier_index(t, role, floor=False) > pick and self._plain_steps(t, role) == 0:
@@ -126,17 +132,17 @@ class ModelsMixin:
                 last = t.meta.get("last_failure")
                 if last:
                     why += f" (last: {last})"
-                return m.model(TIERS[tier]), f"escalated to {m.model(TIERS[tier])}: {why}", True
+                return names[tier], f"escalated to {label[tier]}: {why}", True
             fw = (t.meta.get("floor_why") or {}).get(role) if isinstance(t.meta.get("floor_why"), dict) else None
             kept_why = fw or f"model-quality failures of this {role} stage"
-            return (m.model(TIERS[tier]),
-                    f"escalated to {m.model(TIERS[tier])}: kept floor"
+            return (names[tier],
+                    f"escalated to {label[tier]}: kept floor"
                     + (f" ({kept_why})" if fw else f" after a re-plan ({kept_why})"), True)
         if choice is not None and tier == choice.tier:
-            return m.model(TIERS[tier]), choice.reason, False
-        if tier == pick:
-            return m.model(TIERS[tier]), pick_reason, False
-        return m.model(TIERS[tier]), f"default routing: {role} {complexity}/{risk} → {m.model(TIERS[tier])}", False
+            return names[tier], choice.reason, False
+        if tier == pick or not names[tier]:
+            return names[tier], pick_reason, False
+        return names[tier], f"default routing: {role} {complexity}/{risk} → {label[tier]}", False
 
     def model_for(self, t: Ticket, role: str) -> str:
         """Pick the lightest model that fits (see _tier_index, choose_model)."""

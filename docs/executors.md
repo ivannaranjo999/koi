@@ -42,7 +42,7 @@ tool's CLI (`local-ai` on codex) goes in `CLI_OF` in `image_tools.py`. A user im
 2. If the tool has no system-prompt flag, feed one stdin: `< <(cat ctx/system.md ctx/prompt.md)`. Process
    substitution (run.sh is bash) keeps `$?` the tool's own exit code.
 3. Give it the sandbox that lets it edit `repo/` and write `out/` (codex: `--sandbox workspace-write --add-dir out`).
-   Pass the model only from `spec.model` (config); never invent model names.
+   Pass the model only from `spec.model` (config; empty = pass none, the tool uses its default); never invent model names.
 4. Call `register(MyExecutor())` at the bottom and import the module in `_load_builtin()` in
    `executors/__init__.py`. `executors.get(name)` then finds it and unknown names list the known ones.
 5. Add `tests/test_executor_<tool>.py`: assert the generated script text and `parse_usage` on a sample
@@ -51,10 +51,20 @@ tool's CLI (`local-ai` on codex) goes in `CLI_OF` in `image_tools.py`. A user im
 
 ## codex specifics
 `codex exec --json --skip-git-repo-check --sandbox workspace-write --add-dir <root>/out -C <root>/repo --model <model> -`.
-`--model` is left out when the model is a Claude name (`haiku`, `sonnet`, `opus`, `fable`, `claude-*`, so the default
-tiers), and Codex then uses the model of its own config; to choose one in koi, set `models.small|medium|large`, a role
-model or the ticket's `model` to a Codex model name (Claude runs read the same settings, so do not do this when Codex is your `fallback_tool`).
-The run row still shows koi's tier name. The path is tested end to end with a fake CLI: see [testing](testing.md).
+koi names no Codex model by itself: `--model` is left out, Codex uses its own default model and the run row says
+`codex default`. To choose models, name one per tier (koi never guesses them, so use names your Codex version knows):
+
+```yaml
+models:
+  tools:
+    codex: {small: NAME, medium: NAME, large: NAME}
+```
+
+or `koi config set models.tools.codex.small NAME`. Routing, escalation, a stage's `model:` and fallback runs then use these
+names, and koi learns from Codex runs apart from Claude's; learning needs three different names. A tier you leave out uses
+Codex's default. A ticket or role `model` may be a tier (`large` = the tool's large model) or a name, passed as written
+(a Claude name such as `opus` is left out). Older configs that put Codex names in `models.small|medium|large` still work
+while `models.tools.codex` is not set, but Claude runs read those too: move them to `models.tools.codex`. The path is tested end to end with a fake CLI: see [testing](testing.md).
 Billing is `api`; koi passes the tool's own login, never Claude's: set `OPENAI_API_KEY` in
 `~/.koi/config/secrets.env` (passed by name, never on a command line) or run `codex login` on the host; the host
 `auth.json` (`$CODEX_HOME` or `~/.codex`) is mounted read-only into the run's HOME (symlinked by the local runner).
@@ -82,7 +92,8 @@ Set the model first (`koi config set local.model qwen2.5-coder:14b`), then use i
 - **Chosen stages:** `koi workflow edit --stage ID --tool local-ai`.
 
 Good to know:
-- Every local-ai run uses `local.model`; ticket, role and stage models are Claude names and are ignored.
+- Every local-ai run uses `local.model`, unless `models.tools.local-ai.<tier>` names another model of the same server
+  for the tier; other ticket and role models are ignored.
 - Runs cost 0 and never wait for the Claude usage gate. Cap them with `tool_limits: {local-ai: {runs_per_day: 20}}`;
   the cap counts fallback runs too.
 - **`wire_api`:** Codex CLI versions differ, and the agent image installs the latest one unless you build it with
