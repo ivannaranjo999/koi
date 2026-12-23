@@ -51,7 +51,7 @@ idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi
 `codex exec --json --skip-git-repo-check --sandbox workspace-write --add-dir <root>/out -C <root>/repo --model <model> -`.
 `--model` is left out when the model is a Claude name (`haiku`, `sonnet`, `opus`, `fable`, `claude-*`, so the default
 tiers), and Codex then uses the model of its own config; to choose one in koi, set `models.small|medium|large`, a role
-model or the ticket's `model` to a Codex model name (the tiers are shared with Claude, so not with `fallback_tool`).
+model or the ticket's `model` to a Codex model name (Claude runs read the same settings, so do not do this when Codex is your `fallback_tool`).
 The run row still shows koi's tier name. The path is tested end to end with a fake CLI: see [testing](testing.md).
 Billing is `api`; koi passes the tool's own login, never Claude's: set `OPENAI_API_KEY` in
 `~/.koi/config/secrets.env` (passed by name, never on a command line) or run `codex login` on the host; the host
