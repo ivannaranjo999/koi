@@ -1,0 +1,33 @@
+/* kAI: the terminal panel on the right of every page (js/kai.js). Below the drawer and toasts, above the header. */
+.kaibtn[aria-expanded=true]{color:var(--koi-ink);border-color:var(--koi)}
+.kaipanel{position:fixed;top:0;right:0;bottom:0;width:var(--kai-w,480px);z-index:15;display:flex;flex-direction:column;gap:0;background:var(--code);color:var(--text);border-left:1px solid var(--line)}
+.kaipanel[hidden]{display:none}
+body.kai-open{padding-right:var(--kai-w,480px)}
+body.kai-open header{flex-wrap:wrap}
+body.kai-narrow main{grid-template-columns:minmax(0,1fr)}
+.kaihd{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-bottom:1px solid var(--line);background:var(--bg2)}
+.kaihd h2{margin:0;font-size:var(--fs-lg);flex:1}
+.kaihd button{flex:none;min-width:var(--tap);min-height:var(--tap)}
+.kaistate{padding:var(--sp-3) var(--sp-4);display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-3)}
+.kaistate[hidden],.kaiterm[hidden]{display:none}
+.kaistate p{margin:0;flex:1 1 220px;overflow-wrap:anywhere}
+.kaistate button{flex:none;min-height:var(--tap)}
+.kaiterm{flex:1;min-height:0;padding:var(--sp-2) 0 var(--sp-2) var(--sp-3);overflow:hidden;border:2px solid transparent}
+.kaiterm:focus-within{border-color:var(--koi-ink)}
+.kaiterm .xterm{height:100%}
+.kaiterm .xterm-rows{font-variant-ligatures:contextual;font-feature-settings:"calt"}
+.kaiterm .xterm .xterm-viewport{background-color:var(--code)!important}
+.kaigrip{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:col-resize;touch-action:none}
+.kaigrip:hover,.kaigrip:focus-visible{background:var(--koi-glow);outline:none}
+.kaigrip:focus-visible{box-shadow:inset 0 0 0 2px var(--koi-ink)}
+@media (max-width:700px){
+  .kaipanel{width:100%;border-left:0;height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+  body.kai-open{padding-right:0;overflow:hidden}
+  .kaigrip,.kaihd span{display:none}
+  .kaihd h2+span+button{margin-left:auto}
+  header{column-gap:var(--sp-2)}
+}
+@media (prefers-reduced-motion:no-preference){
+  .kaipanel:not([hidden]){animation:kai-in var(--dur-1) var(--ease)}
+  @keyframes kai-in{from{transform:translateX(24px);opacity:0}}
+}

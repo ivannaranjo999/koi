@@ -4,7 +4,7 @@ kAI is the assistant for using koi: Claude Code in a terminal that knows what ko
 its own chat: history, `/resume`, `/model` and the permission questions come from Claude Code.
 
 Open it with `koi chat`; `koi init` opens it for a new project. The dashboard server can already start it and connect to its
-terminal ([below](#from-the-dashboard)); the panel comes later.
+terminal ([below](#from-the-dashboard)); in the dashboard it is the **kAI** button, see [dashboard.md](dashboard.md#the-kai-panel).
 
 ## Open it: `koi chat`
 
