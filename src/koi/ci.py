@@ -16,6 +16,7 @@ _INSTALL = re.compile(r"\b(pip3? install|python3? -m pip install|npm (ci|install
 _TEST = re.compile(r"\b(pytest|npm (run )?test|npm t|yarn test|pnpm test|cargo test|go test|make test|tox|"
                    r"python3? -m unittest)\b")
 _LINT = re.compile(r"\b(ruff|flake8|pylint|mypy|eslint|black|isort|golangci-lint|cargo (clippy|fmt)|prettier)\b")
+_NOT_RUN = ("cd ", "export ", "echo ", "if ", "which ", "command -v ")  # these may name a test tool but run no tests
 _SETUP = {"actions/setup-python": ("python", "python-version"), "actions/setup-node": ("node", "node-version"),
           "actions/setup-go": ("go", "go-version")}
 _MATRIX = {"python-version": "python", "node-version": "node", "go-version": "go"}
@@ -43,12 +44,14 @@ def _add(d: dict[str, list[str]], name: str, vals) -> None:
 
 
 def _classify(script: str, info: CiInfo) -> None:
-    for raw in str(script).splitlines():
+    script = re.sub(r"\s*\\\r?\n\s*", " ", str(script))  # join `\` continuation lines
+    for raw in script.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
         for part in (p.strip() for p in re.split(r"&&|;", line)):
-            if not part or part.startswith(("cd ", "export ", "echo ")):
+            part = re.sub(r"^(then|else|do)\s+", "", part)  # `if ...; then pytest; fi`
+            if not part or part.startswith(_NOT_RUN) or part.endswith("--version"):
                 continue
             if _INSTALL.search(part):
                 if part not in info.install:
@@ -67,6 +70,8 @@ _Loader.yaml_implicit_resolvers = {
     ch: [(tag, rx) for tag, rx in resolvers if tag != "tag:yaml.org,2002:float"]
     for ch, resolvers in yaml.SafeLoader.yaml_implicit_resolvers.items()
 }
+# Custom tags (GitLab's `!reference [job, script]`) read as empty instead of making the whole file unreadable.
+_Loader.add_multi_constructor("!", lambda loader, suffix, node: None)
 
 
 def _load(path: Path):
@@ -125,6 +130,22 @@ def _from_gitlab(doc, info: CiInfo) -> None:
                 _classify(s, info)
 
 
+def _workflow_files(repo: Path) -> list[Path]:
+    wf = repo / ".github" / "workflows"
+    return sorted(wf.glob("*.y*ml")) if wf.is_dir() else []
+
+
+def ci_test_command(repo: Path) -> tuple[str, str] | None:
+    """The first test command a CI file runs and that file's path in the repo; no fallback guesses."""
+    repo = Path(repo)
+    for f, read in [(w, _from_workflow) for w in _workflow_files(repo)] + [(repo / ".gitlab-ci.yml", _from_gitlab)]:
+        info = CiInfo()
+        read(_load(f), info)
+        if info.test:
+            return info.test[0], f.relative_to(repo).as_posix()
+    return None
+
+
 def _fallback(repo: Path, has_ci_file: bool = False) -> CiInfo:
     from koi.detect import detect_verify_source
     try:
@@ -143,8 +164,7 @@ def detect_ci(repo: Path) -> CiInfo:
     repo = Path(repo)
     try:
         info = CiInfo()
-        wf = repo / ".github" / "workflows"
-        files = sorted(wf.glob("*.y*ml")) if wf.is_dir() else []
+        files = _workflow_files(repo)
         used = []
         for f in files:
             before = (len(info.test), len(info.install), len(info.runtimes))
