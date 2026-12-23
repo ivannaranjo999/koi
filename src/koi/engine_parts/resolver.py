@@ -43,12 +43,13 @@ class ResolverMixin:
     def _resolver_blocker(self, active: list | None = None) -> str | None:
         """Why a conflict resolver cannot start now (paused, no free slot, budget), or None when it can."""
         active = self.store.active_runs() if active is None else active
-        if self.is_paused():
+        own_caps = self._tool_unmetered(self.cfg.tool)  # not claude: a usage pause is not its pause
+        if self.store.get("paused") == "1" or (self.usage_paused() and not own_caps):
             until = self.paused_until()
             return f"paused until {times.token(until)}" if until else "paused"
         if sum(r["role"] == "resolver" for r in active) >= self.cfg.roles["resolver"].max_parallel:
             return "no free resolver slot"
-        gate = budget_mod.tool_gate(self.cfg, self.store, self.cfg.tool) if self._tool_unmetered(self.cfg.tool) \
+        gate = budget_mod.tool_gate(self.cfg, self.store, self.cfg.tool) if own_caps \
             else self.budget.gate()
         if min(self.cfg.billing.max_parallel, gate.allowed) - len(active) <= 0:
             return "no free slot or budget"
@@ -233,7 +234,7 @@ class ResolverMixin:
             self.store.set(key, json.dumps({"tries": int(state.get("tries") or 0)}))
             self.board.update(t.id, log=f"resolver: run {run['id']} interrupted; the merge is retried later")
             if hit:
-                self._pause_on_limit(stats)
+                self._pause_on_limit(stats, run["tool"])
             return
         ok = not stats.is_error and result.get("status") == "success"
         if timed_out:

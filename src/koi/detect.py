@@ -209,11 +209,18 @@ def related_tests(changed: list[str], test_files: list[str]) -> list[str]:
     return sorted(out)
 
 
-def related_first(cmd: str, related: list[str], full: str | None = None) -> str:
-    """`pytest -q <related>` before the full command `full` (default cmd); `&&`: a related failure stops at once."""
+RELATED_MAX = 10  # with more related test files the first step takes longer than it can save
+
+
+def related_first(cmd: str, related: list[str], full: str | None = None, cpus: str | int = 1) -> str:
+    """`pytest -q <related>` (on `cpus` like the full run) before the full command `full` (default cmd); `&&`: a
+    related failure stops at once. Only the full command when many files are related: it runs them anyway."""
     full = full or cmd
-    if not related or not is_pytest(cmd):
+    if not related or len(related) > RELATED_MAX or not is_pytest(cmd):
         return full
     import shlex
     prefix = _PYTEST_START.match(cmd).group(1)
-    return f"{prefix} -q {' '.join(shlex.quote(r) for r in related)} && {full}"
+    first = f"{prefix} -q {' '.join(shlex.quote(r) for r in related)}"
+    if len(related) > 1 and str(cpus) != "1":
+        first = parallel_verify(first, cpus)
+    return f"{first} && {full}"

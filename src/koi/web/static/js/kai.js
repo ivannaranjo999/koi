@@ -119,9 +119,10 @@ function kaiConnect(){
     kai.term.write(new Uint8Array(e.data));
     if (first){ first = false; kaiSendSize(); }
   };
-  ws.onclose = () => {
+  ws.onclose = e => {
     if (run !== kai.run) return;
     kai.ws = null;
+    if (e.code === 1000) return kaiShow(false, $("#kaiPanel").contains(document.activeElement));  // /exit; opening it continues the chat
     if (since && Date.now() - since > 5000) kai.tries = 0;
     const ms = kaiPause();
     kaiSay("Connection to kAI lost. Trying again in " + Math.round(ms / 1000) + " s.", true);

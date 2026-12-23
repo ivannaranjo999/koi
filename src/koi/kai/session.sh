@@ -2,7 +2,7 @@
 # Start of the koi-kai container: the guard, then Claude Code in the tmux session `kai`.
 #   session.sh        the container's main process; ends (and so does the container) with the guard or tmux
 #                     (with the terminal server, term.py, next to it, started again when it crashes)
-#   session.sh chat   what the tmux window runs: Claude Code, again after each exit
+#   session.sh chat   what the tmux window runs: Claude Code; after /exit it starts again when kAI is opened
 #   session.sh chat PROMPT   the same in a window of its own, starting a new chat with PROMPT (`koi init`)
 set -u
 KAI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,6 +14,16 @@ GUARD=("${PYTHON[@]}" koi.kai.guard)
 # Claude Code keeps the chats of a folder in ~/.claude/projects/<path with every other character as ->.
 has_chat() {
   compgen -G "$HOME/.claude/projects/$(pwd -P | sed 's/[^A-Za-z0-9]/-/g')/*.jsonl" >/dev/null
+}
+
+# After /exit: send every terminal back to where it came from (a shell, or the dashboard, which closes its panel), and
+# return when somebody opens kAI again and sees this window.
+left() {
+  tmux detach-client -s "=kai" 2>/dev/null
+  for _ in {1..30}; do [ -n "$(tmux list-clients -t "=kai" 2>/dev/null)" ] || break; sleep 0.1; done
+  until [ "$(tmux display-message -p -t "$TMUX_PANE" '#{&&:#{window_active},#{session_attached}}' 2>/dev/null)" = 1 ]; do
+    sleep 0.3
+  done
 }
 
 chat() {
@@ -32,6 +42,7 @@ chat() {
     skip=0
     if [ "$quick" = 1 ] && [ "${args[-1]}" = --continue ]; then skip=1; fi
     if [ "$quick" = 0 ]; then first=""; fi  # Claude Code that failed at once never saw the prompt: keep it
+    if [ "$code" = 0 ] && [ -n "${TMUX_PANE:-}" ]; then left; continue; fi  # /exit
     printf '\nPress Enter to start kAI again '
     read -r || sleep 1
   done

@@ -16,7 +16,8 @@ It needs a terminal, Docker and your Claude login. It starts the container when 
 terminal to kAI's session. The first time, and after a koi update, it builds the image first, which can take a
 few minutes. There is one session for all projects; two terminals show the same chat.
 
-- **Leave without stopping it:** Ctrl-b, then d. Inside your own tmux, press Ctrl-b twice, then d.
+- **Leave:** `/exit`. You are back in your terminal; the next `koi chat` continues the chat.
+- **Leave while it works:** Ctrl-b, then d. Inside your own tmux, press Ctrl-b twice, then d. kAI goes on.
 - **Stop it:** `koi down`. The chat is kept, and the next `koi chat` continues it.
 
 | Message | What to do |
@@ -71,7 +72,9 @@ kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` l
 One container per koi install, for every project. `koi.kai.container.ensure()` starts it and `koi down` stops
 it. Its image `koi-kai:latest` is the agent image (built first when missing) plus tmux, koi and koi's docs.
 Claude Code runs in the tmux session `kai`, so closing the terminal does not end it. It continues the last
-chat when there is one. When you exit Claude Code, press Enter to start it again.
+chat when there is one. After `/exit` every terminal that
+shows kAI is disconnected (the dashboard closes its panel), and Claude Code starts again when kAI is opened. When it
+ends with an error, the terminal stays open: press Enter to start it again.
 
 The container is kept while nothing changed. It is recreated, and the chat continued, when koi's code, the
 list of projects, an `.env` file, `kai.model` or the billing mode changed. koi checks this each time kAI is

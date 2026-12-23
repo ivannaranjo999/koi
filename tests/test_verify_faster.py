@@ -35,6 +35,20 @@ def test_related_first_composes_and_skips():
     assert detect.related_first("npm test", ["tests/test_a.py"]) == "npm test"
 
 
+def test_related_first_is_never_slower_than_it_helps():
+    two, full = ["tests/test_a.py", "tests/test_b.py"], detect.parallel_verify("pytest -q", 8)
+    out = detect.related_first("pytest -q", two, full, 8)
+    assert out == f"{detect.parallel_verify('pytest -q tests/test_a.py tests/test_b.py', 8)} && {full}"
+    many = [f"tests/test_{i}.py" for i in range(detect.RELATED_MAX + 1)]
+    assert detect.related_first("pytest -q", many, full, 8) == full
+
+
+def test_related_failure_in_parallel_stops_the_shell_command():
+    import subprocess
+    cmd = f"{detect.parallel_verify('pytest -q a', 8).replace('pytest -q a', 'false')} && echo full"
+    assert subprocess.run(["bash", "-c", cmd], capture_output=True).stdout == b""
+
+
 def test_env_prefixed_pytest_is_recognised():
     from koi import detect
     cmd = "PYTHONPATH=src python3 -m pytest -q"

@@ -13,7 +13,7 @@ from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, local_ai, prompts, role_shell
-from koi import paths, proof
+from koi import pause as pause_mod, paths, proof
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
@@ -105,7 +105,8 @@ class RunStartMixin:
         self._decide("start", role, self._start_reason(t, role), t.id, {"run": run_id, "tool": tool})
         self._decide("model", label, why_model, t.id, {"role": role, "run": run_id, **({"effort": effort} if effort else {})})
         if tool_override:
-            self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: Claude paused)", t.id)
+            self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: "
+                             f"{pause_mod.tool_name(stage.tool or self.cfg.tool)} paused)", t.id)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
         try:
             for sub in ("ctx/handoffs", "out/tickets", "out/brain", "home"):

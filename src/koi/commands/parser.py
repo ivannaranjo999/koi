@@ -77,7 +77,7 @@ def _build_parser() -> argparse.ArgumentParser:
     add("down", "stop koi, its runs, the dashboard and kAI (work is kept)").set_defaults(fn=cli.cmd_down)
 
     s = add("chat", "talk to kAI, the assistant for using koi",
-            epilog="Leave without stopping it: Ctrl-b, then d. `koi down` stops it; the chat is kept.")
+            epilog="Leave with /exit, or with Ctrl-b then d while it works. The next `koi chat` continues the chat.")
     s.description = ("Open kAI (Claude Code that knows koi) in this terminal. Starts its container koi-kai when needed "
                      "(needs Docker and your Claude login) and continues the last chat. It is one chat for all projects.")
     s.set_defaults(fn=cli.cmd_chat)

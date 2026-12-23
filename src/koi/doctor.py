@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from koi import codesize, gitops, migrate, paths, usage
+from koi import budget, codesize, gitops, migrate, paths, usage
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
@@ -153,7 +153,7 @@ def check_usage(cfg: Config) -> list[Check]:
 
     The last two are not blocking (`required=False`): koi still runs, and pacing takes the safe lane.
     """
-    if cfg.billing.mode != "subscription":
+    if cfg.billing.mode != "subscription" or not budget.uses_claude(cfg):
         return []
     text = usage.fetch_raw()
     if text is None:
