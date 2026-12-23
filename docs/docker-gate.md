@@ -31,7 +31,7 @@ files stay unresolved and go to the resolver as usual.
 A container name that is already taken is not a Docker problem and never closes the gate. Names carry the project and
 a hash of the project and `KOI_HOME`, because ticket and run numbers repeat between projects:
 `koi-run-<project>-<hash>-<run id>` for agents, `koi-verify-<project>-<hash>-<job>` for test commands
-(`merge-T-12`, `check-T-12`). Labels (`koi.owner`, `koi.job`, `koi.instance`, `koi.pid`) say who made a container.
+(`merge-T-12`, `check-T-12`). Labels (`koi.owner`, `koi.job`, `koi.instance`, `koi.process`) say who made a container.
 
 - **Stop and self-restart:** koi stops its own test containers (merge tests, full checks, sweeps); the next start runs
   them again. Agent containers keep running through a self-restart.

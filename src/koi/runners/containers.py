@@ -40,7 +40,7 @@ def fresh(name: str) -> str:
 
 def labels(own: str, job: str) -> list[str]:
     return ["--label", f"koi.owner={own}", "--label", f"koi.job={job}",
-            "--label", f"koi.instance={INSTANCE}", "--label", f"koi.pid={os.getpid()}"]
+            "--label", f"koi.instance={INSTANCE}", "--label", f"koi.process={os.getpid()}"]
 
 
 def remove(name: str) -> bool:
@@ -65,7 +65,7 @@ def _process_alive(pid: str) -> bool:
 
 def _containers(own: str, job: str) -> list[tuple[str, str, str, str]]:
     """(name, state, instance, pid) of every container of exactly this owner and job."""
-    fmt = '{{.Names}}\t{{.State}}\t{{.Label "koi.instance"}}\t{{.Label "koi.pid"}}'
+    fmt = '{{.Names}}\t{{.State}}\t{{.Label "koi.instance"}}\t{{.Label "koi.process"}}'
     try:
         proc = subprocess.run(["docker", "ps", "-a", "--filter", f"label=koi.owner={own}",
                                "--filter", f"label=koi.job={job}", "--format", fmt],
