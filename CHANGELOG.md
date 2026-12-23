@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The dashboard's speed panel shows your usage windows also while every agent slot is busy.
 
 ## v0.10.46 (2026-12-23)
 - `koi doctor` and `koi status` no longer warn about runs of roles your workflow no longer starts (for example `planner` on the lean workflow); such a warning could never clear.

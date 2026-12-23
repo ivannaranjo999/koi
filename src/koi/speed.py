@@ -99,7 +99,7 @@ def _int(v) -> int | None:
 
 def speed_info(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
                same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
-               ready: int | None = None, held: list | None = None, raw: bool = False) -> dict:
+               ready: int | None = None, held: list | None = None, windows: list | None = None, raw: bool = False) -> dict:
     """Why koi runs fewer agents than it may, as data (T-299): `cause`, `label`, `text` (the short headline, never empty),
     `detail` (the long sentence with numbers, way back and setting), `short` (top-bar pill), the agent numbers, the windows and the settings that change it.
 
@@ -107,6 +107,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     the gate; `ready` > 0 never ends as "No ready work" (that is `held`: ready tickets wait for something else).
     T-410: `held` (`limit_reasons.held`) names the limit that keeps tickets waiting while agents are free, also when a
     gate slows koi but its allowed agents are not all used.
+    `windows`: the usage windows to show while no gate was asked.
     Causes: paused (by you) > a usage pause > the gate's (week_pace | session_pace | usage_line | unknown_usage | api_cap) >
     the main limit in `held` (its queue code) > same_file_cap > held > no_work > full. Old state.json without `cause`/`windows` falls back to the gate's kind.
     """
@@ -207,7 +208,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     if not raw:
         text, detail, also = times.localize(text), times.localize(detail), times.localize(also)
     return {"cause": cause, "label": label, "text": text, "detail": detail, "short": short, "running": running, "max": mx,
-            "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or []),
+            "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or windows or []),
             "also": also, "resume_at": (pause.get("until") if pause else gi.get("resume_at") if limited else None), "settings": settings}
 
 
