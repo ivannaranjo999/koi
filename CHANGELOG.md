@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Merges are tested faster: the tests related to a change now use all test cores (they ran on one, up to 6 minutes before a 2-minute full run), and are skipped as a separate step when more than 10 test files are related.
 
 ## v0.10.38 (2026-12-23)
 - T-432: only claude runs wait for the Claude usage gate. Projects that use only codex or a local tool never read or pause on it; `tool_limits.<tool>.runs_per_day` caps every other tool, and a usage limit hit by codex holds codex only. In a project that mixes tools, pause sentences name Claude ("Paused: Claude week usage ahead of pace").

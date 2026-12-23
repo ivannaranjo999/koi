@@ -199,7 +199,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `commands.verify` | str | `null` | or null | no | project and machine-wide | run on the merged code before pushing (null: skip) |
 | `git.co_author` | str | `null` | or null | no | project and machine-wide | Co-authored-by credit on commits: "Name <email>" (e.g. a GitHub noreply address) instead of the requester's git identity, or off for none (null: the requester) |
 | `git.commit_identity` | enum | `human-author` | human-author \| koi-author \| off | no | project and machine-wide | who authors commits: human-author (the requester or git.co_author authors, koi is co-author), koi-author (koi authors, requester co-authors), off (no credit) |
-| `git.verify_related_first` | bool | `true` |  | no | project and machine-wide | pytest verify: run the tests related to the change first (a failure stops at once); the full suite always follows |
+| `git.verify_related_first` | bool | `true` |  | no | project and machine-wide | pytest verify: run the tests related to the change first (a failure stops at once); the full suite always follows; with more than 10 related files only the full suite |
 | `git.verify_timeout_min` | int | `20` | ≥ 1 | no | project and machine-wide | minutes the verify command may run |
 | `commands.check` | str | `""` |  | no | project and machine-wide | full check koi runs once on the ticket branch after the tester passes, without AI (empty: auto, `koi ci-check` when the repo has CI, else commands.verify; off: none; merge skips its verify only when the check ran it) |
 | `git.check_timeout_min` | int | `0` | ≥ 0 | no | project and machine-wide | minutes the check may run (0: verify_timeout_min) |

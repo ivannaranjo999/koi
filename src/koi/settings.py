@@ -285,7 +285,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                             "koi is co-author), koi-author (koi authors, requester co-authors), off (no credit)",
                             {"choices": ("human-author", "koi-author", "off")}),
         "verify_related_first": ("bool", "git", "pytest verify: run the tests related to the change first (a failure "
-                                 "stops at once); the full suite always follows", {}),
+                                 "stops at once); the full suite always follows; with more than 10 related files "
+                                 "only the full suite", {}),
         "verify_timeout_min": ("int", "git", "minutes the verify command may run", {"min": 1}),
         "check_command": ("str", "commands", "full check koi runs once on the ticket branch after the tester passes, "
                           "without AI (empty: auto, `koi ci-check` when the repo has CI, else commands.verify; off: none; merge skips its verify only when the check ran it)", {}),

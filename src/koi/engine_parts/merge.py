@@ -190,7 +190,7 @@ class MergeMixin:
                 rel = detect.related_tests(changed, tests)
             except gitops.GitError:
                 rel = []
-        return detect.related_first(cmd, rel, detect.parallel_verify(cmd, cpus)), cpus
+        return detect.related_first(cmd, rel, detect.parallel_verify(cmd, cpus), cpus), cpus
 
     def _submit_verify(self, kind: str, t: Ticket, ws: Path, remote: str | None, members: list[Ticket] | None = None,
                        rerun: str = "", **ctx) -> None:
