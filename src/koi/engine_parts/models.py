@@ -18,7 +18,7 @@ class ModelsMixin:
         failures = int(t.meta.get("attempts") or 0)
         if role in BUILD_ROLES:
             failures += int(t.meta.get("bounces") or 0)
-        if role == "planner":
+        if role in ("planner", "builder"):  # lean: the builder also re-plans
             failures += int(t.meta.get("replans") or 0)
         return failures
 

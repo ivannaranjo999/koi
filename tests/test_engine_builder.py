@@ -141,3 +141,23 @@ def test_planner_handoff_means_no_split(cfg):
     e.board.add_handoff(t.id, "planner", "# plan\n")
     run_until_quiet(e, 3)
     assert len(e.board.tickets()) == 1
+
+
+def test_builder_closes_a_non_bug(cfg):
+    e = make_engine(lean(cfg), lambda role, spec: write_result(
+        spec, {"status": "success", "resolution": "not_a_bug", "summary": "works as designed"}))
+    t = e.board.create("Odd", status="backlog", kind="bug")
+    run_until_quiet(e)
+    got = e.board.get(t.id)
+    assert got.status == "done" and got.meta["resolution"] == "not_a_bug"
+
+
+def test_stuck_ticket_goes_back_to_the_builder(cfg):
+    e = make_engine(lean(cfg), builder_agent([]))
+    t = e.board.create("Stuck", status="in_progress")
+    e._replan(t, "stuck")
+    got = e.board.get(t.id)
+    assert got.status == "backlog" and "back to the builder" in got.body
+    text = e.board.handoffs(t.id)[-1].read_text()
+    assert "back with the builder" in text and "planner" not in text
+    assert e._failures(got, "builder") == 1

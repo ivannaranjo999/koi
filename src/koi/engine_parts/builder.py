@@ -15,12 +15,16 @@ from koi.engine_parts.common import CODING_ROLES, RISKS, _brain_areas, _coding_c
 class BuilderMixin:
     def _after_builder(self, t: Ticket, result: dict, workdir: Path) -> None:
         t = self.board.get(t.id)
-        if any((workdir / "out" / "tickets").glob("*.md")):
-            if t.status == "backlog" and not self._has_plan(t):
-                if self._has_commits(workdir / "repo", t):
+        tickets = any((workdir / "out" / "tickets").glob("*.md"))
+        if t.status == "backlog" and not self._has_plan(t):
+            commits = self._has_commits(workdir / "repo", t)
+            not_a_bug = investigation.normalize_resolution(result.get("resolution")) == "not_a_bug"
+            if tickets or (not_a_bug and not commits):
+                if commits:
                     self.store.event("builder_split", "builder split; branch left unused", t.id)
                 self._split_from(t, result, workdir, "builder")
                 return
+        elif tickets:
             self.store.event("builder_tickets_ignored",
                              "builder wrote ticket files for a ticket that is already planned; ignored", t.id)
         meta = self._plan_meta(t, result, t.role if t.role in CODING_ROLES else "programmer")
