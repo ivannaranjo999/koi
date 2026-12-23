@@ -7,7 +7,6 @@ import sys
 from koi import answers, cli, gates, prompt, questions, textfmt, times
 from koi.board import Board
 
-FINISHED = ("done", "dropped")  # the work landed on the defaults: no longer listed, still answerable
 _YES_NO = {"y": "yes", "yes": "yes", "n": "no", "no": "no"}
 
 
@@ -36,24 +35,13 @@ def with_waits(notes: dict[str, str], tickets) -> dict[str, str]:
 
 
 # ---------------------------------------------------------------- list
-def open_rows(board: Board) -> list[tuple]:
-    """(ticket, question) of every open question on unfinished tickets; the ones that hold a ticket first."""
-    rows = [(t, q) for t in board.tickets() if t.status not in FINISHED for q in questions.open_questions(t)]
-    return sorted(rows, key=lambda r: r[1].get("kind") != "wait")  # stable: board order within each kind
-
-
 def _kind(q: dict) -> str:
     return "waits" if q.get("kind") == "wait" else "goes on"
 
 
-def show_open(board: Board, args, after_actions: bool = False) -> int:
-    """The questions part of `koi todo`, under the actions when there are any."""
-    rows = open_rows(board)
-    if not rows:
-        return 0 if after_actions else textfmt.empty("Nothing to do: no open human actions or questions.")
-    verbose = getattr(args, "verbose", False)
-    if after_actions and not verbose:  # the verbose actions already end with an empty line
-        print()
+def show_open(items, verbose: bool) -> None:
+    """The questions part of `koi todo`: the `question` items of `koi.needs`, those that wait first."""
+    rows = sorted(((n.obj, n.raw) for n in items), key=lambda r: r[1].get("kind") != "wait")
     if verbose:
         for t, q in rows:
             print(textfmt.kv([("Ticket", t.id), ("Question", f"{q['id']} ({_kind(q)})"), ("Text", q.get("text") or "-"),
@@ -65,7 +53,6 @@ def show_open(board: Board, args, after_actions: bool = False) -> int:
                             [(t.id, q["id"], _kind(q), q.get("text", ""), textfmt.clip(q.get("default") or "-", 40))
                              for t, q in rows], flex=3, right=[]))
     print('\nAnswer: koi todo answer TICKET Q1 "text", or koi todo answer TICKET --defaults.', file=sys.stderr)
-    return 0
 
 
 # ---------------------------------------------------------------- answer

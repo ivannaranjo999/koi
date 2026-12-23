@@ -5,7 +5,6 @@ starts a process. A dismissed failure has its own store key, because only the ru
 """
 from __future__ import annotations
 
-from types import SimpleNamespace
 
 from koi import deploys
 from koi.deploy_config import KEY, DeployEnv
@@ -90,11 +89,6 @@ def failures(cfg, store: Store) -> list[dict]:
                         "why": "koi does not try this commit again by itself",
                         "how": f"koi job run {PREFIX}{env.name}"})
     return out
-
-
-def todo_rows(cfg, store: Store) -> list[tuple[SimpleNamespace, dict]]:
-    """The failures shaped like `ops.open_human_actions`: (ticket, action)."""
-    return [(SimpleNamespace(id=TICKET), f) for f in failures(cfg, store)]
 
 
 def dismiss(cfg, store: Store, env: str) -> None:

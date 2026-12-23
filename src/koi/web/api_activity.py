@@ -6,7 +6,7 @@ import datetime as dt
 import json
 from http import HTTPStatus
 from pathlib import Path
-from koi import damage_report, human_actions, config as config_mod, gitops, modelstats, overhead, ops, paths
+from koi import damage_report, human_actions, config as config_mod, gitops, modelstats, needs, overhead, ops, paths, tool_update
 from koi.board import Board, normalize_id
 from koi.store import Store
 from koi.transcript import render
@@ -32,15 +32,18 @@ def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
 
 
 def actions_view() -> dict:
-    """Open human actions across all projects, blocking first (stable: projects, then ticket order), then the
-    DATA rows (`kind: data`), which never block."""
+    """Open human actions across all projects, blocking first (stable: projects, then ticket order), then a
+    failed tool update (`kind: tools`) and the DATA rows (`kind: data`), which never block."""
     out, data = [], []
     for name in config_mod.projects():
         try:
-            board = Board.for_config(common.load_project(name))
-            for t, a in ops.open_human_actions(board):
-                out.append({"project": name, "ticket": t.id, "title": t.title, **a,
-                            **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})})
+            cfg = common.load_project(name)
+            for t in Board.for_config(cfg).tickets():
+                for a in needs.open_actions(t):
+                    out.append({"project": name, "ticket": t.id, "title": t.title, **a,
+                                **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})})
+            data += [{**f, "project": name, "ticket": tool_update.TICKET, "title": "Agent tools", "kind": "tools"}
+                     for f in tool_update.failures(cfg)]
         except Exception:
             pass  # an unreadable board must not hide the data rows (or the other projects)
         try:
@@ -57,6 +60,9 @@ def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) ->
     cfg = common.load_project(_text(body, "project"))
     board = Board.for_config(cfg)
     try:
+        if ticket.upper() == tool_update.TICKET and not apply:
+            tool_update.dismiss(cfg)
+            return {"ok": True, "message": "dismissed; the image was not changed"}
         msg = ops.resolve_human_action(board, normalize_id(ticket), action, apply=apply)
     except ValueError as e:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e))

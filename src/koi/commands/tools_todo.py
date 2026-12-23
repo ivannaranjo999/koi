@@ -6,10 +6,6 @@ import sys
 from koi import cli, textfmt, tool_update, tool_versions
 
 
-def rows(cfg) -> list:
-    return tool_update.todo_rows(cfg)
-
-
 def handles(args) -> bool:
     return args.action not in ("list", "answer") and (args.id or "").upper() == tool_update.TICKET
 
