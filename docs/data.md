@@ -75,7 +75,7 @@ Each run gets `ctx/data.md` listing the original path, where the agent finds it,
 - `ro` and `rw` show the original as it is, including links that lead out of the folder.
 
 ## Data on another machine
-`data.remote` says how to get a copy of data that is not on this machine, for example over ssh. **koi does not fetch yet:** today it only checks and shows this setting. Open the project's own file with `koi -p NAME config edit`:
+`data.remote` says how to get a copy of data that is not on this machine, for example over ssh. koi runs the command on your machine and gives every agent run its own copy of the result. Open the project's own file with `koi -p NAME config edit`:
 
 ```yaml
 data:
@@ -92,7 +92,34 @@ data:
 | `every_hours` | `24` | hours after which the copy is fetched again (whole number, at least 1) |
 | `timeout_min` | `15` | minutes `run` may take (whole number, at least 1) |
 
-`run` is a free command because you decide there what leaves the server: a plain copy (`scp`, `rsync`), a consistent SQLite backup, or only totals without personal data, as above. Agents see everything it writes.
+`run` is a free command because you decide there what leaves the server: a plain copy (`scp`, `rsync`), a consistent SQLite backup, or only totals without personal data, as above. Agents see everything it writes, and the copy stays on your disk: if the data is personal, export only what agents need.
+
+Only totals, as a CSV file:
+
+```sh
+ssh -o BatchMode=yes myserver "sqlite3 -readonly -csv -header /srv/app/bot.db 'select day, count(*) as users from visits group by day'" > "$KOI_DATA_DIR/stats.csv"
+```
+
+A whole SQLite database, consistent also while the app writes to it:
+
+```sh
+ssh -o BatchMode=yes myserver "sqlite3 /srv/app/bot.db '.backup /tmp/koi-bot.db'" && scp -o BatchMode=yes myserver:/tmp/koi-bot.db "$KOI_DATA_DIR/bot.db"
+```
+
+### When koi fetches
+- The first time right after you add the source, then `every_hours` after the last try started, also after a failure. One source at a time per project, also while koi is paused. Agents never wait for a fetch: a run gets the newest good copy there is.
+- The command runs with `bash -c` in the project's repo folder, without a terminal. **`ssh` must work without a prompt:** check it with `ssh -o BatchMode=yes HOST true`, and keep `BatchMode=yes` in the command so a missing key fails at once. As a service koi may not see your ssh agent (see [Deploys](deploy.md)).
+- It gets koi's environment and `KOI_DATA_DIR`, but none of koi's secrets: no API keys, and nothing named in koi's own `.env` files.
+- The fetch is good when the command exits 0 and wrote at least one file. In a pipe only the last command counts, so start with `set -o pipefail;` there.
+- An exit code other than 0, no file, or more than `timeout_min` (koi stops the command) is a failure: the last good copy stays, and koi records the event `remote_data_error` with the end of the output. After fixing a command, remove the source, wait a few seconds and add it again to fetch at once.
+- A fetch goes on when koi restarts; koi then picks up its result.
+
+### Where the copy is
+`~/.koi/state/projects/<n>/remote-data/<name>/current/`, only readable by you (mode 700); `run/fetch.log` beside it is the output of the last fetch. Removing a source from the settings deletes its folder.
+
+Each run gets its own copy at `data/<name>` (`/work/data/<name>` in Docker), deleted when the run ends. `ctx/data.md` tells the agent the name, the place and when it was fetched, or `not fetched yet`; never the command or the server. The rules for [snapshots](#how-a-snapshot-is-made) hold, with two differences: a copy that is too large (`mount_copy_max_mb`) or cannot be copied is left out with the reason, never mounted, and a copy with an `.env` file in it is refused. It works without `runner.mounts`; an entry there with the same name as a source gets `-2` added.
+
+### Mistakes and safety
 
 A mistake is refused with the project, source and key, e.g. `project shop: data.remote.stats.every_hours must be a whole number of at least 1 (got 0)`. `koi -p NAME config ls --place data` shows one line per source; `koi -p NAME config get data.remote` prints everything as JSON.
 
@@ -104,7 +131,7 @@ The commands are for your machine, with your own SSH keys and logins; agents nev
 - Never write a password or token into a command: the settings are shown in the dashboard and in `koi config ls`.
 
 ## In a run
-Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` runs as before.
+Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` and `data.remote` runs as before.
 
 - The agent's prompt points to `ctx/data.md`.
 - Snapshots are copies in the run folder (the clone, or `data/<name>`). They are deleted when the run ends (with `data/` and `repo/`), or at once if the run fails to start. Originals, also behind `ro`/`rw` links, are not touched.

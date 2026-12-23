@@ -1,8 +1,9 @@
-"""One deploy or health command as a detached process on the host (T-461). No Engine, no store, no AI.
+"""One command with the user's keys as a detached process on the host (T-461). No Engine, no store, no AI.
 
-Never through a runner: with Docker that would be the agent image, and agents never get the keys a deploy uses.
+Used by deploys and health checks (`koi.deploys`) and by fetches of remote data (`koi.remote_data`).
+Never through a runner: with Docker that would be the agent image, and agents never get the keys these commands use.
 Each command runs in a session of its own, so it outlives a restart of koi. A small script writes `<step>.pid`,
-`<step>.log` and `<step>.exit` into the deploy's folder; koi only looks at those files and never waits.
+`<step>.log` and `<step>.exit` into the given folder; koi only looks at those files and never waits.
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import signal
 import subprocess
 import time
 from pathlib import Path
+from typing import Iterable
 
 from koi.config import SECRET_NAMES
 
@@ -31,9 +33,15 @@ done
 """
 
 
+def host_env(also_without: Iterable[str] = ()) -> dict[str, str]:
+    """The host's environment without koi's secrets, a deploy's variables and the names in `also_without`."""
+    drop = {*SECRET_NAMES, *OWN_VARS, *also_without}
+    return {k: v for k, v in os.environ.items() if k not in drop}
+
+
 def command_env(name: str, sha: str, tag: str = "") -> dict[str, str]:
-    """The host's environment without koi's secrets, plus what is being deployed."""
-    env = {k: v for k, v in os.environ.items() if k not in SECRET_NAMES and k not in OWN_VARS}
+    """`host_env` plus what is being deployed."""
+    env = host_env()
     env.update(KOI_ENV=name, KOI_SHA=sha)
     if tag:
         env["KOI_TAG"] = tag
