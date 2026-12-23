@@ -40,6 +40,19 @@ def test_render_text_parts_and_unknown_code():
     assert "waits for the moon" in out and "the moon rises" in out
 
 
+def test_render_merge_queue():
+    line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "checking", "text": "runs", "blocked_by": []},
+            {"pos": 2, "id": "T-2", "title": "B", "stage": "waiting_check", "text": "no slot: T-10", "blocked_by": ["T-1"]}]
+    lines = queue.render_text({**SNAP, "merge_queue": line}).splitlines()
+    at = lines.index("MERGE QUEUE")
+    assert lines.index("RUNNING") < at < lines.index("NEXT")
+    assert lines[at + 1].split() == ["#", "ID", "STAGE", "WAITS", "FOR"]
+    assert lines[at + 2].split() == ["1", "T-1", "checking", "runs"]
+    assert lines[at + 3].endswith("waiting check  T-1; no slot: T-10")
+    assert "MERGE QUEUE\nnone" in queue.render_text({**SNAP, "merge_queue": []})
+    assert "MERGE QUEUE" not in queue.render_text(SNAP)  # written by an older koi
+
+
 def test_load_missing_and_broken(tmp_path):
     st = Store(tmp_path / "k.db")
     assert queue.load(st) is None
@@ -58,6 +71,14 @@ def test_cli_queue(web, home, capsys):
     assert "waits for the moon" in capsys.readouterr().out
     assert cli.main(["-p", "webby", "queue", "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == SNAP
+
+
+def test_api_and_json_carry_the_same_merge_queue(web, home, capsys):
+    line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "checking", "text": "runs", "blocked_by": []}]
+    Store(load_project("webby").db_path).set("queue", json.dumps({**SNAP, "merge_queue": line}))
+    assert cli.main(["-p", "webby", "queue", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["merge_queue"] == line
+    assert json.loads(call(f"{web}/api/queue?project=webby")[1])["queue"]["merge_queue"] == line
 
 
 def test_api_queue(web):

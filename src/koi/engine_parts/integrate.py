@@ -174,13 +174,11 @@ class IntegrateMixin:
             return ready
 
         def rank(t: Ticket) -> tuple:
-            key = merge_queue.sort_key(t, self._hotfix_lane(t))
-            if self._resolver_budget_spent(t.id):
-                return -1, key  # resolver budget spent: lands next, without a resolver (T-307)
-            urgent = t.kind == "bug" or self._hotfix_lane(t)
-            conflicted = (t.id in self._parked_merge
-                          or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
-            return (0 if urgent else 1) * 2 + (1 if conflicted else 0), key
+            spent = self._resolver_budget_spent(t.id)
+            conflicted = not spent and (
+                t.id in self._parked_merge
+                or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
+            return merge_queue.merge_rank(t, self._hotfix_lane(t), conflicted, spent)
         ordered = sorted(ready, key=rank)
         for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back (T-308)
             ids = [t.id for t in ordered]

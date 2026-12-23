@@ -113,8 +113,16 @@ def s_check_retry(cfg):
     return e, "check_retry"
 
 
+def s_check_waiting(cfg):
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("A", status="testing", role="tester")
+    e.store.set(f"check:{t.id}", json.dumps({"after": 0}))
+    e._refreshing[t.id] = {}  # its branch is being updated: the check starts later
+    return e, "check_waiting"
+
+
 SCENARIOS = [s_paused, s_usage, s_depends, s_needs_human, s_role_limit, s_wip_full, s_same_files,
-             s_plan_ahead, s_no_slot, s_check, s_check_retry]
+             s_plan_ahead, s_no_slot, s_check, s_check_retry, s_check_waiting]
 
 
 @pytest.mark.parametrize("build", SCENARIOS, ids=lambda f: f.__name__[2:])
