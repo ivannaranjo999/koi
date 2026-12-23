@@ -2,7 +2,10 @@
 
 ## Unreleased
 - T-445: waiting full checks and ready merges follow one order (bugs and hotfixes, then priority, then number), and nothing lands that would spoil a running check: overlapping merges wait for it, and with `limits.max_checks` above 1 only tickets with different files are checked side by side.
+
+## v0.10.16 (2026-12-23)
 - T-402: each tool gets its own login in a run: codex runs get `OPENAI_API_KEY` (by name) and the host `~/.codex/auth.json` (or `$CODEX_HOME`) read-only (mounted in Docker, symlinked locally) instead of Claude's secret. `OPENAI_API_KEY` joins the secrets list; `koi doctor` accepts the auth file.
+- T-392: the planner investigates bugs first (reproduce, logs, git history, root cause with evidence). Findings go into the ticket as `## Investigation`; the fix needs a regression test, an unreproducible bug gets diagnostics, and `resolution: not_a_bug` closes a ticket straight to done.
 
 ## v0.10.15 (2026-12-23)
 - T-444: a passed full check is kept when the work branch moves: the check runs on the merged tree, a running check's branch is not refreshed, and only overlapping non-union files make koi test again.
