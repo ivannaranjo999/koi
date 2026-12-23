@@ -62,6 +62,22 @@ koi config path [KEY]                         # where the files are
 - Before each write the old file is copied to `state/config-backups/<UTC time>-<file>` (newest 20 per file; copies of `.env` files are mode 600); files are replaced atomically and `.env` files are mode 600. `koi config unset` of a secret leaves an empty `KEY=` placeholder.
 - A running koi applies project settings live (see Configuration). Machine-wide settings, secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled` and `runner.kind` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
 
+#### The six places
+
+koi adapts to each project through six places. `koi config ls` prints the settings under them, plus "How koi runs" for the rest.
+
+| place (`--place`) | what it holds | current keys |
+| --- | --- | --- |
+| Commands (`commands`) | how to check, run and deploy the project | `git.verify_command`, `git.check_command` |
+| Gates (`gates`) | where a human must say OK | `git.auto_merge`, `git.release` |
+| Rules (`rules`) | topics agents never decide alone | none yet (always-ask topics come with T-384) |
+| Data (`data`) | real data and secrets agents get or never get | the secrets (UPPER_CASE keys) |
+| Knowledge (`knowledge`) | what agents read first | group `brain` |
+| Tools (`tools`) | MCP servers and skills per stage | groups `mcp`, `skills` |
+| How koi runs (`koi`) | billing, limits, models, runner, git branches, notifications | every other key |
+
+`--place P` shows one place (an unknown one exits 2). `--group G` prints one group as a single table, without place headings. The origin `detected` marks a value koi works out itself: today only an unset `git.check_command`, shown as the command koi will run (`koi ci-check` when the repo has CI, else the verify command).
+
 #### How settings are resolved
 
 A project setting is looked up in three levels, first hit wins: the **project** file (`config/projects/<n>.yaml`), then the **machine-wide** defaults (`defaults:` in `config/koi.yaml`, written with `--global`), then the **built-in default**. `max_parallel` (`billing.max_parallel`) is per project; `max_agents_total` is the optional machine-wide cap over all projects. Secrets resolve environment > `config/projects/<n>.env` > `config/secrets.env`.
@@ -75,7 +91,7 @@ koi config unset billing.max_parallel               # drops the project value: f
 koi config unset billing.max_parallel --global      # falls back to the built-in default (2)
 ```
 
-`get --show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi config list` has an ORIGIN column. For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled` and `runner.kind` cannot be set machine-wide.
+`get --show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi config list` has an ORIGIN column, which can also say `detected` (`get` still reports `built-in default` then). For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled` and `runner.kind` cannot be set machine-wide.
 
 The settings table below is generated from `src/koi/settings.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*` and `models.routing.<role>.<complexity>` exist for each role (planner, programmer, uiux, reviewer, tester) and complexity (small, medium, large). Role tool lists (`roles.<role>.tools`) are only changed with `koi config edit`.
 

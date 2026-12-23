@@ -187,6 +187,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("value", nargs="?", metavar="VALUE", help="set: the new value")
     s.add_argument("--stdin", action="store_true", help="set: read the value from stdin (for secrets)")
     s.add_argument("--group", help="ls: only this group")
+    s.add_argument("--place", help="ls: only this place (commands, gates, rules, data, knowledge, tools, koi)")
     s.add_argument("--show-origin", action="store_true",
                    help="get: print `value<TAB>origin` (project, machine-wide or built-in default; secrets: never the value)")
     s.add_argument("--global", dest="glob", action="store_true",
