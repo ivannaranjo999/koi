@@ -662,6 +662,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
     from koi import mounts as mounts_mod
     mounts_mod.validate(cfg.runner.mounts)
+    cfg.runner.mounts_rw = mounts_mod.project_rw(own)
     if with_secrets:
         cfg.secrets = load_secrets(name)
     return cfg

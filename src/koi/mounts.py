@@ -8,18 +8,14 @@ A `snapshot` (the default) is a copy made for each run, so an agent can never da
 from __future__ import annotations
 
 import os
-import shutil
-import sqlite3
-import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from koi import paths
+from koi import mount_copy, paths
 
 MODES = ("snapshot", "ro", "rw")
-SQLITE_MAGIC = b"SQLite format 3\x00"
 
 # Parts of the home dir (and absolute paths) that hold credentials. Shared with the runner and the
 # detection code: one list, so nothing else decides what is secret.
@@ -123,16 +119,44 @@ def is_secret(path: Path | str) -> str | None:
         return "the whole filesystem"
     if p == home:
         return "the whole home directory"
-    if "docker.sock" in p.name:
-        return "a docker socket (gives root on the host)"
-    if p.name == ".env" or p.name.endswith(".env") or p.name.startswith(".env."):
-        return "an .env file (holds secrets)"
+    named = _secret_name(p.name)
+    if named:
+        return named
     for root, why in _secret_roots():
         if p == root or root in p.parents:
             return f"inside {why} (credentials)"
         if p in root.parents:
             return f"contains {why} (credentials)"
+    return _secret_inside(p)
+
+
+def _secret_name(name: str) -> str | None:
+    if "docker.sock" in name:
+        return "a docker socket (gives root on the host)"
+    if name == ".env" or name.endswith(".env") or name.startswith(".env."):
+        return "an .env file (holds secrets)"
     return None
+
+
+def _secret_inside(folder: Path) -> str | None:
+    """Why a folder is refused for something in it (names the file). Unreadable parts count as unsafe."""
+    errors: list[OSError] = []
+    for root, dirs, files in os.walk(folder, onerror=errors.append):
+        links = [d for d in dirs if os.path.islink(os.path.join(root, d))]
+        for name in sorted(files + links + [d for d in dirs if "docker.sock" in d]):
+            why = _secret_name(name)
+            if why:
+                return f"contains {os.path.relpath(os.path.join(root, name), folder)}: {why}"
+    for e in errors:
+        if not isinstance(e, NotADirectoryError | FileNotFoundError):
+            return f"cannot be checked for secrets ({e.filename}: {e.strerror})"
+    return None
+
+
+def project_rw(own: dict) -> bool:
+    """`runner.mounts_rw` from the project's own yaml only: machine-wide defaults never grant it."""
+    runner = own.get("runner")
+    return isinstance(runner, dict) and runner.get("mounts_rw") is True
 
 
 # ------------------------------------------------------------------ plan
@@ -154,115 +178,7 @@ def plan(mounts: list[Mount], cfg_runner: Any) -> tuple[list[Mount], list[tuple[
     return kept, dropped
 
 
-# ------------------------------------------------------------------ copy
-def _size_capped(path: Path, cap: int) -> int:
-    """Bytes under `path`, stopping as soon as the total passes `cap`."""
-    if path.is_file():
-        return path.stat().st_size
-    total = 0
-    for root, _dirs, files in os.walk(path):
-        for f in files:
-            try:
-                total += os.lstat(os.path.join(root, f)).st_size
-            except OSError:
-                continue
-            if total > cap:
-                return total
-    return total
-
-
-def _is_sqlite(path: Path) -> bool:
-    try:
-        with open(path, "rb") as fh:
-            return fh.read(16) == SQLITE_MAGIC
-    except OSError:
-        return False
-
-
-def _sqlite_backup(src: Path, dst: Path) -> None:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    dst.unlink(missing_ok=True)
-    try:
-        source = sqlite3.connect(f"file:{src}?mode=ro", uri=True)
-        source.execute("select 1 from sqlite_master limit 1")
-    except sqlite3.Error:
-        source = sqlite3.connect(str(src))
-    try:
-        target = sqlite3.connect(str(dst))
-        try:
-            source.backup(target)
-        finally:
-            target.close()
-    finally:
-        source.close()
-    for suffix in ("-wal", "-shm", "-journal"):
-        Path(str(dst) + suffix).unlink(missing_ok=True)
-
-
-def _remove(path: Path) -> None:
-    if path.is_dir() and not path.is_symlink():
-        shutil.rmtree(path, ignore_errors=True)
-    else:
-        path.unlink(missing_ok=True)
-
-
-def _cp(src: Path, dst: Path, reflink: str) -> bool:
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        r = subprocess.run(["cp", "-a", f"--reflink={reflink}", str(src), str(dst)],
-                           capture_output=True, timeout=3600)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    if r.returncode != 0:
-        _remove(dst)
-    return r.returncode == 0
-
-
-def _copy(src: Path, dst: Path) -> str:
-    """Copy src to dst (an existing dst is replaced); returns the method used."""
-    _remove(dst)
-    if src.is_file() and _is_sqlite(src):
-        _sqlite_backup(src, dst)
-        return "sqlite-backup"
-    if _cp(src, dst, "auto"):
-        method = "cp-reflink"
-    else:
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        if src.is_dir():
-            shutil.copytree(src, dst, symlinks=True)
-        else:
-            shutil.copy2(src, dst)
-        method = "python-copy"
-    if dst.is_dir():  # a live database in a folder: replace its files by consistent backups
-        for root, _dirs, files in os.walk(src):
-            for f in files:
-                s = Path(root) / f
-                if _is_sqlite(s):
-                    _sqlite_backup(s, dst / s.relative_to(src))
-                    method += "+sqlite-backup"
-    return method
-
-
-def _git(clone: Path, *args: str) -> subprocess.CompletedProcess:
-    return subprocess.run(["git", *args], cwd=clone, capture_output=True, text=True, timeout=60)
-
-
-def _tracked(clone: Path, rel: str) -> bool:
-    return bool(_git(clone, "ls-files", "--", rel).stdout.strip())
-
-
-def _exclude(clone: Path, rel: str) -> None:
-    if _git(clone, "check-ignore", "-q", "--", rel).returncode == 0:
-        return
-    r = _git(clone, "rev-parse", "--git-path", "info/exclude")
-    if r.returncode != 0:
-        return
-    f = Path(clone, r.stdout.strip())
-    f.parent.mkdir(parents=True, exist_ok=True)
-    old = f.read_text() if f.exists() else ""
-    f.write_text(old + ("" if not old or old.endswith("\n") else "\n") + f"/{rel}\n")
-
-
+# ------------------------------------------------------------------ prepare
 def prepare(workdir: Path, repo_clone: Path, mounts: list[Mount], cfg_runner: Any) -> list[Prepared]:
     """Make the per-run copies (call after `plan`). Never touches the originals."""
     workdir, repo_clone = Path(workdir), Path(repo_clone)
@@ -272,27 +188,31 @@ def prepare(workdir: Path, repo_clone: Path, mounts: list[Mount], cfg_runner: An
         if m.mode in ("ro", "rw"):
             out.append(Prepared(m.host, m.host, m.mode, "mount", 0.0, m.note, None, m.name))
             continue
-        if m.rel and _tracked(repo_clone, m.rel):
-            out.append(Prepared(m.host, repo_clone / m.rel, "snapshot", "tracked", 0.0,
-                                "tracked by git: already in the run's clone", os.path.relpath(repo_clone / m.rel, workdir), m.name))
-            continue
         target = repo_clone / m.rel if m.rel else workdir / "data" / m.name
         agent_rel = os.path.relpath(target, workdir)
+        if m.rel and not mount_copy.inside(repo_clone, target):
+            out.append(Prepared(m.host, m.host, "ro", "mount", 0.0,
+                                "a symlink in the run's clone leads out of it: not copied, mounted read-only", None, m.name))
+            continue
         t0 = time.monotonic()
-        size = _size_capped(m.host, cap)
-        method, note = "", ""
-        if size > cap:  # only a cheap copy-on-write is worth it for a big path
-            if _cp(m.host, target, "always"):
-                method, note = "cp-reflink", f"{size // 2**20} MB, copy-on-write"
-            else:
-                mb = size // 2**20
-                out.append(Prepared(m.host, m.host, "ro", "mount", time.monotonic() - t0,
-                                    f"too big to copy ({mb} MB > {cap // 2**20} MB cap), mounted read-only", None, m.name))
-                continue
+        if m.rel:  # tracked files stay as the clone has them; only what git does not track is brought over
+            rels = mount_copy.untracked(m.host, repo_clone, m.rel)
+            pieces = [(m.host / os.path.relpath(r, m.rel), repo_clone / r) for r in rels]
         else:
-            method = _copy(m.host, target)
-        if m.rel:
-            _exclude(repo_clone, m.rel)
+            rels, pieces = [], [(m.host, target)]
+        if not pieces:
+            out.append(Prepared(m.host, target, "snapshot", "tracked", 0.0,
+                                "tracked by git: already in the run's clone", agent_rel, m.name))
+            continue
+        method, size = mount_copy.copy_pieces(pieces, cap)
+        if method is None:
+            out.append(Prepared(m.host, m.host, "ro", "mount", time.monotonic() - t0,
+                                f"too big to copy ({size // 2**20} MB > {cap // 2**20} MB cap), mounted read-only",
+                                None, m.name))
+            continue
+        for r in rels:
+            mount_copy.exclude(repo_clone, r)
+        note = f"{size // 2**20} MB, copy-on-write" if size > cap else ""
         out.append(Prepared(m.host, target, "snapshot", method, time.monotonic() - t0, note, agent_rel, m.name))
     return out
 

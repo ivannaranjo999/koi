@@ -3,8 +3,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
 
-from koi import config as config_mod, mounts, settings
+from koi import config as config_mod, mount_copy, mounts, settings, yamledit
 
 
 def _git(cwd, *a):
@@ -125,7 +126,7 @@ def test_cap_falls_back_to_ro(repo, tmp_path, monkeypatch):
     big = tmp_path / "big.bin"
     big.write_bytes(b"x" * 100)
     work, clone = _clone(tmp_path, repo)
-    monkeypatch.setattr(mounts, "_cp", lambda *a: False)  # no reflink support
+    monkeypatch.setattr(mount_copy, "_cp", lambda *a: False)  # no reflink support
     [p] = mounts.prepare(work, clone, mounts.normalize([str(big)], repo), config_mod.RunnerConfig(mount_copy_max_mb=0))
     assert p.mode == "ro" and p.target == big and "too big to copy" in p.note and p.method == "mount"
     assert p.seconds >= 0 and not (work / "data").exists()
@@ -139,3 +140,75 @@ def test_listing(repo, tmp_path):
     out = mounts.write_listing(tmp_path / "ctx", pr, "/work")
     text = out.read_text()
     assert str(f) in text and "/work/data/f.txt" in text and "snapshot" in text and "secret contents" not in text
+
+
+@pytest.mark.parametrize("inner", [".env", "sub/prod.env", "sub/docker.sock"])
+def test_folder_with_a_secret_is_refused(tmp_path, inner):
+    f = tmp_path / "app" / inner
+    f.parent.mkdir(parents=True)
+    f.write_text("k")
+    why = mounts.is_secret(tmp_path / "app")
+    assert why and inner in why
+    kept, dropped = mounts.plan([mounts.Mount(tmp_path / "app", name="app")], config_mod.RunnerConfig())
+    assert not kept and inner in dropped[0][1]
+
+
+def test_mixed_folder_brings_only_untracked_files(repo, tmp_path):
+    data = repo / "data"
+    (data / "sub").mkdir(parents=True)
+    (data / ".gitkeep").write_text("")
+    (data / "sub" / "kept.txt").write_text("committed")
+    (repo / ".gitignore").write_text("*.db\n")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "data")
+    work, clone = _clone(tmp_path, repo)
+    con = sqlite3.connect(data / "app.db")
+    con.execute("create table t(a)")
+    con.commit()
+    (data / "sub" / "kept.txt").write_text("local edit")
+    (data / "sub" / "new [1].txt").write_text("new")
+    [p] = mounts.prepare(work, clone, mounts.normalize(["data"], repo), config_mod.RunnerConfig())
+    con.close()
+    assert p.method != "tracked" and "sqlite-backup" in p.method
+    assert sqlite3.connect(clone / "data" / "app.db").execute("select count(*) from t").fetchone() == (0,)
+    assert (clone / "data" / "sub" / "new [1].txt").read_text() == "new"
+    assert (clone / "data" / "sub" / "kept.txt").read_text() == "committed"
+    st = subprocess.run(["git", "status", "--porcelain"], cwd=clone, capture_output=True, text=True).stdout
+    assert st.strip() == ""
+    (clone / "data" / "agent.py").write_text("x")  # the agent's own new files still show up
+    st = subprocess.run(["git", "status", "--porcelain"], cwd=clone, capture_output=True, text=True).stdout
+    assert "data/agent.py" in st
+
+
+def test_clone_symlink_does_not_redirect_the_copy(repo, tmp_path):
+    (repo / "d").mkdir()
+    (repo / "d" / "f.txt").write_text("real")
+    work, clone = _clone(tmp_path, repo)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "f.txt").write_text("untouched")
+    (clone / "d").symlink_to(outside)
+    [p] = mounts.prepare(work, clone, mounts.normalize(["d/f.txt"], repo), config_mod.RunnerConfig())
+    assert p.mode == "ro" and (outside / "f.txt").read_text() == "untouched"
+
+
+def test_yaml_list_with_mappings():
+    value = ["/data/a.db", {"path": "/data/b, c", "mode": "ro"}]
+    text = yamledit.set_value("runner:\n  kind: docker\n", "runner.mounts", value)
+    assert yaml.safe_load(text)["runner"]["mounts"] == value
+    assert yaml.safe_load(yamledit.set_value(text, "runner.mounts", []))["runner"]["mounts"] == []
+
+
+def test_config_set_and_machine_wide_rw(repo):
+    from koi import paths
+    cfg_dir = paths.config_dir()
+    (cfg_dir / "projects").mkdir(parents=True, exist_ok=True)
+    (cfg_dir / "koi.yaml").write_text("defaults:\n  runner:\n    mounts_rw: true\n")
+    project = paths.project_config("demo")
+    project.write_text(f"project:\n  repo: {repo}\n")
+    value = [{"path": "/data/b", "mode": "ro"}]
+    settings.set_value("project", "demo", "runner.mounts", value)
+    cfg = config_mod.load("demo", with_secrets=False)
+    assert cfg.runner.mounts == value and cfg.runner.mounts_rw is False
+    settings.set_value("project", "demo", "runner.mounts_rw", True)
+    assert config_mod.load("demo", with_secrets=False).runner.mounts_rw is True
