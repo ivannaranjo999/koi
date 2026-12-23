@@ -13,6 +13,7 @@ from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, prompts
+from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.runners import RunSpec
@@ -159,8 +160,7 @@ class RunStartMixin:
                     shutil.rmtree(ctx / "skills", ignore_errors=True)
                     self.store.event("skills_error", f"could not copy skills: {e}", t.id)
             mcp_doc = mcp_rules = None
-            secrets = [] if tool == "command" else \
-                ["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"]
+            secrets = credentials.secret_env(tool, self.cfg.billing.mode)
             if mcp_servers:  # exactly the stage's servers; names of their secrets only, never values
                 allowed = self.cfg.mcp.parsed()
                 mcp_doc = mcp_mod.build_config(allowed, stage)
@@ -183,6 +183,7 @@ class RunStartMixin:
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
                 secret_env=secrets,
+                auth_files=[(str(h), r) for h, r in credentials.auth_files(tool)],
                 env=self._agent_env(t.id, role, author),
             )
             root = self.runner.agent_root(spec)

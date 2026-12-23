@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
+- T-402: each tool gets its own login in a run: codex runs get `OPENAI_API_KEY` (by name) and the host `~/.codex/auth.json` (or `$CODEX_HOME`) read-only (mounted in Docker, symlinked locally) instead of Claude's secret. `OPENAI_API_KEY` joins the secrets list; `koi doctor` accepts the auth file.
 
 ## v0.10.15 (2026-12-23)
 - T-444: a passed full check is kept when the work branch moves: the check runs on the merged tree, a running check's branch is not refreshed, and only overlapping non-union files make koi test again.

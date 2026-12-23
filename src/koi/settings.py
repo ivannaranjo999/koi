@@ -126,6 +126,7 @@ LABELS = {
     "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
     "git.base_branch": "Base branch", "git.verify_command": "Verify command", "git.check_command": "Check command",
     "ANTHROPIC_API_KEY": "Anthropic API key", "CLAUDE_CODE_OAUTH_TOKEN": "Claude subscription token",
+    "OPENAI_API_KEY": "OpenAI API key for codex",
     "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
     "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled",
 }
@@ -376,6 +377,7 @@ _ROLE_FIELDS = {
 _SECRETS = {
     "ANTHROPIC_API_KEY": ("billing", "API key for billing.mode api"),
     "CLAUDE_CODE_OAUTH_TOKEN": ("billing", "subscription token from `claude setup-token`"),
+    "OPENAI_API_KEY": ("billing", "OpenAI API key for codex runs (or log in with `codex login` on the host)"),
     "GITHUB_TOKEN": ("git", "opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write)"),
     "GITEA_TOKEN": ("issues", "issue mirror on Gitea/Forgejo (scope: write:issue on this repo only)"),
     "GITLAB_TOKEN": ("issues", "issue mirror on GitLab (scope: api, project access token of this repo)"),

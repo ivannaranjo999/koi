@@ -8,6 +8,7 @@ from pathlib import Path
 
 from koi import times
 from koi import conflicts, gitops, prompts
+from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.engine_parts.common import LIMIT_TEXT, RESOLVER_TRIES, StreamStats, _now, _tail
@@ -96,7 +97,8 @@ class ResolverMixin:
                 run_id=run_id, ticket_id=m.id, role="resolver", model=model, workdir=workdir,
                 tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool=self.cfg.tool,
                 max_budget_usd=self.budget.run_budget_usd(m.id),
-                secret_env=["ANTHROPIC_API_KEY"] if self.cfg.billing.mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"],
+                secret_env=credentials.secret_env(self.cfg.tool, self.cfg.billing.mode),
+                auth_files=[(str(h), r) for h, r in credentials.auth_files(self.cfg.tool)],
                 env=self._agent_env(m.id, "resolver", self._identity([m])[0]),
             )
             root = self.runner.agent_root(spec)
