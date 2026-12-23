@@ -152,13 +152,16 @@ def _build_parser() -> argparse.ArgumentParser:
             epilog="Examples: koi todo | koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "
                    "Rows of ticket DATA are data paths for agents: koi todo show DATA A1 | koi todo apply DATA A1 --only 1,3 "
                    "| koi todo done DATA R2 (skip, never asked again). "
+                   "A failed deploy is a row of ticket DEPLOY: koi todo show DEPLOY dev | koi todo done DEPLOY dev (dismiss) | "
+                   "koi job run deploy-dev (again). "
                    "Planner questions: koi todo answer T-12 Q1 \"keep it\" | koi todo answer T-12 Q1 (asks, Enter takes "
                    "the default) | koi todo answer T-12 --defaults. A question that `waits` holds its ticket until you "
-                   "answer; one that `goes on` does not.")
+                   "answer; one that `goes on` does not. Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
+                   "(OK) | koi todo answer T-12 G1 \"smaller title\" (send back).")
     s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
-    s.add_argument("id", nargs="?", help="ticket id, or DATA (show, done, apply)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1 (show, done, apply), or question id such as Q1 (answer)")
-    s.add_argument("text", nargs="*", help="answer: your answer (asked for when missing, in a terminal)")
+    s.add_argument("id", nargs="?", help="ticket id, DATA (show, done, apply) or DEPLOY (show, done)")
+    s.add_argument("action_id", nargs="?", help="item id such as A1 or a deploy environment (show, done, apply), question Q1 (answer) or gate G1")
+    s.add_argument("text", nargs="*", help="answer: your answer or change (asked for when missing, in a terminal)")
     s.add_argument("--defaults", action="store_true", help="answer: take the default of every open question")
     s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
@@ -282,7 +285,9 @@ def _build_parser() -> argparse.ArgumentParser:
                 "koi skill assign programmer my-skill -p demo | koi skill assign programmer --clear")
     _args_skills(s)
 
-    s = add("job", "routines (free housekeeping, no AI): ls, show NAME, run NAME")
+    s = add("job", "routines (free housekeeping, no AI) and deploys: ls, show NAME, run NAME",
+            epilog="Deploys are jobs named deploy-ENV: koi job show deploy-dev (history) | koi job run deploy-dev "
+                   "(queues one; koi deploys it).")
     _args_jobs(s)
 
     s = add("dash", "start the web dashboard in Docker (http://localhost:7777)",

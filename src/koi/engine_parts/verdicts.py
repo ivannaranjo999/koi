@@ -62,7 +62,7 @@ class VerdictsMixin:
             self._needs_human(t, why)
             return
         tstage = self.cfg.workflow.get(target)
-        if tstage is not None and tstage.kind == "agent" and tstage.roles and tstage.roles[0] in BUILD_ROLES:
+        if tstage is not None and tstage.writes_code:
             self._bounce(t, why, kind=kind, target=target)
             return
         loops = dict(t.meta.get("loops") or {})

@@ -34,6 +34,7 @@ from koi.engine_parts.common import (  # noqa: F401  re-exports
     _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
     integrate_statuses, parse_stream, read_result, role_for, stage_of, touches_overlap,
 )
+from koi.engine_parts.deploying import DeployMixin
 from koi.engine_parts.housekeeping import HousekeepingMixin
 from koi.engine_parts.hotfix import HotfixMixin
 from koi.engine_parts.idle import IdleMixin
@@ -58,13 +59,15 @@ from koi.engine_parts.merge_lane import MergeLaneMixin
 from koi.engine_parts.queue_state import QueueStateMixin
 from koi.engine_parts.damage_gate import DamageGate
 from koi.engine_parts.questions import QuestionsMixin
+from koi.engine_parts.approvals import ApprovalMixin
 from koi.engine_parts.proof_gate import ProofGate
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
-             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin):
+             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin,
+             DeployMixin, ApprovalMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -257,6 +260,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.check_runs, "checking runs"),
                     (self.poll_background, "finishing merges"),
                     (self._process_answers, "reading answers"),
+                    (self.approvals_tick, "reading approvals"),
                     (self.resume_checks, "starting full checks"),
                     (self.sync_remote, "updating in-flight branches"),
                     (self.runner_gate_tick, "probing Docker"),
@@ -267,6 +271,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self._weekly_overhead_safe, None),
                     (self.run_idle_jobs, "running idle jobs"),
                     (self.auto_release, "checking for a release"),
+                    (self.deploy_tick, "checking deploys"),  # after the release: one deploy covers both
                     (self._scan_outcomes, "checking outcomes"),
                     (self._idle_work, None),
                     (self.report_broken, None),
@@ -302,7 +307,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if not open_:
             return "idle", "no more work: send me an idea"
         if any(t.status in self.active + self.human_stages for t in open_):
-            return "working", "work queued"
+            return "working", self._queued_text(open_)
         return "blocked", f"{len(open_)} ticket(s) need you"
 
     def update_state(self) -> None:
@@ -339,7 +344,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
 
     @property
     def human_stages(self) -> tuple[str, ...]:
-        return tuple(s.id for s in self.cfg.workflow.stages if s.kind == "human")
+        return tuple(s.id for s in self.cfg.workflow.stages if s.waits_for_person)
 
     def role_for(self, t: Ticket) -> str | None:
         return role_for(t, self.cfg.workflow)
@@ -350,7 +355,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
         workflow's stage for it stands in, so built-in result handling still has somewhere to go."""
         stage = stage_of(t, self.cfg.workflow)
-        if role and (stage is None or (role not in stage.roles and not (role in CODING_ROLES and stage.kind != "human"))):
+        if role and (stage is None or (role not in stage.roles and not (role in CODING_ROLES and not stage.waits_for_person))):
             stage = next((s for s in default_workflow().stages if role in s.roles), stage)
         return stage or Stage(id=t.status)
 

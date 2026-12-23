@@ -51,6 +51,8 @@ class RunnerConfig:
     mounts: list | None = None  # real data for agents (see koi.mounts); None = not decided yet, [] = none
     mount_copy_max_mb: int = 500  # a path bigger than this is not copied; it is mounted read-only
     mounts_rw: bool = False  # allow `rw` mounts (per project only)
+    tool_versions: str = "latest"  # latest: the weekly tool_update job keeps the agent CLIs current | pinned: the Dockerfile's
+    tool_check_paid: bool = False  # tool_update may send its test prompts also where a prompt costs money (api billing, codex)
     app_command: str = ""  # shell, run from the repo before the agent (docker only); "" = no app
     app_url: str = ""  # where the app answers inside the container, e.g. http://localhost:3000
 
@@ -84,7 +86,7 @@ class GitConfig:
     release_branch: str | None = None  # where releases live (default: base_branch)
     release: str = "auto"  # auto | manual: decide after each push to the work branch whether to release
     release_every: int = 5  # merged tickets that are enough for a release on their own; 0 = off
-    release_idle_blocked_hours: float = 24  # no open tickets and only needs_human ones this old: release; 0 = off
+    release_idle_blocked_hours: float = 24  # no open tickets, only ones waiting for you this old: release; 0 = off
     release_max_wait_days: float = 3  # finished work waiting this long without a clear release signal (docs-only, unsure): release anyway; 0 = never
     release_debounce_minutes: float = 10  # wait this long after the last merge before a feature/release_every release; 0 = no debounce
     release_ask_model: bool = True  # unclear cases: ask the small model once (never release on its failure)
@@ -625,6 +627,8 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("runner.kind must be 'docker' or 'local'")
     if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
         raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
+    if cfg.runner.tool_versions not in ("latest", "pinned"):
+        raise ValueError("runner.tool_versions must be 'latest' or 'pinned'")
     from koi import mounts as mounts_mod
     mounts_mod.validate(cfg.runner.mounts)
     cfg.runner.mounts_rw = mounts_mod.project_rw(own)
@@ -710,6 +714,7 @@ billing:
 runner:
   kind: {runner}             # docker (isolated, recommended) | local (runs on this machine, less isolated)
   image: koi-agent:latest    # build with: koi system image build
+  tool_versions: latest      # latest: koi updates the agent CLIs in the image weekly, after a check | pinned
   cpus: "2"
   memory: 4g
 
@@ -735,7 +740,7 @@ git:
   release_branch: {release_branch}       # where releases live; koi never merges tickets into it directly when work_branch differs
   release: auto              # auto | manual: koi decides after each merge whether to release (koi release = by hand)
   release_every: 5           # merged tickets that justify a release on their own (0 = off)
-  release_idle_blocked_hours: 24  # no open tickets, only needs_human ones older than this: release (0 = off)
+  release_idle_blocked_hours: 24  # no open tickets, only ones waiting for you older than this: release (0 = off)
   release_max_wait_days: 3   # finished work with no clear release signal (docs-only, unsure) is released after this many days (0 = never force)
   release_debounce_minutes: 10  # after a merge wait this long (more merges may follow) before a feature_finished/release_every release (0 = off)
   release_ask_model: true    # unclear cases: ask the small model (never releases on a model error)
@@ -750,7 +755,7 @@ git:
 commands:                    # how to check, run and deploy the project
   verify: {verify}   # run on the merged code before pushing; empty = skip
   # deploy:                  # environments; the commands run on this machine with your keys, so only you set them
-  #   dev:                   # koi reads and checks these settings but does not run deploys yet (docs/deploy.md)
+  #   dev:                   # what starts a deploy and what happens when it fails: docs/deploy.md
   #     run: "ssh HOST deploy.sh dev"
   #     after: merge         # merge | release | manual (default)
   #     health: "curl -fsS https://dev.example.org >/dev/null"  # optional, exit 0 = healthy

@@ -12,7 +12,8 @@ from koi.web import api_board, common
 from koi.web.common import ApiError
 
 # --------------------------------------------------------------------- workflow and roles (T-092)
-STAGE_KEYS = ("id", "title", "kind", "roles", "model", "tools", "skills", "tool", "command", "max_turns", "on_pass", "on_fail", "max_loops")
+STAGE_KEYS = ("id", "title", "kind", "roles", "model", "tools", "skills", "tool", "command", "max_turns", "on_pass", "on_fail", "max_loops",
+              "when", "checklist")
 
 
 def _stage_dict(st) -> dict:
@@ -26,7 +27,8 @@ def _workflow_state(name: str) -> tuple[bool, object]:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
 
 
-LEGEND = {"agent": "an AI works on it", "automatic": "koi does it without AI", "human": "waits for you"}
+LEGEND = {"agent": "an AI works on it", "automatic": "koi does it without AI", "human": "waits for you",
+          "approve": "waits for your OK: you say OK, or answer what to change"}
 _AGENT_ONLY = ("roles", "model", "tools", "max_turns")  # `tool`/`command` stay: `planned` carries the build executor (T-094)
 
 
@@ -73,7 +75,7 @@ def workflow_view(name: str) -> dict:
             "legend": LEGEND, "release": _release_block(cfg, name),
             "errors": workflow_mod.validate(wf), "presets": list(workflow_mod.PRESETS),
             "preset_stages": {n: [_stage_dict(s) for s in workflow_mod.preset(n).stages] for n in workflow_mod.PRESETS},
-            "kinds": list(workflow_mod.KINDS), "models": list(workflow_mod.MODELS),
+            "kinds": list(workflow_mod.KINDS), "whens": list(workflow_mod.WHENS), "models": list(workflow_mod.MODELS),
             "tools": executors.project_names(),  # stage tool dropdown; "" = the project's tool
             "roles": [n for n, _ in prompts.list_roles(paths.project_roles_dir(name))
                       if n not in prompts.STANDALONE_ROLES]}

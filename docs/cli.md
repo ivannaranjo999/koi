@@ -25,7 +25,17 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` is how you answer an agent's question; for a planner question with an id (`Q1`) use [`koi todo answer`](#answer-planner-questions). |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause or resume a project, or one ticket. `--force` also ends a usage or budget pause: koi then checks the real Claude usage and pauses again only when it is still too high. |
 | `koi todo` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: what agents asked a person to do. `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. `koi todo show T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-todo)): `koi todo show DATA A1` lists them numbered, `koi todo apply DATA A1 [--only 1,3]` allows them, `koi todo done DATA A1` skips them for good. |
+| `koi todo show T-3 G1` · `koi todo done T-3 G1` · `koi todo answer T-3 G1 "…"` | An [approval gate](workflow.md#approval-gates): look at it, say OK, or send it back with what to change. See [approval gates](#approval-gates). |
 | `koi todo answer T-3 Q1 "…"` · `koi todo answer T-3 Q1` · `koi todo answer T-3 --defaults` | Answer a planner question: with text, in a prompt (Enter takes the default), or every open question with its default. See [answering planner questions](#answer-planner-questions). |
+
+#### Approval gates
+
+A ticket in an approve stage waits for your OK. `koi todo` lists these gates first, because they hold work: ticket, gate id, since when, branch and title. `-v` and `koi todo show T-3 G1` print the checklist, the branch and the paths of the latest screenshots.
+
+- `koi todo done T-3 G1` says OK.
+- `koi todo answer T-3 G1 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`. `--defaults` never answers a gate.
+
+A ticket without an open gate, a gate already decided or an older gate id changes nothing (exit 1). `koi done`, `koi edit --status done` and `koi move … done` refuse while a gate is open. See [approval gates](workflow.md#approval-gates).
 
 #### Answer planner questions
 
@@ -43,13 +53,13 @@ An unknown ticket or question, or one already answered, changes nothing (exit 1)
 |---|---|
 | `koi project ls` · `new NAME --idea "…"` · `add PATH` | Projects. `new` creates a git repo under `projects_root`; `add` sets up an existing repo with short questions, without kAI (same flags as `koi init`). |
 | `koi config` · `get\|set\|unset KEY [VALUE]` · `ls [--group G] [--place P]` · `edit [FILE]` · `path` | Show and change settings safely; `ls` groups them by [place](settings.md#the-six-places) (an interactive menu without arguments; see [settings](settings.md)) |
-| `koi workflow show` · `edit` · `preset standard\|lean\|solo\|strict\|docs-only` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
+| `koi workflow show` · `edit` · `preset standard\|lean\|solo\|strict\|docs-only\|design` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
 | `koi role ls` · `edit NAME` · `diff NAME` · `reset NAME [--yes]` | Per-project role prompts: list built-in, override and custom roles, edit one in `$EDITOR` (copies the built-in first), show its diff, or reset it ([roles](roles.md)) |
 | `koi mcp ls\|add\|edit\|rm\|enable\|disable\|assign\|import` | The MCP servers agents may use ([settings](settings.md)) |
 | `koi mcp test [NAME]` · `koi mcp status` | `test` probes NAME (or every enabled MCP server) without any AI call, records the result and prints one line each (`docs  ok  412ms  7 tools`, or `gh  down  auth: HTTP 401 (fix: check the token)`); exit 1 if one is down. `status` shows the stored results without probing. `koi mcp add/edit` probe the server afterwards (a failure only warns; `--no-test` skips). |
 | `koi mcp usage [NAME] [--period today\|week\|month] [--json]` | MCP usage per server and tool (calls, error rate, average result tokens, estimated tokens and cost share) and hints for enabled-but-unused servers |
 | `koi skill ls [--json]` · `add PATH` · `rm NAME` · `assign ROLE NAME… [--clear]` | Skills a role's runs get ([roles](roles.md)) |
-| `koi job ls [--json]` · `show NAME` · `run NAME` | Routines (free housekeeping, no AI): `ls` shows each routine's status chip (ok, off, failing, overdue, never ran), schedule and why it is off; `show` adds details and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones; the dashboard Maintenance tab lists them with a confirmed Run now. |
+| `koi job ls [--json]` · `show NAME` · `run NAME [--yes]` | Routines (free housekeeping, no AI) and [deploys](deploy.md) (`deploy-<env>`; `run` queues one, `--yes` skips the question for a release environment; failed ones are `DEPLOY` rows of `koi todo`: `show DEPLOY <env>`, `done DEPLOY <env>`; a failed update of the [agent tools](executors.md#tool-versions) is the row `TOOLS update`): `ls` shows each routine's status chip (ok, off, failing, overdue, never ran), schedule and why it is off; `show` adds details and history; `run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi doctor` and the digest flag overdue, never-ran or failing ones; the dashboard Maintenance tab lists them with a confirmed Run now. |
 | `koi dash [--lan\|--no-lan\|--local\|--stop]` · `pair` · `devices` · `revoke ID\|--all` | The dashboard (also started by `koi up`) and phone access ([dashboard](dashboard.md)) |
 
 ### Reports (free, no AI)
@@ -140,7 +150,7 @@ Only chats in `chat_ids` are answered; others are ignored. koi checks for comman
 | `/status` | Board and state |
 | `/goal <text>` | Add an idea |
 | `/show T-3` | One ticket with its latest handoff |
-| `/retry T-3 [note]` · `/done T-3` | Send back to work, or close |
+| `/retry T-3 [note]` · `/done T-3` | Send back to work, or close. `/done` refuses while the ticket has an open [approval gate](#approval-gates) |
 | `/pause [T-3]` · `/resume [T-3]` | Pause or resume koi or one ticket |
 | `/cost [today\|week\|month]` · `/usage` | Spend, usage |
 | `/digest` | The digest now (does not reset its period) |

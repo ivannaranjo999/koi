@@ -125,6 +125,7 @@ LABELS = {
     "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
     "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
+    "runner.tool_versions": "Agent tool versions", "runner.tool_check_paid": "Paid test prompts after an update",
     "runner.mounts": "Data for agents", "runner.mount_copy_max_mb": "Data copy limit (MB)",
     "runner.mounts_rw": "Allow writable data",
     "runner.app_command": "App start command", "runner.app_url": "App address",
@@ -216,6 +217,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "image": ("str", "runner", "agent image (build with `koi system image build`)", {}),
         "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
+        "tool_versions": ("enum", "runner", "latest: once a week koi puts the newest agent CLIs (Claude Code, codex) into the image, "
+                          "after a check; pinned: the versions koi ships", {"choices": ("latest", "pinned")}),
+        "tool_check_paid": ("bool", "runner", "the check of a tool update may send its tiny prompts also where they cost "
+                            "money (api billing, codex); off: there it only checks that the tool starts", {}),
         "mounts": ("list", "runner", "real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode "
                    "snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; "
                    "`[]` = none. See docs/data.md", {}),
@@ -267,8 +272,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "release": ("enum", "git", "auto: koi decides after each merge whether to release; manual: only `koi release`",
                     {"choices": ("auto", "manual")}),
         "release_every": ("int", "git", "merged tickets that justify a release on their own (0 = off)", {"min": 0}),
-        "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only needs_human ones "
-                                      "older than this many hours remain (0 = off)", {"min": 0}),
+        "release_idle_blocked_hours": ("float", "git", "release when no tickets are open and only ones waiting for "
+                                      "you (needs_human, approval gates) older than this many hours remain (0 = off)", {"min": 0}),
         "release_max_wait_days": ("float", "git", "release finished work anyway after it waited this many days without a "
                                   "clear release signal (docs-only or unclear; 0 = never force)", {"min": 0}),
         "release_debounce_minutes": ("float", "git", "after a merge wait this many minutes before a finished-feature "
@@ -455,7 +460,7 @@ def _build_registry() -> dict[str, Setting]:
             add(key, "project", spec, _default(cls, name))
     out.append(Setting(deploy_config.KEY, "project", "map", {},
                        "how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, "
-                       "timeout_min}` (docs/deploy.md). Settings only: koi does not run deploys yet. Set it yourself with "
+                       "timeout_min}` (docs/deploy.md). koi runs the commands on this machine with your keys. Set it yourself with "
                        "`koi config edit`; agents and the dashboard cannot", "commands"))
     out += settings_models.build(Setting)
     for role in config_mod.ROLES:

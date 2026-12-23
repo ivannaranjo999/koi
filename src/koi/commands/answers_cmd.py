@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sys
 
-from koi import answers, cli, prompt, questions, textfmt
+from koi import answers, cli, gates, prompt, questions, textfmt, times
 from koi.board import Board
 
 FINISHED = ("done", "dropped")  # the work landed on the defaults: no longer listed, still answerable
@@ -30,8 +30,8 @@ def wait_note(t) -> str:
 
 
 def with_waits(notes: dict[str, str], tickets) -> dict[str, str]:
-    """`notes` (ticket id -> note) where a ticket held for an answer says so, unless an agent runs on it."""
-    waits = {t.id: note for t in tickets if (note := wait_note(t))}
+    """`notes` (ticket id -> note) where a ticket held for an answer or an OK says so, unless an agent runs on it."""
+    waits = {t.id: note for t in tickets if (note := wait_note(t) or times.localize(gates.wait_note(t)))}
     return {**notes, **{i: w for i, w in waits.items() if not notes.get(i, "").startswith("running")}}
 
 

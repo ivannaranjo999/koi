@@ -12,11 +12,7 @@ from typing import Any, Iterable
 from koi import brain as brain_mod
 from koi.board import Board, Ticket
 from koi.executors import Usage, parse_stream_json
-from koi.workflow import END, Stage, Workflow, default_workflow, reachable
-
-
-CODING_ROLES = ("programmer", "uiux")  # the roles a ticket can have
-BUILD_ROLES = CODING_ROLES + ("builder",)  # the roles whose runs write code on the ticket's branch
+from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
 
 
 def active_statuses(wf: Workflow) -> tuple[str, ...]:
@@ -32,7 +28,7 @@ def holding_statuses(wf: Workflow) -> tuple[str, ...]:
 
 def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
     """Tickets whose branch koi brings up to date after each merge (integrate early); status never changes."""
-    return holding_statuses(wf) + tuple(s.id for s in wf.stages if s.kind == "human") + ("needs_human", "paused")
+    return holding_statuses(wf) + tuple(s.id for s in wf.stages if s.waits_for_person) + ("needs_human", "paused")
 
 
 # the default workflow's tuples (tests pin them to the historical values)
@@ -107,7 +103,7 @@ def build_role(t: Ticket, wf: Workflow) -> str:
 
 
 def _builds(stage: Stage | None) -> bool:
-    return stage is not None and stage.kind == "agent" and bool(stage.roles) and stage.roles[0] in BUILD_ROLES
+    return stage is not None and stage.writes_code
 
 
 def building_status(t: Ticket, role: str, wf: Workflow) -> str | None:
@@ -129,7 +125,7 @@ def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
     """The role whose run a ticket needs next, from its stage: the stage's first role (a coding role is the
     ticket's own `role`); a roleless pick-up stage runs the ticket's coding role."""
     stage = stage_of(t, wf or default_workflow())
-    if stage is None or stage.id == END or stage.kind == "human":
+    if stage is None or stage.id == END or stage.waits_for_person:
         return None
     if stage.kind == "agent":
         first = stage.roles[0] if stage.roles else None

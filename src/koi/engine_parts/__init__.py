@@ -6,6 +6,7 @@
 - integrate.py: IntegrateMixin (integrate early, refresh in-flight, sync remote, conflicts).
 - releasing.py: ReleaseMixin (release, unreleased tickets, publish, self-update).
 - release_auto.py: AutoReleaseMixin (automatic release decision).
+- deploying.py: DeployMixin (deploys and health checks of `commands.deploy`, on the host).
 - resolver.py: ResolverMixin (merge-conflict resolver agent).
 - shipping.py: ShippingMixin (ship groups, ping-pong pairs, publish, identity, agent env).
 - hotfix.py: HotfixMixin (hotfix lane merge, tag, merge back).
@@ -14,6 +15,7 @@
 - run_start.py, runs.py, outcomes.py, checks.py, verdicts.py: RunStartMixin, RunsMixin, OutcomesMixin, ChecksMixin, VerdictsMixin (run lifecycle, stage outcomes, full check, verdicts).
 - proof_gate.py: ProofGate (collects proof of coding runs; no review without proof or a reason).
 - questions.py: QuestionsMixin (planner questions, assumptions, what an answer does to a ticket).
+- approvals.py: ApprovalMixin (approve stages: ask for an OK, pass on, or send the answer to the agent).
 - schedule.py, models.py, gate.py: ScheduleMixin, ModelsMixin, GateMixin (candidates and starting runs, model choice, runner gate and pauses).
 
 Mixins never import koi.engine (cycle); they take shared helpers from common.py.

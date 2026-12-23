@@ -36,21 +36,31 @@ async function loadDecisions(){
 // "Needs you": open human actions from GET /api/actions (blocking first, hidden when none).
 // Agent text only ever goes in through el() as text nodes, never innerHTML.
 async function loadNeeds(){
-  const nq = await loadQuestions();  // null: unknown
+  const ng = await loadGates(), asked = await loadQuestions();  // null: unknown
+  const nq = ng===null && asked===null ? null : (ng||0) + (asked||0);  // rows drawn outside #needsList
   let list;
   try{ list = (await api("/api/actions")).actions || []; }
   catch(e){ renderNeeds(null, nq, e.message); return; }
   renderNeeds(list.slice().sort((a,b)=>(b.blocking?1:0)-(a.blocking?1:0)), nq);
 }
+// The count sits next to "Needs you" and in the browser tab's title.
+function showNeedsCount(n){
+  $("#needsN").textContent = n ? String(n) : "";
+  showNeedsCount.n = n || 0; setTitle();
+}
+function setTitle(){
+  const place = document.body.dataset.place || "home", n = showNeedsCount.n;
+  document.title = (n ? `(${n}) ` : "") + PLACES[place].title + " · koi";
+}
 function renderNeeds(list, nq, error){
   const box = $("#needs");
-  if (error){ renderNeeds.last = null; box.classList.remove("calm"); $("#needsN").textContent = nq ? String(nq) : ""; $("#needsList").replaceChildren(el("p",{class:"muted small"}, "Can't load open actions: "+error)); return; }
+  if (error){ renderNeeds.last = null; box.classList.remove("calm"); showNeedsCount(nq); $("#needsList").replaceChildren(el("p",{class:"muted small"}, "Can't load open actions: "+error)); return; }
   const key = JSON.stringify([list, nq]);
   if (key===renderNeeds.last) return;  // the page refreshes every 4 s: keep the buttons (and focus) when nothing changed
   renderNeeds.last = key;
   const n = list.length + (nq||0), calm = !n && nq!==null;
   box.classList.toggle("calm", calm);
-  $("#needsN").textContent = n ? String(n) : "";
+  showNeedsCount(n);
   const body = $("#needsList"); body.replaceChildren();
   if (calm) body.append(el("div",{class:"empty lily"}, lilyPad(), el("p",{}, "Nothing needs you. The pond is calm.")));
   for (const a of list){
@@ -168,7 +178,7 @@ function applyRoute(focus){
   const {place, tab} = parseRoute();
   const placeChanged = document.body.dataset.place !== place;
   document.body.dataset.place = place;
-  document.title = PLACES[place].title + " · koi";
+  setTitle();
   $("#placeH").textContent = PLACES[place].title;
   document.querySelectorAll("#shell a").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   document.querySelectorAll(".tabs button").forEach(b=>{

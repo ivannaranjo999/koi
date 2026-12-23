@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import re
 
-from koi import paths, proof, times
+from koi import gates, paths, proof, times
 from koi.effort import flag as effort_flag
 from koi.textfmt import human, kv, plain, section, table, usd, when
 
@@ -101,6 +101,8 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
         ("ID", t.id),
         ("Title", t.title),
         ("Status", t.status + (f" ({plain(s)})" if (s := board.split_summary(t)) else "")),
+        ("Needs you", f"{gates.wait_note(t)} (koi todo show {t.id} {gates.open_gate(t)['id']})"
+         if gates.open_gate(t) else None),
         ("Priority", f"{t.priority} ({PRIORITY.get(t.priority, '')})"),
         ("Kind", t.kind),
         ("Size", f"{m.get('complexity') or '-'}, risk {m.get('risk') or 'normal'}"),

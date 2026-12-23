@@ -219,15 +219,22 @@ def parse_tools(value: str | list[str] | None) -> list[str] | None:
     return list(dict.fromkeys(tools)) or None
 
 
-def build_command(tag: str, browser: bool = True, tools: list[str] | None = None) -> list[str]:
-    """The `docker build` argv. Without `tools` it is exactly the old command (Dockerfile default: claude)."""
+def build_command(tag: str, browser: bool = True, tools: list[str] | None = None,
+                  versions: dict[str, str] | None = None) -> list[str]:
+    """The `docker build` argv. Without `tools` it is exactly the old command (Dockerfile default: claude).
+    `versions` ({tool: version}) replaces the Dockerfile's pins, see `koi.tool_versions`."""
     cmd = ["docker", "build", "--label", f"koi.code={agent_image_hash()}",
            "--label", f"koi.browser={1 if browser else 0}",
            "--build-arg", f"KOI_BROWSER={1 if browser else 0}"]
     if tools:  # the label lets `koi update` rebuild with the same tools
         cmd += ["--build-arg", f"KOI_TOOLS={','.join(tools)}", "--label", f"koi.tools={','.join(tools)}"]
+    if versions:
+        from koi import tool_versions
+
+        cmd += tool_versions.build_args(versions)
     return cmd + ["-t", tag, str(image_dir())]
 
 
-def build_image(tag: str, browser: bool = True, tools: list[str] | None = None) -> int:
-    return subprocess.call(build_command(tag, browser, tools))
+def build_image(tag: str, browser: bool = True, tools: list[str] | None = None,
+                versions: dict[str, str] | None = None) -> int:
+    return subprocess.call(build_command(tag, browser, tools, versions))

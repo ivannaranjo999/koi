@@ -86,6 +86,7 @@ def _args_jobs(s) -> None:
     s.add_argument("action", choices=_verbs(["ls", "show", "run"], {"ls": "list"}))
     s.add_argument("name", nargs="?", help="routine name (for show and run)")
     s.add_argument("--json", action="store_true", help="machine-readable output (ls, show)")
+    s.add_argument("--yes", "-y", action="store_true", help="run: deploy to a release environment without asking")
     s.set_defaults(fn=_with_verbs(cli.cmd_jobs, {"ls": "list"}))
 
 

@@ -19,7 +19,7 @@ from koi import budget, codesize, gitops, migrate, paths, usage
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
-from koi.tool_doctor import check_tools, tools_in_use  # noqa: F401 - re-exported
+from koi.tool_doctor import check_tools, check_versions, tools_in_use  # noqa: F401 - re-exported
 
 
 @dataclass
@@ -116,9 +116,7 @@ def check_runner(cfg: Config) -> list[Check]:
             out.append(Check("kernel modules", km is None, km or "match the running kernel", "reboot the machine",
                              required=False))
         out.append(Check("agent image current", current, detail, "run `koi system image build`", required=False))
-        ver = _claude_version(["docker", "run", "--rm", "--entrypoint", "claude", cfg.runner.image, "--version"], 60)
-        out.append(Check("claude version", ver is not None, ver or "could not be read from the image",
-                         "rebuild with `koi system image build`", required=False))
+        out += check_versions(cfg)
         shot = _claude_version(["docker", "run", "--rm", "--entrypoint", "koi-shot", cfg.runner.image, "--version"], 60)
         out.append(Check("browser", shot is not None, shot or "koi-shot (headless Chromium) is not in the image",
                          "run `koi system image build` (without --no-browser)", required=False))
@@ -437,8 +435,8 @@ def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
     for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_ci, check_routines, check_issues, codesize.doctor_check):
         checks.extend(fn(cfg))
-    from koi import deploy_doctor, friction_doctor, local_probe, mounts_doctor, parity
-    checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + friction_doctor.check_friction(cfg) + deploy_doctor.check_deploy(cfg))
+    from koi import deploy_doctor, friction_doctor, gate_doctor, local_probe, mounts_doctor, parity
+    checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + friction_doctor.check_friction(cfg) + deploy_doctor.check_deploy(cfg) + gate_doctor.check_gates(cfg))
     return checks
 
 

@@ -44,7 +44,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 
 ## How it works
 
-- **The default pipeline is `lean`** (one builder session and a cheap diff review); `workflow: standard` keeps planner, programmer, reviewer and tester ([presets](docs/workflow.md#workflow-presets-standard-lean-solo-strict-docs-only)).
+- **The default pipeline is `lean`** (one builder session and a cheap diff review); `workflow: standard` keeps planner, programmer, reviewer and tester ([presets](docs/workflow.md#workflow-presets-standard-lean-solo-strict-docs-only-design)).
 - **The planner is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only when a wrong guess is costly or permanent, and only that ticket waits; for other questions work goes on with a default you can still change ([planner questions](docs/workflow.md#planner-questions-and-assumptions)).
 - **Planning is just in time**, models are picked per ticket, and runs are paced around your usage limits or API budget ([workflow](docs/workflow.md)).
 - **koi merges by itself** once review, tests and the full check pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the programmer) and releases are tagged for you ([merging](docs/merging.md)).
@@ -58,7 +58,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Roles, brain, skills](docs/roles.md): override and custom roles, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
-- [Deploys](docs/deploy.md): environments in `commands.deploy` (settings only for now) and who may set them
+- [Deploys](docs/deploy.md): deploy after a merge or a release, health checks, failures, and who may set the commands
 - [Local AI](docs/local-ai.md): run agents on your own hardware with Ollama or another OpenAI-compatible server
 - [Commands and Telegram](docs/cli.md)
 - [kAI](docs/kai.md): `koi chat`, the assistant for using koi: what it can see and do, its container and model

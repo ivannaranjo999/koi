@@ -127,7 +127,7 @@ def _jobs_engine(cfg):
 def cmd_jobs(args) -> int:
     import json as _json
 
-    from koi import routines
+    from koi import deploy_jobs, routines
 
     e = _jobs_engine(cli._cfg(args))
     if args.action == "run":
@@ -135,7 +135,12 @@ def cmd_jobs(args) -> int:
             print("koi job run: which job? (see `koi job ls`)", file=sys.stderr)
             return 2
         try:
-            res = routines.run(e, args.name)
+            env = e.cfg.deploy.get(args.name.removeprefix(deploy_jobs.PREFIX)) if deploy_jobs.is_deploy(args.name) else None
+            if env and env.after == "release" and not args.yes and prompt.interactive(args) \
+                    and not prompt.confirm(f"Deploy to {env.name} now?", False):
+                print("nothing changed")
+                return 1
+            res = routines.run(e, args.name, running=bool(cli._pid_alive(e.cfg)))
             print(res)
             if res.startswith(f"{args.name}: failed"):
                 return 1
@@ -150,6 +155,12 @@ def cmd_jobs(args) -> int:
     if args.action == "show":
         row = next((r for r in rows if r["name"] == args.name), None)
         if row is None:
+            if deploy_jobs.is_deploy(args.name):
+                try:
+                    deploy_jobs.environment(e.cfg, args.name)
+                except ValueError as ex:
+                    print(f"koi job show: {ex}", file=sys.stderr)
+                    return 1
             print(f"koi job show: {'which job?' if not args.name else 'unknown routine ' + repr(args.name)} (see `koi job ls`)", file=sys.stderr)
             return 2 if not args.name else 1
         hist = routines.history(e, args.name)

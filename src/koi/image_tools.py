@@ -68,6 +68,11 @@ def configured_tools(label: str | None = None) -> list[str]:
     return needed_tools(load_configs(), label)
 
 
+def pinned(image: str) -> bool:
+    """Whether a project that uses this image wants the Dockerfile's tool versions (projects share images: one is enough)."""
+    return any(c.runner.image == image and c.runner.tool_versions == "pinned" for c in load_configs())
+
+
 def missing_tools(label: str | None, needed: list[str]) -> list[str]:
     """Needed tools the image (by its label) does not have."""
     have = set(label_tools(label))

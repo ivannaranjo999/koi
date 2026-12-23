@@ -28,7 +28,15 @@ function wfToolSel(st, k){
 function wfMove(i, d){ const j=i+d; if (j<0||j>=WF.stages.length) return; [WF.stages[i],WF.stages[j]]=[WF.stages[j],WF.stages[i]]; renderWorkflow(`wf-${WF.stages[j].id}-${d<0?"up":"down"}`); }
 // Per-kind fields: Model and Roles only for agent stages; the end stage (done) has no routing fields.
 // ready_to_merge's kind follows git.auto_merge (shown read-only, set by the server).
-const WF_STD_KINDS = {agent:"an AI works on it", automatic:"koi does it without AI", human:"waits for you"};
+const WF_STD_KINDS = {agent:"an AI works on it", automatic:"koi does it without AI", human:"waits for you", approve:"waits for your OK: you say OK, or answer what to change"};
+// Approve stages only: which tickets ask for an OK, and what the person should look at.
+function wfApprove(st, k){
+  const ta = el("textarea",{id:k+"-checklist",rows:3,placeholder:"one thing to check per line",
+    oninput:e=>{ const items = e.target.value.split("\n").map(x=>x.trim()).filter(Boolean); st.checklist = items.length ? items : null; }});
+  ta.value = (st.checklist||[]).join("\n");
+  return [wfSel("Ask for",k+"-when",st.when||"all",WF.data.whens||["all","design"],v=>st.when=v),
+    el("div",{class:"wfcheck"}, el("label",{for:ta.id},"Checklist (shown with the question)"), ta)];
+}
 function wfStage(st, i){
   const k = "wf-"+st.id; const n = WF.stages.length;
   const targets = WF.stages.map(x=>x.id);
@@ -51,6 +59,9 @@ function wfStage(st, i){
     ? el("div",{}, el("label",{for:k+"-kind"},"Kind"), el("span",{class:"tag",id:k+"-kind"}, kind), el("div",{class:"wfkindhint"}, "set by git.auto_merge in Settings"))
     : wfSel("Kind",k+"-kind",kind,WF.data.kinds,v=>{ st.kind=v;
         if (v!=="agent"){ st.roles=[]; st.model="auto"; st.tools=null; st.max_turns=null; }   // agent-only fields go with the kind
+        if (v==="approve"){ st.tool=st.command=st.skills=null; st.mcp=[]; st.when=st.when||"all";
+          if (st.on_fail==="needs_human" && targets.includes("in_progress")) st.on_fail="in_progress"; }
+        else st.when=st.checklist=null;
         renderWorkflow(k+"-kind"); });
   const fields = [kindCtl];
   if (kind==="agent") fields.push(wfSel("Model",k+"-model",st.model||"auto",WF.data.models,v=>st.model=v));
@@ -60,6 +71,7 @@ function wfStage(st, i){
     wfSel("On fail → ",k+"-fail",st.on_fail,[...targets,"needs_human"].filter((x,j,a)=>a.indexOf(x)===j),v=>st.on_fail=v),
     el("div",{}, el("label",{for:k+"-loops"},"Max loops (0 = unlimited)"),
       el("input",{type:"number",id:k+"-loops",min:0,step:1,value:st.max_loops,onchange:e=>st.max_loops=parseInt(e.target.value,10)||0})));
+  if (kind==="approve") fields.push(...wfApprove(st, k));
   const grid = el("div",{class:"wfgrid"}, ...fields);
   const kids = [hd, ...shown, grid];
   if (kind==="agent") kids.push(el("fieldset",{class:"wfroles"}, el("legend",{},"Roles (run in this order; kind “agent” only)"),
