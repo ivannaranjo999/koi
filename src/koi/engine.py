@@ -99,6 +99,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
         self._parked_merge: dict[str, dict] = {}  # ready tickets waiting for the conflict resolver (memory only)
+        self._waiting_turn: set[str] = set()  # conflicted ready tickets behind another merge (memory only)
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
         self._merges: dict[str, dict] = {}

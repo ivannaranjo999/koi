@@ -12,7 +12,7 @@ from koi import effort as effort_mod, modelstats, mount_copy, mounts
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
-from koi import executors, gitops, prompts, role_shell
+from koi import executors, gitops, local_ai, prompts, role_shell
 from koi import paths, proof
 from koi.executors import credentials
 from koi.board import Ticket
@@ -91,6 +91,9 @@ class RunStartMixin:
         model, why_model, escalated = self._model_plan(t, role)
         if stage.model != "auto" and stage.model in TIERS:
             model, why_model, escalated = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}", False
+        local_model, local_env, local_secrets = local_ai.run_settings(self.cfg, tool)
+        if tool == local_ai.TOOL:  # the server has its own model names: Claude tiers mean nothing there
+            model, why_model, escalated = local_model, "local-ai: local.model", False
         effort = self._effort(t, role, tool, escalated)
         run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
                                     risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool,
@@ -177,7 +180,7 @@ class RunStartMixin:
                     shutil.rmtree(ctx / "skills", ignore_errors=True)
                     self.store.event("skills_error", f"could not copy skills: {e}", t.id)
             mcp_doc = mcp_rules = None
-            secrets = credentials.secret_env(tool, self.cfg.billing.mode)
+            secrets = credentials.secret_env(tool, self.cfg.billing.mode) + local_secrets
             if mcp_servers:  # exactly the stage's servers; names of their secrets only, never values
                 allowed = self.cfg.mcp.parsed()
                 mcp_doc = mcp_mod.build_config(allowed, stage)
@@ -201,7 +204,7 @@ class RunStartMixin:
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
                 secret_env=secrets,
                 auth_files=[(str(h), r) for h, r in credentials.auth_files(tool)],
-                env=self._agent_env(t.id, role, author),
+                env={**self._agent_env(t.id, role, author), **local_env},
             )
             root = self.runner.agent_root(spec)
             if tool != "command":

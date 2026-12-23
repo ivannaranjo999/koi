@@ -5,6 +5,7 @@ conflict, `apply_rules` tries the automatic rules first:
 
 - union files (CHANGELOG.md, `merge=union` in .gitattributes): keep both sides' lines;
 - `git.conflict_rules` ({glob, command}): generated files, take the base version and rebuild it;
+- docs (Markdown, reStructuredText, AsciiDoc): keep both sides' changes when they do not contradict (`docmerge`);
 - lockfiles (package-lock.json, yarn.lock, poetry.lock, uv.lock, Cargo.lock): take the base version and
   regenerate it with the package manager, only if that tool is installed where commands run.
 
@@ -23,7 +24,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import Callable
 
-from koi import gitops
+from koi import docmerge, gitops
 
 RunFn = Callable[[Path, str, int], tuple[int, str]]
 
@@ -70,6 +71,24 @@ def _take_base_and_run(ws: Path, path: str, command: str, run: RunFn, timeout_s:
     return False
 
 
+def _merge_doc(ws: Path, path: str) -> bool:
+    """Merge a conflicted text document from its three index stages and stage it; False (nothing changed) when the
+    two sides contradict, or one is missing or not UTF-8."""
+    if not docmerge.is_doc(path) or _stages(ws, path) != {"1", "2", "3"}:
+        return False
+    sides = [subprocess.run(["git", "show", f":{n}:{path}"], cwd=ws, capture_output=True).stdout for n in (1, 2, 3)]
+    try:
+        merged = docmerge.merge(*(s.decode("utf-8") for s in sides))
+    except UnicodeDecodeError:
+        return False
+    target = ws / path
+    if merged is None or has_markers(merged) or target.is_symlink() or not target.is_file():
+        return False
+    target.write_bytes(merged.encode("utf-8"))
+    gitops.git("add", "--", path, cwd=ws)
+    return True
+
+
 def _rule_for(path: str, rules: list[dict[str, str]]) -> dict[str, str] | None:
     for rule in rules:
         if fnmatch.fnmatch(path, rule["glob"]) or fnmatch.fnmatch(PurePosixPath(path).name, rule["glob"]):
@@ -88,6 +107,9 @@ def apply_rules(ws: Path, files: list[str], rules: list[dict[str, str]], run: Ru
         rule = _rule_for(path, rules)
         if rule and _take_base_and_run(ws, path, rule["command"], run, timeout_s):
             result.applied.append((path, f"rule: {rule['command']}"))
+            continue
+        if not rule and _merge_doc(ws, path):
+            result.applied.append((path, "docs: both sides kept"))
             continue
         lock = LOCKFILES.get(PurePosixPath(path).name)
         if lock and not rule:

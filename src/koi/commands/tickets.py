@@ -11,7 +11,7 @@ from koi import prompt
 from koi.board import Board
 from koi.board import normalize_id
 from koi import cli
-from koi.commands import data_todo
+from koi.commands import answers_cmd, data_todo
 
 
 def _idea_flow(args) -> tuple[str, str | None, int] | None:
@@ -142,6 +142,8 @@ def cmd_set_status(args, status: str, note: str) -> int:
 
 
 def cmd_actions(args) -> int:
+    if answers_cmd.handles(args):
+        return answers_cmd.run(args)
     if data_todo.handles(args):
         return data_todo.run(args)
     cfg = cli._cfg(args)
@@ -174,7 +176,7 @@ def cmd_actions(args) -> int:
 
     rows = ops.open_human_actions(board) + data_todo.rows(cfg)
     if not rows:
-        return textfmt.empty("Nothing to do: no open human actions.")
+        return answers_cmd.show_open(board, args)
     if getattr(args, "verbose", False):
         for t, a in rows:
             print(textfmt.kv([("Ticket", t.id), ("Action", a["id"]), ("Blocking", "yes" if a.get("blocking") else "no"),
@@ -184,7 +186,7 @@ def cmd_actions(args) -> int:
                             [(t.id, a["id"], "yes" if a.get("blocking") else "no", a.get("what", ""))
                              for t, a in rows], flex=3))
     print("\nDetails: koi todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
-    return 0
+    return answers_cmd.show_open(board, args, after_actions=True)
 
 
 def cmd_retry(args) -> int:
@@ -339,7 +341,7 @@ def cmd_ls(args) -> int:
         print("\n".join(t.id for t in rows))
         return 0
     snap = queue_mod.load(store)
-    notes = _queue_notes(snap)
+    notes = answers_cmd.with_waits(_queue_notes(snap), rows)
     if args.json:
         print(json.dumps([{"id": t.id, "status": t.status, "priority": t.priority, "kind": t.kind,
                            "title": t.title, "parent": t.meta.get("parent"), "note": notes.get(t.id, "")}

@@ -88,12 +88,14 @@ def warnings(cfg, store) -> list[str]:
 
 def in_flight(cfg, store, board, all_open: bool = False) -> str:
     from koi import queue as queue_mod
+    from koi.commands.answers_cmd import with_waits
     from koi.commands.tickets import _ls_rank, _queue_notes
 
     notes = _queue_notes(queue_mod.load(store))
     for r in store.active_runs():
         notes[r["ticket_id"]] = f"running: {r['role']} (run {r['id']})"
     rows = [t for t in board.tickets() if t.status != "done" and (all_open or t.status not in QUIET)]
+    notes = with_waits(notes, rows)
     rank = _ls_rank(board.statuses)
     rows.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.id))
     return table(["ID", "STATUS", "P", "KIND", "COST", "TITLE", "NOTE"],
@@ -110,8 +112,10 @@ def recent(store, n: int = 5) -> str:
 
 def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, gate_info=None, speed=None) -> str:
     from koi import ops
+    from koi.commands.answers_cmd import wait_note
+    from koi.questions import waiting
 
-    needs = ops.open_human_actions(board)
+    needs = len(ops.open_human_actions(board)) + sum(len(waiting(t)) for t in board.tickets() if wait_note(t))
     broken = board.broken()
     head = kv([
         ("Project", f"{cfg.name} ({cfg.billing.mode}, {cfg.runner.kind} runner)"),
@@ -119,7 +123,7 @@ def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, g
         ("Agents", agents_line(cfg, store, alive, gate_info, speed)),
         ("Usage", usage_line(usage, cfg)),
         ("Tickets", counts_line(board)),
-        ("Needs you", f"{len(needs)} (koi todo)" if needs else "none"),
+        ("Needs you", f"{needs} (koi todo)" if needs else "none"),
         ("Broken", [plain(b.describe_fix()) for b in broken] or None),
         ("Warnings", warnings(cfg, store) or None),
     ])

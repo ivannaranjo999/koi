@@ -186,18 +186,21 @@ class ScheduleMixin:
         return out
 
     def is_unmetered_by_claude(self, t: Ticket, role: str) -> bool:
-        """True when this ticket's next run uses a tool billed outside the Claude subscription (e.g. codex)."""
+        """True when this ticket's next run uses a tool billed outside the Claude subscription (codex, local-ai)."""
         if self.is_command_role(role):
             return False
         try:
-            return executors.get(self._tool(self._stage(t, role))).needs.billing == "api" \
-                and self._tool(self._stage(t, role)) != executors.DEFAULT
+            return self._tool_unmetered(self._tool(self._stage(t, role)))
         except executors.UnknownExecutorError:
             return False
 
-    def try_start_unmetered(self, t: Ticket, role: str) -> bool:
-        """Start a run on a non-Claude-billed tool if its own caps (budget.tool_gate) allow it."""
-        tool = self._tool(self._stage(t, role))
+    @staticmethod
+    def _tool_unmetered(tool: str) -> bool:
+        """An AI tool that never uses the Claude subscription: paid by API or free (a local server)."""
+        return tool not in (executors.DEFAULT, "command") and executors.get(tool).needs.billing in ("api", "none")
+
+    def _tool_open(self, t: Ticket, tool: str) -> bool:
+        """The tool's own caps (budget.tool_gate) allow another run; otherwise holds the ticket and says why once."""
         g = budget_mod.tool_gate(self.cfg, self.store, tool)
         if g.allowed == 0:
             if g.reason != self._tool_gate_reason.get(tool):
@@ -207,7 +210,11 @@ class ScheduleMixin:
                        clears_when=f"at {times.token(g.resume_at)}" if g.resume_at else "")
             return False
         self._tool_gate_reason.pop(tool, None)
-        return self.try_start(t, role)
+        return True
+
+    def try_start_unmetered(self, t: Ticket, role: str) -> bool:
+        """Start a run on a non-Claude-billed tool if its own caps (budget.tool_gate) allow it."""
+        return self._tool_open(t, self._tool(self._stage(t, role))) and self.try_start(t, role)
 
     @staticmethod
     def is_command_role(role: str) -> bool:
@@ -238,7 +245,7 @@ class ScheduleMixin:
             if n >= slots:
                 break
             tool = None if self.is_command_role(role) else self.fallback_tool(t, role)
-            if tool and self.try_start(t, role, tool_override=tool):
+            if tool and self._tool_open(t, tool) and self.try_start(t, role, tool_override=tool):
                 n += 1
                 routines.report(self, "fallback_tool", True, f"{t.id} {role} started on {tool}")
         return n
@@ -287,25 +294,37 @@ class ScheduleMixin:
 
     def _finish_first(self) -> list[str]:
         """Finish before starting (T-300): retry merges parked for the conflict resolver (oldest first) before
-        any new start, then return the parked ids whose next free slot stays reserved for the resolver."""
-        if not self._parked_merge or not (self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver):
+        any new start, then return the parked ids whose next free slot stays reserved for the resolver.
+        A conflicted ticket behind another merge (`_waiting_turn`) counts too, but only while a merge is being tested
+        or pushed: that ends soon, and a merge that is stuck must not keep a slot empty."""
+        if not (self._parked_merge or self._waiting_turn) or not (self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver):
             return []
         waiting = []
-        for tid in sorted(self._parked_merge, key=lambda i: (len(i), i)):
+        for tid in sorted(set(self._parked_merge) | self._waiting_turn, key=lambda i: (len(i), i)):
             try:
                 t = self.board.get(tid)
             except (KeyError, BrokenTicketError):
+                self._waiting_turn.discard(tid)
                 continue
             if t.status != "ready_to_merge" or not t.meta.get("branch"):
+                self._waiting_turn.discard(tid)
+                continue
+            parked = tid in self._parked_merge
+            if not parked and not self._is_merge_head(t, self.ship_state(t)[0] or [t]):
+                if self._merges or self._landing:
+                    waiting.append(tid)
                 continue
             if self._resolver_blocker() is None and self.store.get("paused") != "1":
                 others = [c for c, _ in self.candidates() if c.id != tid]
+                self._waiting_turn.discard(tid)  # its turn: `merge` parks it when the resolver cannot start
                 self.merge(t)
-                if tid not in self._parked_merge and others:
+                if parked and tid not in self._parked_merge and others:
                     self._decide("resolver", "start", f"resolver for {tid} starts before {others[0].id} "
                                  "(finish before starting)", tid)
             try:
-                if self.board.get(tid).status == "ready_to_merge" and tid in self._parked_merge:
+                preparing = self._merges.get(tid, {}).get("kind") == "rules"
+                if self.board.get(tid).status == "ready_to_merge" and (
+                        tid in self._parked_merge or tid in self._waiting_turn or preparing):
                     waiting.append(tid)
             except (KeyError, BrokenTicketError):
                 pass
