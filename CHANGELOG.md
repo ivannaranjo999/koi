@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). koi checks and shows it but does not fetch yet. Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
+
 ## v0.10.51 (2026-12-23)
 
 - Knowledge sources: agents can read notes from outside the repo first, e.g. the brief and decision log of an Obsidian vault (`knowledge.sources`, docs/knowledge.md). Each run gets its own copy of the text notes, so the originals never change; dotfiles, `.env` files, other file types and links are left out. `koi doctor` warns about missing or refused sources, and `koi config set` now writes lists inside a mapping (T-495).

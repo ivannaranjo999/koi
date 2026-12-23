@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 from http import HTTPStatus
-from koi import config as config_mod, deploy_config, places, prompts, paths, settings as settings_mod, settings_aliases, skills as skills_mod, yamledit
+from koi import config as config_mod, places, prompts, paths, settings as settings_mod, settings_aliases, skills as skills_mod, yamledit
 from typing import Any
 from koi.web import common
 from koi.web.common import ApiError
@@ -67,8 +67,8 @@ def settings_view(project: str | None) -> dict:
                 if row_scope == "global_default":
                     item["scope"] = "global_default"
                     item["overridden_by"] = settings_mod.overrides(s.key)
-        if s.key == deploy_config.KEY:  # runs on the host: shown, never written here (save_settings refuses it)
-            item.update(readonly=True, lines=deploy_config.lines(item["value"]))
+        if s.key in settings_mod.OWNER_ONLY:  # runs on the host: shown, never written here (save_settings refuses it)
+            item.update(readonly=True, lines=settings_mod.OWNER_ONLY[s.key].lines(item["value"]))
         items.append(item)
     out = {"scope": scope, "project": name, "restart_command": RESTART_COMMAND,
            "groups": [{"id": g, "help": h} for g, h in settings_mod.GROUPS.items()], "settings": items,
@@ -102,8 +102,9 @@ def save_settings(project: str | None, body: dict) -> dict:
     changes = {settings_aliases.canonical(k): v
                for k, v in sorted(changes.items(), key=lambda kv: kv[0] not in settings_aliases.ALIASES)}
     known = {s.key: s for s in _settings_for(project)}
-    if deploy_config.KEY in reset or deploy_config.KEY in changes:
-        raise SettingsError({deploy_config.KEY: deploy_config.REFUSAL})
+    refused = {k: m.REFUSAL for k, m in settings_mod.OWNER_ONLY.items() if k in reset or k in changes}
+    if refused:
+        raise SettingsError(refused)
     plan: dict = {}
     errors: dict[str, str] = {}
     for key in reset:
