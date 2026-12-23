@@ -162,7 +162,7 @@ class RunsMixin:
             return
 
         ok = not stats.is_error and result.get("status") == "success"
-        bad_tickets = agent_output.check_tickets(out) if ok and (role == "planner" or (role == "builder" and t.status == "backlog")) else None
+        bad_tickets = agent_output.check_tickets(out) if ok and (role == "planner" or (role == "builder" and t.origin == "backlog")) else None
         if bad_tickets:
             ok = False
         out_of_turns = False

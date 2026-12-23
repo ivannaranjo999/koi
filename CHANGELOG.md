@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-457: a ticket moves to Building as soon as a role that writes code starts on it from Ideas (the `lean` workflow's builder, or a custom workflow), so the board, `koi ls`, `koi status`, the queue and Telegram agree; a planner's ticket stays in Ideas (docs/workflow.md).
 
 ## v0.10.29 (2026-12-23)
 - T-406: new setting `planner.questions` (`auto`, `never_wait`, `always_wait`) and the shared data model for planner questions, answers and assumptions; koi does not ask these questions yet (docs/settings.md).

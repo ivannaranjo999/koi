@@ -291,7 +291,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
 
 def set_status(board: Board, tid: str, status: str, note: str) -> str:
     t = board.get(tid)
-    extra = {"return_to": t.status} if status == "paused" else {}
+    extra = {"return_to": t.origin} if status == "paused" else {}
     board.update(t.id, status=status, log=f"human: {note}", **extra)
     return f"{t.id} moved to {status}"
 

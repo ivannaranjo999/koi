@@ -8,7 +8,7 @@ from koi.workflow import default_workflow
 
 
 def tk(status, role="auto"):
-    return SimpleNamespace(id="T-1", status=status, role=role)
+    return SimpleNamespace(id="T-1", status=status, role=role, origin=status)
 
 
 def test_running_card_shows_role_and_model_of_the_run():

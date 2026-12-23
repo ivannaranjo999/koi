@@ -31,7 +31,7 @@ from koi.engine_parts.common import (  # noqa: F401  re-exports
     INFRA_OUTCOMES, INTEGRATE_STATUSES, LIMIT_TEXT, MAX_CONTINUATIONS, MAX_HOST_RESTARTS,
     MAX_INFRA_FAILURES, RESOLVER_TRIES, RISKS, StreamStats, USAGE_WARN_AFTER, _brain_areas, _child_priority,
     _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
-    integrate_statuses, parse_stream, read_result, role_for, touches_overlap,
+    integrate_statuses, parse_stream, read_result, role_for, stage_of, touches_overlap,
 )
 from koi.engine_parts.housekeeping import HousekeepingMixin
 from koi.engine_parts.hotfix import HotfixMixin
@@ -351,7 +351,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
 
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
         workflow's stage for it stands in, so built-in result handling still has somewhere to go."""
-        stage = self.cfg.workflow.get(t.status)
+        stage = stage_of(t, self.cfg.workflow)
         if role and (stage is None or (role not in stage.roles and not (role in CODING_ROLES and stage.kind != "human"))):
             stage = next((s for s in default_workflow().stages if role in s.roles), stage)
         return stage or Stage(id=t.status)
