@@ -13,14 +13,14 @@ from typing import Any
 
 import yaml
 
-from koi import effort as effort_mod, executors, mcp as mcp_mod, paths, skills as skills_mod
+from koi import effort as effort_mod, executors, local_ai, mcp as mcp_mod, paths, skills as skills_mod
 from koi.questions import MODES as QUESTION_MODES
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
 from koi.settings_aliases import fold_raw, git_section
 from koi.workflow import Workflow, parse_workflow, preset, validate
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
-SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
+SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", local_ai.KEY_ENV, "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
 # Per-project secrets kept only on Config, never put into the shared process environment.
 PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
 
@@ -294,6 +294,7 @@ class Config:
     fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)
     fallback_max_complexity: str = "small"  # largest ticket complexity that may fall back
     tool_limits: dict[str, dict[str, int]] = field(default_factory=dict)  # per-tool caps, e.g. {codex: {runs_per_day: 20}}
+    local: local_ai.LocalConfig = field(default_factory=local_ai.LocalConfig)  # the server of `tool: local-ai`
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -673,9 +674,11 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         fallback_stages=list(fallback_stages),
         fallback_max_complexity=fallback_max,
         tool_limits=tool_limits,
+        local=local_ai.build(raw.get("local")),
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
+    local_ai.validate(cfg)
     if cfg.billing.mode not in ("subscription", "api"):
         raise ValueError("billing.mode must be 'subscription' or 'api'")
     if cfg.billing.pace not in ("even", "session", "week", "burst"):
@@ -757,6 +760,10 @@ project:
   repo: {repo}
 
 tool: claude                 # the agent tool that runs the roles (claude = Claude Code); a stage's tool: overrides it
+# local:                     # tool, fallback_tool or a stage's tool: local-ai = your own OpenAI-compatible server
+#   base_url: http://localhost:11434/v1   # as seen from this machine (Ollama, llama.cpp, LM Studio, vLLM)
+#   model: qwen2.5-coder:14b # required for local-ai
+#   wire_api: chat           # chat | responses (an optional server key goes in secrets.env as KOI_LOCAL_API_KEY)
 
 billing:
   mode: {billing}            # subscription (your own Claude plan) | api (ANTHROPIC_API_KEY)

@@ -7,7 +7,8 @@ import shutil
 from pathlib import Path
 
 from koi import times
-from koi import conflicts, effort as effort_mod, gitops, prompts
+from koi import budget as budget_mod
+from koi import conflicts, effort as effort_mod, gitops, local_ai, prompts
 from koi.executors import credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
@@ -46,7 +47,9 @@ class ResolverMixin:
             return f"paused until {times.token(until)}" if until else "paused"
         if sum(r["role"] == "resolver" for r in active) >= self.cfg.roles["resolver"].max_parallel:
             return "no free resolver slot"
-        if min(self.cfg.billing.max_parallel, self.budget.gate().allowed) - len(active) <= 0:
+        gate = budget_mod.tool_gate(self.cfg, self.store, self.cfg.tool) if self._tool_unmetered(self.cfg.tool) \
+            else self.budget.gate()
+        if min(self.cfg.billing.max_parallel, gate.allowed) - len(active) <= 0:
             return "no free slot or budget"
         if self.global_free is not None and self.global_free() <= 0:
             return "no free slot (max_agents_total)"
@@ -79,7 +82,8 @@ class ResolverMixin:
         if (why := self._resolver_blocker(active)):
             self._park_merge(t, why)
             return "later"
-        model = self._resolver_model(m, tries)
+        local_model, local_env, local_secrets = local_ai.run_settings(self.cfg, self.cfg.tool)
+        model = local_model or self._resolver_model(m, tries)
         effort = self._effort(m, "resolver", self.cfg.tool, escalated=tries > 0)
         run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool, effort=effort)
         self._count_resolver_run(m.id)  # every run counts toward limits.max_resolver_runs, whatever its outcome
@@ -99,9 +103,9 @@ class ResolverMixin:
                 tools=self.cfg.roles["resolver"].tools, max_turns=self.cfg.roles["resolver"].max_turns, tool=self.cfg.tool,
                 effort=effort_mod.flag(effort),
                 max_budget_usd=self.budget.run_budget_usd(m.id),
-                secret_env=credentials.secret_env(self.cfg.tool, self.cfg.billing.mode),
+                secret_env=credentials.secret_env(self.cfg.tool, self.cfg.billing.mode) + local_secrets,
                 auth_files=[(str(h), r) for h, r in credentials.auth_files(self.cfg.tool)],
-                env=self._agent_env(m.id, "resolver", self._identity([m])[0]),
+                env={**self._agent_env(m.id, "resolver", self._identity([m])[0]), **local_env},
             )
             root = self.runner.agent_root(spec)
             (ctx / "system.md").write_text(prompts.system_prompt("resolver", self.cfg.roles_dir))

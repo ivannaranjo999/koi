@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-429: new agent tool `local-ai`: runs agents on your own OpenAI-compatible server (Ollama, llama.cpp, LM Studio, vLLM) through the Codex CLI, as the main `tool`, the `fallback_tool` while Claude is paused, or the tool of chosen stages. Set `local.model` (and `local.base_url`, `local.wire_api`); runs cost 0, never wait for the Claude usage gate and stop at `tool_limits.local-ai.runs_per_day`. Agent containers now reach the host as `host.docker.internal` on Linux too. `tool_limits` now also counts and stops fallback runs, and the merge-conflict resolver of a project on codex or local-ai follows that tool's caps instead of Claude's usage (docs/executors.md).
 
 ## v0.10.32 (2026-12-23)
 - T-393: thinking effort per role and ticket size (`models.effort.<role>.<complexity>`, passed to Claude as `--effort`). By default small tickets and testers think at `low`, large ideas and bugs at `high` for planner and builder, everything else at Claude's own level. Runs record their effort; `koi models` and the dashboard's Models view compare success, sent-back runs, cost and tokens per level and suggest changes (docs/workflow.md).

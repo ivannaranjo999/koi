@@ -7,6 +7,8 @@ from __future__ import annotations
 from koi import config as config_mod
 from koi.runners.docker import IMAGE_TOOLS, parse_tools
 
+CLI_OF = {"local-ai": "codex"}  # executors that run on another tool's CLI
+
 
 def label_tools(label: str | None) -> list[str]:
     """Tools named by a `koi.tools` label; a missing or unknown label means claude only (the Dockerfile default)."""
@@ -30,10 +32,10 @@ def label_valid(label: str | None) -> bool:
 
 
 def tools_for(cfg) -> list[str]:
-    """Image tools one project config needs (`command`, `human` and unknown executors need none)."""
+    """Image tools one project config needs (`command`, `human` and unknown executors need none; `local-ai` needs codex)."""
     names = [cfg.tool, getattr(cfg, "fallback_tool", "")]
     names += [getattr(s, "tool", None) for s in getattr(getattr(cfg, "workflow", None), "stages", [])]
-    return _ordered(n for n in names if n)
+    return _ordered(CLI_OF.get(n, n) for n in names if n)
 
 
 def needed_tools(cfgs, label: str | None) -> list[str]:

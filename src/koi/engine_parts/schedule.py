@@ -186,18 +186,21 @@ class ScheduleMixin:
         return out
 
     def is_unmetered_by_claude(self, t: Ticket, role: str) -> bool:
-        """True when this ticket's next run uses a tool billed outside the Claude subscription (e.g. codex)."""
+        """True when this ticket's next run uses a tool billed outside the Claude subscription (codex, local-ai)."""
         if self.is_command_role(role):
             return False
         try:
-            return executors.get(self._tool(self._stage(t, role))).needs.billing == "api" \
-                and self._tool(self._stage(t, role)) != executors.DEFAULT
+            return self._tool_unmetered(self._tool(self._stage(t, role)))
         except executors.UnknownExecutorError:
             return False
 
-    def try_start_unmetered(self, t: Ticket, role: str) -> bool:
-        """Start a run on a non-Claude-billed tool if its own caps (budget.tool_gate) allow it."""
-        tool = self._tool(self._stage(t, role))
+    @staticmethod
+    def _tool_unmetered(tool: str) -> bool:
+        """An AI tool that never uses the Claude subscription: paid by API or free (a local server)."""
+        return tool not in (executors.DEFAULT, "command") and executors.get(tool).needs.billing in ("api", "none")
+
+    def _tool_open(self, t: Ticket, tool: str) -> bool:
+        """The tool's own caps (budget.tool_gate) allow another run; otherwise holds the ticket and says why once."""
         g = budget_mod.tool_gate(self.cfg, self.store, tool)
         if g.allowed == 0:
             if g.reason != self._tool_gate_reason.get(tool):
@@ -207,7 +210,11 @@ class ScheduleMixin:
                        clears_when=f"at {times.token(g.resume_at)}" if g.resume_at else "")
             return False
         self._tool_gate_reason.pop(tool, None)
-        return self.try_start(t, role)
+        return True
+
+    def try_start_unmetered(self, t: Ticket, role: str) -> bool:
+        """Start a run on a non-Claude-billed tool if its own caps (budget.tool_gate) allow it."""
+        return self._tool_open(t, self._tool(self._stage(t, role))) and self.try_start(t, role)
 
     @staticmethod
     def is_command_role(role: str) -> bool:
@@ -238,7 +245,7 @@ class ScheduleMixin:
             if n >= slots:
                 break
             tool = None if self.is_command_role(role) else self.fallback_tool(t, role)
-            if tool and self.try_start(t, role, tool_override=tool):
+            if tool and self._tool_open(t, tool) and self.try_start(t, role, tool_override=tool):
                 n += 1
                 routines.report(self, "fallback_tool", True, f"{t.id} {role} started on {tool}")
         return n
