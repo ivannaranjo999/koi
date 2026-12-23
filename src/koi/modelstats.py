@@ -91,8 +91,9 @@ def is_stuck(stats: tuple[int, int] | None) -> bool:
     return bool(stats) and stats[0] >= STUCK_MIN_RUNS and stats[0] * 2 > stats[1]
 
 
-def turn_cap(store, role: str, complexity: str, base: int, cfg, now: dt.datetime | None = None) -> tuple[int, str]:
-    """(turn cap, why) for a run. `base` (the role's max_turns) is the floor. With >= 5 finished runs of this
+def turn_cap(store, role: str, complexity: str, base: int, cfg, now: dt.datetime | None = None,
+             tool: str = "claude") -> tuple[int, str]:
+    """(turn cap, why) for a run. `base` (the role's max_turns) is the floor. With >= 5 finished runs of `tool` for this
     role and complexity in the last 60 days: ceil(1.25 * p90 turns). Runs that ran out of turns count with the
     turns they used, so the cap grows. Without history: base times a complexity factor (small 1.0, medium 1.25,
     large 1.5), plus 50% for uiux (screenshots). Never above `cfg.max_turns_cap` (0 = 3x base), never below
@@ -104,7 +105,8 @@ def turn_cap(store, role: str, complexity: str, base: int, cfg, now: dt.datetime
     since = (now - dt.timedelta(days=CAP_DAYS)).isoformat()
     turns = sorted(r[0] for r in store.db.execute(
         "SELECT num_turns FROM runs WHERE role = ? AND COALESCE(complexity, '') = ? AND num_turns > 0"
-        " AND status != 'running' AND fallback IS NULL AND started_at >= ?", (role, complexity, since)))
+        " AND status != 'running' AND fallback IS NULL AND started_at >= ? AND COALESCE(tool, 'claude') = ?",
+        (role, complexity, since, tool)))
     if len(turns) >= CAP_MIN_SAMPLES:
         p90 = turns[max(0, math.ceil(0.9 * len(turns)) - 1)]
         want, why = math.ceil(1.25 * p90), f"1.25 x p90 {p90} turns of {len(turns)} runs"
@@ -169,8 +171,8 @@ def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | 
     with judged/total runs), `picks` (what `choose` would pick now per role/complexity/risk, no explore roll) and
     `effort` (koi.effortstats).
     `bug_ids`: tickets of kind bug, they have their own effort level."""
-    from koi import effort, effortstats
-    from koi.config import TIERS
+    from koi import effort, effortstats, executors
+    from koi.config_models import TIERS, shown
 
     m = cfg.models
     lc = m.learning
@@ -193,21 +195,25 @@ def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | 
                      "damage": round(s.damage, 4) if s else None,
                      "avg_cost": round(s.avg_cost, 4) if s else None,
                      "avg_tokens": round(s.avg_tokens) if s else None})
-    models = [m.model(x) for x in TIERS]
+    agent_tools = executors.project_names()
     picks = []
     for tool, role, complexity, risk in sorted({k[:4] for k in table}):
-        if role not in cfg.roles:
+        if role not in cfg.roles or tool not in agent_tools:  # a command stage has no model to pick
             continue
+        own = getattr(cfg, "local", None) if tool == "local-ai" else None  # its default is a named model
+        models = [x or (own.model if own else "") or shown(x, tool) for x in m.names(tool)]
         cx = complexity if complexity in TIERS else m.default_complexity
         rk = risk or "normal"
         base = TIERS.index(m.routing.get(role, {}).get(cx, "medium"))
         default = max(base, TIERS.index("medium")) if rk == "sensitive" else base
         if cfg.roles[role].model != "auto":
-            model, reason = cfg.roles[role].model, f"fixed by {role} config"
+            model, reason = shown(m.fixed(cfg.roles[role].model, tool), tool), f"fixed by {role} config"
         else:
             model, reason = models[default], f"default routing: too few samples (needs {lc.min_samples} judged runs) → {models[default]}"
             if not lc.enabled:
                 reason = f"default routing: learning is off → {models[default]}"
+            elif not m.can_learn(tool):
+                reason = f"default routing (learning off: {tool} tiers share one model) → {models[default]}"
             else:
                 c = choose(table, tool, role, complexity, rk if risk else risk, models, default, lc, stuck=stuck)
                 if c is not None:

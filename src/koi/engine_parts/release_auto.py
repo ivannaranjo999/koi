@@ -91,7 +91,7 @@ class AutoReleaseMixin:
 
         try:
             fn = self.release_model_fn or release_mod.ask_model
-            answer = release_mod.parse_answer(fn(prompt, self.cfg.models.small))
+            answer = release_mod.parse_answer(fn(prompt, self.cfg.models.model("small")))
         except Exception as e:  # timeouts, missing CLI, bad JSON: never release on an error
             return False, f"model call failed ({type(e).__name__}); waiting"
         if answer is None:

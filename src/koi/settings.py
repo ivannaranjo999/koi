@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, effort as effort_mod, executors, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, effort as effort_mod, executors, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, settings_models, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -68,7 +68,8 @@ NOT_SETTINGS = {
     ("RoleConfig", "tools"): "tool allow-lists: edit with `koi config edit`",
     ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
     ("ModelsConfig", "effort"): "generated keys models.effort.<role>.<complexity>",
-    ("ModelsConfig", "learning"): "generated keys models.learning.<name> (see _LEARNING)",
+    ("ModelsConfig", "learning"): "generated keys models.learning.<name> (see settings_models.py)",
+    ("ModelsConfig", "tools"): "generated keys models.tools.<tool>.<tier>",
     ("GitConfig", "conflict_rules"): "list of {glob, command} mappings: edit with `koi config edit`",
 }
 
@@ -148,6 +149,8 @@ def label_for(key: str) -> str:
         return f"{parts[1].capitalize()}: {parts[2].replace('_', ' ')}"
     if key.startswith("models.routing.") and len(parts) == 4:
         return f"{parts[2].capitalize()}, {parts[3]} tickets: model tier"
+    if key.startswith("models.tools.") and len(parts) == 4:
+        return f"{parts[2].capitalize()}: {parts[3]} model"
     if key.startswith("models.effort.") and len(parts) == 4:
         return f"{parts[2].capitalize()}, {'bugs' if parts[3] == effort_mod.BUG else parts[3] + ' tickets'}: thinking effort"
     text = " ".join(parts[1:] if len(parts) > 1 else parts).replace("_", " ")
@@ -184,18 +187,6 @@ _GLOBAL = {
     "dashboard_lan_hostname": ("str", "general", "optional extra name for the LAN dashboard, e.g. mypc.local", {}),
     "dashboard_device_days": ("int", "general", "days a paired device stays signed in", {"min": 1, "max": 365}),
     "tick_seconds": ("int", "limits", "seconds between supervisor ticks", {"min": 1}),
-}
-
-_LEARNING: dict[str, tuple] = {
-    "enabled": ("bool", "models", "learn from past runs which model is good enough per kind of work", {}),
-    "max_worse": ("float", "models", "a cheaper model may score this far below the best one (success rate)",
-                  {"min": 0, "max": 1}),
-    "min_samples": ("int", "models", "judged runs a model needs before the history counts", {"min": 1}),
-    "explore_rate": ("float", "models", "chance to try one tier below the default (never on sensitive tickets)",
-                     {"min": 0, "max": 1}),
-    "half_life_days": ("float", "models", "older runs count half as much every this many days", {"min": 0.1}),
-    "damage_weight": ("float", "models", "how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)",
-                      {"min": 0, "max": 1}),
 }
 
 _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
@@ -304,9 +295,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "integrate_early": ("bool", "git", "after each merge, merge the work branch into in-flight branches", {}),
     }),
     "models": (config_mod.ModelsConfig, {
-        "small": ("str", "models", "model of the small tier", {}),
-        "medium": ("str", "models", "model of the medium tier", {}),
-        "large": ("str", "models", "model of the large tier", {}),
+        "small": ("str", "models", "Claude model of the small tier", {}),
+        "medium": ("str", "models", "Claude model of the medium tier", {}),
+        "large": ("str", "models", "Claude model of the large tier", {}),
         "default_complexity": ("enum", "models", "complexity of tickets the planner has not rated",
                                {"choices": config_mod.TIERS}),
         "escalate": ("bool", "models", "failed attempts or rejections move the next run up a tier", {}),
@@ -460,21 +451,7 @@ def _build_registry() -> dict[str, Setting]:
         for name, spec in specs.items():
             key = settings_aliases.canonical(f"{section}.{name}")
             add(key, "project", spec, _default(cls, name))
-    for name, spec in _LEARNING.items():
-        add(f"models.learning.{name}", "project", spec, _default(config_mod.LearningConfig, name))
-    routing = config_mod._default_routing()
-    for role in config_mod.ROLES:
-        for complexity in config_mod.TIERS:
-            out.append(Setting(f"models.routing.{role}.{complexity}", "project", "enum", routing[role][complexity],
-                               "model tier this role uses for tickets of this complexity", "models",
-                               choices=config_mod.TIERS, family="models.routing.<role>.<complexity>"))
-    for role, row in effort_mod.default_table().items():
-        for size, level in row.items():
-            out.append(Setting(f"models.effort.{role}.{size}", "project", "enum", level,
-                               "how hard this role thinks on tickets of this complexity (`claude --effort`; other tools ignore it); "
-                               "`default` passes nothing. `bug` exists for planner and builder and replaces the size for bug "
-                               "tickets. Sensitive tickets and escalated runs never go below `default`", "models",
-                               choices=effort_mod.LEVELS, family="models.effort.<role>.<complexity>"))
+    out += settings_models.build(Setting)
     for role in config_mod.ROLES:
         base = config_mod.DEFAULT_ROLES[role]
         for name, spec in _ROLE_FIELDS.items():

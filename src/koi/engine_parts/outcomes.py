@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, gitops
+from koi import codesize, executors, gitops
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -176,7 +176,8 @@ class OutcomesMixin:
         if not m.escalate:
             return None
         used = str(run["model"] or "")
-        idx = next((i for i, x in enumerate(TIERS) if m.model(x) == used), None)
+        names = m.names(dict(run).get("tool") or executors.DEFAULT)
+        idx = names.index(used) if used in names else None
         if idx is None or idx >= len(TIERS) - 1:
             return None
         if str(t.meta.get("model") or "auto") != "auto" or self.cfg.roles[role].model != "auto":
@@ -185,7 +186,7 @@ class OutcomesMixin:
         floors[role] = TIERS[idx + 1]
         fw = dict(t.meta.get("floor_why") or {}) if isinstance(t.meta.get("floor_why"), dict) else {}
         fw[role] = "out of turns without progress"
-        return floors, fw, m.model(TIERS[idx + 1]), used
+        return floors, fw, names[idx + 1] or "the tool's default model", used
 
     def _after_coding(self, t: Ticket, result: dict, workdir: Path, run_id: int, role: str | None = None) -> None:
         role = role or t.role
