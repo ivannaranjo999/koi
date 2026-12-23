@@ -140,12 +140,6 @@ class QueueStateMixin:
         try:
             self._merge_holds()
             tickets = self.board.tickets()
-            runs = [{"ticket_id": r["ticket_id"], "role": r["role"], "since": r["started_at"],
-                     "model": "no AI" if self.is_command_role(r["role"]) else r["model"]}
-                    for r in self.store.active_runs()]
-            for t in tickets:  # a full check runs in the background pool: no AI, no run row
-                if t.id in self._checks and all(x["ticket_id"] != t.id for x in runs):
-                    runs.append({"ticket_id": t.id, "role": "check", "since": None, "model": "no AI"})
             line = self._merge_line(tickets)  # before the snapshot: it numbers the `check_waiting` reasons
             until = None
             try:
@@ -154,12 +148,14 @@ class QueueStateMixin:
                 pass
             now = dt.datetime.now(dt.timezone.utc).isoformat()
             snap = queue_mod.snapshot(
-                tickets, runs, self.reasons, self.ranked, now,
+                tickets, self.activities(), self.reasons, self.ranked, now,
                 {"agents_max": self.cfg.billing.max_parallel, "started": self.started_tick,
+                 "slots_used": len(self.store.active_runs()),
                  "changes_at": until.isoformat() if until and until > dt.datetime.now(dt.timezone.utc) else None,
                  "statuses": [s.id for s in self.cfg.workflow.stages if s.id != END],
                  "active": self.active})
             snap["merge_queue"] = line
             self.store.set("queue", json.dumps(snap))
+            self._shows_queue = True
         except Exception as e:
             self.store.event("queue_error", f"{type(e).__name__}: {e}")

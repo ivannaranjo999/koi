@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import threading
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Callable
 
@@ -212,6 +213,16 @@ def _workers(engine) -> dict:
     return engine.__dict__.setdefault("_job_workers", {})
 
 
+def working(engine) -> list[tuple[str, str]]:
+    """(name, start time) of the jobs whose worker thread runs right now (`Engine.activities`)."""
+    return [(name, _iso(started)) for name, (_, started, th, _) in _workers(engine).items() if th.is_alive()]
+
+
+def forget_workers(engine) -> None:
+    """koi stops: the worker threads end with the process and nobody collects them."""
+    _workers(engine).clear()
+
+
 def _collect(engine, now: dt.datetime) -> str | None:
     """Store the outcome of worker jobs that ended (or ran out of time); a failure is told to the person."""
     text = None
@@ -225,9 +236,10 @@ def _collect(engine, now: dt.datetime) -> str | None:
     return text
 
 
-def run_due(engine, now: dt.datetime | None = None) -> str | None:
+def run_due(engine, now: dt.datetime | None = None, showing: Callable | None = None) -> str | None:
     """Run the first due job (at most one; beside active agent runs only an `alongside` job). Returns the event text
-    of a job that ended, or None."""
+    of a job that ended, or None. `showing(kind, name=...)`: a context manager around a run that holds the loop, so the
+    queue lists it (`Engine.showing`); worker jobs are listed through `working`."""
     now = now or utcnow()
     ended = _collect(engine, now)
     if not engine.cfg.jobs.enabled or _any_running(engine, now):
@@ -237,7 +249,8 @@ def run_due(engine, now: dt.datetime | None = None) -> str | None:
         if (busy and not job.alongside) or not due(engine, job, now):
             continue
         if not job.alongside:
-            return _run(engine, job, now)
+            with showing("job", name=job.name) if showing else nullcontext():
+                return _run(engine, job, now)
         _workers(engine)[job.name] = (job, now, *_start(engine, job, now))
         return ended
     return ended

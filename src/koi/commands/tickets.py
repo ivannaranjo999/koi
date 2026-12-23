@@ -240,7 +240,8 @@ def _queue_notes(snap: dict | None) -> dict[str, str]:
         return notes
     g = queue_mod._g
     for r in g(snap, "running", []) or []:
-        notes[str(g(r, "id"))] = f"running: {g(r, 'role') or '-'}" + (f" ({g(r, 'model')})" if g(r, "model") else "")
+        if g(r, "ticket", g(r, "id")):  # agents come first; work without a ticket (a deploy) has no row here
+            notes.setdefault(str(g(r, "id")), f"running: {g(r, 'role') or '-'}" + (f" ({g(r, 'model')})" if g(r, "model") else ""))
     for e in g(snap, "next", []) or []:
         notes.setdefault(str(g(e, "id")), f"next #{g(e, 'rank', '-')}")
     for grp in g(snap, "waiting", []) or []:

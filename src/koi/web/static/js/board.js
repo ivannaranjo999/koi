@@ -46,6 +46,9 @@ function qNowSentence(now){
   let t = now.agents_max!=null ? `${used} of ${now.agents_max} agents in use` : `${used} agent${used===1?"":"s"} in use`;
   return t;
 }
+function qWork(now){  // what runs without AI, counted apart from the agents: "1 check, 2 merges" (T-441)
+  return Object.entries((now||{}).work||{}).map(([k,n])=>`${n} ${k.replace(/_/g," ")}${n===1?"":/(s|sh|ch|x)$/.test(k)?"es":"s"}`).join(", ");
+}
 function qDetail(e){
   const kids = [el("p",{class:"muted small"}, Q_RULE)];
   const key = e.key || {}, parts = Object.keys(key).map(k=>`${Q_PART[k]||k}: ${key[k]}`);
@@ -57,7 +60,7 @@ function qDetail(e){
 function qRow(name, e, lead, ...after){
   const open = (ev)=>{ ev.preventDefault(); ev.stopPropagation(); openTicket(name, e.id); };
   return el("details",{class:"qrow","data-id":e.id},
-    el("summary",{}, lead||null, el("a",{class:"id",href:"#",onclick:open}, e.id), " ", el("span",{class:"qt"}, e.title||""), " ",
+    el("summary",{}, lead||null, e.ticket===null ? el("span",{class:"id"}, e.id) : el("a",{class:"id",href:"#",onclick:open}, e.id), " ", el("span",{class:"qt"}, e.title||""), " ",
       e.role ? el("span",{class:"tag"}, e.role) : null,
       ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)), ...after),
     el("div",{class:"qdet"}, ...qDetail(e)));
@@ -82,7 +85,7 @@ function renderQueue(name, snap){
   box.replaceChildren();
   if (!snap){ box.append(emptyState("No queue yet. It appears after koi's next tick.")); return; }
   const now = snap.now || {};
-  box.append(el("p",{class:"qnow"}, ...timeNodes(qNowSentence(now)), now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
+  box.append(el("p",{class:"qnow"}, ...timeNodes(qNowSentence(now)), qWork(now) ? el("span",{class:"qwork"}, ` · without AI: ${qWork(now)}`) : null, now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
   const strip = el("ol",{class:"qstrip","aria-label":"Pipeline"});
   for (const s of snap.stages||[]){
     const gates = s.gates||[];
@@ -93,7 +96,7 @@ function renderQueue(name, snap){
   const run = snap.running||[], nxt = snap.next||[], wait = snap.waiting||[];
   const sec1 = el("section",{class:"qsec"}, el("h3",{}, "Running now"));
   if (!run.length) sec1.append(el("p",{class:"muted small"}, "Nothing is running."));
-  for (const e of run) sec1.append(qRow(name, e, null, el("span",{class:"tag"}, e.model||"no AI"), e.since ? relEl(e.since) : null));
+  for (const e of run) sec1.append(qRow(name, e, null, el("span",{class:"tag"+(e.ai===false?" work":"")}, e.model||"no AI"), e.since ? relEl(e.since) : null));
   box.append(sec1);
   if (Array.isArray(snap.merge_queue)){  // missing in a snapshot of an older koi
     const secM = el("section",{class:"qsec qmerge"}, el("h3",{}, "Merge queue"));
@@ -202,6 +205,7 @@ async function renderProject(cached){
           t.status==="needs_human" ? el("span",{class:"tag warn"+(t.waiting_since?" since":"")}, t.waiting_since ? sinceNodes("waits for your answer since ", t.waiting_since) : "waiting for you") : null,
           t.waits_ok ? el("span",{class:"tag warn"}, "waits for your OK") : null,
           t.role_tag ? el("span",{class:"tag"+(t.run?" live":"")}, t.role_tag) : null,
+          t.work ? el("span",{class:"tag work",title:"Runs now, without AI"}, `${t.work.label} · no AI`) : null,
           t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
           t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,
           t.proof>0 ? el("span",{class:"tag ok",title:`${t.proof} proof file(s)`}, "proof")
@@ -209,7 +213,7 @@ async function renderProject(cached){
           t.cost ? el("span",{class:"tag"}, money(t.cost)) : null,
           t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
           t.merge_stage ? el("span",{class:"tag merge-"+t.merge_stage.stage, title:"Merge queue"}, t.merge_stage.label) : null,
-          t.merge_stage && t.merge_stage.no_ai ? el("span",{class:"tag"}, "no AI") : null,
+          t.merge_stage && t.merge_stage.no_ai && !t.work ? el("span",{class:"tag"}, "no AI") : null,
           t.replans ? el("span",{class:"tag"}, `re-planned ${t.replans}×`) : null)));
     }
     if (!ts.length && !(st==="done" && d.tickets.some(t=>t.status==="done"))) cards.append(el("div",{class:"muted small"},"—"));

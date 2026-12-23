@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import conflicts, gitops, sweep
+from koi import conflicts, gitops, jobs, sweep
 from koi.board import Ticket
 
 
@@ -321,3 +321,5 @@ class MergeMixin:
         for c in self._merges.values():  # tickets stay ready_to_merge: the next start merges them again
             shutil.rmtree(c["ws"], ignore_errors=True)
         self._merges.clear()
+        jobs.forget_workers(self)
+        self.show_running()  # nothing of it runs any more: koi status must not say so while koi is stopped

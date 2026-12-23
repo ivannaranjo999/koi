@@ -114,13 +114,15 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .blocked textarea{width:100%;min-height:90px;box-sizing:border-box;margin:6px 0}
 .tag.warn{color:var(--warn);border-color:var(--warn-line)}
 .tag.live{color:var(--ok);border-color:var(--ok-line);animation:pulse 1.6s infinite}
+.tag.work{color:var(--info);border-color:var(--info)}
+.tk .tag.work{animation:pulse 1.6s infinite}
 .tag.merge-tests{color:var(--ok);border-color:var(--ok-line)}
 .tag.merge-landing{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
 .tag.merge-resolver{color:var(--warn);border-color:var(--warn-line)}
 @keyframes fresh{from{background:var(--fresh)}to{background:transparent}}
 .fresh td{animation:fresh 3s ease-out}
 @keyframes pulse{50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.tag.live{animation:none}.proj{transition:none}.fish{animation:none!important}}
+@media (prefers-reduced-motion:reduce){.tag.live,.tk .tag.work{animation:none}.proj{transition:none}.fish{animation:none!important}}
 .agent{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--panel)}
 .agent .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .fish{display:inline-block;animation:swim 3s ease-in-out infinite}

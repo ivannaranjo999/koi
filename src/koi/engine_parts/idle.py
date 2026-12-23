@@ -294,7 +294,7 @@ class IdleMixin:
     def run_idle_jobs(self) -> None:
         """Free housekeeping (koi.jobs) when nothing else is going on; never raises."""
         try:
-            jobs.run_due(self)
+            jobs.run_due(self, showing=self.showing)
         except Exception:
             self.notify(f"{self.cfg.name}: idle job error: {traceback.format_exc(limit=3)}", kind="error")
 
