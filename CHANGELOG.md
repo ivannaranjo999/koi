@@ -2,6 +2,11 @@
 
 ## Unreleased
 - T-407: the planner works alone by default: it interviews itself, writes its guesses as assumptions into the ticket and goes on. Only a question where a wrong guess is costly or permanent makes that one ticket wait for you, with one notification and no timeout. An answer that differs from the default sends the ticket back to the planner, or files a follow-up ticket when the work is already done (docs/workflow.md).
+- T-450: first part of kAI, the assistant for using koi: its home folder `~/.koi/kai` (brief and Claude Code settings that pre-approve only read-only koi commands) and the machine-wide setting `kai.model` (default `opus`). koi's docs now ship in the installed package (docs/kai.md).
+
+## v0.10.30 (2026-12-23)
+- Fixed: a run that ends on Claude's usage limit ("You've hit your 5-hour limit") is no longer counted as a failed attempt. koi recognises Claude's own limit signal instead of only the wording, pauses until that limit resets, and the ticket continues by itself; before, tickets used up their attempts in seconds and landed in Needs you.
+- koi also reads the usage that running agents report. `/usage` can lag behind by many minutes, so koi could run past the part of the window kept for you (`billing.reserve_for_me`). When a window has just ended, koi waits a minute instead of pausing and resuming several times.
 
 ## v0.10.29 (2026-12-23)
 - T-406: new setting `planner.questions` (`auto`, `never_wait`, `always_wait`) and the shared data model for planner questions, answers and assumptions; koi does not ask these questions yet (docs/settings.md).

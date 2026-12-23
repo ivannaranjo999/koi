@@ -2,7 +2,7 @@
 dashboard. Pure and importable (no CLI or web code).
 
 Scopes and files (all under KOI_HOME, see paths.py):
-    global          config/koi.yaml                 keys without a dot, e.g. `max_agents_total`
+    global          config/koi.yaml                 machine-wide keys, e.g. `max_agents_total`, `kai.model`
     project         config/projects/<n>.yaml        dotted keys, e.g. `billing.max_parallel`
     global_default  config/koi.yaml, under `defaults:`  any project key except PROJECT_ONLY: the machine-wide
                     default every project inherits (a project's own value wins)
@@ -59,6 +59,7 @@ GROUPS = {
     "jobs": "idle jobs: free housekeeping when no agent is running",
     "planner": "questions the planner asks you",
     "general": "dashboard, where projects live, project on/off",
+    "kai": "kAI, the assistant for using koi",
 }
 
 # dataclass fields that deliberately have no Setting (the coverage test reads this)
@@ -114,7 +115,7 @@ LABELS = {
     "max_agents_total": "Agents at once (all projects)", "projects_root": "Projects folder", "dashboard": "Start dashboard",
     "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",
     "dashboard_lan": "Dashboard on the LAN", "dashboard_lan_bind": "LAN address", "dashboard_lan_hostname": "LAN host name",
-    "dashboard_device_days": "Paired device days", "tick_seconds": "Seconds between ticks",
+    "dashboard_device_days": "Paired device days", "kai.model": "kAI model", "tick_seconds": "Seconds between ticks",
     "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
     "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.pace_week_full": "Week: full speed up to", "billing.pace_week_slow": "Week: wait beyond", "billing.slow_band": "Slow-down band",
@@ -427,6 +428,8 @@ def _build_registry() -> dict[str, Setting]:
 
     for name, spec in _GLOBAL.items():
         add(name, "global", spec, _default(config_mod.GlobalConfig, name))
+    add("kai.model", "global", ("str", "kai", "Claude model of the kAI assistant, e.g. opus or sonnet", {}),
+        _default(config_mod.KaiConfig, "model"))
     out.append(Setting("project.enabled", "project", "bool", _default(config_mod.Config, "enabled"),
                        "koi works on this project (false: it is skipped)", "general"))
     out.append(Setting("project.repo", "project", "path", None, "the project's git repository (required)",

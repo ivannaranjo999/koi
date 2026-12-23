@@ -12,6 +12,7 @@ Layout (KOI_HOME, default ~/.koi):
     projects/<n>/roles/          role prompt overrides and custom roles (`koi role`)
     state/koi.db, state.json, devices.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
     state/projects/<n>/koi.db, runs/
+    kai/                          kAI's home (mode 700): brief, Claude Code settings and chats (`koi.kai`)
 
 Standard library only.
 """
@@ -59,6 +60,11 @@ def skills_dir() -> Path:
 
 def project_env(name: str) -> Path:
     return projects_config_dir() / f"{name}.env"
+
+
+def kai_home() -> Path:
+    """HOME of the kAI assistant: its brief, Claude Code settings and chat history."""
+    return home() / "kai"
 
 
 # ---------------------------------------------------------------- projects/
