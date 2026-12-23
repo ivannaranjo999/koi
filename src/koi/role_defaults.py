@@ -21,7 +21,9 @@ DEFAULT_ROLES: dict[str, RoleConfig] = {
     "builder": RoleConfig("auto", 2, 60, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
     "programmer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
     "uiux": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "reviewer": RoleConfig("auto", 2, 15, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)"]),
+    # no whole shell: read-only commands, plus the project's test command (role_shell.tools_for)
+    "reviewer": RoleConfig("auto", 2, 25, ["Read", "Glob", "Grep", "Write", *(f"Bash({c}:*)" for c in (
+        "git log", "git show", "git diff", "git status", "cat", "ls", "head", "tail", "wc", "grep", "echo"))]),
     "tester": RoleConfig("auto", 1, 15, ["Read", "Glob", "Grep", "Write", "Bash"]),
     # resolves merge conflicts in koi's merge workspace (auto-merge); see conflicts.py
     "resolver": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),

@@ -11,6 +11,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
+from koi import role_shell
+
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
 
 # Roles whose file is the whole system prompt (no `_common.md`: no tickets, documentation or brain duties).
@@ -122,7 +124,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
                 followups: bool = False, continued: bool = False,
                 proof: tuple[str, str] | None = None, has_data: bool = False,
-                data_is_original: bool = False, app_url: str | None = None) -> str:
+                data_is_original: bool = False, app_url: str | None = None,
+                commands: Sequence[str] | None = None) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -199,6 +202,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     elif browser is False:
         lines += ["", "This agent image has no `koi-shot`: do not plan or promise screenshot checks; "
                       "raise one human action for a visual check."]
+    if commands:  # only roles without the whole shell: other prompts stay byte for byte
+        lines += ["", role_shell.prompt_line(commands)]
     if followups:  # only for the last AI stage: other prompts stay byte for byte
         lines += ["", "Optional: if you saw real problems in the project's code outside this ticket, list them as "
                       "`followups` in result.json: up to 5 of `{\"title\", \"why\", \"where\", \"kind\": "
