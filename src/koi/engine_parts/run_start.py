@@ -13,12 +13,13 @@ from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, prompts
+from koi import paths, proof
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.runners import RunSpec
 from koi.workflow import END
-from koi.engine_parts.common import _now
+from koi.engine_parts.common import CODING_ROLES, _now
 
 
 class RunStartMixin:
@@ -149,6 +150,11 @@ class RunStartMixin:
                     shutil.rmtree(ctx / "skeleton", ignore_errors=True)
                     self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
             has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
+            if role in ("reviewer", "tester"):
+                try:
+                    proof.copy_latest(paths.proofs_dir(self.cfg.name) / t.id, ctx / "proof")
+                except Exception as e:  # noqa: BLE001  never stops a run
+                    self.store.event("proof_error", f"could not copy proof: {e}", t.id)
             if has_diff:
                 (ctx / "diff.patch").write_text(gitops.diff(workdir / "repo"))
 
@@ -200,6 +206,8 @@ class RunStartMixin:
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     skills=[(s.name, s.description) for s in run_skills], browser=browser,
                                     followups=prompts.is_last_ai_stage(self.cfg.workflow, stage.id),
+                                    proof=None if self.cfg.proof.mode == "off" or role not in CODING_ROLES
+                                    else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))

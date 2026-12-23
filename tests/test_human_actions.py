@@ -38,6 +38,7 @@ def agent(actions):
 
 
 def make(cfg, actions):
+    cfg.proof.mode = "off"  # this agent leaves no proof; the gate has its own tests
     store = Store(cfg.db_path)
     sent = []
     e = Engine(cfg, runner=FakeRunner(agent(actions)), budget=FixedBudget(),

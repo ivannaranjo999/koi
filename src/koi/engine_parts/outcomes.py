@@ -112,6 +112,9 @@ class OutcomesMixin:
             reason = " ".join(str(meta.get("split_reason") or "").split())[:300]
             if reason:
                 extra["split_reason"] = reason
+            no_proof = meta.get("no_proof")
+            if isinstance(no_proof, str) and no_proof.strip():
+                extra["no_proof"] = " ".join(no_proof.split())[:300]
             nt = self.board.create(
                 str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
                 priority=prio, parent=parent.id,
@@ -216,7 +219,7 @@ class OutcomesMixin:
         fw[role] = "out of turns without progress"
         return floors, fw, m.model(TIERS[idx + 1]), used
 
-    def _after_coding(self, t: Ticket, result: dict, workdir: Path) -> None:
+    def _after_coding(self, t: Ticket, result: dict, workdir: Path, run_id: int) -> None:
         if t.meta.get("continuations"):
             self.board.update(t.id, continuations=0)
         branch = t.meta.get("branch")
@@ -228,12 +231,15 @@ class OutcomesMixin:
         if count == 0:
             self._fail(t, t.role, "finished without any commits")
             return
+        self._collect_proof(t, t.role, run_id, workdir / "out", result)
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]
             self._decay_floor(t, t.role)
             self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{t.role}: {count} commit(s) on {branch}, {nxt} continues")
+            return
+        if not self._proof_gate(t, t.role):
             return
         self._size_check(t, base, branch)
         skip = self._solo_skip(t)

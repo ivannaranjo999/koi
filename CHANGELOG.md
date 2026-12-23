@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-
+- T-416: koi now enforces proof before review (`proof.mode`, default `require`): a coding run without proof in `out/proof/` / `out/shots/` or a `no_proof` reason counts as a failed attempt; reviewer and tester see the proof in `ctx/proof/`, and agent prompts say how to run the product.
 ## v0.10.18 (2026-12-23)
 - T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
 - T-424: `koi config ls` groups settings into the six places (`--place P` shows one) and marks values koi works out itself (the check command) as `detected`.
