@@ -61,6 +61,8 @@ def test_every_dataclass_field_has_a_setting():
         for c in config_mod.TIERS:
             if f"models.routing.{role}.{c}" not in settings.REGISTRY:
                 missing.append(f"models.routing.{role}.{c}")
+            if f"models.effort.{role}.{c}" not in settings.REGISTRY:
+                missing.append(f"models.effort.{role}.{c}")
     assert "project.enabled" in settings.REGISTRY
     for name in config_mod.SECRET_NAMES:
         assert settings.REGISTRY[name].secret

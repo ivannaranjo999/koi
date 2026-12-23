@@ -163,9 +163,13 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
     return None
 
 
-def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | None = None) -> dict:
+def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | None = None,
+           bug_ids: set[str] = frozenset()) -> dict:
     """What has been learned, for `koi models` and the dashboard: `rows` (one per tool/role/complexity/risk/model
-    with judged/total runs) and `picks` (what `choose` would pick now per role/complexity/risk). No explore roll."""
+    with judged/total runs), `picks` (what `choose` would pick now per role/complexity/risk, no explore roll) and
+    `effort` (koi.effortstats).
+    `bug_ids`: tickets of kind bug, they have their own effort level."""
+    from koi import effort, effortstats
     from koi.config import TIERS
 
     m = cfg.models
@@ -208,9 +212,11 @@ def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | 
                 c = choose(table, tool, role, complexity, rk if risk else risk, models, default, lc, stuck=stuck)
                 if c is not None:
                     model, reason = models[max(c.tier, default) if rk == "sensitive" else c.tier], c.reason
+        level = effort.pick(m.effort, role, cx, sensitive=rk == "sensitive") if tool == "claude" else None
         picks.append({"tool": tool, "role": role, "complexity": complexity, "risk": risk,
-                      "model": model, "reason": reason})
-    return {"rows": rows, "picks": picks, "learning": lc.enabled, "min_samples": lc.min_samples}
+                      "model": model, "effort": level, "reason": reason})
+    return {"rows": rows, "picks": picks, "learning": lc.enabled, "min_samples": lc.min_samples,
+            "effort": effortstats.report(store, cfg, bug_ids, now)}
 
 
 def report_text(rep: dict, role: str | None = None) -> str:

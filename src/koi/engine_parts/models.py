@@ -6,7 +6,7 @@ import datetime as dt
 import random
 from typing import Any
 
-from koi import damage_report, executors, modelstats
+from koi import damage_report, effort, executors, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import Stage
@@ -151,6 +151,13 @@ class ModelsMixin:
         except Exception as e:  # noqa: BLE001
             self.store.event("learning_error", f"could not read the damage of past runs: {e}")
             return {}
+
+    def _effort(self, t: Ticket, role: str, tool: str, escalated: bool = False) -> str | None:
+        """Thinking effort of a run (`models.effort`, see koi.effort); None when the tool has no such levels."""
+        if not getattr(executors.get(tool), "effort", False):
+            return None
+        return effort.pick(self.cfg.models.effort, role, self._complexity(t), bug=t.kind == "bug",
+                           sensitive=t.meta.get("risk") == "sensitive", escalated=escalated)
 
     def _explore_roll(self) -> float:
         return random.random()

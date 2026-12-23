@@ -4,9 +4,15 @@ from __future__ import annotations
 import re
 
 from koi import paths, proof, times
+from koi.effort import flag as effort_flag
 from koi.textfmt import human, kv, plain, section, table, usd, when
 
 PRIORITY = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
+
+
+def _effort(run) -> str:
+    level = effort_flag(run["effort"])
+    return f", {level} effort" if level else ""
 
 
 def _list(v) -> str:
@@ -100,7 +106,7 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
         ("Size", f"{m.get('complexity') or '-'}, risk {m.get('risk') or 'normal'}"),
         ("Role", t.role),
         ("Model", str(m.get("model") or "auto") + next(
-            (f" (last run {r['model']}: {plain(r['model_reason'])})" for r in runs if r["model_reason"]), "")),
+            (f" (last run {r['model']}{_effort(r)}: {plain(r['model_reason'])})" for r in runs if r["model_reason"]), "")),
         ("Parent", m.get("parent") or None),
         ("Depends on", _list(t.depends_on)),
         ("Branch", m.get("branch") or "-"),

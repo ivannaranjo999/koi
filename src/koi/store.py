@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS runs (
     complexity TEXT,
     risk TEXT,
     tool TEXT DEFAULT 'claude',
-    model_reason TEXT         -- why this model was chosen
+    model_reason TEXT,        -- why this model was chosen
+    effort TEXT               -- thinking effort (koi.effort); NULL = before T-393 or a tool without levels
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -108,7 +109,7 @@ class Store(McpStoreMixin, DamageStoreMixin):
             self.db.execute("ALTER TABLE runs ADD COLUMN brain INTEGER DEFAULT 0")
         # Model learning (T-075). NULL = unknown: older runs are never judged.
         for name, decl in (("quality", "INTEGER"), ("complexity", "TEXT"), ("risk", "TEXT"),
-                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"),
+                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"), ("effort", "TEXT"),
                            ("fallback", "INTEGER"),  # 1 = ran on the fallback tool (T-177)
                            ("escalated", "INTEGER")):  # 1 = tier lifted by failures or a kept floor (T-290)
             if name not in cols:
@@ -144,12 +145,12 @@ class Store(McpStoreMixin, DamageStoreMixin):
     # runs ---------------------------------------------------------------
     def add_run(self, ticket_id: str, role: str, model: str, *, complexity: str | None = None,
                 risk: str | None = None, tool: str = "claude", model_reason: str | None = None,
-                fallback: bool = False, escalated: bool = False) -> int:
+                fallback: bool = False, escalated: bool = False, effort: str | None = None) -> int:
         cur = self.db.execute(
-            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason, fallback, escalated)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason, fallback, escalated, effort)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason, 1 if fallback else None,
-             1 if escalated else None),
+             1 if escalated else None, effort),
         )
         self.db.commit()
         return int(cur.lastrowid)

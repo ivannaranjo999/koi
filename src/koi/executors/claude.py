@@ -18,6 +18,7 @@ class ClaudeExecutor:
     name = "claude"
     stage_only = False
     mcp = True  # can be given MCP servers (spec.mcp)
+    effort = True  # has thinking effort levels (spec.effort)
     needs = Needs(binary="claude", env=("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY"), billing="subscription")
 
     def script(self, spec, root: str) -> str:
@@ -33,6 +34,8 @@ class ClaudeExecutor:
             "--setting-sources", "project",  # only the repo's own .claude/ settings, never the user's
             "--settings", NO_ATTRIBUTION_SETTINGS,  # before --allowedTools (variadic)
         ]
+        if spec.effort:
+            args += ["--effort", spec.effort]
         tools = list(spec.tools)
         if spec.mcp:  # only the stage's servers (--strict-mcp-config above ignores every other source)
             args += ["--mcp-config", f"{root}/ctx/mcp.json"]
