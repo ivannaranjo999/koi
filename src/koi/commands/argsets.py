@@ -131,7 +131,8 @@ def _args_uninstall(s) -> None:
 
 _SERVICE_DESC = "Start koi at login with a systemd user service (Linux)."
 _BRAIN_DESC = ("`maintain` splits oversize notes into an index plus sub-notes, archives old Log/Decisions entries, "
-               "adds unlisted files to the map notes, refreshes the code skeleton (brain.skeleton) and lists what "
+               "corrects the paths of moved files and adds unlisted files in the map notes, refreshes the code "
+               "skeleton (brain.skeleton) and lists what "
                "still needs a human. koi also does this on its own while paused and after merges.")
 _UNINSTALL_DESC = ("Stop koi, remove koi-* containers, koi-agent and dashboard images, the login service and the "
                    "tool install. ~/.koi (tickets, history, .env tokens under config/) is kept unless you confirm "
