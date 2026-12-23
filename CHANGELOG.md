@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+- Fixed: `koi release`, `koi brain`, `koi jobs` and the dashboard's jobs view could delete the checkout of a merge while koi was testing it, so its tests failed with "file not found" and the resolved conflict was thrown away.
+- When the whole test suite has to run again after an unreliable test, it runs in parallel like the first time.
 
 ## v0.10.33 (2026-12-23)
 - Merge conflicts finish much sooner. Conflicts in documents (`.md`, `.rst`, `.adoc`) where both sides' changes fit together are merged by plain code, without an AI agent, even inside one long line. When tests fail after a conflict was resolved, koi runs the failed tests once more before it throws the resolution away. The conflict resolver no longer runs the whole test suite that koi runs again right after it, and a conflicted ticket gets the next free agent slot as soon as the merge before it landed.

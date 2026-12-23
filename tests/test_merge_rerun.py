@@ -4,6 +4,7 @@ import pytest
 
 from conftest import git, settle
 from test_conflicts import _events, _replace, _scenario, resolving_agent
+from test_engine import make_engine
 
 from koi import sweep
 
@@ -59,6 +60,21 @@ def test_a_test_that_fails_again_starts_a_new_resolution(cfg, tmp_path):
 def test_what_is_run_again(command, output, related, want):
     got = sweep.confirm_command(command, output, related)
     assert (got and got[0]) == want
+
+
+def test_a_repeated_suite_runs_in_its_parallel_form():
+    got = sweep.confirm_command("pytest -q", FAIL, True, full="pytest -q -n 6")
+    assert got == ("pytest -q tests/test_a.py::test_x && pytest -q -n 6", ["tests/test_a.py::test_x"])
+
+
+def test_another_engine_does_not_delete_a_running_merge(cfg):
+    """`koi release` and the dashboard build an Engine while the koi process tests a merge."""
+    ws = cfg.runs_dir / "merge-T-009"
+    ws.mkdir(parents=True)
+    e = make_engine(cfg, lambda role, spec: None)
+    assert ws.is_dir()
+    e.clear_stale_workspaces()  # what the koi process itself does when it starts
+    assert not ws.exists()
 
 
 def _behind_another_merge(cfg, tmp_path):

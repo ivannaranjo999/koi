@@ -250,7 +250,8 @@ class MergeMixin:
         failed tests once more, alone. A test that fails only now and then must not cost a new resolution."""
         if not ctx["resolved"] or ctx.get("rerun"):
             return False
-        plan = sweep.confirm_command(self.cfg.git.verify_command or "", output, bool(ctx.get("related_first")))
+        plan = sweep.confirm_command(self.cfg.git.verify_command or "", output, bool(ctx.get("related_first")),
+                                     full=self._verify_plan(ctx["ws"], related=False)[0])
         if plan is None:
             return False
         cmd, ids = plan
@@ -338,6 +339,13 @@ class MergeMixin:
         landing = [{"kind": "landing", "ticket": self._landing, "state": "pushing to the base branch"}] \
             if self._landing else []
         return merges + landing + checks
+
+    def clear_stale_workspaces(self) -> None:
+        """Remove what a merge or refresh cut short by a restart left; it is redone. Only the koi process that runs
+        the project may call this: commands and the dashboard build an Engine too, while a merge is being tested."""
+        if self.cfg.runs_dir.is_dir():
+            for stale in [*self.cfg.runs_dir.glob("merge-*"), *self.cfg.runs_dir.glob("integrate-*")]:
+                shutil.rmtree(stale, ignore_errors=True)
 
     def stop_background(self) -> None:
         """koi stops or restarts itself: end the background commands (merge tests, full checks, sweeps), whose result

@@ -82,7 +82,7 @@ def test_stale_merge_workspaces_are_removed_at_start(cfg):
     stale = cfg.runs_dir / "merge-T-999"
     stale.mkdir(parents=True)
     (stale / "x").write_text("x")
-    make_engine(cfg, happy_agent)
+    make_engine(cfg, happy_agent).clear_stale_workspaces()
     assert not stale.exists()
 
 

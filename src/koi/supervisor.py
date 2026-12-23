@@ -138,6 +138,7 @@ class Supervisor:
                     self.sub_budget = budget_mod.SubscriptionBudget(cfg, store, **kwargs)
                 budget = self.sub_budget
             self.engines[name] = self.engine_factory(cfg, budget)
+            self.engines[name].clear_stale_workspaces()
             self.engines[name].notify(f"{name}: joined ({cfg.billing.mode}, {cfg.runner.kind} runner)", push=False)
 
     # ------------------------------------------------------------------- loop
