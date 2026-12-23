@@ -3,7 +3,8 @@
 import json
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
-from koi import limit_reasons, ops, queue
+from koi import limit_reasons, ops, queue, speed
+from koi.budget import Gate
 from koi.supervisor import Supervisor
 from koi.views import status as status_view
 
@@ -46,22 +47,22 @@ def _role_limited(cfg):
 def test_status_names_the_role_limits(cfg):
     e = _role_limited(cfg)
     line = status_view.agents_line(cfg, e.store, True, None, _facts(e))
-    assert line.startswith("3 of 5, limited by role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel); "
-                           "5 tickets wait")
-    assert line.count("3 of 5") == 1
+    assert line == "3 of 5 agents: role limits, 5 tickets wait."
     info = ops.speed_info(None, 3, 5, held=_facts(e)["held"])
     assert info["cause"] == "role_limit"
+    assert info["detail"].startswith("Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel); 5 tickets wait")
     assert info["settings"] == ["roles.planner.max_parallel", "roles.programmer.max_parallel", "billing.max_parallel"]
 
 
 def test_every_surface_names_the_same_limit(cfg):
     e = _role_limited(cfg)
-    want = "Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)"
+    short, want = "3 of 5 agents: role limits, 5 tickets wait.", "Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)"
     snap = _snap(e)
-    assert snap["now"]["limit"]["text"] == want and _group(snap, "role_limit")["summary"] == want
-    assert want in ops.status_text(cfg, e.store, e.board, True, speed=_facts(e))
+    assert snap["now"]["limit"]["text"] == short and snap["now"]["limit"]["detail"] == want
+    assert _group(snap, "role_limit")["summary"] == want
+    assert short in ops.status_text(cfg, e.store, e.board, True, speed=_facts(e))
     text = queue.render_text(snap)
-    assert text.splitlines()[0] == "Agents: 3 of 5, role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)"
+    assert text.splitlines()[0] == f"Agents: {short}"
     assert want in text and "when a planner run ends / when a programmer run ends" in text
 
 
@@ -79,7 +80,7 @@ def test_check_waits_for_the_check_slot_not_an_agent(cfg):
     assert [x["id"] for x in g["entries"]] == [b.id]
     assert g["entries"][0]["reasons"][0]["text"] == f"no free check slot, 1/1 in use: {a.id} (limits.max_checks)"
     line = status_view.agents_line(cfg, e.store, True, None, _facts(e))
-    assert "limited by check slot: 1/1 (limits.max_checks); 1 ticket waits" in line
+    assert line == "0 of 5 agents: check slot, 1 ticket waits."
     e.store.set("paused", "1")  # checks run while koi is paused, so the slot stays the reason
     e.tick()
     assert _code_of(_snap(e), b.id) == "check_slot"
@@ -92,6 +93,7 @@ def test_no_slot_names_the_agent_total(cfg):
     e.tick()
     g = _group(_snap(e), "no_slot")
     assert g["summary"] == "Agent limit: 1/1 (billing.max_parallel)"
+    assert _snap(e)["now"]["limit"]["text"] == "1 of 1 agents: all slots are busy."
     assert "all 1 agent slots are busy (billing.max_parallel)" in g["entries"][0]["reasons"][0]["text"]
 
 
@@ -125,7 +127,7 @@ def test_failed_start_is_not_called_a_busy_slot(cfg, monkeypatch):
     assert _code_of(snap, a.id) == "start_retry"
     assert snap["now"]["limit"] is None  # a retry is no limit
     line = status_view.agents_line(cfg, e.store, True, None, _facts(e))
-    assert line == "0 of 5, held back: 1 ready ticket waits; see koi ls for why"
+    assert line == "0 of 5 agents: 1 ready ticket waits. See koi ls."
     assert "start_retry" not in [h["code"] for h in _facts(e)["held"]]
 
 
@@ -143,7 +145,7 @@ HELD = [{"code": "role_limit", "project": "", "role": "planner", "used": 1, "lim
 def test_gate_leads_only_when_its_agents_are_used_up():
     assert ops.speed_info(GATE, running=3, mx=5, held=HELD)["cause"] == "week_pace"
     info = ops.speed_info(GATE, running=1, mx=5, held=HELD)
-    assert info["cause"] == "role_limit" and "roles.planner.max_parallel" in info["text"]
+    assert info["cause"] == "role_limit" and "roles.planner.max_parallel" in info["detail"]
     assert ops.speed_info(None, running=5, mx=5, held=HELD)["cause"] == "full"
     assert ops.speed_info(None, running=1, mx=5, held=HELD, paused=True)["cause"] == "paused"
 
@@ -153,7 +155,7 @@ def test_main_limit_and_the_others():
             "text": "x", "count": 9}
     check = {"code": "check_slot", "role": "", "used": 1, "limit": 1, "setting": "limits.max_checks", "text": "", "count": 99}
     info = ops.speed_info(None, 1, 5, held=HELD + [check])
-    assert info["cause"] == "role_limit" and "also check slot" in info["text"]  # a check holds no agent
+    assert info["cause"] == "role_limit" and "also check slot" in info["detail"]  # a check holds no agent
     assert ops.speed_info(None, 1, 5, held=HELD + [same])["cause"] == "same_file_cap"
     assert limit_reasons.summary([]) is None and limit_reasons.summary(None) is None  # old state.json
 
@@ -173,3 +175,18 @@ def test_waiting_for_an_mcp_server_is_named(cfg, monkeypatch):
     e.tick()
     g = _group(_snap(e), "mcp_wait")
     assert g["entries"][0]["id"] == a.id and "MCP server docs" in g["entries"][0]["reasons"][0]["text"]
+
+
+def test_usage_slowdown_has_the_same_headline_in_queue_and_status(cfg):
+    gate = Gate(1, "week ahead", kind="week_pace", message="Slowed to 1 of 5 agents: week 38% used", window="week",
+                numbers="week 38% used, 14% of the week passed", setting="billing.pace_week_slow")
+    budget = FixedBudget(1)
+    budget.gate = lambda *a, **k: gate
+    e = _engine(cfg, slots=5, budget=budget, programmer=3)
+    for n in "AB":
+        e.board.create(n, status="planned", role="programmer")
+    e.tick()
+    limit = _snap(e)["now"]["limit"]
+    assert limit["text"] == "1 of 5 agents: week usage ahead of pace. Full speed when it catches up."
+    assert limit["text"] == ops.speed_info(speed.gate_info_of(gate, 5, 1), 1, 5)["text"]
+    assert "week 38% used" in limit["detail"]
