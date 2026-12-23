@@ -6,7 +6,8 @@ import pytest
 import yaml
 
 from koi import cli, config as config_mod, deploy_config, deploy_doctor, human_actions, paths, projects, settings
-from koi.kai import permissions
+from koi.kai import home as kai_home
+from koi.kai import permissions, setup
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 EXAMPLE = """\
@@ -167,6 +168,13 @@ def test_kai_is_asked_before_changing_settings():
     assert config_rules == {f"Bash(koi {p}config {c}:*)" for p in ("", "-p demo ") for c in ("ls", "get", "path")}
     assert all(r.startswith("Bash(koi ") for r in rules)  # no Edit or Write rule
     assert not {"Bash(koi:*)", "Bash(koi -p demo:*)"} & set(rules)
+
+
+def test_kai_texts_know_the_deploy_settings(tmp_path):
+    for text in (kai_home.brief_text(["demo"]), setup.opening_prompt("demo", tmp_path)):
+        assert "commands.deploy" in text and "config edit" in text
+        later = [part.split(".")[0] for part in text.split("- Coming later")[1:]]
+        assert not any("deploys" in part for part in later) and "Deploys and approval gates" not in text
 
 
 # ------------------------------------------------------------------ doctor

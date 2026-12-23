@@ -276,7 +276,7 @@ def test_the_prompt_commands_set_up_an_empty_repository(blank, capsys):
         for word, value in VALUES.items():
             command = command.replace(word, value)
         argv = shlex.split(command)[1:]
-        if argv[0] in ("up", "chat", "init"):  # the human's, on the host
+        if argv[0] in ("up", "chat", "init") or argv[2:] == ["config", "edit"]:  # the human's, on the host
             continue
         want = 1 if "DATA" in argv else 0  # this repository has no data item
         assert cli.main(argv) == want, command
