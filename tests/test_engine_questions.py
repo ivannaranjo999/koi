@@ -145,6 +145,17 @@ def test_never_wait_goes_on_with_the_defaults(cfg):
     assert _choices(e, t.id) == ["go", "none"]
 
 
+def test_a_planner_that_keeps_stopping_is_held_with_a_clear_reason(cfg):
+    cfg.planner.questions = "never_wait"
+    cfg.limits.max_replans = 1
+    e = _engine(cfg, _asks(WAIT), _asks(WAIT))
+    t = e.board.create("Risky")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "needs_human" and len(e.pushed) == 1
+    assert "the planner stopped, but none of its questions has to wait" in e.pushed[0]
+    assert "already re-planned 1x" in e.pushed[0]
+
+
 def test_always_wait_holds_on_a_go_question(cfg):
     cfg.planner.questions = "always_wait"
     e = _engine(cfg, _ok(GO))

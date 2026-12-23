@@ -76,7 +76,8 @@ class QuestionsMixin:
                               push=push)
             return True
         if needs_human and new:
-            self._replan(self.board.get(t.id), "go on with your proposed defaults; they are recorded as assumptions")
+            self._replan(self.board.get(t.id), "the planner stopped, but none of its questions has to wait for the "
+                         "human: go on with the proposed defaults, which are recorded as assumptions")
             return True
         return False
 
