@@ -219,10 +219,19 @@ class ScheduleMixin:
     def fallback_tool(self, t: Ticket, role: str) -> str | None:
         """The fallback tool this ticket's next stage may run on while the usage gate is closed, or None."""
         try:
+            if self._fallback_failed(t, role):
+                return None
             stage = self._stage(t)
             return fallback.choose(self.cfg, stage, t.meta, stage.tool or self.cfg.tool, gate_closed=True)
         except Exception:
             return None
+
+    def _fallback_failed(self, t: Ticket, role: str) -> bool:
+        """The ticket's last run of `role` was a fallback that failed: the retry waits for the primary tool.
+        A broken machine (`infra`, `host_restart`) says nothing about the tool."""
+        last = next((r for r in self.store.runs(t.id) if r["role"] == role and r["status"] != "running"), None)
+        return bool(last and last["fallback"] and last["status"] == "failed"
+                    and last["outcome"] not in ("infra", "host_restart"))
 
     def start_fallbacks(self, cands: list[tuple[Ticket, str]], slots: int) -> int:
         """Start the candidates that may run on the fallback tool (gate closed). Returns how many started."""

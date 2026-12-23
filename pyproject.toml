@@ -26,3 +26,4 @@ koi = ["roles/*.md", "agent_image/*", "web/static/*", "web/static/css/*", "web/s
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["docker: needs a Docker host and KOI_DOCKER_TESTS=1 (builds the agent image)"]

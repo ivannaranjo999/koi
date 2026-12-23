@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""A fake `codex exec --json` for koi's end-to-end tests: stdlib only, no account, never touches the network.
+
+It plays one successful stage run (or, with FAKE_CODEX_FAIL=1, a failed turn) and records how it was called
+in `<out>/fake-codex.json`.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+
+def die(message):
+    print(f"fake codex: {message}", file=sys.stderr)
+    sys.exit(2)
+
+
+def option(argv, name):
+    if name not in argv[:-1]:
+        return None
+    return argv[argv.index(name) + 1]
+
+
+def emit(event):
+    print(json.dumps(event), flush=True)
+
+
+def main(argv):
+    if argv[:2] != ["exec", "--json"] or argv[-1] != "-":
+        die(f"unexpected arguments: {argv}")
+    out, repo = option(argv, "--add-dir"), option(argv, "-C")
+    if not out or not repo:
+        die("missing --add-dir or -C")
+    out, ctx = Path(out), Path(repo).parent / "ctx"
+    stdin = sys.stdin.read()
+    expected = (ctx / "system.md").read_text() + (ctx / "prompt.md").read_text()
+    if not expected.strip() or expected not in stdin:
+        die("stdin does not hold ctx/system.md followed by ctx/prompt.md")
+
+    auth = Path(os.environ.get("HOME", "/nonexistent")) / ".codex" / "auth.json"
+    (out / "fake-codex.json").write_text(json.dumps({
+        "argv": argv,
+        "model": option(argv, "--model"),
+        "openai_key_set": bool(os.environ.get("OPENAI_API_KEY")),
+        "claude_secrets": sorted(n for n in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY") if n in os.environ),
+        "auth_readable": os.access(auth, os.R_OK),
+    }))
+
+    emit({"type": "thread.started", "thread_id": "fake-thread"})
+    if os.environ.get("FAKE_CODEX_FAIL") == "1":
+        emit({"type": "turn.failed", "error": {"message": "fake failure"}})
+        return 1
+
+    ticket, role = os.environ.get("KOI_TICKET", "T-000"), os.environ.get("KOI_ROLE", "programmer")
+    result = {"status": "success", "summary": "fake codex"}
+    if role == "planner":
+        result["next_role"] = "programmer"
+    elif role == "reviewer":
+        result["verdict"] = "approve"
+    elif role == "tester":
+        result["verdict"] = "pass"
+    else:
+        Path(repo, "feature.py").write_text("print('hi')\n")  # koi commits what a run leaves behind
+    (out / "handoff.md").write_text(f"# {ticket} · {role}\nfake codex\n")
+    (out / "result.json").write_text(json.dumps(result))
+    emit({"type": "item.completed", "item": {"type": "agent_message", "text": "done"}})
+    emit({"type": "turn.completed", "usage": {"input_tokens": 120, "cached_input_tokens": 30, "output_tokens": 45}})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

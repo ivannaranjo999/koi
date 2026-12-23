@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+- Codex runs work with the default model tiers (Claude names are no longer passed as `--model`), a failed `fallback_tool` run now waits for the primary tool, and end-to-end tests run codex stages with a fake CLI (`docs/testing.md`).
 - T-411: new `builder` (plans, builds, runs and checks one ticket, or splits a large one) and `diffreview` (cheap final-diff add-on after `reviewer`) role prompts, used by the `lean` workflow preset.
 
 ## v0.10.16 (2026-12-23)
