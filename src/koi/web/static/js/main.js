@@ -36,21 +36,23 @@ async function loadDecisions(){
 // "Needs you": open human actions from GET /api/actions (blocking first, hidden when none).
 // Agent text only ever goes in through el() as text nodes, never innerHTML.
 async function loadNeeds(){
+  const nq = await loadQuestions();  // null: unknown
   let list;
   try{ list = (await api("/api/actions")).actions || []; }
-  catch(e){ renderNeeds(null, e.message); return; }
-  renderNeeds(list.slice().sort((a,b)=>(b.blocking?1:0)-(a.blocking?1:0)));
+  catch(e){ renderNeeds(null, nq, e.message); return; }
+  renderNeeds(list.slice().sort((a,b)=>(b.blocking?1:0)-(a.blocking?1:0)), nq);
 }
-function renderNeeds(list, error){
+function renderNeeds(list, nq, error){
   const box = $("#needs");
-  if (error){ renderNeeds.last = null; $("#needsN").textContent="";$("#needsList").replaceChildren(el("p",{class:"muted small"}, "Can't load open actions: "+error)); return; }
-  const key = JSON.stringify(list);
+  if (error){ renderNeeds.last = null; box.classList.remove("calm"); $("#needsN").textContent = nq ? String(nq) : ""; $("#needsList").replaceChildren(el("p",{class:"muted small"}, "Can't load open actions: "+error)); return; }
+  const key = JSON.stringify([list, nq]);
   if (key===renderNeeds.last) return;  // the page refreshes every 4 s: keep the buttons (and focus) when nothing changed
   renderNeeds.last = key;
-  box.classList.toggle("calm", !list.length);
-  $("#needsN").textContent = list.length ? String(list.length) : "";
+  const n = list.length + (nq||0), calm = !n && nq!==null;
+  box.classList.toggle("calm", calm);
+  $("#needsN").textContent = n ? String(n) : "";
   const body = $("#needsList"); body.replaceChildren();
-  if (!list.length) body.append(el("div",{class:"empty lily"}, lilyPad(), el("p",{}, "Nothing needs you. The pond is calm.")));
+  if (calm) body.append(el("div",{class:"empty lily"}, lilyPad(), el("p",{}, "Nothing needs you. The pond is calm.")));
   for (const a of list){
     if (a.kind==="data"){ body.append(dataNeedRow(a)); continue; }
     const btn = el("button",{class:"primary", "aria-label":`Mark ${a.ticket} ${a.id} done`, onclick:async e=>{

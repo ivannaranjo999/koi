@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-409: answer the planner's questions in the dashboard: each open question is a row in Needs you and in the ticket view, with a text box that starts with the proposed answer (Answer, Use default) or Yes and No buttons. Held tickets say "waits for your answer since …" on the board. API: `GET /api/questions`, `POST /api/questions/<ticket>/<id>/answer` (docs/dashboard.md).
 
 ## v0.10.32 (2026-12-23)
 - T-393: thinking effort per role and ticket size (`models.effort.<role>.<complexity>`, passed to Claude as `--effort`). By default small tickets and testers think at `low`, large ideas and bugs at `high` for planner and builder, everything else at Claude's own level. Runs record their effort; `koi models` and the dashboard's Models view compare success, sent-back runs, cost and tokens per level and suggest changes (docs/workflow.md).

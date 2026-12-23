@@ -16,6 +16,7 @@ from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
 from koi.web import common
+from koi.web.api_questions import question_rows, waiting_since
 from koi.web.common import _now, ApiError, _iso_local, _part, read_state
 
 
@@ -116,6 +117,7 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "bounces": t.meta.get("bounces") or 0, "replans": t.meta.get("replans") or 0,
         "cost": round(store.cost_for_ticket(t.id), 4), "parent": t.meta.get("parent"),
         "run": run_row(run) if run else None, "waiting_to_plan": t.id in waiting,
+        "waiting_since": waiting_since(t),
         "human_actions": t.human_actions, "split_summary": split_summary,
         "proof": int(t.meta.get("proof") or 0),
         "no_proof": "" if t.meta.get("proof") else proof.shown_reason(t.meta, store.decisions(t.id, 200)),
@@ -325,6 +327,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
     return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow,
                           max_resolver=cfg.limits.max_resolver_runs), "text": t.text(), "blocked": blocked_info(t),
+            "questions": _part(warnings, "questions", lambda: question_rows(name, t), []),
             **({"requested_by": t.requested_by} if t.requested_by else {}),  # key only when set (T-142)
             "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
