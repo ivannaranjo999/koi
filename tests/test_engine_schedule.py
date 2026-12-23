@@ -98,6 +98,14 @@ def test_plan_queue_priority_1_2_skips_plan_ahead():
     assert [t.id for t in waiting] == ["T-001", "T-002"]
 
 
+def test_plan_queue_never_holds_a_ticket_back_with_answers():
+    from types import SimpleNamespace as N
+    ts = [N(id=f"T-{i:03}", number=i, priority=3, status="backlog", meta=m, depends_on=[])
+          for i, m in ((1, {}), (2, {}), (3, {"questions": [{"id": "Q1"}]}))]
+    allowed, waiting = ops.plan_queue(ts, set(), 1)
+    assert [t.id for t in allowed + waiting] == ["T-001", "T-002"]  # T-003 is no fresh idea: not limited
+
+
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
     cfg.billing.max_parallel = 3
     cfg.roles["programmer"].max_parallel = 3
