@@ -3,6 +3,8 @@
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
+- T-364: `koi system brain maintain` (and the periodic brain upkeep) ignores `[[links]]` inside code and corrects the paths of moved or renamed files in the map notes from git, without AI; only paths with no single clear target still need attention. It now lists each fix, and role prompts tell agents to update notes that name files they move or delete.
+
 ## v0.10.22 (2026-12-23)
 
 - T-316: a long unbroken word in a ticket title no longer pushes the Close button off the ticket drawer, and `koi-shot` screenshots show panels after their slide-in or fade has finished (before, a drawer opened by `--click` looked cut off at the right edge).
