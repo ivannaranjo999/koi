@@ -105,7 +105,8 @@ def test_data_is_not_asked_but_stays_open(world, repo, capsys):
 # ------------------------------------------------------------------ fallbacks
 @pytest.mark.parametrize("breaks, reason", [
     (lambda w, m: setattr(w, "version", 1), "Docker, which is not running"),
-    (lambda w, m: m.delenv("CLAUDE_CODE_OAUTH_TOKEN"), "needs a Claude login"),
+    (lambda w, m: m.setattr(container, "credential", lambda g: (_ for _ in ()).throw(RuntimeError("needs an API key"))),
+     "needs an API key"),
     (lambda w, m: m.setattr(chat_cmd, "in_terminal", lambda: False), "the output is not a terminal"),
 ])
 def test_without_kai_the_questions_are_asked(world, repo, monkeypatch, capsys, breaks, reason):

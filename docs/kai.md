@@ -24,7 +24,7 @@ few minutes. There is one session for all projects; two terminals show the same 
 |---|---|
 | `needs a terminal` (exit code 2) | do not run it from a script or a pipe |
 | `kAI needs Docker, ...` | install or start Docker |
-| `kAI needs a Claude login: set ... in ...` | add the token to the file it names |
+| `kAI needs an API key: set ... in ...` | add the key to the file it names (only with `billing.mode: api`) |
 | `kAI's secrets guard stopped it: ...` | run `koi chat` again; see [the guard](#what-kai-can-see) |
 | `its terminal did not open within 10 seconds` | look at `docker logs koi-kai` |
 
@@ -84,6 +84,18 @@ opened.
 It gets the Claude login of the machine-wide billing mode: `CLAUDE_CODE_OAUTH_TOKEN` (subscription) or
 `ANTHROPIC_API_KEY` (api) from `config/secrets.env` or your environment, not from a project's `.env`. If you
 edit the token in place, run `koi down` once so that kAI gets the new one.
+
+On a subscription, kAI can also have a login of its own:
+
+- **No token yet:** kAI opens with Claude Code's login screen. Press `c` to copy the link, approve in the browser and
+  paste the code. koi's agents still need the token.
+- **With a token:** type `/login` in kAI to switch. Its own login then comes first; `/logout` goes back to the token.
+  Claude Code features that need to know your plan, such as `/buddy`, need this login.
+
+This login is kept in `~/.koi/kai/.claude` and gives kAI more access to your Claude account than the token, which is
+only for running Claude. Agents never get it. Unlike agents, kAI also sends Anthropic Claude Code's usual usage
+statistics and error reports; set `DISABLE_TELEMETRY` and `DISABLE_ERROR_REPORTING` to `1` under `env` in
+`~/.koi/kai/.claude/settings.json` to stop that (some features then stay off).
 
 `koi system uninstall` also removes the image and the docker volume `koi-kai-run`. That volume is shared with
 the dashboard container for kAI's terminal; no network port is opened.

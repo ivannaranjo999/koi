@@ -160,9 +160,19 @@ def test_credential(home):
     assert cred("api") == ("ANTHROPIC_API_KEY", SECRET + "-api")
     write(home / "config/secrets.env", "")
     config_mod.load("a")  # a project's .env must not become kAI's login
+    assert cred() is None  # Claude Code asks for a login
     with pytest.raises(RuntimeError) as e:
-        cred()
-    assert "config/secrets.env" in str(e.value) and TOKEN in str(e.value) and SECRET not in str(e.value)
+        cred("api")
+    assert "config/secrets.env" in str(e.value) and "ANTHROPIC_API_KEY" in str(e.value) and SECRET not in str(e.value)
+
+
+def test_starts_without_a_token(home, docker):
+    write(home / "config/secrets.env", "")
+    assert container.ensure() is True
+    run = next(c for c in docker.calls if c[0] == "run")
+    assert TOKEN not in run and "ANTHROPIC_API_KEY" not in run
+    assert not (home / "kai/.claude.json").exists()  # so Claude Code starts with its login screen
+    assert container.ensure() is False
 
 
 def test_no_docker(home, monkeypatch):

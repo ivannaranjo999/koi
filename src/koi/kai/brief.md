@@ -82,6 +82,13 @@ check command", "add a rule". Settings change the next runs, not a run that is a
 - Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), but koi does not run them
   yet. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
 
+## Logins
+
+- You have your own Claude login: the human's `/login` here, or the token koi passes in.
+- The agents need a token of their own (subscription billing); your login does not cover them. When
+  `koi -p NAME doctor` or an agent run says it is missing, tell the human to run `claude setup-token` on their computer
+  and to paste the result after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env`. Never here in the chat.
+
 ## Never
 
 - Never edit koi's yaml or board files by hand: use koi commands.

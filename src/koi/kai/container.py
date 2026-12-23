@@ -109,25 +109,30 @@ def build(code: str, image: str = IMAGE) -> None:
 
 
 # -------------------------------------------------------------- container
-def credential(gcfg: config_mod.GlobalConfig) -> tuple[str, str]:
+def credential(gcfg: config_mod.GlobalConfig) -> tuple[str, str] | None:
     """(name, value) of the Claude secret for the machine-wide billing mode. The value goes only into the
-    environment of the docker call. Project secrets do not count: kAI serves every project."""
+    environment of the docker call. Project secrets do not count: kAI serves every project. None on a subscription
+    without a token: Claude Code then asks the human to log in, and keeps that login in kAI's home."""
     billing = gcfg.defaults.get("billing")
     mode = billing.get("mode") if isinstance(billing, dict) else None
     name = credentials.secret_env("claude", mode or config_mod.BillingConfig().mode)[0]
     value = config_mod._real_env(name) or config_mod.read_dotenv(paths.secrets_env()).get(name)
+    if not value and name == "CLAUDE_CODE_OAUTH_TOKEN":
+        return None
     if not value:
-        raise RuntimeError(f"kAI needs a Claude login: set {name} in {paths.secrets_env()} (config/secrets.env)")
+        raise RuntimeError(f"kAI needs an API key: set {name} in {paths.secrets_env()} (config/secrets.env)")
     return name, value
 
 
-def run_args(plan: mounts.Plan, code: str, home: str, secret: str, model: str, uid: int, gid: int,
+def run_args(plan: mounts.Plan, code: str, home: str, secret: str | None, model: str, uid: int, gid: int,
              tz: str | None = None, image: str = IMAGE) -> list[str]:
-    """`docker run` arguments (pure). `secret` is a name: docker copies the value from its own environment."""
+    """`docker run` arguments (pure). `secret` is a name: docker copies the value from its own environment;
+    None = kAI logs in by itself."""
     args = ["run", "-d", "--init", "--name", CONTAINER, "--restart", "no", "--user", f"{uid}:{gid}",
             "--security-opt", "no-new-privileges", "-w", home,
-            "-e", f"KOI_HOME={home}", "-e", f"HOME={home}/kai", "-e", "KOI_KAI=1", "-e", f"KOI_KAI_MODEL={model}",
-            "-e", secret]
+            "-e", f"KOI_HOME={home}", "-e", f"HOME={home}/kai", "-e", "KOI_KAI=1", "-e", f"KOI_KAI_MODEL={model}"]
+    if secret:
+        args += ["-e", secret]
     if tz:
         args += ["-e", f"TZ={tz}"]
     for m in plan.mounts:
@@ -161,15 +166,15 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None, building: Callable[[], N
     """Make sure koi-kai runs with the current code, model and mounts. Returns whether it was (re)started.
     `building` is called before an image is built, which takes minutes."""
     gcfg = gcfg or config_mod.load_global()
-    notes = ensure_home().warnings
+    secret = credential(gcfg)
+    notes = ensure_home(credential=secret is not None).warnings
     _empty_file()
-    name, value = credential(gcfg)
     code = code_hash()
     home = os.path.abspath(paths.home())
 
     def wanted() -> tuple[mounts.Plan, list[str]]:
         plan = mounts.plan()
-        return plan, run_args(plan, code, home, name, gcfg.kai.model, os.getuid(), os.getgid(), times.host_tz())
+        return plan, run_args(plan, code, home, secret and secret[0], gcfg.kai.model, os.getuid(), os.getgid(), times.host_tz())
 
     try:
         plan, args = wanted()
@@ -184,7 +189,7 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None, building: Callable[[], N
         for note in notes:
             print(f"kAI: {note}", file=sys.stderr)
         _docker("rm", "-f", CONTAINER)
-        p = _docker(*args, env={**os.environ, name: value})
+        p = _docker(*args, env={**os.environ, **dict([secret] if secret else [])})
         if p.returncode == 0:
             return True
         if container_labels() == _labels(args):  # someone else started the same one at the same moment
