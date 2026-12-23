@@ -573,3 +573,11 @@ def test_own_subnotes_follows_up_chain_to_grandchildren(tmp_path):
     got = sorted(p.name for p in brain._own_subnotes("Map - Engine", d))
     assert got == ["Map - Engine - Part 1 - A.md", "Map - Engine - Part 1.md"]
     assert brain._own_subnotes("Map", d) == []  # prefix match alone is not enough
+
+
+def test_links_in_code_are_not_broken(tmp_path):
+    (tmp_path / "Map.md").write_text(note(
+        "`Up: [[stem]]` and ``a ` [[two]]`` then [[Real]]\n```md\n[[fenced]]\n~~~\n[[still]]\n```\n"
+        "~~~\n[[tilde]]\n~~~\n[[After]] a lone ` tick [[Lone]]\n```x``` [[Inline]]"))
+    assert brain.broken_links(tmp_path) == [
+        "Map: [[Real]]", "Map: [[After]]", "Map: [[Lone]]", "Map: [[Inline]]"]

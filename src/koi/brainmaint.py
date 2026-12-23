@@ -1,7 +1,8 @@
-"""Brain maintenance without AI: check the notes against the repo and apply the one safe fix.
+"""Brain maintenance without AI: check the notes against the repo and apply the safe fixes.
 
-Pure stdlib. `check` reports; `fix` only appends rows for unlisted files to an
-`## Unlisted files` section (never deletes or rewrites human-written lines);
+Pure stdlib. `check` reports; `fix` corrects the paths of moved files in the first column of file
+tables (`brainpaths` finds them in git) and appends rows for unlisted files to an
+`## Unlisted files` section (other human-written text is never deleted or rewritten);
 `attention` and `write_attention` turn what is left into a file for a human.
 """
 from __future__ import annotations
@@ -11,7 +12,7 @@ import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
-from . import brain
+from . import brain, brainpaths
 
 SECTION = "## Unlisted files"
 PLACEHOLDER = "(new file, describe me)"
@@ -187,23 +188,71 @@ def _add_rows(text: str, rows: list[str]) -> str:
     return "\n".join(lines) + "\n"
 
 
+def _write_dated(note: Path, text: str, day: str) -> None:
+    front, body = brain._split_frontmatter(text)
+    brain._write_atomic(note, brain._with_updated(front, day) + body if front else text)
+
+
+def _rewrite_rows(text: str, moved: dict[str, str]) -> str:
+    """Replace backticked paths in the first cell of table rows; a placeholder row koi added for a new path
+    goes away, because the corrected row describes that file now."""
+    drop = {f"| `{p}` | {PLACEHOLDER} |" for p in moved.values()}
+    out: list[str] = []
+    for line in text.split("\n"):
+        if line.strip() in drop:
+            continue
+        if _row_paths(line):
+            lead, cell, rest = line.split("|", 2)
+            cell = _BACKTICK.sub(lambda m: f"`{moved.get(m.group(1).strip(), m.group(1))}`", cell)
+            line = "|".join((lead, cell, rest))
+        out.append(line)
+    return "\n".join(out)
+
+
+def fix_moved(brain_dir: Path, repo: Path, day: str) -> list[str]:
+    """Rewrite table paths of moved or renamed files when git names exactly one target; one line per change."""
+    brain_dir, repo = Path(brain_dir), Path(repo)
+    tracked = _tracked(repo)
+    if tracked is None:
+        return []
+    moved: dict[str, str] = {}
+    looked: set[str] = set()
+    changes: list[str] = []
+    notes = _map_notes(brain_dir)
+    for note in notes:
+        for p in dict.fromkeys(_row_paths(_read(note))):
+            if (repo / p).exists():
+                continue
+            if p not in looked:
+                looked.add(p)
+                new = brainpaths.resolve(repo, p, tracked)
+                if new and _is_repo_path(new) and (repo / new).exists():
+                    moved[p] = new
+            if p in moved:
+                changes.append(f"{note.stem}: {p} -> {moved[p]}")
+    if moved:
+        for note in notes:
+            text = _read(note)
+            new_text = _rewrite_rows(text, moved)
+            if new_text != text:
+                _write_dated(note, new_text, day)
+    return changes
+
+
 def fix(brain_dir: Path, repo: Path, day: str) -> list[str]:
-    """Append rows for unlisted files; returns one line per change. A second run changes nothing."""
+    """Correct moved paths, then append rows for unlisted files; one line per change. A second run changes nothing."""
     brain_dir = Path(brain_dir)
+    changes = fix_moved(brain_dir, repo, day)
     rep = check(brain_dir, repo, 10**9)
     by_note: dict[Path, list[str]] = {}
     for path in rep.unlisted:
         by_note.setdefault(_best_note(brain_dir, path), []).append(path)
-    changes: list[str] = []
     for note, paths in by_note.items():
         text = _read(note)
         if not note.is_file():
             continue
         new = _add_rows(text, [f"| `{p}` | {PLACEHOLDER} |" for p in paths])
-        front, body = brain._split_frontmatter(new)
-        if front:
-            new = brain._with_updated(front, day) + body
-        brain._write_atomic(note, new)
+        _write_dated(note, new, day)
         changes += [f"{note.stem}: added {p}" for p in paths]
     return changes
 
