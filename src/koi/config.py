@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 
 from koi import executors, mcp as mcp_mod, paths, skills as skills_mod
+from koi.questions import MODES as QUESTION_MODES
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
 from koi.settings_aliases import fold_raw, git_section
 from koi.workflow import Workflow, parse_workflow, preset, validate
@@ -211,6 +212,11 @@ class SkillsConfig:
 
 
 @dataclass
+class PlannerConfig:
+    questions: str = "auto"  # auto | never_wait | always_wait: may the planner's questions hold a ticket
+
+
+@dataclass
 class SweepConfig:
     enabled: bool = True  # while paused, run the tests on the work/release branch tips and file bug / flaky tickets
     reruns: int = 3  # reruns of failing tests (all fail = failing, any pass = flaky)
@@ -278,6 +284,7 @@ class Config:
     auto_ideas: AutoIdeasConfig = field(default_factory=AutoIdeasConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
+    planner: PlannerConfig = field(default_factory=PlannerConfig)
     workflow: Workflow = field(default_factory=lambda: preset("lean"))  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
@@ -406,6 +413,13 @@ def _build_proof(raw: Any) -> ProofConfig:
     p.mode = _yaml_off(p.mode)
     if p.mode not in PROOF_MODES:
         raise ValueError(f"proof.mode must be one of {', '.join(PROOF_MODES)}, not {p.mode!r}")
+    return p
+
+
+def _build_planner(raw: Any) -> PlannerConfig:
+    p = _build(PlannerConfig, raw)
+    if p.questions not in QUESTION_MODES:
+        raise ValueError(f"planner.questions must be one of {', '.join(QUESTION_MODES)}, not {p.questions!r}")
     return p
 
 
@@ -634,6 +648,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         auto_ideas=_build(AutoIdeasConfig, raw.get("auto_ideas")),
         jobs=_build(JobsConfig, raw.get("jobs")),
         issues=_build_issues(raw.get("issues")),
+        planner=_build_planner(raw.get("planner")),
         tool=tool,
         fallback_tool=fallback_tool,
         fallback_stages=list(fallback_stages),
