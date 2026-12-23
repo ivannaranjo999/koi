@@ -5,7 +5,7 @@ must not keep a budget without the `/usage` gate, and one that left claude must 
 
 from __future__ import annotations
 
-from koi import budget as budget_mod, paths
+from koi import budget as budget_mod, paths, usage_probe
 from koi.store import Store
 
 
@@ -14,7 +14,7 @@ def join(sup, cfg):
     if cfg.billing.mode != "subscription" or not budget_mod.uses_claude(cfg):
         return None
     if sup.sub_budget is None:
-        kwargs = {"fetch": sup.usage_fetch} if sup.usage_fetch else {}
+        kwargs = {"fetch": sup.usage_fetch} if sup.usage_fetch else {"probe": usage_probe.probe}
         sup.sub_budget = budget_mod.SubscriptionBudget(cfg, Store(paths.global_db()), **kwargs)
     return sup.sub_budget
 

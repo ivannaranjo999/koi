@@ -9,7 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 
-from koi import reason, times
+from koi import pause_check, reason, times
 
 LABEL = {"you": "Paused by you", "week_pace": "Paused by week pacing", "session_pace": "Paused by session pacing",
          "usage_line": "Paused by the usage limit", "unknown_usage": "Paused: koi cannot read your usage",
@@ -33,15 +33,17 @@ def claude_pause_tool(cfg) -> str | None:
     return "claude" if set(config_tools(cfg)) - {"claude", "command", "human"} else None
 
 
-def info_of_gate(gate, until: dt.datetime, tool: str | None = None) -> dict:
+def info_of_gate(gate, until: dt.datetime, tool: str | None = None, hit: bool = False) -> dict:
     """The record stored with `paused_until` from the budget gate that caused the pause (None gate: unknown cause).
-    `tool`: the tool whose gate it is, when the sentence should name it."""
+    `tool`: the tool whose gate it is, when the sentence should name it. `hit`: a run was refused, so the pause may
+    know more than the gate (see `pause_check`)."""
     from koi.budget import CAUSE_OF_KIND  # lazy: keeps this module light
     cause = getattr(gate, "cause", "") or CAUSE_OF_KIND.get(getattr(gate, "kind", "") or "", "") or "usage_pause"
     return {"cause": cause, "numbers": str(getattr(gate, "numbers", "") or ""),
             "reason": str(getattr(gate, "reason", "") or ""), "window": str(getattr(gate, "window", "") or ""),
             "line": getattr(gate, "line", None),
-            "until": until.astimezone(dt.timezone.utc).isoformat(), **({"tool": tool} if tool else {})}
+            "until": until.astimezone(dt.timezone.utc).isoformat(), **({"tool": tool} if tool else {}),
+            **({"hit": True, "used": pause_check.used(gate)} if hit else {})}
 
 
 def pause_state(store, now: dt.datetime | None = None) -> dict | None:

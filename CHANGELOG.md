@@ -2,6 +2,9 @@
 
 ## Unreleased
 - `koi doctor` and `koi status` no longer warn about runs of roles your workflow no longer starts (for example `planner` on the lean workflow); such a warning could never clear.
+
+## v0.10.45 (2026-12-23)
+- After a Claude usage reset koi goes on by itself: while it waits for usage it looks again, and once an hour it asks Claude for the real numbers with one tiny request, because `/usage` can go on showing the old ones. `koi resume --force` does that at once, and `koi usage` shows the corrected numbers.
 - T-460: describe a project's deploy environments under `commands.deploy` (command, when, health check). koi checks and shows them (`koi config ls`, dashboard, `koi doctor`) but does not run deploys yet. Only you can set them: agents' proposals and the dashboard are refused (docs/deploy.md).
 
 ## v0.10.44 (2026-12-23)

@@ -13,6 +13,7 @@ from typing import Any
 from koi import brain as brain_mod
 from koi import gitops, human_actions, mcp_report
 from koi import pause as pause_mod
+from koi import pause_check
 from koi import times
 from koi import tool_hold
 from koi import workflow as workflow_mod
@@ -423,6 +424,7 @@ def resume(store: Store, board: Board, tid: str | None = None, force: bool = Fal
     if force:
         store.set("paused_until", None)
         store.set("pause_info", None)
+        store.set(pause_check.ASK, "1")  # the numbers koi knows may be old: ask Claude for the real ones
         tool_hold.clear(store)
     return "koi resumed"
 

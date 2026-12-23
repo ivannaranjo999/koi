@@ -70,38 +70,49 @@ def pace_lines(u: usage_mod.Usage, cfg: Config, now: dt.datetime | None = None) 
 
 class SubscriptionBudget:
     def __init__(self, cfg: Config, store: Store, fetch: Callable[[], usage_mod.Usage | None] = usage_mod.fetch,
-                 max_age_s: int = 60, clock: Callable[[], dt.datetime] | None = None):
+                 max_age_s: int = 60, clock: Callable[[], dt.datetime] | None = None,
+                 probe: Callable[[], live_usage.LimitSignal | None] | None = None):
         self.cfg, self.store, self.fetch, self.max_age_s = cfg, store, fetch, max_age_s
         self.clock = clock or (lambda: dt.datetime.now(dt.timezone.utc))
         self._cache: usage_mod.Usage | None = None
         self._cached_at = 0.0
         self.read_failures = 0  # consecutive real reads of /usage that returned nothing usable
         self._streams: dict[str, Callable[[], list[Path]]] = {}  # project -> outputs of its running agents
-        self._live: dict[str, usage_mod.Window] = {}  # newest reading per window seen in agents' output
+        self.readings = live_usage.Readings(store, self.clock)
+        self.probe = probe  # one tiny real request, for when `/usage` cannot be trusted; None = never
+        self._probed_at = 0.0
 
     def watch(self, project: str, streams: Callable[[], list[Path]]) -> None:
         """Read usage from this project's running agents too: `/usage` can lag behind by many minutes."""
         self._streams[project] = streams
 
     def note_live(self, signal: live_usage.LimitSignal | None) -> None:
-        for name, w in (signal.windows if signal else {}).items():
-            self._live[name] = live_usage.newest(self._live.get(name), w)
+        self.readings.note(signal)
 
     def _read_live(self) -> None:
+        paths: list[Path] = []
         for streams in list(self._streams.values()):
             try:
-                paths = streams()
+                paths += streams()
             except sqlite3.Error:  # a project that was removed: its store is closed
                 continue
-            for path in paths:
-                self.note_live(live_usage.read_tail(path))
+        self.readings.read(paths)
+
+    def check_now(self, every_s: float = 0) -> None:
+        """Ask Claude itself for the real numbers, at most once per `every_s` seconds."""
+        if self.probe is None or (self._probed_at and time.monotonic() - self._probed_at < every_s):
+            return
+        self.usage()  # know what `/usage` says first: the request is newer
+        self._probed_at = time.monotonic()
+        self.note_live(self.probe())
+        self._cached_at = 0.0
 
     def usage(self, fresh: bool = False) -> usage_mod.Usage | None:
-        if fresh or time.monotonic() - self._cached_at > self.max_age_s:
+        if fresh or not self._cached_at or time.monotonic() - self._cached_at > self.max_age_s:
             read = self.fetch()
             self.read_failures = 0 if read is not None else self.read_failures + 1
             self._read_live()
-            self._cache = live_usage.merge(read, self._live, self.clock())
+            self._cache = self.readings.merge(read)
             self._cached_at = time.monotonic()
         return self._cache
 
