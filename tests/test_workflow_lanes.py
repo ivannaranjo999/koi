@@ -33,7 +33,7 @@ def test_labels_identical_in_board_workflow_api_and_status(web, home):
         assert cols[i] == stage(d, i)["label"] == w.LANES[i][0]
         assert f"[{cols[i]}]" in text
     assert [s["id"] for s in d["side_lanes"]] == ["needs_human", "paused"]
-    assert cols["needs_human"] == "Needs you" and set(d["legend"]) == {"agent", "automatic", "human"}
+    assert cols["needs_human"] == "Needs you" and set(d["legend"]) == {"agent", "automatic", "human", "approve"}
 
 
 def test_merging_follows_auto_merge(web, home):

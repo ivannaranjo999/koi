@@ -84,7 +84,7 @@ class GitConfig:
     release_branch: str | None = None  # where releases live (default: base_branch)
     release: str = "auto"  # auto | manual: decide after each push to the work branch whether to release
     release_every: int = 5  # merged tickets that are enough for a release on their own; 0 = off
-    release_idle_blocked_hours: float = 24  # no open tickets and only needs_human ones this old: release; 0 = off
+    release_idle_blocked_hours: float = 24  # no open tickets, only ones waiting for you this old: release; 0 = off
     release_max_wait_days: float = 3  # finished work waiting this long without a clear release signal (docs-only, unsure): release anyway; 0 = never
     release_debounce_minutes: float = 10  # wait this long after the last merge before a feature/release_every release; 0 = no debounce
     release_ask_model: bool = True  # unclear cases: ask the small model once (never release on its failure)
@@ -735,7 +735,7 @@ git:
   release_branch: {release_branch}       # where releases live; koi never merges tickets into it directly when work_branch differs
   release: auto              # auto | manual: koi decides after each merge whether to release (koi release = by hand)
   release_every: 5           # merged tickets that justify a release on their own (0 = off)
-  release_idle_blocked_hours: 24  # no open tickets, only needs_human ones older than this: release (0 = off)
+  release_idle_blocked_hours: 24  # no open tickets, only ones waiting for you older than this: release (0 = off)
   release_max_wait_days: 3   # finished work with no clear release signal (docs-only, unsure) is released after this many days (0 = never force)
   release_debounce_minutes: 10  # after a merge wait this long (more merges may follow) before a feature_finished/release_every release (0 = off)
   release_ask_model: true    # unclear cases: ask the small model (never releases on a model error)

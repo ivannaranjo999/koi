@@ -13,12 +13,14 @@ from koi.engine_parts.common import _now
 class AutoReleaseMixin:
 
     def _release_idle(self, everything: list) -> tuple[bool, bool]:
-        """(idle, blocked_long): no ticket in an open status; only needs_human ones left and the newest is old."""
-        open_status = {"backlog", "planned", "in_progress", "review", "testing", "merging"}
+        """(idle, blocked_long): no ticket in an open status; only tickets that wait for you
+        (needs_human or an approval gate) left and the newest is old."""
+        open_status = {"backlog", "planned", "in_progress", "review", "testing", "merging"} - set(self.approve_stages)
         if any(t.status in open_status for t in everything):
             return False, False
         hours = self.cfg.git.release_idle_blocked_hours
-        stuck = [t for t in everything if t.status == "needs_human"]
+        waits = {"needs_human", *self.approve_stages}
+        stuck = [t for t in everything if t.status in waits]
         if not stuck:
             return True, False
         if not hours:

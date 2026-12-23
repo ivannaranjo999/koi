@@ -1,5 +1,5 @@
 "use strict";
-const COLS = [["backlog","Ideas"],["planned","Ready"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["split","Split"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]]; // fallback only: same labels as workflow.LANES (test_web_static)
+const COLS = [["backlog","Ideas"],["planned","Ready"],["in_progress","Building"],["review","Review"],["testing","Testing"],["approve","Your OK"],["ready_to_merge","Merging"],["split","Split"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]]; // fallback only: same labels as workflow.LANES (test_web_static)
 const $ = s => document.querySelector(s);
 // light/dark: follows the system until the toggle is used; the choice is kept in localStorage
 function themeNow(){ return document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); }
