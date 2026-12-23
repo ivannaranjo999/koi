@@ -12,6 +12,7 @@ from koi.config import Config
 
 SECRET = "s3cr3t-value"
 MODEL = "qwen2.5-coder:14b"
+REPLY = {"output": [{"content": [{"type": "output_text", "text": "OK"}]}]}
 CHAT = {"choices": [{"message": {"content": "OK"}}]}
 
 
@@ -19,7 +20,7 @@ class Fake:
     """What the server answers (`path -> (status, body)`) and the requests it got."""
 
     def __init__(self):
-        self.answers = {"/v1/models": (200, {"data": [{"id": MODEL}]}), "/v1/chat/completions": (200, CHAT)}
+        self.answers = {"/v1/models": (200, {"data": [{"id": MODEL}]}), "/v1/responses": (200, REPLY)}
         self.seen = []
         self.location = None
         fake = self
@@ -82,7 +83,7 @@ def test_working_server_passes(cfg, server):
     got = run(cfg)
     assert list(got) == [local_probe.ENDPOINT, local_probe.MODEL, local_probe.PROMPT]
     assert all(c.ok for c in got.values()) and 'replied "OK"' in got[local_probe.PROMPT].detail
-    assert server.seen[1][2]["max_tokens"] == 5 and server.seen[1][2]["model"] == MODEL
+    assert server.seen[1][2]["max_output_tokens"] == 16 and server.seen[1][2]["model"] == MODEL
     assert [s[1] for s in server.seen] == [None, None]
 
 
@@ -132,10 +133,10 @@ def test_ollama_without_models_and_latest_tag(cfg, server):
 
 @pytest.mark.parametrize("answer,detail", [
     ((500, {"error": {"message": "model requires more system memory"}}), "HTTP 500: model requires more system memory"),
-    ((500, {"error": "boom"}), "HTTP 500: boom"), ((200, {"choices": []}), "no reply"), ((200, []), "no reply"),
+    ((500, {"error": "boom"}), "HTTP 500: boom"), ((200, {"output": None}), "no reply"), ((200, []), "no reply"),
 ])
 def test_prompt_error(cfg, server, answer, detail):
-    server.answers["/v1/chat/completions"] = answer
+    server.answers["/v1/responses"] = answer
     c = run(cfg)[local_probe.PROMPT]
     assert not c.ok and detail in c.detail and "memory" in c.fix and "local.wire_api" in c.fix
 
@@ -146,8 +147,13 @@ def test_prompt_timeout(cfg, monkeypatch):
     assert not c.ok and "no answer in 60 s" in c.detail
 
 
+def test_chat_api_for_old_codex_versions(cfg, server):
+    cfg.local.wire_api = "chat"
+    server.answers["/v1/chat/completions"] = (200, CHAT)
+    assert 'replied "OK"' in run(cfg)[local_probe.PROMPT].detail and server.seen[1][2]["max_tokens"] == 5
+
+
 def test_responses_api_and_empty_reply(cfg, server):
-    cfg.local.wire_api = "responses"
     server.answers["/v1/responses"] = (200, {"output": [{"type": "reasoning"},
                                                         {"content": [{"type": "output_text", "text": "OK"}]}]})
     assert 'replied "OK"' in run(cfg)[local_probe.PROMPT].detail
@@ -159,7 +165,7 @@ def test_responses_api_and_empty_reply(cfg, server):
 
 def test_key_is_sent_and_never_shown(cfg, server):
     cfg.secrets[local_ai.KEY_ENV] = SECRET
-    server.answers["/v1/chat/completions"] = (500, {"error": {"message": f"bad key {SECRET}"}})
+    server.answers["/v1/responses"] = (500, {"error": {"message": f"bad key {SECRET}"}})
     text = "\n".join(c.line() for c in run(cfg).values())
     assert [s[1] for s in server.seen] == [f"Bearer {SECRET}"] * 2
     assert "bad key [hidden]" in text and SECRET not in text
@@ -254,5 +260,5 @@ def test_doctor_prompts_but_the_health_scan_does_not(cfg, server):
     autoideas.health_alerts(cfg)
     assert server.paths() == ["/v1/models"]
     text, _ = doctor.doctor(cfg)
-    assert server.paths()[1:] == ["/v1/models", "/v1/chat/completions"]
+    assert server.paths()[1:] == ["/v1/models", "/v1/responses"]
     assert all(n in text for n in (local_probe.ENDPOINT, local_probe.MODEL, local_probe.PROMPT))

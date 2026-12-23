@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## v0.10.38 (2026-12-23)
+- Fix local AI runs: `local.wire_api` is now `responses` by default, because current Codex CLI versions refuse `chat` and every local-ai run failed. Set `chat` only with an old `CODEX_VERSION`.
+
+- Dashboard: a **kAI** button (Ctrl+Shift+K) opens a terminal with kAI on the right of every page; the dashboard image is now rebuilt when only script, style, font or shell files change (T-455).
+
 ## v0.10.37 (2026-12-23)
 - T-454: the dashboard server can start kAI, show its state and connect a browser to its terminal (`GET /api/kai`, `POST /api/kai/open`, WebSocket `/api/kai/ws`); the panel that uses it comes next. Only the dashboard's own page can open the terminal, on this computer or on a paired device, and revoking a device cuts its open terminals within seconds (docs/dashboard.md, "Who can open kAI's terminal").
 - Agents may read their ticket folder and write their result folder without being refused: Claude is now told about both (`--add-dir`). Before, reviewers and planners lost turns on it in most runs.

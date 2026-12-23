@@ -126,11 +126,11 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
         def log_message(self, fmt, *args):  # quiet: only errors
             pass
 
-        def _send(self, status: int, body: bytes, ctype: str) -> None:
+        def _send(self, status: int, body: bytes, ctype: str, cache: str = "no-store") -> None:
             self.send_response(status)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Cache-Control", "no-store")
+            self.send_header("Cache-Control", cache)
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             if self._cookie:
@@ -225,8 +225,13 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 return api_kai.terminal(self, token, (lambda: self._device() is not None) if on_lan else None)
             try:
                 if path in ("/", "/index.html"):
-                    html = (STATIC / "index.html").read_text().replace("__KOI_TOKEN__", token)
+                    html = (STATIC / "index.html").read_text().replace("__KOI_TOKEN__", token).replace("__KOI_VERSION__", __version__)
                     return self._send(200, html.encode(), "text/html; charset=utf-8")
+                if path.startswith("/vendor/"):  # fixed names only; the page asks with ?v=<version>, so cache for long
+                    found = assets.vendor_file(path[len("/vendor/"):])
+                    if found is None:
+                        return self._json(404, {"error": "not found"})
+                    return self._send(200, *found, cache="private, max-age=31536000, immutable")
                 if path == "/favicon.svg":
                     return self._send(200, (STATIC / "favicon.svg").read_bytes(), "image/svg+xml")
                 if path == "/koi.css":  # design system stylesheet (after the pairing gate, so LAN devices need a cookie too)
