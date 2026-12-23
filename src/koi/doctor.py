@@ -184,12 +184,14 @@ def check_telegram(cfg: Config) -> list[Check]:
     has_token = bool(cfg.secret("TELEGRAM_BOT_TOKEN"))
     if has_token and cfg.telegram.chat_ids:
         return [Check("telegram", True, "configured", required=False)]
+    if not has_token and not cfg.telegram.chat_ids:  # optional and not wanted: nothing to fix, no alert
+        return [Check("telegram", True, "not used (optional)", required=False)]
     missing = []
     if not has_token:
         missing.append(f"TELEGRAM_BOT_TOKEN in {paths.secrets_env()}")
     if not cfg.telegram.chat_ids:
         missing.append(f"`telegram.chat_ids` in {cfg.config_path}")
-    return [Check("telegram", False, "not configured (optional)", "set " + " and ".join(missing), required=False)]
+    return [Check("telegram", False, "half configured", "set " + " and ".join(missing), required=False)]
 
 
 def check_layout(cfg: Config) -> list[Check]:

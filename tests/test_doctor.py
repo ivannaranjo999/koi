@@ -168,9 +168,10 @@ def test_usage_ok_with_fixtures(cfg, monkeypatch):
 
 
 def test_telegram(cfg, monkeypatch):
-    c = doctor.check_telegram(cfg)[0]
-    assert not c.ok and not c.required
+    assert doctor.check_telegram(cfg)[0].ok  # optional: never set up is fine
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "tok")
+    c = doctor.check_telegram(cfg)[0]
+    assert not c.ok and not c.required and "chat_ids" in c.fix
     cfg.telegram.chat_ids = [1]
     assert doctor.check_telegram(cfg)[0].ok
 
