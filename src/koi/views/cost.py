@@ -67,6 +67,7 @@ def render(d: dict, all_rows: bool = False) -> str:
 
 
 def overhead(rep: dict, all_rows: bool = False) -> str:
+    from koi import pipeline_compare
     from koi.overhead import _na
 
     parts = []
@@ -87,6 +88,10 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
               _na(g["quality"])) for k, g in ((k, rep["split"][k]) for k in ("split", "unsplit"))])))
     else:
         parts.append("No finished runs yet.")
+    if rep.get("pipelines"):
+        pc = pipeline_compare
+        parts.append(section(pc.TITLE, table(pc.HEADERS, pc.table_rows(rep["pipelines"]),
+                                             right=list(range(1, len(pc.HEADERS))))))
     o = rep["overlap"]
     facts = [("Parallel overlap", f"{len(o['pairs'])} pair(s) touching the same files, {o['conflicts']} conflict(s), "
                                   f"{o['resolver_runs']} resolver run(s), {usd(o['resolver_cost'])}"),
