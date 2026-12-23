@@ -122,9 +122,11 @@ class QuestionsMixin:
         if t.status == "needs_human" and not landed:
             if questions.waiting(t):
                 return  # one round: the planner gets all answers together
+            # held for another reason (an agent's own question, a failure): only the human ends that wait, so a
+            # `go` answer stays unhandled until the ticket has left needs_human
             if any(q.get("kind") == "wait" for q in new):
                 self._answers_to_planner(t, new, "the human answered your questions")
-                return
+            return
         changed = [q for q in new if q.get("differs")]
         if not changed:
             self._answers_handled(t, new, "; ".join(f"{q['id']} confirmed" for q in new))
@@ -134,9 +136,7 @@ class QuestionsMixin:
             self._answers_handled(t, [q for q in new if not q.get("differs")])
         else:
             self._answers_to_planner(t, new, "the human answered " + ", ".join(q["id"] for q in changed)
-                                     + " differently from the default"
-                                     + (" (this also ends the earlier wait for a human)"
-                                        if t.status == "needs_human" else ""))
+                                     + " differently from the default")
 
     def _answers_handled(self, t: Ticket, done: list[dict], log: str | None = None, **changes: Any) -> None:
         """Mark `done` as acted on, together with the change they cause (one write)."""

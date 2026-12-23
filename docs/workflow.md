@@ -37,6 +37,7 @@ What an answer does, at the next tick (while an agent works on the ticket or it 
 - **Every `wait` question of the ticket is answered:** it goes back to planning with your answers.
 - **Same as the default:** nothing changes; the log says `Q1 confirmed`.
 - **Different, before the merge:** the ticket goes back to planning. Work on the branch is kept, and it does not count as a failure or a re-plan.
+- **The ticket needs you for another reason** (say, the builder asks about a key): answering a `go` question does not end that wait. koi uses the answer once you have dealt with the ticket (`koi retry T-123`).
 - **Different, after the ticket is done or split:** koi files a follow-up ticket with the question, the assumption and your answer.
 - **Paused ticket:** the answer is used once you resume it.
 

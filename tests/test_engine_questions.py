@@ -103,13 +103,22 @@ def test_sections_a_human_wrote_stay_when_the_planner_gives_none(cfg):
     assert _planner_runs(e, t.id) == 2 and "## Decisions\nUse CSV.\n" in e.board.get(t.id).body
 
 
-def test_late_answer_on_a_ticket_held_for_another_reason_says_the_wait_ends(cfg):
+@pytest.mark.parametrize("text", ["no", "yes"])
+def test_a_go_answer_does_not_end_the_wait_for_another_reason(cfg, text):
     e = _engine(cfg)
     t = e.board.create("Export")
-    e.board.update(t.id, status="needs_human", questions=questions.answer(questions.normalize([GO]), "Q1", "no"))
+    e.board.update(t.id, status="in_progress", questions=questions.answer(questions.normalize([GO]), "Q1", text))
+    e._needs_human(e.board.get(t.id), "programmer has questions: may I rotate the key?")
+    before = e.board.get(t.id)
+    run_until_quiet(e, 3)
+    t = e.board.get(t.id)
+    assert t.status == "needs_human" and t.body == before.body and t.meta == before.meta
+    assert not t.meta["questions"][0]["handled"] and _planner_runs(e, t.id) == 0
+    e.board.update(t.id, status="planned")  # the human dealt with it: the answer counts now
     e._process_answers()
     t = e.board.get(t.id)
-    assert t.status == "backlog" and "ends the earlier wait for a human" in t.body
+    assert t.meta["questions"][0]["handled"]
+    assert t.status == ("backlog" if text == "no" else "planned")
 
 
 @pytest.mark.parametrize("status", ["needs_human", "success"])
