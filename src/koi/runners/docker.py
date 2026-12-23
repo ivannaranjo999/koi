@@ -5,9 +5,10 @@ from __future__ import annotations
 import hashlib
 import os
 import subprocess
+import sys
 from pathlib import Path
 
-from koi import runner_health
+from koi import mounts as data_mounts, runner_health
 from koi.config import RunnerConfig
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
 
@@ -45,6 +46,28 @@ def _cache_args() -> list[str]:
             "-e", f"PIP_CACHE_DIR={CACHE}/pip"]
 
 
+def _data_args(spec: RunSpec) -> list[str]:
+    """`-v` args for the run's data mounts. Mountpoints are made here so Docker doesn't (as root)."""
+    args: list[str] = []
+    for host, path, read_only in spec.mounts:
+        why = data_mounts.is_secret(host)  # again, whatever validation upstream did
+        if why:
+            print(f"koi: not mounting {host}: {why}", file=sys.stderr)
+            continue
+        point = spec.workdir / Path(path).relative_to(ROOT)
+        try:
+            point.parent.mkdir(parents=True, exist_ok=True)
+            if Path(host).is_dir():
+                point.mkdir(exist_ok=True)
+            else:
+                point.touch()
+        except OSError as e:  # data never stops a run
+            print(f"koi: not mounting {host}: {e}", file=sys.stderr)
+            continue
+        args += ["-v", f"{host}:{path}" + (":ro" if read_only else "")]
+    return args
+
+
 class DockerRunner:
     kind = "docker"
 
@@ -65,6 +88,7 @@ class DockerRunner:
         for host, rel in spec.auth_files:  # the tool's own login file, read-only; parent made here so Docker doesn't (as root)
             (spec.workdir / "home" / rel).parent.mkdir(parents=True, exist_ok=True)
             mounts += ["-v", f"{host}:{ROOT}/home/{rel}:ro"]
+        mounts += _data_args(spec)
         args = [
             "docker", "run", "-d", "--name", name,
             "--label", "koi.run=1", "--label", f"koi.ticket={spec.ticket_id}",
