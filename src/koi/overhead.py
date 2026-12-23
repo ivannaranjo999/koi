@@ -9,6 +9,8 @@ import fnmatch
 import json
 from pathlib import Path
 
+from koi import pipeline_compare
+
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
 
@@ -264,13 +266,15 @@ def resolver_block(store, since_iso: str | None = None, now: dt.datetime | None 
     return {"weekly_cost": round(cost, 4), "redone_resolutions": sum(max(n - 1, 0) for n in per.values())}
 
 
-def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None, repo=None) -> dict:
+def report(store, board=None, since_iso: str | None = None, now: dt.datetime | None = None, repo=None,
+           work_branch: str | None = None) -> dict:
     rows = _runs(store, since_iso)
     return {"verify_saved_min": verify_saved_min(store, since_iso),
             "resolver_runs_saved": resolver_runs_saved(store, since_iso), "resolver": resolver_block(store, since_iso),
             "stages": stages(rows),
             "split": split_vs_unsplit(rows, board),
-            "overlap": overlaps(rows, board, store, now, since_iso, repo), "models": models(rows)}
+            "overlap": overlaps(rows, board, store, now, since_iso, repo), "models": models(rows),
+            "pipelines": pipeline_compare.report(store, board, repo, since_iso, work_branch)}
 
 
 def _na(v, fmt="{}"):
@@ -301,6 +305,8 @@ def report_text(rep: dict) -> str:
     for p in o["pairs"]:
         out.append(f"  {' + '.join(p['tickets'])}: {', '.join(p['shared'])}")
     out.append(saved)
+    if rep.get("pipelines"):
+        out.append(pipeline_compare.report_text(rep["pipelines"]))
     mo = rep.get("models")
     if mo and mo["per_model"]:
         share = _na(None if mo["opus_share"] is None else round(mo["opus_share"] * 100), "{}%")
