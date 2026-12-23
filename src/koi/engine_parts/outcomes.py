@@ -27,6 +27,8 @@ class OutcomesMixin:
         status = self._after_plan_status(t)
         extra = self._plan_meta(t, result, role)
         complexity = extra.pop("complexity")
+        if "plan_touches" in t.meta and "touches" in extra:
+            extra["plan_touches"] = list(extra["touches"])  # a new plan replaces the one from before a builder's run
         if result.get("hotfix") is True and not self.board.get(t.id).meta.get("branch"):
             extra["hotfix"] = True  # a branch already cut from the work branch cannot switch lanes
         self._decide("split", "single", str(t.meta.get("split_reason") or "") or "single ticket", t.id)

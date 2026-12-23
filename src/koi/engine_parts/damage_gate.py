@@ -13,10 +13,11 @@ class DamageGate:
         """True when the ticket may go on. An error while measuring is only logged: it never holds a ticket."""
         try:
             meta = self.board.get(t.id).meta
-            plan = meta.get("plan_touches") or t.touches
+            plan = meta["plan_touches"] or [] if "plan_touches" in meta else t.touches
+            own = t.touches if "plan_touches" in meta and not plan else None  # only the builder's own list exists
             accepted = {str(x) for x in meta.get("removal_ok") or []}
             limit = int(self.cfg.code.max_unrelated_lines)
-            d = damage.measure(self.cfg.repo, base, f"refs/heads/{branch}", list(plan))
+            d = damage.measure(self.cfg.repo, base, f"refs/heads/{branch}", list(plan), own)
             found = d.unrelated(limit or CodeConfig.max_unrelated_lines, accepted)
             why = damage.reason(result)
             back = bool(found and not why and limit > 0)

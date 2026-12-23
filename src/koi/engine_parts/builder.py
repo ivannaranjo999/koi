@@ -30,10 +30,8 @@ class BuilderMixin:
             self.store.event("builder_tickets_ignored",
                              "builder wrote ticket files for a ticket that is already planned; ignored", t.id)
         meta = self._plan_meta(t, result, t.role if t.role in CODING_ROLES else "programmer")
-        if t.status != "backlog" and t.touches and not t.meta.get("plan_touches"):
-            meta["plan_touches"] = t.touches  # a build run lists what it changed: that does not widen the plan
-        elif t.status == "backlog" and t.meta.get("plan_touches"):
-            meta["plan_touches"] = []  # planned again
+        if "plan_touches" not in t.meta:  # the plan from before the first build run, [] = none; a build run lists
+            meta["plan_touches"] = list(t.touches)  # what it changed, and that never widens the plan (damage gate)
         self.board.update(t.id, **meta)
         self._after_coding(self.board.get(t.id), result, workdir, run_id, "builder")
 

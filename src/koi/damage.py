@@ -28,13 +28,13 @@ class FileDamage:
     added: int
     removed: int
     deleted: bool = False
-    outside: bool = False  # the plan named files, and not this one
+    outside: bool = False  # no plan covers this file (see `measure`)
     tests: list[str] = field(default_factory=list)  # tests that are gone from the whole diff
 
 
 @dataclass
 class Damage:
-    planned: bool  # the plan named files; without it nothing counts as outside
+    planned: bool  # a plan named files; without one the outside lines are not counted (n/a)
     files: list[FileDamage]
 
     @property
@@ -43,7 +43,7 @@ class Damage:
 
     @property
     def outside_lines(self) -> int:
-        return sum(f.added + f.removed for f in self.outside)
+        return sum(f.added + f.removed for f in self.outside) if self.planned else 0
 
     @property
     def outside_removed(self) -> int:
@@ -138,8 +138,11 @@ def _lost_tests(patch: str) -> dict[str, list[str]]:
     return out
 
 
-def measure(repo: Path, base: str, head: str, plan: list[str]) -> Damage:
-    """The damage of `base...head` against the files the plan named. Raises GitError when git cannot tell."""
+def measure(repo: Path, base: str, head: str, plan: list[str], own: list[str] | None = None) -> Damage:
+    """The damage of `base...head` against the files the plan named. Raises GitError when git cannot tell.
+    `own`: without a plan, the files a builder listed after its run. They cover its edits, never a deleted file."""
+    scope = plan or own or []
+    self_planned = not plan and own is not None
     span = f"{base}...{head}"
     stats = _numstat(_diff(repo, span, "--numstat", "-z"))
     gone = {p for p in _diff(repo, span, "--name-only", "--diff-filter=D", "-z").split("\0") if p}
@@ -148,8 +151,8 @@ def measure(repo: Path, base: str, head: str, plan: list[str]) -> Damage:
     files = []
     for old, new, added, removed in stats:
         deleted = new in gone
-        outside = bool(plan) and new not in generated and not _side(new, deleted) \
-            and not named(new, plan) and not named(old, plan)
+        uncovered = bool(scope) and not named(new, scope) and not named(old, scope)
+        outside = (uncovered or (self_planned and deleted)) and new not in generated and not _side(new, deleted)
         files.append(FileDamage(new, added, removed, deleted, outside, lost.get(new, [])))
     return Damage(bool(plan), files)
 
@@ -157,7 +160,8 @@ def measure(repo: Path, base: str, head: str, plan: list[str]) -> Damage:
 def note(tid: str, found: list[FileDamage]) -> str:
     """The handoff for a coding run whose diff goes back before review."""
     lines = [f"# {tid} · coordinator", "## Unrelated code was deleted or rewritten: the ticket did not go to review",
-             "The plan did not name these files, and this branch removes code from them:"]
+             "No plan made before the build named these files (a list written after it does not count for deleted files), "
+             "and this branch removes code from them:"]
     for f in found[:20]:
         what = "file deleted" if f.deleted else f"{f.removed} lines removed, {f.added} added"
         tests = f"; tests gone: {', '.join(f.tests[:5])}" + (", ..." if len(f.tests) > 5 else "") if f.tests else ""

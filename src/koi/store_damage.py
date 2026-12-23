@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS damage (   -- one row per measured coding run; number
     run_id INTEGER PRIMARY KEY,
     ticket_id TEXT NOT NULL,
     ts TEXT NOT NULL,
-    planned INTEGER NOT NULL,         -- 1 = the plan named files, so "outside" means something
+    planned INTEGER NOT NULL,         -- 1 = a plan named files; 0 = outside_lines is not counted
     outside_files INTEGER NOT NULL,
     outside_lines INTEGER NOT NULL,
     outside_removed INTEGER NOT NULL,
