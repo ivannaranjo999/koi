@@ -304,6 +304,6 @@ class IdleMixin:
             current[f"{b.file}@{mtime}"] = b
         for key, b in current.items():
             if key not in known:
-                self.notify(f"{b.describe()}. koi skips it until fixed: {b.HINT}.", kind="broken")
+                self.notify(f"{b.describe()}. koi skips it until fixed: {b.hint}.", kind="broken")
         if set(current) != known:
             self.store.set("broken_notified", json.dumps(sorted(current)))
