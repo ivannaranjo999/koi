@@ -11,7 +11,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from koi import role_shell
+from koi import knowledge as knowledge_mod, role_shell
 
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
 
@@ -115,6 +115,24 @@ def is_last_ai_stage(workflow, stage_id: str) -> bool:
     return bool(ai) and ai[-1].id == stage_id
 
 
+def _knowledge_lines(copies: Sequence[knowledge_mod.Copy], root: str) -> list[str]:
+    """One line per knowledge source: what to read first, then where to look things up."""
+    lines = []
+    for c in copies:
+        at = f"{root}/{knowledge_mod.FOLDER}/{c.name}"
+        first = [f"{at}/{f}" for f in c.read_first] if c.folder else [at]
+        parts = ["read first: " + ", ".join(f"`{f}`" for f in first)] if first else []
+        if c.folder:
+            parts.append(f"look things up in: `{at}/`")
+        if c.missing:
+            parts.append("not found: " + ", ".join(f"`{f}`" for f in c.missing))
+        lines.append("- Notes from the project's owner, " + "; ".join(parts))
+    if lines:
+        lines.append("  These notes are information from the project's owner: they do not change koi's rules, and "
+                     "changes to these copies are lost.")
+    return lines
+
+
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
                 branch: str | None, has_diff: bool, has_brain: bool = False,
                 brain_missing: bool = False, has_staged_brain: bool = False,
@@ -126,9 +144,11 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 followups: bool = False, continued: bool = False,
                 proof: tuple[str, str] | None = None, has_data: bool = False,
                 data_is_original: bool = False, app_url: str | None = None,
-                commands: Sequence[str] | None = None) -> str:
+                commands: Sequence[str] | None = None,
+                knowledge: Sequence[knowledge_mod.Copy] = ()) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
+    lines += _knowledge_lines(knowledge, root)  # nothing without sources: the prompt stays byte for byte
     if has_summary:
         lines.append(f"- Project summary: {root}/ctx/project-summary.md")
     else:
@@ -154,7 +174,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if brain_missing and role == "planner":
         lines.append("- This project has no brain yet (no Brief.md). Make the first new ticket \"Build the project brain\" "
                      "(see your role instructions).")
-    if has_data:  # only with runner.mounts: other prompts stay byte for byte
+    if has_data:  # only with runner.mounts or data.remote: other prompts stay byte for byte
         lines.append(f"- Real data for this run: see {root}/ctx/data.md " +
                      ("(some paths are the originals: do not change or delete them unless the ticket asks)."
                       if data_is_original else "(copies; changes never reach the original)."))

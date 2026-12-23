@@ -60,7 +60,7 @@ With nothing found, defaults apply: current branch, no test command, runner dock
 
 ## Project brain
 
-Each project has a small knowledge base of short markdown notes, readable in Obsidian: by default `~/.koi/projects/<project>/brain/`, or set `brain.path` in the project's yaml (for example a folder inside your vault; `~` is expanded).
+Each project has a small knowledge base of short markdown notes, readable in Obsidian: by default `~/.koi/projects/<project>/brain/`, or set `brain.path` in the project's yaml (for example a folder inside your vault; `~` is expanded). Notes of your own that koi must never change are [knowledge sources](knowledge.md).
 
 - **Notes:** `Brief.md` (what the project is), `Map.md` (overall layout), `Map - <Area>.md` (one area in more detail), `Decisions.md`, `Log.md` (one line per merged ticket, newest first) and `Log YYYY-MM.md` (older months, rolled over automatically). Other names are ignored.
 - **Runtimes:** `Runtimes.md` lists every place the code runs (process, container, entrypoint, OS user). The planner keeps it true and names the affected runtimes in each plan (`## Runtimes this change affects`); the programmer and tester test each (or the one shared code path), and the reviewer rejects single-runtime testing of multi-runtime code or duplicated per-runtime logic.

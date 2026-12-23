@@ -8,13 +8,14 @@ async function loadSettings(keepErrors){
   renderSettings();
   if (LOCAL_PAGE) loadDevices();
 }
-function setText(v){ return v===null||v===undefined ? "" : Array.isArray(v) ? v.join(", ") : String(v); }
+// a list whose entries may be mappings is shown and saved as a YAML list (JSON is YAML)
+function setText(v, type){ return type==="list" && Array.isArray(v) ? JSON.stringify(v) : v===null||v===undefined ? "" : Array.isArray(v) ? v.join(", ") : String(v); }
 function setHidden(s){
   const m = SET.data && SET.data.billing_mode;
   return !SET.showAll && !!m && s.applies_to && s.applies_to!=="both" && s.applies_to!==m;
 }
 function machineField(s){
-  const v = s.type==="bool" ? (s.value?"on":"off") : (setText(s.value)||"none");
+  const v = s.type==="bool" ? (s.value?"on":"off") : (setText(s.value,s.type)||"none");
   return el("div",{class:"setf"}, el("div",{class:"name"}, s.label||s.key),
     el("div",{class:"ro"}, v, s.is_default?" (default)":""), s.help?el("div",{class:"help"},s.help+(s.readonly?" (read-only here; change it under Machine-wide, applies after a restart)":"")):"",
     el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key)));
@@ -52,9 +53,9 @@ function setField(s){
     let input;
     if (s.type==="bool"){ input = el("input",{type:"checkbox",id,"aria-describedby":describe}); input.checked = !!s.value; }
     else if (s.type==="enum"){ input = el("select",{id,"aria-describedby":describe}, s.choices.map(c=>{ const o=el("option",{value:c},c); o.selected = c===s.value; return o; })); }
-    else if (s.type==="int"||s.type==="float"){ input = el("input",{type:"number",id,step:s.type==="int"?"1":"any",min:s.min,max:s.max,value:setText(s.value),"aria-describedby":describe}); }
-    else { input = el("input",{type:"text",id,value:setText(s.value),"aria-describedby":describe,autocomplete:"off",spellcheck:"false"}); }
-    input.dataset.key = s.key; input.dataset.orig = s.type==="bool" ? String(!!s.value) : setText(s.value); input.dataset.type = s.type;
+    else if (s.type==="int"||s.type==="float"){ input = el("input",{type:"number",id,step:s.type==="int"?"1":"any",min:s.min,max:s.max,value:setText(s.value,s.type),"aria-describedby":describe}); }
+    else { input = el("input",{type:"text",id,value:setText(s.value,s.type),"aria-describedby":describe,autocomplete:"off",spellcheck:"false"}); }
+    input.dataset.key = s.key; input.dataset.orig = s.type==="bool" ? String(!!s.value) : setText(s.value,s.type); input.dataset.type = s.type;
     const inherited = !!s.origin && s.set_in_project===false && !SET.overriding.has(s.key);  // project page, value not set here
     if (inherited) input.disabled = true; else if (SET.overriding.has(s.key)) input.dataset.force = "1";
     if (s.origin) head.append(originBadge(s, id));
@@ -72,10 +73,10 @@ function setField(s){
   else wrap.append(el("div",{class:"help",id:id+"-help"}, s.restart?"Applies after a restart.":""));
   const bits = [];
   if (!s.secret){
-    bits.push(s.is_default?"default":"default: "+(setText(s.default)||"none"));
+    bits.push(s.is_default?"default":"default: "+(setText(s.default,s.type)||"none"));
     if (s.min!==null&&s.min!==undefined) bits.push("min "+s.min);
     if (s.max!==null&&s.max!==undefined) bits.push("max "+s.max);
-    if (s.type.startsWith("list")) bits.push("comma-separated");
+    if (s.type.startsWith("list")) bits.push(s.type==="list"?"a YAML list":"comma-separated");
   }
   wrap.append(el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key), bits.length?" · "+bits.join(" · "):""));
   if (s.overridden_by && s.overridden_by.length) wrap.append(el("div",{class:"hint",id:id+"-over"},"overridden in project"+(s.overridden_by.length>1?"s":"")+": "+s.overridden_by.join(", ")));
@@ -113,7 +114,8 @@ function placeSections(d){
     const parts = groups.map(g=>[g, groupBody(g, items)]).filter(([,body])=>body.length);
     // one group only: the place heading is enough (and the git group's help would mislead under Gates or Data)
     const body = parts.flatMap(([g,nodes])=> parts.length>1 ? [el("h4",{class:"setsub"},g.id==="mcp"?"MCP":g.id), ...nodes] : nodes.slice(1));
-    if (p.id==="data") body.unshift(dataSection());
+    // Data: one list from several groups, whose headings (Git, Runner) would mislead here
+    if (p.id==="data") body.splice(0, body.length, dataSection(), ...fieldNodes(items.filter(s=>!setHidden(s))));
     return el("fieldset",{class:"setg place","data-sec":p.id}, el("legend",{},p.title),
       body.length ? body : el("div",{class:"muted small setempty"}, p.empty||"none shown"));
   });

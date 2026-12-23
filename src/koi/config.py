@@ -13,7 +13,7 @@ from typing import Any
 
 import yaml
 
-from koi import deploy_config, effort as effort_mod, executors, local_ai, mcp as mcp_mod, paths, skills as skills_mod
+from koi import deploy_config, effort as effort_mod, executors, local_ai, mcp as mcp_mod, paths, remote_data_config, skills as skills_mod
 from koi.config_build import build as _build
 from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models  # noqa: F401  (re-exported)
 from koi.questions import MODES as QUESTION_MODES
@@ -141,6 +141,11 @@ class BrainConfig:
 
 
 @dataclass
+class KnowledgeConfig:
+    sources: list = field(default_factory=list)  # notes from outside the repo, copied for each run (see koi.knowledge)
+
+
+@dataclass
 class CodeConfig:
     max_file_lines: int = 400  # files a ticket grows past this get a note for the reviewer (0 = off)
     max_test_file_lines: int = 800  # same for test files (0 = no limit)
@@ -252,6 +257,7 @@ class Config:
     telegram: TelegramConfig = field(default_factory=TelegramConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
+    knowledge: KnowledgeConfig = field(default_factory=KnowledgeConfig)
     code: CodeConfig = field(default_factory=CodeConfig)
     proof: ProofConfig = field(default_factory=ProofConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
@@ -270,6 +276,7 @@ class Config:
     tool_limits: dict[str, dict[str, int]] = field(default_factory=dict)  # per-tool caps, e.g. {codex: {runs_per_day: 20}}
     local: local_ai.LocalConfig = field(default_factory=local_ai.LocalConfig)  # the server of `tool: local-ai`
     deploy: dict[str, deploy_config.DeployEnv] = field(default_factory=dict)  # `commands.deploy`; empty = no deploys
+    remote_data: dict[str, remote_data_config.RemoteData] = field(default_factory=dict)  # `data.remote`; empty = none
     enabled: bool = True
     roles: dict[str, RoleConfig] = field(default_factory=lambda: {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()})
     state_dir: Path | None = None  # run data: state/projects/<n>/ (defaults to `dir`)
@@ -591,6 +598,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
+        knowledge=_build(KnowledgeConfig, raw.get("knowledge")),
         code=_build(CodeConfig, raw.get("code")),
         proof=_build_proof(raw.get("proof")),
         mcp=mcp,
@@ -609,6 +617,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         tool_limits=tool_limits,
         local=local_ai.build(raw.get("local")),
         deploy=deploy_config.for_project(name, own),  # never from the machine-wide defaults
+        remote_data=remote_data_config.for_project(name, own),  # the same
         enabled=bool(proj.get("enabled", True)),
         roles=roles,
     )
@@ -629,7 +638,8 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
     if cfg.runner.tool_versions not in ("latest", "pinned"):
         raise ValueError("runner.tool_versions must be 'latest' or 'pinned'")
-    from koi import mounts as mounts_mod
+    from koi import knowledge as knowledge_mod, mounts as mounts_mod
+    knowledge_mod.validate(cfg.knowledge.sources)
     mounts_mod.validate(cfg.runner.mounts)
     cfg.runner.mounts_rw = mounts_mod.project_rw(own)
     if with_secrets:
@@ -762,6 +772,13 @@ commands:                    # how to check, run and deploy the project
   #     health_wait_s: 60    # keep trying the health command this long
   #     timeout_min: 15      # limit of `run`
 
+# data:                      # data on another machine; the commands are for this machine with your keys, so only you set them
+#   remote:                  # koi fetches it and gives each run its own copy: docs/data.md
+#     stats:                 # `run` writes files into the folder $KOI_DATA_DIR
+#       run: scp HOST:/srv/app/stats.csv "$KOI_DATA_DIR/"
+#       every_hours: 24      # how old the copy may get
+#       timeout_min: 15      # limit of `run`
+
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
   small: haiku               # programmer/uiux use sonnet even for large tickets (cheap by default)
   medium: sonnet
@@ -787,6 +804,10 @@ brain:                       # project brain: short markdown notes agents read f
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
   # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
+
+# knowledge:                 # notes from outside the repo that agents read first (copies; docs/knowledge.md)
+#   sources:
+#     - {{ path: ~/vault/{name}, read_first: [Agent Brief.md] }}
 
 # proof:                    # run the change like a user before review
 #   mode: require            # require | warn | off
