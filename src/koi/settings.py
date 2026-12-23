@@ -454,7 +454,7 @@ def _build_registry() -> dict[str, Setting]:
                        "largest ticket complexity that may fall back (sensitive tickets never do)", "general",
                        choices=config_mod.TIERS))
     out.append(Setting("tool_limits", "project", "map", {},
-                       "optional per-day run cap for a non-Claude tool, `<tool>: {runs_per_day: N}` (e.g. codex: 20 runs); "
+                       "optional per-day run cap for a non-Claude tool, `<tool>: {runs_per_day: N}` (codex, local-ai; fallback runs count too); "
                        "such tools skip the Claude `/usage` gate and also stop at `billing.per_day_usd`/`per_month_usd` of "
                        "their own reported cost; `command` stages are never gated; absent = no run cap", "general"))
     for section, (cls, specs) in _SECTIONS.items():

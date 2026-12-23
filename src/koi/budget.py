@@ -328,7 +328,8 @@ def tool_gate(cfg: Config, store: Store, tool: str, clock: Callable[[], dt.datet
 
     `command`/`human` runs and subscription-billed tools (claude) are never gated here (allowed = max_parallel).
     API-billed tools stop at the API-style day/month caps on *their own* recorded cost (from `parse_usage`); these and
-    free tools (billing none) stop at the optional `tool_limits.<tool>.runs_per_day`. Runs are counted by `runs.tool` (NULL = claude)."""
+    free tools (billing none) stop at the optional `tool_limits.<tool>.runs_per_day`.
+    Runs are counted by `runs.tool` (NULL = claude)."""
     from koi import executors
     b = cfg.billing
     now = (clock or (lambda: dt.datetime.now(dt.timezone.utc)))()
