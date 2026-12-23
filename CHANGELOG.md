@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-407: the planner works alone by default: it interviews itself, writes its guesses as assumptions into the ticket and goes on. Only a question where a wrong guess is costly or permanent makes that one ticket wait for you, with one notification and no timeout. An answer that differs from the default sends the ticket back to the planner, or files a follow-up ticket when the work is already done (docs/workflow.md).
+- T-451: the `koi-kai` container for kAI (nothing opens it yet): Claude Code in tmux with `~/.koi` (writable) and every project's repository (read-only), `.env` files and their backups hidden, and a guard that stops the container when a hidden file under `~/.koi` can be read. `koi down` stops it; `koi system uninstall` also removes its image and volume. The dashboard container is recreated once: it now shares the docker volume `koi-kai-run` (docs/kai.md).
 
 ## v0.10.31 (2026-12-23)
 - T-457: a ticket moves to Building as soon as a role that writes code starts on it from Ideas (the `lean` workflow's builder, or a custom workflow), so the board, `koi ls`, `koi status`, the queue and Telegram agree; a planner's ticket stays in Ideas (docs/workflow.md).

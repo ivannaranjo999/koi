@@ -134,7 +134,7 @@ _BRAIN_DESC = ("`maintain` splits oversize notes into an index plus sub-notes, a
                "corrects the paths of moved files and adds unlisted files in the map notes, refreshes the code "
                "skeleton (brain.skeleton) and lists what "
                "still needs a human. koi also does this on its own while paused and after merges.")
-_UNINSTALL_DESC = ("Stop koi, remove koi-* containers, koi-agent and dashboard images, the login service and the "
+_UNINSTALL_DESC = ("Stop koi, remove koi-* containers, koi-agent, dashboard and kAI images, the login service and the "
                    "tool install. ~/.koi (tickets, history, .env tokens under config/) is kept unless you confirm "
                    "in a terminal or pass --purge. Project repositories are never touched.")
 _CI_DESC = ("Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version "

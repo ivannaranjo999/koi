@@ -10,6 +10,7 @@ import tempfile
 from pathlib import Path
 
 from koi import __version__, config as config_mod, lan, paths, times
+from koi.kai import RUN_DIR, RUN_VOLUME
 
 CONTAINER = "koi-dash"
 PACKAGE = Path(__file__).resolve().parent
@@ -19,6 +20,7 @@ DOCKERFILE = """\
 FROM python:3.12-slim
 RUN pip install --no-cache-dir "PyYAML>=6"
 COPY koi /app/koi
+RUN mkdir -p /run/koi-kai && chmod 1777 /run/koi-kai
 ENV PYTHONPATH=/app PYTHONUNBUFFERED=1
 LABEL koi.code="{code}"
 EXPOSE 7777
@@ -132,6 +134,7 @@ def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | Non
         args += ["-e", f"TZ={tz}"]
     if host_home:
         args += ["-e", f"HOME={host_home}"]
+    args += ["-v", f"{RUN_VOLUME}:{RUN_DIR}"]  # shared with koi-kai: its terminal socket, no network port
     args += ["-v", f"{home}:{home}", "-e", f"KOI_HOME={home}", "--label", f"koi.code={code}",
              "--label", f"koi.lan={lan_label(gcfg, addrs)}", gcfg.dashboard_image]
     return args
