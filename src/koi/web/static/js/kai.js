@@ -82,8 +82,27 @@ function kaiTerminal(){
   term.onBinary(d => send(Uint8Array.from(d, ch => ch.charCodeAt(0))));
   term.onResize(kaiSendSize);
   term.parser.registerOscHandler(52, kaiCopy);
+  term.registerLinkProvider({provideLinks:(y, done) => done(kaiLinks(term, y))});
   kai.term = term; kai.fit = fit;
   new ResizeObserver(kaiFit).observe($("#kaiTerm"));
+}
+
+// Web links on screen row `y` (from 1), opened with Ctrl or Cmd + click. A long link goes on in the next rows: tmux
+// draws each row by itself, so a row that is full to its last column is read together with the next one.
+function kaiLinks(term, y){
+  const buf = term.buffer.active, cols = term.cols;
+  const row = n => { const l = buf.getLine(n - 1); return l ? l.translateToString(false).padEnd(cols).slice(0, cols) : " ".repeat(cols); };
+  let top = y, end = y;
+  while (top > 1 && y - top < 20 && !/\s$/.test(row(top - 1))) top--;
+  while (end - y < 20 && !/\s$/.test(row(end))) end++;
+  let text = "";
+  for (let n = top; n <= end; n++) text += row(n);
+  const at = i => ({x:i % cols + 1, y:top + Math.floor(i / cols)});
+  return [...text.matchAll(/https?:\/\/[^\s"'<>`│]+/g)].map(m => {
+    const url = m[0].replace(/[.,;:!?)\]]+$/, "");
+    return {text:url, range:{start:at(m.index), end:at(m.index + url.length - 1)},
+      activate:e => { if (e.ctrlKey || e.metaKey) window.open(url, "_blank", "noopener,noreferrer"); }};
+  }).filter(l => l.range.start.y <= y && l.range.end.y >= y);
 }
 
 // "c to copy" in the terminal (OSC 52, e.g. the login link): write to the clipboard, never read it

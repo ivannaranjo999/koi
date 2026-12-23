@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.10.44 (2026-12-23)
+- kAI in the dashboard: Ctrl+click (Cmd on a Mac) opens a link, also one that runs over several lines.
+
 ## v0.10.43 (2026-12-23)
 - kAI opens without a Claude token: Claude Code asks you to log in. `/login` in kAI also replaces the token koi passes in. Agents still need the token.
 - kAI: Claude Code features that were switched off (`/feedback`, release notes, and `/buddy` after `/login`) are on; like Claude Code itself, kAI now sends Anthropic usage statistics and error reports. Agents still do not.

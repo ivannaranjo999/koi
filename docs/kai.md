@@ -87,7 +87,7 @@ edit the token in place, run `koi down` once so that kAI gets the new one.
 
 On a subscription, kAI can also have a login of its own:
 
-- **No token yet:** kAI opens with Claude Code's login screen. Press `c` to copy the link, approve in the browser and
+- **No token yet:** kAI opens with Claude Code's login screen. Open the link with Ctrl+click (or press `c` to copy it), approve in the browser and
   paste the code. koi's agents still need the token.
 - **With a token:** type `/login` in kAI to switch. Its own login then comes first; `/logout` goes back to the token.
   Claude Code features that need to know your plan, such as `/buddy`, need this login.
