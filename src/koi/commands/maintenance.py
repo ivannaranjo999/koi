@@ -60,6 +60,8 @@ def cmd_image(args) -> int:
         raise SystemExit(f"koi: --tools: {e}")
     cfg = cli._cfg(args) if config_mod.projects() else None
     tag = args.tag or (cfg.runner.image if cfg else "koi-agent:latest")
+    from koi import agent_images
+
     if not tools:  # no --tools: what the config needs plus what the existing image has
         from koi import image_tools, lifecycle
 
@@ -70,6 +72,13 @@ def cmd_image(args) -> int:
         tools = image_tools.configured_tools(label)
         print(f"tools: {','.join(tools)} (from config)")
     kw = {"tools": tools} if tools != ["claude"] else {}
+    try:
+        versions = agent_images.kept_versions(tag, tools)
+    except OSError:
+        versions = {}
+    if versions:
+        print("versions: " + ", ".join(f"{t} {v}" for t, v in versions.items()) + " (from the current image)")
+        kw["versions"] = versions
     return build_image(tag,
                        browser=not getattr(args, "no_browser", False), **kw)
 

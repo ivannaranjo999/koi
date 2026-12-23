@@ -163,6 +163,8 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `runner.image` | str | `koi-agent:latest` |  | no | project and machine-wide | agent image (build with `koi system image build`) |
 | `runner.cpus` | str | `"2"` |  | no | project and machine-wide | CPU limit of an agent container (docker --cpus) |
 | `runner.memory` | str | `4g` |  | no | project and machine-wide | memory limit of an agent container (docker --memory) |
+| `runner.tool_versions` | enum | `latest` | latest \| pinned | no | project and machine-wide | latest: once a week koi puts the newest agent CLIs (Claude Code, codex) into the image, after a check; pinned: the versions koi ships |
+| `runner.tool_check_paid` | bool | `false` |  | no | project and machine-wide | the check of a tool update may send its tiny prompts also where they cost money (api billing, codex); off: there it only checks that the tool starts |
 | `runner.mounts` | list | `null` |  | no | project and machine-wide | real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; `[]` = none. See docs/data.md |
 | `runner.mount_copy_max_mb` | int | `500` | ≥ 0 | no | project and machine-wide | largest path (MB) copied per run; bigger ones are mounted read-only |
 | `runner.mounts_rw` | bool | `false` |  | no | project | allow `rw` entries in runner.mounts (per project only; off: rw becomes ro) |

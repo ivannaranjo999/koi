@@ -1,0 +1,170 @@
+"""The weekly `tool_update` job: newest agent CLIs in the agent image, used only after a check (T-434).
+
+Runs on a worker thread, so nothing here touches the project's store. The new image is built under its own tag and
+takes over the real tag at the end: running agents keep the image they started with. The last result per image is
+kept machine-wide in `paths.tool_updates_json()`, because projects share images."""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import subprocess
+from types import SimpleNamespace
+
+from koi import agent_images, image_tools, jobs, paths, tool_smoke, tool_versions
+from koi.deploy_process import redact
+from koi.runners import docker as docker_runner
+
+JOB = "tool_update"
+TICKET = "TOOLS"  # pseudo ticket id of a failed update in Needs you
+ACTION = "update"
+RETRY_HOURS = 24  # when something outside the image (network, Docker, a usage limit) stopped the update
+OTHER_PROJECT_DAYS = 6
+
+
+# ------------------------------------------------------------------ last result per image
+def _load() -> dict:
+    try:
+        data = json.loads(paths.tool_updates_json().read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def last(image: str) -> dict:
+    rec = _load().get(image)
+    return rec if isinstance(rec, dict) else {}
+
+
+def _store(image: str, rec: dict) -> None:
+    path = paths.tool_updates_json()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps({**_load(), image: rec}, indent=1))
+    tmp.replace(path)
+
+
+def _record(cfg, versions: dict[str, str], error: str | None = None) -> None:
+    _store(cfg.runner.image, {"project": cfg.name, "at": jobs.utcnow().isoformat(timespec="seconds"),
+                              "versions": versions, "error": error})
+
+
+# ------------------------------------------------------------------ the update
+def job(engine, deadline: dt.datetime) -> str:
+    return update(engine.cfg, deadline)
+
+
+def update(cfg, deadline: dt.datetime | None = None, run=subprocess.run, fetch=None) -> str:
+    """Bring the project's agent image up to date; returns one line. RuntimeError: the update failed and the old
+    image stays. `jobs.Later`: it could not be tried now."""
+    image, fetch = cfg.runner.image, fetch or tool_versions.fetch
+    if cfg.runner.kind != "docker":
+        return "not using the docker runner; nothing to do"
+    if cfg.runner.tool_versions == "pinned" or image_tools.pinned(image):
+        return "runner.tool_versions is pinned; nothing to do"
+    if not agent_images.docker_ok(run):
+        raise jobs.Later("Docker is not available", RETRY_HOURS)
+    with agent_images.BUILD_LOCK:
+        try:
+            return _update(cfg, image, deadline or jobs.utcnow() + dt.timedelta(minutes=45), run, fetch)
+        except OSError as e:
+            raise jobs.Later(f"could not run Docker: {e}", RETRY_HOURS) from None
+
+
+def _update(cfg, image: str, deadline: dt.datetime, run, fetch) -> str:
+    code = agent_images.image_label(image, run)
+    if code is None:
+        raise jobs.Later(f"{image} is not built here yet", RETRY_HOURS)
+    if not code or code == "<no value>":
+        return f"{image} was not built by koi; koi never changes it"
+    tools = image_tools.configured_tools(agent_images.image_label(image, run, "koi.tools") or None)
+    latest = {t: fetch(t) for t in tools}
+    silent = [t for t in tools if not latest[t]]
+    if silent:
+        raise jobs.Later(f"the npm registry gave no version for {', '.join(silent)}", RETRY_HOURS)
+    try:
+        have = {t: tool_smoke.installed(image, t, run)[0] for t in tools}
+    except subprocess.TimeoutExpired:
+        raise jobs.Later(f"{image} did not answer", RETRY_HOURS) from None
+    target = {t: latest[t] if tool_versions.newer(latest[t], have[t]) else have[t] for t in tools}
+    if target == have:
+        _record(cfg, have)
+        return f"up to date ({tool_versions.text(have)})"
+    old = last(image)
+    if old.get("error") and old.get("versions") == target and old.get("project") != cfg.name and _recent(old):
+        return f"{tool_versions.text(target)} already failed for this image in project {old['project']}; old image kept"
+    change = ", ".join(f"{t} {have[t] or 'missing'} -> {target[t]}" for t in tools if target[t] != have[t])
+    try:
+        checked = _build_and_swap(cfg, image, tools, target, deadline, run)
+    except tool_smoke.LimitReached as e:
+        raise jobs.Later(f"{change} not checked: {e}; old image kept", RETRY_HOURS) from None
+    except (RuntimeError, subprocess.TimeoutExpired) as e:
+        if isinstance(e, jobs.Later):
+            raise
+        why = "it took too long" if isinstance(e, subprocess.TimeoutExpired) else str(e)
+        why = redact(why, tuple(cfg.secrets.values()))
+        _record(cfg, target, f"{change}: {why}")
+        raise RuntimeError(f"{change}: {why}; old image kept") from None
+    _record(cfg, target)
+    return f"{change} ({checked})"
+
+
+def _recent(rec: dict) -> bool:
+    try:
+        return jobs.utcnow() - dt.datetime.fromisoformat(rec["at"]) < dt.timedelta(days=OTHER_PROJECT_DAYS)
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
+def _build_and_swap(cfg, image: str, tools: list[str], versions: dict[str, str], deadline: dt.datetime, run) -> str:
+    agent_images._IMAGE_CACHE.pop(image, None)
+    state = agent_images.image_state(image, run)
+    if state["browser_unknown"]:  # a rebuild would drop koi-shot for good
+        raise jobs.Later("could not find out whether the image has the browser", RETRY_HOURS)
+    tmp = f"{image}-tools" if ":" in image.rsplit("/", 1)[-1] else f"{image}:tools"
+    try:
+        left = max(60.0, (deadline - jobs.utcnow()).total_seconds())
+        p = run(docker_runner.build_command(tmp, state["browser"], tools, versions),
+                capture_output=True, text=True, timeout=left)
+        if p.returncode != 0:
+            raise RuntimeError("the build failed: " + " ".join((p.stderr or p.stdout or "").split())[-400:])
+        checked = tool_smoke.check(cfg, tmp, versions, run)
+        before = _id_and_tags(image, run)[0]
+        p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
+        if p.returncode != 0:
+            raise RuntimeError(f"could not give the new image the tag {image}: {(p.stderr or '').strip()[-300:]}")
+    finally:
+        run(["docker", "rmi", tmp], capture_output=True, text=True)
+        agent_images._IMAGE_CACHE.pop(image, None)
+    if before and _id_and_tags(before, run) == (before, "0"):  # else one unused image a week stays on the disk
+        run(["docker", "rmi", before], capture_output=True, text=True)  # refused while a container still uses it
+    return checked
+
+
+def _id_and_tags(ref: str, run) -> tuple[str, str]:
+    p = run(["docker", "image", "inspect", "-f", "{{ .Id }}|{{ len .RepoTags }}", ref], capture_output=True, text=True)
+    image_id, _, tags = (p.stdout or "").strip().partition("|") if p.returncode == 0 else ("", "", "")
+    return image_id, tags
+
+
+# ------------------------------------------------------------------ Needs you
+def failures(cfg) -> list[dict]:
+    """The failed update this project ran and nobody handled, shaped like a human action."""
+    rec = last(cfg.runner.image)
+    if (not rec.get("error") or rec.get("dismissed") or rec.get("project") != cfg.name
+            or cfg.runner.kind != "docker" or cfg.runner.tool_versions == "pinned"):
+        return []
+    return [{"id": ACTION, "blocking": False, "what": f"agent tools were not updated: {rec['error']}",
+             "why": "agents keep working with the old image; koi tries again in a week",
+             "how": f"koi job run {JOB}"}]
+
+
+def todo_rows(cfg) -> list[tuple[SimpleNamespace, dict]]:
+    """The failures shaped like `ops.open_human_actions`: (ticket, action)."""
+    return [(SimpleNamespace(id=TICKET), f) for f in failures(cfg)]
+
+
+def dismiss(cfg) -> None:
+    """A person handled the failure. KeyError when there is none."""
+    if not failures(cfg):
+        raise KeyError(f"no failed tool update on {TICKET}")
+    _store(cfg.runner.image, {**last(cfg.runner.image), "dismissed": True})

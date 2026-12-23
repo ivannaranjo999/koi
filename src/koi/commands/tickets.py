@@ -11,7 +11,7 @@ from koi import prompt
 from koi.board import Board
 from koi.board import normalize_id
 from koi import cli
-from koi.commands import answers_cmd, data_todo, deploy_todo
+from koi.commands import answers_cmd, data_todo, deploy_todo, tools_todo
 
 
 def _idea_flow(args) -> tuple[str, str | None, int] | None:
@@ -142,7 +142,7 @@ def cmd_set_status(args, status: str, note: str) -> int:
 
 
 def cmd_actions(args) -> int:
-    for rows_of in (answers_cmd, deploy_todo, data_todo):  # pseudo tickets have no file: keep them from `Board.get`
+    for rows_of in (answers_cmd, deploy_todo, tools_todo, data_todo):  # pseudo tickets have no file: keep them from `Board.get`
         if rows_of.handles(args):
             return rows_of.run(args)
     cfg = cli._cfg(args)
@@ -173,7 +173,7 @@ def cmd_actions(args) -> int:
         return 0
     from koi import textfmt
 
-    rows = ops.open_human_actions(board) + deploy_todo.rows(cfg) + data_todo.rows(cfg)
+    rows = ops.open_human_actions(board) + deploy_todo.rows(cfg) + tools_todo.rows(cfg) + data_todo.rows(cfg)
     if not rows:
         return answers_cmd.show_open(board, args)
     if getattr(args, "verbose", False):

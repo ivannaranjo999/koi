@@ -125,6 +125,7 @@ LABELS = {
     "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
     "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",
+    "runner.tool_versions": "Agent tool versions", "runner.tool_check_paid": "Paid test prompts after an update",
     "runner.mounts": "Data for agents", "runner.mount_copy_max_mb": "Data copy limit (MB)",
     "runner.mounts_rw": "Allow writable data",
     "runner.app_command": "App start command", "runner.app_url": "App address",
@@ -216,6 +217,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "image": ("str", "runner", "agent image (build with `koi system image build`)", {}),
         "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
+        "tool_versions": ("enum", "runner", "latest: once a week koi puts the newest agent CLIs (Claude Code, codex) into the image, "
+                          "after a check; pinned: the versions koi ships", {"choices": ("latest", "pinned")}),
+        "tool_check_paid": ("bool", "runner", "the check of a tool update may send its tiny prompts also where they cost "
+                            "money (api billing, codex); off: there it only checks that the tool starts", {}),
         "mounts": ("list", "runner", "real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode "
                    "snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; "
                    "`[]` = none. See docs/data.md", {}),

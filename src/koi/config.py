@@ -51,6 +51,8 @@ class RunnerConfig:
     mounts: list | None = None  # real data for agents (see koi.mounts); None = not decided yet, [] = none
     mount_copy_max_mb: int = 500  # a path bigger than this is not copied; it is mounted read-only
     mounts_rw: bool = False  # allow `rw` mounts (per project only)
+    tool_versions: str = "latest"  # latest: the weekly tool_update job keeps the agent CLIs current | pinned: the Dockerfile's
+    tool_check_paid: bool = False  # tool_update may send its test prompts also where a prompt costs money (api billing, codex)
     app_command: str = ""  # shell, run from the repo before the agent (docker only); "" = no app
     app_url: str = ""  # where the app answers inside the container, e.g. http://localhost:3000
 
@@ -625,6 +627,8 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("runner.kind must be 'docker' or 'local'")
     if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
         raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
+    if cfg.runner.tool_versions not in ("latest", "pinned"):
+        raise ValueError("runner.tool_versions must be 'latest' or 'pinned'")
     from koi import mounts as mounts_mod
     mounts_mod.validate(cfg.runner.mounts)
     cfg.runner.mounts_rw = mounts_mod.project_rw(own)
@@ -710,6 +714,7 @@ billing:
 runner:
   kind: {runner}             # docker (isolated, recommended) | local (runs on this machine, less isolated)
   image: koi-agent:latest    # build with: koi system image build
+  tool_versions: latest      # latest: koi updates the agent CLIs in the image weekly, after a check | pinned
   cpus: "2"
   memory: 4g
 
