@@ -327,7 +327,7 @@ class Supervisor:
         sub_engines = [e for e in self.engines.values() if e.budget is self.sub_budget and self.sub_budget]
         if self.sub_budget and any(p[4] in sub_engines for p in pending):
             gate = self.sub_budget.gate()
-            shared_max = getattr(getattr(getattr(self.sub_budget, "cfg", None), "billing", None), "max_parallel", None)
+            shared_max = self._shared_max()
             for e in sub_engines:
                 self._gates[e.cfg.name] = (gate, shared_max or e.cfg.billing.max_parallel, True)
             self.last_gate_info = self._gate_info(gate, sub_engines[0].cfg.billing.max_parallel, self.running_total())
@@ -512,6 +512,12 @@ class Supervisor:
         return sum(1 for e, t in getattr(self, "_cands", [])
                    if t.id not in e.started_tick and all(r["ticket_id"] != t.id for r in e.store.active_runs()))
 
+    def _shared_max(self) -> int | None:
+        """`max_parallel` of the shared subscription budget; None when that budget has no config of its own."""
+        billing = getattr(getattr(self.sub_budget, "cfg", None), "billing", None)
+        cap = getattr(billing, "max_parallel", None)
+        return cap if isinstance(cap, int) and cap > 0 else None
+
     def ceiling(self, clamp: bool = True) -> int:
         """Most agents koi may run at once across every project (T-299): each project's max_parallel, summed;
         the shared subscription budget caps its projects together at its own max_parallel; max_agents_total caps all
@@ -519,10 +525,8 @@ class Supervisor:
         sub = [e for e in self.engines.values() if self.sub_budget is not None and e.budget is self.sub_budget]
         own = sum(e.cfg.billing.max_parallel for e in self.engines.values() if e not in sub)
         if sub:
-            shared = getattr(getattr(self.sub_budget, "cfg", None), "billing", None)
-            cap = getattr(shared, "max_parallel", None)
             total_sub = sum(e.cfg.billing.max_parallel for e in sub)
-            own += min(total_sub, cap) if isinstance(cap, int) and cap > 0 else total_sub
+            own += min(total_sub, self._shared_max() or total_sub)
         if clamp and self.gcfg.max_agents_total:
             own = min(own, self.gcfg.max_agents_total)
         return own

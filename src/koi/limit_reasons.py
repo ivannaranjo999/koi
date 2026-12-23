@@ -19,7 +19,7 @@ LABEL = {"role_limit": "Role limit", "check_slot": "Check slot", "wip_full": "Me
 # plan_ahead and check_slot come last: the first follows from builds that wait, the second holds no agent.
 _TIER = {"docker_gate": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,
          "usage_slow": 1, "tool_gate": 1, "image_rebuild": 1, "resolver_reserved": 1, "pingpong": 1,
-         "start_retry": 1, "plan_ahead": 2, "check_slot": 3}
+         "plan_ahead": 2, "check_slot": 3}
 
 
 def reason(code: str, used: int, limit: int, role: str = "", who: Iterable[str] = ()) -> dict[str, Any]:

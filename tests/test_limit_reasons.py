@@ -121,7 +121,12 @@ def test_failed_start_is_not_called_a_busy_slot(cfg, monkeypatch):
     a = e.board.create("A", status="planned", role="programmer")
     monkeypatch.setattr(e, "try_start", lambda *x, **k: False)
     e.tick()
-    assert _code_of(_snap(e), a.id) == "start_retry"
+    snap = _snap(e)
+    assert _code_of(snap, a.id) == "start_retry"
+    assert snap["now"]["limit"] is None  # a retry is no limit
+    line = status_view.agents_line(cfg, e.store, True, None, _facts(e))
+    assert line == "0 of 5, held back: 1 ready ticket waits; see koi ls for why"
+    assert "start_retry" not in [h["code"] for h in _facts(e)["held"]]
 
 
 def test_merge_slot_and_merging_limit_name_their_setting():

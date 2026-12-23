@@ -58,6 +58,7 @@ dashboard's speed sentence and its queue all read it, so they name the same caus
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else the main limit while agents are free.
 - The limit that holds the most tickets leads. `plan_ahead` and `check_slot` lead only when nothing else holds a ticket.
+- A failed start (`start_retry`) is no limit: it is listed under Waiting only, and `koi status` says `held back`, not `limited by`.
 - Each `waiting` group has a `summary` with the numbers of its limit, or null when its code is no numbered limit.
 - `now.agents_used` counts agents only. `running` lists a full check only while it really runs.
 - `state.json` carries the same facts as `speed.held`; with several projects each number names its project.

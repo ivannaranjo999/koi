@@ -64,7 +64,8 @@ def agents_line(cfg, store, alive: bool, gate_info, speed) -> str:
         return f"{running} of {mx}"
     reason = plain(info["text"].split(":", 1)[1] if ":" in info["text"] else info["text"]).strip()
     reason = reason.removesuffix(f". {running} of {mx} agents")  # the line already starts with it
-    return f"{running} of {mx}, limited by {info['label'].lower()}: {reason}"
+    by = "" if info["cause"] == "held" else "limited by "  # held: tickets wait, but no limit holds them (e.g. a retry)
+    return f"{running} of {mx}, {by}{info['label'].lower()}: {reason}"
 
 
 def counts_line(board) -> str:

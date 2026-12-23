@@ -313,7 +313,7 @@ def render_text(snap: dict[str, Any]) -> str:
         code = str(_g(grp, "code", ""))
         entries = _g(grp, "entries", []) or []
         first = next((r for e in entries for r in _g(e, "reasons", []) or [] if _g(r, "code") == code), {})
-        title = _g(grp, "summary") or CODES[code].title if code in CODES else (_g(first, "text") or code)
+        title = _g(grp, "summary") or (CODES[code].title if code in CODES else _g(first, "text") or code)
         ids = [str(_g(e, "id")) for e in entries]
         clears = _g(first, "clears_when")
         if _g(grp, "summary"):  # one group may hold several roles: say when each starts
