@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.26 (2026-12-23)
 - T-410: `koi status`, `koi ls --queue`, Telegram and the dashboard name the limit tickets really wait for, with its numbers and setting (`Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`), instead of "No ready work" or "No free agent slot". A full check waiting for `limits.max_checks` is no longer shown as running or counted as an agent.
 
 ## v0.10.25 (2026-12-23)
