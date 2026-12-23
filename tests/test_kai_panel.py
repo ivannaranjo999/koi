@@ -99,6 +99,13 @@ def test_exit_closes_the_panel_instead_of_reconnecting():
     assert "if (e.code === 1000) return kaiShow(false" in KAI_JS
 
 
+def test_terminal_box_has_nothing_the_fit_does_not_subtract():
+    css = (assets.STATIC / "css" / "kai.css").read_text()
+    rule = re.search(r"^\.kaiterm\{([^}]*)\}", css, re.M)[1]
+    assert "padding" not in rule and "border" not in rule
+    assert re.search(r"^\.kaigrip\{[^}]*z-index:21", css, re.M)  # above the terminal, or the edge cannot be dragged
+
+
 def test_panel_script():
     assert assets.JS_PARTS.index("kai.js") < assets.JS_PARTS.index("main.js")
     assert "kai.css" in assets.CSS_PARTS

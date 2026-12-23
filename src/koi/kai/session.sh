@@ -74,7 +74,7 @@ fi
 "${GUARD[@]}" --once || exit 1
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 "${GUARD[@]}" &
-tmux -f "$KAI/tmux.conf" new-session -d -s kai -x 200 -y 50 bash "$KAI/session.sh" chat || exit 1
+tmux -f "$KAI/tmux.conf" new-session -d -s kai -n kAI -x 200 -y 50 bash "$KAI/session.sh" chat || exit 1
 serve_terminal &
 watch_tmux &
 wait -n
