@@ -189,7 +189,10 @@ class RunsMixin:
         self._record_human_actions(t, role, result)
         self._record_data_paths(run["id"], tid, role, result)
         self._file_followups(run["id"], result)
-        if result.get("status") == "needs_human":
+        if (role == "planner" and (ok or result.get("status") == "needs_human")
+                and self._planner_questions(t, result)):
+            pass  # the ticket waits for an answer, or goes on with the planner's defaults
+        elif result.get("status") == "needs_human":
             qs = result.get("questions") or []
             why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
             if role == "planner" or result.get("human_only"):

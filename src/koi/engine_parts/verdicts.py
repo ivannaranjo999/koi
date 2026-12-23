@@ -212,8 +212,8 @@ class VerdictsMixin:
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 
-    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None) -> None:
+    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None, push: bool = True) -> None:
         self.board.update(t.id, status="needs_human", return_to=return_to or t.status, log=f"needs human: {why}")
         self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ koi retry {t.id} | koi show {t.id}", t.id,
-                    kind="needs_human")
+                    kind="needs_human", push=push)
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to or t.status})

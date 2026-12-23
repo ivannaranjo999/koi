@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-407: the planner works alone by default: it interviews itself, writes its guesses as assumptions into the ticket and goes on. Only a question where a wrong guess is costly or permanent makes that one ticket wait for you, with one notification and no timeout. An answer that differs from the default sends the ticket back to the planner, or files a follow-up ticket when the work is already done (docs/workflow.md).
 
 ## v0.10.29 (2026-12-23)
 - T-406: new setting `planner.questions` (`auto`, `never_wait`, `always_wait`) and the shared data model for planner questions, answers and assumptions; koi does not ask these questions yet (docs/settings.md).

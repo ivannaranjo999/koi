@@ -378,8 +378,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
     "planner": (config_mod.PlannerConfig, {
         "questions": ("enum", "planner", "may planner questions hold a ticket: auto (the planner decides per question), "
-                      "never_wait (work starts on the default answer), always_wait (work waits for your answer); "
-                      "used once koi asks these questions", {"choices": config_mod.QUESTION_MODES}),
+                      "never_wait (work starts on the default answer), always_wait (work waits for your answer)",
+                      {"choices": config_mod.QUESTION_MODES}),
     }),
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),

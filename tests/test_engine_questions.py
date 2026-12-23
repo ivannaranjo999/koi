@@ -1,0 +1,243 @@
+"""Planner questions in the engine (T-407): go and wait, assumptions, answers before and after the merge."""
+
+import pytest
+
+from conftest import write_result
+from engine_helpers import happy_agent, make_engine, run_until_quiet
+from koi import answers, questions
+from koi.web.api_board import blocked_info
+
+GO = {"text": "Keep the old format?", "default": "yes", "kind": "go", "yes_no": True}
+WAIT = {"text": "Delete the old data?", "default": "no", "kind": "wait"}
+
+
+def _agent(*results, only=None):
+    """The planner returns `results` in turn (then plain success); other roles are happy."""
+    left = list(results)
+
+    def agent(role, spec):
+        if role == "planner" and left and only in (None, spec.ticket_id):
+            write_result(spec, left.pop(0), "# plan\nstep 1\n")
+        else:
+            happy_agent(role, spec)
+    return agent
+
+
+def _ok(*qs, **extra):
+    return {"status": "success", "next_role": "programmer", "summary": "plan", "questions": list(qs), **extra}
+
+
+def _asks(*qs, **extra):
+    return {"status": "needs_human", "summary": "?", "questions": list(qs), **extra}
+
+
+def _choices(e, tid, kind="questions"):
+    return [d["choice"] for d in e.store.decisions(tid) if d["kind"] == kind][::-1]
+
+
+def _engine(cfg, *results, **kw):
+    e = make_engine(cfg, _agent(*results, **kw))
+    e.pushed = []
+    log = e.notify
+
+    def notify(msg, tid=None, kind="notice", push=True):
+        if push and kind == "needs_human":
+            e.pushed.append(msg)
+        log(msg)
+    e.notify = notify
+    return e
+
+
+def _planner_runs(e, tid):
+    return sum(r["role"] == "planner" for r in e.store.runs(tid))
+
+
+def _handoff(e, tid):
+    return next(h.read_text() for h in reversed(e.board.handoffs(tid)) if "Answers from the human" in h.read_text())
+
+
+def test_go_question_plans_and_records_assumptions(cfg):
+    e = _engine(cfg, _ok(GO, assumptions=["Only Linux matters"],
+                         interview=[{"q": "Where?", "a": "in x.py", "basis": "found", "evidence": "x.py:3"}]))
+    t = e.board.create("Export")
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "ready_to_merge" and e.pushed == []
+    assert [(q["id"], q["kind"], q["status"]) for q in t.meta["questions"]] == [("Q1", "go", "open")]
+    body = t.body
+    assert "## Assumptions\n- Q1 (assumed): Keep the old format? -> yes\n- Only Linux matters" in body
+    assert "## Decisions\n- Where? -> in x.py (found: x.py:3)" in body
+    assert body.index("## Assumptions") < body.index("## Log")
+    d = next(d for d in e.store.decisions(t.id) if d["kind"] == "questions")
+    assert d["choice"] == "go"
+
+
+def test_no_questions_is_recorded_and_leaves_the_ticket_alone(cfg):
+    e = _engine(cfg)
+    t = e.board.create("Plain")
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert _choices(e, t.id) == ["none"]
+    assert "questions" not in t.meta and "## Assumptions" not in t.body
+
+
+@pytest.mark.parametrize("status", ["needs_human", "success"])
+def test_wait_question_holds_only_its_ticket(cfg, status):
+    e = _engine(cfg, {**_asks(WAIT, GO), "status": status}, only="T-001")
+    t, other = e.board.create("Risky"), e.board.create("Other")
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "needs_human"
+    assert blocked_info(t)["reason"] == "planner has questions: Delete the old data?"
+    assert blocked_info(t)["questions"] == ["Delete the old data?"]
+    assert e.board.get(other.id).status == "ready_to_merge"
+    assert len(e.pushed) == 1
+    assert _choices(e, t.id) == ["wait"]
+
+
+def test_never_wait_goes_on_with_the_defaults(cfg):
+    cfg.planner.questions = "never_wait"
+    e = _engine(cfg, _asks(WAIT))
+    t = e.board.create("Risky")
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "ready_to_merge" and e.pushed == [] and t.meta["replans"] == 1
+    assert _choices(e, t.id) == ["go", "none"]
+
+
+def test_always_wait_holds_on_a_go_question(cfg):
+    cfg.planner.questions = "always_wait"
+    e = _engine(cfg, _ok(GO))
+    t = e.board.create("Export")
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "needs_human"
+
+
+@pytest.mark.parametrize("raw", ["blue or green?", {"text": "blue or green?", "default": "blue"}])
+def test_needs_human_without_a_kind_waits(cfg, raw):
+    e = _engine(cfg, _asks(raw, human_only=True))
+    t = e.board.create("Colour")
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "needs_human" and "needs human: planner has questions: blue or green?" in t.body
+
+
+def test_needs_human_without_questions_is_as_before(cfg):
+    e = _engine(cfg, _asks())
+    t = e.board.create("Colour")
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "needs_human" and "planner needs a decision" in t.body
+
+
+def test_all_wait_answers_send_the_ticket_back_to_planning(cfg):
+    e = _engine(cfg, _asks(WAIT, {**WAIT, "text": "Rename the API?"}))
+    t = e.board.create("Risky")
+    run_until_quiet(e, 4)
+    answers.answer_question(e.board, t.id, "Q1", "yes")
+    run_until_quiet(e, 2)
+    assert e.board.get(t.id).status == "needs_human"  # one is still open
+    answers.answer_question(e.board, t.id, "Q2")
+    e._process_answers()
+    t = e.board.get(t.id)
+    assert t.status == "backlog" and t.meta["return_to"] is None and not t.meta.get("replans")
+    assert all(q["handled"] for q in t.meta["questions"])
+    text = _handoff(e, t.id)
+    assert "Q1: Delete the old data? -> yes (your default was: no)" in text and "Q2: Rename the API? -> no" in text
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    assert "Q1 (answered): Delete the old data? -> yes" in e.board.get(t.id).body
+
+
+def test_asking_again_does_not_notify_twice_or_repeat_an_answer(cfg):
+    e = _engine(cfg, _asks(WAIT), _asks(WAIT), _asks(WAIT, {**WAIT, "text": "Rename the API?"}))
+    t = e.board.create("Risky")
+    run_until_quiet(e, 4)
+    e.board.update(t.id, status="backlog")  # `koi move`
+    run_until_quiet(e, 4)
+    assert e.board.get(t.id).status == "needs_human" and len(e.pushed) == 1
+    answers.answer_question(e.board, t.id, "Q1", "yes")
+    run_until_quiet(e, 4)
+    t = e.board.get(t.id)
+    assert [(q["id"], q["status"]) for q in t.meta["questions"]] == [("Q1", "answered"), ("Q2", "open")]
+    assert len(e.pushed) == 2  # a new question
+
+
+def test_late_different_answer_before_the_merge_replans(cfg):
+    e = _engine(cfg, _ok(GO))
+    t = e.board.create("Export")
+    run_until_quiet(e)
+    answers.answer_question(e.board, t.id, "Q1", "no")
+    e._process_answers()
+    t = e.board.get(t.id)
+    assert t.status == "backlog" and t.meta["branch"]
+    assert not t.meta.get("replans") and not t.meta.get("min_tiers")  # nobody failed
+    assert "Q1: Keep the old format? -> no (your default was: yes)" in _handoff(e, t.id)
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge" and _planner_runs(e, t.id) == 2
+    assert _choices(e, t.id, "answer") == ["replan"]
+
+
+@pytest.mark.parametrize("fields", [{"status": "done"}, {"status": "split"},
+                                    {"status": "needs_human", "return_to": "done"}])
+def test_late_different_answer_after_landing_files_one_follow_up(cfg, fields):
+    e = _engine(cfg)
+    t = e.board.create("Export", priority=2, requested_by="ada")
+    qs = questions.answer(questions.normalize([GO]), "Q1", "no")
+    e.board.update(t.id, questions=qs, **fields)
+    e._process_answers()
+    e._process_answers()
+    new = [x for x in e.board.tickets() if x.id != t.id]
+    assert len(new) == 1 and new[0].title == f"Follow up {t.id}: Keep the old format?"
+    assert new[0].priority == 2 and new[0].requested_by == "ada" and new[0].kind == "feature"
+    assert new[0].status == "backlog" and "- Answer: no" in new[0].body
+    assert e.board.get(t.id).status == fields["status"] and f"follow-up {new[0].id}" in e.board.get(t.id).body
+
+
+def test_late_same_answer_changes_nothing(cfg):
+    e = _engine(cfg, _ok(GO))
+    t = e.board.create("Export")
+    run_until_quiet(e)
+    answers.answer_question(e.board, t.id, "Q1", "Yes")
+    run_until_quiet(e, 3)
+    t = e.board.get(t.id)
+    assert t.status == "ready_to_merge" and _planner_runs(e, t.id) == 1
+    assert t.body.count("Q1 confirmed") == 1 and len(e.board.tickets()) == 1
+
+
+def test_an_answer_waits_for_a_running_agent_a_merge_and_a_pause(cfg, monkeypatch):
+    e = _engine(cfg)
+    t = e.board.create("Export")
+    e.board.update(t.id, status="ready_to_merge", questions=questions.answer(questions.normalize([GO]), "Q1", "no"))
+
+    def status():
+        e._process_answers()
+        return e.board.get(t.id).status
+
+    with monkeypatch.context() as m:
+        m.setattr(e.store, "active_runs", lambda: [{"ticket_id": t.id}])
+        assert status() == "ready_to_merge"
+    e._merges["T-099"] = {"members": ["T-099", t.id]}
+    assert status() == "ready_to_merge"
+    e._merges.clear()
+    e._landing = t.id
+    assert status() == "ready_to_merge"
+    e._landing = None
+    e.board.update(t.id, status="paused")
+    assert status() == "paused"
+    e.board.update(t.id, status="ready_to_merge")
+    assert status() == "backlog"
+
+
+def test_one_bad_ticket_does_not_stop_the_others(cfg, monkeypatch):
+    e = _engine(cfg)
+    qs = questions.answer(questions.normalize([GO]), "Q1", "no")
+    bad, good = e.board.create("Bad"), e.board.create("Good")
+    for t in (bad, good):
+        e.board.update(t.id, status="planned", questions=qs)
+    real = e.board.add_handoff
+    monkeypatch.setattr(e.board, "add_handoff",
+                        lambda tid, *a: (_ for _ in ()).throw(OSError("disk")) if tid == bad.id else real(tid, *a))
+    e._process_answers()
+    assert e.board.get(good.id).status == "backlog" and e.board.get(bad.id).status == "planned"
+    assert any(ev["kind"] == "answers_error" for ev in e.store.events(20))
