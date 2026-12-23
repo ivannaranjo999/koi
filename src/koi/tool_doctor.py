@@ -22,7 +22,7 @@ def tools_in_use(cfg: Config) -> dict[str, list[str]]:
     """Executors this project can run -> where they are used (`project`, `stage <id>`, `fallback`)."""
     from koi import executors
     use: dict[str, list[str]] = {}
-    if cfg.tool != executors.DEFAULT or any(not s.tool for s in cfg.workflow.stages if s.kind != "human"):
+    if cfg.tool != executors.DEFAULT or any(not s.tool for s in cfg.workflow.stages if not s.waits_for_person):
         use.setdefault(cfg.tool, []).append("project")
     for s in cfg.workflow.stages:
         if s.tool:

@@ -11,11 +11,16 @@ from typing import Any, Iterable
 from koi import executors, mcp as mcp_mod, skills as skills_mod
 from koi.executors import human
 
-KINDS = ("agent", "human", "automatic")
+KINDS = ("agent", "human", "automatic", "approve")
+PERSON_KINDS = ("human", "approve")  # a ticket there waits for a person: no run, no role
+WHENS = ("all", "design")  # which tickets an approve stage asks about (`when`)
+CODING_ROLES = ("programmer", "uiux")  # the roles a ticket can have
+BUILD_ROLES = CODING_ROLES + ("builder",)  # the roles whose runs write code on the ticket's branch
 MODELS = ("auto", "small", "medium", "large")
 END = "done"
 NEEDS_HUMAN = "needs_human"
-PRESETS = ("standard", "lean", "solo", "strict", "docs-only")
+APPROVE_NEVER = ("ready_to_merge", "split", END, NEEDS_HUMAN, "paused")  # statuses the engine acts on by id
+PRESETS = ("standard", "lean", "solo", "strict", "docs-only", "design")
 
 
 # The one set of names for where a ticket IS: id -> (label, one-line description). Used by the board API,
@@ -26,6 +31,7 @@ LANES: dict[str, tuple[str, str]] = {
     "in_progress": ("Building", "the programmer is working on it"),
     "review": ("Review", "the reviewer checks the change"),
     "testing": ("Testing", "the tester runs the checks"),
+    "approve": ("Your OK", "waits for your OK"),
     "ready_to_merge": ("Merging", "the change is merged into the work branch"),
     "split": ("Split", "split into smaller tickets; done when they all are"),
     "done": ("Done", "merged"),
@@ -46,7 +52,7 @@ def lane_label(stage_id: str, wf: "Workflow | None" = None) -> str:
 class Stage:
     id: str
     title: str = ""
-    kind: str = "agent"  # agent | human | automatic
+    kind: str = "agent"  # agent | human | automatic | approve
     roles: list[str] = field(default_factory=list)  # prompt files, concatenated in order
     model: str = "auto"  # auto | small | medium | large
     tools: list[str] | None = None  # allowed tools (None = the role's default)
@@ -58,6 +64,16 @@ class Stage:
     max_loops: int = 3  # how often a loop through this stage may repeat; 0 = unlimited
     skills: list | None = None  # skill names for this stage (None = the role's `skills.roles`; [] = none)
     mcp: list = field(default_factory=list)  # MCP servers this stage may use: a name or {server, allow, deny} (see mcp.py)
+    when: str | None = None  # approve only: all | design (None = all)
+    checklist: list | None = None  # approve only: what the person should look at, one text per line
+
+    @property
+    def waits_for_person(self) -> bool:
+        return self.kind in PERSON_KINDS
+
+    @property
+    def writes_code(self) -> bool:
+        return self.kind == "agent" and bool(self.roles) and self.roles[0] in BUILD_ROLES
 
 
 @dataclass
@@ -115,11 +131,23 @@ def _lean() -> Workflow:
     return wf
 
 
+def _design() -> Workflow:
+    """`lean`, and design work (a uiux ticket, or one with screenshots) waits for a person's OK before it merges."""
+    wf = _lean()
+    i = wf.ids.index("review")
+    wf.stages[i].on_pass = "approve"
+    wf.stages.insert(i + 1, _s("approve", "Your OK", "approve", [], "ready_to_merge", "in_progress", when="design"))
+    wf.name = "design"
+    return wf
+
+
 def preset(name: str) -> Workflow:
     if name == "standard":
         return default_workflow()
     if name == "lean":
         return _lean()
+    if name == "design":
+        return _design()
     if name == "solo":
         return Workflow([
             _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
@@ -147,7 +175,7 @@ def parse_workflow(raw: Any) -> Workflow:
     """Config value → Workflow. None (no `workflow:`) → lean; a string → preset; a list → stage dicts.
 
     In a list, a missing `on_pass` points to the next stage (the last one: done), a missing `on_fail`
-    to needs_human, `kind` defaults to agent. Raises ValueError for a wrongly shaped value;
+    to needs_human (an approve stage: to in_progress), `kind` defaults to agent. Raises ValueError for a wrongly shaped value;
     call validate() for the structural checks.
     """
     if raw is None:
@@ -195,6 +223,14 @@ def parse_workflow(raw: Any) -> Workflow:
             if not isinstance(d["skills"], list) or any(not isinstance(n, str) for n in d["skills"]):
                 raise ValueError(f"workflow stage {d['id']}: skills must be a list of skill names")
             d["skills"] = list(d["skills"])
+        if d.get("checklist") is not None:
+            items = d["checklist"]
+            if not isinstance(items, list) or any(not isinstance(x, str) or not x.strip() for x in items):
+                raise ValueError(f"workflow stage {d['id']}: checklist must be a list of texts")
+            d["checklist"] = [" ".join(x.split()) for x in items] or None
+        if d.get("kind") == "approve":
+            d["when"] = d.get("when") or "all"
+            d.setdefault("on_fail", "in_progress")
         if "on_pass" not in d:
             d["on_pass"] = str(raw[n]["id"]) if n < len(raw) and isinstance(raw[n], dict) and raw[n].get("id") else END
         stages.append(Stage(**d))
@@ -218,6 +254,24 @@ def reachable(wf: Workflow, starts: Iterable[str]) -> set[str]:
             reach.add(cur)
             todo.extend(t for t in nxt.get(cur, ()) if t in ids)
     return reach
+
+
+def _approve_errors(s: Stage, wf: Workflow) -> list[str]:
+    """What is wrong with the approval settings of a stage (`when` and `checklist` belong to kind approve only)."""
+    at = f"stage {s.id!r}: "
+    if s.kind != "approve":
+        return [f"{at}{key} is only used with kind approve" for key in ("when", "checklist") if getattr(s, key) is not None]
+    errs = [f"{at}an approve stage waits for a person, so it cannot have {key}"
+            for key in ("roles", "tool", "command", "mcp", "skills") if getattr(s, key)]
+    if s.id in APPROVE_NEVER:
+        errs.append(f"{at}koi uses this id itself, so it cannot be an approve stage (use another id, e.g. approve)")
+    if s.when is not None and s.when not in WHENS:
+        errs.append(f"{at}unknown when {s.when!r} (use {', '.join(WHENS)})")
+    back = wf.get(s.on_fail)
+    if back is None or not back.writes_code:
+        errs.append(f"{at}on_fail must be a stage with a coding role ({', '.join(BUILD_ROLES)}), which gets your "
+                    f"answer; {s.on_fail!r} is not")
+    return errs
 
 
 def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> list[str]:
@@ -264,6 +318,7 @@ def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> l
                 errs.extend(f"stage {s.id!r}: unknown mcp server {n!r} (define it in mcp.servers)" for n in bad)
         if skills is not None and s.skills:
             errs.extend(skills_mod.check_names(f"stage {s.id!r}", s.skills, skills))
+        errs.extend(_approve_errors(s, wf))
         if s.id == END:
             continue
         if s.on_pass not in ids:

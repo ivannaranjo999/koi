@@ -6,7 +6,7 @@ import datetime as dt
 import random
 from typing import Any
 
-from koi import limit_reasons, times
+from koi import gates, limit_reasons, times
 from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health
 from koi import pause as pause_mod
 from koi import queue as queue_mod
@@ -114,6 +114,8 @@ class ScheduleMixin:
                 open_deps = [d for d in t.depends_on if status_of.get(d) != "done"]
                 self._hold("depends_on", "waits for " + ", ".join(open_deps), t.id,
                            clears_when="when " + ", ".join(open_deps) + " is done", data={"deps": open_deps})
+            elif t.status in self.approve_stages:
+                self._hold("approval", gates.describe(t), t.id, clears_when="when you say OK or answer", stage=t.status)
             elif t.status not in ("done", "dropped", "split", "ready_to_merge", END):
                 self._hold(f"status:{t.status}", f"is {t.status.replace('_', ' ')}: koi does not start it", t.id,
                            clears_when="when a person moves it on" if t.status == NEEDS_HUMAN else "")

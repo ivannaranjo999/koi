@@ -54,7 +54,7 @@ What a stored answer does, at the next tick (while an agent works on the ticket 
 
 Idle jobs are free housekeeping (no AI tokens) that koi runs when nothing better is going on (`src/koi/jobs.py`). Each job has a trigger: `paused` (koi is waiting for tokens), `idle` (no agent running and nothing to start) or `every N hours`, and a maximum duration. At most one job runs at a time per project, and never while an agent run is active there. A `paused`/`idle` job waits at least its `every_hours` (default 1 h) between runs. A job that fails, raises or runs too long is recorded and never stops koi. Each result is an event `<name>: ok|failed: <result>`, and the state is kept in the project store under `job:<name>`. Only a trivial `selfcheck` job (the board loads) ships; more plug in with `jobs.register`. Turn jobs off with `jobs.enabled: false` (set it for every project under `defaults:` in `config/koi.yaml`; a project's own `jobs.enabled` wins) or one by one with `jobs.disabled: [name]`. Old config files without a `jobs:` section keep working. `koi job ls` shows each job's schedule, last run, next run and result; `koi job run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). The dashboard **Maintenance** tab lists every routine (idle jobs and koi's other automatic work) as a card with a status chip (ok, off, failing, never ran, overdue), schedule, last and next run, last result or error, and, when off, the reason with a link to the setting. "Run now" (after a confirmation) appears only for routines that are safe to start by hand; the server refuses the others (`GET /api/projects/<n>/jobs`, `POST /api/projects/<n>/jobs/<name>/run`).
 
-## Workflow presets: standard, lean, solo, strict, docs-only
+## Workflow presets: standard, lean, solo, strict, docs-only, design
 
 Set `workflow: <name>` in a project's config, or run `koi workflow preset NAME`; `koi workflow show` lists the stages.
 
@@ -63,3 +63,34 @@ Set `workflow: <name>` in a project's config, or run `koi workflow preset NAME`;
 - `solo`: planner, programmer, done.
 - `strict`: `standard` plus a security review.
 - `docs-only`: planner, programmer, reviewer, done.
+- `design`: `lean`, and design work waits for your OK after the review, before it merges (an [approval gate](#approval-gates) with `when: design`). Other tickets merge as in `lean`.
+
+## Approval gates
+
+A stage of `kind: approve` holds a ticket until a person says OK. Use it for what no agent can check, such as a design on a real phone:
+
+```yaml
+- id: approve
+  title: Your OK
+  kind: approve
+  when: design            # all (default) | design
+  checklist:              # optional, shown with the question
+    - Open it on a real phone
+    - Try it inside Telegram
+  on_pass: ready_to_merge
+  on_fail: in_progress    # where your answer goes; default in_progress, must be a stage with a coding role
+```
+
+- **Who is asked about:** `when: design` asks only for tickets with the role `uiux` or with an image in their latest proof (needs `proof.mode` other than `off`); every other ticket goes on, with the reason in its log. Once koi has asked about a ticket, it asks again after every later change by an agent, also when that change has no screenshots.
+- **The question** has an id (`G1`, `G2`, …). koi sends it once (Telegram too, when set up), also after a restart, and it has no timeout.
+- **Not built yet:** the commands the question names, `koi todo done T-12 G1` (OK) and `koi todo answer T-12 G1 "what to change"` (answer), come with the next ticket. Today they stop with `no action 'G1'` or `no question 'G1'` and change nothing. Until then move the ticket by hand, which closes the question:
+  - to let it go on: `koi edit T-12 --status ready_to_merge` (the stage's `on_pass`);
+  - to send it back: `koi retry T-12 --to in_progress --note "what to change"` (the stage's `on_fail`). The agent finds your note in the ticket's log, and koi asks again after the fix.
+- What the two decisions will do:
+  - **OK**: the ticket goes on to `on_pass`. Merging, `ships_with` and `git.auto_merge` work as usual.
+  - **Answer** with what to change: the ticket goes to `on_fail` with your text as a handoff. That is feedback, not a failure: no bounce, no failed attempt, no mark against the model. koi asks again after the fix.
+- An OK is valid for the work you saw: if an agent writes code on the ticket later (a merge conflict or a failed check sent back), koi asks again. A conflict solved by koi's conflict resolver does not ask again.
+- Moving the ticket by hand (`koi edit T-12 --status S`, `koi retry T-12`) closes the open question. `koi pause T-12` keeps it.
+- Hotfix and solo-lane tickets wait at the gate too. Agents cannot give the OK.
+- The stage has no agent, so `roles`, `tool`, `command`, `mcp` and `skills` are errors there. `ready_to_merge` and the statuses koi uses itself cannot be approve stages.
+- The question is in the ticket's front matter (`gate`). `kind: human` is different: a column without a question, which you move the ticket out of yourself.
