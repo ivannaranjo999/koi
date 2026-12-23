@@ -77,7 +77,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .datarow input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:var(--koi)}
 .datarow label,.datatxt{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
 .datarow select{flex:none;width:240px}
-@media (max-width:700px){.datalist .datarow{flex-wrap:wrap}.datarow label{flex-basis:calc(100% - 40px)}.datarow select{flex:1 1 100%;margin-left:34px}}
+@media (max-width:700px){.datalist .datarow{flex-wrap:wrap}.datarow label{flex-basis:calc(100% - 60px)}.datarow select{flex:1 1 100%;margin-left:34px}}
 .datalist{margin:6px 0}
 .datasave{margin-top:10px}
 .needsyou .howrow{display:flex;justify-content:flex-end;margin-top:4px}
