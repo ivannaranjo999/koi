@@ -39,6 +39,26 @@ RUN npm install -g @modelcontextprotocol/server-filesystem   # or apt-get instal
 
 `docker build -t my-agent:latest .`, then `runner.image: my-agent:latest`. Rebuild your image after `koi system image build`. `http`/`sse` servers need no extra tooling, but the container needs outbound network to reach their `url`. `koi doctor` warns (never fails) when an enabled, assigned stdio server's command is missing in the image (docker) or on PATH (local runner), and notes http/sse servers; it never prints env or header values. Nothing is checked when no MCP servers are configured.
 
+### Models per agent tool
+
+koi picks a tier (small, medium, large) for each run and turns it into a model of the tool that runs it. `models.small`,
+`models.medium` and `models.large` are the Claude models. Other tools get theirs under `models.tools`:
+
+```yaml
+models:
+  small: haiku
+  medium: sonnet
+  large: opus
+  tools:
+    codex: {small: NAME, medium: NAME, large: NAME}
+```
+
+- A name that is not set means the tool's own default model: koi passes no model and the run shows as `codex default`
+  (`local-ai` uses `local.model`). See [executors](executors.md#codex-specifics).
+- Fallback runs use the names of the fallback tool. `model: large` on a stage, ticket or role means the large tier of the tool.
+- Model learning compares runs of one tool only, and is off for a tool (Claude too) whose three tiers are not three different names.
+- `models.tools.claude.<tier>` (file only) overrides `models.<tier>`. An unknown tool or tier is a config error.
+
 ### Changing settings: `koi config`
 
 A running `koi up` notices when a project's `koi.yaml` changes (checked every tick) and applies it to new runs without a restart. An invalid file is ignored with one notification until you fix it. `repo`, secrets and `runner.kind` are fixed until restart.
@@ -103,7 +123,7 @@ koi config unset billing.max_parallel --global      # falls back to the built-in
 
 `get --show-origin` prints `value<TAB>origin` (`project`, `machine-wide` or `built-in default`); `koi config list` has an ORIGIN column, which can also say `detected` (`get` still reports `built-in default` then). For secrets it only says whether and where one is set (`set<TAB>project`), never the value. `--global` on a global-only key (no dot) writes `koi.yaml` as before; `project.repo`, `project.enabled` and `runner.kind` cannot be set machine-wide.
 
-The settings table below is generated from `src/koi/settings.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*`, `models.routing.<role>.<complexity>` and `models.effort.<role>.<complexity>` (planner and builder also have `bug`) exist for each role (planner, builder, programmer, uiux, reviewer, tester; `builder` is the `lean` preset's session) and complexity (small, medium, large). Role tool lists (`roles.<role>.tools`) are only changed with `koi config edit`. The reviewer has no whole shell: its default list is read-only commands, and koi adds the project's `commands.verify` so it can run a test; a list you write is used exactly as written. Its prompt names the allowed commands, and `koi doctor` warns when a role keeps running out of turns or getting commands refused.
+The settings table below is generated from `src/koi/settings.py` (`python3 -m koi.settings --markdown`); a test keeps it in sync. `roles.<role>.*`, `models.routing.<role>.<complexity>` and `models.effort.<role>.<complexity>` (planner and builder also have `bug`) exist for each role (planner, builder, programmer, uiux, reviewer, tester; `builder` is the `lean` preset's session) and complexity (small, medium, large). `models.tools.<tool>.<tier>` exists for each agent tool except claude. Role tool lists (`roles.<role>.tools`) are only changed with `koi config edit`. The reviewer has no whole shell: its default list is read-only commands, and koi adds the project's `commands.verify` so it can run a test; a list you write is used exactly as written. Its prompt names the allowed commands, and `koi doctor` warns when a role keeps running out of turns or getting commands refused.
 
 <!-- settings:start -->
 | key | type | default | allowed | restart | set in | help |
@@ -186,9 +206,9 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `git.delete_merged_branch` | bool | `true` |  | no | project and machine-wide | delete a ticket branch after it is merged |
 | `git.self_update` | bool | `false` |  | no | project and machine-wide | this project is koi itself: pull and restart after merging |
 | `git.integrate_early` | bool | `true` |  | no | project and machine-wide | after each merge, merge the work branch into in-flight branches |
-| `models.small` | str | `haiku` |  | no | project and machine-wide | model of the small tier |
-| `models.medium` | str | `sonnet` |  | no | project and machine-wide | model of the medium tier |
-| `models.large` | str | `opus` |  | no | project and machine-wide | model of the large tier |
+| `models.small` | str | `haiku` |  | no | project and machine-wide | Claude model of the small tier |
+| `models.medium` | str | `sonnet` |  | no | project and machine-wide | Claude model of the medium tier |
+| `models.large` | str | `opus` |  | no | project and machine-wide | Claude model of the large tier |
 | `models.default_complexity` | enum | `medium` | small \| medium \| large | no | project and machine-wide | complexity of tickets the planner has not rated |
 | `models.escalate` | bool | `true` |  | no | project and machine-wide | failed attempts or rejections move the next run up a tier |
 | `models.escalate_after` | int | `2` | ≥ 1 | no | project and machine-wide | failures per tier step (1: one tier up per failure); the last allowed attempt always runs one tier up, and a stall (out of turns, no progress) moves the next run one tier up |
@@ -231,7 +251,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `jobs.disabled` | list_str | `[]` |  | no | project and machine-wide | names of idle jobs that never run |
 | `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
 | `local.base_url` | str | `http://localhost:11434/v1` |  | no | project and machine-wide | address of the OpenAI-compatible server as seen from this machine (`localhost` is rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner |
-| `local.model` | str | `""` |  | no | project and machine-wide | model name on that server, e.g. qwen2.5-coder:14b; required before `local-ai` can be the `tool`, the `fallback_tool` or a stage's tool |
+| `local.model` | str | `""` |  | no | project and machine-wide | model name on that server, e.g. qwen2.5-coder:14b, for every tier without a `models.tools.local-ai.<tier>`; required before `local-ai` can be the `tool`, the `fallback_tool` or a stage's tool |
 | `local.wire_api` | enum | `chat` | chat \| responses | no | project and machine-wide | API the server speaks: chat (/chat/completions) or responses (/responses); use responses when the Codex CLI says chat is no longer supported |
 | `models.learning.enabled` | bool | `true` |  | no | project and machine-wide | learn from past runs which model is good enough per kind of work |
 | `models.learning.max_worse` | float | `0.1` | 0–1 | no | project and machine-wide | a cheaper model may score this far below the best one (success rate) |
@@ -239,6 +259,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `models.learning.explore_rate` | float | `0.1` | 0–1 | no | project and machine-wide | chance to try one tier below the default (never on sensitive tickets) |
 | `models.learning.half_life_days` | float | `30` | ≥ 0.1 | no | project and machine-wide | older runs count half as much every this many days |
 | `models.learning.damage_weight` | float | `1.0` | 0–1 | no | project and machine-wide | how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore) |
+| `models.tools.<tool>.<tier>` | str | `""` |  | no | project and machine-wide | model this agent tool uses for the tier; empty = the tool's own default model (codex: its own choice; local-ai: `local.model`) |
 | `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | no | project and machine-wide | model tier this role uses for tickets of this complexity |
 | `models.effort.<role>.<complexity>` | enum | per role (`koi config list`) | default \| low \| medium \| high \| xhigh \| max | no | project and machine-wide | how hard this role thinks on tickets of this complexity (`claude --effort`; other tools ignore it); `default` passes nothing. `bug` exists for planner and builder and replaces the size for bug tickets. Sensitive tickets and escalated runs never go below `default` |
 | `roles.<role>.model` | str | `auto` |  | no | project and machine-wide | auto (pick by ticket complexity) or a fixed model for this role, e.g. opus |

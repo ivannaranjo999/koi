@@ -17,6 +17,7 @@ from koi import paths, proof
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
+from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
@@ -88,18 +89,21 @@ class RunStartMixin:
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
         self._mirror_notify(t.id, "started")
         self._label_pipeline(t)
-        model, why_model, escalated = self._model_plan(t, role)
+        plan_tool = executors.DEFAULT if tool == "command" else tool  # a command has no models: its row keeps the tier's name
+        model, why_model, escalated = self._model_plan(t, role, plan_tool)
         if stage.model != "auto" and stage.model in TIERS:
-            model, why_model, escalated = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}", False
+            model, why_model, escalated = self.cfg.models.model(stage.model, plan_tool), f"fixed by stage {stage.id}", False
         local_model, local_env, local_secrets = local_ai.run_settings(self.cfg, tool)
-        if tool == local_ai.TOOL:  # the server has its own model names: Claude tiers mean nothing there
+        if tool == local_ai.TOOL and model not in self.cfg.models.tools.get(tool, {}).values():
+            # the server has its own model names: Claude's mean nothing there
             model, why_model, escalated = local_model, "local-ai: local.model", False
         effort = self._effort(t, role, tool, escalated)
-        run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
+        label = shown(model, tool)
+        run_id = self.store.add_run(t.id, role, label, complexity=self._complexity(t),
                                     risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool,
                                     fallback=bool(tool_override), escalated=escalated, effort=effort)
         self._decide("start", role, self._start_reason(t, role), t.id, {"run": run_id, "tool": tool})
-        self._decide("model", model, why_model, t.id, {"role": role, "run": run_id, **({"effort": effort} if effort else {})})
+        self._decide("model", label, why_model, t.id, {"role": role, "run": run_id, **({"effort": effort} if effort else {})})
         if tool_override:
             self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: Claude paused)", t.id)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
@@ -192,7 +196,7 @@ class RunStartMixin:
             else:
                 try:
                     max_turns, cap_why = modelstats.turn_cap(self.store, role, self._complexity(t),
-                                                             self.cfg.roles[role].max_turns, self.cfg.limits)
+                                                             self.cfg.roles[role].max_turns, self.cfg.limits, tool=tool)
                 except Exception as e:  # learning must never stop a run from starting
                     max_turns, cap_why = self.cfg.roles[role].max_turns, f"role cap ({e})"
             spec = RunSpec(
@@ -257,7 +261,7 @@ class RunStartMixin:
             changes.update(status=building, started_from=t.status)
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
-        self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)
+        self.board.update(t.id, log=f"{role}: started run {run_id} ({label})", **changes)
         thinks = f", {effort} effort" if effort_mod.flag(effort) else ""
-        self.store.event("run_started", f"{role} run {run_id} ({model}{thinks}, {max_turns} turns: {cap_why})", t.id)
+        self.store.event("run_started", f"{role} run {run_id} ({label}{thinks}, {max_turns} turns: {cap_why})", t.id)
         return run_id

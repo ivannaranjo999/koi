@@ -30,7 +30,7 @@ class LocalConfig:
 SETTINGS: tuple[type, dict[str, tuple]] = (LocalConfig, {
     "base_url": ("str", "local", "address of the OpenAI-compatible server as seen from this machine (`localhost` is "
                  "rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner", {}),
-    "model": ("str", "local", "model name on that server, e.g. qwen2.5-coder:14b; required before `local-ai` can be "
+    "model": ("str", "local", "model name on that server, e.g. qwen2.5-coder:14b, for every tier without a `models.tools.local-ai.<tier>`; required before `local-ai` can be "
               "the `tool`, the `fallback_tool` or a stage's tool", {}),
     "wire_api": ("enum", "local", "API the server speaks: chat (/chat/completions) or responses (/responses); use "
                  "responses when the Codex CLI says chat is no longer supported", {"choices": WIRE_APIS}),

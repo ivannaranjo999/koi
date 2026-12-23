@@ -12,6 +12,7 @@ from koi import conflicts, effort as effort_mod, gitops, local_ai, prompts
 from koi.executors import credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
+from koi.config_models import shown
 from koi.engine_parts.common import RESOLVER_TRIES, StreamStats, _now, limit_hit
 from koi.runners import RunSpec
 
@@ -84,9 +85,12 @@ class ResolverMixin:
             self._park_merge(t, why)
             return "later"
         local_model, local_env, local_secrets = local_ai.run_settings(self.cfg, self.cfg.tool)
-        model = local_model or self._resolver_model(m, tries)
+        model = self._resolver_model(m, tries)
+        if local_model and model not in self.cfg.models.tools.get(self.cfg.tool, {}).values():
+            model = local_model
+        label = shown(model, self.cfg.tool)
         effort = self._effort(m, "resolver", self.cfg.tool, escalated=tries > 0)
-        run_id = self.store.add_run(m.id, "resolver", model, tool=self.cfg.tool, effort=effort)
+        run_id = self.store.add_run(m.id, "resolver", label, tool=self.cfg.tool, effort=effort)
         self._count_resolver_run(m.id)  # every run counts toward limits.max_resolver_runs, whatever its outcome
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
         try:
@@ -126,11 +130,11 @@ class ResolverMixin:
             return "later"
         self.store.update_run(run_id, handle=handle, workdir=str(workdir))
         self._unpark_merge(t.id)
-        self.board.update(m.id, log=f"resolver: started run {run_id} ({model}) for the merge conflict in "
+        self.board.update(m.id, log=f"resolver: started run {run_id} ({label}) for the merge conflict in "
                                     f"{', '.join(files)}")
-        self.store.event("run_started", f"resolver run {run_id} ({model})", m.id)
+        self.store.event("run_started", f"resolver run {run_id} ({label})", m.id)
         self._decide("resolver", "start", f"merge conflict in {', '.join(files)}: try {tries + 1} of {RESOLVER_TRIES} "
-                     f"on {model}", m.id, {"run": run_id})
+                     f"on {label}", m.id, {"run": run_id})
         return "started"
 
     def _resolver_runs(self, tid: str) -> dict:
@@ -168,8 +172,8 @@ class ResolverMixin:
     def _resolver_model(self, t: Ticket, tries: int) -> str:
         """Resolver tier: routing (small by default) plus one tier per failed try. A fixed role model wins."""
         if self.cfg.roles["resolver"].model != "auto":
-            return self.cfg.roles["resolver"].model
-        return self.cfg.models.model(TIERS[self._tier_index(t, "resolver", extra=tries)])
+            return self.cfg.models.fixed(self.cfg.roles["resolver"].model, self.cfg.tool)
+        return self.cfg.models.model(TIERS[self._tier_index(t, "resolver", extra=tries)], self.cfg.tool)
 
     def _resolver_tickets(self, m: Ticket, base_ids: list[str]) -> str:
         """ctx/tickets.md for the resolver: goal + acceptance criteria of both sides, nothing else."""

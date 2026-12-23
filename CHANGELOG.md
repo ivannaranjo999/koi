@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-431: model tiers per agent tool: `models.tools.<tool>.small|medium|large` names the models of codex (and local-ai), so routing, escalation, stage models and fallback runs pick a model of the tool that runs. A tier without a name uses the tool's own default (shown as `codex default`). `models.small|medium|large` stay the Claude models. A stage, ticket or role `model: large` means the large tier of its tool, and model and turn-cap learning is kept per tool and is off for a tool whose three tiers are not different models (docs/settings.md).
 - T-409: answer the planner's questions in the dashboard: each open question is a row in Needs you and in the ticket view, with a text box that starts with the proposed answer (Answer, Use default) or Yes and No buttons. Held tickets say "waits for your answer since …" on the board. API: `GET /api/questions`, `POST /api/questions/<ticket>/<id>/answer` (docs/dashboard.md).
 
 ## v0.10.35 (2026-12-23)

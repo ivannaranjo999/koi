@@ -14,9 +14,13 @@ from pathlib import Path
 from koi.executors import McpUnsupportedError, Needs, Usage, register
 
 
-# koi's default model tiers are Claude names, which the Codex API rejects: then Codex uses its own configured model
+# a fixed ticket or role model may be a Claude name, which the Codex API rejects: then Codex uses its own model
 _CLAUDE_MODEL = re.compile(r"^(haiku|sonnet|opus|fable)$|^claude-")
 _REF = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
+
+
+def is_claude_name(model: str) -> bool:
+    return bool(_CLAUDE_MODEL.match(model))
 
 
 def _toml(v) -> str:
@@ -85,7 +89,9 @@ class CodexExecutor:
     needs = Needs(binary="codex", env=("OPENAI_API_KEY",), billing="api")
 
     def model_args(self, spec) -> list[str]:
-        return [] if _CLAUDE_MODEL.match(spec.model) else ["--model", spec.model]
+        """No `--model` when koi has no name for this run (empty, or the recorded "codex default")."""
+        model = spec.model or ""
+        return [] if not model or model.endswith(" default") or is_claude_name(model) else ["--model", model]
 
     def provider_args(self, spec) -> list[str]:
         """Extra `-c` arguments that pick the model provider (none: Codex's own default)."""
