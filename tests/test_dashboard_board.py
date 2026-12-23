@@ -96,6 +96,11 @@ def test_sheet_progress_is_css_only_and_reduced_motion_safe():
     assert "@media (max-width:700px){\n  .drawer.sheet{width:100%;height:100dvh}" in CSS
 
 
+def test_long_title_word_keeps_close_button_on_screen():
+    # T-316: a flex item keeps its longest word's width unless min-width is 0, which pushed Close off a phone screen.
+    assert ".drawer .hd strong{min-width:0;overflow-wrap:anywhere}" in CSS and ".drawer .hd button{flex:none}" in CSS
+
+
 def test_front_matter_moves_to_details_fold():
     body = _open_ticket()
     assert "splitFront(t.text)" in body
