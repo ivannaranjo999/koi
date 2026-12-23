@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Data from other machines (`data.remote`): `koi job ls|show|run data-<source>` shows when each source was fetched and fetches it now. A failed fetch sends one message and is a `DATA F-<source>` row in `koi todo`, `koi status` and the dashboard (Fetch again, Dismiss), and `koi doctor` warns about failed or old fetches, copies that are too large, and `ssh` without `BatchMode=yes` (docs/data.md) (T-498).
+
 ## v0.11.0 (2026-12-24)
 
 - Pictures in the kAI panel: click (or tap) the path of an agent's screenshot and it opens over the page, with the other pictures of that run one arrow key away.

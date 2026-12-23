@@ -10,7 +10,7 @@ other, so a swap can never happen while a run copies `current/`; no lock is need
 from __future__ import annotations
 
 from koi import deploy_process as process
-from koi import mount_copy, remote_data
+from koi import mount_copy, remote_data, remote_data_jobs
 from koi.remote_data_config import RemoteData
 
 STEP = "fetch"
@@ -119,17 +119,19 @@ class RemoteFetchMixin:
     def _remote_finish(self, name: str, state: dict, failure: str | None = None) -> None:
         """Keep the result: `failure` is the reason and leaves the last good copy as it is, None = a new copy."""
         folder = remote_data.source_dir(self.cfg.name, name)
+        told = remote_data.open_failure(self.store, name, state) is not None  # a retry of a failure still in Needs you
         state.update(state="failed" if failure else "ok", open=bool(failure), swapping=False,
                      finished=remote_data.now().isoformat(),
                      duration_s=round(remote_data.seconds_since(state["started"]), 1))
         if failure is None:
             # the start, not now: koi may look at the result long after the command ended
-            state.update(fetched=state["started"], result="fetched")
+            state.update(fetched=state["started"], result="fetched", failure=None)
             remote_data.save(self.store, name, state)
             self.store.event("remote_data", f"{name}: fetched")
             return
         state.update(result=" ".join(self._remote_redact(failure).split())[:500],
                      output=process.output_tail(folder / "run", STEP, tuple(self.cfg.secrets.values())))
+        state["failure"] = {k: state[k] for k in ("result", "output", "finished")}
         mount_copy.discard([folder / "new"])
         try:
             remote_data.repair(folder)
@@ -139,3 +141,9 @@ class RemoteFetchMixin:
         kept = "the last good copy stays in use" if state.get("fetched") else "there is no copy yet"
         text = f"{name}: {state['result']}; {kept}"
         self.store.event("remote_data_error", text + (f"\n{state['output']}" if state["output"] else ""))
+        if not told and name in self.cfg.remote_data:
+            # without the log end: it may hold personal data, and this can leave the machine (Telegram)
+            koi = f"koi -p {self.cfg.name}"
+            self.notify(f"{self.cfg.name}: fetching {name} failed: {state['result']}; {remote_data.kept_text(state)}\n"
+                        f"Log: {koi} todo show {remote_data_jobs.TICKET} {remote_data_jobs.item_id(name)}. "
+                        f"Again: {koi} job run {remote_data_jobs.PREFIX}{name}", kind="remote_data_failed")

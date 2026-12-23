@@ -1,10 +1,10 @@
-"""`koi todo` for the DATA rows (which data agents may use), and `koi todo show` for any row."""
+"""`koi todo` for the DATA rows (which data agents may use, failed fetches of `data.remote`), and `koi todo show` for any row."""
 from __future__ import annotations
 
 import sys
 from types import SimpleNamespace
 
-from koi import cli, data_requests, human_actions, prompt, textfmt
+from koi import cli, data_requests, human_actions, prompt, remote_data_jobs, textfmt
 from koi.board import Board
 from koi.commands.data_init import picked
 
@@ -12,7 +12,8 @@ from koi.commands.data_init import picked
 def rows(cfg) -> list[tuple[SimpleNamespace, dict]]:
     """The open DATA items, shaped like `ops.open_human_actions`: (ticket, action)."""
     store, _ = cli._stores(cfg)
-    return [(SimpleNamespace(id=i["ticket"]), i) for i in data_requests.items(cfg, data_requests.load(store))]
+    return remote_data_jobs.todo_rows(cfg, store) + [
+        (SimpleNamespace(id=i["ticket"]), i) for i in data_requests.items(cfg, data_requests.load(store))]
 
 
 def handles(args) -> bool:
@@ -21,7 +22,11 @@ def handles(args) -> bool:
 
 def _show(ticket_id: str, a: dict) -> None:
     print(textfmt.kv([("Ticket", ticket_id), ("Action", a["id"]), ("What", a.get("what") or "-"),
-                      ("Why", a.get("why")), ("How", a.get("how"))]))
+                      ("Why", a.get("why")), ("How", a.get("how")),
+                      ("Failed", textfmt.when(a["finished"]) if a.get("finished") else None),
+                      ("Copy from", textfmt.when(a["fetched"]) if a.get("fetched") else None)]))
+    if a.get("output"):  # stored redacted by the running koi; the log file itself is not
+        print("\n" + textfmt.section("End of the log", "\n".join(map(textfmt.plain, a["output"].splitlines()))))
     if a.get("paths"):
         print("\n" + _paths(a))
 
@@ -64,6 +69,15 @@ def _apply(cfg, store, item: dict, args) -> int:
     return 0
 
 
+def _failed_fetch(cfg, store, item: dict, args) -> int:
+    if args.action == "apply":
+        print(f"koi: nothing to apply; to fetch again: {item['how']}", file=sys.stderr)
+        return 1
+    remote_data_jobs.dismiss(cfg, store, item["id"])
+    print(f"{item['id']} dismissed; nothing was fetched.")
+    return 0
+
+
 def run(args) -> int:
     if not args.id or not args.action_id:
         cli._missing(args.cmd, "ticket, action id")
@@ -74,6 +88,8 @@ def run(args) -> int:
             _show(tid, item)
             return 0
         store, _ = cli._stores(cfg)
+        if tid == data_requests.TICKET and item["kind"] == "fetch":
+            return _failed_fetch(cfg, store, item, args)
         if args.action == "apply":
             return _apply(cfg, store, item, args)
         data_requests.skip(cfg, store, item["id"])

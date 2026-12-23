@@ -111,3 +111,8 @@ A failed deploy is in the same list with the environment, project, commit or tag
 **Try again** asks for confirmation and queues one deploy (the row shows "queued" until koi starts it). **Dismiss**
 removes the row without deploying. Both work when the dashboard runs in Docker without your repositories. The count
 next to "Needs you" and in the browser tab includes these rows.
+
+A failed fetch of [data on another machine](data.md#seeing-and-repeating-a-fetch) is a **fetch failed** row with the
+source, the reason, which copy agents keep using and the end of the log. **Fetch again** queues one fetch for the running
+koi (nothing runs in the dashboard's container); **Dismiss** removes the row until a later fetch fails. The project's
+Settings tab shows under **Data** when each source was last fetched.
