@@ -40,7 +40,7 @@ class Prepared:
     source: Path  # the original on the host
     target: Path  # where the agent's copy lives (the original itself for a direct mount)
     mode: str  # mode actually used: snapshot | ro | rw
-    method: str  # sqlite-backup | cp-reflink | python-copy | mount | tracked
+    method: str  # sqlite-backup | cp-reflink | python-copy | link | mount | tracked
     seconds: float = 0.0
     note: str = ""
     agent_rel: str | None = None  # copy path relative to the workdir (None = the original path)
@@ -195,16 +195,19 @@ def prepare(workdir: Path, repo_clone: Path, mounts: list[Mount], cfg_runner: An
                                 "a symlink in the run's clone leads out of it: not copied, mounted read-only", None, m.name))
             continue
         t0 = time.monotonic()
+        src = m.host.resolve()  # a mount that is itself a link: copy what it leads to, not the link
         if m.rel:  # tracked files stay as the clone has them; only what git does not track is brought over
-            rels = mount_copy.untracked(m.host, repo_clone, m.rel)
-            pieces = [(m.host / os.path.relpath(r, m.rel), repo_clone / r) for r in rels]
+            rels = mount_copy.untracked(src, repo_clone, m.rel)
+            pieces = [(src / os.path.relpath(r, m.rel), repo_clone / r) for r in rels]
+            src_root, dst_root = src.parents[len(Path(m.rel).parts) - 1], repo_clone
         else:
-            rels, pieces = [], [(m.host, target)]
+            rels, pieces = [], [(src, target)]
+            src_root, dst_root = src, target
         if not pieces:
             out.append(Prepared(m.host, target, "snapshot", "tracked", 0.0,
                                 "tracked by git: already in the run's clone", agent_rel, m.name))
             continue
-        method, size = mount_copy.copy_pieces(pieces, cap)
+        method, size, unlinked = mount_copy.copy_pieces(pieces, cap, src_root, dst_root)
         if method is None:
             out.append(Prepared(m.host, m.host, "ro", "mount", time.monotonic() - t0,
                                 f"too big to copy ({size // 2**20} MB > {cap // 2**20} MB cap), mounted read-only",
@@ -212,7 +215,10 @@ def prepare(workdir: Path, repo_clone: Path, mounts: list[Mount], cfg_runner: An
             continue
         for r in rels:
             mount_copy.exclude(repo_clone, r)
-        note = f"{size // 2**20} MB, copy-on-write" if size > cap else ""
+        notes = [f"{size // 2**20} MB, copy-on-write"] if size > cap else []
+        if unlinked:
+            notes.append(f"a copy without {unlinked} link(s) that lead outside it")
+        note = "; ".join(notes)
         out.append(Prepared(m.host, target, "snapshot", method, time.monotonic() - t0, note, agent_rel, m.name))
     return out
 

@@ -25,7 +25,8 @@ Relative paths are relative to the project repo; `~` is your home.
 1. SQLite files are copied with SQLite's backup API (a consistent copy, also in WAL mode); the same inside a copied folder.
 2. Otherwise `cp -a --reflink=auto`, falling back to a plain Python copy.
 3. A path inside the repo that git does not track is copied to the same place in the run's clone and added to its `.git/info/exclude`; a tracked path is already in the clone. In a folder that mixes both, only the untracked and ignored files are copied; tracked files stay as the run's branch has them. If a symlink on that branch leads out of the clone, the path is mounted read-only instead. A path outside the repo goes to `data/<name>` in the run folder (`name`, `name-2`, ...).
-4. Larger than `mount_copy_max_mb` and no cheap copy-on-write: mounted read-only instead, with a note.
+4. A path that is itself a symlink is followed: the copy holds what it leads to. Links inside a copied folder are not followed: one that leads to something in the same folder (or, for a path in the repo, in the repo) points at the copy instead, and one that leads anywhere else is left out, with a note.
+5. Larger than `mount_copy_max_mb` and no cheap copy-on-write: mounted read-only instead, with a note.
 
 Each run gets `ctx/data.md` listing the original path, where the agent finds it, the mode and a note, never contents.
 

@@ -192,6 +192,97 @@ def test_clone_symlink_does_not_redirect_the_copy(repo, tmp_path):
     assert p.mode == "ro" and (outside / "f.txt").read_text() == "untouched"
 
 
+def _db(path, rows):
+    con = sqlite3.connect(path)
+    con.execute("create table t(a)")
+    con.executemany("insert into t values (?)", [(i,) for i in range(rows)])
+    con.commit()
+    con.close()
+
+
+@pytest.mark.parametrize("in_repo", [False, True])
+def test_mount_that_is_a_link_is_copied_not_linked(repo, tmp_path, in_repo):
+    base = repo if in_repo else tmp_path
+    v2 = base / "v2"
+    v2.mkdir()
+    _db(v2 / "app.db", 2)
+    (v2 / "note.txt").write_text("original")
+    (base / "current").symlink_to(v2)
+    (base / "note").symlink_to(v2 / "note.txt")
+    before = (v2 / "app.db").read_bytes()
+    work, clone = _clone(tmp_path, repo)
+    ms = mounts.normalize([str(base / "current"), str(base / "note")], repo)
+    folder, file = mounts.prepare(work, clone, ms, config_mod.RunnerConfig())
+    assert folder.mode == file.mode == "snapshot"
+    assert not folder.target.is_symlink() and not file.target.is_symlink()
+    assert sqlite3.connect(folder.target / "app.db").execute("select count(*) from t").fetchone() == (2,)
+    (folder.target / "note.txt").write_text("changed")
+    file.target.write_text("changed")
+    assert (v2 / "app.db").read_bytes() == before and (v2 / "note.txt").read_text() == "original"
+
+
+def test_link_to_a_mixed_repo_folder_keeps_tracked_files(repo, tmp_path):
+    (repo / "data").mkdir()
+    (repo / "data" / "kept.txt").write_text("committed")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-qm", "data")
+    work, clone = _clone(tmp_path, repo)
+    (repo / "data" / "kept.txt").write_text("local edit")
+    (repo / "data" / "new.txt").write_text("new")
+    (repo / "current").symlink_to("data")
+    mounts.prepare(work, clone, mounts.normalize(["current"], repo), config_mod.RunnerConfig())
+    assert (clone / "data" / "kept.txt").read_text() == "committed"
+    assert (clone / "data" / "new.txt").read_text() == "new"
+
+
+@pytest.mark.parametrize("cp_works", [True, False])
+@pytest.mark.parametrize("where", ["outside", "repo", "mixed"])
+def test_links_inside_a_folder_never_lead_to_the_host(repo, tmp_path, monkeypatch, where, cp_works):
+    if not cp_works:
+        monkeypatch.setattr(mount_copy, "_cp", lambda *a: False)
+    secret = tmp_path / "cookies.sqlite"
+    _db(secret, 1)
+    folder = (tmp_path if where == "outside" else repo) / "data"
+    (folder / "sub").mkdir(parents=True)
+    if where == "mixed":  # each link is then a piece of its own
+        (folder / "tracked.txt").write_text("x")
+        _git(repo, "add", ".")
+        _git(repo, "commit", "-qm", "data")
+    (folder / "real.txt").write_text("original")
+    (folder / "cookies").symlink_to(secret)
+    (folder / "up").symlink_to(tmp_path)
+    (folder / "back").symlink_to(folder / "real.txt")
+    (folder / "sub" / "rel").symlink_to("../real.txt")
+    (folder / "loop").symlink_to("loop")
+    (folder / "sub").chmod(0o500)
+    work, clone = _clone(tmp_path, repo)
+    [p] = mounts.prepare(work, clone, mounts.normalize([str(folder)], repo), config_mod.RunnerConfig())
+    (folder / "sub").chmod(0o700)
+    assert not (p.target / "cookies").is_symlink() and not (p.target / "cookies").exists()
+    assert not (p.target / "up").is_symlink() and "2 link(s)" in p.note
+    for link in ("back", "sub/rel"):
+        assert (p.target / link).resolve() == (p.target / "real.txt").resolve()
+    (p.target / "back").write_text("changed")
+    assert (folder / "real.txt").read_text() == "original"
+
+
+def test_links_are_handled_in_a_copy_over_the_cap(repo, tmp_path, monkeypatch):
+    real_cp = mount_copy._cp  # stands in for a filesystem with copy-on-write
+    monkeypatch.setattr(mount_copy, "_cp", lambda src, dst, _reflink: real_cp(src, dst, "auto"))
+    v2 = tmp_path / "v2"
+    v2.mkdir()
+    (v2 / "f.txt").write_text("original")
+    (v2 / "back").symlink_to(v2 / "f.txt")
+    (v2 / "out").symlink_to(tmp_path)
+    (tmp_path / "current").symlink_to(v2)
+    work, clone = _clone(tmp_path, repo)
+    ms = mounts.normalize([str(tmp_path / "current")], repo)
+    [p] = mounts.prepare(work, clone, ms, config_mod.RunnerConfig(mount_copy_max_mb=0))
+    assert p.mode == "snapshot" and not p.target.is_symlink() and "copy-on-write" in p.note and "1 link(s)" in p.note
+    (p.target / "back").write_text("changed")
+    assert (v2 / "f.txt").read_text() == "original" and not (p.target / "out").is_symlink()
+
+
 def test_yaml_list_with_mappings():
     value = ["/data/a.db", {"path": "/data/b, c", "mode": "ro"}]
     text = yamledit.set_value("runner:\n  kind: docker\n", "runner.mounts", value)

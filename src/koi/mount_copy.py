@@ -13,6 +13,8 @@ SQLITE_MAGIC = b"SQLite format 3\x00"
 
 def _size_capped(path: Path, cap: int) -> int:
     """Bytes under `path`, stopping as soon as the total passes `cap`."""
+    if path.is_symlink():  # copied as a link, never followed
+        return 0
     if path.is_file():
         return path.stat().st_size
     total = 0
@@ -75,8 +77,12 @@ def _cp(src: Path, dst: Path, reflink: str) -> bool:
 
 
 def _copy(src: Path, dst: Path) -> str:
-    """Copy src to dst (an existing dst is replaced); returns the method used."""
+    """Copy src to dst (an existing dst is replaced); returns the method used. Links are never followed."""
     _remove(dst)
+    if src.is_symlink():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.symlink_to(os.readlink(src))
+        return "link"
     if src.is_file() and _is_sqlite(src):
         _sqlite_backup(src, dst)
         return "sqlite-backup"
@@ -93,10 +99,34 @@ def _copy(src: Path, dst: Path) -> str:
         for root, _dirs, files in os.walk(src):
             for f in files:
                 s = Path(root) / f
-                if _is_sqlite(s):
+                if not s.is_symlink() and _is_sqlite(s):
                     _sqlite_backup(s, dst / s.relative_to(src))
                     method += "+sqlite-backup"
     return method
+
+
+def _keep_links_inside(src: Path, dst: Path, src_root: Path, dst_root: Path) -> int:
+    """Point the links of the copy `dst` at the copy, never at the host; returns how many were removed.
+
+    A link that leads to something under `src_root` becomes a relative link to the same place under
+    `dst_root`. Any other link would reach host files that were not offered, so it is removed.
+    """
+    links = [dst] if dst.is_symlink() else [
+        Path(root) / name for root, dirs, files in os.walk(dst) for name in dirs + files
+        if os.path.islink(os.path.join(root, name))]
+    real_src, real_dst = os.path.realpath(src_root), os.path.realpath(dst_root)
+    removed = 0
+    for link in links:
+        leads_to = Path(os.path.realpath(src / link.relative_to(dst)))
+        parent = link.parent
+        parent.chmod(parent.stat().st_mode | 0o700)  # `cp -a` keeps a read-only folder read-only
+        link.unlink()
+        if leads_to.is_relative_to(real_src):
+            new = os.path.join(real_dst, leads_to.relative_to(real_src))
+            link.symlink_to(os.path.relpath(new, os.path.realpath(parent)))
+        else:
+            removed += 1
+    return removed
 
 
 def _git(clone: Path, *args: str) -> subprocess.CompletedProcess:
@@ -154,8 +184,11 @@ def exclude(clone: Path, rel: str) -> None:
     f.write_text(old + ("" if not old or old.endswith("\n") else "\n") + f"/{pattern}\n")
 
 
-def copy_pieces(pieces: list[tuple[Path, Path]], cap: int) -> tuple[str | None, int]:
-    """Copy each (source, destination); returns (method, bytes measured up to the cap).
+def copy_pieces(pieces: list[tuple[Path, Path]], cap: int, src_root: Path,
+                dst_root: Path) -> tuple[str | None, int, int]:
+    """Copy each (source, destination); returns (method, bytes measured up to the cap, links removed).
+
+    Links in the copies stay under `dst_root` (see `_keep_links_inside`).
 
     Over `cap` only copy-on-write is used; where that is not possible nothing is left and method is None.
     """
@@ -166,12 +199,14 @@ def copy_pieces(pieces: list[tuple[Path, Path]], cap: int) -> tuple[str | None, 
             break
     if size <= cap:
         methods = [_copy(src, dst) for src, dst in pieces]
-        return "+".join(dict.fromkeys("+".join(methods).split("+"))), size
+        method = "+".join(dict.fromkeys("+".join(methods).split("+")))
+        return method, size, sum(_keep_links_inside(s, d, src_root, dst_root) for s, d in pieces)
     done: list[Path] = []
     for src, dst in pieces:  # only a cheap copy-on-write is worth it for a big path
+        _remove(dst)
         if not _cp(src, dst, "always"):
             for d in done:
                 _remove(d)
-            return None, size
+            return None, size, 0
         done.append(dst)
-    return "cp-reflink", size
+    return "cp-reflink", size, sum(_keep_links_inside(s, d, src_root, dst_root) for s, d in pieces)
