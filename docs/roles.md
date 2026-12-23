@@ -22,6 +22,19 @@ The default roles ask for modular code: one responsibility per file, new focused
 
 koi also checks sizes itself (plain code and git, no AI; `src/koi/codesize.py`). After the last coding role and before review it counts the lines of the files the ticket added or changed (a moved file counts as added); for each file that is now over its limit and grew, the reviewer gets a coordinator handoff ("File size check") and a `size` decision is recorded (`koi show`). Test files use `code.max_test_file_lines` (800); lockfiles, vendored and generated code, markdown, json, csv and svg are skipped (`code.size_exclude`); `code.max_file_lines: 0` turns it off. It never blocks or changes a ticket's status (on a hotfix the note says it is informational only), and an error inside it is only logged (`size_check_error`). `koi doctor` also lists tracked files over the limit as a non-required `code size` warning, which feeds the health alerts.
 
+## Damage: what a change broke besides its job
+
+After every successful coding run koi measures the ticket's diff against its base (plain git, no AI; `src/koi/damage.py`):
+
+- **Lines outside the plan:** lines added or removed in files that the ticket's `touches` did not name (a file, a glob or a folder; the test file of a named code file counts as named). Lock files, generated and vendored files and edits to markdown are ignored. A ticket without `touches` has no plan to compare with and shows `n/a`. When a builder reworks a planned ticket, the files it lists afterwards do not widen the plan (`plan_touches` keeps the original).
+- **Deleted tests:** tests whose name is gone from the test files (Python, JavaScript, Go; Rust and Java tests are only counted). A moved test does not count; a renamed one does.
+
+**Sent back before review:** a diff goes back to the role that wrote it when, outside the plan, it deletes a file or a test, or removes `code.max_unrelated_lines` lines or more (default 40; `0` turns this off, the measuring stays). The agent gets the list of files and either restores them or puts `"removal_reason": "<why>"` in `result.json`. With a reason the ticket goes on, the reviewer reads the reason, and those files are not asked about again. It counts as a failed attempt of that role, like missing proof. An error while measuring is only logged (`damage_error`).
+
+After the merge koi adds two signals (`src/koi/damage_report.py`): **reverts** (`Revert "T-123: ..."` commits on the work or release branch) and **later bugs**, bug tickets that point to the merged ticket. A bug points to a ticket through `caused_by: T-123` in its front matter (the planner or builder can set it in `result.json`), or because its title or text names exactly one ticket that was merged before the bug was filed. Both are charged to the last good coding run before the event.
+
+`koi cost` shows the damage per ticket and model for its period, `koi models` per model over all history. How it changes the model choice: [workflow.md](workflow.md).
+
 ## Planner: investigate first
 
 The planner investigates first (T-392): for bugs and unexplained breakage the planner reproduces the problem, reads logs and recent commits, and writes the root cause with evidence to `out/investigation.md`; koi copies it into the ticket as `## Investigation` (a re-plan replaces it). It then plans the fix (with a regression test that fails before the fix), splits per cause, or, if it cannot reproduce, plans diagnostics instead of a guessed fix. With `"resolution": "not_a_bug"` in its result and no new tickets, the ticket goes straight to `done` with `resolution: not_a_bug` (a decision and a notification are recorded; reopen it if you disagree).

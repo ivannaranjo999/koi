@@ -6,7 +6,7 @@ import datetime as dt
 import json
 from http import HTTPStatus
 from pathlib import Path
-from koi import human_actions, config as config_mod, gitops, modelstats, overhead, ops, paths
+from koi import damage_report, human_actions, config as config_mod, gitops, modelstats, overhead, ops, paths
 from koi.board import Board, normalize_id
 from koi.store import Store
 from koi.transcript import render
@@ -112,7 +112,8 @@ def sweeps_view() -> dict:
 
 def models_view(name: str) -> dict:
     cfg = common.load_project(name)
-    return modelstats.report(Store(cfg.db_path), cfg)
+    store = Store(cfg.db_path)
+    return modelstats.report(store, cfg, harm=damage_report.harm(cfg, store, Board.for_config(cfg).tickets()))
 
 
 def overhead_view(name: str) -> dict:

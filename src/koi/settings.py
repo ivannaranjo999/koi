@@ -187,6 +187,8 @@ _LEARNING: dict[str, tuple] = {
     "explore_rate": ("float", "models", "chance to try one tier below the default (never on sensitive tickets)",
                      {"min": 0, "max": 1}),
     "half_life_days": ("float", "models", "older runs count half as much every this many days", {"min": 0.1}),
+    "damage_weight": ("float", "models", "how much damage (reverts, later bugs, deleted tests) lowers a good run (0 = ignore)",
+                      {"min": 0, "max": 1}),
 }
 
 _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
@@ -316,6 +318,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "code": (config_mod.CodeConfig, {
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
         "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
+        "max_unrelated_lines": ("int", "code", "a diff that removes this many lines outside the files the plan named goes back before review (0 = off)", {"min": 0}),
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
     }),
     "proof": (config_mod.ProofConfig, {

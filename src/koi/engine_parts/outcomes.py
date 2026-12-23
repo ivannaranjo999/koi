@@ -199,6 +199,8 @@ class OutcomesMixin:
             self._fail(t, role, "finished without any commits")
             return
         self._collect_proof(t, role, run_id, workdir / "out", result)
+        if not self._damage_gate(t, role, run_id, base, branch, result):
+            return
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]

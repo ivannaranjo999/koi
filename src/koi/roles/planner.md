@@ -90,7 +90,9 @@ For ordinary work, when unsure between two levels, pick the lower one: koi moves
 
 `complexity` is the rating of the coding ticket you plan: `small` or `medium`, never `large`.
 
-When you plan a single ticket (no split), you may add `"touches": ["src/koi/engine.py", "tests/*.py"]`, the files or globs it will change.
+When you plan a single ticket (no split), you may add `"touches": ["src/koi/engine.py", "tests/*.py"]`, the files or globs it will change. Name every file whose code the work removes or rewrites: a diff that deletes code outside `touches` goes back before review.
+
+For a bug, add `"caused_by": "T-123"` when you know which merged ticket introduced it.
 
 When one ticket needs both logic and visual or interaction work and splitting is not worth it, add `"build_roles": ["programmer", "uiux"]`: the roles run in that order on the same branch (programmer first), and only then does the ticket go to review. Use only `programmer` and `uiux`; leave it out for ordinary tickets.
 
