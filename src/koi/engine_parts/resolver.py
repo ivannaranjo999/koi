@@ -9,7 +9,7 @@ from pathlib import Path
 from koi import times
 from koi import conflicts, gitops, prompts
 from koi.executors import credentials
-from koi.board import Ticket
+from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
 from koi.engine_parts.common import LIMIT_TEXT, RESOLVER_TRIES, StreamStats, _now, _tail
 from koi.runners import RunSpec
@@ -174,8 +174,9 @@ class ResolverMixin:
                 continue
             try:
                 b = self.board.get(bid)
-            except KeyError:
-                parts += [f"## Already on the base branch (HEAD side): {bid}\n", "(ticket not on the board)", ""]
+            except (KeyError, BrokenTicketError) as e:
+                why = "ticket file is broken" if isinstance(e, BrokenTicketError) else "ticket not on the board"
+                parts += [f"## Already on the base branch (HEAD side): {bid}\n", f"({why})", ""]
                 continue
             parts += [f"## Already on the base branch (HEAD side): {b.id} · {b.title}\n",
                       conflicts.goal_sections(b.body) or "(no goal written)", ""]
@@ -198,7 +199,7 @@ class ResolverMixin:
             return
         try:
             trigger = self.board.get(str(state.get("trigger") or t.id))
-        except KeyError:
+        except (KeyError, BrokenTicketError):
             trigger = t
         if trigger.status == "ready_to_merge":
             self.merge(trigger)
@@ -264,7 +265,7 @@ class ResolverMixin:
         for mid in state.get("members") or []:
             try:
                 members.append(self.board.get(mid))
-            except KeyError:
+            except (KeyError, BrokenTicketError):
                 pass
         if len(members) != len(state.get("members") or [None]) or any(m.status != "ready_to_merge" for m in members):
             self.store.set(key, None)
@@ -302,7 +303,7 @@ class ResolverMixin:
         for oid in [tid] + [b for b in r.get("base_ids") or [] if b != tid]:
             try:
                 self.board.get(oid)
-            except KeyError:
+            except (KeyError, BrokenTicketError):
                 continue
             self.board.add_handoff(oid, "coordinator", text.replace(f"# {tid} ·", f"# {oid} ·", 1))
         self.board.update(tid, resolution_extra=True, log=f"resolver changed lines outside the conflict: {files}")

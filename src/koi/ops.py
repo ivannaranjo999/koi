@@ -217,8 +217,8 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
                          f"  (koi todo done {t.id} {a['id']})")
     broken = board.broken()
     if broken:
-        lines.append("broken tickets (koi skips them; " + broken[0].HINT + "):")
-        lines += [f"  ✗ {b.describe()}" for b in broken]
+        lines.append("broken tickets (koi skips them):")
+        lines += [f"  ✗ {b.describe_fix()}" for b in broken]
     decs = store.decisions(None, 3)
     if decs:
         lines.append("last decisions (koi show <ticket> for more):")

@@ -266,7 +266,7 @@ def release_info(cfg, store: Store, board: Board) -> dict:
 
 
 def broken_row(b) -> dict:
-    return {"file": b.file, "line": b.line, "error": b.error, "hint": b.HINT, "text": b.describe()}
+    return {"file": b.file, "line": b.line, "error": b.error, "hint": b.hint, "text": b.describe()}
 
 
 def project_detail(name: str) -> dict:
@@ -316,7 +316,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     except KeyError:
         raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
     except BrokenTicketError as e:
-        raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{e}. Fix the header (quote titles that contain ': ').")
+        raise ApiError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{e}. Fix: {e.hint}.")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
     waiting = _waiting_ids(cfg, tickets, active)
