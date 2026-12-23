@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.42 (2026-12-23)
 - A project whose settings or repository are deleted while koi runs is left out; it no longer stops the other projects or koi's own restart.
 - `koi doctor` no longer reports kAI's own folder as unknown.
 
