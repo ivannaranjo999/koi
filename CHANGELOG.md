@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Releases (manual, automatic and hotfix) work in projects without a CHANGELOG.md: the notes come from the ticket titles and no file is created. With the default `git.release: auto` such a project now releases by itself.
+
 ## v0.10.50 (2026-12-23)
 
 - Checks, merges, branch updates, command stages, deploys and idle jobs now show as running: in `koi ls --queue` and the dashboard Queue (counted apart from the agents, e.g. `2 of 2, 1 check, 1 merge`), as a blue `no AI` badge on the board card, and in the notes of `koi status` and `koi ls` (T-441).

@@ -73,11 +73,15 @@ class AutoReleaseMixin:
         commits = 0
         if sha:
             text = gitops.git("show", f"{ref}:CHANGELOG.md", cwd=repo, check=False)
-            lines = release_mod.unreleased_lines(text)
             since = (f"refs/heads/{g.release_branch}" if g.work_branch != g.release_branch
                      else (f"refs/tags/{self._last_tag()}" if self._last_tag() else None))
             if since and gitops.ref_exists(repo, since):
                 commits = len(gitops.unreleased_commits(repo, ref, since))
+            if gitops.git("ls-tree", "--name-only", ref, "--", "CHANGELOG.md", cwd=repo, check=False):
+                lines = release_mod.unreleased_lines(text)
+            elif pending or commits:  # no changelog: the lines the release itself would generate
+                known = since if since and gitops.ref_exists(repo, since) else None
+                lines = self._generated_lines([t.id for t in pending], repo, ref, known)
         idle, blocked_long = self._release_idle(everything)
         return tickets, lines, open_children, commits, sha, idle, blocked_long
 

@@ -342,7 +342,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = add("release", "release the work branch: version bump, changelog, tag, push")
     s.description = ("Merge release-branch hotfixes back, bump the version (from CHANGELOG.md "
-                     "## Unreleased unless --version), roll the changelog, commit `Release vX.Y.Z`, "
+                     "## Unreleased, or the ticket titles when there is no CHANGELOG.md, unless --version), "
+                     "roll the changelog, commit `Release vX.Y.Z`, "
                      "verify, fast-forward the release branch, tag and push. Never forces.")
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="release this version instead of the computed one")
     s.set_defaults(fn=cli.cmd_release)

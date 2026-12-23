@@ -37,8 +37,9 @@ class HotfixMixin:
             return False
         last = gitops.last_tag(repo, rel_ref)
         changelog = ws / "CHANGELOG.md"
-        text = changelog.read_text() if changelog.is_file() else "# Changelog\n\n## Unreleased\n"
-        if "## Unreleased" not in text:
+        has_changelog = changelog.is_file()  # optional: never created here
+        text = changelog.read_text() if has_changelog else ""
+        if has_changelog and "## Unreleased" not in text:
             text = text.rstrip("\n") + "\n\n## Unreleased\n"
         if not release_mod.unreleased_lines(text):  # the ticket's own changelog line, else one from its title
             text = text.replace("## Unreleased\n", f"## Unreleased\n\n- {t.title} ({t.id})\n", 1)
@@ -47,10 +48,12 @@ class HotfixMixin:
         if gitops.ref_exists(repo, f"refs/tags/{tag}"):
             self.notify(f"{t.id}: hotfix release tag {tag} already exists; will retry", t.id, kind="error")
             return False
-        changelog.write_text(release_mod.roll_changelog(text, version, dt.date.today().isoformat()))
+        if has_changelog:
+            changelog.write_text(release_mod.roll_changelog(text, version, dt.date.today().isoformat()))
         release_mod.bump_files(ws, version)
         gitops.git("add", "-A", cwd=ws)
-        gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
+        if gitops.git("status", "--porcelain", cwd=ws):  # else tag the merge commit itself
+            gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
         if g.verify_command:
             self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version)
             return False  # tests run in the background; `_complete_hotfix` finishes the release
@@ -78,7 +81,8 @@ class HotfixMixin:
                 f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
             self._bounce(self.board.get(t.id), f"`{g.verify_command}` failed on the merged hotfix")
             return False
-        notes = release_mod.section_text(changelog.read_text(), version)
+        notes = (release_mod.section_text(changelog.read_text(), version) if changelog.is_file()
+                 else f"- {t.title} ({t.id})")
         gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
         sha = gitops.git("rev-parse", "HEAD", cwd=ws)
         self._publish_release(ws, sha, tag, remote, [rel])

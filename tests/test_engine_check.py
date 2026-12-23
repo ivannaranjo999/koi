@@ -2,8 +2,12 @@
 import datetime as dt
 import json
 
+import pytest
+
 from conftest import git, settle
 from test_engine import happy_agent, make_engine, run_until_quiet
+
+pytestmark = pytest.mark.usefixtures("manual_release")
 
 
 def _flow(cfg, auto_merge=True, **git_cfg):
