@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "koi-factory"
-version = "0.10.16"
+version = "0.10.17"
 description = "A self-hosted software team of Claude Code agents, run by an AI project manager."
 readme = "README.md"
 license = "Apache-2.0"
@@ -26,3 +26,4 @@ koi = ["roles/*.md", "agent_image/*", "web/static/*", "web/static/css/*", "web/s
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["docker: needs a Docker host and KOI_DOCKER_TESTS=1 (builds the agent image)"]

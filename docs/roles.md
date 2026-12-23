@@ -4,7 +4,7 @@ Agent roles (override and custom), the project brain, skills and how commits are
 
 ## Agent roles: override and custom
 
-Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`planner`, `programmer`, `uiux`, `reviewer`, `tester`, and `security`, a security reviewer that the engine does not schedule yet). `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
+Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`planner`, `programmer`, `uiux`, `reviewer`, `tester`, `security`, a security reviewer that the engine does not schedule yet, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `lean` workflow preset). `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
 
 - `koi role list`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
 - `koi role edit NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi role diff NAME` shows that gap.
@@ -25,6 +25,10 @@ koi also checks sizes itself (plain code and git, no AI; `src/koi/codesize.py`).
 ## Planner: investigate first
 
 The planner investigates first (T-392): for bugs and unexplained breakage the planner reproduces the problem, reads logs and recent commits, and writes the root cause with evidence to `out/investigation.md`; koi copies it into the ticket as `## Investigation` (a re-plan replaces it). It then plans the fix (with a regression test that fails before the fix), splits per cause, or, if it cannot reproduce, plans diagnostics instead of a guessed fix. With `"resolution": "not_a_bug"` in its result and no new tickets, the ticket goes straight to `done` with `resolution: not_a_bug` (a decision and a notification are recorded; reopen it if you disagree).
+
+## Proof before merge
+
+Coding agents (programmer, uiux) run what they changed the way a user would and leave the output in `out/proof/` (text or images; screenshots in `out/shots/` count too). koi will keep it per ticket in `~/.koi/state/projects/<n>/proofs/<ticket>/` (`proof.json` lists the runs, each file with its on-disk name `stored` = `r<run>-<name>`; at most 12 files per run, text cut at 64 KB, images over 2 MB skipped). Work with nothing a user can run gives a `no_proof` reason in `result.json` (or the ticket's front matter) instead. The `proof.mode` (`require`, `warn`, `off`), `proof.run_command` and `proof.url` settings say how strict to be and how to run the product; see the settings table. The store is `src/koi/proof.py`; the review gate and the display come in later tickets.
 
 ## Bring your own setup
 

@@ -117,7 +117,7 @@ class LimitsConfig:
     max_bounces: int = 3  # review/test rejections before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_background: int = 2  # non-AI commands (tests, rule commands) that may run at once in the background pool
-    max_checks: int = 1  # full checks (after the tester) that run at once; the others wait their turn (no AI)
+    max_checks: int = 1  # full checks at once (only for tickets with different files); the others wait (no AI)
     verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
     max_merging: int = 2  # more tickets than this waiting in Merging hold new programmer/uiux starts (finish before starting)
     conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
@@ -201,6 +201,16 @@ class CodeConfig:
         "*.lock", "**/*.lock", "package-lock.json", "**/package-lock.json", "*.min.*", "**/*.min.*",
         "vendor/**", "**/vendor/**", "node_modules/**", "dist/**", "build/**", "**/migrations/**",
         "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"])
+
+
+PROOF_MODES = ("require", "warn", "off")
+
+
+@dataclass
+class ProofConfig:
+    mode: str = "require"  # require | warn | off: proof (or a no_proof reason) before review
+    run_command: str = ""  # how a user runs the product, e.g. `koi --help`, `npm start`
+    url: str = ""  # page to screenshot once run_command serves it
 
 
 @dataclass
@@ -290,6 +300,7 @@ class Config:
     models: ModelsConfig = field(default_factory=ModelsConfig)
     brain: BrainConfig = field(default_factory=BrainConfig)
     code: CodeConfig = field(default_factory=CodeConfig)
+    proof: ProofConfig = field(default_factory=ProofConfig)
     mcp: McpConfig = field(default_factory=McpConfig)
     skills: SkillsConfig = field(default_factory=SkillsConfig)
     sweep: SweepConfig = field(default_factory=SweepConfig)
@@ -415,8 +426,22 @@ def _build(cls, data: dict[str, Any] | None):
     return cls(**data)
 
 
+def _yaml_off(value: Any) -> Any:
+    """YAML 1.1 reads an unquoted `off` as False; enum modes take it as "off"."""
+    return "off" if value is False else value
+
+
+def _build_proof(raw: Any) -> ProofConfig:
+    p = _build(ProofConfig, raw)
+    p.mode = _yaml_off(p.mode)
+    if p.mode not in PROOF_MODES:
+        raise ValueError(f"proof.mode must be one of {', '.join(PROOF_MODES)}, not {p.mode!r}")
+    return p
+
+
 def _build_issues(raw: Any) -> IssuesConfig:
     i = _build(IssuesConfig, raw)
+    i.mode = _yaml_off(i.mode)
     if i.mode not in ("off", "mirror"):
         raise ValueError(f"issues.mode must be off or mirror, not {i.mode!r}")
     if i.provider not in ("", "github", "gitea", "gitlab", "forgejo"):
@@ -630,6 +655,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
         code=_build(CodeConfig, raw.get("code")),
+        proof=_build_proof(raw.get("proof")),
         mcp=mcp,
         skills=skills,
         workflow=_build_workflow(raw.get("workflow"), mcp.parsed(), set(skills_mod.discover())),
@@ -750,7 +776,7 @@ limits:
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked
   max_background: 2         # long non-AI commands (tests, git refresh) running at once beside the agents (min 1)
-  max_checks: 1             # full checks running at once (each uses verify_cpus); more slow each other down until they time out
+  max_checks: 1             # full checks at once, only for tickets with different files (each uses verify_cpus)
   verify_cpus: ""           # CPUs of the merge verify run ("" = half the machine's cores); pytest uses xdist -n when installed
   max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
@@ -798,6 +824,11 @@ brain:                       # project brain: short markdown notes agents read f
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
   # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
+
+# proof:                    # run the change like a user before review
+#   mode: require            # require | warn | off
+#   run_command: ""          # how a user runs the product, e.g. koi --help
+#   url: ""                  # page to screenshot once run_command serves it
 
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN

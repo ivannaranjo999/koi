@@ -48,6 +48,7 @@ GROUPS = {
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
     "code": "code size limits (advisory file size check)",
+    "proof": "proof before review (agents run the change like a user and leave the output)",
     "mcp": "MCP servers agents may use (assigned per workflow stage)",
     "skills": "skills (SKILL.md folders) each role gets in its runs",
     "sweep": "test sweeps while koi is paused",
@@ -233,7 +234,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                            "verify container; landing is one at a time)",
                            {"min": 1}),
         "max_checks": ("int", "limits", "full checks (after the tester) running at once; the others wait their turn "
-                       "without AI. Each uses verify_cpus; several at once slow each other down until they time out",
+                       "without AI. Above 1 only tickets with different files are checked side by side. Each uses verify_cpus; "
+                       "several at once slow each other down until they time out",
                        {"min": 1}),
         "verify_cpus": ("str", "limits", "CPUs of the merge verify run (empty: half the machine's cores); pytest "
                         "commands use xdist -n when installed", {}),
@@ -310,6 +312,12 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
         "max_test_file_lines": ("int", "code", "the same limit for test files (0 = no limit)", {"min": 0}),
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
+    }),
+    "proof": (config_mod.ProofConfig, {
+        "mode": ("enum", "proof", "how strict the review gate is: require, warn or off (the gate itself arrives with the engine change)",
+                 {"choices": config_mod.PROOF_MODES}),
+        "run_command": ("str", "proof", "how a user runs the product (agents use it to produce proof)", {}),
+        "url": ("str", "proof", "page to screenshot once run_command serves it", {}),
     }),
     "mcp": (config_mod.McpConfig, {
         "servers": ("map", "mcp", "MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable "
@@ -413,7 +421,7 @@ def _build_registry() -> dict[str, Setting]:
                        "agent tool that runs the roles; a workflow stage can override it", "general",
                        choices=tuple(executors.project_names())))
     out.append(Setting("fallback_tool", "project", "enum", "",
-                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run retries on the primary tool once the gate opens",
+                       "agent tool used instead of `tool` while the primary's usage gate is closed; empty = off. Eligible stages (see fallback_stages and fallback_max_complexity; never `risk: sensitive`, never command stages) run on it instead of pausing; the event log says `stage X on <tool> (fallback: Claude paused)`, the run row has `fallback = 1`, and such runs never feed Claude's model learning. A failed fallback run is not repeated on the fallback tool: it retries on the primary tool once the gate opens",
                        "general", choices=("", *executors.project_names())))
     out.append(Setting("fallback_stages", "project", "list_str", [],
                        "workflow stage ids allowed to fall back (empty = none; command stages never do)", "general"))

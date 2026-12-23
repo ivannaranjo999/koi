@@ -27,6 +27,8 @@ Be strict about real problems and relaxed about taste. Don't request changes for
 
 **Brain update:** when the ticket changes code, request changes if there are no notes in `ctx/brain-staged/` and the programmer's handoff has no `Brain: unchanged because ...` line with a believable reason.
 
+**Proof:** proof files of the coding run are in `ctx/proof/` when present. Check that they show the changed behaviour; a weak or unrelated proof is a reason to request changes. A stated `no_proof` reason that is plausible is fine.
+
 ## result.json
 
 `{"status": "success", "verdict": "approve", "summary": "one sentence"}` or `{"status": "success", "verdict": "changes_requested", "summary": "one sentence"}`
