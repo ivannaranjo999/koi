@@ -13,6 +13,7 @@ from koi.transcript import render
 from koi.web import common
 from koi.web.common import _text, ApiError, _iso_local, read_state
 from koi.web.api_board import run_row
+from koi.web.api_data import data_rows
 
 
 def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
@@ -31,8 +32,9 @@ def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
 
 
 def actions_view() -> dict:
-    """Open human actions across all projects, blocking first (stable: projects, then ticket order)."""
-    out = []
+    """Open human actions across all projects, blocking first (stable: projects, then ticket order), then the
+    DATA rows (`kind: data`), which never block."""
+    out, data = [], []
     for name in config_mod.projects():
         try:
             board = Board.for_config(common.load_project(name))
@@ -40,9 +42,13 @@ def actions_view() -> dict:
                 out.append({"project": name, "ticket": t.id, "title": t.title, **a,
                             **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})})
         except Exception:
+            pass  # an unreadable board must not hide the data rows (or the other projects)
+        try:
+            data += data_rows(name)
+        except Exception:
             continue
     out.sort(key=lambda a: not a.get("blocking"))
-    return {"actions": out}
+    return {"actions": out + data}
 
 
 def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) -> dict:

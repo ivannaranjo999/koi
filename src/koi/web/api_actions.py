@@ -13,6 +13,7 @@ from koi.supervisor import submit_request
 from koi.web import common
 from koi.web.common import ApiError, _text
 from koi.web.api_activity import resolve_action, run_job
+from koi.web.api_data import data_action
 from koi.web.api_mcp import mcp_action
 from koi.web.api_settings import save_settings, save_skill_role
 from koi.web.api_workflow import reset_role, save_role, save_workflow
@@ -44,6 +45,8 @@ def _priority(body: dict, required: bool = False) -> int:
 def post_action(path: str, body: dict, method: str = "POST") -> dict:
     if path == "/api/mcp" or path.startswith("/api/mcp/"):
         return mcp_action(method, path, body)
+    if path.startswith("/api/data/"):
+        return data_action(method, path, body)
     m = re.fullmatch(r"/api/projects/([^/]+)/jobs/([^/]+)/run", path)
     if m:
         return run_job(m.group(1), unquote(m.group(2)))

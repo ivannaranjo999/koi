@@ -26,6 +26,7 @@ from koi.web import assets
 from koi.web.common import ApiError, STATIC, _iso_local, _now, _part, _pid_alive, _text, load_project, read_state  # noqa: F401 (re-exported)
 from koi.web.api_board import COLUMN_LABELS, DISK_TTL, MERGE_STAGE_LABELS, _clock, _disk_cache, _disk_lock, _paused_digest, _tree_bytes, _waiting_ids, blocked_info, blocked_reason, board_columns, broken_row, disk_usage, merge_stage, overview, project_detail, project_summary, release_info, role_tag, run_row, ticket_detail, ticket_row  # noqa: F401 (re-exported)
 from koi.web.api_activity import MAX_SHOTS, SHOT_TYPES, _jobs_engine, _read_snapshot, _shots_dir, actions_view, commit_detail, decisions_view, history, jobs_view, models_view, overhead_view, resolve_action, run_job, shot_file, shots, sweeps_view, transcript  # noqa: F401 (re-exported)
+from koi.web.api_data import data_view
 from koi.web.api_proof import proof_file, proof_view  # noqa: F401 (re-exported)
 from koi.web.api_actions import _kind, _priority, detect_repo, device_action, post_action  # noqa: F401 (re-exported)
 from koi.web.api_settings import RESTART_COMMAND, SettingsError, _SKILL_ROLES_PATH, _machine_items, _role_map, _scope_of, _settings_for, _settings_target, _skills_project, save_settings, save_skill_role, settings_view, skills_view  # noqa: F401 (re-exported)
@@ -244,6 +245,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 if path == "/api/queue":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, queue_view((q.get("project") or [None])[0]))
+                if path == "/api/data":
+                    q = parse_qs(urlparse(self.path).query)
+                    return self._json(200, data_view((q.get("project") or [""])[0]))
                 if path == "/api/mcp/health":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, mcp_health_view((q.get("project") or [None])[0]))
