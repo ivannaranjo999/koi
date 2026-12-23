@@ -3,6 +3,7 @@
 ## Unreleased
 
 - T-423: new settings `runner.app_command` and `runner.app_url`: the Docker runner starts the project's app inside the agent container before each agent run, so the agent can open it with `koi-shot` (no port is published; docs/data.md).
+- T-316: a long unbroken word in a ticket title no longer pushes the Close button off the ticket drawer, and `koi-shot` screenshots show panels after their slide-in or fade has finished (before, a drawer opened by `--click` looked cut off at the right edge).
 ## v0.10.21 (2026-12-23)
 - T-315: the dashboard ticket drawer links a pull request only when its address starts with `http://` or `https://`; any other value (such as `javascript:`) is shown as plain text.
 
