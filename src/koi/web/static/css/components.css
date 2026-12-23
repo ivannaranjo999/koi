@@ -70,6 +70,16 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .needsyou .head .what{flex:1;min-width:180px;font-weight:600}
 .needsyou .why{color:var(--muted);font-size:12.5px;margin:4px 0 0}
 .needsyou .how{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:6px 0 0;white-space:pre-wrap;word-break:break-word;max-height:240px;overflow:auto}
+.needsyou .data code,.datarow code{font:12.5px/1.45 var(--mono);overflow-wrap:anywhere}
+.datapick{margin-top:6px}
+.datapick summary{cursor:pointer;font-size:12.5px;min-height:28px}
+.datarow{display:flex;gap:4px 10px;align-items:center;min-height:44px;padding:4px 0}
+.datarow input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:var(--koi)}
+.datarow label,.datatxt{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
+.datarow select{flex:none;width:240px}
+@media (max-width:700px){.datalist .datarow{flex-wrap:wrap}.datarow label{flex-basis:calc(100% - 40px)}.datarow select{flex:1 1 100%;margin-left:34px}}
+.datalist{margin:6px 0}
+.datasave{margin-top:10px}
 .needsyou .howrow{display:flex;justify-content:flex-end;margin-top:4px}
 .tag.blk{color:var(--bad);border-color:var(--bad-line);font-weight:600}
 .blocked{border:1px solid var(--bad);border-radius:10px;padding:12px;margin-bottom:12px;background:var(--card2)}

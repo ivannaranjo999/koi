@@ -111,9 +111,10 @@ def lan_label(gcfg, addrs: list[str] | None) -> str:
 
 
 def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | None = None, gid: int | None = None,
-             tz: str | None = None) -> list[str]:
+             tz: str | None = None, host_home: str | None = None) -> list[str]:
     """`docker run` arguments (pure). The local port is published on 127.0.0.1 only; LAN ports only on the
-    given private addresses, never 0.0.0.0. `tz` (the host's timezone name) becomes the container's `TZ`."""
+    given private addresses, never 0.0.0.0. `tz` (the host's timezone name) becomes the container's `TZ`.
+    `host_home` becomes its `HOME`, so `~` and the secret folders (`~/.ssh`, ...) mean the same as on the host."""
     uid = os.getuid() if uid is None else uid
     gid = os.getgid() if gid is None else gid
     args = ["run", "-d", "--name", CONTAINER, "--restart", "no", "--user", f"{uid}:{gid}",
@@ -129,6 +130,8 @@ def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | Non
                  "-e", f"KOI_DEVICE_DAYS={gcfg.dashboard_device_days}"]
     if tz:
         args += ["-e", f"TZ={tz}"]
+    if host_home:
+        args += ["-e", f"HOME={host_home}"]
     args += ["-v", f"{home}:{home}", "-e", f"KOI_HOME={home}", "--label", f"koi.code={code}",
              "--label", f"koi.lan={lan_label(gcfg, addrs)}", gcfg.dashboard_image]
     return args
@@ -152,7 +155,7 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None) -> str:
         build(gcfg.dashboard_image)
     home = str(paths.home())
     _docker("rm", "-f", CONTAINER)
-    p = _docker(*run_args(gcfg, code, home, addrs, tz=times.host_tz()))
+    p = _docker(*run_args(gcfg, code, home, addrs, tz=times.host_tz(), host_home=str(Path.home())))
     if p.returncode != 0:
         if container_info() == want:  # someone else started the same version at the same moment
             return url
