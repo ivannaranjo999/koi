@@ -200,7 +200,7 @@ def test_doctor_check(cfg, monkeypatch):
                                       "prod": {"run": "x", "after": "release", "health": "h"}})
     cfg.git.release = "auto"
     [good] = deploy_doctor.check_deploy(cfg)
-    assert good.ok and "dev (after merge), prod (after release)" in good.detail and "not run deploys yet" in good.detail
+    assert good.ok and "dev (after merge), prod (after release)" in good.detail
 
     cfg.git.release = "manual"
     [c] = deploy_doctor.check_deploy(cfg)

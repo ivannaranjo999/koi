@@ -454,7 +454,7 @@ def _build_registry() -> dict[str, Setting]:
             add(key, "project", spec, _default(cls, name))
     out.append(Setting(deploy_config.KEY, "project", "map", {},
                        "how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, "
-                       "timeout_min}` (docs/deploy.md). Settings only: koi does not run deploys yet. Set it yourself with "
+                       "timeout_min}` (docs/deploy.md). koi runs the commands on this machine with your keys. Set it yourself with "
                        "`koi config edit`; agents and the dashboard cannot", "commands"))
     out += settings_models.build(Setting)
     for role in config_mod.ROLES:

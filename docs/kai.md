@@ -44,7 +44,7 @@ In an empty repository it also asks what the project is, proposes a stack and fi
 after your yes. Otherwise it files no ticket. It never asks for a secret: it names the file to put it in.
 
 There is no separate setup command for later. Open `koi chat` and say "set up NAME" or "change the check command".
-Rules and approval gates have no settings yet; [deploys](deploy.md) have settings, but koi does not run them yet.
+Rules and approval gates have no settings yet; [deploys](deploy.md) have them.
 
 If kAI cannot start, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
 

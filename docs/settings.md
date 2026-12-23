@@ -106,7 +106,7 @@ commands:
   check: ""                      # full check after the tester passes; empty = auto
 ```
 
-`commands.deploy` holds the deploy environments (settings only for now, set by you in the project's file): see [Deploys](deploy.md).
+`commands.deploy` holds the deploy environments (koi runs them on your machine; set by you in the project's file): see [Deploys](deploy.md).
 
 The old names `git.verify_command` and `git.check_command` still work, in the files and in `koi config get/set` (no change needed). If one file has both, `commands.*` wins. A project's value beats a machine-wide one under either name. Writing or resetting a setting through koi moves it to the new key and removes the old one from that file.
 
@@ -255,7 +255,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `local.base_url` | str | `http://localhost:11434/v1` |  | no | project and machine-wide | address of the OpenAI-compatible server as seen from this machine (`localhost` is rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner |
 | `local.model` | str | `""` |  | no | project and machine-wide | model name on that server, e.g. qwen2.5-coder:14b, for every tier without a `models.tools.local-ai.<tier>`; required before `local-ai` can be the `tool`, the `fallback_tool` or a stage's tool |
 | `local.wire_api` | enum | `responses` | responses \| chat | no | project and machine-wide | API the server speaks: responses (/responses) or chat (/chat/completions); current Codex CLI versions refuse chat, so use it only with an old CODEX_VERSION |
-| `commands.deploy` | map | `{}` |  | no | project | how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, timeout_min}` (docs/deploy.md). Settings only: koi does not run deploys yet. Set it yourself with `koi config edit`; agents and the dashboard cannot |
+| `commands.deploy` | map | `{}` |  | no | project | how to deploy each environment, `<name>: {run, after: merge|release|manual, health, health_wait_s, timeout_min}` (docs/deploy.md). koi runs the commands on this machine with your keys. Set it yourself with `koi config edit`; agents and the dashboard cannot |
 | `models.learning.enabled` | bool | `true` |  | no | project and machine-wide | learn from past runs which model is good enough per kind of work |
 | `models.learning.max_worse` | float | `0.1` | 0–1 | no | project and machine-wide | a cheaper model may score this far below the best one (success rate) |
 | `models.learning.min_samples` | int | `5` | ≥ 1 | no | project and machine-wide | judged runs a model needs before the history counts |

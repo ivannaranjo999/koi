@@ -19,5 +19,5 @@ def check_deploy(cfg: Config) -> list[Check]:
     if blind:
         problems.append(f"{', '.join(blind)}: no health command, so koi cannot tell whether a deploy worked")
         fixes.append("add `health` with `koi config edit` (docs/deploy.md)")
-    listed = ", ".join(f"{e.name} ({e.when})" for e in envs) + "; settings only, koi does not run deploys yet"
+    listed = ", ".join(f"{e.name} ({e.when})" for e in envs)
     return [Check("deploy", not problems, "; ".join(problems) or listed, "; ".join(fixes), required=False)]

@@ -11,7 +11,7 @@ Layout (KOI_HOME, default ~/.koi):
     projects/<n>/brain/           project brain (reserved)
     projects/<n>/roles/          role prompt overrides and custom roles (`koi role`)
     state/koi.db, state.json, devices.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
-    state/projects/<n>/koi.db, runs/
+    state/projects/<n>/koi.db, runs/, deploys/
     kai/                          kAI's home (mode 700): brief, Claude Code settings and chats (`koi.kai`)
 
 Standard library only.
@@ -152,6 +152,11 @@ def project_state_dir(name: str) -> Path:
 
 def proofs_dir(name: str) -> Path:
     return project_state_dir(name) / "proofs"
+
+
+def deploys_dir(name: str) -> Path:
+    """Output and exit codes of the project's deploys: deploys/<env>/<time>/ (`koi.deploys`), mode 700."""
+    return project_state_dir(name) / "deploys"
 
 
 def history_json(name: str) -> Path:

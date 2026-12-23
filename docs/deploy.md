@@ -1,6 +1,6 @@
 # Deploys
 
-**Status: settings only.** koi reads, checks and shows `commands.deploy`, but it does not run deploys yet; that comes in a later release. Until then nothing below starts by itself, and the words "koi runs" describe what the settings are for.
+koi can deploy your project after a merge or a release: it runs your command on your machine, checks the result and tells you when something went wrong. No AI takes part. Asking for a deploy by hand (`koi job run deploy-<env>`) comes with the next update; until then an environment with `after: manual` does not start.
 
 ## Settings
 
@@ -41,9 +41,53 @@ koi -p NAME doctor                       # check "deploy"
 
 `koi doctor` lists the environments. It warns when an environment is set to `after: release` while `git.release` is `manual`, and when an environment has no `health`. It never runs a deploy or health command.
 
+## When a deploy starts
+
+While `koi up` runs, it compares the newest commit or release with the last one it handled:
+
+- `after: merge`: a new commit on the work branch (`git.work_branch`). It does not matter how it got there: a merge by koi, a merge by hand and **a push by a person all count**, and so does the commit of a release. koi sees a push at its next fetch (`limits.remote_sync_minutes`).
+- `after: release`: a new highest `vX.Y.Z` tag, by koi or by a person. It waits until a running release is published. A deleted tag never brings back an older release.
+- `after: manual`: only when you ask.
+
+**First run.** A new environment, or one whose `after` you changed, does not deploy what is already there. It starts with the next merge or release. An environment you removed and added again counts as new.
+
+One deploy runs at a time per project. Commits that arrive meanwhile lead to one more deploy, of the newest commit. Pausing koi does not hold deploys back, just as it does not hold back merges; to stop them set `after: manual`. Commits that arrived while koi was not running are deployed when it starts.
+
+## What runs, and where
+
+`run` and `health` run with `bash -c` on your machine, also with `runner.kind: docker`, in a fresh checkout of the deployed commit (removed afterwards; without git submodules, tags and files that are not in git). They get koi's own environment without koi's secrets (API keys and tokens such as `GITHUB_TOKEN`), and:
+
+| variable | value |
+| --- | --- |
+| `KOI_ENV` | name of the environment |
+| `KOI_SHA` | full commit id |
+| `KOI_TAG` | the release tag, only with `after: release` |
+
+- **`ssh` must work without a prompt.** Nobody can type a password or accept a host key. Check it with `ssh -o BatchMode=yes HOST true`. When koi runs as a service it may not see your ssh agent (`SSH_AUTH_SOCK`): use a key without a passphrase that may do only this, or set the agent up for the service.
+- `health` is repeated about every 5 seconds until it exits 0 or `health_wait_s` is over.
+- The output is kept in `~/.koi/state/projects/NAME/deploys/<env>/<time>/`, the newest 20 per environment.
+
+## When it fails
+
+You get one message (also on Telegram) with the environment, the commit or tag and the last lines of the output. koi never tries the same commit again by itself; the next merge or release deploys as usual.
+
+| result | meaning |
+| --- | --- |
+| `exit code N` | `run` failed |
+| `timed out after N min` | `run` took longer than `timeout_min`; koi ended it and everything it started |
+| `deployed, but the health check failed` | `run` worked, `health` did not pass in time |
+| `interrupted` | the machine or koi's service restarted, or the process was killed; the deploy may be half done |
+| `could not start` | for example no disk space |
+
+A restart of koi itself after an update does not stop a deploy: the new koi goes on with it. The same goes for `koi down`; the result is read at the next `koi up`. Only stopping the systemd service also ends the deploy (`interrupted`). A successful deploy is only noted in the event log.
+
 ## Safety
 
-The commands are meant to run on your machine, as you, with your own SSH keys and logins. So only you set them:
+The commands run on your machine, as you, with your own SSH keys and logins.
+
+**A script from the repository runs with your keys too.** With `run: "./deploy.sh"` whoever can change that file, agents included, decides what runs as you after the next merge. Prefer a command that starts a script on the server, or review changes to the script before they are merged.
+
+Only you set the commands:
 
 - An agent cannot: a setting it proposes for `commands.deploy` is never applied with one click or with `koi todo apply`.
 - The dashboard shows the environments read-only and refuses to write them.

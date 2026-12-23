@@ -34,6 +34,7 @@ from koi.engine_parts.common import (  # noqa: F401  re-exports
     _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
     integrate_statuses, parse_stream, read_result, role_for, stage_of, touches_overlap,
 )
+from koi.engine_parts.deploying import DeployMixin
 from koi.engine_parts.housekeeping import HousekeepingMixin
 from koi.engine_parts.hotfix import HotfixMixin
 from koi.engine_parts.idle import IdleMixin
@@ -64,7 +65,8 @@ from koi.engine_parts.proof_gate import ProofGate
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
-             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin):
+             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin,
+             DeployMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -267,6 +269,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self._weekly_overhead_safe, None),
                     (self.run_idle_jobs, "running idle jobs"),
                     (self.auto_release, "checking for a release"),
+                    (self.deploy_tick, "checking deploys"),  # after the release: one deploy covers both
                     (self._scan_outcomes, "checking outcomes"),
                     (self._idle_work, None),
                     (self.report_broken, None),

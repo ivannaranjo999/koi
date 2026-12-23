@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-461: koi runs the deploys in `commands.deploy` on your machine: after a merge, after a release, then the health check. It tells you when one fails and never tries the same commit again by itself. New settings never deploy what is already there. Environments you set before this version are live now, from the next merge or release on (docs/deploy.md).
 
 ## v0.10.45 (2026-12-23)
 - After a Claude usage reset koi goes on by itself: while it waits for usage it looks again, and once an hour it asks Claude for the real numbers with one tiny request, because `/usage` can go on showing the old ones. `koi resume --force` does that at once, and `koi usage` shows the corrected numbers.
