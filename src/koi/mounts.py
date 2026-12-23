@@ -79,6 +79,12 @@ def validate(raw: Any, key: str = "runner.mounts") -> None:
         _entry(item, key)
 
 
+def entries(raw: Any) -> list[tuple[str, str]]:
+    """`runner.mounts` as (path as written, mode). Raises ValueError like `validate`."""
+    validate(raw)
+    return [_entry(item) for item in raw or []]
+
+
 def normalize(raw: Any, repo: Path) -> list[Mount]:
     """Entries -> Mounts: `~` expanded, relative paths resolved against `repo`, names made unique."""
     validate(raw)

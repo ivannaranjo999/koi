@@ -240,6 +240,74 @@ def skip(cfg, store, item_id: str) -> None:
                 r["status"] = "skipped"
 
 
+# ------------------------------------------------------------------ the checklist in project settings
+def checklist(cfg, state: dict) -> list[dict[str, Any]]:
+    """Every path koi knows for this project, once: `runner.mounts` (`on`), then proposed, asked for and skipped ones.
+    Sizes come from the stored state (None = unknown), so this never looks at the paths themselves."""
+    repo = Path(cfg.repo).resolve()
+    seen: dict[Path, dict[str, Any]] = {}
+
+    def add(path: str, **row: Any) -> None:
+        real = _real(path, repo)
+        if real not in seen:
+            seen[real] = {"path": path, "mode": "snapshot", "on": False, "size": None, "source": "", **row}
+        elif seen[real]["size"] is None and row.get("size") is not None:  # allowed earlier: keep what is known about it
+            seen[real].update(size=row["size"], source=row["source"])
+
+    for path, mode in mounts.entries(cfg.runner.mounts):
+        add(path, mode=mode, on=True, state="allowed")
+    skipped = {_real(p, repo) for p in state["skipped"]}
+    for c in state["proposal"]:
+        add(c["path"], size=c.get("size"), source=c.get("source") or "",
+            state="skipped" if _real(c["path"], repo) in skipped else "proposed")
+    for r in state["requests"]:
+        add(r["path"], size=r.get("size"), source=f"{r['ticket']} {r['role']}",
+            state={"open": "asked", "skipped": "skipped"}.get(r["status"], "removed"))
+    for p in state["skipped"]:
+        add(p, state="skipped")
+    return list(seen.values())
+
+
+def choose(cfg, store, raw: Any) -> list:
+    """Save the whole list (`runner.mounts`) a person picked; returns it. This also answers koi's proposal, and every
+    open request the list covers. Raises ValueError, with nothing written, for a malformed or refused entry."""
+    repo = Path(cfg.repo).resolve()
+    if raw is None:
+        raise ValueError("runner.mounts: expected a list of paths or {path, mode}")
+    had_rw = {_real(p, repo) for p, mode in mounts.entries(cfg.runner.mounts) if mode == "rw"}
+    value: list = []
+    seen: set[Path] = set()
+    for path, mode in mounts.entries(raw):
+        try:
+            real = _real(path, repo)
+            why = mounts.is_secret(_host(path, repo))
+        except (OSError, RuntimeError, ValueError):
+            raise ValueError(f"{path} is not a usable path") from None
+        if not why and _under(repo, [real]):
+            why = "it is or contains the project repo, which agents already have"
+        if not why and _under(real, [paths.home().resolve()]):
+            why = "it is koi's own folder"
+        if why:
+            raise ValueError(f"{path} is refused: {why}")
+        if real in seen:
+            raise ValueError(f"{path} is listed twice")
+        if mode == "rw" and not cfg.runner.mounts_rw and real not in had_rw:
+            raise ValueError(f"{path}: rw needs runner.mounts_rw: true for this project")
+        seen.add(real)
+        value.append(path if mode == "snapshot" else {"path": path, "mode": mode})
+    with _change(store) as state:
+        settings.set_value("project", cfg.name, "runner.mounts", value)
+        cfg.runner.mounts = value
+        now = _mounted(cfg)
+        if state["proposal"] and not state["decided"] and not state["dismissed"]:
+            state["skipped"] += [c["path"] for c in state["proposal"] if not _under(_real(c["path"], repo), now)]
+        state["decided"] = True
+        for r in state["requests"]:
+            if r["status"] == "open" and _under(_real(r["path"], repo), now):
+                r["status"] = "allowed"
+    return value
+
+
 # ------------------------------------------------------------------ notice
 def due_notice(cfg, state: dict, today: str) -> str | None:
     """One text for every open item not told yet, at most once per day; marks them in `state`."""

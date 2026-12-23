@@ -1,7 +1,9 @@
 async function loadSettings(keepErrors){
   const pane = $("#tab-settings"); const scope = setScopeNow();
+  dataTake(scope, null); redrawData();  // the list may have changed in Needs you: never edit or save the old one meanwhile
   try{ SET.data = await api(setUrl(scope)); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load settings: "+e.message)); return; }
   SKL.scope = scope; SKL.data = await api(skillsUrl(scope)).catch(e=>({error:e.message}));
+  if (scope!=="global") await loadData(scope);
   if (!keepErrors){ SET.errors = {}; SET.saved = null; }
   renderSettings();
   if (LOCAL_PAGE) loadDevices();
@@ -97,11 +99,12 @@ function groupSections(d){
 }
 function placeSections(d){
   return d.places.map(p=>{
-    const items = d.settings.filter(s=>s.place===p.id);
+    const items = d.settings.filter(s=>s.place===p.id && s.key!=="runner.mounts");  // shown as the data checklist
     const groups = d.groups.filter(g=>items.some(s=>s.group===g.id) || (g.id==="skills" && p.id==="tools"));
     const parts = groups.map(g=>[g, groupBody(g, items)]).filter(([,body])=>body.length);
     // one group only: the place heading is enough (and the git group's help would mislead under Gates or Data)
     const body = parts.flatMap(([g,nodes])=> parts.length>1 ? [el("h4",{class:"setsub"},g.id==="mcp"?"MCP":g.id), ...nodes] : nodes.slice(1));
+    if (p.id==="data") body.unshift(dataSection());
     return el("fieldset",{class:"setg place","data-sec":p.id}, el("legend",{},p.title),
       body.length ? body : el("div",{class:"muted small setempty"}, p.empty||"none shown"));
   });
