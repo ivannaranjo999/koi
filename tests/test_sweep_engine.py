@@ -13,7 +13,7 @@ def setup(cfg, monkeypatch, results, enabled=True):
     e = make_engine(cfg, lambda role, spec: None)
     calls = []
 
-    def fake(runner, ws, command, timeout_s, reruns=3):
+    def fake(runner, ws, command, timeout_s, reruns=3, **kw):
         calls.append((ws, command, reruns))
         return results.pop(0) if len(results) > 1 else results[0]
 
@@ -231,7 +231,7 @@ def test_two_branches_swept_one_at_a_time(cfg, monkeypatch):
     e, calls = setup(cfg, monkeypatch, [flaky()])
     gate, started = threading.Event(), threading.Event()
 
-    def slow(runner, ws, command, timeout_s, reruns=3):
+    def slow(runner, ws, command, timeout_s, reruns=3, **kw):
         calls.append(ws)
         started.set()
         gate.wait(10)

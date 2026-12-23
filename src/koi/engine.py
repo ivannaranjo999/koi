@@ -90,6 +90,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             bot = TelegramBot(self, cfg.telegram.chat_ids, UrllibTransport(token))
         self.bot = bot
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+        self._ready_seen: set[str] = set()  # the ready_to_merge tickets of the last `sync_remote`
         self._last_gate_reason: str | None = None
         self._timing_warned: dict[str, bool] = {}  # warning kind -> currently flagged
         self._usage_warned = False  # the "can't read your usage" warning is out and not yet resolved
@@ -118,6 +119,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.ranked: list[dict] = []  # candidates in scheduler order with their named sort key
         self.started_tick: list[str] = []
         self.busy: str | None = None  # what a long blocking step is doing (the supervisor heartbeat shows it)
+        self.restart_pending = False  # the supervisor restarts koi when the merges under test ended: start no other
         self.self_updated = False  # set after koi merged a change to its own code (supervisor restarts)
 
     # ------------------------------------------------------------------ loop

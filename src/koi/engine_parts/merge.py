@@ -70,6 +70,8 @@ class MergeMixin:
     def _merge_slot_free(self) -> bool:
         """Room to prepare one more merge: fewer than `limits.max_background` pending, and (with one pending)
         the machine is not overloaded. Merges do not count as agents."""
+        if self.restart_pending:
+            return False  # the new koi merges it
         if not self._merges:
             return True
         if len(self._merges) >= max(1, self.cfg.limits.max_background):
@@ -246,9 +248,9 @@ class MergeMixin:
         return True
 
     def _rerun_failed(self, t: Ticket, members: list[Ticket], ctx: dict, output: str) -> bool:
-        """Tests failed on a merge whose conflict was resolved: before that resolution is thrown away, run only the
-        failed tests once more, alone. A test that fails only now and then must not cost a new resolution."""
-        if not ctx["resolved"] or ctx.get("rerun"):
+        """Tests failed on the merged code: before anybody is blamed, run only the failed tests once more, alone.
+        A test that fails only now and then must not cost a new resolution or send the ticket back."""
+        if ctx.get("rerun"):
             return False
         plan = sweep.confirm_command(self.cfg.git.verify_command or "", output, bool(ctx.get("related_first")),
                                      full=self._verify_plan(ctx["ws"], related=False)[0])
@@ -259,11 +261,11 @@ class MergeMixin:
                                    resolved=ctx["resolved"], tries=ctx.get("tries", 0),
                                    timings=ctx.get("timings") or {}, rerun=cmd, rerun_ids=ids):
             return False
-        self.store.event("merge", f"tests failed on the resolved merge, running them once more: {', '.join(ids)}", t.id)
+        self.store.event("merge", f"tests failed on the merge, running them once more: {', '.join(ids)}", t.id)
         return True
 
     def _note_flaky(self, t: Ticket, ids: list[str]) -> None:
-        text = f"passed when run again, so the resolved merge is kept (unreliable test): {', '.join(ids)}"
+        text = f"passed when run again, so the merge goes on (unreliable test): {', '.join(ids)}"
         self.store.event("merge", text, t.id)
         self.board.update(t.id, log=f"merging: {text}")
 
@@ -339,6 +341,9 @@ class MergeMixin:
         landing = [{"kind": "landing", "ticket": self._landing, "state": "pushing to the base branch"}] \
             if self._landing else []
         return merges + landing + checks
+
+    def merges_under_test(self) -> bool:
+        return bool(self._merges or self._landing)
 
     def clear_stale_workspaces(self) -> None:
         """Remove what a merge or refresh cut short by a restart left; it is redone. Only the koi process that runs

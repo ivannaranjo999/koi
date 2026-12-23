@@ -11,7 +11,7 @@ class Stub:
     def __init__(self, *results):
         self.results, self.calls = list(results), []
 
-    def run_command(self, ws, command, timeout_s):
+    def run_command(self, ws, command, timeout_s, cpus=None):
         self.calls.append(command)
         return self.results.pop(0) if len(self.results) > 1 else self.results[0]
 
@@ -48,6 +48,18 @@ def test_timeout_not_rerun():
     s = Stub((124, "timed out after 10s"))
     r = sw.sweep(s, ".", "pytest -q", 10)
     assert not r.ok and r.failing == ["<suite>"] and len(s.calls) == 1
+
+
+def test_the_whole_run_uses_its_parallel_form():
+    seen = []
+
+    class Runner:
+        def run_command(self, ws, command, timeout_s, cpus=None):
+            seen.append((command, cpus))
+            return 124, "timed out"
+
+    assert sw.sweep(Runner(), None, "pytest -q", 5, full="pytest -q -n 4", cpus="4").timed_out
+    assert seen == [("pytest -q -n 4", "4")]
 
 
 def test_rerun_command_and_fingerprint():

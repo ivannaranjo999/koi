@@ -3,6 +3,12 @@
 ## Unreleased
 - T-430: `koi doctor` checks your local AI server when a project uses `local-ai`: it answers, `local.model` is there, agent containers can reach it, and a tiny prompt gets a reply; each problem comes with its fix. New guide for Ollama, model choice and other servers (docs/local-ai.md).
 
+## v0.10.35 (2026-12-23)
+- Merging blames nobody without a reason: merge tests that time out run again (after 3 timeouts you are asked) instead of sending the ticket back to a builder, and tests that fail on any merge run once more, alone, before the ticket goes back.
+- koi waits up to 10 minutes for running merge tests before it restarts on a new version of itself, so they do not start over.
+- A ticket that becomes ready, or that is next after another merge landed, starts merging at the next tick instead of within 5 minutes.
+- Test sweeps run in parallel on `limits.verify_cpus`, wait while a merge is being tested, and a sweep that times out is no longer recorded as failing tests.
+
 ## v0.10.34 (2026-12-23)
 - T-453: kAI's container runs a terminal server: a WebSocket on the unix socket `/run/koi-kai/term.sock` that attaches to the tmux session `kai`, for the dashboard panel that comes next. No network port is opened (docs/kai.md, "Terminal server").
 - Fixed: `koi release`, `koi brain`, `koi jobs` and the dashboard's jobs view could delete the checkout of a merge while koi was testing it, so its tests failed with "file not found" and the resolved conflict was thrown away.
