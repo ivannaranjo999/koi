@@ -38,12 +38,17 @@ function ticketSummaryItems(t){
   }
   return items;
 }
+// Only http(s) becomes a link: a ticket header could hold a javascript: value (T-315). Anything else is shown as text.
+function prLink(url, label){
+  const u = String(url);
+  return /^https?:\/\//i.test(u) ? el("a",{href:u,target:"_blank",rel:"noopener"}, label) : el("span",{class:"tag"}, u);
+}
 function ticketSummary(t){
   const items = ticketSummaryItems(t);
   if (!items.length) return null;
   return el("dl",{class:"muted small",style:"display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px"},
     ...items.flatMap(([label,v,key])=>[el("dt",{},label),
-      el("dd",{style:"margin:0"}, key==="pr" && /^https?:/.test(v) ? el("a",{href:v,target:"_blank",rel:"noopener"},v) : v)]));
+      el("dd",{style:"margin:0"}, key==="pr" ? prLink(v, v) : v)]));
 }
 // One ticket sheet (T-286): tickets, runs and commits all open through openSheet().
 let sheetOpener = null;
