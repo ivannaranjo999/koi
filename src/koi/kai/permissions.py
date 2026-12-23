@@ -10,7 +10,7 @@ import re
 from koi import paths
 
 # Commands whose handlers change no setting, ticket or koi state, whatever arguments follow.
-# Left out on purpose: `doctor` (starts the configured MCP servers, calls network services).
+# Left out on purpose: `doctor` (calls Claude for the usage check).
 READ_COMMANDS = ("status", "ls", "show", "logs", "todo ls", "todo show", "workflow show",
                  "config ls", "config get", "config path", "usage", "cost", "models")
 MACHINE_COMMANDS = ("project ls",)  # no per-project form
