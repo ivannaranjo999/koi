@@ -52,6 +52,15 @@ def no_real_release_model(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_tool_update(monkeypatch):
+    """The weekly tool update asks the npm registry and builds images; its own tests pass fakes to `update`."""
+    from koi import tool_update, tool_versions
+
+    monkeypatch.setattr(tool_update, "job", lambda engine, deadline: "no tool update in tests")
+    monkeypatch.setattr(tool_versions, "fetch", lambda tool, timeout=0: None)
+
+
+@pytest.fixture(autouse=True)
 def no_real_kai_container(monkeypatch):
     """`koi down` removes the koi-kai container: tests must never reach the developer's own."""
     from koi.kai import container

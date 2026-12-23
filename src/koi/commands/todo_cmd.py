@@ -6,7 +6,7 @@ import sys
 
 from koi import cli, human_actions, ops, prompt, textfmt
 from koi.board import Board
-from koi.commands import answers_cmd, data_todo, deploy_todo, gate_todo
+from koi.commands import answers_cmd, data_todo, deploy_todo, gate_todo, tools_todo
 
 
 def cmd_actions(args) -> int:
@@ -17,6 +17,8 @@ def cmd_actions(args) -> int:
         return answers_cmd.run(args)
     if deploy_todo.handles(args):  # a failed deploy: the DEPLOY pseudo ticket
         return deploy_todo.run(args)
+    if tools_todo.handles(args):  # a failed tool update: the TOOLS pseudo ticket
+        return tools_todo.run(args)
     if data_todo.handles(args):
         return data_todo.run(args)
     cfg = cli._cfg(args)
@@ -46,7 +48,7 @@ def cmd_actions(args) -> int:
             return 1
         return 0
     gated = gate_todo.show_open(cfg, board, args)  # first: they hold work
-    rows = ops.open_human_actions(board) + deploy_todo.rows(cfg) + data_todo.rows(cfg)
+    rows = ops.open_human_actions(board) + deploy_todo.rows(cfg) + tools_todo.rows(cfg) + data_todo.rows(cfg)
     if not rows:
         return answers_cmd.show_open(board, args, after_actions=gated)
     if gated and not getattr(args, "verbose", False):

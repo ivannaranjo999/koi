@@ -10,7 +10,7 @@ import shutil
 import subprocess
 from typing import TYPE_CHECKING
 
-from koi import image_tools, paths
+from koi import image_tools, paths, tool_versions
 from koi.config import Config
 from koi.executors import credentials
 
@@ -32,16 +32,40 @@ def tools_in_use(cfg: Config) -> dict[str, list[str]]:
     return use
 
 
+def _image_label(image: str, key: str) -> str | None:
+    from koi import lifecycle
+    try:
+        return lifecycle.image_label(image, functools.partial(subprocess.run, timeout=30), key=key) or None
+    except (OSError, subprocess.SubprocessError):  # no docker or it hangs: the docker check reports that
+        return None
+
+
+def check_versions(cfg: Config) -> list[Check]:
+    """The version of every agent CLI in the image and whether a newer one exists (T-434). Being behind is no
+    warning: the weekly `tool_update` job handles it, and a failed update is an item in `koi todo`."""
+    from koi import doctor
+    out = []
+    pinned = cfg.runner.tool_versions == "pinned" or image_tools.pinned(cfg.runner.image)
+    for tool in image_tools.label_tools(_image_label(cfg.runner.image, "koi.tools")):
+        binary = tool_versions.PACKAGES[tool].binary
+        ver = doctor._claude_version(["docker", "run", "--rm", "--entrypoint", binary, cfg.runner.image, "--version"], 60)
+        detail = ver or "could not be read from the image"
+        newest = tool_versions.newest(tool) if ver else None
+        if newest and tool_versions.newer(newest, tool_versions.find(ver)):
+            detail += f"; newer: {newest} " + ("(not installed: runner.tool_versions is pinned)" if pinned else
+                                               "(koi updates weekly; now: `koi job run tool_update`)")
+        elif newest:
+            detail += "; newest"
+        out.append(doctor.Check(f"{tool} version", ver is not None, detail, "rebuild with `koi system image build`",
+                                required=False))
+    return out
+
+
 def _build_fix(cfg: Config, tool: str, binary: str) -> str:
     """The image build command that adds `tool` and keeps every tool the image and the projects already need."""
     if tool not in image_tools.IMAGE_TOOLS:
         return f"add `{binary}` to the agent image (`koi system image build`)"
-    from koi import lifecycle
-    try:
-        label = lifecycle.image_label(cfg.runner.image, functools.partial(subprocess.run, timeout=30),
-                                      key="koi.tools") or None
-    except (OSError, subprocess.SubprocessError):  # no docker or it hangs: the docker check reports that
-        label = None
+    label = _image_label(cfg.runner.image, "koi.tools")
     wanted = {*image_tools.configured_tools(label), *image_tools.tools_for(cfg)}
     hint = image_tools.build_hint([t for t in image_tools.IMAGE_TOOLS if t in wanted])
     return f"add `{binary}` to the agent image: `{hint}`"

@@ -5,12 +5,14 @@ Moved out of lifecycle.py, which re-exports every name here."""
 from __future__ import annotations
 
 import subprocess
+import threading
 import time
 from typing import Callable
 
 from koi import config as config_mod
 
 AGENT_IMAGE_REPO = "koi-agent"
+BUILD_LOCK = threading.Lock()  # one image build at a time: `tool_update` builds on a worker thread
 
 
 def image_label(image: str, run=subprocess.run, key: str = "koi.code") -> str | None:
@@ -104,6 +106,17 @@ def image_state(image: str, run=subprocess.run, now: Callable[[], float] = time.
     return dict(state)
 
 
+def kept_versions(image: str, tools: list[str], run=subprocess.run) -> dict:
+    """Tool versions a rebuild must keep: the ones `tool_update` installed (the image's label) that are newer than
+    the Dockerfile's pins. Empty with `runner.tool_versions: pinned`."""
+    from koi import image_tools, tool_versions
+
+    have = tool_versions.parse_label(image_label(image, run, tool_versions.LABEL))
+    if not have or image_tools.pinned(image):
+        return {}
+    return {t: v for t, v in have.items() if t in tools and tool_versions.newer(v, tool_versions.pin(t))}
+
+
 def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
     """Rebuild an agent image that is stale or has no `koi.browser` label, under a temporary tag, then retag
     (the old image works until then).
@@ -133,9 +146,17 @@ def rebuild_stale_image(image: str, run=subprocess.run, build=None) -> str:
     label = image_label(image, run, "koi.tools") or None
     tools = image_tools.configured_tools(label)
     kw = {"tools": tools} if image_tools.label_valid(label) or tools != ["claude"] else {}  # else the old call
-    if build(tmp, browser, **kw) != 0:
-        raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi system image build` to see why)")
-    p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
+    versions = kept_versions(image, tools, run)
+    if versions:
+        kw["versions"] = versions
+    if not BUILD_LOCK.acquire(blocking=False):
+        return f"{image}: another image build is running; nothing done"
+    try:
+        if build(tmp, browser, **kw) != 0:
+            raise RuntimeError(f"build of {tmp} failed; {image} kept (run `koi system image build` to see why)")
+        p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
+    finally:
+        BUILD_LOCK.release()
     if p.returncode != 0:
         raise RuntimeError(f"retag {tmp} -> {image} failed; {image} kept")
     run(["docker", "rmi", tmp], capture_output=True, text=True)
@@ -184,7 +205,11 @@ def rebuild_agent_images(run=subprocess.run, build=None, say=print) -> list[str]
         tools = image_tools.configured_tools(tlabel)
         if not image_tools.label_valid(tlabel) and tools == ["claude"]:
             tools = None  # no label, claude only: the Dockerfile default
-        if (build(tag, tools=tools) if tools else build(tag)) != 0:
+        kw = {"tools": tools} if tools else {}
+        versions = kept_versions(tag, tools or ["claude"], run)
+        if versions:
+            kw["versions"] = versions
+        if build(tag, **kw) != 0:
             say(f"agent image {tag}: build failed; run `koi system image build --tag {tag}`")
         else:
             rebuilt.append(tag)
