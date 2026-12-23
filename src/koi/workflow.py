@@ -89,7 +89,7 @@ def _s(id: str, title: str, kind: str, roles: list[str], on_pass: str, on_fail: 
 
 
 def default_workflow() -> Workflow:
-    """Today's pipeline: backlog → planned → in_progress → review → testing → ready_to_merge → done."""
+    """The `standard` preset and the built-in stage for each role: backlog → planned → in_progress → review → testing → ready_to_merge → done."""
     return Workflow([
         _s("backlog", "Ideas", "agent", ["planner"], "planned"),
         _s("planned", "Ready", "automatic", [], "in_progress"),
@@ -144,14 +144,14 @@ def preset(name: str) -> Workflow:
 
 
 def parse_workflow(raw: Any) -> Workflow:
-    """Config value → Workflow. None → default; a string → preset; a list → stage dicts.
+    """Config value → Workflow. None (no `workflow:`) → lean; a string → preset; a list → stage dicts.
 
     In a list, a missing `on_pass` points to the next stage (the last one: done), a missing `on_fail`
     to needs_human, `kind` defaults to agent. Raises ValueError for a wrongly shaped value;
     call validate() for the structural checks.
     """
     if raw is None:
-        return default_workflow()
+        return preset("lean")
     if isinstance(raw, str):
         return preset(raw)
     if not isinstance(raw, list):

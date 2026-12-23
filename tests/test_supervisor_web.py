@@ -46,6 +46,12 @@ LOW = "using your subscription\nCurrent session: 10% used · resets 3pm (UTC)\nC
 HIGH = LOW.replace("10% used · resets 3pm", "95% used · resets 3pm")
 
 
+def standard(name):
+    """These tests drive the planner -> tester pipeline, not the default lean one."""
+    with paths.project_config(name).open("a") as f:
+        f.write("workflow: standard\n")
+
+
 def supervisor(usage_text=LOW, agent=happy_agent):
     runners = []
 
@@ -106,6 +112,7 @@ def test_full_pipeline_through_supervisor_and_state_file(home, tmp_path):
     from koi.board import Board
 
     pdir = projects.init_project(make_repo(tmp_path, "solo"), "solo")
+    standard("solo")
     t = Board(pdir / "board").create("Build it")
     sup, _ = supervisor()
     for _ in range(12):
@@ -691,6 +698,7 @@ def test_max_agents_total_caps_all_projects(home, tmp_path, total, expected):
         pdir = projects.init_project(make_repo(tmp_path, name), name, billing="api")  # no shared usage gate
         yml = paths.project_config(name)  # init writes max_parallel explicitly; drop it so the machine default applies
         yml.write_text("".join(l for l in yml.read_text().splitlines(True) if not l.startswith("  max_parallel:")))
+        standard(name)
         for i in range(3):
             Board(pdir / "board").create(f"{name} idea {i}", status="planned", role="programmer", touches=[f"f{i}.py"])
     started = []
@@ -707,6 +715,7 @@ def _gate_info_after_tick(home, tmp_path, text):
     from koi.board import Board
 
     pdir = projects.init_project(make_repo(tmp_path, "solo"), "solo")
+    standard("solo")
     Board(pdir / "board").create("idea")
     sup, _ = supervisor(text)
     sup.tick()
@@ -732,6 +741,7 @@ def test_gate_info_cleared_when_idle(home, tmp_path):
     from koi.board import Board
 
     pdir = projects.init_project(make_repo(tmp_path, "solo"), "solo")
+    standard("solo")
     t = Board(pdir / "board").create("idea")
     sup, _ = supervisor(HIGH)
     sup.tick()
@@ -794,6 +804,7 @@ def _fin_sup(home, tmp_path, names=("alpha",), total=1, max_parallel=1):
     paths.global_config().write_text(f"max_agents_total: {total}\n")
     for n in names:
         projects.init_project(make_repo(tmp_path, n), n)
+        standard(n)
     sup, _ = supervisor()
     sup.refresh_projects()
     started, merged = [], []
