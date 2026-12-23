@@ -3,6 +3,9 @@
 ## Unreleased
 - T-421: projects that never chose `runner.mounts` get one "Choose data for agents" item in `koi todo`, and agents can ask for a missing data path (`data_paths` in `result.json`). `koi todo show|apply|done DATA A1` lists, allows (`--only 1,3`) or skips; each path is asked once, new ones are told at most once a day, and no ticket waits (docs/data.md).
 
+## v0.10.28 (2026-12-23)
+- Dashboard: a project's Settings tab is now grouped by the places koi adapts to the project (Commands, Gates, Rules, Data, Knowledge, Tools, How koi runs) and marks values koi worked out from the repo as `detected`.
+
 ## v0.10.27 (2026-12-23)
 - Reviews no longer run out of turns: the `lean` review stage uses the learned turn cap instead of a fixed 10, and the reviewer starts at 25 turns (was 15). The reviewer may run read-only commands (`cat`, `ls`, `grep`, `git status`, ...) and the project's own `commands.verify`; roles without the whole shell are told in their prompt which commands they may run. `koi doctor` warns when at least half of a role's last 10 runs ran out of turns or had 3 or more commands refused.
 
