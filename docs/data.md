@@ -53,5 +53,25 @@ Every agent run gets the data; `tool: command` stages and merge checks do not, a
 - **Local runner:** there is no container, so `ro` and `rw` are symlinks to the originals and **read-only is not enforced**.
 - A path that fails is left out and the run starts without it. `koi` records a `mount_copy` event per path (mode, method, seconds) and a `mount_error` event per path left out.
 
+## Run the app with real data
+koi can start the project's app inside the agent container, so the agent can look at it with `koi-shot`:
+
+```yaml
+runner:
+  mounts:
+    - ~/data/shop.db
+  app_command: python3 app.py --port 3000   # run with `bash -lc` from the repo folder
+  app_url: http://localhost:3000
+```
+
+- Before each agent run the command starts in the background; its output goes to `ctx/app.log`.
+- koi waits up to 60 s for `app_url` to answer (any HTTP status). If it does not, or the app exits, the agent starts anyway and `ctx/app.log` says so. With no `app_url`, koi does not wait.
+- The app and its child processes are stopped when the agent ends.
+- The app is private: koi publishes no port and does not use the host network, so only that container reaches it.
+- The app does not get the agent's secrets (login tokens, API keys, MCP secrets) in its environment. It runs in the same container as the agent with the same data, so this is not a security boundary.
+- Its configuration comes from the repo and `runner.mounts` (`.env` files are refused, see above). The agent image needs what the app needs (`runner.image`).
+- Files the app writes in the repo folder should be ignored by git.
+- Docker runner only: the local runner never starts it (event `app_skipped`). `tool: command` stages, merge checks and the merge-conflict resolver do not start it either.
+
 ## `koi doctor`
 Warnings (never failures), only when `runner.mounts` is set: refused or missing paths, `rw` paths with `mounts_rw` on, snapshots over `mount_copy_max_mb`, and `slow data copies` when the median of the last 10 copies is over 30 s.
