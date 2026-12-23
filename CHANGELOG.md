@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.41 (2026-12-23)
 - kAI: bigger text in the dashboard panel (17 px, 13 px on phones); the last line is no longer cut off; the bar at the bottom only shows with several chats; tmux keys that opened a plain shell or split the window are off.
 
 ## v0.10.40 (2026-12-23)
