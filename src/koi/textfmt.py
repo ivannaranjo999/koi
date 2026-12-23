@@ -116,6 +116,15 @@ def human(n, unit: str = "") -> str:
     return f"{n:.0f}{unit}"
 
 
+def size_text(size: float) -> str:
+    """Bytes as `512 B`, `3 MB` or `1.2 GB`."""
+    for unit in ("B", "KB", "MB"):
+        if size < 1024:
+            return f"{size:.0f} {unit}"
+        size /= 1024
+    return f"{size:.1f} GB"
+
+
 def usd(v) -> str:
     try:
         return f"${float(v or 0):.2f}"

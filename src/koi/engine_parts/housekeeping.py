@@ -8,13 +8,17 @@ from typing import Any
 
 from koi import overhead
 from koi import brain as brain_mod
-from koi import brainmaint, skeleton
+from koi import brainmaint, data_requests, datadetect, skeleton
 from koi import gitops, routines
 from koi import config as config_mod
+from koi.background import BackgroundPool
 from koi.engine_parts.common import DIGEST_EVERY_H, DIGEST_HOUR
 
 
 class HousekeepingMixin:
+    _data_pool: BackgroundPool | None = None  # own worker: walking a huge folder must not hold a merge check
+    _data_day = ""  # the day data_tick last looked for the project's data
+
     # ------------------------------------------------------------ issue mirror (T-224)
     def _get_mirror(self):
         """The Mirror when issues.mode is mirror and a provider and token exist, else None. Never raises."""
@@ -120,6 +124,45 @@ class HousekeepingMixin:
         if raw.get("workflow") is None:
             self.store.event("defaults", "the default workflow is now lean (one builder session + a cheap diff review); "
                              "set `workflow: standard` to keep the old pipeline; compare with `koi cost --overhead`")
+
+    # ------------------------------------------------------------ data for agents (T-421)
+    def _data_submit(self, key: str, fn) -> None:
+        if self._data_pool is None:
+            self._data_pool = BackgroundPool(1)
+        self._data_pool.submit(key, fn)
+
+    def _record_data_paths(self, run_id: int, tid: str, role: str, result: dict) -> None:
+        """Check the run's `data_paths` on the worker; `data_tick` stores them. Never fails the run."""
+        try:
+            raw, repo = result.get("data_paths"), self.cfg.repo
+            entries = data_requests.wanted(self.cfg, data_requests.load(self.store), raw) if raw else []
+            if entries:
+                self._data_submit(f"paths:{run_id}", lambda: (tid, role, data_requests.measure(repo, entries)))
+        except Exception as e:
+            self.store.event("data_request_error", f"could not record data_paths: {type(e).__name__}", tid)
+
+    def data_tick(self, today: str | None = None) -> None:
+        """Every tick: store what the worker found and tell the person at most once a day. Looks for an undecided
+        project's data once a day (and at the first tick). Never raises, never touches tickets."""
+        try:
+            today = today or dt.date.today().isoformat()
+            for fin in self._data_pool.poll() if self._data_pool else []:
+                if fin.error is not None:
+                    self.store.event("data_request_error", f"{fin.key} failed: {type(fin.error).__name__}")
+                elif fin.key == "proposal":
+                    data_requests.save_proposal(self.cfg, self.store, fin.result)
+                else:
+                    data_requests.add_requests(self.cfg, self.store, *fin.result, today)
+            if self._data_day != today:
+                self._data_day = today
+                if data_requests.needs_proposal(self.cfg, data_requests.load(self.store)):
+                    repo = self.cfg.repo
+                    self._data_submit("proposal", lambda: datadetect.detect(repo))
+            text = data_requests.take_notice(self.cfg, self.store, today)
+            if text:
+                self.notify(f"{self.cfg.name}: {text}", kind="human_action")
+        except Exception as e:
+            self.store.event("data_request_error", f"data paths: {type(e).__name__}")
 
     def build_digest(self, now: dt.datetime | None = None):
         from koi import digest

@@ -4,18 +4,10 @@ from __future__ import annotations
 from pathlib import Path
 
 from koi import config as config_mod
-from koi import datadetect, prompt, settings
+from koi import datadetect, prompt, settings, textfmt
 
 
-def _size_text(size: int) -> str:
-    for unit in ("B", "KB", "MB"):
-        if size < 1024:
-            return f"{size:.0f} {unit}"
-        size /= 1024
-    return f"{size:.1f} GB"
-
-
-def _picked(answer: str, count: int) -> list[int] | None:
+def picked(answer: str, count: int) -> list[int] | None:
     """Indexes chosen by `answer` (Enter = all, `none`, or numbers like `1 3`); None = not understood."""
     words = answer.replace(",", " ").split()
     if not words:
@@ -34,7 +26,7 @@ def propose(name: str, repo: Path, args, input_fn=None) -> None:
         return
     print("\nData this project seems to use (each agent run would get its own copy):")
     for i, c in enumerate(found, 1):
-        print(f"  [x] {i}) {c.path}  ({_size_text(c.size)}, {c.kind}; {c.source})")
+        print(f"  [x] {i}) {c.path}  ({textfmt.size_text(c.size)}, {c.kind}; {c.source})")
     if args.yes:
         keep = list(range(len(found)))
     elif not prompt.interactive(args):
@@ -49,7 +41,7 @@ def propose(name: str, repo: Path, args, input_fn=None) -> None:
             except (EOFError, KeyboardInterrupt):
                 print("\nNo data paths saved.")
                 return
-            keep = _picked(answer, len(found))
+            keep = picked(answer, len(found))
             if keep is None:
                 print(f"  please enter numbers from 1 to {len(found)}, `none`, or just Enter")
     chosen = [found[i].path for i in keep]
