@@ -3,6 +3,8 @@
 ## Unreleased
 
 - T-423: new settings `runner.app_command` and `runner.app_url`: the Docker runner starts the project's app inside the agent container before each agent run, so the agent can open it with `koi-shot` (no port is published; docs/data.md).
+## v0.10.20 (2026-12-23)
+
 - T-417: ticket proof is now visible: `koi show` has a Proof section, the dashboard ticket view shows proof images and text (or why there is none), and board cards carry a `proof` / `no proof` badge.
 - T-282: `koi init` and `koi doctor` now find the test command in multi-line `run: |` blocks of CI files (same parser as CI detection), including `\` continuation lines, and GitLab files with custom tags such as `!reference` are read.
 
