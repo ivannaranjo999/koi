@@ -8,8 +8,14 @@ async function openTicket(project, id){
     t.status==="paused" ? el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/resume`)},"Resume")
                         : el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/pause`)},"Pause"),
     el("button",{class:"fit",onclick:()=>act(`/api/projects/${project}/tickets/${id}/done`)},"Mark done"));
+  const asked = ticketQuestions(t);
   let blocked = null;
-  if (t.blocked){
+  if (t.waiting_since && asked && t.blocked.reason.startsWith("planner has questions")){  // the planner's own questions hold it
+    blocked = el("div",{class:"blocked"},
+      el("h2",{},"Needs your decision"),
+      el("p",{}, ...sinceNodes("This ticket waits for your answer since ", t.waiting_since), ". It goes back to planning when every question that waits is answered."),
+      asked);
+  } else if (t.blocked){
     const b = t.blocked, base = `/api/projects/${project}/tickets/${id}`;
     const ans = el("textarea",{id:"blockedAnswer","aria-label":"Your answer",placeholder:"Your answer to the agents"});
     const send = async ()=>{
@@ -38,7 +44,8 @@ async function openTicket(project, id){
   }
   const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{class:"ghost",onclick:()=>openRun(project,r)},"transcript"))))));
   const [front, body] = splitFront(t.text);
-  const needs = (blocked||prio||kindRow) ? [blocked, prio, kindRow] : [el("p",{class:"muted"},"Nothing: no decision is waiting for you.")];
+  const ownAsked = blocked && blocked.contains(asked) ? null : asked;
+  const needs = (blocked||asked||prio||kindRow) ? [blocked, ownAsked, prio, kindRow] : [el("p",{class:"muted"},"Nothing: no decision is waiting for you.")];
   const tr = t.runs.length ? el("div",{class:"scrollx"}, runs) : el("p",{class:"muted small"},"No runs yet.");
   const proofBox = el("div",{}, el("p",{class:"muted small"},"Loading…"));
   const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Status key",t.status],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
