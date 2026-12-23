@@ -44,6 +44,7 @@ from koi.engine_parts.releasing import ReleaseMixin
 from koi.engine_parts.resolver import ResolverMixin
 from koi.engine_parts.shipping import ShippingMixin
 from koi.engine_parts.run_start import RunStartMixin
+from koi.engine_parts.builder import BuilderMixin
 from koi.engine_parts.runs import RunsMixin
 from koi.engine_parts.outcomes import OutcomesMixin
 from koi.engine_parts.checks import ChecksMixin
@@ -54,12 +55,13 @@ from koi.engine_parts.gate import GateMixin
 from koi.engine_parts.mcp_gate import McpGateMixin
 from koi.engine_parts.merge_lane import MergeLaneMixin
 from koi.engine_parts.queue_state import QueueStateMixin
+from koi.engine_parts.proof_gate import ProofGate
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
-             MergeLaneMixin, QueueStateMixin):
+             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -392,9 +394,9 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
 
     def _first_coding_status(self) -> str | None:
         wf = self.cfg.workflow
-        return next((s.id for s in wf.stages if any(r in CODING_ROLES for r in s.roles)), None)
+        return next((s.id for s in wf.stages if any(r in CODING_ROLES or r == "builder" for r in s.roles)), None)
 
-    IMAGE_ROLES = ("uiux", "tester")  # roles that need the browser in the agent image
+    IMAGE_ROLES = ("uiux", "tester", "builder")  # roles that need the browser in the agent image
 
     def retry(self, tid: str) -> Ticket:
         ops.retry(self.board, tid, workflow=self.cfg.workflow)

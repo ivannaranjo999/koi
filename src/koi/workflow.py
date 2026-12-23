@@ -15,7 +15,7 @@ KINDS = ("agent", "human", "automatic")
 MODELS = ("auto", "small", "medium", "large")
 END = "done"
 NEEDS_HUMAN = "needs_human"
-PRESETS = ("standard", "solo", "strict", "docs-only")
+PRESETS = ("standard", "lean", "solo", "strict", "docs-only")
 
 
 # The one set of names for where a ticket IS: id -> (label, one-line description). Used by the board API,
@@ -63,6 +63,7 @@ class Stage:
 @dataclass
 class Workflow:
     stages: list[Stage] = field(default_factory=list)
+    name: str = "custom"  # the preset's name; "custom" for a stage list
 
     @property
     def ids(self) -> list[str]:
@@ -88,7 +89,7 @@ def _s(id: str, title: str, kind: str, roles: list[str], on_pass: str, on_fail: 
 
 
 def default_workflow() -> Workflow:
-    """Today's pipeline: backlog → planned → in_progress → review → testing → ready_to_merge → done."""
+    """The `standard` preset and the built-in stage for each role: backlog → planned → in_progress → review → testing → ready_to_merge → done."""
     return Workflow([
         _s("backlog", "Ideas", "agent", ["planner"], "planned"),
         _s("planned", "Ready", "automatic", [], "in_progress"),
@@ -97,20 +98,37 @@ def default_workflow() -> Workflow:
         _s("testing", "Testing", "agent", ["tester"], "ready_to_merge", "in_progress"),
         _s("ready_to_merge", "Merging", "human", [], END, "in_progress"),
         _s(END, "Done", "automatic", [], END),
-    ])
+    ], "standard")
+
+
+def _lean() -> Workflow:
+    """One `builder` session from idea to checked branch, a cheap diff-only review, merge. No new ticket reaches
+    `testing`: it is kept so tickets already there when a project switches presets can finish."""
+    wf = default_workflow()
+    st = {s.id: s for s in wf.stages}
+    st["backlog"].roles, st["backlog"].on_pass = ["builder"], "review"
+    st["in_progress"].roles = ["builder"]
+    review = st["review"]
+    review.roles, review.model, review.max_turns = ["reviewer", "diffreview"], "small", 10
+    review.on_pass = "ready_to_merge"
+    wf.name = "lean"
+    return wf
 
 
 def preset(name: str) -> Workflow:
     if name == "standard":
         return default_workflow()
+    if name == "lean":
+        return _lean()
     if name == "solo":
         return Workflow([
             _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
             _s("in_progress", "Building", "agent", ["programmer"], END),
             _s(END, "Done", "automatic", [], END),
-        ])
+        ], name)
     if name == "strict":
         wf = default_workflow()
+        wf.name = name
         i = wf.ids.index("review")
         wf.stages[i].on_pass = "security"
         wf.stages.insert(i + 1, _s("security", "Security review", "agent", ["security"], "testing", "in_progress"))
@@ -121,19 +139,19 @@ def preset(name: str) -> Workflow:
             _s("in_progress", "Building", "agent", ["programmer"], "review"),
             _s("review", "Review", "agent", ["reviewer"], END, "in_progress"),
             _s(END, "Done", "automatic", [], END),
-        ])
+        ], name)
     raise ValueError(f"unknown workflow preset {name!r} (use {', '.join(PRESETS)})")
 
 
 def parse_workflow(raw: Any) -> Workflow:
-    """Config value → Workflow. None → default; a string → preset; a list → stage dicts.
+    """Config value → Workflow. None (no `workflow:`) → lean; a string → preset; a list → stage dicts.
 
     In a list, a missing `on_pass` points to the next stage (the last one: done), a missing `on_fail`
     to needs_human, `kind` defaults to agent. Raises ValueError for a wrongly shaped value;
     call validate() for the structural checks.
     """
     if raw is None:
-        return default_workflow()
+        return preset("lean")
     if isinstance(raw, str):
         return preset(raw)
     if not isinstance(raw, list):
@@ -250,6 +268,8 @@ def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> l
         if cur not in reach:
             reach.add(cur)
             todo.extend(nxt.get(cur, []))
+    if wf.stages[0].roles[:1] == ["builder"]:
+        reach.update(("planned", "testing"))  # lean: split parts land in planned; testing only finishes old tickets
     for s in wf.stages:
         if s.id not in reach:
             errs.append(f"stage {s.id!r} is not reachable from the first stage {wf.stages[0].id!r}")

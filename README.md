@@ -4,13 +4,12 @@
 
 > A self-hosted software team of Claude Code agents, run by an AI project manager.
 
-You bring the ideas; koi's team makes them real. The planner turns an idea into tickets and makes the product decisions. Programmers build in containers, a reviewer and a tester check the work, and koi merges it by itself and updates the docs. It works on several projects at once, shows everything in a local dashboard, picks the lightest Claude model that can do each job, and pauses and resumes around your usage limits or API budget.
+You bring the ideas; koi's team makes them real. A builder takes each idea to a checked branch in a container, a small review reads the diff, and koi merges it by itself and updates the docs. With `workflow: standard`, a planner, programmer, reviewer and tester each take a step instead. It works on several projects at once, shows everything in a local dashboard, picks the lightest Claude model that can do each job, and pauses and resumes around your usage limits or API budget.
 
 ```
-idea ──► planner ──► programmer ──► reviewer ──► tester ──► merge (checks run) ──► main
-            │             ▲             │           │
-            └─ splits     └─ changes ───┴───────────┘
-               big ideas     requested / tests fail / merge conflict
+idea ──► builder ──► diff review ──► merge (checks run) ──► main
+            ▲             │
+            └─ changes ───┘
 ```
 
 **Status:** early, and building itself. It works end to end on one machine. See [DESIGN.md](DESIGN.md) for the plan.
@@ -43,6 +42,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 
 ## How it works
 
+- **The default pipeline is `lean`** (one builder session and a cheap diff review); `workflow: standard` keeps planner, programmer, reviewer and tester ([presets](docs/workflow.md#workflow-presets-standard-lean-solo-strict-docs-only)).
 - **The planner is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only about money, security, legal, privacy, or irreversible or public actions.
 - **Planning is just in time**, models are picked per ticket, and runs are paced around your usage limits or API budget ([workflow](docs/workflow.md)).
 - **koi merges by itself** once review, tests and the full check pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the programmer) and releases are tagged for you ([merging](docs/merging.md)).

@@ -88,6 +88,7 @@ def test_doctor_check(cfg):
 
 
 def _big_engine(cfg, seen):
+    cfg.proof.mode = "off"  # this agent leaves no proof; the gate has its own tests
     def agent(role, spec, verdicts=None):
         seen.append(role)
         if role == "programmer":

@@ -8,7 +8,7 @@ from pathlib import Path
 
 from koi import gitops, human_actions
 from koi.board import Ticket
-from koi.engine_parts.common import CODING_ROLES
+from koi.engine_parts.common import BUILD_ROLES
 
 
 class HotfixMixin:
@@ -72,7 +72,7 @@ class HotfixMixin:
             return False
         if code != 0:
             self._judge(t.id, "reviewer", 0)
-            self._judge(t.id, CODING_ROLES, 0)
+            self._judge(t.id, BUILD_ROLES, 0)
             self.board.add_handoff(t.id, "coordinator", (
                 f"# {t.id} · coordinator\n## Checks failed after merging with the latest {rel}\n"
                 f"Command: `{g.verify_command}` (exit {code})\n\n```\n{output[-3000:]}\n```\n\n"

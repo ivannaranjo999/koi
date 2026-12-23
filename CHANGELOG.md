@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## v0.10.19 (2026-12-23)
+
+- T-414: **behaviour change:** projects without a `workflow:` key now run `lean` (one builder session and a cheap diff review, no tester run). Set `workflow: standard` to keep planner → programmer → reviewer → tester; tickets in flight finish, and koi records a one-time notice.
+- The check and verify commands are now `commands.check` and `commands.verify` (their own "Commands" settings section); the old names `git.check_command` and `git.verify_command` keep working in files, `koi config` and the dashboard.
+
+- T-419: agent runs now get the data in `runner.mounts` (copies for snapshots, binds or links for `ro`/`rw`, listed in `ctx/data.md`), and `koi doctor` warns about risky mounts and slow copies. The copies are deleted when the run ends or fails to start.
+- T-413: each ticket records the pipeline (workflow) it started in, and `koi cost --overhead` (and the dashboard overhead panel) compares pipelines by cost, runs, bounces and reverts per finished ticket.
+- `koi init` and `koi project add` find the databases and data folders a project uses (no AI) and ask once which ones agents may use, saving `runner.mounts`; `--yes` accepts them all.
+- T-412: new opt-in workflow preset `lean` (`workflow: lean`): one `builder` session takes a ticket from idea to a checked branch, then a small-model diff review, then merge. New role settings `roles.builder`. `standard` is unchanged and stays the default.
+
+- T-416: koi now enforces proof before review (`proof.mode`, default `require`): a coding run without proof in `out/proof/` / `out/shots/` or a `no_proof` reason counts as a failed attempt; reviewer and tester see the proof in `ctx/proof/`, and agent prompts say how to run the product.
 ## v0.10.18 (2026-12-23)
 - T-418: new settings `runner.mounts`, `runner.mount_copy_max_mb` and `runner.mounts_rw` (per project only) and `koi/mounts.py`: the core that lets agents use real data. Secret paths are refused, `rw` needs approval, and snapshots (SQLite backup, reflink copy, size cap) are made per run. Not wired into the runners yet.
 - T-424: `koi config ls` groups settings into the six places (`--place P` shows one) and marks values koi works out itself (the check command) as `detected`.

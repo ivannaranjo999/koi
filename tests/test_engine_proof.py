@@ -1,0 +1,160 @@
+"""Proof gate before review and proof in run prompts (T-416)."""
+
+import json
+
+from koi import paths, proof
+
+from conftest import git, write_result
+from engine_helpers import _planned, happy_agent, make_engine, run_until_quiet
+
+REASON = "docs only, nothing to run"
+
+
+def agent(proofs=(), result=None, uiux_proof=False):
+    """A programmer that commits; its Nth run leaves proof when `proofs[N]` is true (the last value repeats)."""
+    seen = {"programmer": 0, "uiux": 0, "ctx": {}, "prompts": {}}
+
+    def script(role, spec):
+        seen["prompts"].setdefault(role, []).append((spec.workdir / "ctx" / "prompt.md").read_text())
+        if role in ("reviewer", "tester"):
+            d = spec.workdir / "ctx" / "proof"
+            seen["ctx"][role] = sorted(p.name for p in d.iterdir()) if d.is_dir() else []
+        if role not in ("programmer", "uiux"):
+            return happy_agent(role, spec)
+        repo = spec.workdir / "repo"
+        (repo / "feature.py").write_text(f"print('{role}')  # run {spec.run_id}\n")
+        git("add", ".", cwd=repo)
+        git("commit", "-q", "-m", f"{spec.ticket_id}: {role}", cwd=repo)
+        n, seen[role] = seen[role], seen[role] + 1
+        if role == "programmer" and proofs and proofs[min(n, len(proofs) - 1)] or role == "uiux" and uiux_proof:
+            (spec.workdir / "out" / "proof").mkdir(parents=True, exist_ok=True)
+            (spec.workdir / "out" / "proof" / "run.txt").write_text("$ python feature.py\nhi\n")
+        write_result(spec, {"status": "success", "summary": "built", **(result or {})})
+
+    return script, seen
+
+
+def run(cfg, script, **meta):
+    e = make_engine(cfg, script)
+    t = _planned(e)
+    if meta:
+        e.board.update(t.id, **meta)
+    run_until_quiet(e)
+    return e, e.board.get(t.id)
+
+
+def choices(e, tid):
+    return [d["choice"] for d in reversed(e.store.decisions(tid)) if d["kind"] == "proof"]
+
+
+def roles(e):
+    return [r for r, _ in e.runner.started]
+
+
+def coordinator_text(e, tid):
+    return "\n".join(p.read_text() for p in e.board.handoffs(tid) if p.name.endswith("coordinator.md"))
+
+
+def test_proof_is_kept_noted_and_shown_to_reviewer_and_tester(cfg):
+    script, seen = agent(proofs=[True])
+    e, t = run(cfg, script)
+    assert t.status == "ready_to_merge"
+    assert choices(e, t.id) == ["attached"]
+    dest = paths.proofs_dir(cfg.name) / t.id
+    assert [f["name"] for f in proof.latest(dest)["files"]] == ["run.txt"]
+    assert json.loads((dest / "proof.json").read_text())["runs"][0]["role"] == "programmer"
+    assert t.meta["proof"] == 1 and t.meta["proof_new"] == 0
+    assert "$ python feature.py" in coordinator_text(e, t.id)
+    assert seen["ctx"] == {"reviewer": ["run.txt"], "tester": ["run.txt"]}
+
+
+def test_require_without_proof_counts_an_attempt_then_passes_with_it(cfg):
+    cfg.proof.run_command, cfg.proof.url = "python feature.py", "http://localhost:1"
+    script, _ = agent(proofs=[False, True])
+    e = make_engine(cfg, script)
+    t = _planned(e)
+    e.tick()
+    e.tick()
+    t = e.board.get(t.id)
+    assert t.meta["attempts"] == 1 and t.role == "programmer"
+    assert "reviewer" not in roles(e)
+    note = coordinator_text(e, t.id)
+    assert "out/proof/" in note and "`python feature.py`" in note and "http://localhost:1" in note
+    run_until_quiet(e)
+    assert e.board.get(t.id).status == "ready_to_merge"
+    assert choices(e, t.id) == ["missing", "attached"]
+    assert roles(e)[:3] == ["programmer", "programmer", "reviewer"]
+
+
+def test_reason_from_result_passes(cfg):
+    script, _ = agent(result={"no_proof": REASON})
+    e, t = run(cfg, script)
+    assert t.status == "ready_to_merge" and choices(e, t.id) == ["none"]
+    assert REASON in t.body and not t.meta.get("no_proof_reason")
+
+
+def test_reason_from_ticket_passes(cfg):
+    script, _ = agent()
+    e, t = run(cfg, script, no_proof=REASON)
+    assert t.status == "ready_to_merge" and choices(e, t.id) == ["none"]
+
+
+def test_warn_goes_to_review_with_a_note(cfg):
+    cfg.proof.mode = "warn"
+    script, _ = agent()
+    e, t = run(cfg, script)
+    assert t.status == "ready_to_merge" and choices(e, t.id) == ["missing"]
+    assert "No proof attached" in coordinator_text(e, t.id)
+
+
+def test_off_collects_nothing_and_leaves_the_prompt_alone(cfg):
+    cfg.proof.mode = "off"
+    script, seen = agent(proofs=[True])
+    e, t = run(cfg, script)
+    assert t.status == "ready_to_merge" and choices(e, t.id) == []
+    assert not (paths.proofs_dir(cfg.name) / t.id).exists()
+    assert "Proof before review" not in seen["prompts"]["programmer"][0]
+
+
+def test_first_coding_role_proof_counts_for_the_round(cfg):
+    script, seen = agent(proofs=[True])
+    e, t = run(cfg, script, then_roles=["uiux"])
+    assert t.status == "ready_to_merge" and choices(e, t.id) == ["attached"]
+    assert roles(e)[:3] == ["programmer", "uiux", "reviewer"]
+
+
+def test_solo_lane_is_gated(cfg):
+    cfg.lane.solo = True
+    script, _ = agent()
+    e, t = run(cfg, script, complexity="small")
+    assert "missing" in choices(e, t.id)
+    assert "tester" not in roles(e)
+
+
+def test_prompt_lines_only_when_set(cfg):
+    script, seen = agent(proofs=[True])
+    run(cfg, script)
+    first = seen["prompts"]["programmer"][0]
+    assert "Proof before review" in first
+    assert "How to run the product" not in first and "Page to check" not in first
+    assert "Proof before review" not in seen["prompts"]["reviewer"][0]
+
+
+def test_collect_error_is_recorded_and_counts_as_no_proof(cfg, monkeypatch):
+    def boom(*a):
+        raise RuntimeError("disk")
+
+    monkeypatch.setattr(proof, "collect", boom)
+    script, _ = agent(proofs=[True])
+    e, t = run(cfg, script)
+    assert "reviewer" not in roles(e)
+    assert any(ev["kind"] == "proof_error" for ev in e.store.events(limit=200))
+
+
+def test_imported_ticket_keeps_no_proof(cfg, tmp_path):
+    e = make_engine(cfg, happy_agent)
+    parent = e.board.create("Parent")
+    f = tmp_path / "01-docs.md"
+    f.write_text(f"---\ntitle: Docs\nno_proof: {'x' * 400}\n---\nbody\n")
+    child = e._import_tickets(parent, [f])[0]
+    assert e.board.get(child).meta["no_proof"] == "x" * 300

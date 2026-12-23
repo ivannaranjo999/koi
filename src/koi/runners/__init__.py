@@ -34,6 +34,8 @@ class RunSpec:
     command: str | None = None  # the shell command of a `tool: command` stage
     mcp: dict | None = None  # the stage's MCP servers as `{"mcpServers": {...}}` (${NAME} refs only); None = none
     mcp_rules: dict | None = None  # {"allow": [...], "deny": [...]} permission rules for those servers
+    # data for this run that is not copied (`koi.mounts`): (host path, path under the agent root, read_only)
+    mounts: list[tuple[str, str, bool]] = field(default_factory=list)
 
 
 @dataclass

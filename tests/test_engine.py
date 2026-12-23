@@ -20,7 +20,7 @@ def test_goal_goes_all_the_way_to_ready_to_merge(cfg):
     branch = t.meta["branch"]
     assert git("show", f"{branch}:feature.py", cwd=cfg.repo).startswith("print('hi')")
     assert [p.name for p in e.board.handoffs(t.id)] == [
-        "01-planner.md", "02-programmer.md", "03-reviewer.md", "04-tester.md"]
+        "01-planner.md", "02-programmer.md", "03-coordinator.md", "04-reviewer.md", "05-tester.md"]  # 03: proof
     assert e.store.cost_for_ticket(t.id) > 0
     # human merges -> done
     git("merge", "-q", "--no-ff", "-m", "merge", branch, cwd=cfg.repo)

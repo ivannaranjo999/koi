@@ -371,10 +371,10 @@ def check_ci(cfg: Config) -> list[Check]:
     out = []
     g = cfg.git
     if g.verify_command:
-        out.append(Check("verify command", True, f"{g.verify_command} (setting git.verify_command)", required=False))
+        out.append(Check("verify command", True, f"{g.verify_command} (setting commands.verify)", required=False))
     elif det.verify_command:
         out.append(Check("verify command", True, f"{det.verify_command} (detected {det.verify_source})", required=False))
-    cmd, src = ((g.check_command, "setting git.check_command") if g.check_command
+    cmd, src = ((g.check_command, "setting commands.check") if g.check_command
                 else (det.check_command, f"detected: {det.check_source}") if det.check_command else ("", ""))
     if cmd:
         if cmd.split()[:2] == ["koi", "ci-check"]:
@@ -435,8 +435,8 @@ def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
     for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_ci, check_routines, check_issues, codesize.doctor_check):
         checks.extend(fn(cfg))
-    from koi import parity
-    checks.extend(parity.runtime_checks(cfg))
+    from koi import mounts_doctor, parity
+    checks.extend(parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg))
     return checks
 
 

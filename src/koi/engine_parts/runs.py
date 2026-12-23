@@ -4,16 +4,15 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import shutil
 from pathlib import Path
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, ops, paths
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
 from koi.runners import RunSpec
-from koi.engine_parts.common import CODING_ROLES, LIMIT_TEXT, MAX_HOST_RESTARTS, _now, _tail, read_result
+from koi.engine_parts.common import BUILD_ROLES, LIMIT_TEXT, MAX_HOST_RESTARTS, _now, _tail, read_result
 
 
 class RunsMixin:
@@ -103,7 +102,7 @@ class RunsMixin:
         repo = workdir / "repo"
         branch = t.meta.get("branch")
         start_head = ""  # the branch tip this run started from (before its harvest), for the progress check
-        if role in CODING_ROLES and branch and repo.exists():
+        if role in BUILD_ROLES and branch and repo.exists():
             try:
                 start_head = gitops.git("rev-parse", "--verify", "-q", f"refs/heads/{branch}",
                                         cwd=self.cfg.repo, check=False).strip() \
@@ -158,7 +157,7 @@ class RunsMixin:
             return
 
         ok = not stats.is_error and result.get("status") == "success"
-        bad_tickets = agent_output.check_tickets(out) if ok and role == "planner" else None
+        bad_tickets = agent_output.check_tickets(out) if ok and (role == "planner" or (role == "builder" and t.status == "backlog")) else None
         if bad_tickets:
             ok = False
         out_of_turns = False
@@ -169,7 +168,7 @@ class RunsMixin:
                 return
             # a reason: no progress, fall through to the normal failure path (keep the run's own result)
         if bad_tickets:
-            outcome, reason = "bad_output", f"planner wrote unreadable ticket files: {bad_tickets}"
+            outcome, reason = "bad_output", f"{role} wrote unreadable ticket files: {bad_tickets}"
         elif timed_out:
             outcome, reason = "timeout", f"timed out after {self.cfg.limits.run_timeout_min} min"
         elif not result:
@@ -200,8 +199,10 @@ class RunsMixin:
                     self.board.update(tid, continuations=0, stalled=0)  # a passing stage starts the next one fresh
                 self.stage_brain(tid, out / "brain", role)
                 stage = self._stage(t)
-                if role in CODING_ROLES:
-                    self._after_coding(t, result, workdir)
+                if role == "builder":
+                    self._after_builder(t, result, workdir, run["id"])
+                elif role in BUILD_ROLES:
+                    self._after_coding(t, result, workdir, run["id"])
                 elif role == "planner":
                     self._after_planner(t, result, workdir)
                 elif role == "reviewer":
@@ -297,7 +298,7 @@ class RunsMixin:
             self.store.event("brain_unstaged", "brain notes un-staged: " + ", ".join(unstaged), tid)
         if problems:
             self.store.event("brain_rejected", "; ".join(problems)[:1000], tid)
-        if not staged and not unstaged and role in CODING_ROLES:
+        if not staged and not unstaged and role in BUILD_ROLES:
             self.store.event("brain_not_updated", f"{role} run staged no brain notes", tid)
 
     def apply_brain(self, t: Ticket) -> None:
@@ -308,5 +309,5 @@ class RunsMixin:
     def _cleanup(self, run) -> None:
         self.runner.cleanup(run["handle"] or "")
         workdir = Path(run["workdir"] or "")
-        for sub in ("repo", "home"):
-            shutil.rmtree(workdir / sub, ignore_errors=True)
+        if run["workdir"]:  # `data` and `repo` hold copies of real data (T-419)
+            mount_copy.remove_run_copies(workdir, ("data", "repo", "home"))

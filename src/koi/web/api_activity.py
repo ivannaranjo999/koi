@@ -119,7 +119,8 @@ def overhead_view(name: str) -> dict:
     """Overhead of the last 7 days for the dashboard panel; `summary` is null when there is no data."""
     cfg = common.load_project(name)
     since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=7)).isoformat()
-    rep = overhead.report(Store(cfg.db_path), Board.for_config(cfg), since)
+    rep = overhead.report(Store(cfg.db_path), Board.for_config(cfg), since, repo=cfg.repo,
+                          work_branch=cfg.git.work_branch)
     return {"summary": overhead.summary(rep), "report": rep, "text": overhead.report_text(rep)}
 
 

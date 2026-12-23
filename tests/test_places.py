@@ -13,7 +13,7 @@ def test_place_mapping():
         s = settings.find(key)
         return places.place_of(s.key, s.group)
 
-    assert of("git.verify_command") == of("git.check_command") == "commands"
+    assert of("git.verify_command") == of("commands.check") == "commands"
     assert of("git.auto_merge") == of("git.release") == "gates"
     assert of("GITHUB_TOKEN") == of("ANTHROPIC_API_KEY") == "data"
     assert of("brain.enabled") == "knowledge"
@@ -43,7 +43,7 @@ def test_effective_check_command_survives_a_failing_detector():
 
 
 def test_detected(tmp_path):
-    key, default = "git.check_command", "built-in default"
+    key, default = "commands.check", "built-in default"
     assert places.detected(tmp_path, key, "", default, "make test") == ("make test", "detected")
     assert places.detected(tmp_path, key, "", default) == ("", default)
     assert places.detected(tmp_path / "gone", key, "", default, "make test") == ("", default)

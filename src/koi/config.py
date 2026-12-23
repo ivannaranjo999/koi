@@ -14,9 +14,9 @@ from typing import Any
 import yaml
 
 from koi import executors, mcp as mcp_mod, paths, skills as skills_mod
-from koi.workflow import Workflow, default_workflow, parse_workflow, validate
-
-ROLES = ("planner", "programmer", "uiux", "reviewer", "tester", "resolver")
+from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing
+from koi.settings_aliases import fold_raw, git_section
+from koi.workflow import Workflow, parse_workflow, preset, validate
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
 SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
@@ -24,39 +24,7 @@ SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY"
 PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
 
 
-@dataclass
-class RoleConfig:
-    model: str = "auto"  # "auto" = pick by ticket complexity (see ModelsConfig); or a fixed model name
-    max_parallel: int = 1
-    max_turns: int = 60
-    tools: list[str] = field(default_factory=list)
-
-
-DEFAULT_ROLES: dict[str, RoleConfig] = {
-    "planner": RoleConfig("auto", 1, 40, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]),
-    "programmer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "uiux": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-    "reviewer": RoleConfig("auto", 2, 15, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(git diff:*)"]),
-    "tester": RoleConfig("auto", 1, 15, ["Read", "Glob", "Grep", "Write", "Bash"]),
-    # resolves merge conflicts in koi's merge workspace (auto-merge); see conflicts.py
-    "resolver": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
-}
-
-
 TIERS = ("small", "medium", "large")
-
-
-def _default_routing() -> dict[str, dict[str, str]]:
-    # role -> ticket complexity -> model tier. Cheap by default: coding roles use medium even for large tickets;
-    # failures step up (see ModelsConfig.escalate_after).
-    return {
-        "planner": {"small": "medium", "medium": "medium", "large": "large"},
-        "programmer": {"small": "small", "medium": "medium", "large": "medium"},
-        "uiux": {"small": "small", "medium": "medium", "large": "medium"},
-        "reviewer": {"small": "small", "medium": "medium", "large": "medium"},
-        "tester": {"small": "small", "medium": "small", "large": "medium"},
-        "resolver": {"small": "small", "medium": "small", "large": "small"},
-    }
 
 
 @dataclass
@@ -308,7 +276,7 @@ class Config:
     auto_ideas: AutoIdeasConfig = field(default_factory=AutoIdeasConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
-    workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
+    workflow: Workflow = field(default_factory=lambda: preset("lean"))  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
     fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)
@@ -620,7 +588,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         name = (own.get("project") or {}).get("name", project.stem)
     else:
         name = project
-    raw = deep_merge({k: v for k, v in defaults.items() if k != "project"}, own)
+    raw = deep_merge(fold_raw({k: v for k, v in defaults.items() if k != "project"}), fold_raw(own))
     proj = raw.get("project") or {}
     roles = {k: RoleConfig(**vars(v)) for k, v in DEFAULT_ROLES.items()}
     for role, overrides in (raw.get("roles") or {}).items():
@@ -650,7 +618,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         billing=_build(BillingConfig, _legacy_billing(raw.get("billing"))),
         runner=_build(RunnerConfig, raw.get("runner")),
         limits=_build(LimitsConfig, raw.get("limits")),
-        git=_build(GitConfig, raw.get("git")),
+        git=_build(GitConfig, git_section(raw)),
         telegram=_build(TelegramConfig, raw.get("telegram")),
         models=_build_models(raw.get("models")),
         brain=_build(BrainConfig, raw.get("brain")),
@@ -798,12 +766,14 @@ git:
   release_ask_model: true    # unclear cases: ask the small model (never releases on a model error)
   push: true                 # push branches that pass review and tests
   auto_merge: {auto_merge}          # merge by itself after review + tests (false: you merge)
-  verify_command: {verify}   # run on the merged code before pushing; empty = skip
   verify_related_first: true # pytest verify: run tests related to the change first (fail fast), the full suite always follows
   open_pr: true              # when not auto-merging: needs GITHUB_TOKEN in {name}.env, else a compare link
   integrate_early: true      # after each merge, merge work_branch into the other in-flight ticket branches
   # conflict_rules:          # generated files: on a merge conflict take the base version and rebuild it
   #   - {{ glob: "docs/api/*.md", command: "make api-docs" }}
+
+commands:                    # how to check, run and deploy the project
+  verify: {verify}   # run on the merged code before pushing; empty = skip
 
 models:                      # koi picks per ticket: small → haiku, medium → sonnet, large → opus
   small: haiku               # programmer/uiux use sonnet even for large tickets (cheap by default)
@@ -833,6 +803,7 @@ brain:                       # project brain: short markdown notes agents read f
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN
 
+# workflow: standard         # default: lean (builder + diff review); standard = planner to tester pipeline
 # sweep:                     # test sweeps while paused (on by default)
 #   enabled: false           # false = never sweep
 # lane:                      # solo lane for small, normal-risk tickets (on by default)

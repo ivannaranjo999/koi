@@ -1,5 +1,6 @@
 """`koi workflow show|edit|preset` and the removed-stage rules (T-091). The editor is a fake; nothing real runs."""
 import subprocess
+from pathlib import Path
 
 import pytest
 import yaml
@@ -185,6 +186,21 @@ def test_edit_without_changes_says_so(proj, editor, capsys):
     assert _wf("edit") == 0
     assert "no changes" in capsys.readouterr().out
     assert _text(proj) == before
+
+
+def test_edit_header_names_every_preset(proj, monkeypatch):
+    seen = []
+
+    def read_only(cmd, *a, **kw):
+        seen.append(Path(cmd[-1]).read_text())
+        return 0
+
+    monkeypatch.setenv("EDITOR", "fake-editor")
+    monkeypatch.delenv("VISUAL", raising=False)
+    monkeypatch.setattr(subprocess, "call", read_only)
+    assert _wf("edit") == 0
+    header = seen[0].splitlines()[0]
+    assert all(name in header for name in w.PRESETS), header
 
 
 def test_edit_editor_failure_changes_nothing(proj, editor, capsys):
