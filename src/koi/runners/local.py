@@ -2,8 +2,8 @@
 
 Less isolated than Docker: the agent's Bash runs as you. Tool allowlists still apply.
 Like Docker, the agent gets an empty HOME (the run's home/ dir), so your own ~/.claude (CLAUDE.md,
-agents, skills, hooks, MCP) never applies. Credentials come from CLAUDE_CODE_OAUTH_TOKEN or
-ANTHROPIC_API_KEY from the secrets files (spec.secret_env).
+agents, skills, hooks, MCP) never applies. Credentials come from the secrets files (spec.secret_env: CLAUDE_CODE_OAUTH_TOKEN,
+ANTHROPIC_API_KEY or OPENAI_API_KEY) or a login file symlinked into home/ (spec.auth_files).
 """
 
 from __future__ import annotations
@@ -41,14 +41,19 @@ class LocalRunner:
     def start(self, spec: RunSpec) -> str:
         script = write_script(spec, str(spec.workdir))
         env = {**os.environ, **spec.env}
-        for key in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN"):
+        for key in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN"):
             if key not in spec.secret_env:
                 env.pop(key, None)
-        for key in ("CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+        for key in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
             env.pop(key, None)
         home = spec.workdir / "home"
         home.mkdir(parents=True, exist_ok=True)
         env["HOME"] = str(home)
+        for host, rel in spec.auth_files:  # symlink the tool's login file: no copy of the secret into the run dir
+            link = home / rel
+            link.parent.mkdir(parents=True, exist_ok=True)
+            link.unlink(missing_ok=True)
+            link.symlink_to(host)
         log = open(spec.workdir / "out" / "runner.log", "ab")
         proc = subprocess.Popen(["bash", str(script)], env=env, stdout=log, stderr=log,
                                 stdin=subprocess.DEVNULL, start_new_session=True)
@@ -109,7 +114,7 @@ class LocalRunner:
     def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None,
                     cpus: str | None = None) -> tuple[int, str]:
         env = {k: v for k, v in os.environ.items()
-               if k not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")}
+               if k not in ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")}
         proc = subprocess.Popen(["bash", "-lc", _local_command(command)], cwd=repo, env=env, stdout=subprocess.PIPE,
                                 stderr=subprocess.STDOUT, text=True, start_new_session=True)
         key = name or f"anon-{proc.pid}"
