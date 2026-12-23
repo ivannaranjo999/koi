@@ -87,7 +87,7 @@ function dataParts(){
     el("div",{class:"name",id:"data-h"}, "Data for agents"),
     el("div",{class:"help"}, "Agents of this project may use the ticked paths from their next run. A copy per run keeps the original safe."),
     el("div",{role:"group","aria-labelledby":"data-h",class:"datalist"}, DAT.rows.length ? DAT.rows.map(dataRow) : el("p",{class:"muted small"}, empty)),
-    el("div",{class:"ctl"}, el("input",{type:"text",id:"dataAdd","aria-label":"Path to add",placeholder:"add a path, such as /home/me/data/shop.db",value:DAT.adding,
+    el("div",{class:"ctl dataadd"}, el("input",{type:"text",id:"dataAdd","aria-label":"Path to add",placeholder:"/home/me/data/shop.db",value:DAT.adding,
         autocomplete:"off",spellcheck:"false",oninput:e=>{ DAT.adding = e.target.value; },onkeydown:e=>{ if (e.key==="Enter"){ e.preventDefault(); dataAdd(); } }}),
       el("button",{type:"button",class:"ghost",onclick:dataAdd}, "Add")),
     DAT.err ? el("div",{class:"err",role:"alert"}, DAT.err) : null,
