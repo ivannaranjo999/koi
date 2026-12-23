@@ -16,6 +16,7 @@ from pathlib import Path
 import yaml
 
 from koi import codesize, gitops, migrate, paths, usage
+from koi.executors import credentials
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
@@ -179,7 +180,7 @@ def check_tools(cfg: Config) -> list[Check]:
         out.append(Check(f"{tool} binary `{needs.binary}`", found, where_txt if found else f"not found {where_txt}; "
                          f"needed by {', '.join(where)}", fix, required=False))
         for var in needs.env:
-            present = bool(cfg.secret(var))
+            present = bool(cfg.secret(var)) or (var == "OPENAI_API_KEY" and bool(credentials.auth_files(tool)))
             out.append(Check(f"{tool} credential {var}", present, "set" if present else f"missing; needed by {', '.join(where)}",
                              f"add {var}=... to {paths.secrets_env()} (or {cfg.env_path})", required=False))
         lim = (cfg.tool_limits.get(tool) or {}).get("runs_per_day")

@@ -204,6 +204,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `roles.<role>.max_turns` | int | planner `40`, programmer `30`, uiux `30`, reviewer `15`, tester `15`, resolver `30` | ≥ 1 | no | project and machine-wide | most agent turns per run of this role |
 | `ANTHROPIC_API_KEY` | secret | — | secret | yes | project .env, shared .env | API key for billing.mode api |
 | `CLAUDE_CODE_OAUTH_TOKEN` | secret | — | secret | yes | project .env, shared .env | subscription token from `claude setup-token` |
+| `OPENAI_API_KEY` | secret | — | secret | yes | project .env, shared .env | OpenAI API key for codex runs (or log in with `codex login` on the host) |
 | `GITHUB_TOKEN` | secret | — | secret | yes | project .env | opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write) |
 | `TELEGRAM_BOT_TOKEN` | secret | — | secret | yes | project .env, shared .env | token of your Telegram bot |
 <!-- settings:end -->

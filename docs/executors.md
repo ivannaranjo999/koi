@@ -49,7 +49,10 @@ idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi
 
 ## codex specifics
 `codex exec --json --skip-git-repo-check --sandbox workspace-write --add-dir <root>/out -C <root>/repo --model <model> -`.
-Billing is `api`; koi passes no secret: log in or set `OPENAI_API_KEY` in Codex's own setup (a local
-OpenAI-compatible server works through a provider in `~/.codex/config.toml`). Usage comes from `turn.completed`
+Billing is `api`; koi passes the tool's own login, never Claude's: set `OPENAI_API_KEY` in
+`~/.koi/config/secrets.env` (passed by name, never on a command line) or run `codex login` on the host; the host
+`auth.json` (`$CODEX_HOME` or `~/.codex`) is mounted read-only into the run's HOME (symlinked by the local runner).
+Read-only means Codex cannot refresh a ChatGPT login inside a run: re-run `codex login` when it expires. A local
+OpenAI-compatible server works through a provider in `~/.codex/config.toml`. Usage comes from `turn.completed`
 events (`input_tokens`, `cached_input_tokens`, `output_tokens`); Codex reports no cost, so cost is 0.0.
 Check flags with `codex exec --help` for your installed version.
