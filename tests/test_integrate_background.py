@@ -139,5 +139,5 @@ def test_shutdown_mid_refresh_and_stale_dirs_removed_at_start(cfg, tmp_path):
     assert e._refreshing == {}
     gate.set()
     (cfg.runs_dir / "integrate-T-9").mkdir(parents=True)
-    make_engine(cfg, happy_agent)
+    make_engine(cfg, happy_agent).clear_stale_workspaces()
     assert not (cfg.runs_dir / "integrate-T-9").exists()

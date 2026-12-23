@@ -41,10 +41,11 @@ _SUMMARY = re.compile(r"\b\d+ (?:passed|failed|errors?)\b.* in [\d.]+s")
 _STOPPED = re.compile(r"stopping after \d+ failures|Interrupted:")
 
 
-def confirm_command(command: str, output: str, related_first: bool, most: int = 5) -> tuple[str, list[str]] | None:
+def confirm_command(command: str, output: str, related_first: bool, most: int = 5,
+                    full: str | None = None) -> tuple[str, list[str]] | None:
     """(command, test ids) that runs only the failed tests of a verify again: passing means the whole verify is green.
     When the full suite did not finish (the related tests failed before it, or pytest stopped early) it runs again
-    too. None when a rerun proves nothing: not one plain pytest command, no test names, or more than `most` failed."""
+    too, as `full` (default `command`; e.g. the parallel form). None when a rerun proves nothing: not one plain pytest command, no test names, or more than `most` failed."""
     ids = parse_failures(output)
     parts = command.split("&&")
     plain = "pytest" in parts[-1] and not any("pytest" in p for p in parts[:-1]) and not re.search(r"[;|\n]", command)
@@ -52,7 +53,7 @@ def confirm_command(command: str, output: str, related_first: bool, most: int = 
         return None
     again = rerun_command(command, ids)
     finished = not _STOPPED.search(output) and (not related_first or len(_SUMMARY.findall(output)) > 1)
-    return (again if finished else f"{again} && {command}"), ids
+    return (again if finished else f"{again} && {full or command}"), ids
 
 
 def fingerprint(branch: str, test_id: str) -> str:

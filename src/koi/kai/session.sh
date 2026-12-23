@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Start of the koi-kai container: the guard, then Claude Code in the tmux session `kai`.
 #   session.sh        the container's main process; ends (and so does the container) with the guard or tmux
+#                     (with the terminal server, term.py, next to it, started again when it crashes)
 #   session.sh chat   what the tmux window runs: Claude Code, again after each exit
 #   session.sh chat PROMPT   the same in a window of its own, starting a new chat with PROMPT (`koi init`)
 set -u
 KAI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # -P: never import from the working folder, which kAI can write to
-GUARD=(env "PYTHONPATH=$KAI/../.." python3 -P -m koi.kai.guard)
+PYTHON=(env "PYTHONPATH=$KAI/../.." python3 -P -m)
+GUARD=("${PYTHON[@]}" koi.kai.guard)
 
 # Claude Code keeps the chats of a folder in ~/.claude/projects/<path with every other character as ->.
 has_chat() {
@@ -40,6 +42,19 @@ watch_tmux() {
   echo "koi-kai: the tmux session ended" >&2
 }
 
+# Never returns: a broken terminal server must not end the container, and with it the chat.
+serve_terminal() {
+  local pid=
+  trap 'kill $pid 2>/dev/null; exit' TERM
+  while true; do
+    "${PYTHON[@]}" koi.kai.term &
+    pid=$!
+    wait "$pid"
+    echo "koi-kai: the terminal server ended (code $?), starting it again" >&2
+    sleep 1
+  done
+}
+
 if [ "${1:-}" = chat ]; then
   chat "${2:-}"
   exit
@@ -49,6 +64,7 @@ fi
 trap 'kill $(jobs -p) 2>/dev/null' EXIT
 "${GUARD[@]}" &
 tmux -f "$KAI/tmux.conf" new-session -d -s kai -x 200 -y 50 bash "$KAI/session.sh" chat || exit 1
+serve_terminal &
 watch_tmux &
 wait -n
 exit 1
