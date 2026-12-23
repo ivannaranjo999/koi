@@ -12,11 +12,12 @@ from koi import ops
 from koi import paths
 from koi import prompt
 from koi import cli
+from koi.commands import data_init
 from koi.commands.reports import _digest_usage
 
 
 def cmd_init(args) -> int:
-    return 0 if cli._add_project(args, args.repo) else 1
+    return data_init.add_project(args, args.repo)
 
 
 def cmd_up(args) -> int:
@@ -234,7 +235,7 @@ def cmd_project(args) -> int:
             wizard.report(pdir, bool(cli._pid_alive()))
         else:
             args.billing = "subscription"
-            return 0 if cli._add_project(args, args.target) else 1
+            return data_init.add_project(args, args.target)
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
         return 1

@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- `koi init` and `koi project add` find the databases and data folders a project uses (no AI) and ask once which ones agents may use, saving `runner.mounts`; `--yes` accepts them all.
 - T-412: new opt-in workflow preset `lean` (`workflow: lean`): one `builder` session takes a ticket from idea to a checked branch, then a small-model diff review, then merge. New role settings `roles.builder`. `standard` is unchanged and stays the default.
 
 ## v0.10.18 (2026-12-23)
