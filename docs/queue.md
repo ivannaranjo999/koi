@@ -22,14 +22,40 @@ returns a generic entry, never an error.
 
 ## Snapshot
 
-`{"ts", "now": {"agents_used", "agents_max", "limit", "changes_at"}, "stages": [{status, count, gates}],
+`{"ts", "now": {"agents_used", "agents_max", "work", "limit", "changes_at"}, "stages": [{status, count, gates}],
 "running", "next", "waiting", "unexplained", "release", "merge_queue"}`. Entries have `id, title, status, role, rank, tags, key, lost_to,
 reasons`. `key` holds the named parts of the scheduler sort key (bug, priority, depth, overlap, number);
-`lost_to` names the first part where the ticket lost to the one ranked above it. `running` entries carry
-`model` (`no AI` for command stages and full checks). `waiting` is grouped by the first reason code.
+`lost_to` names the first part where the ticket lost to the one ranked above it. `running` is described below. `waiting` is grouped by the first reason code.
 `unexplained` lists tickets in an active status that are neither running nor started this tick and have no
 reason: it must stay empty (`tests/test_queue_contract.py`). Every `ready_to_merge` ticket must also have a reason with `blocks: merge` (T-330). `release` lists the
 global reasons with `blocks: release`.
+
+### What runs now (T-441)
+
+`Engine.activities` (`src/koi/engine_parts/activity.py`) is the one list of what koi works on: agent runs, and work
+without AI. `running` in the snapshot is that list, and `koi ls --queue`, the notes of `koi ls` and `koi status`, the
+dashboard's Queue tab and the badge on the board cards all read it from there.
+
+Each entry also has `ticket` (null for work that belongs to no ticket, whose `id` is then a name such as `deploy-dev`),
+`role` (the kind), `doing` (the words on the card), `ai`, `model`, `since` and `activity` (tickets that ship together have
+one entry each with the same `activity`: one merge). `now.work` counts the work without AI per kind, e.g.
+`{"check": 1, "merge": 1}`; `now.agents_used` counts AI agents only.
+
+| kind | what runs | card says |
+| --- | --- | --- |
+| an agent's role | an AI run | role and model |
+| the stage's id | a [command stage](workflow.md) of the workflow, whatever its name | the id (`deploy`: deploying) |
+| `check` | the full check | check |
+| `merge` | conflict rules, the tests of a merge or hotfix, the push | merging |
+| `refresh` | the work branch is merged into the ticket's branch | updating branch |
+| `deploy` | a deploy from `commands.deploy` or its health check; no ticket | - |
+| `job` | an idle job such as `image_rebuild`; no ticket | - |
+| `sweep`, `mcp check` | a test sweep, a check of an MCP server; no ticket | - |
+
+A background job of a new type shows up by itself, with the first part of its key as its kind. Work that waits for a free
+background worker is not listed. A command stage counts as work, not as an agent, but it still takes an agent slot, so
+all slots can be busy with fewer agents than `agents_max`. A push and an idle job block koi's loop, so koi updates
+`running` when they start and end; everything else is as of the last tick.
 
 ### Merge queue (T-446)
 
@@ -49,8 +75,9 @@ older koi has no `merge_queue`: readers then show no such section.
 
 ## Reading the snapshot (T-331)
 
-`koi ls --queue [-p project]` prints it as plain tables (T-383): an `Agents:` line (`0 of 3. Paused: week usage
-over 90%. Resuming Tue 19:00.` or `3 of 5 agents: role limits, 5 tickets wait.`) and a `Stages:` line with the count per status, then `RUNNING` (id, role, model or
+`koi ls --queue [-p project]` prints it as plain tables (T-383): an `Agents:` line with the work without AI after the
+count (`2 of 2, 1 check, 1 merge`; `0 of 3. Paused: week usage
+over 90%. Resuming Tue 19:00.` or `3 of 5 agents: role limits, 5 tickets wait.`) and a `Stages:` line with the count per status, then `RUNNING` (id, kind, model or
 `no AI`, since), `MERGE QUEUE` (`#`, id, stage, waits for; `none` when empty), `NEXT` (rank, id, why) and `WAITING` (one row per reason: count, tickets, starts when). `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
 `No queue yet`. `GET /api/queue?project=<n>` returns `{"queue": <snapshot or null>}` (`project` may be left out
 when koi has one project). An unknown code shows its plain `text`.
@@ -78,7 +105,7 @@ programmer 2/2 (roles.<role>.max_parallel)`, are in the Waiting list, `now.limit
 - The limit that holds the most tickets leads. `plan_ahead` and `check_slot` lead only when nothing else holds a ticket.
 - A failed start (`start_retry`) is no limit: it is listed under Waiting only, and `koi status` says `0 of 5 agents: 1 ready ticket waits. See koi ls.`
 - Each `waiting` group has a `summary` with the numbers of its limit, or null when its code is no numbered limit.
-- `now.agents_used` counts agents only. `running` lists a full check only while it really runs.
+- `now.agents_used` counts agents only; `now.work` counts the rest.
 - `state.json` carries the same facts as `speed.held`; with several projects each number names its project.
 
 ## Adding a rule

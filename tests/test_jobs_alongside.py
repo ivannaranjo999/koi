@@ -70,3 +70,16 @@ def test_later_is_retried_sooner_than_the_schedule(engine):
     assert jobs.run_due(engine, T0 + dt.timedelta(hours=23)) is None
     assert jobs.run_due(engine, T0 + dt.timedelta(hours=24))
     assert jobs.status(engine, T0)[0]["next_run"].startswith("2026-01-03")
+
+
+def test_worker_job_is_listed_until_its_worker_is_collected(engine, monkeypatch):
+    go, seen = threading.Event(), []
+    monkeypatch.setattr(engine, "notify", lambda *a, **k: None)
+    reg("w", fn=lambda e, d: go.wait(5) and "done", alongside=True)
+    jobs.run_due(engine, T0, showing=engine.showing)
+    seen.append([r for r in engine.activities() if r.get("role") == "job"])
+    go.set()
+    wait(engine)
+    assert jobs.run_due(engine, T0, showing=engine.showing) == "w: ok: done"
+    assert seen[0], "the running worker job is listed"
+    assert [r for r in engine.activities() if r.get("role") == "job"] == []

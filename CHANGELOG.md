@@ -4,6 +4,7 @@
 
 ## v0.10.49 (2026-12-23)
 
+- Checks, merges, branch updates, command stages, deploys and idle jobs now show as running: in `koi ls --queue` and the dashboard Queue (counted apart from the agents, e.g. `2 of 2, 1 check, 1 merge`), as a blue `no AI` badge on the board card, and in the notes of `koi status` and `koi ls` (T-441).
 - Dashboard: Approve or Answer a ticket that waits for your OK next to its screenshots, and Try again or Dismiss a failed deploy (T-466).
 - koi keeps the agent tools in the agent image up to date (Claude Code, codex): the weekly job `tool_update` builds an image with the newest versions, checks that every tool starts and every Claude model answers, and only then uses it. Running agents are not touched. A failed update keeps the old image and is a `TOOLS` item in `koi todo`. `koi doctor` shows the versions and whether newer ones exist. This is on by default; `runner.tool_versions: pinned` keeps the versions koi ships, and `runner.tool_check_paid` allows the test prompts where they cost money (docs/executors.md).
 - Deploys are jobs: `koi job ls|show|run deploy-<env>` lists and retries them, and a failed deploy is a `DEPLOY` item in `koi todo` and `koi status`.

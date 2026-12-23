@@ -11,6 +11,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import threading
+from contextlib import nullcontext
 from dataclasses import dataclass
 from typing import Callable
 
@@ -212,6 +213,11 @@ def _workers(engine) -> dict:
     return engine.__dict__.setdefault("_job_workers", {})
 
 
+def _shows(engine) -> dict:
+    """Open `showing` contexts of worker jobs: name -> context manager, exited when the worker is collected."""
+    return engine.__dict__.setdefault("_job_shows", {})
+
+
 def _collect(engine, now: dt.datetime) -> str | None:
     """Store the outcome of worker jobs that ended (or ran out of time); a failure is told to the person."""
     text = None
@@ -219,15 +225,18 @@ def _collect(engine, now: dt.datetime) -> str | None:
         if th.is_alive() and now < started + dt.timedelta(minutes=job.max_minutes):
             continue
         del _workers(engine)[name]
+        if (shown := _shows(engine).pop(name, None)) is not None:
+            shown.__exit__(None, None, None)
         text = _finish(engine, job, started, {} if th.is_alive() else box)
         if not load_state(engine, name).get("last_ok"):
             engine.notify(f"{engine.cfg.name}: {text}", kind="human_action")
     return text
 
 
-def run_due(engine, now: dt.datetime | None = None) -> str | None:
+def run_due(engine, now: dt.datetime | None = None, showing: Callable | None = None) -> str | None:
     """Run the first due job (at most one; beside active agent runs only an `alongside` job). Returns the event text
-    of a job that ended, or None."""
+    of a job that ended, or None. `showing(kind, name=...)`: a context manager around the run, so the queue lists it
+    (`Engine.showing`); a worker job stays listed until its worker is collected."""
     now = now or utcnow()
     ended = _collect(engine, now)
     if not engine.cfg.jobs.enabled or _any_running(engine, now):
@@ -237,8 +246,16 @@ def run_due(engine, now: dt.datetime | None = None) -> str | None:
         if (busy and not job.alongside) or not due(engine, job, now):
             continue
         if not job.alongside:
-            return _run(engine, job, now)
-        _workers(engine)[job.name] = (job, now, *_start(engine, job, now))
+            with showing("job", name=job.name) if showing else nullcontext():
+                return _run(engine, job, now)
+        shown = showing("job", name=job.name) if showing else nullcontext()
+        shown.__enter__()  # held open until _collect sees the worker end
+        try:
+            _workers(engine)[job.name] = (job, now, *_start(engine, job, now))
+        except BaseException:
+            shown.__exit__(None, None, None)
+            raise
+        _shows(engine)[job.name] = shown
         return ended
     return ended
 

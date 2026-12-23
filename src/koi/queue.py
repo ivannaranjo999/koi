@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import limit_reasons, reason
+from koi import activities, limit_reasons, reason
 
 BLOCKS = ("start", "merge", "release")
 
@@ -194,10 +194,34 @@ def _entry(t, ranked_by_id, reasons, above) -> dict[str, Any]:
     return e
 
 
+def _running_rows(by_id: dict, rows: list[dict], reasons_of) -> list[dict[str, Any]]:
+    """The `running` entries of `activities.row` dicts. `id` is the ticket, or the name of work without a ticket."""
+    out = []
+    for r in rows:
+        tid = r.get("ticket_id")
+        t, ai = by_id.get(tid), activities.is_ai(r)
+        kind = r.get("role")
+        out.append({"id": tid or r.get("name"), "ticket": tid, "title": t.title if t else "",
+                    "status": t.status if t else "", "role": kind, "doing": r.get("doing") or activities.doing(str(kind)),
+                    "ai": ai, "activity": r.get("key"), "model": r.get("model") or "no AI", "since": r.get("since"),
+                    "rank": None, "tags": [], "key": {}, "lost_to": None, "reasons": reasons_of(tid) if tid else []})
+    return out
+
+
+def with_running(snap: dict[str, Any], by_id: dict, rows: list[dict]) -> dict[str, Any]:
+    """`snap` with another list of running activities; a ticket that runs now leaves NEXT and WAITING."""
+    ids = {r["ticket_id"] for r in rows if r.get("ticket_id")}
+    groups = [{**g, "entries": [e for e in g["entries"] if e["id"] not in ids]} for g in snap.get("waiting") or []]
+    return {**snap, "running": _running_rows(by_id, rows, lambda tid: []),
+            "now": {**(snap.get("now") or {}), "agents_used": activities.agents(rows), "work": activities.work(rows)},
+            "next": [e for e in snap.get("next") or [] if e["id"] not in ids],
+            "waiting": [g for g in groups if g["entries"]]}
+
+
 def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now: str,
              limits: dict[str, Any]) -> dict[str, Any]:
-    """The queue as one JSON-able dict. `tickets`: Ticket objects; `active_runs`: dicts with ticket_id, role,
-    model, started (command roles and `check:<id>` entries use model "no AI"); `ranked`: [{id, rank, key, role}]
+    """The queue as one JSON-able dict. `tickets`: Ticket objects; `active_runs`: every running
+    activity (`activities.row`, with and without AI); `ranked`: [{id, rank, key, role}]
     best first; `limits`: {agents_max, changes_at, statuses (workflow order), active (statuses koi dispatches
     from), started (ids started this tick)}."""
     by_id = {t.id: t for t in tickets}
@@ -208,13 +232,7 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
     hidden = ("done", "dropped", "split")
     live = [t for t in tickets if t.status not in hidden]
 
-    running = []
-    for r in active_runs:
-        t = by_id.get(r["ticket_id"])
-        running.append({"id": r["ticket_id"], "title": t.title if t else "", "status": t.status if t else "",
-                        "role": r.get("role"), "model": r.get("model") or "no AI", "since": r.get("since"),
-                        "rank": None, "tags": [], "key": {}, "lost_to": None,
-                        "reasons": [x.to_dict() for x in reasons.for_ticket(r["ticket_id"])]})
+    running = _running_rows(by_id, active_runs, lambda tid: [x.to_dict() for x in reasons.for_ticket(tid)])
     nxt, waiting_by_code, unexplained = [], {}, []
     active = set(limits.get("active") or ())
     for t in sorted(live, key=lambda t: (ranked_by_id.get(t.id, {}).get("rank", 10**9), t.number)):
@@ -245,17 +263,18 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
     top = reasons.global_()
     if not top:
         top = [r for r in reasons.all() if r.code in ("no_slot", "agents_total")][:1]
-    used, mx = sum(1 for r in active_runs if r.get("role") != "check"), limits.get("agents_max")  # a check is no agent
-    held = limit_reasons.held(top if top else reasons.all()) if top or mx is None or used < mx else []
+    used, mx = activities.agents(active_runs), limits.get("agents_max")
+    slots = limits.get("slots_used", used)  # a command stage is no agent, but it takes a slot
+    held = limit_reasons.held(top if top else reasons.all()) if top or mx is None or slots < mx else []
     limit, main = top[0].to_dict() if top else None, limit_reasons.summary(held)
     if main:  # T-377: `text` is the short headline of koi status, `detail` keeps the numbers and the setting
         limit = limit or {**Reason(main["code"], main["text"]).to_dict(), "data": {"settings": main["settings"]}}
-        n, cap = used, mx
+        n, cap = slots, mx
         if main["code"] in ("no_slot", "agents_total"):  # these count their own scope (all projects of one budget)
             n, cap = limit["data"].get("used", used), limit["data"].get("limit", mx)
         limit = {**limit, "text": reason.limit(main, n, cap), "detail": limit["text"]}
     return {"ts": now,
-            "now": {"agents_used": used, "agents_max": mx, "limit": limit, "changes_at": limits.get("changes_at")},
+            "now": {"agents_used": used, "agents_max": mx, "work": activities.work(active_runs), "limit": limit, "changes_at": limits.get("changes_at")},
             "stages": stages, "running": running, "next": nxt, "waiting": waiting, "unexplained": unexplained,
             "release": [r.to_dict() for r in reasons.release()]}
 
@@ -317,13 +336,15 @@ def render_text(snap: dict[str, Any]) -> str:
             if changes:  # a time ("until 2026-12-22 19:00") or a sentence ("when T-1 finishes")
                 agents += f", until {changes}" if changes[:1].isdigit() else f", {changes}"
         changes = None
+    if others := activities.work_text(_g(now, "work")):  # right after the count: "2 of 2 agents, 1 check: ..."
+        agents = re.sub(r"^\d+( of \d+)?( agents)?", lambda m: f"{m[0]}, {others}", agents)
     stages = ", ".join(f"{str(_g(s, 'status', '')).replace('_', ' ')} {_g(s, 'count', 0)}"
                        for s in _g(snap, "stages", []) or [])
     out = [kv([("Agents", agents), ("Stages", stages or None),
                ("Changes", changes)])]
 
     run = _g(snap, "running", []) or []
-    out.append(section("Running", table(["ID", "ROLE", "MODEL", "SINCE"],
+    out.append(section("Running", table(["ID", "KIND", "MODEL", "SINCE"],
                                         [(_g(r, "id"), _g(r, "role") or "-", _g(r, "model") or "no AI",
                                           when(_g(r, "since"))) for r in run])) if run else "RUNNING\nnone")
     line = _g(snap, "merge_queue")
