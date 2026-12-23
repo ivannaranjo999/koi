@@ -211,9 +211,9 @@ def check_tickets(cfg: Config) -> list[Check]:
         return []
     bad = Board.for_config(cfg).broken()
     if not bad:
-        return [Check("ticket files", True, "all headers parse")]
+        return [Check("ticket files", True, "every file is a usable ticket")]
     return [Check("ticket files", False, "; ".join(b.describe() for b in bad),
-                  f"edit the file(s) in {cfg.board_dir}: {bad[0].HINT}")]
+                  f"edit the file(s) in {cfg.board_dir}: " + "; ".join(f"{b.file}: {b.hint}" for b in bad))]
 
 
 def check_routing(cfg: Config) -> list[Check]:
