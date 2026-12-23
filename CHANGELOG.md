@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Reviews no longer run out of turns: the `lean` review stage uses the learned turn cap instead of a fixed 10, and the reviewer starts at 25 turns (was 15). The reviewer may run read-only commands (`cat`, `ls`, `grep`, `git status`, ...) and the project's own `commands.verify`; roles without the whole shell are told in their prompt which commands they may run. `koi doctor` warns when at least half of a role's last 10 runs ran out of turns or had 3 or more commands refused.
 
 ## v0.10.26 (2026-12-23)
 - T-410: `koi status`, `koi ls --queue`, Telegram and the dashboard name the limit tickets really wait for, with its numbers and setting (`Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`), instead of "No ready work" or "No free agent slot". A full check waiting for `limits.max_checks` is no longer shown as running or counted as an agent.
