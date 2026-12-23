@@ -68,6 +68,8 @@ class OutcomesMixin:
             if areas:
                 extra["brain_areas"] = areas
             kind = normalize_kind(meta.get("kind")) or parent.kind  # a part without its own kind inherits the parent's
+            if parent.meta.get("pipeline"):
+                extra["pipeline"] = parent.meta["pipeline"]
             if parent.requested_by:
                 extra["requested_by"] = parent.requested_by
             if meta.get("hotfix") is True or parent.hotfix:  # a split part of a hotfix stays a hotfix

@@ -63,6 +63,14 @@ class RunStartMixin:
                 total += size
         return total
 
+    def _label_pipeline(self, t: Ticket) -> None:
+        """Record the workflow a ticket started in (`koi cost --overhead` compares them); written once."""
+        label = self.board.get(t.id).meta.get("pipeline")
+        if not label:
+            label = self.cfg.workflow.name
+            self.board.update(t.id, pipeline=label)
+        t.meta["pipeline"] = label
+
     def start_run(self, t: Ticket, role: str, tool_override: str | None = None) -> int:
         self._role_cfg(role)
         stage = self._stage(t)
@@ -77,6 +85,7 @@ class RunStartMixin:
                                                 f"servers ({', '.join(s.name for s, _ in mcp_servers)}); "
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
         self._mirror_notify(t.id, "started")
+        self._label_pipeline(t)
         model, why_model, escalated = self._model_plan(t, role)
         if stage.model != "auto" and stage.model in TIERS:
             model, why_model, escalated = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}", False
