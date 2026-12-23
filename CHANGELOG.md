@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- T-397: a `T-*.md` file without a header or `id`, with an `id` that does not match its name, or with the number of another ticket is reported as a broken ticket (`koi status`, dashboard banner, `koi doctor`) with the file name and its own fix, never shown as an empty card that says "not found".
 - T-423: new settings `runner.app_command` and `runner.app_url`: the Docker runner starts the project's app inside the agent container before each agent run, so the agent can open it with `koi-shot` (no port is published; docs/data.md).
 - T-364: `koi system brain maintain` (and the periodic brain upkeep) ignores `[[links]]` inside code and corrects the paths of moved or renamed files in the map notes from git, without AI; only paths with no single clear target still need attention. It now lists each fix, and role prompts tell agents to update notes that name files they move or delete.
 

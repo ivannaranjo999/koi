@@ -10,6 +10,7 @@ from pathlib import Path
 
 from koi import config as config_mod, paths, prompt
 from koi.board import STATUSES, Board  # noqa: F401  (tests use cli.STATUSES)
+from koi.broken_tickets import BrokenTicketError
 from koi.commands.daemon import (  # noqa: E402,F401
     cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, cmd_down, _dash_lan_info,
     cmd_dash, _dash_pair, cmd_project, _gate_info, _speed_facts, cmd_status,
@@ -338,6 +339,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     try:
         return int(args.fn(args) or 0)
+    except BrokenTicketError as e:
+        print(f"koi: {e}\nfix: {e.hint}", file=sys.stderr)
+        return 1
     except KeyError as e:
         msg = str(e.args[0])
         hint = _hint_for(msg)

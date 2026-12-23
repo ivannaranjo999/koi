@@ -126,7 +126,7 @@ def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, g
         ("Usage", usage_line(usage, cfg)),
         ("Tickets", counts_line(board)),
         ("Needs you", f"{len(needs)} (koi todo)" if needs else "none"),
-        ("Broken", [plain(b.describe()) for b in broken] or None),
+        ("Broken", [plain(b.describe_fix()) for b in broken] or None),
         ("Warnings", warnings(cfg, store) or None),
     ])
     parts = [head]
