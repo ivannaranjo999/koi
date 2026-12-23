@@ -1,6 +1,6 @@
 """Detect what the user already has (test command, git host, branches, rules files, AI CLIs, Docker).
 
-Pure and stdlib only: no network, no AI. `which` and `run` are injectable so tests never touch the machine.
+No network, no AI; CI files are read by `koi.ci` (PyYAML). `which` and `run` are injectable so tests never touch the machine.
 Every guess carries its source so `koi init` can say where it came from.
 """
 
@@ -15,7 +15,6 @@ from pathlib import Path
 
 RULES_FILES = ("CLAUDE.md", "AGENTS.md", "CONTRIBUTING.md", "CHANGELOG.md")
 AI_CLIS = ("claude", "codex", "gemini")
-_TEST_RUN = re.compile(r"\b(pytest|npm (run )?test|npm t|yarn test|pnpm test|cargo test|go test|make test|tox)\b")
 
 
 @dataclass
@@ -68,31 +67,10 @@ def _read(p: Path) -> str:
 
 
 def _ci_command(repo: Path) -> tuple[str, str] | None:
-    """The test command a CI file runs: (command, source)."""
-    files = sorted((repo / ".github" / "workflows").glob("*.y*ml")) if (repo / ".github" / "workflows").is_dir() else []
-    files.append(repo / ".gitlab-ci.yml")
-    for f in files:
-        if not f.is_file():
-            continue
-        in_script = False
-        for raw in _read(f).splitlines():
-            line = raw.strip()
-            m = re.match(r"^-?\s*(?:run|script):\s*(.*)$", line)
-            if m:
-                in_script = f.name == ".gitlab-ci.yml" and not m.group(1)
-                cmd = m.group(1).strip().strip("\"'")
-            elif in_script and line.startswith("- "):
-                cmd = line[2:].strip().strip("\"'")
-            else:
-                if line and not line.startswith("#") and not line.startswith("- "):
-                    in_script = False
-                continue
-            # Skip install steps such as `pip install pytest && ...`: they mention a test tool but set up, not test.
-            is_install = "pip install" in cmd.split("&&")[0]
-            if cmd and cmd not in ("|", ">") and _TEST_RUN.search(cmd) and not is_install:
-                hit = next((p.strip() for p in cmd.split("&&") if _TEST_RUN.search(p)), cmd)
-                return hit, f"from {f.relative_to(repo)}"
-    return None
+    """The test command a CI file runs: (command, source). Same parser as `koi.ci.detect_ci`."""
+    from koi.ci import ci_test_command
+    hit = ci_test_command(repo)
+    return (hit[0], f"from {hit[1]}") if hit else None
 
 
 def detect_verify_source(repo: Path) -> tuple[str | None, str | None]:
