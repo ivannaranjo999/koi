@@ -49,7 +49,8 @@ class PersonStopsMixin:
             if kind not in JOB_NAMES:
                 continue
             members = (self._merges.get(tid) or {}).get("members") if kind != "check" else None
-            why = next(filter(None, map(self._person_stop, members or [tid])), None)
+            whys = [(m, self._person_stop(m)) for m in members or [tid]]  # tickets that ship together: any of them
+            why = next((w if m == tid else f"{w} ({m})" for m, w in whys if w), None)
             if why or job["key"] in self._stopped_jobs:
                 # Again every tick until it ended: its command may not have started yet (or it has several).
                 self._stopped_jobs.setdefault(job["key"], why)
@@ -65,7 +66,10 @@ class PersonStopsMixin:
         elif ctx := self._merges.pop(tid, None):
             shutil.rmtree(ctx["ws"], ignore_errors=True)
         self._retry_held()
-        self.board.update(tid, log=f"{what} stopped: {why}")
+        try:
+            self.board.update(tid, log=f"{what} stopped: {why}")
+        except (KeyError, BrokenTicketError):  # deleted or broken by hand: the other finished jobs still count
+            pass
         self.store.event("work_stopped", f"{what} stopped: {why}", tid)
         self.notify(f"{tid}: {what} stopped: {why}.", tid, kind="interrupted", push=False)
         self._integrate_pending(tid)

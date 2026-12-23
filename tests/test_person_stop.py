@@ -270,3 +270,44 @@ def test_project_pause_lets_agents_finish(cfg):
     ops.pause(e.store, e.board)
     e.tick()
     assert e.runner.stopped == [] and len(e.store.active_runs()) == 1
+
+
+def test_dashboard_says_that_the_agent_is_stopped(cfg, monkeypatch):
+    from koi.web import api_actions, common
+    e = engine(cfg)
+    t = _planned(e)
+    e.tick()
+    monkeypatch.setattr(common, "load_project", lambda name: cfg)
+    monkeypatch.setattr(common, "read_state", lambda: {"supervisor": {"running": True}})
+    for action in ("pause", "done"):
+        r = api_actions.post_action(f"/api/projects/test/tickets/{t.id}/{action}", {})
+        assert "koi will stop its running agent" in r["message"]
+    e.tick()
+    assert e.store.runs(t.id)[0]["outcome"] == CLOSED
+
+
+def test_resolver_run_of_a_closed_ticket_is_stopped(cfg, tmp_path):
+    e = engine(cfg)
+    t = e.board.create("Job")
+    e.board.update(t.id, status="ready_to_merge")
+    wd = tmp_path / "run"
+    (wd / "out").mkdir(parents=True)
+    rid = e.store.add_run(t.id, "resolver", "sonnet")
+    e.store.update_run(rid, handle="h", workdir=str(wd))
+    e.stop_by_person()
+    assert e.runner.stopped == []
+    close(e, t.id)
+    e.stop_by_person()
+    assert e.runner.stopped == ["h"] and e.store.run(rid)["outcome"] == CLOSED
+    assert e.board.get(t.id).status == "done"
+
+
+def test_merge_stops_when_a_partner_is_closed(cfg):
+    e, tid = busy(cfg, False, "merge")
+    other = e.board.create("Partner", status="ready_to_merge")
+    e._merges[tid]["members"].append(other.id)
+    close(e, other.id)
+    e.stop_by_person()
+    settle(e)
+    assert e.board.get(tid).status == "ready_to_merge"
+    assert f"merge stopped: the ticket was closed ({other.id})" in e.board.get(tid).body

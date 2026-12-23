@@ -268,7 +268,9 @@ class ResolverMixin:
                 pass
         if len(members) != len(state.get("members") or [None]) or any(m.status != "ready_to_merge" for m in members):
             self.store.set(key, None)
-            self.board.update(t.id, log="resolver: the tickets changed while it ran; the merge starts over later")
+            why = self._person_stop(t.id)
+            self.board.update(t.id, log=f"resolver: run {run['id']} ended; no merge: {why}" if why else
+                              "resolver: the tickets changed while it ran; the merge starts over later")
             return
         if problem:
             self._resolver_failed(t, problem)
