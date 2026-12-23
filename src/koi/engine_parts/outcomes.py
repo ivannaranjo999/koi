@@ -207,7 +207,7 @@ class OutcomesMixin:
         if rest:
             nxt = rest[0]
             self._decay_floor(t, t.role)
-            self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
+            self.board.update(t.id, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{role}: {count} commit(s) on {branch}, {nxt} continues")
             return
         if not self._proof_gate(t, role):

@@ -118,6 +118,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `dashboard_lan_hostname` | str | `""` |  | yes | machine-wide | optional extra name for the LAN dashboard, e.g. mypc.local |
 | `dashboard_device_days` | int | `30` | 1–365 | yes | machine-wide | days a paired device stays signed in |
 | `tick_seconds` | int | `5` | ≥ 1 | yes | machine-wide | seconds between supervisor ticks |
+| `kai.model` | str | `opus` |  | yes | machine-wide | Claude model of the kAI assistant, e.g. opus or sonnet |
 | `project.enabled` | bool | `true` |  | no | project | koi works on this project (false: it is skipped) |
 | `project.repo` | path | (required) |  | yes | project | the project's git repository (required) |
 | `tool` | enum | `claude` | claude \| codex | no | project and machine-wide | agent tool that runs the roles; a workflow stage can override it |

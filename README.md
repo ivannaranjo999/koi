@@ -57,6 +57,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Dashboard and phone access](docs/dashboard.md)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
 - [Commands and Telegram](docs/cli.md)
+- [kAI](docs/kai.md): the assistant's home folder and model (in progress)
 - [Configuration and settings](docs/settings.md): the generated settings table, MCP servers, `koi config`
 - [Issue mirror and where koi keeps things](docs/storage.md)
 - [Queue reasons](docs/queue.md), [Docker gate](docs/docker-gate.md), [Executors](docs/executors.md), [Testing](docs/testing.md), [Routines](docs/routines.md), [Architecture](docs/architecture.md)
