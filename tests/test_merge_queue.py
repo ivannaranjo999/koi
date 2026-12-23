@@ -17,6 +17,7 @@ class Gates:
 
     def __init__(self, engine):
         self.started, self.verifies, self.gates, self.results = [], [], {}, {}
+        self.hold_merges = set()  # ids whose merge verify also ends only when the test says so
         engine.runner.run_command = self.run
 
     def _gate(self, tid):
@@ -25,18 +26,22 @@ class Gates:
     def run(self, repo, command, timeout_s, name=None, cpus=None):
         if not (name or "").startswith("check-"):
             self.verifies.append(command)  # a merge verify: koi tested the work a second time
-            return 0, "ok"
+            if (tid := (name or "").removeprefix("merge-")) not in self.hold_merges:
+                return 0, "ok"
+            assert self._gate(f"merge-{tid}").wait(30)
+            return self.results.get(f"merge-{tid}", (0, "ok"))
         tid = name.removeprefix("check-")
         self.started.append(tid)
         assert self._gate(tid).wait(30)
         return self.results.get(tid, (0, "ok"))
 
     def end(self, e, tid, result=(0, "ok")):
-        """Let the check of `tid` finish and run the one tick that applies it."""
+        """Let the check of `tid` (or "merge-<id>": its merge verify) finish and run the one tick that applies it."""
         self.results[tid] = result
         self._gate(tid).set()
+        job = f"merge:{tid.removeprefix('merge-')}" if tid.startswith("merge-") else f"check:{tid}"
         end = time.monotonic() + 10
-        while e.background.is_running(f"check:{tid}"):
+        while e.background.is_running(job):
             assert time.monotonic() < end
             time.sleep(0.005)
         e.tick()
@@ -249,3 +254,41 @@ def test_nothing_is_held_after_a_restart(cfg):
         again.tick()
         settle(again)
     assert _status(again, held) == "done" and _status(again, running) == "done"
+
+
+def test_merge_without_a_free_slot_still_lands_before_an_overlapping_check(cfg):
+    e, gates = _engine(cfg)
+    e._merge_slot_free = lambda: not e._merges  # limits.max_background: 1 for merges
+    other, a, b = _ticket(e), _ticket(e, "shared.py", 1), _ticket(e, "shared.py", 25)
+    gates.hold_merges.add(other)
+    assert not _ready(e, other) and other in e._merges
+    _check(e, a)
+    _check(e, b)
+    _wait(e, gates, 1)
+    gates.end(e, a)
+    e.tick()
+    assert _status(e, a) == "ready_to_merge" and gates.started == [a] and not e._checks
+    e._last_remote_sync = dt.datetime.now(dt.timezone.utc)
+    gates.end(e, f"merge-{other}")
+    assert _status(e, a) == "done"  # retried in the tick the slot freed
+    _wait(e, gates, 2)
+    gates.end(e, b)
+    settle(e)
+    assert _status(e, b) == "done" and gates.started == [a, b]
+
+
+def test_failing_merge_releases_the_overlapping_check(cfg):
+    e, gates = _engine(cfg)
+    a, b = _ticket(e, "shared.py", 1), _ticket(e, "shared.py", 25)
+    gates.hold_merges.add(a)
+    assert not _ready(e, a) and a in e._merges
+    _check(e, b)
+    e.tick()
+    assert not gates.started and not e._checks
+    gates.end(e, f"merge-{a}", (1, "FAILED"))
+    assert _status(e, a) != "ready_to_merge"
+    _wait(e, gates, 1)
+    assert gates.started[0] == b
+    for tid in (a, b):
+        gates._gate(tid).set()
+    settle(e)

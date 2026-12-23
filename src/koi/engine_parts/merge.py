@@ -21,8 +21,11 @@ class MergeMixin:
         A conflict escalates cheaply (see `_merge_from`): automatic rules, then a resolver agent (the merge
         then finishes when its run ends), then the programmer."""
         g, repo = self.cfg.git, self.cfg.repo
-        if t.id in self._merges or not self._merge_slot_free() or self._runner_gate_closed():
-            return False  # already prepared (its verify runs in the background), or no room for another
+        if t.id in self._merges or self._runner_gate_closed():
+            return False  # already prepared (its verify runs in the background), or Docker is broken
+        if not self._merge_slot_free():
+            self._lane_held.add(t.id)  # no room yet: it still lands before an overlapping check (merge_lane.py)
+            return False
         self._clear_merge_ctx(t.id)  # a merge starting from scratch carries no earlier kept resolution
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
@@ -262,6 +265,7 @@ class MergeMixin:
                     or fin.key.split(":", 1)[0] != ("rules" if ctx["kind"] == "rules" else "merge")):
                 continue
             del self._merges[ctx["ticket"]]
+            self._retry_held()  # a merge slot is free again
             ws = ctx["ws"]
             try:
                 if fin.error is not None:

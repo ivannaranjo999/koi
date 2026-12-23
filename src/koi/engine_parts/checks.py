@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import datetime as dt
 import json
 import shutil
 from koi import check_reuse, gitops, merge_queue, routines
@@ -115,8 +114,7 @@ class ChecksMixin:
         try:
             self._apply_check(fin)
         finally:
-            if self._lane_held:  # held merges are retried in this tick, not after remote_sync_minutes
-                self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
+            self._retry_held()
             try:
                 self._integrate_pending(tid)  # a merge skipped the branch while its check ran
             except Exception as e:  # noqa: BLE001 - must never break finishing the check

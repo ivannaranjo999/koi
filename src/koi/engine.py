@@ -95,7 +95,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         # (memory only: after a restart ready tickets simply prepare again)
         self._merges: dict[str, dict] = {}
         self._kept_resolution: set[str] = set()  # ticket ids whose resolved merge survived a moved base
-        self._lane_held: set[str] = set()  # ready tickets waiting for a running check of the same files
+        self._lane_held: set[str] = set()  # ready tickets waiting for an overlapping check or a merge slot
         self._landing: str | None = None  # ticket whose merge is being pushed right now (memory only, for the dashboard)
         self._prep_base: dict[str, str | None] = {}  # ticket id -> base sha its merge workspace started from
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background

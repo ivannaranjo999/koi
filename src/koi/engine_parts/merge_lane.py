@@ -3,11 +3,13 @@
 A full check stays valid while what lands does not touch its ticket's files, so a check does not start while a merge
 of the same files is in flight or held, and a merge does not start while a check of the same files is running.
 No deadlock: a merge waits only for checks that are running (they end or time out); a check waits only for merges in
-flight or held. Held merges go before new overlapping checks. Parked merges do not count (they can wait for hours),
+flight or held (a held merge waits for a check or for a free merge slot). Held merges go before new overlapping checks. Parked merges do not count (they can wait for hours),
 and hotfix-lane tickets neither block nor wait (they land on the release branch). Memory only: nothing is held after
 a restart."""
 
 from __future__ import annotations
+
+import datetime as dt
 
 from koi import check_reuse, gitops
 from koi.board import BrokenTicketError, Ticket
@@ -30,6 +32,11 @@ class MergeLaneMixin:
         except (KeyError, BrokenTicketError):
             return None
         return None if self._hotfix_lane(t) else t
+
+    def _retry_held(self) -> None:
+        """Make this tick's `sync_remote` retry the held merges, not only after `limits.remote_sync_minutes`."""
+        if self._lane_held:
+            self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
 
     def _lane_waiting(self) -> list[str]:
         """Held merges that can still merge. The others are forgotten: they must not hold any check."""
