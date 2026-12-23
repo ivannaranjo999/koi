@@ -20,7 +20,7 @@ from koi.config import TIERS
 from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
-from koi.engine_parts.common import BUILD_ROLES, _now
+from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now
 
 
 class RunStartMixin:
@@ -234,8 +234,7 @@ class RunStartMixin:
             self.store.update_run(run_id, status="failed", ended_at=_now(),
                                   outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed",
                                   workdir=str(workdir))
-            if self.cfg.runner.mounts:  # a retry gets a new folder: never leave copies of real data behind
-                mount_copy.remove_run_copies(workdir, ("data", "repo"))
+            mount_copy.remove_run_copies(workdir, RUN_COPIES)  # a retry gets a new folder
             raise
         self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
         if mcp_servers:

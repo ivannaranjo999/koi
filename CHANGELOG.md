@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- T-399: a run's repo copy, data snapshots and home folder are now removed on every ending, also when koi hits an error while processing the run or the run fails to start; its commits are saved first. At startup koi removes copies left behind by earlier ended runs.
+
 ## v0.10.23 (2026-12-23)
 
 - T-423: new settings `runner.app_command` and `runner.app_url`: the Docker runner starts the project's app inside the agent container before each agent run, so the agent can open it with `koi-shot` (no port is published; docs/data.md).
