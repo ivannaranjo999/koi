@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.34 (2026-12-23)
 - T-453: kAI's container runs a terminal server: a WebSocket on the unix socket `/run/koi-kai/term.sock` that attaches to the tmux session `kai`, for the dashboard panel that comes next. No network port is opened (docs/kai.md, "Terminal server").
 - Fixed: `koi release`, `koi brain`, `koi jobs` and the dashboard's jobs view could delete the checkout of a merge while koi was testing it, so its tests failed with "file not found" and the resolved conflict was thrown away.
 - When the whole test suite has to run again after an unreliable test, it runs in parallel like the first time.
