@@ -14,7 +14,7 @@ import urllib.request
 from typing import Any, Protocol
 
 from koi import times
-from koi import coauthor, limit_reasons, ops
+from koi import coauthor, gates, limit_reasons, ops
 from koi.board import normalize_id
 
 BACKOFF_S = 60
@@ -27,7 +27,7 @@ HELP = """koi commands:
 /show T-3 - one ticket
 /why T-3 - why koi did what it did
 /retry T-3 [note] - send back to work
-/done T-3 - mark done
+/done T-3 - mark done (not while it waits for your OK)
 /pause [T-3] - pause koi or a ticket
 /resume [T-3] - resume
 /cost [today|week|month] - spend
@@ -139,7 +139,10 @@ class TelegramBot:
             note = rest.split(None, 1)[1] if len(rest.split(None, 1)) > 1 else None
             return ops.retry(e.board, args[0], note=note, workflow=e.cfg.workflow)
         if cmd == "done":
-            return ops.mark_done(e.cfg, e.store, e.board, args[0], "marked done (telegram)") if args else "usage: /done T-3"
+            if not args:
+                return "usage: /done T-3"
+            return gates.skip_refusal(e.board.get(args[0])) or ops.mark_done(e.cfg, e.store, e.board, args[0],
+                                                                            "marked done (telegram)")
         if cmd == "pause":
             return ops.pause(e.store, e.board, args[0] if args else None)
         if cmd == "resume":

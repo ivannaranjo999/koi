@@ -99,7 +99,7 @@ def _secret_input(args, s) -> str | None:
 
 
 def _config_rows(args, group: str | None):
-    """(rows, skipped, with_origin); a row is (place, key, value, default, applies, origin), in registry order.
+    """(rows, skipped, workflow or None); a row is (place, key, value, default, applies, origin), in registry order.
     Origin (project / machine-wide / built-in default / detected) is shown once a project is known."""
     from koi import settings
 
@@ -107,11 +107,11 @@ def _config_rows(args, group: str | None):
         project = _project_name(args)
     except SystemExit:
         project = None
-    repo, verify = None, ""
+    repo, verify, workflow = None, "", None
     if project is not None:
         try:
             cfg = config_mod.load(project, with_secrets=False)
-            repo, verify = cfg.repo, cfg.git.verify_command
+            repo, verify, workflow = cfg.repo, cfg.git.verify_command, cfg.workflow
         except Exception:  # noqa: BLE001 - a broken file must not stop the listing
             pass
     rows, skipped = [], False
@@ -131,7 +131,7 @@ def _config_rows(args, group: str | None):
         values = deploy_config.lines(info["value"]) if s.key == deploy_config.KEY else []
         rows += [(places.place_of(s.key, s.group), s.key, v, default, "restart" if s.restart else "live", origin)
                  for v in values or [value]]
-    return rows, skipped, project is not None
+    return rows, skipped, workflow
 
 
 def _config_table(rows) -> str:
@@ -151,7 +151,7 @@ def _config_list(args) -> int:
     if args.place and args.place not in places.PLACES:
         print(f"koi: unknown place {args.place!r} (one of {', '.join(places.PLACES)})", file=sys.stderr)
         return 2
-    rows, skipped, _ = _config_rows(args, args.group)
+    rows, skipped, workflow = _config_rows(args, args.group)
     if args.place:
         rows = [r for r in rows if r[0] == args.place]
     if args.group:  # one group is a plain table, without place headings
@@ -161,6 +161,9 @@ def _config_list(args) -> int:
         for place in [args.place] if args.place else places.PLACES:
             own = [r for r in rows if r[0] == place]
             body = _config_table(own) if own else places.EMPTY_NOTE.get(place, "none shown")
+            if place == "gates" and workflow is not None:
+                gate_rows = places.gate_lines(workflow) or ["no approve stage in this workflow (docs/workflow.md)"]
+                body += "\nApproval gates:\n" + "\n".join(f"  {line}" for line in gate_rows)
             blocks.append(f"{places.heading(place)}\n{body}")
         print("\n\n".join(blocks))
     if skipped:

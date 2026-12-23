@@ -156,11 +156,12 @@ def _build_parser() -> argparse.ArgumentParser:
                    "koi job run deploy-dev (again). "
                    "Planner questions: koi todo answer T-12 Q1 \"keep it\" | koi todo answer T-12 Q1 (asks, Enter takes "
                    "the default) | koi todo answer T-12 --defaults. A question that `waits` holds its ticket until you "
-                   "answer; one that `goes on` does not.")
+                   "answer; one that `goes on` does not. Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
+                   "(OK) | koi todo answer T-12 G1 \"smaller title\" (send back).")
     s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
     s.add_argument("id", nargs="?", help="ticket id, DATA (show, done, apply) or DEPLOY (show, done)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1 or a deploy environment (show, done, apply), or question id such as Q1 (answer)")
-    s.add_argument("text", nargs="*", help="answer: your answer (asked for when missing, in a terminal)")
+    s.add_argument("action_id", nargs="?", help="item id such as A1 or a deploy environment (show, done, apply), question Q1 (answer) or gate G1")
+    s.add_argument("text", nargs="*", help="answer: your answer or change (asked for when missing, in a terminal)")
     s.add_argument("--defaults", action="store_true", help="answer: take the default of every open question")
     s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")

@@ -111,11 +111,12 @@ def recent(store, n: int = 5) -> str:
 
 
 def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, gate_info=None, speed=None) -> str:
-    from koi import deploy_jobs, ops
+    from koi import deploy_jobs, gates, ops
     from koi.commands.answers_cmd import wait_note
     from koi.questions import waiting
 
     needs = len(ops.open_human_actions(board)) + sum(len(waiting(t)) for t in board.tickets() if wait_note(t))
+    needs += sum(1 for t in board.tickets() if gates.open_gate(t))
     broken = board.broken()
     deploys_failed = deploy_jobs.failures(cfg, store)
     needs += len(deploys_failed)
