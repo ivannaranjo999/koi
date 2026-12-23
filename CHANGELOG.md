@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Dashboard: Approve or Answer a ticket that waits for your OK next to its screenshots, and Try again or Dismiss a failed deploy (T-466).
+- koi keeps the agent tools in the agent image up to date (Claude Code, codex): the weekly job `tool_update` builds an image with the newest versions, checks that every tool starts and every Claude model answers, and only then uses it. Running agents are not touched. A failed update keeps the old image and is a `TOOLS` item in `koi todo`. `koi doctor` shows the versions and whether newer ones exist. This is on by default; `runner.tool_versions: pinned` keeps the versions koi ships, and `runner.tool_check_paid` allows the test prompts where they cost money (docs/executors.md).
 - Deploys are jobs: `koi job ls|show|run deploy-<env>` lists and retries them, and a failed deploy is a `DEPLOY` item in `koi todo` and `koi status`.
 
 - Approval gates can be handled from the terminal: `koi todo` lists them, `koi todo show|done|answer T-12 G1` shows, approves or sends back; `koi status`, `ls`, `show`, Telegram `/status`, `koi doctor` and `koi config ls` show them, and `koi done` / `/done` refuse to skip an open gate (T-465).

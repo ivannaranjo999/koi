@@ -18,6 +18,31 @@ idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi
 tool's CLI (`local-ai` on codex) goes in `CLI_OF` in `image_tools.py`. A user image set in
 `runner.image` (built elsewhere, no `koi.code` label) is never rebuilt by koi.
 
+### Tool versions
+With `runner.tool_versions: latest` (default) the job `tool_update` keeps the CLIs in the image current. Once a week, also while agents
+work, it asks the npm registry for the newest version of every tool in the image. When one is newer it:
+
+1. builds an image with the new versions under a temporary tag;
+2. checks it: `<tool> --version` gives the new version, then one tiny prompt per model of each tool the project uses (small, medium,
+   large, so the cheapest first), run with koi's own command line. The result names the model that answered, e.g.
+   `claude 2.1.355 -> 2.1.400 (haiku ran claude-haiku-...; ...)`; codex does not say which model it ran;
+3. gives it the image's tag. Running agents keep the image they started with; new runs use the new one.
+
+If the build or the check fails, the old image stays and `koi todo` and `koi status` show a `TOOLS` item with the error
+(`koi todo show TOOLS update`, `koi todo done TOOLS update`). koi tries again a week later; `koi job run tool_update` tries at once.
+No network, no Docker or a reached usage limit is not a failure: koi tries again after 24 hours. The job does not start by
+itself while koi is paused. Projects that share an image share the result.
+
+- Prompts that cost money are skipped, so only `--version` is checked: Claude with `billing.mode: api`, and codex always. Allow them with
+  `runner.tool_check_paid: true`. `local-ai` is covered by the codex version check; no prompt goes to your server.
+- `runner.tool_versions: pinned` stops the updates. Run `koi system image build` to go back to the versions in the Dockerfile (codex has
+  no pin there: a build without Docker's cache takes the newest). One project with `pinned` is enough for every project that uses the same image.
+- Rebuilds (`koi update`, `image_rebuild`, `koi system image build`) keep an updated version, recorded in the image label
+  `koi.tool_versions`, unless the Dockerfile names a newer one.
+- `koi doctor` shows `<tool> version` with the newest release. `jobs.disabled: [tool_update]` turns off only the job.
+
+A new tool in `IMAGE_TOOLS` also needs a line in `PACKAGES` (`src/koi/tool_versions.py`): npm package, build argument, binary.
+
 ## The contract (`koi.executors.Executor`)
 | member | meaning |
 | --- | --- |

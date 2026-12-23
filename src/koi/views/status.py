@@ -111,7 +111,7 @@ def recent(store, n: int = 5) -> str:
 
 
 def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, gate_info=None, speed=None) -> str:
-    from koi import deploy_jobs, gates, ops
+    from koi import deploy_jobs, gates, ops, tool_update
     from koi.commands.answers_cmd import wait_note
     from koi.questions import waiting
 
@@ -119,7 +119,8 @@ def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, g
     needs += sum(1 for t in board.tickets() if gates.open_gate(t))
     broken = board.broken()
     deploys_failed = deploy_jobs.failures(cfg, store)
-    needs += len(deploys_failed)
+    tools_failed = tool_update.failures(cfg)
+    needs += len(deploys_failed) + len(tools_failed)
     head = kv([
         ("Project", f"{cfg.name} ({cfg.billing.mode}, {cfg.runner.kind} runner)"),
         ("State", "running" if alive else "stopped"),
@@ -134,6 +135,9 @@ def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, g
     parts.append(section("Failed deploys", table(["TICKET", "ENVIRONMENT", "WHAT", "RETRY"],
                  [(deploy_jobs.TICKET, f["id"], plain(f["what"]), f["how"]) for f in deploys_failed], flex=2))
                  if deploys_failed else "")
+    parts.append(section("Failed tool update", table(["TICKET", "ACTION", "WHAT", "RETRY"],
+                 [(tool_update.TICKET, f["id"], plain(f["what"]), f["how"]) for f in tools_failed], flex=2))
+                 if tools_failed else "")
     flight = in_flight(cfg, store, board, all_open)
     parts.append(section("Open tickets" if all_open else "In flight", flight) or
                  ("No tickets in flight (koi ls lists every open ticket)." if not all_open else "No open tickets."))

@@ -184,6 +184,11 @@ def ensure_secret_file(path: Path, text: str = "") -> Path:
     return path
 
 
+def tool_updates_json() -> Path:
+    """Last update of the agent CLIs per agent image (machine-wide: projects share images). Only tool_update.py uses it."""
+    return state_dir() / "tool-updates.json"
+
+
 def runner_gate_json() -> Path:
     """Machine-wide Docker health gate (closed while containers cannot start). Only runner_health.py uses it."""
     return state_dir() / "runner-gate.json"

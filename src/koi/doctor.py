@@ -19,7 +19,7 @@ from koi import budget, codesize, gitops, migrate, paths, usage
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
-from koi.tool_doctor import check_tools, tools_in_use  # noqa: F401 - re-exported
+from koi.tool_doctor import check_tools, check_versions, tools_in_use  # noqa: F401 - re-exported
 
 
 @dataclass
@@ -116,9 +116,7 @@ def check_runner(cfg: Config) -> list[Check]:
             out.append(Check("kernel modules", km is None, km or "match the running kernel", "reboot the machine",
                              required=False))
         out.append(Check("agent image current", current, detail, "run `koi system image build`", required=False))
-        ver = _claude_version(["docker", "run", "--rm", "--entrypoint", "claude", cfg.runner.image, "--version"], 60)
-        out.append(Check("claude version", ver is not None, ver or "could not be read from the image",
-                         "rebuild with `koi system image build`", required=False))
+        out += check_versions(cfg)
         shot = _claude_version(["docker", "run", "--rm", "--entrypoint", "koi-shot", cfg.runner.image, "--version"], 60)
         out.append(Check("browser", shot is not None, shot or "koi-shot (headless Chromium) is not in the image",
                          "run `koi system image build` (without --no-browser)", required=False))

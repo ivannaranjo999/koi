@@ -2,6 +2,7 @@
 
 Pure logic, no AI. A job is registered by name with a trigger (`paused`, `idle` or `every`) and a maximum
 duration. `run_due` starts at most one due job per project and never while an agent run is active there.
+A job with `alongside` runs on a worker thread instead: it may run beside agents and never holds the loop.
 State per job lives in the project store under `job:<name>` (JSON), results are store events of kind `job`.
 """
 
@@ -25,6 +26,8 @@ class Job:
     fn: Callable  # fn(engine, deadline: datetime) -> one-line result; long jobs should stop at `deadline`
     every_hours: float = 0.0  # `every`: the interval; `paused`/`idle`: minimum gap between runs (default 1 h)
     max_minutes: float = 10.0
+    alongside: bool = False  # on a worker thread, also while agents run; `fn` must not touch the store
+    tokens: bool = False  # uses a few AI tokens: not started while koi is paused or waits for usage
 
     def __post_init__(self) -> None:
         if self.when not in WHENS:
@@ -40,6 +43,14 @@ class Job:
         if self.when == "every":
             return f"every {self.every_hours:g} h"
         return f"when {self.when} (at most every {self.gap_hours:g} h)"
+
+
+class Later(RuntimeError):
+    """Raised by a job that could not do its work now, through no fault of its own: tried again after `hours`."""
+
+    def __init__(self, text: str, hours: float):
+        super().__init__(text)
+        self.hours = hours
 
 
 REGISTRY: dict[str, Job] = {}
@@ -71,6 +82,16 @@ def _image_rebuild(engine, deadline) -> str:
 
 
 register(Job("image_rebuild", "Rebuild a stale agent image", "idle", _image_rebuild, max_minutes=30))
+
+
+def _tool_update(engine, deadline) -> str:
+    from koi import tool_update
+
+    return tool_update.job(engine, deadline)
+
+
+register(Job("tool_update", "Update the agent tools in the agent image", "every", _tool_update, every_hours=168,
+             max_minutes=45, alongside=True, tokens=True))
 
 
 # ------------------------------------------------------------------ state
@@ -117,6 +138,8 @@ def _is_running(engine, job: Job, state: dict, now: dt.datetime) -> bool:
 def next_run(job: Job, state: dict, now: dt.datetime) -> dt.datetime | None:
     """When the schedule allows the next run (`every`: exact; `idle`/`paused`: earliest, if the trigger holds)."""
     last = _parse(state.get("last_run"))
+    if last and state.get("retry_hours"):
+        return last + dt.timedelta(hours=state["retry_hours"])
     return last + dt.timedelta(hours=job.gap_hours) if last else (now if job.when == "every" else None)
 
 
@@ -130,6 +153,8 @@ def due(engine, job: Job, now: dt.datetime) -> bool:
     nxt = next_run(job, state, now)
     if nxt is not None and now < nxt:
         return False
+    if job.tokens and engine.is_paused():
+        return False
     if job.when == "paused":
         return engine.usage_paused()
     if job.when == "idle":
@@ -142,46 +167,80 @@ def _any_running(engine, now: dt.datetime) -> bool:
     return any(_is_running(engine, j, load_state(engine, j.name), now) for j in REGISTRY.values())
 
 
-def _execute(engine, job: Job, now: dt.datetime) -> tuple[bool, str]:
+def _start(engine, job: Job, now: dt.datetime) -> tuple[threading.Thread, dict]:
+    """Mark the job running and start its thread; `box` gets `ok`, `result` and maybe `retry_hours`."""
+    _save(engine, job.name, {**load_state(engine, job.name), "running": True, "started": _iso(now)})
     deadline = now + dt.timedelta(minutes=job.max_minutes)
     box: dict = {}
 
     def work() -> None:
         try:
-            box["result"] = str(job.fn(engine, deadline)).strip().splitlines()[0:1]
+            lines = str(job.fn(engine, deadline)).strip().splitlines()
+            box.update(ok=True, result=lines[0] if lines else "ok")
+        except Later as exc:
+            box.update(ok=True, result=f"postponed: {exc}", retry_hours=exc.hours)
         except BaseException as exc:  # a job must never take the loop down
-            box["error"] = f"{type(exc).__name__}: {exc}"
+            box.update(ok=False, result=f"{type(exc).__name__}: {exc}")
 
     th = threading.Thread(target=work, name=f"koi-job-{job.name}", daemon=True)
     th.start()
-    th.join(job.max_minutes * 60)
-    if th.is_alive():
-        return False, f"timed out after {job.max_minutes:g} min"
-    if "error" in box:
-        return False, box["error"]
-    return True, (box["result"][0] if box.get("result") else "ok")
+    return th, box
+
+
+def _finish(engine, job: Job, now: dt.datetime, box: dict) -> str:
+    """Store the outcome of a job that was started at `now`; an empty `box` means it ran out of time."""
+    ok, result = box.get("ok", False), box.get("result") or f"timed out after {job.max_minutes:g} min"
+    state = {"last_run": _iso(now), "last_result": result, "last_ok": ok, "running": False}
+    if box.get("retry_hours"):
+        state["retry_hours"] = box["retry_hours"]
+    nxt = next_run(job, state, now)
+    state["next_run"] = _iso(nxt) if nxt else None
+    _save(engine, job.name, state)
+    text = f"{job.name}: {'ok' if ok else 'failed'}: {result}"
+    engine.store.event("job", text)
+    return text
 
 
 def _run(engine, job: Job, now: dt.datetime) -> str:
-    state = load_state(engine, job.name)
-    _save(engine, job.name, {**state, "running": True, "started": _iso(now)})
-    ok, result = _execute(engine, job, now)
-    state = {"last_run": _iso(now), "last_result": result, "last_ok": ok, "running": False}
-    state["next_run"] = _iso(next_run(job, state, now)) if next_run(job, state, now) else None
-    _save(engine, job.name, state)
-    engine.store.event("job", f"{job.name}: {'ok' if ok else 'failed'}: {result}")
-    return f"{job.name}: {'ok' if ok else 'failed'}: {result}"
+    th, box = _start(engine, job, now)
+    th.join(job.max_minutes * 60)
+    return _finish(engine, job, now, {} if th.is_alive() else box)
+
+
+def _workers(engine) -> dict:
+    """Jobs of this engine on a worker thread: name -> (job, start time, thread, box)."""
+    return engine.__dict__.setdefault("_job_workers", {})
+
+
+def _collect(engine, now: dt.datetime) -> str | None:
+    """Store the outcome of worker jobs that ended (or ran out of time); a failure is told to the person."""
+    text = None
+    for name, (job, started, th, box) in list(_workers(engine).items()):
+        if th.is_alive() and now < started + dt.timedelta(minutes=job.max_minutes):
+            continue
+        del _workers(engine)[name]
+        text = _finish(engine, job, started, {} if th.is_alive() else box)
+        if not load_state(engine, name).get("last_ok"):
+            engine.notify(f"{engine.cfg.name}: {text}", kind="human_action")
+    return text
 
 
 def run_due(engine, now: dt.datetime | None = None) -> str | None:
-    """Run the first due job (at most one, none while an agent run is active). Returns its event text or None."""
+    """Run the first due job (at most one; beside active agent runs only an `alongside` job). Returns the event text
+    of a job that ended, or None."""
     now = now or utcnow()
-    if not engine.cfg.jobs.enabled or engine.store.active_runs() or _any_running(engine, now):
-        return None
+    ended = _collect(engine, now)
+    if not engine.cfg.jobs.enabled or _any_running(engine, now):
+        return ended
+    busy = bool(engine.store.active_runs())
     for job in list(REGISTRY.values()):
-        if due(engine, job, now):
+        if (busy and not job.alongside) or not due(engine, job, now):
+            continue
+        if not job.alongside:
             return _run(engine, job, now)
-    return None
+        _workers(engine)[job.name] = (job, now, *_start(engine, job, now))
+        return ended
+    return ended
 
 
 def run_now(engine, name: str, now: dt.datetime | None = None) -> str:
@@ -192,8 +251,8 @@ def run_now(engine, name: str, now: dt.datetime | None = None) -> str:
         raise ValueError(f"unknown job {name!r} (known: {', '.join(sorted(REGISTRY)) or 'none'})")
     if not enabled(engine, job):
         raise ValueError(f"job {name} is disabled (jobs.enabled / jobs.disabled)")
-    if engine.store.active_runs():
-        raise ValueError("an agent run is active in this project; jobs never run alongside agents")
+    if engine.store.active_runs() and not job.alongside:
+        raise ValueError("an agent run is active in this project; this job never runs alongside agents")
     if _any_running(engine, now):
         raise ValueError("another job is already running in this project")
     return _run(engine, job, now)
