@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import shutil
+
 from koi import check_reuse, gitops, merge_queue, routines
 from koi.board import Ticket
 
