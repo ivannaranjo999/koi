@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Pictures in the kAI panel: click (or tap) the path of an agent's screenshot and it opens over the page, with the other pictures of that run one arrow key away.
+
 - koi fetches the data of `data.remote` on your machine (first right after you add it, then every `every_hours`) and gives each agent run its own copy in `data/<name>`. Agents never get the command or your keys, and never wait for a fetch; a failed fetch keeps the last good copy (docs/data.md) (T-497).
 
 - New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).

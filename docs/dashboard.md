@@ -87,6 +87,10 @@ panel's left edge (or focus it and use the arrow keys) to change the width. On a
 The width and whether it is open are remembered in the browser, so a reload reattaches to the same session.
 Closing the panel only disconnects: kAI keeps running.
 
+Pictures: a terminal cannot draw them, so click (or tap) the path of an agent's screenshot, for example
+`state/projects/shop/runs/00012-T-003-uiux/out/shots/home.png`. It opens over the page; the arrow keys show the other
+pictures of that run, Escape goes back to the chat. Pictures from other folders stay text.
+
 While the terminal has the focus it gets every key, also Escape and Tab; Ctrl+Shift+K closes the panel and
 puts the focus back on the button. Firefox uses Ctrl+Shift+K for its web console and may
 keep it; there, use the **kAI** button and the panel's close button. Until the terminal is ready the panel says why (starting, stopped, error,
