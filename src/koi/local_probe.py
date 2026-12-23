@@ -32,12 +32,15 @@ LISTEN_FIX = ("on Linux make Ollama listen on all interfaces: `OLLAMA_HOST=0.0.0
               "(and keep the port closed to your network); see docs/local-ai.md")
 _UNREACHED = 3  # exit code of _SCRIPT when the server did not answer; docker's own failures are 125 and up
 
-# Runs inside the agent image. It prints only a status or an error's type, never the key.
+# Runs inside the agent image. It prints only a status or an error's type, never the key, and like `_NoRedirect` it does
+# not take the key to wherever a redirect points.
 _SCRIPT = f"""import os, sys, urllib.error, urllib.request as u
+class NoRedirect(u.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k): return None
 r = u.Request(sys.argv[1])
 key = os.environ.get({local_ai.KEY_ENV!r})
 if key: r.add_header("Authorization", "Bearer " + key)
-try: u.build_opener(u.ProxyHandler({{}})).open(r, timeout={LIST_TIMEOUT}).read(1)
+try: u.build_opener(u.ProxyHandler({{}}), NoRedirect).open(r, timeout={LIST_TIMEOUT}).read(1)
 except urllib.error.HTTPError as e: print("HTTP", e.code); sys.exit({_UNREACHED})
 except Exception as e: print(type(getattr(e, "reason", e)).__name__); sys.exit({_UNREACHED})
 """

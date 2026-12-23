@@ -235,6 +235,14 @@ def test_script_run_in_the_container(cfg, server, status, code, out):
     assert server.seen[0][1] == f"Bearer {SECRET}"
 
 
+def test_script_does_not_follow_a_redirect(server):
+    server.answers["/v1/models"], server.location = (302, {}), f"{server.url}/elsewhere"
+    r = subprocess.run(["python3", "-c", local_probe._SCRIPT, f"{server.url}/models"], capture_output=True, text=True,
+                       env={"PATH": "/usr/local/bin:/usr/bin:/bin", local_ai.KEY_ENV: SECRET})
+    assert [s[:2] for s in server.seen] == [("/v1/models", f"Bearer {SECRET}")]
+    assert (r.returncode, r.stdout.strip(), r.stderr) == (3, "HTTP 302", "")
+
+
 def test_script_with_a_stopped_server(server):
     server.stop()
     r = subprocess.run(["python3", "-c", local_probe._SCRIPT, f"{server.url}/models"], capture_output=True, text=True)
