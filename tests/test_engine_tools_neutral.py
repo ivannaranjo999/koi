@@ -28,7 +28,7 @@ def no_usage_read(monkeypatch):
         pytest.fail("Claude /usage was read")
     monkeypatch.setattr(usage, "fetch", refuse)
     monkeypatch.setattr(usage, "fetch_raw", refuse)
-    monkeypatch.setattr(budget.SubscriptionBudget.__init__, "__defaults__", (refuse, 60, None))
+    monkeypatch.setattr(budget.SubscriptionBudget.__init__, "__defaults__", (refuse, 60, None, None))
     ok = lambda self, workdir: executors.Usage(is_error=False, subtype="success")  # noqa: E731
     monkeypatch.setattr(CodexExecutor, "parse_usage", ok)  # the fake agent writes no codex stream
 
