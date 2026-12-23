@@ -73,11 +73,13 @@ class QuestionsMixin:
         if wait:
             # web/api_board.blocked_info reads the questions out of this reason: keep its form
             self._needs_human(self.board.get(t.id), "planner has questions: " + "; ".join(q["text"] for q in wait),
-                              push=push)
+                              push=push, how=f'koi retry {t.id} --note "your answer" (the planner reads it and '
+                                             "plans again; without a note it asks again)")
             return True
         if needs_human and new:
             self._replan(self.board.get(t.id), "the planner stopped, but none of its questions has to wait for the "
-                         "human: go on with the proposed defaults, which are recorded as assumptions")
+                         "human: go on with the proposed defaults, which are recorded as assumptions",
+                         judge=self.cfg.planner.questions != "never_wait")  # there the setting overruled it
             return True
         return False
 

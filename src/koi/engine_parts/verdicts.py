@@ -172,12 +172,14 @@ class VerdictsMixin:
                                         "conflict", "docs only", "no branch", "without any commits",
                                         "could not start:", "machine or container stopped"))
 
-    def _replan(self, t: Ticket, why: str, floor_role: str | None = None) -> None:
-        """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
+    def _replan(self, t: Ticket, why: str, floor_role: str | None = None, judge: bool = True) -> None:
+        """Send a stuck ticket back to the planner (who decides as product owner) before involving a human.
+        `judge=False`: the last run did nothing wrong, so it does not count against its model."""
         ideas = self.cfg.workflow.get("backlog")
         lean = ideas is not None and ideas.roles[:1] == ["builder"]
         who = "builder" if lean else "planner"
-        self._judge(t.id, who, 0)
+        if judge:
+            self._judge(t.id, who, 0)
         replans = int(t.meta.get("replans") or 0)
         if replans >= self.cfg.limits.max_replans:
             self._needs_human(t, f"{why} (already re-planned {replans}x)", return_to=t.status)
@@ -212,10 +214,12 @@ class VerdictsMixin:
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 
-    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None, push: bool = True) -> None:
+    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None, push: bool = True,
+                     how: str | None = None) -> None:
+        """`how`: what the notification says to do, when a plain `koi retry` is not enough."""
         if return_to in (None, t.status):
             return_to = t.origin  # started from Ideas: back to Ideas, where it may still be split
         self.board.update(t.id, status="needs_human", return_to=return_to, log=f"needs human: {why}")
-        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ koi retry {t.id} | koi show {t.id}", t.id,
+        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ {how or f'koi retry {t.id}'} | koi show {t.id}", t.id,
                     kind="needs_human", push=push)
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to})

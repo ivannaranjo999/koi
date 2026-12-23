@@ -4,7 +4,7 @@ import pytest
 
 from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
-from koi import answers, questions
+from koi import answers, ops, questions
 from koi.web.api_board import blocked_info
 
 GO = {"text": "Keep the old format?", "default": "yes", "kind": "go", "yes_no": True}
@@ -212,6 +212,48 @@ def test_asking_again_does_not_notify_twice_or_repeat_an_answer(cfg):
     t = e.board.get(t.id)
     assert [(q["id"], q["status"]) for q in t.meta["questions"]] == [("Q1", "answered"), ("Q2", "open")]
     assert len(e.pushed) == 2  # a new question
+
+
+def test_the_notice_says_how_to_answer_and_the_note_reaches_the_planner(cfg):
+    seen = []
+
+    def agent(role, spec):
+        if role != "planner":
+            return happy_agent(role, spec)
+        ticket = (spec.workdir / "ctx" / "ticket.md").read_text()
+        seen.append("human note: yes, delete it" in ticket)
+        write_result(spec, _ok() if seen[-1] else _asks(WAIT), "# plan\n")
+    e = _engine(cfg)
+    e.runner.script = agent
+    t = e.board.create("Risky")
+    run_until_quiet(e, 4)
+    assert f'koi retry {t.id} --note "your answer"' in e.pushed[0]
+    ops.retry(e.board, t.id, workflow=cfg.workflow)  # no note: planned again, never built on the open question
+    assert e.board.get(t.id).status == "backlog"
+    run_until_quiet(e, 4)
+    assert e.board.get(t.id).status == "needs_human" and len(seen) == 2
+    ops.retry(e.board, t.id, note="yes, delete it", workflow=cfg.workflow)
+    run_until_quiet(e)
+    t = e.board.get(t.id)
+    assert t.status == "ready_to_merge" and len(seen) == 3 and not questions.waiting(t)
+
+
+def test_other_holds_keep_the_plain_retry_hint(cfg):
+    e = _engine(cfg, _asks())
+    t = e.board.create("Colour")
+    run_until_quiet(e)
+    assert f"→ koi retry {t.id} | koi show {t.id}" in e.pushed[0]
+
+
+@pytest.mark.parametrize("mode,question,blamed", [("never_wait", WAIT, False), ("auto", GO, True)])
+def test_going_on_with_the_defaults_blames_the_planner_only_for_its_own_mistake(cfg, mode, question, blamed):
+    cfg.planner.questions = mode
+    e = _engine(cfg, _asks(question))
+    judged = []
+    e._judge = lambda tid, role, q: judged.append((role, q))
+    e.board.create("Risky")
+    run_until_quiet(e, 3)
+    assert (("planner", 0) in judged) == blamed
 
 
 def test_late_different_answer_before_the_merge_replans(cfg):

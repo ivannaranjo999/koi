@@ -23,7 +23,7 @@ Questions go in `result.json`, at most 3, in one round:
 - `default` is what you would choose. Always give one.
 - `"kind": "go"` (the normal case): work starts on the default now. Use `"status": "success"` with the full plan built on the defaults. If the human later answers differently, the ticket comes back to you, or a follow-up ticket is filed when it is already merged.
 - `"kind": "wait"`: this ticket stops until the human answers, however long that takes. Only when a wrong guess is costly or permanent: deleting data, a public API or data format, money, security, legal or privacy points, publishing or contacting people, a big product choice. Use `"status": "needs_human"`.
-- When a handoff brings the human's answers, plan with them and do not ask them again.
+- When a handoff brings the human's answers, or the ticket's log has a `human note:` that answers your question, plan with them and do not ask them again.
 
 ## Steps
 
