@@ -124,6 +124,20 @@ def test_an_ok_covers_the_work_seen_and_no_later_run(design):
     assert t.status == "approve" and (t.meta["gate"]["id"], t.meta["gate"]["state"]) == ("G2", "open")
 
 
+def test_new_code_without_screenshots_asks_again_after_an_ok(design):
+    shots = iter([True, False])
+    e, tid = start(design, lambda r, s: script(r, s, shot=next(shots) if r in CODERS else None), role="programmer")
+    gates.approve(e.board, tid, "G1")
+    e.board.update(tid, status="in_progress")  # e.g. a merge conflict sent back to the agent
+    run_until_quiet(e, 8)
+    t = e.board.get(tid)
+    assert len(coders(e)) == 2 and t.status == "approve" and not t.meta.get("merged")
+    assert (t.meta["gate"]["id"], t.meta["gate"]["state"]) == ("G2", "open") and len(e.asked) == 2
+    gates.approve(e.board, tid, "G2")
+    run_until_quiet(e, 6)
+    assert e.board.get(tid).status == "done" and len(e.asked) == 2
+
+
 def test_moving_the_ticket_closes_the_gate_and_pausing_keeps_it(design):
     e, tid = start(design)
     e.budget = FixedBudget(0)

@@ -49,8 +49,9 @@ class ApprovalMixin:
             self._pass(t, "", f"{stage.id}: you said OK ({mine['id']})")
         elif mine and mine["state"] == "open" and mine.get("run") == run:
             return
-        elif not (mine and mine["state"] != "approved") and (why := self._no_ok_needed(t, stage)):
-            # once asked, koi asks until there is an OK: a fix without screenshots does not slip through
+        elif mine is None and (why := self._no_ok_needed(t, stage)):
+            # `when` only decides about a ticket never asked about: once asked, every later coding run needs an OK
+            # too, also after an earlier OK and also without screenshots
             self._decide("approval", "skipped", why, t.id)
             self._pass(t, "", f"{stage.id}: no OK needed, {why}")
         else:
