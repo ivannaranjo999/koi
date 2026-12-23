@@ -38,6 +38,8 @@ koi todo apply DATA A1 --only 1,3      # allow only these (`none` = no data)
 koi todo done DATA A1                  # no, and never ask again
 ```
 
+The dashboard has the same: Allow and Skip in Needs you, and a checklist in the project's Settings tab (docs/dashboard.md).
+
 Allowed paths are added to `runner.mounts` in the project's config, as snapshots, and used from the next run. With `runner.mounts` set (also `[]`) there is no such item.
 
 ### Paths agents ask for
