@@ -773,7 +773,7 @@ commands:                    # how to check, run and deploy the project
   #     timeout_min: 15      # limit of `run`
 
 # data:                      # data on another machine; the commands are for this machine with your keys, so only you set them
-#   remote:                  # koi does not fetch yet: docs/data.md
+#   remote:                  # koi fetches it and gives each run its own copy: docs/data.md
 #     stats:                 # `run` writes files into the folder $KOI_DATA_DIR
 #       run: scp HOST:/srv/app/stats.csv "$KOI_DATA_DIR/"
 #       every_hours: 24      # how old the copy may get

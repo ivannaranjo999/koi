@@ -478,7 +478,7 @@ def _build_registry() -> dict[str, Setting]:
                        "`koi config edit`; agents and the dashboard cannot", "commands"))
     out.append(Setting(remote_data_config.KEY, "project", "map", {},
                        "how to fetch a copy of data from another machine, `<name>: {run, every_hours, timeout_min}` "
-                       "(docs/data.md). koi does not fetch yet. The commands are for this machine, with your keys. Set it "
+                       "(docs/data.md). koi runs the commands on this machine with your keys; each run gets its own copy. Set it "
                        "yourself with `koi config edit`; agents and the dashboard cannot", "data"))
     out += settings_models.build(Setting)
     for role in config_mod.ROLES:

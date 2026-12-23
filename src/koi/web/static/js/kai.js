@@ -82,7 +82,7 @@ function kaiTerminal(){
   term.onBinary(d => send(Uint8Array.from(d, ch => ch.charCodeAt(0))));
   term.onResize(kaiSendSize);
   term.parser.registerOscHandler(52, kaiCopy);
-  term.registerLinkProvider({provideLinks:(y, done) => done(kaiLinks(term, y))});
+  term.registerLinkProvider({provideLinks:(y, done) => done([...kaiLinks(term, y), ...kaiPictures(term, y)])});
   kai.term = term; kai.fit = fit;
   new ResizeObserver(kaiFit).observe($("#kaiTerm"));
 }
@@ -103,6 +103,27 @@ function kaiLinks(term, y){
     return {text:url, range:{start:at(m.index), end:at(m.index + url.length - 1)},
       activate:e => { if (e.ctrlKey || e.metaKey) window.open(url, "_blank", "noopener,noreferrer"); }};
   }).filter(l => l.range.start.y <= y && l.range.end.y >= y);
+}
+
+// Screenshot paths on screen row `y`: a click or tap shows the picture. Claude wraps a long path itself, with an indent,
+// so the rows around `y` are read as one text without the spaces at their edges; `cells` says where each letter is.
+function kaiPictures(term, y){
+  const buf = term.buffer.active, cells = [];
+  let text = "";
+  for (let n = Math.max(1, y - 5); n <= y + 5; n++){
+    const l = buf.getLine(n - 1);
+    if (!l) continue;
+    let from = 0, to = term.cols;
+    const blank = x => !(l.getCell(x)?.getChars() || "").trim();
+    while (from < to && blank(from)) from++;
+    while (to > from && blank(to - 1)) to--;
+    for (let x = from; x < to; x++){
+      text += l.getCell(x)?.getChars() || " ";
+      while (cells.length < text.length) cells.push({x:x + 1, y:n});
+    }
+  }
+  return [...text.matchAll(PIC_PATH)].map(m => ({text:m[0], range:{start:cells[m.index], end:cells[m.index + m[0].length - 1]},
+    activate:() => picOpen(m[1], m[2], m[3])})).filter(l => l.range.start.y <= y && l.range.end.y >= y);
 }
 
 // "c to copy" in the terminal (OSC 52, e.g. the login link): write to the clipboard, never read it

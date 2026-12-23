@@ -58,6 +58,8 @@ Only the human can run these, on their computer (here koi refuses and prints the
 
 - koi's docs: `/opt/koi/docs`. Command help: `koi -h` and `koi COMMAND -h`.
 - koi's data: `~/.koi` on the host (your working folder).
+- Screenshots of an agent run: `state/projects/NAME/runs/RUN/out/shots/*.png`. The terminal cannot draw pictures; in the
+  dashboard the human clicks such a path and sees it. So write the full path on its own line, starting with `state/`.
 - The projects' repositories (read-only for you):
 
 {{projects}}
@@ -92,7 +94,8 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   the human's computer. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
 - Data on another machine (for example over ssh): the sources are settings (`data.remote`, see
   `/opt/koi/docs/data.md`). Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
-  koi does not fetch this data yet: say so.
+  koi runs the command on the human's computer and gives each agent run its own copy; agents never get the keys. The
+  copy may hold personal data: propose a command that exports only what agents need.
 
 ## Logins
 

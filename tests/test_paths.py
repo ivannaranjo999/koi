@@ -45,6 +45,7 @@ def test_layout_under_koi_home(home):
         paths.log_file(): "state/logs/koi.log",
         paths.project_state_dir("p"): "state/projects/p",
         paths.runs_dir("p"): "state/projects/p/runs",
+        paths.remote_data_dir("p"): "state/projects/p/remote-data",
         paths.project_db("p"): "state/projects/p/koi.db",
     }
     for got, rel in expected.items():
