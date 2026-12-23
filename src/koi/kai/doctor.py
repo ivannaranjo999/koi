@@ -18,7 +18,7 @@ def run_checks(cfg) -> list[doctor.Check]:
         doctor.Check("secrets", True, "hidden from kAI, so not checked (logins, tokens, file permissions)",
                      required=False),
         doctor.Check("host", True, "not checked here: Docker, agent image, agent tools, MCP servers, CI commands, "
-                     "issue mirror, data paths, runtime parity", required=False)]
+                     "issue mirror, data paths, knowledge sources, runtime parity", required=False)]
 
 
 def report(cfg) -> tuple[str, int]:

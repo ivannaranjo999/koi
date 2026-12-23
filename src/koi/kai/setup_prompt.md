@@ -22,7 +22,10 @@ Setup mode: the human just ran `koi init`. Set up the koi project `{{name}}` wit
 - Data: `koi -p {{name}} todo show DATA A1` lists data koi found, if any. After the human chose:
   `koi -p {{name}} todo apply DATA A1 --yes` (add `--only 1,3` for some) or `koi -p {{name}} todo done DATA A1` (none).
 - Secrets: never ask for one here. The human writes them into {{env}} on their computer.
-- Knowledge and tools: mention the project brain, MCP servers and skills only if they matter for this project.
+- Knowledge: ask if there are notes outside the repository that agents must read first (an Obsidian vault, a style
+  guide). You cannot see them: ask for the path and the files to read first, then
+  `koi -p {{name}} config set knowledge.sources "[{path: FOLDER, read_first: [FILE]}]"`. Agents get copies.
+- Tools: mention MCP servers and skills only if they matter for this project.
 - Deploys: only if the human asks. koi runs the environments in `commands.deploy` on their computer, with their keys.
   You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
 - Coming later, so do not offer or invent settings for them: approval gates, rules about topics agents must always ask

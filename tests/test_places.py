@@ -16,7 +16,7 @@ def test_place_mapping():
     assert of("git.verify_command") == of("commands.check") == "commands"
     assert of("git.auto_merge") == of("git.release") == "gates"
     assert of("GITHUB_TOKEN") == of("ANTHROPIC_API_KEY") == "data"
-    assert of("brain.enabled") == "knowledge"
+    assert of("brain.enabled") == of("knowledge.sources") == "knowledge"
     assert of("skills.roles") == "tools"
     assert of("git.push") == of("billing.mode") == "koi"
     assert places.place_of("commands.deploy", "general") == "commands"

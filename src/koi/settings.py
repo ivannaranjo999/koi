@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, deploy_config, effort as effort_mod, executors, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, settings_models, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, deploy_config, effort as effort_mod, executors, knowledge, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, settings_aliases, settings_models, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -48,6 +48,7 @@ GROUPS = {
     "notifications": "Telegram",
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
+    "knowledge": "notes from outside the repo that agents read first (e.g. an Obsidian vault)",
     "code": "code size limits (advisory file size check)",
     "proof": "proof before review (agents run the change like a user and leave the output)",
     "mcp": "MCP servers agents may use (assigned per workflow stage)",
@@ -138,7 +139,7 @@ LABELS = {
     "OPENAI_API_KEY": "OpenAI API key for codex",
     "local.base_url": "Server address", "local.wire_api": "Server API", local_ai.KEY_ENV: "Local AI server key",
     "GITHUB_TOKEN": "GitHub token", "TELEGRAM_BOT_TOKEN": "Telegram bot token",
-    "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled",
+    "telegram.chat_ids": "Telegram chats", "brain.enabled": "Project brain enabled", knowledge.KEY: "Knowledge sources",
 }
 
 
@@ -318,6 +319,11 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                               {"min": 0}),
         "append_only": ("list_str", "brain", "notes agents only add lines to", {}),
         "skeleton": ("bool", "brain", "give agents code outlines per ticket area and refresh them while paused", {}),
+    }),
+    "knowledge": (config_mod.KnowledgeConfig, {
+        "sources": ("list", "knowledge", "notes from outside the repo that agents read first: paths (`~/notes/style.md`) or "
+                    "`{path, read_first}` with files of that folder to read before the work. Each run gets its own copy of "
+                    "the text notes; the originals never change. See docs/knowledge.md", {}),
     }),
     "code": (config_mod.CodeConfig, {
         "max_file_lines": ("int", "code", "files a ticket grows past this get a note for the reviewer (0 = off)", {"min": 0}),
@@ -567,6 +573,8 @@ def parse(setting: Setting, text: Any) -> Any:
 
 
 def _expect(s: Setting) -> str:
+    if s.key == knowledge.KEY:
+        return knowledge.EXPECTED
     return {
         "int": "a whole number", "float": "a number", "bool": "true or false (yes/no, on/off)",
         "list_int": "a list of whole numbers, e.g. 1,2 or [1, 2]", "list_str": "a list, e.g. a,b or [a, b]",
@@ -646,7 +654,7 @@ def validate(setting: Setting, value: Any) -> Any:
             return value
         if not isinstance(value, list):
             raise bad
-        mounts_mod.validate(value, s.key)
+        (knowledge if s.key == knowledge.KEY else mounts_mod).validate(value, s.key)
         return value
     if s.type in ("list_int", "list_str"):
         item = int if s.type == "list_int" else str
