@@ -4,13 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import os
+import secrets
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from koi import mounts as data_mounts, runner_health
 from koi.config import RunnerConfig
-from koi.runners import RunSpec, RunState, read_exit_code, write_script
+from koi.runners import RunSpec, RunState, containers, read_exit_code, write_script
 
 ROOT = "/work"
 KOI_SRC = "/opt/koi-src"
@@ -71,27 +73,25 @@ def _data_args(spec: RunSpec) -> list[str]:
 class DockerRunner:
     kind = "docker"
 
-    def __init__(self, cfg: RunnerConfig):
+    def __init__(self, cfg: RunnerConfig, project: str = ""):
         self.cfg = cfg
+        self.owner = containers.owner(project)  # in every name and label: ticket and run ids repeat between projects
+        self._stopping = False
 
     def agent_root(self, spec: RunSpec) -> str:
         return ROOT
 
-    @staticmethod
-    def _name(spec_or_handle) -> str:
-        return spec_or_handle if isinstance(spec_or_handle, str) else f"koi-run-{spec_or_handle.run_id}"
-
     def start(self, spec: RunSpec) -> str:
         write_script(spec, ROOT, start_app=True)
-        name = self._name(spec)
+        job = f"run-{spec.run_id}"
+        name = containers.container_name("koi-run-", self.owner, str(spec.run_id))
         mounts: list[str] = []
         for host, rel in spec.auth_files:  # the tool's own login file, read-only; parent made here so Docker doesn't (as root)
             (spec.workdir / "home" / rel).parent.mkdir(parents=True, exist_ok=True)
             mounts += ["-v", f"{host}:{ROOT}/home/{rel}:ro"]
         mounts += _data_args(spec)
         args = [
-            "docker", "run", "-d", "--name", name,
-            "--label", "koi.run=1", "--label", f"koi.ticket={spec.ticket_id}",
+            "--label", "koi.run=1", "--label", f"koi.ticket={spec.ticket_id}", *containers.labels(self.owner, job),
             "--user", f"{os.getuid()}:{os.getgid()}",
             "-v", f"{spec.workdir}:{ROOT}",
             "-w", f"{ROOT}/repo",
@@ -105,7 +105,11 @@ class DockerRunner:
             if os.environ.get(key):
                 args += ["-e", key]  # value comes from our environment, never on the command line
         args += [self.cfg.image, "bash", f"{ROOT}/ctx/run.sh"]
-        proc = subprocess.run(args, capture_output=True, text=True)
+        proc = subprocess.run(["docker", "run", "-d", "--name", name, *args], capture_output=True, text=True)
+        if proc.returncode != 0 and runner_health.is_name_conflict(proc.stderr):  # not ours to kill: it may be running
+            containers.remove_leftover_run(self.owner, job)
+            name = containers.fresh(name)
+            proc = subprocess.run(["docker", "run", "-d", "--name", name, *args], capture_output=True, text=True)
         if proc.returncode != 0:
             subprocess.run(["docker", "rm", "-f", name], capture_output=True, text=True)  # a failed start leaves `Created`
             problem = runner_health.classify(proc.stderr)
@@ -132,30 +136,54 @@ class DockerRunner:
     def cleanup(self, handle: str) -> None:
         subprocess.run(["docker", "rm", "-f", handle], capture_output=True)
 
-    @staticmethod
-    def _command_container(name: str) -> str:
-        return f"koi-verify-{name}"
-
     def stop_command(self, name: str) -> None:
-        """Kill the container of a `run_command(..., name=name)` job."""
-        subprocess.run(["docker", "rm", "-f", self._command_container(name)], capture_output=True)
+        """Kill the container of a `run_command(..., name=name)` job running in this process."""
+        for container in containers.active(self.owner, name):
+            containers.remove(container)
+
+    def stop_commands(self, wait_s: float = 10.0) -> None:
+        """koi stops or restarts: kill every command container of this project and start no new one. Repeats until
+        the commands returned, because `docker run` may not have created its container yet."""
+        self._stopping = True
+        end = time.monotonic() + wait_s
+        while (names := containers.active(self.owner)) and time.monotonic() < end:
+            for container in names:
+                containers.remove(container)
+            time.sleep(0.1)
 
     def run_command(self, repo: Path, command: str, timeout_s: int, name: str | None = None,
                     cpus: str | None = None) -> tuple[int, str]:
         """Run a shell command (e.g. the test suite) in a throwaway agent container. No credentials.
-        `name` makes the container unique per job (so `stop_command(name)` can kill it)."""
-        name = (self._command_container(name) if name
-                else f"koi-verify-{os.getpid()}-{abs(hash(str(repo))) % 10**8}")
+        `name` is the job (so `stop_command(name)` can kill it); what an earlier koi process left of it is removed."""
+        job = name or f"cmd-{os.getpid()}-{secrets.token_hex(4)}"
         command, extra = _container_command(command)
-        args = ["docker", "run", "--rm", "--name", name, "--user", f"{os.getuid()}:{os.getgid()}",
+        args = [*containers.labels(self.owner, job), "--user", f"{os.getuid()}:{os.getgid()}",
                 "-v", f"{repo}:{ROOT}/repo", "-w", f"{ROOT}/repo", "-e", "HOME=/tmp", *extra,
                 "--cpus", cpus or self.cfg.cpus, "--memory", self.cfg.memory, self.cfg.image, "bash", "-lc", command]
+        if name:
+            containers.remove_leftover_commands(self.owner, job)
+        container = containers.container_name("koi-verify-", self.owner, job)
+        code, output, conflict = self._run_container(container, job, args, timeout_s)
+        if conflict:  # Docker works, only the name is taken: clear our leftover and try once more under a free name
+            containers.remove_leftover_commands(self.owner, job)
+            code, output, _ = self._run_container(containers.fresh(container), job, args, timeout_s)
+        return code, output
+
+    def _run_container(self, container: str, job: str, args: list[str], timeout_s: int) -> tuple[int, str, bool]:
+        """(exit code, output, name conflict) of one `docker run --rm`."""
+        container = containers.claim(container, self.owner, job)
         try:
-            proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout_s)
-            return proc.returncode, (proc.stdout + proc.stderr)[-6000:]
+            if self._stopping:  # after the claim, so `stop_commands` sees every command that gets past this
+                return 137, "koi is stopping", False
+            proc = subprocess.run(["docker", "run", "--rm", "--name", container, *args],
+                                  capture_output=True, text=True, timeout=timeout_s)
+            conflict = proc.returncode == 125 and runner_health.is_name_conflict(proc.stderr)
+            return proc.returncode, (proc.stdout + proc.stderr)[-6000:], conflict
         except subprocess.TimeoutExpired:
-            subprocess.run(["docker", "rm", "-f", name], capture_output=True)
-            return 124, f"timed out after {timeout_s}s"
+            containers.remove(container)
+            return 124, f"timed out after {timeout_s}s", False
+        finally:
+            containers.release(container)
 
 
 def image_dir() -> Path:

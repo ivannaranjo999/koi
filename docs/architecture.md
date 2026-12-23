@@ -16,6 +16,7 @@
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
 | `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `checks.py`, `verdicts.py` | run lifecycle, stage outcomes, full check, verdicts |
 | `engine_parts/builder.py` | `BuilderMixin`: what happens after a lean builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
+| `runners/containers.py` | container names, ownership labels and removal of leftover containers (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |

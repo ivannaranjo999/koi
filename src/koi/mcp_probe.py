@@ -14,6 +14,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import asdict, dataclass, field, fields
 from datetime import datetime, timezone
 from typing import Any, Callable, Mapping
@@ -167,7 +168,7 @@ def _kill(proc: Any, runner_kind: str, cname: str) -> None:
 
 def _probe_stdio(server: Any, secrets: Mapping[str, str], runner_kind: str, image: str,
                  deadline: float, popen: Callable, info: ProbeResult) -> None:
-    cname = re.sub(r"[^A-Za-z0-9_.-]", "-", f"koi-mcp-probe-{server.name}-{os.getpid()}")
+    cname = re.sub(r"[^A-Za-z0-9_.-]", "-", f"koi-mcp-probe-{server.name}-{os.getpid()}-{uuid.uuid4().hex[:6]}")
     argv, env = _stdio_argv_env(server, secrets, runner_kind, image, cname)
     try:
         proc = popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,

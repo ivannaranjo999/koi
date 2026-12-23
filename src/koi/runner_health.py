@@ -9,6 +9,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import secrets
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -48,9 +49,16 @@ _TABLE = (
 _PERMISSION_HINT = "add your user to the docker group"
 
 
+def is_name_conflict(text: str) -> bool:
+    """Docker's `Conflict. The container name "/x" is already in use by container ...`: Docker itself works; the
+    name is held by a leftover or by another job (T-458)."""
+    low = (text or "").lower()
+    return "the container name" in low and "is already in use" in low
+
+
 def classify(text: str) -> InfraProblem | None:
     low = (text or "").lower()
-    if not low.strip():
+    if not low.strip() or is_name_conflict(low):
         return None
     kind = hint = None
     if "permission denied" in low and "docker.sock" in low:
@@ -102,7 +110,7 @@ def _tail(text: str) -> str:
 
 def probe(image: str, run=None, timeout: int = 60) -> tuple[bool, str]:
     run = run or subprocess.run
-    name = f"koi-probe-{os.getpid()}"
+    name = f"koi-probe-{os.getpid()}-{secrets.token_hex(3)}"  # the pid survives a self-restart
     try:
         proc = run(["docker", "run", "--rm", "--name", name, "--network", "bridge", image, "true"],
                    capture_output=True, text=True, timeout=timeout)

@@ -318,16 +318,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""
         self.stop_runs(pause=False)
-        stop = getattr(self.runner, "stop_command", lambda name: None)
-        self.background.cancel_all(lambda key: stop(key.replace("merge:", "merge-", 1).replace("rules:", "merge-", 1))
-                                   if not key.startswith(("refresh:", "sweep:")) else None)
-        for tid in list(self._refreshing):
-            shutil.rmtree(self.cfg.runs_dir / f"integrate-{tid}", ignore_errors=True)
-        self._refreshing.clear()
-        self._sweep_jobs.clear()
-        for c in self._merges.values():  # tickets stay ready_to_merge: the next start merges them again
-            shutil.rmtree(c["ws"], ignore_errors=True)
-        self._merges.clear()
+        self.stop_background()
         self.notify("koi stopped", push=False)
 
     def stop_runs(self, pause: bool = True) -> int:

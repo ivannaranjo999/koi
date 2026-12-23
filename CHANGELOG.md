@@ -2,6 +2,7 @@
 
 ## Unreleased
 - T-407: the planner works alone by default: it interviews itself, writes its guesses as assumptions into the ticket and goes on. Only a question where a wrong guess is costly or permanent makes that one ticket wait for you, with one notification (it says how to answer: `koi retry T-3 --note "…"`) and no timeout. An answer that differs from the default sends the ticket back to the planner, or files a follow-up ticket when the work is already done (docs/workflow.md).
+- T-458: fixed a false "Docker cannot start containers" alert after koi restarted itself during merge tests. koi now stops its own test containers (merge tests, full checks, sweeps) when it stops or restarts, removes a leftover one before the same job starts, and never treats a taken container name as a broken Docker. Container names now include the project and koi install, so two projects with the same ticket or run number no longer collide.
 - T-451: the `koi-kai` container for kAI (nothing opens it yet): Claude Code in tmux with `~/.koi` (writable) and every project's repository (read-only), `.env` files and their backups hidden, and a guard that stops the container when a hidden file under `~/.koi` can be read. `koi down` stops it; `koi system uninstall` also removes its image and volume. The dashboard container is recreated once: it now shares the docker volume `koi-kai-run` (docs/kai.md).
 
 ## v0.10.31 (2026-12-23)
