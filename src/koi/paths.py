@@ -159,6 +159,11 @@ def deploys_dir(name: str) -> Path:
     return project_state_dir(name) / "deploys"
 
 
+def remote_data_dir(name: str) -> Path:
+    """Fetched copies of `data.remote`: remote-data/<source>/{current,new,run}/ (`koi.remote_data`), mode 700."""
+    return project_state_dir(name) / "remote-data"
+
+
 def history_json(name: str) -> Path:
     """The supervisor's git snapshot for the dashboard (which cannot see the repo from Docker)."""
     return project_state_dir(name) / "history.json"
