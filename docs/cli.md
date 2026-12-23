@@ -30,7 +30,7 @@ ids can be written `T-143`, `t143` or `143`.
 
 | Command | What it does |
 |---|---|
-| `koi project ls` · `new NAME --idea "…"` · `add PATH` | Projects. `new` creates a git repo under `projects_root`; `add` sets up an existing repo (same questions and flags as `koi init`). |
+| `koi project ls` · `new NAME --idea "…"` · `add PATH` | Projects. `new` creates a git repo under `projects_root`; `add` sets up an existing repo with short questions, without kAI (same flags as `koi init`). |
 | `koi config` · `get\|set\|unset KEY [VALUE]` · `ls [--group G] [--place P]` · `edit [FILE]` · `path` | Show and change settings safely; `ls` groups them by [place](settings.md#the-six-places) (an interactive menu without arguments; see [settings](settings.md)) |
 | `koi workflow show` · `edit` · `preset standard\|lean\|solo\|strict\|docs-only` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
 | `koi role ls` · `edit NAME` · `diff NAME` · `reset NAME [--yes]` | Per-project role prompts: list built-in, override and custom roles, edit one in `$EDITOR` (copies the built-in first), show its diff, or reset it ([roles](roles.md)) |
@@ -62,7 +62,7 @@ ids can be written `T-143`, `t143` or `143`.
 
 | Command | What it does |
 |---|---|
-| `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for an existing repo: asks short questions, checks the setup, prints NEXT STEPS, then lists detected data paths to confirm ([data](data.md); `--yes` accepts them) ([getting started](getting-started.md)) |
+| `koi init [repo] [--yes] [--auto-merge] [--verify CMD] [--branch B] [--runner docker\|local]` | Set up koi for a repo, also an empty one: registers it with what koi detects, then opens [kAI](kai.md#setup-mode-koi-init) to set up the rest in a chat. When kAI cannot start it asks short questions, checks the setup, prints NEXT STEPS and lists detected data paths to confirm ([data](data.md)). `--yes`: no questions and no AI, accepts what koi detects, data paths included ([getting started](getting-started.md#koi-init)) |
 | `koi release [--version X.Y.Z]` | Release the work branch now: version bump, changelog, `Release vX.Y.Z` commit, verify, fast-forward the release branch, tag, push ([merging](merging.md)) |
 | `koi doctor` | Check the setup and say what to fix: Docker, the agent image, the Claude token, MCP servers (a real probe), skills, routines, CI runtimes, runtime parity, every ticket file's header. For each other tool the project, a stage or `fallback_tool` uses (e.g. codex) it checks that the binary is in the agent image (on PATH with the local runner) and the login is set (`OPENAI_API_KEY` or `codex login`), and gives the exact fix |
 | `koi update [--version X.Y.Z]` | Update koi (installed by install.sh) ([getting started](getting-started.md#update)) |

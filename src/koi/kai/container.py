@@ -212,6 +212,17 @@ def has_session() -> bool:
     return _docker("exec", CONTAINER, "tmux", "has-session", "-t", f"={SESSION}").returncode == 0
 
 
+def new_window(name: str, prompt: str) -> None:
+    """Open a window in the session that starts a new chat with `prompt`; attached terminals switch to it.
+
+    tmux runs a command given as several arguments directly, without a shell, so `prompt` is never shell text. It
+    would only read a `;` at the very end as its own separator. `name` is a project name (letters, digits, `._-`)."""
+    p = _docker("exec", CONTAINER, "tmux", "new-window", "-t", f"={SESSION}:", "-n", name,
+                "bash", f"{SRC}/koi/kai/session.sh", "chat", prompt.rstrip("; \n") + "\n")
+    if p.returncode != 0:
+        raise RuntimeError(f"could not open a new chat in kAI: {p.stderr.strip()[-300:]}")
+
+
 def attach() -> int:
     """Connect this terminal to the session until the user leaves it; docker's exit code."""
     return subprocess.run(["docker", "exec", "-it", CONTAINER, "tmux", "attach", "-t", SESSION]).returncode

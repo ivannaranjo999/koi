@@ -17,7 +17,7 @@ def _args_init(s, verb_note: str = "") -> None:
     s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
     s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
     s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
-    s.add_argument("-y", "--yes", action="store_true", help="don't ask: accept the detected defaults")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask and don't open kAI: accept the detected defaults, no AI")
     s.set_defaults(fn=cli.cmd_init)
 
 
