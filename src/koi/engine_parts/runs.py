@@ -201,9 +201,9 @@ class RunsMixin:
                 self.stage_brain(tid, out / "brain", role)
                 stage = self._stage(t)
                 if role == "builder":
-                    self._after_builder(t, result, workdir)
+                    self._after_builder(t, result, workdir, run["id"])
                 elif role in BUILD_ROLES:
-                    self._after_coding(t, result, workdir)
+                    self._after_coding(t, result, workdir, run["id"])
                 elif role == "planner":
                     self._after_planner(t, result, workdir)
                 elif role == "reviewer":

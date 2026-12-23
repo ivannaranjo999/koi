@@ -1,9 +1,16 @@
 """Tickets that ship together (`ships_with`) merge as one group: all ready, one workspace, one verify, one push."""
 
+import pytest
+
 from koi import gitops
 
 from conftest import git, write_result
 from test_engine import make_engine, run_until_quiet
+
+
+@pytest.fixture(autouse=True)
+def no_proof_gate(cfg):
+    cfg.proof.mode = "off"  # these agents leave no proof; the gate has its own tests
 
 
 def _with_remote(cfg, tmp_path):

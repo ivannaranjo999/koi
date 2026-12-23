@@ -120,7 +120,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 has_stages: bool = False, has_code_skeleton: bool = False,
                 mcp_servers: Sequence[tuple[str, str]] = (), solo: bool = False,
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
-                followups: bool = False, continued: bool = False) -> str:
+                followups: bool = False, continued: bool = False,
+                proof: tuple[str, str] | None = None) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     if has_summary:
@@ -164,6 +165,14 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         f"- {root}/out/handoff.md",
         f"- {root}/out/result.json",
     ]
+    if proof is not None:  # (run_command, url), coding runs with proof on: other prompts stay byte for byte
+        run_command, url = proof
+        lines += ["", "Proof before review: run what you changed like a user and save the output in out/proof/ "
+                      '(screenshots in out/shots/ count); or set "no_proof": "<why>" in result.json.']
+        if run_command:
+            lines.append(f"How to run the product: `{run_command}`")
+        if url:
+            lines.append(f"Page to check: {url} (koi-shot)")
     if solo:  # only for solo-lane tickets: other prompts stay byte for byte
         lines += ["", "Solo lane: this ticket is small and not sensitive, so you plan, build and test it yourself and "
                       "no reviewer follows. Keep the change minimal. If the scope turns out bigger or sensitive, stop "

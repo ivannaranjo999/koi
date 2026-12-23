@@ -13,7 +13,7 @@ from koi.engine_parts.common import CODING_ROLES, RISKS, _brain_areas, _coding_c
 
 
 class BuilderMixin:
-    def _after_builder(self, t: Ticket, result: dict, workdir: Path) -> None:
+    def _after_builder(self, t: Ticket, result: dict, workdir: Path, run_id: int) -> None:
         t = self.board.get(t.id)
         self._keep_summary(workdir)
         tickets = any((workdir / "out" / "tickets").glob("*.md"))
@@ -30,7 +30,7 @@ class BuilderMixin:
                              "builder wrote ticket files for a ticket that is already planned; ignored", t.id)
         meta = self._plan_meta(t, result, t.role if t.role in CODING_ROLES else "programmer")
         self.board.update(t.id, **meta)
-        self._after_coding(self.board.get(t.id), result, workdir, "builder")
+        self._after_coding(self.board.get(t.id), result, workdir, run_id, "builder")
 
     def _has_plan(self, t: Ticket) -> bool:
         """Re-planned, or a planner left a handoff (from before a switch to lean): built, never split."""

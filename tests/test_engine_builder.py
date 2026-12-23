@@ -29,6 +29,8 @@ def builder_agent(seen, split=None, verdicts=None, extra=None):
         (repo / "feature.py").write_text(f"print({spec.run_id})\n")
         git("add", ".", cwd=repo)
         git("commit", "-q", "-m", f"{spec.ticket_id}: feature", cwd=repo)
+        (spec.workdir / "out" / "proof").mkdir(parents=True, exist_ok=True)
+        (spec.workdir / "out" / "proof" / "run.txt").write_text("$ python feature.py\n1\n")
         write_result(spec, {"status": "success", "summary": "built", **(extra or {})}, "# built\n")
     return script
 

@@ -20,6 +20,7 @@
 | `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |
 | `engine_parts/queue_state.py` | merge and release holds, the queue snapshot |
 | `merge_queue.py` | order of waiting checks and ready merges (pure) |
+| `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
 | `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
