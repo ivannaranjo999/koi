@@ -2,16 +2,8 @@
 from __future__ import annotations
 
 import sys
-from types import SimpleNamespace
 
 from koi import cli, deploy_jobs, deploys, textfmt
-
-
-def rows(cfg) -> list[tuple[SimpleNamespace, dict]]:
-    """The open failures, shaped like `ops.open_human_actions`: (ticket, action)."""
-    if not cfg.deploy:
-        return []
-    return deploy_jobs.todo_rows(cfg, cli._stores(cfg)[0])
 
 
 def handles(args) -> bool:

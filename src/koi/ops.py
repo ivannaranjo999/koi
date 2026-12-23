@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from typing import Any
 
 from koi import brain as brain_mod
-from koi import deploy_jobs, gates, gitops, human_actions, mcp_report, tool_update
+from koi import gitops, human_actions, mcp_report, needs
 from koi import pause as pause_mod
 from koi import pause_check
-from koi import times
+from koi import textfmt, times
 from koi import tool_hold
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
@@ -182,6 +181,10 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow)
     waiting_ids = {t.id for t in waiting}
     all_t = tickets
+    if mine := needs.items(cfg, store, all_t):
+        lines.append(f"Needs you ({len(mine)}):")  # above the tickets: Telegram cuts a long reply
+        lines += [f"  {n.ticket} {n.id + ' ' if n.id else ''}{'[blocking] ' if n.kind == 'action' and n.waits else ''}"
+                  f"{textfmt.clip(n.text, 200)}  ({n.chat or n.command})" for n in mine]
     if not all_tickets:
         tickets = [t for t in tickets if t.status != "done"]
     if not tickets:
@@ -211,14 +214,6 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     if any(tot[k]["count"] for k in CONFLICT_KINDS[1:]):
         lines.append("merges: " + ", ".join(f"{k} {v['count']}" + (f" (${v['cost']:.2f})" if v["cost"] else "")
                                             for k, v in tot.items()))
-    mine = open_human_actions(board) + deploy_jobs.todo_rows(cfg, store) + tool_update.todo_rows(cfg)
-    gated = [t for t in all_t if gates.open_gate(t)]
-    if mine or gated:
-        lines.append("Needs you:")
-        lines += [f"  {t.id} {gates.wait_note(t)}  ({gates.commands(t, gates.open_gate(t))[0]})" for t in gated]
-        for t, a in mine:
-            lines.append(f"  {t.id} {a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}"
-                         f"  ({a['how'] if t.id in (deploy_jobs.TICKET, tool_update.TICKET) else 'koi todo done ' + t.id + ' ' + a['id']})")
     broken = board.broken()
     if broken:
         lines.append("broken tickets (koi skips them):")
@@ -388,11 +383,6 @@ def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
         # reach this folder (and apply it stale-safe) between the two steps.
         apply_brain(cfg, store, t)
     return set_status(board, t.id, "done", note)
-
-
-def open_human_actions(board: Board) -> list[tuple[Any, dict]]:
-    """(ticket, action) for every open human action of every ticket that is not done-and-clean."""
-    return [(t, a) for t in board.tickets() for a in human_actions.open_actions(t)]
 
 
 def resolve_human_action(board: Board, tid: str, action_id: str, apply: bool = False) -> str:

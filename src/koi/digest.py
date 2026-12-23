@@ -5,7 +5,7 @@ import datetime as dt
 import json
 from dataclasses import dataclass, field
 
-from koi import human_actions, times
+from koi import needs, times
 from koi.engine import active_statuses
 
 MAX_ITEMS = 8
@@ -21,7 +21,7 @@ class Digest:
     unreleased: int = 0
     cost: float = 0.0
     cost_by_role: list[dict] = field(default_factory=list)  # {role, runs, cost}
-    needs_you: list[dict] = field(default_factory=list)  # {id, text}
+    needs_you: list[dict] = field(default_factory=list)  # {id, text, command}, what holds work first
     resume_at: str | None = None  # ISO UTC, only when in the future
     first: list[dict] = field(default_factory=list)  # {id, title}
     week_pct: float | None = None
@@ -77,11 +77,8 @@ def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, sinc
     d.cost_by_role = [{"role": r["role"], "runs": r["runs"], "cost": float(r["cost"] or 0)}
                       for r in store.cost_by_role(since.isoformat())]
 
-    for t in tickets:
-        for a in human_actions.open_actions(t):
-            d.needs_you.append({"id": t.id, "text": str(a.get("what", ""))})
-        if t.status == "needs_human":
-            d.needs_you.append({"id": t.id, "text": "needs a decision"})
+    d.needs_you = [{"id": n.ticket, "text": times.localize(n.text), "command": n.command}
+                   for n in needs.items(cfg, store, tickets)]
 
     until = _aware(store.get("paused_until"))
     if until and until > now:
@@ -121,10 +118,10 @@ def _short(s: str, n: int = 70) -> str:
     return s if len(s) <= n else s[: n - 3] + "..."
 
 
-def _items(rows: list[dict], key: str, cap: int = MAX_ITEMS) -> list[str]:
-    out = [f"  {r['id']} {_short(r[key])}" for r in rows[:cap]]
+def _items(rows: list[dict], key: str, cap: int = MAX_ITEMS, where: str = "") -> list[str]:
+    out = [f"  {r['id']} {_short(r[key])}" + (f" -> {r['command']}" if r.get("command") else "") for r in rows[:cap]]
     if len(rows) > cap:
-        out.append(f"  +{len(rows) - cap} more")
+        out.append(f"  +{len(rows) - cap} more{where}")
     return out
 
 
@@ -137,7 +134,7 @@ def render(d: Digest) -> str:
     roles = ", ".join(f"{r['role']} ${r['cost']:.2f}" for r in d.cost_by_role[:4])
     L.append(f"Cost: ${d.cost:.2f}" + (f" ({roles})" if roles else ""))
     L.append(f"Needs you ({len(d.needs_you)}):" + ("" if d.needs_you else " nothing"))
-    L += _items(d.needs_you, "text", 3)
+    L += _items(d.needs_you, "text", 3, " (koi todo)")
     L.append("Next: " + (f"koi resumes {fmt(d.resume_at)}" if d.resume_at else "not waiting"))
     L.append("Runs first:" + ("" if d.first else " nothing"))
     L += _items(d.first, "title", 2)

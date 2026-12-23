@@ -24,6 +24,14 @@
   <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
 </header>
 
+<dialog id="picView" class="picview" aria-labelledby="picName">
+  <div class="pichd"><span id="picName" aria-live="polite"></span>
+    <button id="picPrev" type="button" aria-label="Previous picture">←</button>
+    <button id="picNext" type="button" aria-label="Next picture">→</button>
+    <a id="picLink" target="_blank" rel="noopener">Full size</a>
+    <button id="picClose" type="button" autofocus>Close</button></div>
+  <div class="picstage" id="picStage"><img id="picImg" alt=""><p id="picMsg" hidden>This picture is not there any more: koi removes old run files.</p></div>
+</dialog>
 <dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">
   <div class="row"><h2 id="speedH" style="margin:0">Why this speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
   <p id="speedText" class="speedtext"></p>
@@ -58,6 +66,7 @@
       <p id="questionsErr" class="muted small" role="status"></p>
       <p id="gatesErr" class="muted small" role="status"></p>
       <div id="gatesList"></div>
+      <div id="holdsList"></div>
       <div id="questionsList"></div>
       <div id="deploysList"></div>
       <div id="needsList"></div>

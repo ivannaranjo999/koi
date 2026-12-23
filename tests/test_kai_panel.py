@@ -121,3 +121,15 @@ def test_the_terminal_can_write_the_clipboard_but_not_read_it():
 def test_links_open_only_with_a_modifier_key():
     js = (assets.STATIC / "js" / "kai.js").read_text()
     assert "registerLinkProvider" in js and "if (e.ctrlKey || e.metaKey) window.open(" in js and "noopener" in js
+
+
+def test_screenshot_paths_open_in_the_picture_viewer():
+    js = (assets.STATIC / "js" / "pictures.js").read_text()
+    assert assets.JS_PARTS.index("pictures.js") < assets.JS_PARTS.index("kai.js")
+    assert "kaiPictures(term, y)" in KAI_JS and "innerHTML" not in js
+    page = (assets.STATIC / "index.html").read_text()
+    for name in set(re.findall(r'\$\("#(pic\w+)"\)', js)):
+        assert f'id="{name}"' in page
+    path = re.search(r"const PIC_PATH = /(.*)/gi;", js)[1].replace(r"\/", "/")
+    found = re.search(path, "~/.koi/state/projects/shop/runs/01996-T-475-uiux/out/shots/home-1280.png (53KB)")
+    assert found.groups() == ("shop", "1996", "home-1280.png")

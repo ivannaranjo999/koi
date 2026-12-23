@@ -35,8 +35,8 @@ function syncIdeaMode(){
   $("#ideaHint").textContent = isNew? "koi creates a new git repository and starts planning." : "";
 }
 
-// What waits for the person in one project: planner questions and blocks, approval gates and failed deploys.
-function needCount(p){ return ((p.counts||{}).needs_human||0) + (p.waiting_ok||0) + (p.failed_deploys||0); }
+// What waits for the person in one project: every item of `koi todo` (koi.needs), the rows of Needs you.
+function needCount(p){ return p.needs_you||0; }
 
 function renderProjects(o){
   const box = $("#projects"); box.replaceChildren();
@@ -155,7 +155,6 @@ function renderHome(o){
   const st = $("#homeState"), sup = o.supervisor, on = sup && sup.running;
   const runs = o.projects.reduce((n,p)=>n+(p.active||[]).length,0);
   const need = o.projects.reduce((n,p)=>n+needCount(p),0);
-  const noun = o.projects.some(p=>p.failed_deploys) ? "thing" : "ticket";  // a failed deploy is not a ticket
   let txt, cls = "ok";
   if (!on){ txt = "koi is not running. Start it with koi up -d."; cls = "bad"; }
   else if (o.projects.length && o.projects.every(p=>p.paused)){ txt = "Paused by you. Nothing new starts until you resume."; cls = "warn"; }
@@ -164,7 +163,7 @@ function renderHome(o){
   else if (runs) txt = `Running: ${runs} agent${runs===1?"":"s"} working.`;
   else if (o.projects.length && o.projects.every(p=>p.state==="idle")) txt = "Idle: no more work. Send an idea to start again.";
   else txt = "Running: ready for work.";
-  if (on && need && !(speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap") && !(speedOf(o) && o.speed.paused)) txt += ` ${need} ${noun}${need===1?"":"s"} need${need===1?"s":""} you.`;
+  if (on && need && !(speedOf(o) && SPEED_WARN.has(o.speed.cause) && o.speed.cause !== "same_file_cap") && !(speedOf(o) && o.speed.paused)) txt += ` ${need} thing${need===1?"":"s"} need${need===1?"s":""} you.`;
   st.className = "statline "+cls; fill(st, ...timeNodes(txt));
   const d = state.project, nx = $("#homeNext"), rl = $("#homeRel");
   nx.replaceChildren(); rl.replaceChildren();
