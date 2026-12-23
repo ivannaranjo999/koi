@@ -35,7 +35,7 @@ def cmd_workflow_show(args) -> int:
     name = cli._project_name(args)
     present, raw = settings.read_path("project", name, ["workflow"])
     if not present or raw is None:
-        source = "the default (standard; the file has no workflow: key)"
+        source = "the default (lean; the file has no workflow: key)"
     elif isinstance(raw, str):
         source = f"the preset {raw}"
     else:
