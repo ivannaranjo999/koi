@@ -2,15 +2,18 @@
 
 import datetime as dt
 import json
+import types
 
 import pytest
 
-from koi import config as config_mod, effort, effortstats, modelstats, settings
+from koi import config as config_mod, effort, effortstats, modelstats, release, settings
 from koi.executors.claude import ClaudeExecutor
 from koi.executors.codex import CodexExecutor
+from koi.release import ask_model  # the real one: conftest replaces `release.ask_model` in every test
 from koi.runners import RunSpec
 from koi.store import Store
-from koi.views import models as models_view
+from koi.views import models as models_view, ticket as ticket_view
+from koi.web.api_board import run_row
 from test_engine import happy_agent, make_engine
 from test_modelstats import test_old_database_is_migrated as migrated
 
@@ -140,3 +143,26 @@ def test_models_view_shows_effort_and_suggestion(tmp_path, cfg):
 def test_old_database_gets_the_column(tmp_path):
     migrated(tmp_path)
     assert Store(tmp_path / "old.db").runs()[-1]["effort"] is None
+
+
+def test_release_model_call_uses_low_effort(monkeypatch):
+    calls = []
+
+    def fake_run(argv, **kw):
+        calls.append(argv)
+        return types.SimpleNamespace(stdout='{"result": "ok"}')
+
+    monkeypatch.setattr(release.subprocess, "run", fake_run)
+    assert ask_model("hi", "haiku") == "ok"
+    argv = calls[0]
+    assert argv[argv.index("--effort") + 1] == "low"
+
+
+@pytest.mark.parametrize("level,shown", [
+    ("high", "last run sonnet, high effort: why"), ("default", "last run sonnet: why"), (None, "last run sonnet: why")])
+def test_ticket_views_show_the_effort_of_a_run(cfg, level, shown):
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("X", role="programmer")
+    rid = e.store.add_run(t.id, "programmer", "sonnet", effort=level, model_reason="why")
+    assert run_row(e.store.run(rid))["effort"] == level
+    assert shown in ticket_view.render(cfg, e.board, e.store, t.id)
