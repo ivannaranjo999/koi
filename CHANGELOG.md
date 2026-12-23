@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.10.23 (2026-12-23)
+
 - T-423: new settings `runner.app_command` and `runner.app_url`: the Docker runner starts the project's app inside the agent container before each agent run, so the agent can open it with `koi-shot` (no port is published; docs/data.md).
 - T-364: `koi system brain maintain` (and the periodic brain upkeep) ignores `[[links]]` inside code and corrects the paths of moved or renamed files in the map notes from git, without AI; only paths with no single clear target still need attention. It now lists each fix, and role prompts tell agents to update notes that name files they move or delete.
 
