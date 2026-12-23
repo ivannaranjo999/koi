@@ -26,6 +26,10 @@ koi also checks sizes itself (plain code and git, no AI; `src/koi/codesize.py`).
 
 The planner investigates first (T-392): for bugs and unexplained breakage the planner reproduces the problem, reads logs and recent commits, and writes the root cause with evidence to `out/investigation.md`; koi copies it into the ticket as `## Investigation` (a re-plan replaces it). It then plans the fix (with a regression test that fails before the fix), splits per cause, or, if it cannot reproduce, plans diagnostics instead of a guessed fix. With `"resolution": "not_a_bug"` in its result and no new tickets, the ticket goes straight to `done` with `resolution: not_a_bug` (a decision and a notification are recorded; reopen it if you disagree).
 
+## Proof before merge
+
+Coding agents (programmer, uiux) run what they changed the way a user would and leave the output in `out/proof/` (text or images; screenshots in `out/shots/` count too). koi will keep it per ticket in `~/.koi/state/projects/<n>/proofs/<ticket>/` (`proof.json` lists the runs, each file with its on-disk name `stored` = `r<run>-<name>`; at most 12 files per run, text cut at 64 KB, images over 2 MB skipped). Work with nothing a user can run gives a `no_proof` reason in `result.json` (or the ticket's front matter) instead. The `proof.mode` (`require`, `warn`, `off`), `proof.run_command` and `proof.url` settings say how strict to be and how to run the product; see the settings table. The store is `src/koi/proof.py`; the review gate and the display come in later tickets.
+
 ## Bring your own setup
 
 `koi init` and `koi project add` look at your repository and machine (no network, no AI) and print a `Detected:` block. Interactive questions use these as defaults; `--yes` or a non-terminal uses them without asking. Explicit flags (`--verify`, `--branch`, `--runner`, `--name`) always win.

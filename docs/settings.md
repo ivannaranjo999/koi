@@ -169,6 +169,9 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `code.max_file_lines` | int | `400` | ≥ 0 | no | project and machine-wide | files a ticket grows past this get a note for the reviewer (0 = off) |
 | `code.max_test_file_lines` | int | `800` | ≥ 0 | no | project and machine-wide | the same limit for test files (0 = no limit) |
 | `code.size_exclude` | list_str | `["*.lock", "**/*.lock", package-lock.json, "**/package-lock.json", "*.min.*", "**/*.min.*", vendor/**, "**/vendor/**", node_modules/**, dist/**, build/**, "**/migrations/**", "*.md", "**/*.md", "*.json", "**/*.json", "*.csv", "**/*.csv", "*.svg", "**/*.svg"]` |  | no | project and machine-wide | globs the size check ignores (lockfiles, vendored code, markdown, json, ...) |
+| `proof.mode` | enum | `require` | require \| warn \| off | no | project and machine-wide | how strict the review gate is: require, warn or off (the gate itself arrives with the engine change) |
+| `proof.run_command` | str | `""` |  | no | project and machine-wide | how a user runs the product (agents use it to produce proof) |
+| `proof.url` | str | `""` |  | no | project and machine-wide | page to screenshot once run_command serves it |
 | `mcp.servers` | map | `{}` |  | no | project and machine-wide | MCP servers by name (stdio: command + args; http/sse: url; env, secret_env = variable NAMES, headers, secret_headers = header -> variable NAME, description, enabled, writes_outside_repo, approved_stages). A workflow stage uses them with `mcp:`; secret values stay in the .env files. A project's entry for a server name overrides the machine-wide one. Edit with `koi config edit` |
 | `mcp.health_interval_min` | int | `30` | ≥ 0 | no | project and machine-wide | background MCP health check every N minutes (0 = none) |
 | `mcp.health_cache_s` | int | `300` | ≥ 0 | no | project and machine-wide | a health result younger than this many seconds is reused |
