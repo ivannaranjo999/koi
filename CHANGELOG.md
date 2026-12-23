@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.10.21 (2026-12-23)
+- T-315: the dashboard ticket drawer links a pull request only when its address starts with `http://` or `https://`; any other value (such as `javascript:`) is shown as plain text.
+
 ## v0.10.20 (2026-12-23)
 
 - T-417: ticket proof is now visible: `koi show` has a Proof section, the dashboard ticket view shows proof images and text (or why there is none), and board cards carry a `proof` / `no proof` badge.
