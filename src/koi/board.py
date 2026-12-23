@@ -30,7 +30,7 @@ STATUSES = (
 )
 KINDS = ("feature", "bug", "chore")  # `kind:` in front matter; missing or unknown reads as feature
 OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated",
-         "integrated", "conflict_with_base")
+         "started_from", "integrated", "conflict_with_base")
 
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 _ID = re.compile(r"^T-(\d+)")
@@ -98,6 +98,12 @@ class Ticket:
     @property
     def status(self) -> str:
         return str(self.meta.get("status", "backlog"))
+
+    @property
+    def origin(self) -> str:
+        """The stage whose rules apply: `backlog` for a ticket shown in Building because a coding role started on
+        it from Ideas (`started_from`, set by `start_run`), else its status (also after a hand edit of the status)."""
+        return str(self.meta.get("started_from") or self.status) if self.status == "in_progress" else self.status
 
     @property
     def kind(self) -> str:
@@ -321,6 +327,8 @@ class Board:
     def update(self, tid: str, log: str | None = None, **changes: Any) -> Ticket:
         """Re-read the ticket from disk (a human may have edited it), apply changes, save."""
         t = self.get(tid)
+        if "status" in changes:  # `started_from` is only true until the ticket is moved again
+            t.meta.pop("started_from", None)
         for key, value in changes.items():
             if key == "status" and value not in self.statuses:
                 raise ValueError(f"unknown status {value!r}")

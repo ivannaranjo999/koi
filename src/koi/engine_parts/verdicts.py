@@ -213,7 +213,9 @@ class VerdictsMixin:
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 
     def _needs_human(self, t: Ticket, why: str, return_to: str | None = None) -> None:
-        self.board.update(t.id, status="needs_human", return_to=return_to or t.status, log=f"needs human: {why}")
+        if return_to in (None, t.status):
+            return_to = t.origin  # started from Ideas: back to Ideas, where it may still be split
+        self.board.update(t.id, status="needs_human", return_to=return_to, log=f"needs human: {why}")
         self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ koi retry {t.id} | koi show {t.id}", t.id,
                     kind="needs_human")
-        self._decide("needs_human", "human", why, t.id, {"return_to": return_to or t.status})
+        self._decide("needs_human", "human", why, t.id, {"return_to": return_to})

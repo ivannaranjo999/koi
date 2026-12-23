@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-457: a ticket moves to Building as soon as a role that writes code starts on it from Ideas (the `lean` workflow's builder, or a custom workflow), so the board, `koi ls`, `koi status`, the queue and Telegram agree; a planner's ticket stays in Ideas (docs/workflow.md).
 - T-450: first part of kAI, the assistant for using koi: its home folder `~/.koi/kai` (brief and Claude Code settings that pre-approve only read-only koi commands) and the machine-wide setting `kai.model` (default `opus`). koi's docs now ship in the installed package (docs/kai.md).
 
 ## v0.10.30 (2026-12-23)
