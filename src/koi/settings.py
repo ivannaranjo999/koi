@@ -194,7 +194,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "mode": ("enum", "billing", "subscription (your Claude plan) or api (ANTHROPIC_API_KEY)",
                  {"choices": ("subscription", "api")}),
         "max_parallel": ("int", "billing", "agents at once for this project", {"min": 1}),
-        "reserve_for_me": ("float", "billing", "subscription: share of each usage window kept for you",
+        "reserve_for_me": ("float", "billing", "subscription: share of each usage window kept for you."
+                           " At this line no agent starts and koi stops the running ones; their work is saved and goes on after the reset",
                            {"min": 0, "max": 1}),
         "pace": ("enum", "billing", "subscription: even spreads the 5-hour session and the week, session or week paces only that one, burst uses it as fast as possible",
                  {"choices": ("even", "session", "week", "burst")}),
