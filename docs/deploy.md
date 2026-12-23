@@ -4,7 +4,7 @@
 
 ## Settings
 
-Each environment is one entry under `commands.deploy` in the project's own file. Open it with `koi config edit -p NAME`:
+Each environment is one entry under `commands.deploy` in the project's own file. Open it with `koi -p NAME config edit`:
 
 ```yaml
 commands:
@@ -34,9 +34,9 @@ No environments means no deploys. A name starts with a letter or digit; quote a 
 See what is set:
 
 ```sh
-koi config ls -p NAME --place commands   # one line per environment: "dev: after merge: ssh myserver deploy.sh dev"
-koi config get commands.deploy -p NAME   # everything, as JSON
-koi doctor                               # check "deploy"
+koi -p NAME config ls --place commands   # one line per environment: "dev: after merge: ssh myserver deploy.sh dev"
+koi -p NAME config get commands.deploy   # everything, as JSON
+koi -p NAME doctor                       # check "deploy"
 ```
 
 `koi doctor` lists the environments. It warns when an environment is set to `after: release` while `git.release` is `manual`, and when an environment has no `health`. It never runs a deploy or health command.

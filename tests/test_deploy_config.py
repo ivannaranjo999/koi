@@ -1,6 +1,8 @@
 """`commands.deploy` (T-460): parsing, loading, who may write it, listing, the doctor check."""
 import json
+import re
 import subprocess
+from pathlib import Path
 
 import pytest
 import yaml
@@ -175,6 +177,14 @@ def test_kai_texts_know_the_deploy_settings(tmp_path):
         assert "commands.deploy" in text and "config edit" in text
         later = [part.split(".")[0] for part in text.split("- Coming later")[1:]]
         assert not any("deploys" in part for part in later) and "Deploys and approval gates" not in text
+
+
+def test_the_commands_in_the_docs_parse():
+    text = (Path(__file__).parents[1] / "docs" / "deploy.md").read_text(encoding="utf-8")
+    commands = [c.strip() for c in re.findall(r"(?:^|`)koi ([^`#\n]*\bNAME\b[^`#\n]*)", text, re.M)]
+    assert len(commands) == 4
+    for command in commands:
+        assert cli._build_parser().parse_args(command.split()).project == "NAME", command
 
 
 # ------------------------------------------------------------------ doctor
