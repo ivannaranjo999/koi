@@ -186,7 +186,8 @@ class ScheduleMixin:
         return out
 
     def is_unmetered_by_claude(self, t: Ticket, role: str) -> bool:
-        """True when this ticket's next run uses a tool billed outside the Claude subscription (codex, local-ai)."""
+        """True when this ticket's next run uses an AI tool that is not claude, however it is billed: it never waits
+        for the Claude `/usage` gate, only for its own caps (`budget.tool_gate`)."""
         if self.is_command_role(role):
             return False
         try:
@@ -196,8 +197,8 @@ class ScheduleMixin:
 
     @staticmethod
     def _tool_unmetered(tool: str) -> bool:
-        """An AI tool that never uses the Claude subscription: paid by API or free (a local server)."""
-        return tool not in (executors.DEFAULT, "command") and executors.get(tool).needs.billing in ("api", "none")
+        """An AI tool that is not claude (its billing does not matter)."""
+        return tool not in (executors.DEFAULT, "command")
 
     def _tool_open(self, t: Ticket, tool: str) -> bool:
         """The tool's own caps (budget.tool_gate) allow another run; otherwise holds the ticket and says why once."""
@@ -213,7 +214,7 @@ class ScheduleMixin:
         return True
 
     def try_start_unmetered(self, t: Ticket, role: str) -> bool:
-        """Start a run on a non-Claude-billed tool if its own caps (budget.tool_gate) allow it."""
+        """Start a run on a tool other than claude if its own caps (budget.tool_gate) allow it."""
         return self._tool_open(t, self._tool(self._stage(t, role))) and self.try_start(t, role)
 
     @staticmethod

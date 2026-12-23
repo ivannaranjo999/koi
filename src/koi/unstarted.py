@@ -43,7 +43,9 @@ def _explain_ticket(sup, e, t, used: int, total: int | None) -> None:
     if now.status not in e.active:  # its start failed and koi moved it, e.g. to needs_human
         e._hold(f"status:{now.status}", f"is {now.status.replace('_', ' ')}: koi does not start it", t.id)
         return
-    if e.usage_paused() and not e.is_command_role(e.role_for(t)):
+    role = e.role_for(t)
+    own_caps = e.is_unmetered_by_claude(t, role)  # codex etc.: the project's usage gate is not what it waits for
+    if e.usage_paused() and not own_caps and not e.is_command_role(role):
         e._hold("usage_gate", e._usage_gate_text(), t.id, clears_when=e._usage_gate_when())
         return
     if sup._reserved.get(e.cfg.name):
@@ -58,7 +60,7 @@ def _explain_ticket(sup, e, t, used: int, total: int | None) -> None:
         e._hold("no_slot", tid=t.id, **limit_reasons.reason("no_slot", len(active), own_max))
         return
     scope = sup._gates.get(e.cfg.name)  # the budget that covers this project: (gate, its max_parallel, shared)
-    if scope:
+    if scope and not own_caps:
         gate, cap, shared = scope
         n = sup.running_total() if shared else len(active)
         if gate.allowed < cap and n >= gate.allowed:

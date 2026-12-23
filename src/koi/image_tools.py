@@ -31,11 +31,16 @@ def label_valid(label: str | None) -> bool:
         return False
 
 
-def tools_for(cfg) -> list[str]:
-    """Image tools one project config needs (`command`, `human` and unknown executors need none; `local-ai` needs codex)."""
+def config_tools(cfg) -> list[str]:
+    """Every tool a project config names: `tool`, `fallback_tool` and each stage's `tool` (repeats possible)."""
     names = [cfg.tool, getattr(cfg, "fallback_tool", "")]
     names += [getattr(s, "tool", None) for s in getattr(getattr(cfg, "workflow", None), "stages", [])]
-    return _ordered(CLI_OF.get(n, n) for n in names if n)
+    return [n for n in names if n]
+
+
+def tools_for(cfg) -> list[str]:
+    """Image tools one project config needs (`command`, `human` and unknown executors need none; `local-ai` needs codex)."""
+    return _ordered(CLI_OF.get(n, n) for n in config_tools(cfg))
 
 
 def needed_tools(cfgs, label: str | None) -> list[str]:
