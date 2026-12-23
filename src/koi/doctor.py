@@ -435,8 +435,8 @@ def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
     for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_ci, check_routines, check_issues, codesize.doctor_check):
         checks.extend(fn(cfg))
-    from koi import friction_doctor, mounts_doctor, parity
-    checks.extend(parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + friction_doctor.check_friction(cfg))
+    from koi import friction_doctor, local_probe, mounts_doctor, parity
+    checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + friction_doctor.check_friction(cfg))
     return checks
 
 
@@ -480,7 +480,9 @@ def check_issues(cfg: Config) -> list[Check]:
 
 
 def doctor(cfg: Config) -> tuple[str, int]:
+    from koi import local_probe
     checks = run_checks(cfg)
+    checks += local_probe.prompt_checks(cfg, checks)  # not in run_checks: the hourly health scan must not load a model
     bad = [c for c in checks if c.required and not c.ok]
     warn = sum(1 for c in checks if not c.ok and not c.required)
     lines = [table(checks), "",
