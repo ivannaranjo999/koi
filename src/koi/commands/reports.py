@@ -199,11 +199,13 @@ def cmd_jobs(args) -> int:
 def cmd_models(args) -> int:
     import json as _json
 
-    from koi import modelstats
+    from koi import damage_report, modelstats
 
     cfg = cli._cfg(args)
-    store, _ = cli._stores(cfg)
-    rep = modelstats.report(store, cfg)
+    store, board = cli._stores(cfg)
+    tickets = board.tickets()
+    rep = modelstats.report(store, cfg, harm=damage_report.harm(cfg, store, tickets))
+    rep["damage"] = damage_report.report(cfg, store, tickets)
     if args.role:
         rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
                "picks": [p for p in rep["picks"] if p["role"] == args.role]}

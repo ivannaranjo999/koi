@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from pathlib import Path
 from typing import Any
@@ -29,6 +30,8 @@ class BuilderMixin:
             self.store.event("builder_tickets_ignored",
                              "builder wrote ticket files for a ticket that is already planned; ignored", t.id)
         meta = self._plan_meta(t, result, t.role if t.role in CODING_ROLES else "programmer")
+        if "plan_touches" not in t.meta:  # the plan from before the first build run, [] = none; a build run lists
+            meta["plan_touches"] = list(t.touches)  # what it changed, and that never widens the plan (damage gate)
         self.board.update(t.id, **meta)
         self._after_coding(self.board.get(t.id), result, workdir, run_id, "builder")
 
@@ -84,4 +87,7 @@ class BuilderMixin:
         kind = normalize_kind(result.get("kind"))
         if kind and self.board.get(t.id).kind != "bug":  # a human's `bug` is never downgraded
             meta["kind"] = kind
+        cause = str(result.get("caused_by") or "").strip().upper()
+        if re.fullmatch(r"T-\d+", cause) and cause != t.id and not t.meta.get("caused_by"):
+            meta["caused_by"] = cause  # the merged ticket a bug comes from (damage_report)
         return meta
