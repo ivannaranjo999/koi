@@ -17,6 +17,12 @@ function machineField(s){
     el("div",{class:"ro"}, v, s.is_default?" (default)":""), s.help?el("div",{class:"help"},s.help+(s.readonly?" (read-only here; change it under Machine-wide, applies after a restart)":"")):"",
     el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key)));
 }
+function originBadge(s, id){
+  const why = s.origin==="detected" ? "koi worked this out from the repo" : "";
+  const text = s.origin==="machine-wide" && s.set_in_project!==undefined ? "machine-wide (inherited)" : s.origin;
+  return el("span",{class:"badge "+(s.origin==="project"?"ok":""),id:id+"-origin",title:why||null},
+    text, why ? el("span",{class:"sr"},": "+why) : "");
+}
 function setField(s){
   const id = "set-"+s.key.replace(/[^a-z0-9]/gi,"-");
   const wrap = el("div",{class:"setf","data-key":s.key});
@@ -40,8 +46,7 @@ function setField(s){
     input.dataset.key = s.key; input.dataset.orig = s.type==="bool" ? String(!!s.value) : setText(s.value); input.dataset.type = s.type;
     const inherited = !!s.origin && s.set_in_project===false && !SET.overriding.has(s.key);  // project page, value not set here
     if (inherited) input.disabled = true; else if (SET.overriding.has(s.key)) input.dataset.force = "1";
-    if (s.origin) head.append(el("span",{class:"badge "+(s.origin==="project"?"ok":""),id:id+"-origin"},
-      s.origin==="project"?"project":s.origin==="machine-wide"?(s.set_in_project===undefined?"machine-wide":"machine-wide (inherited)"):"built-in default"));
+    if (s.origin) head.append(originBadge(s, id));
     if (err) input.setAttribute("aria-invalid","true");
     ctl.append(input);
     if (s.set_in_project===true) ctl.append(el("button",{type:"button",class:"ghost",title:"Remove the value from this project so it follows the machine-wide value",
@@ -66,6 +71,41 @@ function setField(s){
   if (err) wrap.append(el("div",{class:"err",id:id+"-err",role:"alert"},err));
   return wrap;
 }
+// ---- sections: a project page has one per place (T-426), the machine-wide page one per group
+function fieldNodes(items){
+  const nodes = []; const fams = new Map();
+  for (const s of items){
+    if (s.family){ if(!fams.has(s.family)) fams.set(s.family,[]); fams.get(s.family).push(s); } else nodes.push(setField(s));
+  }
+  for (const [fam, list] of fams){
+    const open = list.some(s=>SET.errors[s.key]||!s.is_default);
+    const det = el("details",{class:"fam"}, el("summary",{},`${fam} (${list.length})`), list.map(setField)); if (open) det.open = true;
+    nodes.push(det);
+  }
+  return nodes;
+}
+// a group's help line and rows; skills.roles is a map, shown as the Skills section and never as a text field
+function groupBody(g, items){
+  const rows = g.id==="skills" ? [skillsSection()] : fieldNodes(items.filter(s=>s.group===g.id && !setHidden(s)));
+  return rows.length ? [el("div",{class:"muted small setghelp"},g.help), ...rows] : [];
+}
+function groupSections(d){
+  return d.groups.map(g=>{
+    const body = groupBody(g, d.settings);
+    return body.length ? el("fieldset",{class:"setg"}, el("legend",{},g.id), body) : null;
+  }).filter(Boolean);
+}
+function placeSections(d){
+  return d.places.map(p=>{
+    const items = d.settings.filter(s=>s.place===p.id);
+    const groups = d.groups.filter(g=>items.some(s=>s.group===g.id) || (g.id==="skills" && p.id==="tools"));
+    const parts = groups.map(g=>[g, groupBody(g, items)]).filter(([,body])=>body.length);
+    // one group only: the place heading is enough (and the git group's help would mislead under Gates or Data)
+    const body = parts.flatMap(([g,nodes])=> parts.length>1 ? [el("h4",{class:"setsub"},g.id==="mcp"?"MCP":g.id), ...nodes] : nodes.slice(1));
+    return el("fieldset",{class:"setg place","data-sec":p.id}, el("legend",{},p.title),
+      body.length ? body : el("div",{class:"muted small setempty"}, p.empty||"none shown"));
+  });
+}
 function renderSettings(){
   const pane = $("#tab-settings"); const d = SET.data; const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
   const sw = el("select",{id:"setScope","aria-label":"Settings scope",onchange:e=>{ SET.scope=e.target.value; SET.errors={}; SET.overriding.clear(); loadSettings(); }},
@@ -83,24 +123,7 @@ function renderSettings(){
   if (SET.errors._) kids.push(el("div",{class:"err",role:"alert"},SET.errors._));
   const errCount = Object.keys(SET.errors).filter(k=>k!=="_").length;
   if (errCount) kids.push(el("div",{class:"err",role:"alert"},`${errCount} setting${errCount>1?"s were":" was"} not saved. Fix the marked fields.`));
-  for (const g of d.groups){
-    if (g.id==="skills"){  // skills.roles is a map: shown as the Skills section, never as a text field
-      kids.push(el("fieldset",{class:"setg"}, el("legend",{},g.id), el("div",{class:"muted small",style:"margin-bottom:4px"},g.help), skillsSection()));
-      continue;
-    }
-    const items = d.settings.filter(s=>s.group===g.id && !setHidden(s)); if (!items.length) continue;
-    const fs = el("fieldset",{class:"setg"}, el("legend",{},g.id), el("div",{class:"muted small",style:"margin-bottom:4px"},g.help));
-    const fams = new Map();
-    for (const s of items){
-      if (s.family){ if(!fams.has(s.family)) fams.set(s.family,[]); fams.get(s.family).push(s); } else fs.append(setField(s));
-    }
-    for (const [fam, list] of fams){
-      const open = list.some(s=>SET.errors[s.key]||!s.is_default);
-      const det = el("details",{class:"fam"}, el("summary",{},`${fam} (${list.length})`), list.map(setField)); if (open) det.open = true;
-      fs.append(det);
-    }
-    kids.push(fs);
-  }
+  kids.push(...(d.project ? placeSections(d) : groupSections(d)));
   if (d.machine && d.machine.length){
     const mg = el("details",{class:"setg fam",id:"setMachine"}, el("summary",{},`Machine-wide (${d.machine.length}, shared by all projects)`), d.machine.map(machineField));
     mg.append(el("button",{type:"button",class:"ghost",onclick:()=>{ SET.scope="global"; SET.errors={}; loadSettings(); }},"Edit machine-wide settings"));

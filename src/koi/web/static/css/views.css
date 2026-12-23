@@ -95,6 +95,11 @@ body[data-place=settings] :is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintena
 .setstate.bad{color:var(--bad)}
 #tab-settings>.phone{margin-top:14px}
 .setfoot{display:flex;justify-content:flex-end;margin:0 0 14px}
+.setghelp{margin-bottom:4px}
+.setempty{padding:4px 0 10px}
+fieldset.setg.place{min-width:0}
+fieldset.setg.place legend{text-transform:none;font-size:var(--fs-md)}
+.setsub{margin:14px 0 2px;font-size:var(--fs-md);text-transform:capitalize}
 @media (max-width:700px){.setfoot button{flex:1 1 100%}}
 @media (max-width:700px){
   #tab-settings>.setbar{position:static;box-shadow:none}
