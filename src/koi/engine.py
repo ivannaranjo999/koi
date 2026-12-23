@@ -62,13 +62,14 @@ from koi.engine_parts.questions import QuestionsMixin
 from koi.engine_parts.activity import ActivityMixin
 from koi.engine_parts.approvals import ApprovalMixin
 from koi.engine_parts.proof_gate import ProofGate
+from koi.engine_parts.person_stops import PersonStopsMixin
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin,
-             DeployMixin, ApprovalMixin, ActivityMixin):
+             DeployMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -100,6 +101,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
+        self._stopped_jobs: dict[str, str] = {}  # background jobs stopped for a person's decision -> why
         self._parked_merge: dict[str, dict] = {}  # ready tickets waiting for the conflict resolver (memory only)
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
@@ -258,6 +260,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.sweep_run_copies, None),
                     (self._defaults_notice, None),
                     (self._poll_bot, "reading Telegram"),
+                    (self.stop_by_person, "stopping agents"),
                     (self.check_runs, "checking runs"),
                     (self.poll_background, "finishing merges"),
                     (self._process_answers, "reading answers"),

@@ -66,7 +66,8 @@ class RunsMixin:
     def finish_run(self, run, interrupted: bool = False, timed_out: bool = False, lost: bool = False) -> None:
         """Process an ended run. Its repo copy and home are removed on every ending, also after an error (T-399)."""
         try:
-            self._process_run(run, interrupted, timed_out, lost)
+            with self._holding_person():  # a person may close the ticket while its run is processed
+                self._process_run(run, interrupted, timed_out, lost)
         except Exception as e:  # T-376: a finished run is never dropped
             self._finish_error(run, e)
         finally:
@@ -139,6 +140,11 @@ class RunsMixin:
                         "restart koi and run `koi resume`.", kind="error")
             return
 
+        hit = limit_hit(stats, out)
+        if (why := self._person_stop(tid)) and not hit:  # read again: saving the work took a moment
+            self._finish_held_run(run, t, stats, result, why, ended=not (interrupted or timed_out or lost))
+            return
+
         if lost and not timed_out and not self._lost_too_often(tid, role):
             self.store.update_run(run["id"], status="interrupted", outcome="host_restart")
             self.board.update(tid, log=f"{role}: run {run['id']} interrupted (machine or container stopped)")
@@ -152,7 +158,6 @@ class RunsMixin:
             self._infra_fail(t, role, f"run killed from outside {MAX_HOST_RESTARTS} times (machine or container stopped)")
             return
 
-        hit = limit_hit(stats, out)
         if interrupted or hit:
             self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
             self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if hit else 'stopped'})")
@@ -248,6 +253,8 @@ class RunsMixin:
         try:
             if t and role == "resolver":  # the ticket stays ready to merge: a failed try, the merge is retried
                 self._resolver_failed(t, why, retry=False)
+            elif t and self._person_holds(t):  # closed or paused by a person: it stays there
+                self.notify(f"{tid}: {why}", tid, kind="error")
             elif t:
                 self._needs_human(t, why)
         except Exception as e2:  # never silent: `koi why` shows it

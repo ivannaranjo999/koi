@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import json
 import os
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -12,6 +13,9 @@ from pathlib import Path
 from koi import coauthor, gitops, runner_health
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
+
+MAX_COMMIT_LINES = 200  # notes of a project without a changelog: they go into a tag message
+KOI_SUBJECT = re.compile(r"^T-\d+: | [(]merged by koi[)]$")
 
 
 class ReleaseMixin:
@@ -47,8 +51,22 @@ class ReleaseMixin:
                 out.append(t)
         return out
 
+    def _generated_lines(self, ids: list[str], repo: Path, work: str, since: str | None) -> list[str]:
+        """Changelog lines koi writes itself: the merged tickets' titles; with `since` or `work` commits but no
+        ticket, the commit subjects (merge commits left out)."""
+        tickets = [t for t in (self._ticket_or_none(i) for i in ids) if t]
+        if tickets:
+            return [f"- {t.title} ({t.id})" for t in tickets]
+        rng = f"{since}..{work}" if since else work
+        subjects = gitops.git("log", "--no-merges", "--format=%s", rng, cwd=repo, check=False).splitlines()
+        lines = ["- " + KOI_SUBJECT.sub("", s) for s in subjects if s.strip()]
+        if len(lines) > MAX_COMMIT_LINES:
+            lines = lines[:MAX_COMMIT_LINES] + [f"- … and {len(lines) - MAX_COMMIT_LINES} earlier commits"]
+        return lines
+
     def release(self, version: str | None = None, by: str = "manual") -> str:
-        """Release the work branch: merge back release-branch hotfixes, bump versions, roll the changelog,
+        """Release the work branch: merge back release-branch hotfixes, bump versions, roll the changelog
+        (a project without CHANGELOG.md gets the notes from the ticket titles and keeps having none),
         with a work branch: one `--no-ff` merge commit `Release vX.Y.Z` on the release branch, verify, tag, push both branches. Never forces.
 
         Everything happens in a fresh workspace; nothing is published unless every step succeeded.
@@ -128,10 +146,10 @@ class ReleaseMixin:
             if since and not gitops.unreleased_commits(ws, "HEAD", since):
                 raise release_mod.ReleaseError(f"nothing to release: {work} has no commits since the last release")
             changelog = ws / "CHANGELOG.md"
-            if not changelog.is_file():
-                raise release_mod.ReleaseError("nothing to release: there is no CHANGELOG.md")
-            text = changelog.read_text()
-            tag_text = gitops.git("show", f"refs/tags/{last}:CHANGELOG.md", cwd=repo, check=False) if last else ""
+            has_changelog = changelog.is_file()  # optional: without one the text only lives in memory
+            text = changelog.read_text() if has_changelog else ""
+            tag_text = (gitops.git("show", f"refs/tags/{last}:CHANGELOG.md", cwd=repo, check=False)
+                        if last and has_changelog else "")
             text, moved = release_mod.repair_changelog(text, tag_text)
             for tid in gitops.merged_ticket_ids(ws, "HEAD", since):  # merged per git, missing from the list
                 t = self._ticket_or_none(tid)
@@ -139,26 +157,32 @@ class ReleaseMixin:
                     included.append(tid)
             generated: list[str] = []
             if not release_mod.unreleased_lines(text):  # merged without a changelog line: use the titles
-                for tid in included:
-                    t = self._ticket_or_none(tid)
-                    if t:
-                        generated.append(f"- {t.title} ({t.id})")
+                if has_changelog:
+                    generated = [f"- {t.title} ({t.id})" for t in map(self._ticket_or_none, included) if t]
+                else:
+                    generated = self._generated_lines(included, ws, "HEAD", since)
+                    if not generated:
+                        raise release_mod.ReleaseError(
+                            f"nothing to release: {work} has no commits since the last release")
                 if generated:
                     text = release_mod.add_unreleased(text, generated)
-            if moved or generated:
+            if has_changelog and (moved or generated):
                 self.store.event("changelog_repair", f"moved {len(moved)} line(s) to Unreleased, generated {len(generated)}")
             new_version = release_mod.next_version(text, last, version)
             tag = f"v{new_version}"
             if gitops.ref_exists(repo, f"refs/tags/{tag}") or (
                     remote and gitops.git("ls-remote", "--tags", remote, f"refs/tags/{tag}", cwd=repo)):
                 raise release_mod.ReleaseError(f"tag {tag} already exists")
-            changelog.write_text(release_mod.roll_changelog(text, new_version, dt.date.today().isoformat()))
+            rolled = release_mod.roll_changelog(text, new_version, dt.date.today().isoformat())
+            if has_changelog:
+                changelog.write_text(rolled)
             release_mod.bump_files(ws, new_version)
             gitops.git("add", "-A", cwd=ws)
             split = work != rel
-            gitops.git("commit", "-q", "-m", f"Release prep {tag}" if split else f"Release {tag}", cwd=ws)
+            if gitops.git("status", "--porcelain", cwd=ws):  # no changelog and no version file: tag the tip
+                gitops.git("commit", "-q", "-m", f"Release prep {tag}" if split else f"Release {tag}", cwd=ws)
             work_tip = gitops.git("rev-parse", "HEAD", cwd=ws)
-            notes = release_mod.section_text(changelog.read_text(), new_version)
+            notes = release_mod.section_text(rolled, new_version)
             partial = self._partial_release_lines(included)
             if partial:
                 notes = (notes + "\n\n" if notes else "") + "Partly finished ideas:\n\n" + "\n".join(partial)

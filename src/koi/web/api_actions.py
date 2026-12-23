@@ -6,7 +6,7 @@ import re
 from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import unquote
-from koi import coauthor, devices, detect as detect_mod, ops
+from koi import coauthor, devices, detect as detect_mod, ops, person_stop
 from koi.board import Board, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import submit_request
@@ -113,6 +113,9 @@ def post_action(path: str, body: dict, method: str = "POST") -> dict:
                 msg = ops.resume(store, board, tid)
             else:
                 msg = ops.set_status(board, tid, "done", "marked done in the dashboard")
+            if action in ("pause", "done"):
+                koi_runs = bool(common.read_state()["supervisor"].get("running"))
+                msg += person_stop.notice(cfg, store, board, tid, koi_runs)
         except KeyError:
             raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
         return {"ok": True, "message": msg}

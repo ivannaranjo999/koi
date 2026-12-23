@@ -87,6 +87,17 @@ class BackgroundPool:
         with self._lock:
             return key in self._jobs
 
+    def drop_queued(self, key: str) -> bool:
+        """End a job that still waits for a worker: `poll` returns it with an error. False when it is not waiting."""
+        with self._lock:
+            job = next((j for j in self._queue if j.key == key), None)
+            if job is None:
+                return False
+            self._queue.remove(job)
+            self._jobs.pop(key, None)
+            self._done.append(Finished(job.key, job.label, job.ticket_id, error=RuntimeError("dropped before it started")))
+        return True
+
     def cancel_all(self, stop: Callable[[str], None], join_s: float = 2.0) -> None:
         """Drop queued jobs, call `stop(key)` for each running job, then join briefly (daemon threads)."""
         with self._lock:

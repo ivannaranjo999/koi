@@ -6,9 +6,11 @@ from pathlib import Path
 
 from koi import coauthor
 from koi import ops
+from koi import person_stop
 from koi import prompt
 from koi.board import Board
 from koi.board import normalize_id
+from koi.store import Store
 from koi import cli
 from koi import gates
 from koi.commands import answers_cmd
@@ -135,6 +137,11 @@ def _skips_gate(board: Board, tid: str, status: str) -> bool:
     return bool(why)
 
 
+def _stops(cfg, board: Board, tid: str) -> str:
+    """What the running koi will stop after this status change, to add to the answer."""
+    return person_stop.notice(cfg, Store(cfg.db_path), board, tid, bool(cli._pid_alive(cfg)))
+
+
 def cmd_set_status(args, status: str, note: str) -> int:
     cfg = cli._cfg(args)
     board = Board.for_config(cfg)
@@ -143,9 +150,9 @@ def cmd_set_status(args, status: str, note: str) -> int:
         return 1
     if status == "done":
         store, board = cli._stores(cfg)
-        print(ops.mark_done(cfg, store, board, tid, note))
+        print(ops.mark_done(cfg, store, board, tid, note) + _stops(cfg, board, tid))
     else:
-        print(ops.set_status(board, tid, status, note))
+        print(ops.set_status(board, tid, status, note) + _stops(cfg, board, tid))
     return 0
 
 
@@ -181,13 +188,14 @@ def cmd_move(args) -> int:
         cli._SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
     if _skips_gate(board, tid, status):
         return 1
-    print(ops.set_status(board, tid, status, f"moved to {status}"))
+    print(ops.set_status(board, tid, status, f"moved to {status}") + _stops(cfg, board, tid))
     return 0
 
 
 def cmd_pause(args) -> int:
-    store, board = cli._stores(cli._cfg(args))
-    print(ops.pause(store, board, args.id))
+    cfg = cli._cfg(args)
+    store, board = cli._stores(cfg)
+    print(ops.pause(store, board, args.id) + (_stops(cfg, board, args.id) if args.id else ""))
     return 0
 
 
@@ -359,7 +367,7 @@ def cmd_edit(args) -> int:
         print(ops.set_kind(board, t.id, args.kind))
     if args.status is not None:
         if args.status == "done":
-            print(ops.mark_done(cfg, store, board, t.id, "marked done"))
+            print(ops.mark_done(cfg, store, board, t.id, "marked done") + _stops(cfg, board, t.id))
         else:
-            print(ops.set_status(board, t.id, args.status, f"moved to {args.status}"))
+            print(ops.set_status(board, t.id, args.status, f"moved to {args.status}") + _stops(cfg, board, t.id))
     return 0

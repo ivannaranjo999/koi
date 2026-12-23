@@ -30,7 +30,8 @@ STATUSES = (
 )
 KINDS = ("feature", "bug", "chore")  # `kind:` in front matter; missing or unknown reads as feature
 OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated",
-         "started_from", "integrated", "conflict_with_base")
+         "started_from", "integrated", "conflict_with_base", "human_status")
+HUMAN_STATUS = "human_status"  # the status a person set last (`koi.person_stop`); any other status change drops it
 
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 _ID = re.compile(r"^T-(\d+)")
@@ -308,6 +309,7 @@ class Board:
         self._observed("created", t, {})
         return t
 
+    keep_status = None  # optional callback(ticket) -> True: koi must not move it now (see `Engine._holding_person`)
     observer = None  # optional callback(kind, ticket, changes); never allowed to break a board write
 
     def _observed(self, kind: str, t: "Ticket", changes: dict) -> None:
@@ -327,8 +329,11 @@ class Board:
     def update(self, tid: str, log: str | None = None, **changes: Any) -> Ticket:
         """Re-read the ticket from disk (a human may have edited it), apply changes, save."""
         t = self.get(tid)
-        if "status" in changes:  # `started_from` is only true until the ticket is moved again
+        if changes.get("status", "done") != "done" and self.keep_status is not None and self.keep_status(t):
+            changes = {k: v for k, v in changes.items() if k not in ("status", "return_to", "started_from")}
+        if "status" in changes:  # both are only true until the ticket is moved again
             t.meta.pop("started_from", None)
+            t.meta.pop(HUMAN_STATUS, None)
         for key, value in changes.items():
             if key == "status" and value not in self.statuses:
                 raise ValueError(f"unknown status {value!r}")

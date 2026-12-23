@@ -230,8 +230,11 @@ class ResolverMixin:
         hit = limit_hit(stats, out)
         if interrupted or hit or (lost and not timed_out and not self._lost_too_often(t.id, "resolver")):
             # not the resolver's fault: same tier, retried later
-            self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
             self.store.set(key, json.dumps({"tries": int(state.get("tries") or 0)}))
+            if (why := self._person_stop(t.id)) and not hit:
+                self._finish_held_run(run, t, stats, result, why, ended=False)
+                return
+            self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
             self.board.update(t.id, log=f"resolver: run {run['id']} interrupted; the merge is retried later")
             if hit:
                 self._pause_on_limit(stats, run["tool"])
@@ -265,7 +268,9 @@ class ResolverMixin:
                 pass
         if len(members) != len(state.get("members") or [None]) or any(m.status != "ready_to_merge" for m in members):
             self.store.set(key, None)
-            self.board.update(t.id, log="resolver: the tickets changed while it ran; the merge starts over later")
+            why = self._person_stop(t.id)
+            self.board.update(t.id, log=f"resolver: run {run['id']} ended; no merge: {why}" if why else
+                              "resolver: the tickets changed while it ran; the merge starts over later")
             return
         if problem:
             self._resolver_failed(t, problem)

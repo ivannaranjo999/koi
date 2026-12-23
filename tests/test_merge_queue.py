@@ -4,10 +4,14 @@ import json
 import threading
 import time
 
+import pytest
+
 from conftest import git, settle
 from engine_helpers import happy_agent, make_engine
 
 from koi.merge_queue import sort_key
+
+pytestmark = pytest.mark.usefixtures("manual_release")
 
 LINES = [f"line {i}\n" for i in range(30)]
 

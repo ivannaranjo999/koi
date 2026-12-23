@@ -262,7 +262,8 @@ class RunStartMixin:
             changes.update(status=building, started_from=t.status)
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
-        self.board.update(t.id, log=f"{role}: started run {run_id} ({label})", **changes)
+        with self._holding_person():  # closed while the workspace was made: it stays closed, the next tick stops the run
+            self.board.update(t.id, log=f"{role}: started run {run_id} ({label})", **changes)
         thinks = f", {effort} effort" if effort_mod.flag(effort) else ""
         self.store.event("run_started", f"{role} run {run_id} ({label}{thinks}, {max_turns} turns: {cap_why})", t.id)
         return run_id
