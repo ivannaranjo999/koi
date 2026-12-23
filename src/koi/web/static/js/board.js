@@ -62,14 +62,17 @@ function qRow(name, e, lead, ...after){
       ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)), ...after),
     el("div",{class:"qdet"}, ...qDetail(e)));
 }
+const qWaits = (ids)=> ids.length ? "Waits for "+ids.join(", ") : "";
 // One ticket in line for the full check or the merge (T-446). Its own data-id: the ticket also has a row in another section.
 function qMergeRow(name, e){
+  // Like `koi ls --queue`: the tickets it waits for lead when the text does not name them.
+  const by = e.blocked_by||[], named = String(e.text||"").match(/\w+-\d+/g)||[];
+  const why = [qWaits(by.filter(i=>!named.includes(i))), e.text].filter(Boolean).join(" · ");
   const row = qRow(name, {id:e.id, title:e.title}, el("span",{class:"qrank"}, String(e.pos)),
-    el("span",{class:"tag"}, String(e.stage||"").replace("_"," ")), e.text ? el("span",{class:"qwhy small muted"}, ...timeNodes(e.text)) : null);
+    el("span",{class:"tag"}, String(e.stage||"").replace("_"," ")), why ? el("span",{class:"qwhy small muted"}, ...timeNodes(why)) : null);
   row.dataset.id = "merge:"+e.id;
-  const by = e.blocked_by||[];
   row.querySelector(".qdet").replaceChildren(el("p",{class:"muted small"}, Q_MERGE_RULE),
-    el("p",{class:"small"}, by.length ? "Waits for: "+by.join(", ") : "Waits for no other ticket."));
+    el("p",{class:"small"}, qWaits(by) || "Waits for no other ticket."));
   return row;
 }
 function renderQueue(name, snap){

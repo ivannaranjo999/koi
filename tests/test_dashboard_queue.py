@@ -69,3 +69,4 @@ def test_merge_queue_section_after_running_and_optional():
     assert js.index('"Running now"') < js.index('"Merge queue"') < js.index('"Next up"')
     assert "Array.isArray(snap.merge_queue)" in js  # a snapshot of an older koi shows no section
     assert "check_waiting:" in js and '"merge:"+e.id' in js  # own row key: the ticket is also in another section
+    assert "qWaits(by.filter" in js  # the collapsed row names what it waits for, as the CLI does
