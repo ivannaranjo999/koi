@@ -4,9 +4,11 @@
 
 - Stronger models where code is written and reviewed: builder, programmer and reviewer now run medium and large tickets on the large tier (opus), and learning no longer moves them to a cheaper model. This costs more; `koi models` shows the expected change per week. New setting `models.quality_bias`: `quality` (default), `balanced` (only large tickets) or `cost` (as before). A tier you set in `models.routing` still wins (T-388).
 - New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). koi checks and shows it but does not fetch yet. Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
+## v0.11.1 (2026-12-24)
+- Every ticket in Needs you now shows in `koi todo` (also `-v` and the new `--json`), `koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you, with the reason (an agent's question, too many failures, a conflict, a used-up budget) and the command that lets it go on, mostly `koi retry T-3 --note "your answer"`. Before, `koi todo` and `koi status` could say that nothing needs you while a ticket waited. All places use one list, so their counts are the same; the count now also includes questions that go on with their default, and DATA rows (T-499).
+
 ## v0.11.0 (2026-12-24)
 
-- Every ticket in Needs you now shows in `koi todo` (also `-v` and the new `--json`), `koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you, with the reason (an agent's question, too many failures, a conflict, a used-up budget) and the command that lets it go on, mostly `koi retry T-3 --note "your answer"`. Before, `koi todo` and `koi status` could say that nothing needs you while a ticket waited. All places use one list, so their counts are the same; the count now also includes questions that go on with their default, and DATA rows (T-499).
 
 - Pictures in the kAI panel: click (or tap) the path of an agent's screenshot and it opens over the page, with the other pictures of that run one arrow key away.
 
