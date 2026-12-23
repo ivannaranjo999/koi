@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.10.44 (2026-12-23)
 - kAI in the dashboard: Ctrl+click (Cmd on a Mac) opens a link, also one that runs over several lines.
 
 ## v0.10.43 (2026-12-23)
