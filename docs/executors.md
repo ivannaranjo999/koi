@@ -36,7 +36,7 @@ itself while koi is paused. Projects that share an image share the result.
 - Prompts that cost money are skipped, so only `--version` is checked: Claude with `billing.mode: api`, and codex always. Allow them with
   `runner.tool_check_paid: true`. `local-ai` is covered by the codex version check; no prompt goes to your server.
 - `runner.tool_versions: pinned` stops the updates. Run `koi system image build` to go back to the versions in the Dockerfile (codex has
-  no pin there: a build takes the newest). One project with `pinned` is enough for every project that uses the same image.
+  no pin there: a build without Docker's cache takes the newest). One project with `pinned` is enough for every project that uses the same image.
 - Rebuilds (`koi update`, `image_rebuild`, `koi system image build`) keep an updated version, recorded in the image label
   `koi.tool_versions`, unless the Dockerfile names a newer one.
 - `koi doctor` shows `<tool> version` with the newest release. `jobs.disabled: [tool_update]` turns off only the job.

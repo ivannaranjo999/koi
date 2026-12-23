@@ -19,6 +19,7 @@ TICKET = "TOOLS"  # pseudo ticket id of a failed update in Needs you
 ACTION = "update"
 RETRY_HOURS = 24  # when something outside the image (network, Docker, a usage limit) stopped the update
 OTHER_PROJECT_DAYS = 6
+CHECK_MINUTES = 15  # of the job's time, kept for the check after the build
 
 
 # ------------------------------------------------------------------ last result per image
@@ -63,11 +64,14 @@ def update(cfg, deadline: dt.datetime | None = None, run=subprocess.run, fetch=N
         return "runner.tool_versions is pinned; nothing to do"
     if not agent_images.docker_ok(run):
         raise jobs.Later("Docker is not available", RETRY_HOURS)
-    with agent_images.BUILD_LOCK:
-        try:
-            return _update(cfg, image, deadline or jobs.utcnow() + dt.timedelta(minutes=45), run, fetch)
-        except OSError as e:
-            raise jobs.Later(f"could not run Docker: {e}", RETRY_HOURS) from None
+    if not agent_images.BUILD_LOCK.acquire(blocking=False):  # waiting could use up this job's own time
+        raise jobs.Later("another image build is running", 1)
+    try:
+        return _update(cfg, image, deadline or jobs.utcnow() + dt.timedelta(minutes=45), run, fetch)
+    except OSError as e:
+        raise jobs.Later(f"could not run Docker: {e}", RETRY_HOURS) from None
+    finally:
+        agent_images.BUILD_LOCK.release()
 
 
 def _update(cfg, image: str, deadline: dt.datetime, run, fetch) -> str:
@@ -122,7 +126,7 @@ def _build_and_swap(cfg, image: str, tools: list[str], versions: dict[str, str],
         raise jobs.Later("could not find out whether the image has the browser", RETRY_HOURS)
     tmp = f"{image}-tools" if ":" in image.rsplit("/", 1)[-1] else f"{image}:tools"
     try:
-        left = max(60.0, (deadline - jobs.utcnow()).total_seconds())
+        left = max(60.0, (deadline - jobs.utcnow()).total_seconds() - CHECK_MINUTES * 60)
         p = run(docker_runner.build_command(tmp, state["browser"], tools, versions),
                 capture_output=True, text=True, timeout=left)
         if p.returncode != 0:

@@ -223,8 +223,11 @@ def test_rebuilds_keep_the_updated_versions(cfg, monkeypatch):
     assert rebuilt("99.0.0") == [None] * 2
 
 
-def test_rebuild_does_not_wait_for_a_running_update(cfg):
+def test_builds_do_not_wait_for_each_other(cfg):
     with agent_images.BUILD_LOCK:
+        with pytest.raises(jobs.Later) as e:
+            go(cfg, Docker({"claude": "2.1.355"}), claude="2.1.400")
+        assert e.value.hours == 1
         assert "another image build" in agent_images.rebuild_stale_image(IMAGE, Docker({"claude": "2.1.355"}), None)
 
 
