@@ -3,6 +3,10 @@
 ## Unreleased
 - T-460: describe a project's deploy environments under `commands.deploy` (command, when, health check). koi checks and shows them (`koi config ls`, dashboard, `koi doctor`) but does not run deploys yet. Only you can set them: agents' proposals and the dashboard are refused (docs/deploy.md).
 
+## v0.10.42 (2026-12-23)
+- A project whose settings or repository are deleted while koi runs is left out; it no longer stops the other projects or koi's own restart.
+- `koi doctor` no longer reports kAI's own folder as unknown.
+
 ## v0.10.41 (2026-12-23)
 - kAI: bigger text in the dashboard panel (17 px, 13 px on phones); the last line is no longer cut off; the bar at the bottom only shows with several chats; tmux keys that opened a plain shell or split the window are off.
 
