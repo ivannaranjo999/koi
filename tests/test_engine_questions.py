@@ -81,6 +81,37 @@ def test_no_questions_is_recorded_and_leaves_the_ticket_alone(cfg):
     assert "questions" not in t.meta and "## Assumptions" not in t.body
 
 
+def test_a_new_planner_run_drops_the_old_assumptions_and_decisions(cfg):
+    e = _engine(cfg, _ok(assumptions=["Only Linux matters"], interview=[{"q": "Where?", "a": "in x.py"}]), _ok())
+    t = e.board.create("Export")
+    run_until_quiet(e)
+    assert "- Only Linux matters" in e.board.get(t.id).body and "- Where? -> in x.py" in e.board.get(t.id).body
+    e.board.update(t.id, status="backlog")
+    run_until_quiet(e)
+    body = e.board.get(t.id).body
+    assert _planner_runs(e, t.id) == 2
+    assert "Only Linux matters" not in body and "Where?" not in body
+    assert "## Assumptions\nNone.\n" in body and "## Decisions\nNone.\n" in body
+
+
+def test_sections_a_human_wrote_stay_when_the_planner_gives_none(cfg):
+    e = _engine(cfg, _ok(), _ok())
+    t = e.board.create("Export", "## Goal\nx\n\n## Decisions\nUse CSV.\n")
+    run_until_quiet(e)
+    e.board.update(t.id, status="backlog")
+    run_until_quiet(e)
+    assert _planner_runs(e, t.id) == 2 and "## Decisions\nUse CSV.\n" in e.board.get(t.id).body
+
+
+def test_late_answer_on_a_ticket_held_for_another_reason_says_the_wait_ends(cfg):
+    e = _engine(cfg)
+    t = e.board.create("Export")
+    e.board.update(t.id, status="needs_human", questions=questions.answer(questions.normalize([GO]), "Q1", "no"))
+    e._process_answers()
+    t = e.board.get(t.id)
+    assert t.status == "backlog" and "ends the earlier wait for a human" in t.body
+
+
 @pytest.mark.parametrize("status", ["needs_human", "success"])
 def test_wait_question_holds_only_its_ticket(cfg, status):
     e = _engine(cfg, {**_asks(WAIT, GO), "status": status}, only="T-001")
@@ -239,5 +270,6 @@ def test_one_bad_ticket_does_not_stop_the_others(cfg, monkeypatch):
     monkeypatch.setattr(e.board, "add_handoff",
                         lambda tid, *a: (_ for _ in ()).throw(OSError("disk")) if tid == bad.id else real(tid, *a))
     e._process_answers()
+    e._process_answers()
     assert e.board.get(good.id).status == "backlog" and e.board.get(bad.id).status == "planned"
-    assert any(ev["kind"] == "answers_error" for ev in e.store.events(20))
+    assert len(e.store.events_of_kind("answers_error")) == 1  # not one per tick

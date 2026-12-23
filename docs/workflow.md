@@ -23,7 +23,7 @@ Planning, scheduling, models, pacing, queue reasons and idle jobs. Merging and r
 
 ## Planner questions and assumptions
 
-The planner works alone by default (T-407). Before it plans, it interviews itself: up to 8 questions a careful engineer would ask, each answered with evidence (`found`) or a best choice (`guess`). koi writes this into the ticket as `## Decisions`, and what the plan rests on as `## Assumptions`; `koi show T-123` prints both. Each planner run replaces these two sections.
+The planner works alone by default (T-407). Before it plans, it interviews itself: up to 8 questions a careful engineer would ask, each answered with evidence (`found`) or a best choice (`guess`). koi writes this into the ticket as `## Decisions`, and what the plan rests on as `## Assumptions`; `koi show T-123` prints both. Each planner run replaces what an earlier run wrote there (`None.` when it has nothing to say); a section you wrote yourself stays unless the planner has text for it.
 
 It asks you rarely: at most 3 questions, in one round, each with a default answer.
 

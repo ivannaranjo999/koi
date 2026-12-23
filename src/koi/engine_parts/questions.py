@@ -64,15 +64,12 @@ class QuestionsMixin:
             q["notified"] = True
         if qs != before:
             self.board.update(t.id, questions=qs)
-        assumed = questions.assumptions_md(qs, result.get("assumptions")) or ("None." if before else "")
-        body = questions.set_section(t.body, "Assumptions", assumed)
-        body = questions.set_section(body, "Decisions",
-                                     questions.interview_md(questions.normalize_interview(result.get("interview"))))
-        if body != t.body:
-            self.board.set_body(t.id, body)
+        written = self._write_plan_sections(t, {
+            "Assumptions": questions.assumptions_md(qs, result.get("assumptions")),
+            "Decisions": questions.interview_md(questions.normalize_interview(result.get("interview")))})
         choice = "wait" if wait else "go" if new else "none"
         self._decide("questions", choice, "; ".join(q["text"] for q in new) or "the planner asked nothing", t.id,
-                     {"asked": len(new), "waited": len(wait)})
+                     {"asked": len(new), "waited": len(wait), "sections": written})
         if wait:
             # web/api_board.blocked_info reads the questions out of this reason: keep its form
             self._needs_human(self.board.get(t.id), "planner has questions: " + "; ".join(q["text"] for q in wait),
@@ -83,8 +80,23 @@ class QuestionsMixin:
             return True
         return False
 
+    def _write_plan_sections(self, t: Ticket, sections: dict[str, str]) -> list[str]:
+        """Replace the ticket's plan sections with this run's text; the headings written. A run that gives nothing
+        for a section empties what an earlier planner run wrote there, and leaves one a human wrote alone."""
+        ours = {h for d in self.store.decisions(t.id, limit=1000) if d["kind"] == "questions"
+                for h in d["data"].get("sections") or []}
+        texts = {h: text or ("None." if h in ours else "") for h, text in sections.items()}
+        body = t.body
+        for heading, text in texts.items():
+            body = questions.set_section(body, heading, text)
+        if body != t.body:
+            self.board.set_body(t.id, body)
+        return [h for h, text in texts.items() if text]
+
     def _process_answers(self) -> None:
-        """Every tick: act once on each new answer. One bad ticket never stops the others."""
+        """Every tick: act once on each new answer. One bad ticket never stops the others; its error is recorded
+        once, not at every tick."""
+        failed = self.__dict__.setdefault("_answer_errors", {})  # ticket id -> last error
         for t in self.board.tickets():
             if not t.meta.get("questions") or t.status in SKIP_STATUSES:
                 continue
@@ -92,8 +104,12 @@ class QuestionsMixin:
                 new = _new_answers(t)
                 if new and not self._answer_must_wait(t):
                     self._apply_answers(t, new)
+                    failed.pop(t.id, None)
             except Exception as e:  # noqa: BLE001
-                self.store.event("answers_error", f"could not act on the answers: {type(e).__name__}: {e}", t.id)
+                error = f"could not act on the answers: {type(e).__name__}: {e}"
+                if failed.get(t.id) != error:
+                    failed[t.id] = error
+                    self.store.event("answers_error", error, t.id)
 
     def _answer_must_wait(self, t: Ticket) -> bool:
         """An agent works on the ticket or its merge is under way: act on the answer when that is over."""
@@ -118,7 +134,9 @@ class QuestionsMixin:
             self._answers_handled(t, [q for q in new if not q.get("differs")])
         else:
             self._answers_to_planner(t, new, "the human answered " + ", ".join(q["id"] for q in changed)
-                                     + " differently from the default")
+                                     + " differently from the default"
+                                     + (" (this also ends the earlier wait for a human)"
+                                        if t.status == "needs_human" else ""))
 
     def _answers_handled(self, t: Ticket, done: list[dict], log: str | None = None, **changes: Any) -> None:
         """Mark `done` as acted on, together with the change they cause (one write)."""
