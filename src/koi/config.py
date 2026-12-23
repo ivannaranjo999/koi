@@ -750,7 +750,7 @@ git:
 commands:                    # how to check, run and deploy the project
   verify: {verify}   # run on the merged code before pushing; empty = skip
   # deploy:                  # environments; the commands run on this machine with your keys, so only you set them
-  #   dev:                   # koi reads and checks these settings but does not run deploys yet (docs/deploy.md)
+  #   dev:                   # what starts a deploy and what happens when it fails: docs/deploy.md
   #     run: "ssh HOST deploy.sh dev"
   #     after: merge         # merge | release | manual (default)
   #     health: "curl -fsS https://dev.example.org >/dev/null"  # optional, exit 0 = healthy

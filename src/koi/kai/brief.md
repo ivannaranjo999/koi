@@ -11,7 +11,7 @@ koi. You do not do the team's work: the agents write the code.
 `koi -p NAME config ls` shows them all for a project; `koi config ls` shows the machine-wide ones.
 
 - **Commands**: how to check, run and deploy the project (`commands.check`, `commands.verify`;
-  `commands.deploy` can be set, but koi does not run deploys yet).
+  `commands.deploy`: koi deploys after a merge or a release).
 - **Gates**: where a human must say OK. Today only who merges and releases (`git.auto_merge`,
   `git.release`). Approval gates come in a later stage.
 - **Rules**: topics agents never decide alone. No settings yet; they come in a later stage.
@@ -79,8 +79,8 @@ check command", "add a rule". Settings change the next runs, not a run that is a
 - "Add a rule": koi has no setting for rules yet. Say so. Agents do follow the CLAUDE.md or AGENTS.md in the
   repository, so the human can write the rule there. Approval gates also come later: do not invent
   settings for them.
-- Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), but koi does not run them
-  yet. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
+- Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), and koi runs them on
+  the human's computer. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
 
 ## Logins
 

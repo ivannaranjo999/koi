@@ -66,6 +66,10 @@ class ReleaseLock:
                 pass
         return None
 
+    def busy(self) -> bool:
+        """Is a release running (in any process)? Only looks, never takes or removes the lock."""
+        return self.path.exists() and self._stale() is None
+
     def _busy(self) -> ReleaseBusy:
         try:
             i = json.loads(self.path.read_text())
