@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-450: first part of kAI, the assistant for using koi: its home folder `~/.koi/kai` (brief and Claude Code settings that pre-approve only read-only koi commands) and the machine-wide setting `kai.model` (default `opus`). koi's docs now ship in the installed package (docs/kai.md).
 - T-422: the dashboard shows data questions (`DATA` rows) in Needs you with Allow and Skip, and a project's Settings tab has a "Data for agents" checklist that saves `runner.mounts`. The dashboard container now gets the host's `HOME`, so `~` and secret folders such as `~/.ssh` are recognised there (docs/dashboard.md).
 - T-421: projects that never chose `runner.mounts` get one "Choose data for agents" item in `koi todo`, and agents can ask for a missing data path (`data_paths` in `result.json`). `koi todo show|apply|done DATA A1` lists, allows (`--only 1,3`) or skips; each path is asked once, new ones are told at most once a day, and no ticket waits (docs/data.md).
 - T-446: `koi ls --queue` (also `--json`), `/api/queue` and the dashboard's Queue tab show the merge queue: which tickets are in line for the full check and the merge, in which order, and what each one waits for.

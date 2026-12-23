@@ -454,6 +454,13 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
 
 
 @dataclass
+class KaiConfig:
+    """`kai:` in config/koi.yaml: the assistant for using koi."""
+
+    model: str = "opus"
+
+
+@dataclass
 class GlobalConfig:
     """config/koi.yaml: settings shared by every project on this machine."""
 
@@ -469,6 +476,7 @@ class GlobalConfig:
     dashboard_lan_hostname: str = ""  # optional extra Host name, e.g. mypc.local
     dashboard_device_days: int = 30  # how long a paired device stays signed in (1..365)
     tick_seconds: int = 5
+    kai: KaiConfig = field(default_factory=KaiConfig)
 
     @property
     def projects_path(self) -> Path:
@@ -480,6 +488,12 @@ def load_global(path: Path | None = None) -> GlobalConfig:
     path = path or paths.global_config()
     raw = yaml.safe_load(path.read_text()) if path.exists() else None
     g = _build(GlobalConfig, raw)
+    kai = (raw or {}).get("kai")
+    if kai is not None and not isinstance(kai, dict):
+        raise ValueError("kai must be a mapping, e.g. `kai: {model: opus}`")
+    g.kai = _build(KaiConfig, kai)
+    if not isinstance(g.kai.model, str) or not g.kai.model or any(ch.isspace() for ch in g.kai.model):
+        raise ValueError("kai.model must be a model name without spaces (e.g. opus or sonnet)")
     if not isinstance(g.defaults, dict):
         raise ValueError("defaults must be a mapping")
     if g.max_agents_total is not None and (not isinstance(g.max_agents_total, int) or g.max_agents_total < 1):

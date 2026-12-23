@@ -24,6 +24,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   config/projects/<n>.env        per-project secrets (override secrets.env), mode 600
   projects/<n>/board/            tickets, project-summary.md, handoffs/ (human-readable)
   projects/<n>/brain/            the project brain (see above)
+  kai/                           the kAI assistant's home, mode 700: brief, Claude Code settings, chats ([kAI](kai.md))
   state/koi.db                   machine-wide usage cache
   state/state.json, koi.pid      written by the running koi (read by the dashboard)
                                  (a heartbeat refreshes `updated` every 15 s during long steps; the dashboard shows `busy: <activity>` when it is older than 60 s but the pid is alive)
