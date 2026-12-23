@@ -314,7 +314,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "size_exclude": ("list_str", "code", "globs the size check ignores (lockfiles, vendored code, markdown, json, ...)", {}),
     }),
     "proof": (config_mod.ProofConfig, {
-        "mode": ("enum", "proof", "how strict the review gate is: require, warn or off (the gate itself arrives with the engine change)",
+        "mode": ("enum", "proof", "how strict the review gate is: require, warn or off",
                  {"choices": config_mod.PROOF_MODES}),
         "run_command": ("str", "proof", "how a user runs the product (agents use it to produce proof)", {}),
         "url": ("str", "proof", "page to screenshot once run_command serves it", {}),

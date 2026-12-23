@@ -28,7 +28,7 @@ The planner investigates first (T-392): for bugs and unexplained breakage the pl
 
 ## Proof before merge
 
-Coding agents (programmer, uiux) run what they changed the way a user would and leave the output in `out/proof/` (text or images; screenshots in `out/shots/` count too). koi will keep it per ticket in `~/.koi/state/projects/<n>/proofs/<ticket>/` (`proof.json` lists the runs, each file with its on-disk name `stored` = `r<run>-<name>`; at most 12 files per run, text cut at 64 KB, images over 2 MB skipped). Work with nothing a user can run gives a `no_proof` reason in `result.json` (or the ticket's front matter) instead. The `proof.mode` (`require`, `warn`, `off`), `proof.run_command` and `proof.url` settings say how strict to be and how to run the product; see the settings table. The store is `src/koi/proof.py`; the review gate and the display come in later tickets.
+Coding agents (programmer, uiux) run what they changed the way a user would and leave the output in `out/proof/` (text or images; screenshots in `out/shots/` count too). koi keeps it per ticket in `~/.koi/state/projects/<n>/proofs/<ticket>/` (`proof.json` lists the runs, each file with its on-disk name `stored` = `r<run>-<name>`; at most 12 files per run, text cut at 64 KB, images over 2 MB skipped). Work with nothing a user can run gives a `no_proof` reason in `result.json` (or the ticket's front matter) instead. The `proof.mode` (`require`, `warn`, `off`), `proof.run_command` and `proof.url` settings say how strict to be and how to run the product; see the settings table. The store is `src/koi/proof.py`; the review gate is described in [workflow.md](workflow.md); the dashboard display comes in a later ticket.
 
 ## Bring your own setup
 

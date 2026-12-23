@@ -35,6 +35,8 @@ def happy_agent(role, spec, verdicts=None):
         (repo / "feature.py").write_text(f"print('hi')  # run {spec.run_id}\n")
         git("add", ".", cwd=repo)
         git("commit", "-q", "-m", f"{spec.ticket_id}: feature", cwd=repo)
+        (spec.workdir / "out" / "proof").mkdir(parents=True, exist_ok=True)
+        (spec.workdir / "out" / "proof" / "run.txt").write_text("$ python feature.py\nhi\n")
         write_result(spec, {"status": "success", "summary": "built"})
     elif role == "reviewer":
         assert "feature.py" in (spec.workdir / "ctx" / "diff.patch").read_text()
