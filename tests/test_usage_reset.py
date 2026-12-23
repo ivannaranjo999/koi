@@ -147,3 +147,15 @@ def test_probe_reads_the_numbers_of_a_real_request(tmp_path, monkeypatch):
     monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "x")
     assert usage_probe.probe(str(claude)).windows["session"].pct == 3
     assert usage_probe.probe(str(tmp_path / "missing")) is None
+
+
+def test_the_speed_panel_has_the_windows_while_every_slot_is_busy(world, cfg):
+    e = make_engine(cfg, lambda role, spec: None)
+    e.set_budget(world.budget)
+    sup = e._solo_supervisor()
+    assert sup.speed_facts()["windows"] == []  # nothing read yet, and it does not read by itself
+    world.pct()
+    facts = sup.speed_facts()  # no gate was asked: nothing could start
+    assert sup.last_gate_info is None
+    info = ops.speed_info(None, running=2, mx=2, windows=facts["windows"])
+    assert info["cause"] == "full" and [(w["name"], w["pct"]) for w in info["windows"]] == [("session", 77), ("week", 37)]

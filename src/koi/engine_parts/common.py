@@ -7,12 +7,12 @@ import fnmatch
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from koi import brain as brain_mod
 from koi.board import Board, Ticket
 from koi.executors import Usage, parse_stream_json
-from koi.workflow import END, Stage, Workflow, default_workflow
+from koi.workflow import END, Stage, Workflow, default_workflow, reachable
 
 
 CODING_ROLES = ("programmer", "uiux")  # the roles a ticket can have
@@ -144,6 +144,14 @@ def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
     if nxt and nxt.roles[:1] == ["builder"]:
         return "uiux" if t.role == "uiux" else "builder"
     return t.role if t.role in CODING_ROLES else "programmer"
+
+
+def startable_roles(wf: Workflow, ticket_statuses: Iterable[str] = ()) -> set[str]:
+    """Every role `role_for` can still give a ticket: each coding role a ticket may have, in each stage one can
+    reach. New tickets start in the first stage, split parts in `planned`, open ones are where they are."""
+    stages = reachable(wf, [*wf.ids[:1], "planned", *ticket_statuses])
+    probes = (Ticket(Path(), {"status": s, "role": r}, "") for s in stages for r in CODING_ROLES)
+    return {role for t in probes if (role := role_for(t, wf))}
 
 
 def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
