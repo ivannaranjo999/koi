@@ -60,6 +60,25 @@ def test_codex_stream():
     assert (got[-1]["error"], got[-1]["why"]) == (True, "usage limit reached")
 
 
+def test_copilot_stream():
+    got = rows(STREAMS / "copilot.jsonl")
+    assert [r["text"] for r in got] == [
+        "Thinking: I check the tests.", "I look at the tests first.", "Read test_a.py", "Edited a.py (+2 -1)",
+        "Started a helper agent: Find the callers", "Ran the tests: 3 passed, 1 failed", "Read gone.py",
+        "Copilot reported an error", "Stopped"]
+    assert [r["why"] for r in got if r["error"]] == ["1 failed, 3 passed", "File not found", "usage limit reached", "exit code 1"]
+    assert feed.read(STREAMS / "copilot.jsonl").tokens == 40
+
+
+def test_odd_copilot_events_do_not_raise(tmp_path):
+    odd = [{"type": "assistant.message"}, {"type": "assistant.message", "data": 3}, {"type": "tool.execution_start"},
+           {"type": "tool.execution_start", "data": {"toolCallId": "1", "toolName": "view", "arguments": "x"}},
+           {"type": "tool.execution_complete", "data": {"toolCallId": "nope", "result": 4}},
+           {"type": "tool.new", "data": {}}, {"type": "session.error"}, {"type": "result", "sessionId": "s", "exitCode": 0}]
+    got = rows(write(tmp_path, *odd))
+    assert got[-1]["text"] == "Finished" and got[-2]["why"] == "no reason given"
+
+
 @pytest.mark.parametrize("last_words, phase", [
     ("ticket.md", "Reading the ticket"), ("no_such_name", "Exploring the code"), ("b = 3", "Editing"),
     ("tests/test_engine.py 2>&1", "Running tests"), ("2 failed", "Fixing failures"), ("gone.py", "Fixing failures"),

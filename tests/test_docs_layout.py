@@ -66,7 +66,7 @@ def _first_run_commands():
 
 def test_first_run_shows_every_tool():
     commands = " ".join(_first_run_commands())
-    assert all(f"--tool {tool}" in commands for tool in ("claude", "codex", "local-ai"))
+    assert all(f"--tool {tool}" in commands for tool in ("claude", "codex", "copilot", "local-ai"))
 
 
 @pytest.mark.parametrize("command", _first_run_commands())

@@ -1,4 +1,4 @@
-"""Executors: the tool a run uses (Claude Code, Codex or local-ai). The runner only knows how to start `ctx/run.sh`;
+"""Executors: the tool a run uses (Claude Code, Codex, Copilot or local-ai). The runner only knows how to start `ctx/run.sh`;
 the executor builds the command inside it and reads the run's usage afterwards."""
 
 from __future__ import annotations
@@ -72,7 +72,7 @@ def register(executor: Executor) -> None:
 
 
 def _load_builtin() -> None:
-    from koi.executors import claude, codex, command, local_ai  # noqa: F401  (register themselves)
+    from koi.executors import claude, codex, command, copilot, local_ai  # noqa: F401  (register themselves)
 
 
 def names() -> list[str]:

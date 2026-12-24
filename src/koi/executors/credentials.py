@@ -16,11 +16,19 @@ def secret_env(tool: str, billing_mode: str) -> list[str]:
         return ["ANTHROPIC_API_KEY"] if billing_mode == "api" else ["CLAUDE_CODE_OAUTH_TOKEN"]
     if tool == "codex":
         return ["OPENAI_API_KEY"]
+    if tool == "copilot":  # never koi's GITHUB_TOKEN: it has rights on the repository
+        return ["COPILOT_GITHUB_TOKEN"]
     return []
 
 
-# the command that logs a tool in on this machine
+def host_settings(tool: str) -> tuple[str, ...]:
+    """Variables of your own shell that would change a run's login or permissions; the local runner drops them."""
+    return ("COPILOT_HOME", "COPILOT_ALLOW_ALL", "GH_TOKEN") if tool == "copilot" else ()
+
+
+# the command that logs a tool in on this machine (copilot has none koi can use: its login is not a file to pass on)
 LOGIN_COMMAND = {"claude": "claude setup-token", "codex": "codex login"}
+COPILOT_TOKEN = "a fine-grained GitHub token with the permission \"Copilot Requests\""
 
 
 def login_help(tool: str, billing_mode: str, env_files: str) -> tuple[str, str]:
@@ -32,6 +40,8 @@ def login_help(tool: str, billing_mode: str, env_files: str) -> tuple[str, str]:
     need = names[0]
     if need == "CLAUDE_CODE_OAUTH_TOKEN":
         need += f" (run `{LOGIN_COMMAND[tool]}`)"
+    elif tool == "copilot":
+        need += f" ({COPILOT_TOKEN})"
     elif tool == "codex":
         need += f" (or run `{LOGIN_COMMAND[tool]}`)"
     return who, f"Add {need} to {env_files}"
@@ -39,7 +49,7 @@ def login_help(tool: str, billing_mode: str, env_files: str) -> tuple[str, str]:
 
 def login_steps(tool: str, billing_mode: str, env_file: str, local=None,
                 machine_wide: bool = False) -> str:
-    """The one step that gives `tool` its login, for NEXT STEPS. `local` is the project's `local:` config: `local-ai`
+    """The one step that gives `tool` its login, for NEXT STEPS and `koi doctor`. `local` is the project's `local:` config: `local-ai`
     has a server and a model instead of a login; `machine_wide` changes them for every project (there may be none yet).
     Names variables, never values."""
     if tool == "claude":
@@ -49,6 +59,9 @@ def login_steps(tool: str, billing_mode: str, env_file: str, local=None,
     if tool == "codex":
         (var,) = secret_env(tool, billing_mode)
         return f"Log in to Codex: run `{LOGIN_COMMAND[tool]}` on this machine, or add {var}=... to {env_file}"
+    if tool == "copilot":
+        (var,) = secret_env(tool, billing_mode)
+        return f"Log in to GitHub Copilot: create {COPILOT_TOKEN}, then add {var}=... to {env_file}"
     if tool == "local-ai":
         url, model = (f" ({v})" if v else "" for v in (getattr(local, "base_url", ""), getattr(local, "model", "")))
         level = " --global" if machine_wide else ""

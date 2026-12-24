@@ -36,7 +36,7 @@ def saved():
 
 
 @pytest.mark.parametrize("name, login", [
-    ("claude", "`claude setup-token`"), ("codex", "`codex login`"),
+    ("claude", "`claude setup-token`"), ("codex", "`codex login`"), ("copilot", "COPILOT_GITHUB_TOKEN"),
     ("local-ai", "`koi config set local.model NAME --global`"),
 ])
 def test_a_name_is_saved_with_its_login_step(terminal, capsys, name, login):
@@ -61,7 +61,7 @@ def test_several_names(capsys):
 def test_unknown_or_empty_names_change_nothing(capsys, names):
     assert tool(names) == 1
     err = capsys.readouterr().err
-    assert "claude, codex, local-ai" in err and "Traceback" not in err
+    assert "claude, codex, copilot, local-ai" in err and "Traceback" not in err
     assert not paths.global_config().exists()
 
 
