@@ -9,7 +9,6 @@ import pytest
 
 from koi import config as config_mod, paths, settings
 from koi.web import assets
-from koi.web.assets import page_source
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 
@@ -150,14 +149,6 @@ def test_assigned_but_missing_name_is_reported_not_hidden(web):
     shutil.rmtree(folder)
     d = get(web, "/api/projects/webby/skills")[1]
     assert d["unknown"] == ["temp"] and role(d, "reviewer")["skills"] == ["temp"]
-
-
-def test_page_renders_skills_section_not_a_generic_map_field():
-    html = page_source()
-    assert "function skillsSection()" in html and 'g.id==="skills"' in html
-    section = html.split("function skillsSection()")[1].split("// ---- Phone access")[0]
-    assert "data-key" not in section  # the generic Save only collects data-key fields
-    assert "/api/skills/roles" in html
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node is needed for the page syntax check")

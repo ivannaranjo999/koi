@@ -1,9 +1,9 @@
 // ---- Phone dialog (T-477): LAN switch, pair code with QR, paired devices. Only the local page manages devices.
-// ---- Phone access (T-163). Header badge from GET /api/lan on every refresh. The card sits in Settings and is
-// shown only on the local page: a phone opens the LAN address, so the switch, pairing and device list stay here.
+// ---- Phone access (T-163). Header badge from GET /api/lan on every refresh. The controls show
+// only on the local page: a phone opens the LAN address, so the switch, pairing and device list stay here.
 // Markup: el() for text; the QR is drawn with innerHTML from digits only (never user text).
 const LOCAL_PAGE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-const LAN = {status:null, devices:null};
+const LAN = {status:null, devices:null, pending:false};  // pending: switched here, applies after a restart
 const PHONE = {code:"", until:0, timer:null, timerEl:null, err:"", note:"", ticks:0};
 function lanHost(s){ return s && s.url ? s.url.replace(/^https?:\/\//,"") : ""; }
 function isoOf(sec){ return sec ? new Date(sec*1000).toISOString() : ""; }  // devices carry epoch seconds
@@ -16,20 +16,18 @@ function renderLanBadge(){
   const b = $("#lan"), s = LAN.status, on = !!(s && s.on);
   b.hidden = !on;
   if (!on) return;
-  const pending = SET.restart.has("dashboard_lan");
+  const pending = LAN.pending;
   b.textContent = pending ? "after restart" : "on";
   b.title = `LAN: ${pending?"on after a restart":"on"} · ${lanHost(s) || "no private address found"}`;
 }
 async function setLan(on){
   try{
     const r = await api("/api/settings", {changes:{dashboard_lan:on}, reset:[]});
-    for (const k of r.restart_needed||[]) SET.restart.add(k);
-    if (r.restart_command) SET.cmd = r.restart_command;
+    if ((r.restart_needed||[]).includes("dashboard_lan")) LAN.pending = true;
     PHONE.note = on ? "Phone access is on after a restart." : "Phone access is off after a restart.";
     toast(PHONE.note);
     PHONE.err = "";
     await loadLan();
-    if (SET.scope==="global" && SET.data){ SET.data = r.settings; renderSettings(); }
     redrawPhone();
   }catch(e){ PHONE.err = e.message; await loadLan(); redrawPhone(); }
 }

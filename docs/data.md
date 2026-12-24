@@ -40,7 +40,7 @@ koi todo apply DATA A1 --only 1,3      # allow only these (`none` = no data)
 koi todo done DATA A1                  # no, and never ask again
 ```
 
-The dashboard has the same: Allow and Skip in Needs you, and a checklist in the project's Settings tab (docs/dashboard.md).
+The dashboard has the same: Allow and Skip in Needs you (docs/dashboard.md).
 
 Allowed paths are added to `runner.mounts` in the project's config, as snapshots, and used from the next run. With `runner.mounts` set (also `[]`) there is no such item.
 
@@ -130,7 +130,7 @@ koi todo show DATA F-stats       # what failed, which copy agents use, the end o
 koi todo done DATA F-stats       # dismiss it; a later failure shows again
 ```
 
-The dashboard row has **Fetch again** and **Dismiss**, and the project's Settings tab shows under Data when each source was last fetched.
+The dashboard row has **Fetch again** and **Dismiss**; `koi job ls` shows when each source was last fetched.
 
 ### Where the copy is
 `~/.koi/state/projects/<n>/remote-data/<name>/current/`, only readable by you (mode 700); `run/fetch.log` beside it is the output of the last fetch. Removing a source from the settings deletes its folder.

@@ -3,9 +3,8 @@
 A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
 Built in: `claude` (default), `codex` (OpenAI Codex CLI), `local-ai` (the Codex CLI on your own
 OpenAI-compatible server), and the stage-only `command` (no AI).
-Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi config set tool codex` or the
-Settings dropdown for the project, `koi workflow edit --stage ID --tool NAME` or the stage's Tool dropdown on the
-dashboard's Workflow page for one stage. The dropdowns list `executors.project_names()`.
+Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi config set tool codex` for
+the project, `koi workflow edit --stage ID --tool NAME` for one stage.
 
 ## Agent image
 The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):

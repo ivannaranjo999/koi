@@ -6,7 +6,6 @@ main:focus{outline:none}
 body:not([data-place=home]) .home-only{display:none}
 body[data-place=home] #projPanel{display:none}
 body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
-.tabs button[hidden]{display:none}
 .tabs{overflow-x:auto}
 @media (max-width: 700px){
   .row>#projMeta{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
@@ -16,52 +15,13 @@ body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
   .drawer{width:100%;border-left:0}
   .tabs{flex-wrap:wrap}
   button,input:not([type=checkbox]),select,textarea,.tabs button{min-height:44px}
-  .linkbtn{min-height:44px;padding:8px 10px}
-  .setf input[type=checkbox],.phonetoggle input{width:24px;height:24px}
+  .phonetoggle input{width:24px;height:24px}
 }
 
 .lily .lilypad svg{width:64px;height:40px;display:block;margin:0 auto 6px}
 .lily p{margin:0}
 .pill:empty{display:none}
-/* Settings: skills section (T-245) */
-.sklist{list-style:none;margin:4px 0 10px;padding:0;display:grid;gap:6px}
-.sklist li{font-size:13px}
-.skrole{padding:10px 0;border-bottom:1px solid var(--line)}
-.skrole .name{font-weight:600;margin-bottom:6px;font-size:13.5px}
-.skopts{display:flex;flex-wrap:wrap;gap:4px 12px}
-.skopt{display:inline-flex;gap:6px;align-items:center;min-height:44px}
-.skopt input{width:20px;height:20px;accent-color:var(--koi)}
-/* Settings place (T-260): forms scroll with the page (no nested scroll box), 44px targets at every width,
-   label row = plain label + origin badge, raw key in a muted "Details" line, save bar stays in view. */
-body[data-place=settings] #projPanel{height:auto;min-height:0}
-body[data-place=settings] :is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance,#tab-summary){overflow:visible}
-:is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance) :is(button,select,input:not([type=checkbox]):not([type=radio])){min-height:var(--tap)}
-:is(#tab-settings,#tab-workflow,#tab-mcp) input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--koi)}
-:is(#tab-settings,#tab-workflow,#tab-mcp) label:has(>input[type=checkbox]){min-height:var(--tap)}
-.sethd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-.sethd label.name,.setf .sethd .name{margin:0}
-.setf .name{font-weight:600;font-size:var(--fs-md)}
-.setf .details code.key{font-family:var(--mono);font-size:var(--fs-xs);background:none;border:0;padding:0;color:var(--muted)}
-.setf .help{color:var(--text)}
-#tab-settings>.setbar{position:sticky;top:var(--hdr,76px);z-index:2;padding:10px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);box-shadow:var(--shadow)}
-.setstate{flex:1 1 100%;font-size:var(--fs-sm);color:var(--ok);min-height:1em}
-.setstate:empty{display:none}
-.setstate.bad{color:var(--bad)}
-.setfoot{display:flex;justify-content:flex-end;margin:0 0 14px}
-.setghelp{margin-bottom:4px}
-.setempty{padding:4px 0 10px}
-fieldset.setg.place{min-width:0}
-fieldset.setg.place legend{text-transform:none;font-size:var(--fs-md)}
-.setsub{margin:14px 0 2px;font-size:var(--fs-md);text-transform:capitalize}
-@media (max-width:700px){.setfoot button{flex:1 1 100%}}
-@media (max-width:700px){
-  #tab-settings>.setbar{position:static;box-shadow:none}
-  .setbar select,.setbar #setSave{flex:1 1 100%;width:100%}
-  .setbar .grow{flex:1 1 100%}
-  .setf .ctl input:not([type=checkbox]),.setf .ctl select{max-width:none;min-width:0;flex:1 1 100%}
-  fieldset.setg{padding:8px 10px 4px}
-}
-/* ---------- shared list rows (T-259): Runs, History, Models, Maintenance ----------
+/* ---------- table rows (T-259): the usage windows of the speed panel ----------
    A dense table at >= 768px (scrolls inside its own box if it is wider than the pane); stacked labelled rows below. */
 .rowswrap{overflow-x:auto;max-width:100%;margin:0 0 12px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:var(--panel2)}
 table.rows{font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
@@ -70,9 +30,6 @@ table.rows td{padding:8px;vertical-align:top;overflow-wrap:anywhere}
 table.rows tbody tr{transition:background var(--dur-1)}
 table.rows tbody tr:hover{background:var(--panel)}
 table.rows tbody tr:last-child td{border-bottom:0}
-table.rows tr[role=button]{cursor:pointer}
-table.rows tr[role=button]:focus-visible{outline:2px solid var(--koi-ink);outline-offset:-2px}
-table.rows td.act{text-align:right;white-space:nowrap}
 @media (max-width:767.98px){
   .rowswrap{overflow:visible;border:0;background:none}
   table.rows,table.rows tbody,table.rows tr,table.rows td{display:block;width:100%}
@@ -81,32 +38,8 @@ table.rows td.act{text-align:right;white-space:nowrap}
   table.rows tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;background:linear-gradient(180deg,var(--card),var(--card-end));border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px}
   table.rows td{display:flex;flex-direction:column;gap:2px;padding:0;border-bottom:0;min-width:0}
   table.rows td::before{content:attr(data-label);color:var(--muted);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em}
-  table.rows td.wide{grid-column:1/-1}
-  table.rows td.act{display:block;grid-column:1/-1;text-align:left}
-  table.rows td.act::before{content:none}
-  table.rows td.act button{width:100%}
 }
-/* mini meters (success rate, re-read share): number always visible, the fill grows on view */
-.mini{display:inline-flex;align-items:center;gap:8px;min-width:96px}
-.mbar{position:relative;display:inline-block;width:64px;height:8px;border-radius:6px;background:var(--inset2);border:1px solid var(--line);overflow:hidden;flex:none}
-.mbar>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--run),var(--ok))}
-.mval{font-variant-numeric:tabular-nums}
-.ohmeter{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
-#overheadPanel{margin-bottom:16px}
-#overheadPanel h2{margin-top:0}
-.empty.lily .ripples{display:block;margin:0 auto 10px;width:48px;height:48px}
-/* Maintenance tab: one card per routine (T-263) */
-.mlist{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
-.mcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
-.mhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.mhead strong{flex:1 1 140px}
-.mrow{display:flex;gap:8px;justify-content:space-between}
-.mrow>span:first-child{flex:none}.mrow>span:last-child{text-align:right}
-.mfail{color:var(--bad)}
-.tag.bad{color:var(--bad);border-color:var(--bad-line)}
 .tag.ok{color:var(--ok);border-color:var(--ok-line)}
-
-/* ticket sheet (T-258) */
 
 /* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Home and the board header, details dialog. */
 .speedline.warn{color:var(--warn);border-color:var(--warn-line)}
@@ -120,5 +53,8 @@ table.rows td.act{text-align:right;white-space:nowrap}
 .speedpanel .speedtext{font-size:15px;line-height:1.5;margin:10px 0}
 .speedpanel tr.lead th{color:var(--warn)}
 .speedpanel #speedClose{min-width:44px;min-height:44px}
-.speedsets{margin:0;padding-left:18px;line-height:1.9}
+.speedsets{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.cmdline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.cmdline code{flex:0 1 auto;min-width:0;font:12.5px/1.45 var(--mono);background:var(--code);border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;overflow-wrap:anywhere}
+.cmdline button{flex:none;min-height:var(--tap)}
 @media (max-width:700px){#projPanel .speedline{max-width:none;width:100%}}

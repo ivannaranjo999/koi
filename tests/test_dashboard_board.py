@@ -35,7 +35,7 @@ def test_stagebar_is_hidden_on_desktop_and_off_the_board_tab():
     desktop = code[:code.index("@media (max-width:700px){\n  .stagebar")]
     assert ".stagebar{display:none" in desktop
     assert ".stagebar[hidden]{display:none}" in CSS
-    assert 'document.querySelector(".stagebar").hidden = $("#tab-board").hidden;' in INDEX
+    assert 'document.querySelector(".stagebar").hidden = (tab!=="board");' in INDEX
 
 
 def test_card_keeps_role_tag_and_blocked_marker():
@@ -53,12 +53,12 @@ def test_stage_names_come_from_board_columns():
 
 
 def test_stage_selector_follows_board_visibility():
-    assert 'document.querySelector(".stagebar").hidden = $("#tab-board").hidden;' in INDEX
+    assert 'document.querySelector(".stagebar").hidden = (tab!=="board");' in INDEX
     assert "const ids = [...board.querySelectorAll(\".col\")].map(c=>c.dataset.st);" in INDEX
 
 
 def _open_ticket():
-    return INDEX[INDEX.index("// ---- Ticket view"):INDEX.index("// ---- Old pages")]
+    return INDEX[INDEX.index("// ---- Ticket view"):INDEX.index("// --- questions.js ---")]
 
 
 def _function(name):
@@ -94,7 +94,7 @@ def test_actions_keep_every_verb_and_mark_done_asks_first():
 def test_sheet_is_one_component_with_focus_return_and_trap():
     assert INDEX.count('classList.add("open")') == 1
     assert 'class="drawer sheet"' in INDEX and 'class="sheetprog"' in INDEX
-    for name in ("openTicket", "openCommit", "openRun"):
+    for name in ("openTicket", "openRun"):
         m = re.search(rf"function {name}\(.*?\n}}\n", INDEX, re.S)
         assert "openSheet(" in m.group(0)
     assert "sheetOpener = document.activeElement" in INDEX

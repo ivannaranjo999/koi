@@ -7,7 +7,7 @@ document.getElementById("themeBtn").addEventListener("click", () => {
   const next = themeNow() === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = next; try { localStorage.setItem("koi.theme", next); } catch (e) {}
 });
-let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
+let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, drawer:null};
 
 function el(tag, attrs={}, ...kids){
   const e = document.createElement(tag);
@@ -43,14 +43,7 @@ function prLink(url, label){
   const u = String(url);
   return /^https?:\/\//i.test(u) ? el("a",{href:u,target:"_blank",rel:"noopener"}, label) : el("span",{class:"tag"}, u);
 }
-function ticketSummary(t){
-  const items = ticketSummaryItems(t);
-  if (!items.length) return null;
-  return el("dl",{class:"muted small",style:"display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px"},
-    ...items.flatMap(([label,v,key])=>[el("dt",{},label),
-      el("dd",{style:"margin:0"}, key==="pr" ? prLink(v, v) : v)]));
-}
-// One ticket sheet (T-286): tickets, runs and commits all open through openSheet().
+// One ticket sheet (T-286): tickets and runs open through openSheet().
 let sheetOpener = null, sheetTicket = null;  // the ticket title that opened the sheet
 function splitFront(text){
   const lines = String(text==null?"":text).split("\n");
@@ -70,6 +63,13 @@ function openSheet(title, opener){
   $("#dTitle").textContent = title;
   d.querySelector(".bd").scrollTop = 0;
   d.classList.add("open"); $("#dClose").focus();
+}
+function closeDrawer(){
+  $("#drawer").classList.remove("open"); state.drawer=null;
+  // the page redraws every few seconds: when the title is gone, find the new one of the same ticket
+  if (sheetOpener && !document.contains(sheetOpener) && sheetTicket) sheetOpener = document.querySelector(`[data-ticket="${CSS.escape(sheetTicket)}"]`);
+  if (sheetOpener && document.contains(sheetOpener) && sheetOpener.focus) sheetOpener.focus();
+  sheetOpener = null;
 }
 function sec(title, ...kids){ return el("section",{class:"sec reveal"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
 const NEXT_STEP = {backlog:"Waiting in the backlog until it is planned.", planned:"Planned: it starts when an agent is free.", paused:"Paused: nothing happens until you resume it.",

@@ -1,4 +1,4 @@
-// ---- Board place, Board tab (and the project header and old lists it draws with it).
+// ---- Board place, Board tab (and the project header above the tabs).
 // cached=true re-renders the last data without asking the server (view toggles such as Show done are instant).
 async function renderProject(cached){
   const name = state.selected; const panel = $("#projPanel");
@@ -66,32 +66,6 @@ async function renderProject(cached){
   board.scrollLeft = keepLeft;
   fillStageSelect(board);
   renderDeps(name, d);
-  // runs
-  if (state.tab==="runs") loadOverhead(name);
-  const runs = $("#runsTable"); runs.replaceChildren();
-  const runRows = d.runs.map(r=>el("tr",{},
-    el("td",{}, r.id), el("td",{}, r.ticket), el("td",{}, r.role), el("td",{title:r.model_reason||""}, r.model), el("td",{}, r.outcome||r.status),
-    el("td",{}, money(r.cost)), el("td",{}, r.turns), el("td",{}, relEl(r.started)),
-    el("td",{}, el("button",{class:"ghost","aria-label":`transcript of run ${r.id}`,onclick:()=>openRun(name,r)},"transcript"))));
-  runs.append(runRows.length ? rowsTable(["run","ticket","role","model","outcome","cost","turns","age",""], runRows, "Agent runs") : emptyState("No agent runs yet.", true));
-  // release
-  const rl = d.release || {unreleased:[]};
-  $("#relTab").textContent = rl.unreleased.length ? `Release (${rl.unreleased.length})` : "Release";
-  const none = !rl.unreleased.length;
-  if (state.tab==="history") await renderHistory(name);
-  fill($("#tab-release"),
-    el("div",{class:"relhead"},
-      el("div",{class:"muted small"}, `Last release: ${rl.last_tag ? rl.last_tag+(rl.last_date?" ("+fmtTime(rl.last_date)+")":"") : "none yet"} · ${rl.work_branch||"?"} → ${rl.release_branch||"?"}${rl.mode==="auto"?" · releases automatically":""}`),
-      rl.blocked_since ? el("div",{class:"muted small"}, `Release blocked since ${fmtTime(rl.blocked_since)}`+(rl.max_wait_days?` · forced after ${rl.max_wait_days} days`:" · never forced")) : null,
-      el("button",{id:"releaseBtn",class:"fit",disabled:none,title:none?"Nothing to release":"",onclick:()=>{ if (confirm(`Release ${name}? This tags and pushes ${rl.release_branch}.`)) act(`/api/projects/${name}/release`); }}, "Release")),
-    el("div",{id:"relDecision",class:"muted small"}, rl.decision
-      ? `Last release check (${fmtTime(rl.decision.at)}): ${rl.decision.action} — ${rl.decision.reason}` + (rl.rules ? ` · rules: ${rl.rules.mode}, release_every ${rl.rules.release_every}` : "")
-      : "No release check yet."),
-    rl.failed ? el("div",{class:"idlebox",role:"alert"}, "Last automatic release attempt: "+rl.failed) : null,
-    none ? emptyState("Nothing merged since the last release.")
-         : el("ul",{id:"unreleased","aria-label":"Unreleased tickets"}, ...rl.unreleased.map(t=>el("li",{}, el("b",{},t.id), t.title))));
-  // summary
-  $("#tab-summary").replaceChildren(d.summary ? el("pre",{style:"max-height:none"}, d.summary) : emptyState("The planner writes this the first time it plans."));
 }
 
 // One card: the title first, then why it waits, then the smaller facts. State is always said in words.
