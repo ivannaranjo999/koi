@@ -54,8 +54,8 @@ class VerdictsMixin:
         else:
             self.publish(self.board.get(t.id))
 
-    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code") -> None:
-        """A stage failed its check: follow `on_fail`. Back to a coding stage is a bounce (limit: limits.max_bounces,
+    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code", by_run: bool = True) -> None:
+        """A stage failed its check: follow `on_fail`. `by_run=False`: koi itself found it, not the last run of `role`. Back to a coding stage is a bounce (limit: limits.max_bounces,
         then re-plan); any other loop counts against the stage's `max_loops` (then needs_human)."""
         stage = self._stage(t, role)
         target = stage.on_fail
@@ -64,7 +64,7 @@ class VerdictsMixin:
             return
         tstage = self.cfg.workflow.get(target)
         if tstage is not None and tstage.writes_code:
-            self._bounce(t, why, kind=kind, target=target)
+            self._bounce(t, why, kind=kind, target=target, by=role if by_run else None)
             return
         loops = dict(t.meta.get("loops") or {})
         n = int(loops.get(stage.id) or 0) + 1
@@ -90,7 +90,9 @@ class VerdictsMixin:
         except Exception as e:
             self.store.event("learning_error", f"could not record run quality: {e}", tid)
 
-    def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress") -> None:
+    def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress",
+                by: str | None = None) -> None:
+        """`by`: the role whose run rejected the work; it is recorded so an escalation can name it."""
         self._judge(t.id, BUILD_ROLES, 0)
         bounces = int(t.meta.get("bounces") or 0) + 1
         extra: dict = {}
@@ -103,7 +105,11 @@ class VerdictsMixin:
                          floor_role=build_role(t, self.cfg.workflow))
         else:
             self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {build_role(t, self.cfg.workflow)}")
-            self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind})
+            self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind, "why": why, **self._run_data(t.id, by)})
+
+    def _run_data(self, tid: str, role: str | None) -> dict:
+        run = self.store.last_run(tid, role) if role else None
+        return {"by": role, "run": run["id"], "model": run["model"]} if run is not None else {}
 
     def _conflict(self, t: Ticket, why: str, base_sha: str | None = None) -> None:
         """A merge conflict is not the programmer's fault: count it apart from bounces.
@@ -160,9 +166,10 @@ class VerdictsMixin:
                 self._replan(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
         else:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed ({reason}); retrying")
-            nxt = self.choose_model(self.board.get(t.id), role)[0]
+            t = self.board.get(t.id)
+            nxt, _, up = self._model_plan(t, role, self._tool(self._stage(t, role)))
             self._decide("retry", f"attempt {attempts + 1}", f"{role} failed: {reason}"
-                         + (f" -> escalated to {nxt}" if nxt != self.model_for(t, role) else ""), t.id, {"role": role})
+                         + (f" -> escalated to {nxt}" if up else ""), t.id, {"role": role, "run": self._run_data(t.id, role).get("run")})
 
     @staticmethod
     def _quality_failure(why: str) -> bool:
