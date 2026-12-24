@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.12.9 (2026-12-24)
+
 - Work without AI has one plain label on board cards, in the ticket view, the Queue tab, `koi status`, `koi ls` and `koi show`: `full tests · no AI · 4 min`, `merge tests`, `resolving conflicts (rules)`, `refreshing branch`, `command stage: lint`. A card that waits says for what: `waiting · paced`, `waiting for a free slot` (T-272).
 ## v0.12.8 (2026-12-24)
 
