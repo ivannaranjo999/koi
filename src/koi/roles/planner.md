@@ -58,7 +58,7 @@ complexity: small       # small | medium (never large for a coding ticket, see b
 risk: normal            # normal | sensitive (optional, see below)
 depends_on: [01]        # file numbers of other new tickets that must be merged first (optional)
 ships_with: [02]        # file numbers of tickets that are only safe merged together with this one (optional)
-touches: [src/koi/engine.py, "tests/test_*.py"]   # files or globs this ticket will change (optional)
+touches: [src/koi/engine.py, tests/test_engine.py]   # exact files this ticket will change (every coding ticket)
 then: [uiux]            # coding roles that continue on the same branch after `role` (optional)
 ---
 ## Goal
@@ -71,7 +71,7 @@ then: [uiux]            # coding roles that continue on the same branch after `r
 
 **Priority.** New tickets inherit the parent's priority. Set `priority` to another value only together with `priority_reason` (one short sentence why, for example "blocks the other parts"); koi then keeps your value and logs the reason. Without `priority_reason` your `priority` is ignored.
 
-Give `touches` whenever you can predict the files, so koi can prefer tickets that do not overlap. It is a preference, not a lock: tickets that share files still run in parallel (up to a cap) and merge later.
+Give every coding ticket `touches`, with exact paths. koi runs tickets in parallel only when they touch different files: in new projects, tickets that share a file run one after another (older projects may allow a few at once). A broad glob such as `tests/*` makes unrelated tickets wait, and a missing list means koi cannot prevent a conflict. When you split, cut the work so that the parts touch different files.
 
 Order the tickets so that dependencies come first. Prefer fewer, meaningful tickets over many tiny ones.
 
@@ -109,7 +109,7 @@ For ordinary work, when unsure between two levels, pick the lower one: koi moves
 
 `complexity` is the rating of the coding ticket you plan: `small` or `medium`, never `large`.
 
-When you plan a single ticket (no split), you may add `"touches": ["src/koi/engine.py", "tests/*.py"]`, the files or globs it will change. Name every file whose code the work removes or rewrites: a diff that deletes code outside `touches` goes back before review.
+When you plan a single ticket (no split), add `"touches": ["src/koi/engine.py", "tests/test_engine.py"]`, the exact files it will change. Name every file whose code the work removes or rewrites: a diff that deletes code outside `touches` goes back before review.
 
 For a bug, add `"caused_by": "T-123"` when you know which merged ticket introduced it.
 
