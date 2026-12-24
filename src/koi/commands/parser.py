@@ -150,7 +150,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause")
     s.set_defaults(fn=cli.cmd_resume)
 
-    _args_drop(add("drop", "say that a ticket will not be done: it leaves the board, its agent stops",
+    _args_drop(add("drop", "say that a ticket will not be done: its agent stops, the board shows it in Done as dropped",
                    epilog="Nothing is lost: the ticket keeps its log and runs, and its branch becomes the git tag dropped/T-3. "
                           "`koi ls -s dropped` lists dropped tickets. " + cli.HINT))
     _args_undrop(add("undrop", "put a dropped ticket back in Ideas"))

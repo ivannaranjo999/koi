@@ -295,7 +295,7 @@ def test_dashboard_drop_needs_you_and_undrop(cfg, cli, monkeypatch):
     assert "dropped" in post_action(f"{url}/{x.id}/drop", {"reason": "no"})["message"]
     assert ticket_detail(cfg.name, x.id)["dropped"] == "It was dropped: no."
     d = project_detail(cfg.name)
-    assert d["columns"][-1] == {"id": "dropped", "title": "Dropped"} and x.id not in d["deps"]["critical_path"]
+    assert d["columns"][-1]["id"] == "done" and d["closed"]["total"] == 1 and x.id not in d["deps"]["critical_path"]
     for action in ("retry", "resume", "pause", "done"):
         with pytest.raises(ApiError, match="koi undrop"):
             post_action(f"{url}/{x.id}/{action}", {})

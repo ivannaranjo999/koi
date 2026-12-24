@@ -49,7 +49,7 @@ function renderHome(o){
   renderHealth(o);
   if (create) return;
   const d = state.project && state.project.name===state.selected ? state.project : null;
-  const empty = !!d && !(d.tickets||[]).length;
+  const empty = !!d && !(d.tickets||[]).length && !d.closed.total;
   $("#homeEmpty").hidden = !empty; $("#homeCols").hidden = !d || empty;
   if (empty) $("#homeEmpty").textContent = "This project has nothing yet: send your first idea above and the team starts.";
   if (d && !empty) renderWork(d, state.queue);

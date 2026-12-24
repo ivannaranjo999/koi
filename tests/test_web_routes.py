@@ -50,7 +50,7 @@ def test_every_request_of_the_page_has_a_route_and_every_view_a_reader():
     js = assets.js_bundle().decode()
     asked = {re.sub(r"\$\{[^}]*\}+", "x", p).split("?")[0].replace("/runs/x/", "/runs/1/") for p in re.findall(r'api\([`"](/api/[^`"]+)', js)}
     served = [p for p, _ in server.GETS]
-    known = {"/api/queue", "/api/devices/pair-code", "/api/kai/open"}
+    known = {"/api/queue", "/api/projects/x/closed", "/api/devices/pair-code", "/api/kai/open"}
     assert {p for p in asked if not any(r.fullmatch(p) for r in served)} <= known and len(asked) >= 9
     readers = {"/api/projects/x/tickets/x/proof": "/proof`", "/api/projects/x/tickets/x": "/tickets/${id}`",
                "/api/kai": '"/api/kai"', **{f"/api/projects/x/runs/1/{v}": f"${{base}}/{v}`" for v in ("feed", "transcript", "shots")}}
