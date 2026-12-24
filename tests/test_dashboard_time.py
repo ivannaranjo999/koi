@@ -29,6 +29,13 @@ def test_feeds_use_relative_time_with_absolute_on_hover():
     assert "relEl(d.ts)" in HTML  # decisions of a ticket
 
 
+def test_times_have_one_set_of_formats_and_one_element_builder_each():
+    # house rule one-time-format: a date, a weekday with the time, a relative time; no view adds its own
+    assert HTML.count("new Intl.DateTimeFormat(") == 2 and HTML.count("new Intl.RelativeTimeFormat(") == 1
+    assert HTML.count('el("time"') == 2  # relEl and whenEl
+    assert "whenEl(t.at)" in HTML  # Done today on Home
+
+
 def test_formats_use_the_browser_locale_not_a_fixed_one():
     assert "new Intl.DateTimeFormat(undefined" in HTML
     assert "new Intl.RelativeTimeFormat(undefined" in HTML

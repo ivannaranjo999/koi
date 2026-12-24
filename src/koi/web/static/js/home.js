@@ -13,11 +13,11 @@ function homeItem(d, id, title, ...more){
   return el("li",{"data-row":id}, id ? titleLink(d.name, id, title) : el("span",{class:"ntitle"}, title), ...more);
 }
 function doneItem(d, t){
-  const item = homeItem(d, t.id, t.title, el("div",{class:"meta muted small"}, clockEl(t.at)));
+  const item = homeItem(d, t.id, t.title, el("div",{class:"meta muted small"}, whenEl(t.at)));
   if (!t.shot) return item;
   return el("li",{class:"done","data-row":t.id},
     el("a",{href:t.shot,target:"_blank",rel:"noopener"}, el("img",{class:"shot",src:t.shot,alt:`Picture of: ${t.title}`,loading:"lazy"})),
-    el("div",{}, titleLink(d.name, t.id, t.title), el("div",{class:"meta muted small"}, clockEl(t.at))));
+    el("div",{}, titleLink(d.name, t.id, t.title), el("div",{class:"meta muted small"}, whenEl(t.at))));
 }
 // Redraw a list only when it changed, keeping the keyboard where it was.
 function homeList(id, rows, data, empty){

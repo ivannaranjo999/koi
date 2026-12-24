@@ -3,7 +3,7 @@
 // What the person typed, per question: survives the 4 s refresh and is shared by Needs you and the ticket view.
 const Q_DRAFTS = new Map();
 const qKey = q => [q.project, q.ticket, q.id].join(" ");
-const sinceNodes = (before, ts) => [before, el("time",{datetime:ts, title:fmtTime(ts)}, fmtWhen(ts))];
+const sinceNodes = (before, ts) => [before, whenEl(ts)];
 
 // One question. onAnswered(message) runs after koi stored the answer; inTicket leaves out the ticket link.
 function questionRow(q, {inTicket=false, onAnswered=null}={}){

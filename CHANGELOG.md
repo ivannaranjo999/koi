@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Dashboard: a new person can send an idea, answer, approve and see the result with the keyboard alone, without AI. Fixed on the way: a kAI panel that cannot open closes itself, questions are no longer called "Stuck", the keyboard stays in Needs you after an answer, hints are readable in the dark look, and times and stage names have one format. The page script is 28% smaller than in v0.10.50 (122,900 of 170,604 bytes) and docs/dashboard.md is short (T-484).
+- Dashboard: a new person can send an idea, answer, approve and see the result with the keyboard alone, without AI. Fixed on the way: a kAI panel that cannot open closes itself, questions are no longer called "Stuck", the keyboard stays in Needs you after an answer, hints are readable in the dark look, and times and stage names have one format. The page script is 28% smaller than in v0.10.50 (122,600 of 170,604 bytes) and docs/dashboard.md is short (T-484).
 
 ## v0.12.5 (2026-12-24)
 
