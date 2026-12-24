@@ -125,6 +125,15 @@ def test_table_is_never_wider_than_the_limit(limit, opts):
         assert out.count("T-46300") == 3 and "waits for" in out  # wrapped, so nothing is lost
 
 
+def test_table_breaks_a_long_word_only_as_the_last_resort():
+    rows = [("billing.some_very_long_setting_name", "x" * 60, "T-461 built-in default")]
+    out = textfmt.table(["key", "value", "origin"], rows, max_width=80, shrink=[1])
+    assert rows[0][0] in out and "xxx..." in out and max(map(len, out.splitlines())) <= 80
+    out = textfmt.table(["key", "value", "origin"], rows, max_width=40)
+    assert "T-461" in out and max(map(len, out.splitlines())) <= 40
+    assert "".join(ln[:14].strip() for ln in out.splitlines()[1:]).startswith("billing.some")
+
+
 def test_table_that_fits_is_unchanged_by_shrink_and_wrap():
     rows = [("T-1", "one", "two"), ("T-22", "three", "four")]
     assert textfmt.table(["id", "a", "b"], rows, max_width=80, shrink=[1], wrap=[2]) == \

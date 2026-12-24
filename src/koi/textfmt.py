@@ -94,8 +94,8 @@ def table(headers: Sequence[str], rows: Iterable[Sequence], flex: int | None = N
 
     A line that is too wide is narrowed in this order: column `flex` (usually a title) is cut to at least 16, the
     `shrink` columns are cut, the `wrap` columns continue on the next line, and last every other text column wraps
-    too, so nothing the caller did not offer is lost. Ids and numbers stay whole; only when they and the headers alone
-    need more room does a line stay too wide."""
+    too, so nothing the caller did not offer is lost; words are broken only when nothing else
+    helps. Ids and numbers stay whole; only when they and the headers alone need more room does a line stay too wide."""
     heads = [h.upper() for h in headers]
     body = [["" if c is None else times.localize(str(c)) for c in r] for r in rows]
     n = len(heads)
@@ -117,7 +117,8 @@ def table(headers: Sequence[str], rows: Iterable[Sequence], flex: int | None = N
         first = [i for i in cut if i == flex]
         rest = [i for i in range(n) if i not in cut and i not in set(wrap)]
         widths = _fit(widths, limit, [(first, [max(w, 16) for w in whole]), ([i for i in cut if i != flex],
-                                      [max(w, 8) for w in whole]), (list(wrap), word), (rest, word), (cut, whole)])
+                                      [max(w, 8) for w in whole]), (list(wrap), word), (rest, word), (cut, whole),
+                                      ([i for i in range(n) if i not in cut], whole)])
     out = []
     for r in [heads] + body:
         cells = [[_cut(c, widths[i])] if len(c) > widths[i] and i in cut else
