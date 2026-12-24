@@ -5,6 +5,7 @@
 - `koi config ls` and `koi models` show only what matters: changed or detected settings, and the picks in short; `-a` shows everything (T-489).
 - Run folders no longer grow forever: the new daily job `run_cleanup` (`koi job ls`) deletes the prompt folder of runs of closed tickets after 3 days, compresses their transcripts after 7 days (`koi logs` and the dashboard read them as before) and deletes the folder of every ended run after `runs.keep_days` days. The default is 90, and the first cleanup runs right after the update: set `koi config set runs.keep_days 0` before it to keep old folders. Costs and statistics stay. `koi doctor` shows the size of the runs folder (T-400).
 - Internal: `gitops.py` is split into `gitcore.py`, `gitworkspace.py`, `gitremote.py` and `gitmerge.py`; `gitops` stays the one module callers import. No change in behaviour (T-511).
+- Internal: `settings.py` is split into `settings_schema.py`, `settings_sections.py`, `settings_registry.py`, `settings_values.py` and `settings_text.py`; `settings` stays the one module callers import. No change in behaviour (T-507).
 
 ## v0.12.11 (2026-12-24)
 
