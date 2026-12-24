@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dashboard: "What do you want to build?" creates the project, files the idea and opens kAI in setup mode for it. Without Docker or a Claude login the project is still created and the page says what happened; a taken name keeps your text (T-479).
 - Dashboard: the ticket view shows one sentence on where a ticket is and why it waits, what it needs from you, the proof and the actions; everything else is behind **Details**. Focus now moves into the view when it opens.
 
 ## v0.12.3 (2026-12-24)

@@ -168,9 +168,13 @@ def post_action(path: str, body: dict, method: str = "POST") -> dict:
         mode = body.get("mode")
         if mode == "new":
             name = _text(body, "name", 64)
-            submit_request("new_project", name=name, idea=_text(body, "idea", required=False),
-                           auto_merge=bool(body.get("auto_merge", True)), ticket_kind=_kind(body), **_tool_choice(body))
-            return {"ok": True, "message": f"creating {name}… it appears here in a few seconds"}
+            setup = body.get("setup") is True  # kAI opens a setup chat, which needs the idea
+            path = submit_request("new_project", name=name, idea=_text(body, "idea", required=setup), setup=setup,
+                                  auto_merge=bool(body.get("auto_merge", True)), ticket_kind=_kind(body),
+                                  **_tool_choice(body))
+            runs = common.read_state()["supervisor"].get("running")
+            return {"ok": True, "request": path.name, "message": f"creating {name}… it appears here in a few seconds"
+                    if runs else f"koi is stopped: run `koi up -d` on your computer, then it creates {name}"}
         if mode == "add":
             extra = {k: _text(body, k, n, False) for k, n in
                      (("verify", 500), ("base_branch", 100), ("work_branch", 100), ("runner", 10))}

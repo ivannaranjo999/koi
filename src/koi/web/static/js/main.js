@@ -2,9 +2,10 @@ async function refresh(){
   try{
     const o = await api("/api/overview"); state.overview = o;
     if (!state.selected && o.projects.length) state.selected = o.projects[0].name;
+    projectCreated(o);
     renderBar(o); renderShellSelect(o);
     renderToolPicks(o);
-    for (const r of o.requests||[]) if (!seen.has(r.request)){ seen.add(r.request); if (booted) toast(r.message, !r.ok); }
+    for (const r of o.requests||[]) if (!seen.has(r.request)){ seen.add(r.request); if (booted) r.setup ? homeNote(r.message, true) : toast(r.message, !r.ok); }
     booted = true;
     await loadLan();
     await loadNeeds();

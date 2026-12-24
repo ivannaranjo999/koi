@@ -7,7 +7,7 @@ import pytest
 from kai_helpers import make_home
 from koi import cli, config as config_mod
 from koi.commands import chat_cmd
-from koi.kai import container
+from koi.kai import container, opening
 
 GUARD = "koi-kai: stopping, these files must be hidden but can be read: /k/config/secrets.env"
 
@@ -61,8 +61,8 @@ def docker(monkeypatch, terminal):
     monkeypatch.setattr(container, "_docker", d)
     monkeypatch.setattr(container.subprocess, "run", attach)
     monkeypatch.setattr(container, "ensure", lambda building: False)
-    monkeypatch.setattr(chat_cmd.time, "monotonic", lambda: clock[0])
-    monkeypatch.setattr(chat_cmd.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
+    monkeypatch.setattr(opening.time, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(opening.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s))
     return d
 
 

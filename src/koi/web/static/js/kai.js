@@ -203,7 +203,8 @@ async function kaiCheck(run, view){
   if (view.state !== "unavailable") kaiLater(() => kaiCheck(run), view.state === "starting" ? 2000 : kaiPause());
 }
 
-async function kaiStart(){
+// `watch`: koi is starting kAI already (a new project), so only look, do not ask again.
+async function kaiStart(watch){
   kaiDrop();
   kai.tries = 0;
   const run = kai.run;
@@ -218,13 +219,13 @@ async function kaiStart(){
     return kaiSay("The terminal could not be loaded. Check that the dashboard runs, then press Try again.", true);
   }
   let view;
-  try { view = await api("/api/kai/open", {}); }
+  try { view = await (watch ? api("/api/kai") : api("/api/kai/open", {})); }
   catch (e) { if (run === kai.run) kaiSay("kAI could not be opened: " + e.message + ". Press Try again.", true); return; }
   kaiCheck(run, view);
 }
 
 // ---- open and close
-function kaiShow(open, focus){
+function kaiShow(open, focus, watch){
   kai.open = open;
   kaiStore(KAI_KEY, open ? "1" : "0");
   $("#kaiPanel").hidden = !open;
@@ -232,13 +233,13 @@ function kaiShow(open, focus){
   document.body.classList.toggle("kai-open", open);
   kaiWidth();
   if (!open){ kaiDrop(); if (focus) $("#kaiBtn").focus(); return; }
-  kaiStart().then(() => { if (focus && kai.open && kai.term) kai.term.focus(); });
+  kaiStart(watch).then(() => { if (focus && kai.open && kai.term) kai.term.focus(); });
   if (focus) (kai.term ? kai.term : $("#kaiClose")).focus();
 }
 
 $("#kaiBtn").addEventListener("click", () => kaiShow(!kai.open, true));
 $("#kaiClose").addEventListener("click", () => kaiShow(false, true));
-$("#kaiRetry").addEventListener("click", kaiStart);
+$("#kaiRetry").addEventListener("click", () => kaiStart());
 document.addEventListener("keydown", e => {
   if (!kaiToggleKey(e)) return;
   e.preventDefault(); e.stopPropagation();
