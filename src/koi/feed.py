@@ -1,7 +1,8 @@
 """A run's stream.jsonl as a feed people can read: what the agent says, thinks and did in plain sentences, and the phase.
 
 No AI. One source for the live view of the dashboard and `koi logs`; `koi.transcript` keeps the raw view. Reads the
-events of Claude Code, of Codex and of the Copilot CLI (`koi.feed_copilot`). The file may still grow, and unknown events are skipped.
+events of Claude Code, of Codex and of the Copilot CLI (`koi.feed_copilot`). The file may still grow, and unknown
+events are skipped.
 """
 
 from __future__ import annotations
