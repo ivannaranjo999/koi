@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from koi import times
+from koi import push_text, times
 
 CONFIRM_EVERY_S = 60
 
@@ -49,7 +49,8 @@ def protect(sup) -> None:
     n = len(runs)
     runs[0][0].notify(
         f"Stopped {n} agent{'s' if n != 1 else ''}: {said}, the rest is kept for you (billing.reserve_for_me). "
-        f"Their work is saved and goes on around {times.token(until)}.", kind="usage_stop")
+        f"Their work is saved and goes on around {times.token(until)}.", kind="usage_stop",
+        short=push_text.stopped_agents(n, [(name, w.pct) for name, w in over], until))
     waiting = [e for e in engines if not e.usage_paused()]
     if waiting:
         gate = budget.gate()

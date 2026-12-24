@@ -10,7 +10,7 @@ other, so a swap can never happen while a run copies `current/`; no lock is need
 from __future__ import annotations
 
 from koi import deploy_process as process
-from koi import mount_copy, remote_data, remote_data_jobs
+from koi import mount_copy, push_text, remote_data, remote_data_jobs
 from koi.remote_data_config import RemoteData
 
 STEP = "fetch"
@@ -144,6 +144,8 @@ class RemoteFetchMixin:
         if not told and name in self.cfg.remote_data:
             # without the log end: it may hold personal data, and this can leave the machine (Telegram)
             koi = f"koi -p {self.cfg.name}"
+            again = f"{koi} job run {remote_data_jobs.PREFIX}{name}"
             self.notify(f"{self.cfg.name}: fetching {name} failed: {state['result']}; {remote_data.kept_text(state)}\n"
                         f"Log: {koi} todo show {remote_data_jobs.TICKET} {remote_data_jobs.item_id(name)}. "
-                        f"Again: {koi} job run {remote_data_jobs.PREFIX}{name}", kind="remote_data_failed")
+                        f"Again: {again}", kind="remote_data_failed",
+                        short=push_text.fetch_failed(name, state["result"], again))

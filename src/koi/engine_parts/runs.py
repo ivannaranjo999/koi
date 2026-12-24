@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals, run_folders
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, push_text, rule_proposals, run_folders
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
@@ -136,7 +136,7 @@ class RunsMixin:
             self.board.update(tid, log=f"{role}: run {run['id']} could not log in to {who}")
             self.store.set("paused", "1")
             self.notify(f"Agents can't log in to {who}. koi is paused. {fix}, restart koi and run `koi resume`.",
-                        kind="error")
+                        kind="error", short=push_text.login_failed(who, fix))
             return
 
         hit = limit_hit(stats, out)
@@ -274,7 +274,8 @@ class RunsMixin:
         """Store the house rules the run proposes and notify each new one. Never fails the run."""
         try:
             for p in rule_proposals.record(self.cfg, self.store, tid, role, result.get("house_rules_proposed")):
-                self.notify(rule_proposals.message(p), tid, kind="human_action")
+                self.notify(rule_proposals.message(p), tid, kind="human_action", short=push_text.house_rule(
+                    p["ticket"], p["id"], p["text"], *rule_proposals.commands(p["id"])))
         except Exception as e:
             self.store.event("house_rules_error", f"could not record proposed house rules: {e}", tid)
 
@@ -298,7 +299,8 @@ class RunsMixin:
                 for label in ("why", "how"):
                     if a.get(label):
                         text += f"\n{label.capitalize()}: {a[label]}"
-                self.notify(text, t.id, kind="human_action")
+                self.notify(text, t.id, kind="human_action",
+                            short=push_text.human_action(t.id, a["what"], a.get("how") or ""))
         except Exception as e:
             self.store.event("human_action_error", f"could not record human_actions: {e}", t.id)
 

@@ -73,10 +73,15 @@ def held(text: str) -> tuple[str | None, str]:
     return (reason.strip() or None, since) if reason is not None else (None, "")
 
 
+def question_text(reason: str) -> str:
+    """What was asked in a reason `<role> has questions: a; b`, whole; "" for another reason."""
+    m = _ASKED.match(reason)
+    return m.group(1).strip() if m else ""
+
+
 def asked(reason: str) -> list[str]:
     """The questions in a reason `<role> has questions: a; b`."""
-    m = _ASKED.match(reason)
-    return [q.strip() for q in m.group(1).split("; ") if q.strip()] if m else []
+    return [q.strip() for q in question_text(reason).split("; ") if q.strip()]
 
 
 def wants_answer(reason: str) -> bool:
@@ -113,6 +118,12 @@ def hold_command(t, reason: str, cfg=None, store=None) -> str:
     return retry
 
 
+def chat_command(tid: str, command: str) -> str:
+    """The Telegram form of a `hold_command`, "" when there is none."""
+    return {f"koi retry {tid}": f"/retry {tid}", f"koi done {tid}": f"/done {tid}",
+            f'koi retry {tid} --note "your answer"': f"/retry {tid} your answer"}.get(command, "")
+
+
 def hold(t, cfg=None, store=None) -> Need | None:
     """The wait of a ticket in `needs_human`; None in any other status, or when `_listed_otherwise`."""
     if t.status != NEEDS_HUMAN:
@@ -122,8 +133,7 @@ def hold(t, cfg=None, store=None) -> Need | None:
         return None
     reason = reason or NO_REASON
     command = hold_command(t, reason, cfg, store)
-    chat = {f"koi retry {t.id}": f"/retry {t.id}", f"koi done {t.id}": f"/done {t.id}",
-            f'koi retry {t.id} --note "your answer"': f"/retry {t.id} your answer"}.get(command, "")
+    chat = chat_command(t.id, command)
     return Need("hold", t.id, "", _line(reason), command, t.title, True, since, chat, t, {"reason": reason})
 
 

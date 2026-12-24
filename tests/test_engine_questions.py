@@ -40,7 +40,7 @@ def _engine(cfg, *results, **kw):
     e.pushed = []
     log = e.notify
 
-    def notify(msg, tid=None, kind="notice", push=True):
+    def notify(msg, tid=None, kind="notice", push=True, short=""):
         if push and kind == "needs_human":
             e.pushed.append(msg)
         log(msg)

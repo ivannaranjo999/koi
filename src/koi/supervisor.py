@@ -27,7 +27,7 @@ import traceback
 from pathlib import Path
 
 from koi import __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
-from koi import gone, limit_reasons, parity, pause_check, relogin, reserve, shared_budget, tool_offer, unstarted
+from koi import gone, limit_reasons, parity, pause_check, push_text, relogin, reserve, shared_budget, tool_offer, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
@@ -645,7 +645,7 @@ class Supervisor:
                               f"or restart koi by hand once the data is ready.\n{reason[-1200:]}", kind="error")
             return
         self._smoke_failed_head = None
-        any_engine.notify("koi updated itself and is restarting.", kind="self_update")
+        any_engine.notify("koi updated itself and is restarting.", kind="self_update", short=push_text.updated())
         for e in self.engines.values():
             getattr(e, "schedule_health_scan", lambda: None)()  # recheck runtime parity once koi up has restarted the dashboard
         self.restart_requested = True

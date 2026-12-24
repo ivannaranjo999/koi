@@ -39,6 +39,15 @@ def local(value: str | dt.datetime | None) -> str:
     return d.astimezone().strftime("%a %H:%M") if d else ""
 
 
+def clock(value: str | dt.datetime | None, now: dt.datetime | None = None) -> str:
+    """The shortest local form of a coming time: `21:23` within a day, else `Tue 21:23`; "?" when unreadable."""
+    d = _parse(value)
+    if d is None:
+        return "?"
+    near = d - (now or dt.datetime.now(dt.timezone.utc)) < dt.timedelta(days=1)
+    return d.astimezone().strftime("%H:%M") if near else local(d)
+
+
 def localize(text: str) -> str:
     """Replace every token in `text` with its local form; anything else stays as it is."""
     return TOKEN_RE.sub(lambda m: local(m.group()) or m.group(), text)

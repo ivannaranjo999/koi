@@ -360,21 +360,26 @@ takes two lines (name and numbers, then the bar) and nothing scrolls sideways.
 
 ## Telegram
 
-Fact first, then the number, one line each. A second line only for what to do.
+Fact first, then the number, one line each (at most 60 characters). A second line, after `→`, only for what to do.
+The words are in `src/koi/push_text.py` (T-493); the event log keeps the whole sentence. A question is never cut. The
+title follows only where the person decides about the work (approval, ready to merge). With several projects the first
+line ends with the project's name, except for messages about the machine or the account.
 
 | kind | example |
 |---|---|
 | needs you | `! T-055 needs you: add deploy key` |
-| question | `! T-054 asks: which server? Reply to answer` |
-| approval | `! T-461 waits for your OK` |
+| question | `! T-054 asks: which server?`, then `→ /retry T-054 your answer` |
+| approval | `! T-461 waits for your OK · Knowledge sources`, then the checklist and both commands |
+| ready to merge | `! T-461 ready to merge · Knowledge sources`, then the link |
 | merged | `✓ T-049 merged · $1.20` |
-| failed ticket | `✗ T-052 failed · 2 attempts` |
+| failed ticket | `✗ T-052 failed · 2 attempts · exit code 1`, then `→ /retry T-052` |
 | release | `✓ release v0.10.52 · 6 tickets` |
-| release failed | `✗ release failed · tests` |
+| release failed | `✗ release failed · tests, exit 1` |
 | deploy | `✓ deploy production · c14eff0` |
-| deploy failed | `✗ deploy production failed · 502` |
-| paused | `‖ paused · usage 70% · until 02:59` |
-| resumed | `● running · usage 3%` |
+| deploy failed | `✗ deploy production failed · exit code 1`, then the command to try again |
+| job failed | `✗ job tool_update failed · npm: no answer` |
+| paused | `‖ paused · session 90% · until 02:59` (a day away or more: `until Tue 19:00`) |
+| resumed | `● running · session 3%, week 40%` |
 | speed | `■□ 1/2 · session pace · 36%, +23` |
 | health | `! disk 91% full` |
 

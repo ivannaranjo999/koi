@@ -28,7 +28,7 @@ def engine(cfg, script=no_agent, **envs):
     cfg.deploy = deploy_config.parse(envs)
     e = make_engine(cfg, script)
     e.sent = []
-    e.notify = lambda text, ticket_id=None, kind="notice", push=True: e.sent.append((kind, push, text))
+    e.notify = lambda text, ticket_id=None, kind="notice", push=True, short="": e.sent.append((kind, push, text))
     return e
 
 

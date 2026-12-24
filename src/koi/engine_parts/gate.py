@@ -8,7 +8,7 @@ import random
 from typing import Any
 
 from koi import times
-from koi import ops, runner_health, tool_hold
+from koi import ops, pause_check, push_text, runner_health, tool_hold
 from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
 
@@ -35,7 +35,8 @@ class GateMixin:
         hint = runner_health.hint_for(problem)
         if runner_health.close_gate(problem, now):
             self.notify(f"Docker cannot start containers: {problem.reason}. Likely fix: {hint}. koi stopped "
-                        "starting runs and retries by itself.", tid, kind="infra")
+                        "starting runs and retries by itself.", tid, kind="infra",
+                        short=push_text.no_docker(problem.reason, hint))
             self.store.event("runner_gate", f"closed: {problem.kind}: {problem.reason}", tid)
             self._decide("start", "wait", f"Docker cannot start containers: {problem.reason}", tid)
             try:
@@ -58,7 +59,8 @@ class GateMixin:
             ok, detail = runner_health.probe(self.cfg.runner.image, timeout=30)
             if ok:
                 if runner_health.open_gate():
-                    self.notify("Docker works again: koi resumes runs.", kind="resume")
+                    self.notify("Docker works again: koi resumes runs.", kind="resume",
+                                short=push_text.running(why="docker works again"))
                     self.store.event("runner_gate", "opened: probe succeeded")
                     n = len(runner_health.cleanup_failed())
                     self.store.event("runner_gate", f"removed {n} failed container(s)")
@@ -88,10 +90,11 @@ class GateMixin:
             self._usage_warned = True
             self.notify("Can't read your Claude usage (`koi usage` to check). Running 1 agent at a time "
                         "without the reserve. Log in with `claude` on this machine so koi can see your limits.",
-                        kind="budget")
+                        kind="budget", short=push_text.usage_unknown())
         elif not unknown and self._usage_warned:
             self._usage_warned = False
-            self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget")
+            self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget",
+                        short=push_text.usage_readable())
         if gate.reason != self._last_gate_reason:
             self.store.event("budget", gate.reason)
             text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
@@ -103,7 +106,7 @@ class GateMixin:
             key = f"warned:{dt.date.today()}:{warning.split()[0]}"
             if not self.store.get(key):
                 self.store.set(key, "1")
-                self.notify(f"Budget warning: {warning}", kind="budget")
+                self.notify(f"Budget warning: {warning}", kind="budget", short=push_text.spend(warning))
 
     def _note_timing(self) -> None:
         """Log one event when a usage window has no reset time (pacing falls to 1 agent) or its timing
@@ -124,7 +127,8 @@ class GateMixin:
         The limit of a tool other than claude says nothing about Claude: it holds only that tool's runs."""
         if tool and self._tool_unmetered(tool):
             until = tool_hold.hold(self.store, tool)
-            self.notify(f"{tool}: usage limit reached. Its runs start again at {times.token(until)}.", kind="pause")
+            self.notify(f"{tool}: usage limit reached. Its runs start again at {times.token(until)}.", kind="pause",
+                        short=push_text.tool_paused(tool, until))
             return
         if hasattr(self.budget, "note_live"):
             self.budget.note_live(stats.limit)
@@ -144,9 +148,11 @@ class GateMixin:
             prev = None
         fresh = prev is None or prev <= dt.datetime.now(dt.timezone.utc)
         self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
-        self.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume_at, tool, hit)))  # T-365: why, for every surface
+        info = pause_mod.info_of_gate(gate, resume_at, tool, hit)
+        self.store.set("pause_info", json.dumps(info))  # T-365: why, for every surface
         when = times.token(resume_at)
-        self.notify(f"Pausing: {reason}. Resuming at {when}.", kind="pause")
+        self.notify(f"Pausing: {reason}. Resuming at {when}.", kind="pause",
+                    short=push_text.paused(info, pause_check.used(gate), resume_at))
         if fresh:
             self._decide("pacing", "pause", f"{reason}; resuming at {when}")
         if fresh:
@@ -170,7 +176,7 @@ class GateMixin:
         if until:
             self.store.set("paused_until", None)
             self.store.set("pause_info", None)
-            self.notify("Resuming after the pause.", kind="resume")
+            self.notify("Resuming after the pause.", kind="resume", short=push_text.running())
         return False
 
     # ---------------------------------------------------------- workflow

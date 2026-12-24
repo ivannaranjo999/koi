@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Telegram messages koi sends by itself are one short line, for example `✓ T-049 merged · $1.20` or `‖ paused · session 90% · until 22:40`, with what to do on a second line. Questions stay whole, and `koi logs --events` keeps every full sentence (T-493).
 - `koi ls --queue`, `koi doctor` and `koi job ls` show short words: one row per wait reason with every ticket id, doctor problems first with each fix whole on its own line (`koi doctor -a` lists passed checks), and jobs as name, state, last and next run (details in `koi job show NAME`) (T-490).
 ## v0.12.12 (2026-12-24)
 

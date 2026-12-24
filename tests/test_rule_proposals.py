@@ -59,7 +59,7 @@ def test_a_run_gives_one_row_and_one_notification(cfg):
             path.write_text(json.dumps({**json.loads(path.read_text()), "house_rules_proposed": [ONE, {"name": 1}]}))
     e = make_engine(cfg, agent)
     sent = []
-    e.notify = lambda message, ticket_id=None, kind="notice", push=True: sent.append((kind, ticket_id, message))
+    e.notify = lambda message, ticket_id=None, kind="notice", push=True, short="": sent.append((kind, ticket_id, message))
     t = e.board.create("Job")
     run_until_quiet(e)
     assert e.board.get(t.id).status == "ready_to_merge"

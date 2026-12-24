@@ -6,7 +6,7 @@ import datetime as dt
 import json
 from typing import Any
 
-from koi import gitops, routines
+from koi import gitops, push_text, routines
 from koi.board import CLOSED
 from koi.engine_parts.common import _now
 
@@ -230,7 +230,7 @@ class AutoReleaseMixin:
                 self.store.set("release_failed_msg", msg)
                 quiet = msg.startswith("nothing to release")
                 self.notify(f"{self.cfg.name}: automatic release did not happen: {msg}", kind="release_failed",
-                            push=not quiet)
+                            push=not quiet, short=push_text.release_failed(msg))
 
     def release_text(self, version: str | None = None, by: str = "manual") -> str:
         """For `koi release` and Telegram `/release`: release and say what happened, never raises."""
