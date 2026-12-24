@@ -138,6 +138,7 @@ def test_card_leads_with_title_then_why_it_waits_then_the_small_facts():
     assert card.index("t.role_tag ?") < card.index("workTag(t.work)") < card.index("t.wait.label")
     assert "t.merge_stage && !t.work && !t.wait" in card
     assert "workTag(e)" in _function("renderQueue") and "workText(t.work)" in _function("whereSentence")
+    assert "t.wait.why" in _function("whereSentence")  # paced: not just "when an agent is free"
 
 
 def test_board_place_styles_live_in_board_css():

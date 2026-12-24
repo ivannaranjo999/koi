@@ -132,7 +132,7 @@ function fmtWhen(ts){ const d=parseTs(ts); return !d ? "" : Math.abs(d.getTime()
 function timeStr(text){ return String(text==null?"":text).replace(TIME_TOKEN, ts=>fmtWhen(ts)||ts); }
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
-// How long something runs so far: "4 min", "1 hr, 5 min" (same locale as the other times); "" when unknown.
+// How long something runs so far: "4 min", "1 hr 5 min" (same locale as the other times); "" when unknown.
 function forTime(ts){
   const d=parseTs(ts); if(!d) return "";
   const s=Math.max(0, Math.trunc((Date.now()-d.getTime())/1000)), m=Math.trunc(s/60);
