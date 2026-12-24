@@ -27,7 +27,9 @@ STATUSES = (
     "done",
     "needs_human",
     "paused",
+    "dropped",  # will not be done (`koi drop`): hidden, nothing was built (`koi.dropped`)
 )
+CLOSED = ("done", "dropped")  # statuses of a ticket nobody works on any more
 KINDS = ("feature", "bug", "chore")  # `kind:` in front matter; missing or unknown reads as feature
 OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated",
          "started_from", "integrated", "conflict_with_base", "human_status")
@@ -230,7 +232,7 @@ class Board:
         kids = self.children(t.id, tickets)
         if not kids:
             return "split, no parts found"
-        done = sum(1 for c in kids if c.status in ("done", "dropped"))
+        done = sum(1 for c in kids if c.status in CLOSED)
         return f"split into {', '.join(c.id for c in kids)}, {done} of {len(kids)} done"
 
     def get(self, tid: str) -> Ticket:

@@ -1,6 +1,8 @@
 """Ticket dependency graph and critical path. Pure functions, no I/O."""
 from __future__ import annotations
 
+from koi.board import CLOSED
+
 WEIGHTS = {"small": 1, "medium": 2, "large": 4}
 DEFAULT_WEIGHT = 2
 
@@ -55,7 +57,7 @@ def analyze(tickets: list[dict]) -> dict:
     bad = {i for c in cycles for i in c}
 
     def weight(t: dict) -> int:
-        return 0 if t.get("status") == "done" else WEIGHTS.get(t.get("complexity"), DEFAULT_WEIGHT)
+        return 0 if t.get("status") in CLOSED else WEIGHTS.get(t.get("complexity"), DEFAULT_WEIGHT)
 
     level: dict[str, int] = {}
     finish: dict[str, int] = {}
@@ -83,13 +85,13 @@ def analyze(tickets: list[dict]) -> dict:
     for i in sorted(by_id, key=_num):
         calc(i)
 
-    open_ok = [i for i in by_id if i in level and by_id[i].get("status") != "done"]
+    open_ok = [i for i in by_id if i in level and by_id[i].get("status") not in CLOSED]
     path: list[str] = []
     if open_ok:
         end = max(open_ok, key=lambda i: (finish[i], -_num(i)[1]))
         cur: str | None = end
         while cur is not None:
-            if by_id[cur].get("status") != "done":
+            if by_id[cur].get("status") not in CLOSED:
                 path.append(cur)
             cur = best_dep[cur]
         path.reverse()

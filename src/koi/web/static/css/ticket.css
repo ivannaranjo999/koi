@@ -32,3 +32,9 @@
 .sheet summary:focus-visible,.sheet button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 /* visible at once when opening: with a visibility transition the Close button cannot take focus yet */
 .drawer.open{transition:transform .2s}
+/* Drop this ticket (drop.js): a quiet second step under the actions. */
+#dropBox{margin-top:12px}
+#dropBox form{display:grid;gap:10px;margin-top:8px}
+#dropBox p{margin:0}
+#dropBox .chk{display:flex;align-items:center;gap:8px}
+#dropBox .chk input{width:20px;height:20px;min-height:0;flex:none;margin:0}

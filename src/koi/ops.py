@@ -10,7 +10,7 @@ import datetime as dt
 import json
 
 from koi import brain as brain_mod
-from koi import gitops, human_actions, mcp_report, needs
+from koi import dropped, gitops, human_actions, mcp_report, needs
 from koi import pause as pause_mod
 from koi import pause_check
 from koi import textfmt, times
@@ -19,14 +19,14 @@ from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.plan_queue import plan_queue
 from koi.same_files import effective_touches, planning_credit, shares_lines, shares_with  # noqa: F401 (re-exports)
-from koi.board import HUMAN_STATUS, Board, Ticket
+from koi.board import CLOSED, HUMAN_STATUS, Board, Ticket
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
                        gate_line, gate_text, speed_info, speed_sentence)
 from koi.store import Store
 
 STATUS_ICON = {
     "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
-    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖",
+    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖", "dropped": "×",
 }
 
 CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
@@ -146,7 +146,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         lines += [f"  {n.ticket} {n.id + ' ' if n.id else ''}[{n.impact.text}] "
                   f"{textfmt.clip(n.text, 200)}  ({n.chat or n.command})" for n in mine]
     if not all_tickets:
-        tickets = [t for t in tickets if t.status != "done"]
+        tickets = [t for t in tickets if t.status not in CLOSED]
     if not tickets:
         lines.append("  (no open tickets — add one with `koi idea \"...\"`)")
     for t in tickets:
@@ -237,7 +237,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
 
     active = active_statuses(workflow) if workflow is not None else ACTIVE_STATUSES
 
-    t = board.get(tid)
+    t = dropped.movable(board.get(tid))
     target = to or t.meta.get("return_to") or "planned"
     if target not in active:
         target = "in_progress" if t.meta.get("branch") else "planned"
@@ -248,9 +248,9 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
     return f"{t.id} moved to {target}"
 
 
-def set_status(board: Board, tid: str, status: str, note: str) -> str:
-    t = board.get(tid)
-    extra = {"return_to": t.origin} if status == "paused" else {}
+def set_status(board: Board, tid: str, status: str, note: str, undrop: bool = False, **extra) -> str:  # extra: more fields
+    t = board.get(tid) if undrop else dropped.movable(board.get(tid))
+    extra = {"return_to": t.origin, **extra} if status == "paused" else extra
     board.update(t.id, status=status, log=f"human: {note}", **extra, **{HUMAN_STATUS: status})
     return f"{t.id} moved to {status}"
 
@@ -330,14 +330,14 @@ def settled_pending(cfg, board: Board) -> list:
             t = board.get(name)
         except Exception:
             continue  # unknown or broken ticket: leave the folder alone
-        if t.status in ("done", "dropped"):
+        if t.status in CLOSED:
             out.append(t)
     return out
 
 
 def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
     """A human says the ticket is done (merged by hand): set the status and update the brain."""
-    t = board.get(tid)
+    t = dropped.movable(board.get(tid))
     if t.status != "done":
         # Brain first: the coordinator's settle only looks at done/dropped tickets, so it cannot
         # reach this folder (and apply it stale-safe) between the two steps.
@@ -369,7 +369,7 @@ def pause(store: Store, board: Board, tid: str | None = None) -> str:
 
 def resume(store: Store, board: Board, tid: str | None = None, force: bool = False) -> str:
     if tid:
-        t = board.get(tid)
+        t = dropped.movable(board.get(tid))
         board.update(t.id, status=t.meta.get("return_to") or "planned", return_to=None, log="human: resumed")
         return f"{t.id} resumed"
     store.set("paused", None)

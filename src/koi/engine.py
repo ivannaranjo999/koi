@@ -17,9 +17,8 @@ from dataclasses import fields as dc_fields
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
 from koi import gitops, ops, routines, runner_health, times
-from koi import queue as queue_mod
-from koi import runners as runners_mod
-from koi.board import Board, Ticket
+from koi import queue as queue_mod, runners as runners_mod
+from koi.board import CLOSED, Board, Ticket
 from koi import config as config_mod
 from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
@@ -64,12 +63,13 @@ from koi.engine_parts.activity import ActivityMixin
 from koi.engine_parts.approvals import ApprovalMixin
 from koi.engine_parts.proof_gate import ProofGate
 from koi.engine_parts.person_stops import PersonStopsMixin
+from koi.engine_parts.drops import DropsMixin
 
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
-             MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin,
+             MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate, QuestionsMixin,
              DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
@@ -305,7 +305,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if self.store.get("paused") == "1":
             return "paused", "paused by you"
         tickets = self.board.tickets()
-        open_ = [t for t in tickets if t.status not in ("done", "split")]
+        open_ = [t for t in tickets if t.status not in (*CLOSED, "split")]
         until = self.paused_until()
         if until and until > dt.datetime.now(dt.timezone.utc) and any(t.status in self.active for t in open_):
             return "waiting", f"waiting for usage/budget until {times.token(until)}"

@@ -17,8 +17,8 @@ def show(cfg, items: list[needs.Need], args) -> int:
         return textfmt.empty("Nothing to do: nothing waits for you.")
     verbose = getattr(args, "verbose", False)
     parts = [([n for n in items if n.kind == "gate"], lambda rows: gate_todo.show_open(cfg, rows, verbose)),
-             ([n for n in items if n.kind == "hold"], lambda rows: _show_holds(rows, verbose)),
-             ([n for n in items if n.kind not in ("gate", "hold", "question")], lambda rows: _show_actions(rows, verbose)),
+             ([n for n in items if n.kind in ("hold", "dropped")], lambda rows: _show_holds(rows, verbose)),
+             ([n for n in items if n.kind not in ("gate", "hold", "dropped", "question")], lambda rows: _show_actions(rows, verbose)),
              ([n for n in items if n.kind == "question"], lambda rows: answers_cmd.show_open(rows, verbose))]
     first = True
     for rows, show in parts:
