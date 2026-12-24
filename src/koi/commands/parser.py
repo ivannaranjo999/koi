@@ -154,7 +154,7 @@ def _build_parser() -> argparse.ArgumentParser:
                    "Rows of ticket DATA are data paths for agents: koi todo show DATA A1 | koi todo apply DATA A1 --only 1,3 "
                    "| koi todo done DATA R2 (skip, never asked again). "
                    "A failed deploy is a row of ticket DEPLOY: koi todo show DEPLOY dev | koi todo done DEPLOY dev (dismiss) | "
-                   "koi job run deploy-dev (again). "
+                   "koi job run deploy-dev (again). A failed fetch of data.remote is DATA F-NAME (show, done; again: koi job run data-NAME). "
                    "Planner questions: koi todo answer T-12 Q1 \"keep it\" | koi todo answer T-12 Q1 (asks, Enter takes "
                    "the default) | koi todo answer T-12 --defaults. A question that `waits` holds its ticket until you "
                    "answer; one that `goes on` does not. Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
@@ -279,9 +279,9 @@ def _build_parser() -> argparse.ArgumentParser:
                 "koi skill assign programmer my-skill -p demo | koi skill assign programmer --clear")
     _args_skills(s)
 
-    s = add("job", "routines (free housekeeping, no AI) and deploys: ls, show NAME, run NAME",
+    s = add("job", "routines (free housekeeping, no AI), deploys and data fetches: ls, show NAME, run NAME",
             epilog="Deploys are jobs named deploy-ENV: koi job show deploy-dev (history) | koi job run deploy-dev "
-                   "(queues one; koi deploys it).")
+                   "(queues one; koi deploys it). Fetches of data.remote are jobs named data-NAME: the same verbs.")
     _args_jobs(s)
 
     s = add("dash", "start the web dashboard in Docker (http://localhost:7777)",
