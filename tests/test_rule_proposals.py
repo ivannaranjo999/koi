@@ -109,7 +109,7 @@ def test_todo_shows_accepts_and_dismisses(proposed, capsys, monkeypatch):
     assert koi("todo", "-v") == koi("status") == 0
     out = capsys.readouterr().out
     assert "a.py and b.py differ (proposed by reviewer on T-9)" in out and "koi todo apply RULES one-text" in out
-    assert "RULES one-text new house rule?" in ops.status_text(cfg, store, board, False)
+    assert "RULES one-text [blocks nothing: no ticket waits for it] new house rule?" in ops.status_text(cfg, store, board, False)
     assert koi("todo", "show", "RULES", "one-text") == 0
     assert ONE["text"] in capsys.readouterr().out
     monkeypatch.setattr("koi.prompt.confirm", lambda *a: False)
