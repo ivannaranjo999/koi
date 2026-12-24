@@ -1,4 +1,4 @@
-"""koi: a self-hosted software team of Claude Code agents."""
+"""koi: a self-hosted software team of AI coding agents (Claude Code, Codex, ...)."""
 
 from pathlib import Path
 

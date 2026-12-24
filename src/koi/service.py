@@ -29,7 +29,7 @@ def render_unit(python: str | None = None, path: str | None = None, koi_home: st
     env = [f"PATH={path}"] + ([f"KOI_HOME={koi_home}"] if koi_home else [])
     lines = [
         "[Unit]",
-        "Description=koi (software team of Claude Code agents)",
+        "Description=koi (software team of AI coding agents)",
         "After=network-online.target",
         "",
         "[Service]",

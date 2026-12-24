@@ -1,4 +1,4 @@
-"""Executors: the tool a run uses (Claude Code today). The runner only knows how to start `ctx/run.sh`;
+"""Executors: the tool a run uses (Claude Code, Codex or local-ai). The runner only knows how to start `ctx/run.sh`;
 the executor builds the command inside it and reads the run's usage afterwards."""
 
 from __future__ import annotations

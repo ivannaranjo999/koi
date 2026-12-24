@@ -49,7 +49,7 @@ def _hint_for(msg: str) -> str:
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    p = cli._KoiParser(prog="koi", description="A self-hosted software team of Claude Code agents.",
+    p = cli._KoiParser(prog="koi", description="A self-hosted software team of AI coding agents (Claude Code, Codex, ...).",
                        usage="koi [-p PROJECT] COMMAND [ARGS]", add_help=False)
     p.add_argument("-h", "--help", action=_TopHelp, nargs=0, help=argparse.SUPPRESS)
     p.add_argument("-p", "--project", help="project name (default: the one whose repo you are in)")
