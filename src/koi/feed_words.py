@@ -85,13 +85,19 @@ def _edit(name: str, args: dict) -> Action:
     return action
 
 
+def _programs(names: list[str]) -> str:
+    """`git push and node`; a script typed on the command line is just that."""
+    names = ["a Python script" if re.match(r"^python[\d.]*$", n) else n for n in names]
+    return " and ".join(names) if len(names) < 3 else f"{', '.join(names[:2])} and {len(names) - 2} more"
+
+
 def _shell(args: dict) -> Action:
     command = str(args.get("command") or "")
     got = feed_shell.describe(command)
     action = Action(got.kind, got.targets, raw=[_cut(command)])
     if got.kind == "other":
         said = str(args.get("description") or "").strip()  # the agent's own words are better than a program name
-        action.label = clip(said, 120) if said else f"Ran {' '.join(got.targets)}"
+        action.label = clip(said, 120) if said else f"Ran {_programs(got.targets)}"
     return action
 
 
@@ -194,7 +200,7 @@ def sentence(a: Action) -> str:
         return f"{'Reading' if now else 'Read'} {_files(a.targets)}"
     if a.kind == "edit":
         size = f" (+{a.added} -{a.removed})" if a.added is not None and not a.error else ""
-        return f"{'Editing' if now else 'Edited'} {_files(a.targets)}{size}"
+        return f"{'Editing' if now else 'Tried to edit' if a.error else 'Edited'} {_files(a.targets)}{size}"
     if a.kind == "search":
         found = list(dict.fromkeys(t for t in a.targets if t))
         what = f" for {clip(found[0], 80)}" if len(found) == 1 else f" for {len(found)} things" if found else " the code"

@@ -16,10 +16,14 @@
 .feed .err{border-left-color:var(--bad)}
 .feed .err .what,.feed .errwhy{color:var(--bad)}
 .feed .errwhy{order:3;flex:1 0 100%;font-size:var(--fs-sm);font-weight:400}
-.feed details{font-size:var(--fs-sm)}
-.feed details[open]{order:4;flex:1 0 100%}
-.feed summary{cursor:pointer;width:max-content}
+.sheet .feed details{margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:var(--fs-sm)}
+.sheet .feed details[open]{order:4;flex:1 0 100%}
+.sheet .feed summary{width:max-content;min-height:0;padding:0;cursor:pointer;color:var(--muted);font-weight:400;text-decoration:underline;text-underline-offset:3px}
 .feed pre,.rawfeed{max-height:none;margin:var(--sp-1) 0 var(--sp-2);font-size:var(--fs-sm)}
 .runfeed .newest{position:sticky;bottom:0;display:block;margin:var(--sp-3) auto 0;min-height:var(--tap);border-color:var(--koi)}
 .runfeed [hidden]{display:none}
-@media (max-width:700px){.feed summary{display:flex;align-items:center;padding:0 var(--sp-2)}}
+@media (max-width:700px){
+  .feed .act{align-items:center}
+  .feed .what{flex:1 1 0}
+  .sheet .feed summary{display:flex;align-items:center;min-height:var(--tap);padding:0 var(--sp-2)}
+}

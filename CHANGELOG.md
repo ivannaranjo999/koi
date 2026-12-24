@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Watch live: the dashboard and `koi logs` show a run as plain sentences: the agent's own words first, its steps below (`Ran the tests: 812 passed, 2 failed`), errors with one line why, and a header with the phase, time, cost and model. **Raw** and `koi logs --raw` show the old output (T-199).
+
 ## v0.12.5 (2026-12-24)
 
 - Needs you says for each item what it blocks: other tickets, a split parent, the next release, only its own ticket or nothing. What blocks most comes first, with one line on what to do, in the dashboard, `koi todo`, `koi status` and Telegram. The BLOCKING column of `koi todo` is now BLOCKS (T-188).

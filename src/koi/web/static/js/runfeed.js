@@ -44,7 +44,7 @@ function openRun(project, r){
   const phase = el("p",{class:"phase",role:"status"}, "Loading…"), facts = el("div",{class:"tags"});
   const list = el("ol",{class:"feed"}), pre = el("pre",{class:"rawfeed",tabindex:0,"aria-label":"raw output"});
   const note = el("p",{class:"muted small"}), shots = el("div",{});
-  let raw = false, first = true, timer = 0, asked = 0;
+  let raw = false, first = true, live = r.status==="running", timer = 0, asked = 0;
   const rawBtn = el("button",{type:"button",class:"ghost","aria-pressed":"false",onclick:()=>{
     raw = !raw; rawBtn.setAttribute("aria-pressed", String(raw)); list.hidden = raw; pre.hidden = !raw;
     if (raw && !pre.textContent) pre.textContent = "loading…";
@@ -67,8 +67,8 @@ function openRun(project, r){
       if (mine!==asked || !shown()) return;  // a newer look or another view took over
       running = d.running;
       // Whoever scrolled up stays where they read; at the end the feed follows the newest line.
-      const stick = running && (first || atEnd()), height = scroller.scrollHeight;
-      first = false;
+      const stick = live && (first || atEnd()), height = scroller.scrollHeight;
+      first = false; live = running;
       if (phase.textContent!==d.phase) phase.textContent = d.phase;  // read out only when it changes
       phase.classList.toggle("live", running);
       fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)));

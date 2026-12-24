@@ -152,7 +152,7 @@ def _grouped(items: list[Item]) -> list[Item]:
 
 
 def _phase(actions: list[Action]) -> str:
-    """The phase guessed from the latest actions: a test, commit or handoff says it at once, else what most of them were."""
+    """The phase guessed from the latest actions: a test, edit, commit or handoff says it at once, else what most of them were."""
     told = [a for a in actions if a.phase]
     if not told:
         return "Working" if actions else "Starting"
@@ -167,7 +167,7 @@ def _phase(actions: list[Action]) -> str:
     for a in told[-RECENT:]:
         if a.phase in ("ticket", "explore", "edit"):
             score[a.phase] = score.get(a.phase, 0) + (2 if a.phase == "edit" else 1)
-    best = max(score, key=lambda p: (score[p], p == last))
+    best = last if last == "edit" else max(score, key=lambda p: (score[p], p == last))
     return PHASES["fix" if broken and best != "ticket" else best]
 
 

@@ -21,7 +21,8 @@ _RUNNERS = {("uv", "run"), ("poetry", "run"), ("pipenv", "run"), ("bundle", "exe
 _TESTERS = {"pytest", "py.test", "tox", "nox", "jest", "vitest", "mocha", "rspec", "phpunit", "ctest", "unittest"}
 _TEST_SUB = {"npm", "yarn", "pnpm", "bun", "go", "cargo", "make", "mvn", "gradle", "gradlew", "dotnet", "deno", "mix", "swift"}
 _INSTALLERS = {"pip", "pip3", "npm", "pnpm", "yarn", "apt", "apt-get", "bun", "poetry", "uv", "bundle", "gem"}
-_VALUE_FLAGS = {"-A", "-B", "-C", "-m", "-g", "-t", "-n", "-c", "-f", "-d", "--glob", "--type"}
+_VALUE_FLAGS = {"-n", "-c", "-f", "-d"}  # head -n 5, cut -d: -f1
+_SEARCH_FLAGS = {"-A", "-B", "-C", "-m", "-g", "-t", "-f", "--glob", "--type"}  # here -n and -c stand alone
 # the most telling part of a chain names the whole command
 _ORDER = ("test", "commit", "shot", "edit", "install", "other", "search", "read", "git", "list")
 
@@ -95,12 +96,12 @@ def _split_redirects(words: list[str]) -> tuple[list[str], list[str]]:
     return keep, files
 
 
-def _plain_args(args: list[str]) -> list[str]:
+def _plain_args(args: list[str], with_value: set[str] = _VALUE_FLAGS) -> list[str]:
     out, skip = [], False
     for a in args:
         if skip:
             skip = False
-        elif a in _VALUE_FLAGS:
+        elif a in with_value:
             skip = True
         elif not a.startswith("-"):
             out.append(a)
@@ -149,14 +150,15 @@ def _one(words: list[str]) -> Command | None:
     if prog in _INSTALLERS and any(a in ("install", "ci", "add", "sync", "i") for a in args[:2]):
         return Command("install")
     if prog in ("grep", "rg", "egrep", "fgrep", "ag"):
-        pattern = args[args.index("-e") + 1] if "-e" in args[:-1] else next(iter(_plain_args(args)), "")
+        pattern = args[args.index("-e") + 1] if "-e" in args[:-1] else next(iter(_plain_args(args, _SEARCH_FLAGS)), "")
         return Command("search", [pattern] if pattern else [])
     if prog in ("sed", "perl") and any(re.match(r"^-\w*i", a) for a in args):
         return Command("edit", _plain_args([a for a in args if a != "-e"])[1:])
     if prog in ("sed", "awk"):
         return Command("read", [a for a in args if not a.startswith("-")][1:])
     if prog in _READERS:
-        return Command("read", [a for a in _plain_args(args) if not a.isdigit()])
+        files = _plain_args(args, _VALUE_FLAGS if prog in ("head", "tail", "cut") else set())
+        return Command("read", [a for a in files[prog == "jq":] if not a.isdigit()])
     if prog in ("ls", "find", "tree", "du", "stat", "file"):
         return Command("list")
     return Command("other", [prog])
