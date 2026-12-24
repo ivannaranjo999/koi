@@ -4,17 +4,17 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from koi import coauthor
+from koi import coauthor, dropped
 from koi import ops
 from koi import person_stop
 from koi import prompt
 from koi import textfmt
-from koi.board import Board
+from koi.board import CLOSED, Board
 from koi.board import normalize_id
 from koi.store import Store
 from koi import cli
 from koi import gates
-from koi.commands import answers_cmd
+from koi.commands import answers_cmd, drop_cmd
 from koi.views import notes as notes_view
 
 
@@ -150,9 +150,9 @@ def cmd_queue(args) -> int:
     return 0
 
 
-def _skips_gate(board: Board, tid: str, status: str) -> bool:
-    """True (and says why) when marking `tid` done by hand would skip its open approval gate."""
-    why = gates.skip_refusal(board.get(tid)) if status == "done" else ""
+def _refused(board: Board, tid: str, status: str) -> bool:
+    """True (and says why) when `tid` is dropped, or marking it done by hand would skip its open approval gate."""
+    why = dropped.leave_refusal(t := board.get(tid)) or (gates.skip_refusal(t) if status == "done" else "")
     if why:
         print(f"koi: {why}", file=sys.stderr)
     return bool(why)
@@ -166,8 +166,8 @@ def _stops(cfg, board: Board, tid: str) -> str:
 def cmd_set_status(args, status: str, note: str) -> int:
     cfg = cli._cfg(args)
     board = Board.for_config(cfg)
-    tid = cli._pick_ticket(args, board, args.cmd, skip=("done",))
-    if tid is None or _skips_gate(board, tid, status):
+    tid = cli._pick_ticket(args, board, args.cmd, skip=CLOSED)
+    if tid is None or _refused(board, tid, status):
         return 1
     if status == "done":
         store, board = cli._stores(cfg)
@@ -207,7 +207,10 @@ def cmd_move(args) -> int:
         legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
         cli._SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
-    if _skips_gate(board, tid, status):
+    if status == "dropped":
+        args.id = tid
+        return drop_cmd.cmd_drop(args)
+    if _refused(board, tid, status):
         return 1
     print(ops.set_status(board, tid, status, f"moved to {status}") + _stops(cfg, board, tid))
     return 0
@@ -248,9 +251,9 @@ def cmd_idea(args) -> int:
     return 0
 
 
-# `koi ls` order: what needs you first, then closest to done; split, paused and done last.
+# `koi ls` order: what needs you first, then closest to done; split, paused, done and dropped last.
 _LS_FIRST = ("needs_human", "ready_to_merge", "testing", "review", "in_progress", "planned", "backlog")
-_LS_LAST = ("split", "paused", "done")
+_LS_LAST = ("split", "paused", "done", "dropped")
 
 
 def _ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
@@ -307,7 +310,7 @@ def cmd_ls(args) -> int:
         if statuses:
             if t.status not in statuses:
                 continue
-        elif t.status == "done" and not args.all:
+        elif t.status in CLOSED and not args.all:
             continue
         if prios and t.priority not in prios:
             continue
@@ -351,9 +354,9 @@ def cmd_edit(args) -> int:
     """`koi edit ID`: priority, kind, title and status in one command (the dashboard's ticket actions)."""
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    if args.priority is None and args.kind is None and args.title is None and args.status is None:
+    if args.priority is None and args.kind is None and args.title is None and args.status is None and args.without is None:
         if not prompt.interactive(args):
-            cli._SUBS["edit"].error("say what to change: --priority N, --kind K, --title T or --status S")
+            cli._SUBS["edit"].error("say what to change: --priority N, --kind K, --title T, --without T-3 or --status S")
         args.status = None
         return cmd_move(args)
     tid = cli._pick_ticket(args, board, "edit")
@@ -372,7 +375,7 @@ def cmd_edit(args) -> int:
         legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
         cli._SUBS["edit"].error(f"invalid status: {args.status!r}\nstatus is one of:\n{legend}")
-    if args.status is not None and _skips_gate(board, t.id, args.status):
+    if args.status is not None and _refused(board, t.id, args.status):
         return 1  # before any other change: a refused command changes nothing
     if args.title is not None:
         title = " ".join(args.title.split())
@@ -384,6 +387,11 @@ def cmd_edit(args) -> int:
         print(ops.set_priority(board, t.id, args.priority))
     if args.kind is not None:
         print(ops.set_kind(board, t.id, args.kind))
+    if args.without is not None and drop_cmd.without(board, t.id, args.without):
+        return 1
+    if args.status == "dropped":
+        args.id = t.id
+        return drop_cmd.cmd_drop(args)
     if args.status is not None:
         if args.status == "done":
             print(ops.mark_done(cfg, store, board, t.id, "marked done") + _stops(cfg, board, t.id))

@@ -1,5 +1,5 @@
 // ---- Home (T-478): the idea box, Needs you (needs.js), Now, Next, Done today, and the new-project question.
-const HOME_STAGES_OFF = new Set(["backlog","split","needs_human","paused","done"]);
+const HOME_STAGES_OFF = new Set(["backlog","split","needs_human","paused","done","dropped"]);
 
 // Stage as small progress: one mark per working stage of the workflow, in board order; the plain name beside it.
 function stageSteps(d, status){

@@ -43,7 +43,7 @@ def test_custom_stage_gets_own_column(cfg):
     t = board.create("x", "## Goal\nx\n", status="backlog")
     board.update(t.id, status="design")
     cols = [c["id"] for c in api_board.board_columns(cfg)]
-    assert cols[:3] == ["backlog", "design", "planned"] and cols[-3:] == ["needs_human", "paused", "done"]
+    assert cols[:3] == ["backlog", "design", "planned"] and cols[-4:] == ["needs_human", "paused", "done", "dropped"]
 
 
 def test_no_pick_up_wording_on_the_served_page():

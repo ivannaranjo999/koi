@@ -13,10 +13,12 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from koi import data_requests, deploy_jobs, gates, human_actions, questions, remote_data_jobs, rule_proposals, times, tool_update
+from koi import dropped
+from koi.board import CLOSED, Board, BrokenTicketError, normalize_id
 from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
 
-ASK_NOTHING = ("done", "dropped", "paused")  # closed, or stopped by the person: their questions wait for nobody
+ASK_NOTHING = (*CLOSED, "paused")  # closed, or stopped by the person: their questions wait for nobody
 NO_REASON = "needs a decision"  # e.g. a hand edit of the ticket file
 BY_HAND = "you moved it to Needs you"
 _ENTRY = re.compile(r"\s*-\s+(?:(\d{4}-\d\d-\d\d \d\d:\d\d)\s+)?(?:\S+:\s+)?needs human: (.*)")
@@ -28,9 +30,9 @@ _DECISION = re.compile(r"[\w-]+ needs a decision\b")
 
 @dataclass(frozen=True)
 class Need:
-    kind: str  # gate | hold | question | action | deploy | tools | data | fetch | rule
+    kind: str  # gate | hold | dropped | question | action | deploy | tools | data | fetch | rule
     ticket: str  # ticket id, or DEPLOY, TOOLS, DATA, RULES
-    id: str  # G1, Q1, A1, ...; "" for a hold, which is the ticket itself
+    id: str  # G1, Q1, A1, ..., the dropped ticket; "" for a hold, which is the ticket itself
     text: str  # one line; may carry a time token (`times.localize`)
     command: str  # what deals with it
     title: str = ""
@@ -154,6 +156,25 @@ def _gate(t, g: dict) -> Need:
                 str(g.get("asked_at") or ""), obj=t, raw=g)
 
 
+def dropped_deps(cfg, tickets) -> list[Need]:
+    """Open tickets that depend on, or name in `ships_with`, a dropped one: they would wait forever.
+
+    Only the ticket that names the dropped one waits (`Engine.ship_state`); its partners go on."""
+    board, status, out = Board.for_config(cfg), {t.id: t.status for t in tickets}, []
+    for t in tickets:
+        for dep in map(normalize_id, [*t.depends_on, *t.ships_with]):
+            if dep not in status:  # the caller asked about some tickets only
+                try:
+                    status[dep] = board.get(dep).status
+                except (KeyError, BrokenTicketError):
+                    status[dep] = ""
+        for dep in dropped.blockers(t, status):
+            text = dropped.depends_text([dep])
+            out.append(Need("dropped", t.id, dep, text, f"koi edit {t.id} --without {dep}", t.title, True, obj=t,
+                            raw={"reason": text}))
+    return out
+
+
 def _system(kind: str, title: str, ticket: str, item: dict) -> Need:
     return Need(kind, ticket, str(item["id"]), _line(item.get("what")), _line(item.get("how")), title, raw=item)
 
@@ -165,6 +186,7 @@ def _rule(p: dict) -> Need:
 
 _TODO = {"gate": "look at the result, then approve it or say what to change",
          "action": "do the step, then mark it done",
+         "dropped": "go on without it, undrop it, or drop this ticket too",
          "deploy": "try the deploy again, or dismiss it",
          "tools": "read why it failed, then dismiss it",
          "data": "allow or skip the data",
@@ -205,6 +227,7 @@ def ticket_items(cfg, store, tickets) -> list[Need]:
     """What the tickets themselves wait for, by kind and then in board order."""
     out = [_gate(t, g) for t in tickets if (g := gates.open_gate(t))]
     out += [n for t in tickets if (n := hold(t, cfg, store))]
+    out += dropped_deps(cfg, tickets)
     out += [_action(t, a) for t in tickets for a in open_actions(t)]
     out += [_question(t, q) for t in tickets for q in open_questions(t)]
     return _with_impact(cfg, store, tickets, out)

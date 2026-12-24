@@ -20,7 +20,7 @@ PLAN_ROLES = ("planner", "architect")  # the roles that only read the code and m
 MODELS = ("auto", "small", "medium", "large")
 END = "done"
 NEEDS_HUMAN = "needs_human"
-APPROVE_NEVER = ("ready_to_merge", "split", END, NEEDS_HUMAN, "paused")  # statuses the engine acts on by id
+APPROVE_NEVER = ("ready_to_merge", "split", END, NEEDS_HUMAN, "paused", "dropped")  # statuses the engine acts on by id
 PRESETS = ("standard", "lean", "solo", "strict", "docs-only", "design")
 
 
@@ -38,6 +38,7 @@ LANES: dict[str, tuple[str, str]] = {
     "done": ("Done", "merged"),
     "needs_human": ("Needs you", "a person must decide"),
     "paused": ("Paused", "set aside, koi ignores it"),
+    "dropped": ("Dropped", "will not be done"),
 }
 
 

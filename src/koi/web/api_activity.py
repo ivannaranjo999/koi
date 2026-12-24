@@ -16,8 +16,9 @@ from koi.web.api_needs import Marks
 
 
 def actions_view() -> dict:
-    """Open human actions across all projects, what blocks most first (stable: projects, then ticket order), then a
-    failed tool update (`kind: tools`), proposed house rules (`kind: rule`) and the DATA rows (`kind: data`), which never block."""
+    """Open human actions and tickets that depend on a dropped one (`kind: dropped`) across all projects, what
+    blocks most first (stable: projects, then ticket order), then a failed tool update (`kind: tools`), proposed house
+    rules (`kind: rule`) and the DATA rows (`kind: data`), which never block."""
     out, data = [], []
     for name in config_mod.projects():
         try:
@@ -29,6 +30,9 @@ def actions_view() -> dict:
                     row = {"project": name, "ticket": t.id, "title": t.title, **a,
                            **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})}
                     out.append(marks.add(row, "action", t.id, str(a["id"])))
+            out += [marks.add({"project": name, "ticket": n.ticket, "title": n.title, "kind": "dropped", "id": n.id,
+                               "what": n.text, "blocking": True}, "dropped", n.ticket, n.id)
+                    for n in needs.dropped_deps(cfg, tickets)]
             data += [{**f, "project": name, "ticket": tool_update.TICKET, "title": "Agent tools", "kind": "tools"}
                      for f in tool_update.failures(cfg)]
             data += [{**p, "project": name, "ticket": rule_proposals.TICKET, "kind": "rule"}

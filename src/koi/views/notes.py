@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from koi import gates, glance, queue_places
 
 WIDE = 100  # from this many columns on, the tables of docs/glance.md have their wide layout
-_STAGE = {"in_progress": "building", "ready_to_merge": "merge", "needs_human": "-", "paused": "-", "done": "-"}
+_STAGE = {"in_progress": "building", "ready_to_merge": "merge", "needs_human": "-", "paused": "-", "done": "-", "dropped": "-"}
 _NOW_CODES = ("merge_check", "check_running")  # wait codes of work that runs right now
 _NOW_STAGES = {"landing": "merging", "merging": "merging", "checking": "checking", "merge_check": "verifying"}
 
@@ -26,7 +26,7 @@ class Note:
 
 
 def stage(status: str) -> str:
-    """The stage column; `-` where the note says it all (needs you, paused, done)."""
+    """The stage column; `-` where the note says it all (needs you, paused, done, dropped)."""
     return _STAGE.get(status, status.replace("_", " "))
 
 
@@ -59,6 +59,8 @@ def of(snap: dict | None, tickets, alive: bool = True) -> dict[str, Note]:
             continue
         if t.status == "done":
             notes[t.id] = Note("ok", "done")
+        elif t.status == "dropped":
+            notes[t.id] = Note("off", "dropped")
         elif t.status == "paused":
             notes[t.id] = Note("off", "paused")
         elif gates.open_gate(t):

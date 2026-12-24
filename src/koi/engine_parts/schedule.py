@@ -6,11 +6,11 @@ import datetime as dt
 import random
 from typing import Any
 
-from koi import gates, limit_reasons, times
+from koi import dropped, gates, limit_reasons, times
 from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health, same_files
 from koi import pause as pause_mod
 from koi import queue as queue_mod
-from koi.board import BrokenTicketError, Ticket
+from koi.board import CLOSED, BrokenTicketError, Ticket
 from koi.workflow import END, NEEDS_HUMAN
 from koi.engine_parts.common import BUILD_ROLES, touches_overlap
 
@@ -108,11 +108,13 @@ class ScheduleMixin:
                 remaining.append(t)
             elif t.status in self.active:
                 open_deps = [d for d in t.depends_on if status_of.get(d) != "done"]
-                self._hold("depends_on", "waits for " + ", ".join(open_deps), t.id,
-                           clears_when="when " + ", ".join(open_deps) + " is done", data={"deps": open_deps})
+                gone = dropped.blockers(t, status_of)  # it would wait forever: Needs you has it too
+                self._hold("depends_on", dropped.depends_text(gone) if gone else "waits for " + ", ".join(open_deps), t.id,
+                           clears_when="when you decide (koi todo)" if gone else "when " + ", ".join(open_deps) + " is done",
+                           data={"deps": open_deps})
             elif t.status in self.approve_stages:
                 self._hold("approval", gates.describe(t), t.id, clears_when="when you say OK or answer", stage=t.status)
-            elif t.status not in ("done", "dropped", "split", "ready_to_merge", END):
+            elif t.status not in (*CLOSED, "split", "ready_to_merge", END):
                 self._hold(f"status:{t.status}", f"is {t.status.replace('_', ' ')}: koi does not start it", t.id,
                            clears_when="when a person moves it on" if t.status == NEEDS_HUMAN else "")
         self.ranked = []
@@ -286,6 +288,7 @@ class ScheduleMixin:
         self.ranked = []  # paused ticks return before candidates() sets it (no stale rank)
         self.started_tick = []
         self._close_split_parents()
+        self.settle_dropped()
         self._settle_brain_pending()
         return self._finish_first()
 
@@ -325,14 +328,21 @@ class ScheduleMixin:
         return waiting
 
     def _close_split_parents(self) -> None:
-        """A split parent becomes done once every child is done or dropped (once: it leaves `split`)."""
+        """A split parent becomes done once every child is done or dropped, dropped when all were dropped (once: it leaves
+        `split`)."""
         tickets = self.board.tickets()
         for t in tickets:
             if t.status != "split":
                 continue
             kids = [c for c in tickets if str(c.meta.get("parent") or "") == t.id]
             # A split parent with no children at all has nothing to wait for, so it closes too.
-            if any(c.status not in ("done", "dropped") for c in kids):
+            if any(c.status not in CLOSED for c in kids):
+                continue
+            if kids and all(c.status == dropped.DROPPED for c in kids):
+                # not ops.set_status: koi closes it, so it must not look like a person's change (`human_status`)
+                t = self.board.update(t.id, status=dropped.DROPPED, log=dropped.ALL_PARTS,
+                                      **{dropped.REASON: dropped.ALL_PARTS})
+                ops.settle_brain(self.cfg, self.store, t)
                 continue
             why = self._blocking_why(t.id)
             self.board.update(t.id, status="done", log=f"all {len(kids)} parts done: {t.id} is done")

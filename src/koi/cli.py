@@ -11,6 +11,7 @@ from pathlib import Path
 from koi import config as config_mod, paths, prompt
 from koi.board import STATUSES, Board  # noqa: F401  (tests use cli.STATUSES)
 from koi.broken_tickets import BrokenTicketError
+from koi.dropped import StillDropped
 from koi.commands.daemon import (  # noqa: E402,F401
     cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, _stop_kai, cmd_down, _dash_lan_info,
     cmd_dash, _dash_pair, cmd_project, _gate_info, _other_queues, _speed_facts, cmd_status,
@@ -19,10 +20,11 @@ from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
 from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, _skips_gate, _stops, cmd_set_status, cmd_retry,
+    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, _refused, _stops, cmd_set_status, cmd_retry,
     cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, _ls_table, cmd_edit,
 )
 from koi.commands.todo_cmd import cmd_actions  # noqa: F401
+from koi.commands.drop_cmd import cmd_drop, cmd_undrop  # noqa: F401
 from koi.commands.reports import (  # noqa: E402,F401
     cmd_usage, cmd_cost, _digest_usage, cmd_digest, cmd_issues, _jobs_engine, cmd_jobs, cmd_models,
     cmd_release, cmd_brain, _run_list, cmd_logs,
@@ -48,7 +50,7 @@ from koi.commands.cli_help import (  # noqa: E402,F401
 from koi.commands.argsets import (  # noqa: E402,F401
     _args_init, _args_service, _args_show, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions, _args_todo,
     _args_move, _args_brain, _args_jobs, _args_rule, _args_issues, _args_ci_check, _args_skills, _args_image,
-    _args_uninstall, _args_tool, _args_system_tool, _args_workflow, _args_role, _args_logs,
+    _args_uninstall, _args_tool, _args_drop, _args_undrop, _args_system_tool, _args_workflow, _args_role, _args_logs,
 )
 from koi.commands.parser import (  # noqa: E402,F401
     _hint_for, _build_parser,
@@ -295,6 +297,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "done": "finished",
         "needs_human": 'an agent needs your answer (`koi why T-3`, then `koi retry T-3 --note "your answer"`)',
         "paused": "set aside until `koi resume T-3` puts it back",
+        "dropped": "will not be done; `koi undrop T-3` puts it back (asks for the reason, like `koi drop`)",
     }},
     "cost": {"period": {
         "today": "since midnight (UTC)",
@@ -381,6 +384,9 @@ def main(argv: list[str] | None = None) -> int:
         return int(args.fn(args) or 0)
     except BrokenTicketError as e:
         print(f"koi: {e}\nfix: {e.hint}", file=sys.stderr)
+        return 1
+    except StillDropped as e:
+        print(f"koi: {e}", file=sys.stderr)
         return 1
     except KeyError as e:
         msg = str(e.args[0])

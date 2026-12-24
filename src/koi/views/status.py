@@ -6,6 +6,7 @@ import datetime as dt
 import textwrap
 
 from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, textfmt, times
+from koi.board import CLOSED
 from koi.textfmt import plain
 from koi.views import events, notes as notes_view, usage as usage_view
 
@@ -14,7 +15,7 @@ PROBLEMS = ("deploy", "tools", "fetch")  # kinds of `needs` that are something b
 USAGE_CAUSES = ("week_pace", "session_pace", "usage_line")  # the usage bars show these
 MAX_YOU, MAX_NEXT, MAX_RANKED = 3, 6, 2
 _OPEN = {"in_progress": "building", "ready_to_merge": "merging", "needs_human": "you"}
-_HOLD_WORD = {"question": "answer", "gate": "OK", "data": "data", "rule": "new rule?"}
+_HOLD_WORD = {"question": "answer", "gate": "OK", "data": "data", "rule": "new rule?", "dropped": "decide"}
 
 
 def _int(v):
@@ -190,7 +191,7 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
     asked = {n.ticket for n in mine}
 
     def waits(t) -> bool:
-        if t in now or t.status in ("done", "dropped") or t.id in asked and t.status == "needs_human":
+        if t in now or t.status in CLOSED or t.id in asked and t.status == "needs_human":
             return False
         return all_open or t.status not in QUIET or bool(t.id in notes and notes[t.id].rank)
 
@@ -218,7 +219,7 @@ def counts(board) -> str:
     """`open 60: backlog 14 · planned 16 · ...`"""
     n: dict[str, int] = {}
     for t in board.tickets():
-        if t.status not in ("done", "dropped"):
+        if t.status not in CLOSED:
             n[t.status] = n.get(t.status, 0) + 1
     last = ("needs_human", "paused", "split")
     order = [s for s in board.statuses if s in n and s not in last] + sorted(

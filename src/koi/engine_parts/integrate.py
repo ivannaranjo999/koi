@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from koi import gitclean, gitops, merge_queue, routines
-from koi.board import BrokenTicketError, Ticket
+from koi.board import CLOSED, BrokenTicketError, Ticket
 from koi.engine_parts.common import integrate_statuses
 
 
@@ -76,7 +76,7 @@ class IntegrateMixin:
     def git_cleanup(self, dry_run: bool = False) -> dict:
         """Idle job (called by the idle-jobs runner, T-145): delete merged koi/T-* branches, prune, gc."""
         g, repo = self.cfg.git, self.cfg.repo
-        open_ids = {t.id for t in self.board.tickets() if t.status not in ("done", "dropped")}
+        open_ids = {t.id for t in self.board.tickets() if t.status not in CLOSED}
         active = self.store.active_runs()
         busy = {Path(r["workdir"]) for r in active if "workdir" in r.keys() and r["workdir"]}
         res = gitclean.cleanup(

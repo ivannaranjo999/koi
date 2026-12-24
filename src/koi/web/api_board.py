@@ -9,7 +9,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, activities, autoideas, config as config_mod, depgraph, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, tool_offer, workflow as workflow_mod
+from koi import __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, tool_offer, workflow as workflow_mod
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
@@ -132,9 +132,10 @@ def _waiting_ids(cfg, tickets, active) -> set:
 
 
 def board_columns(cfg) -> list[dict]:
-    """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done."""
+    """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done and dropped
+    (the page shows dropped only when asked)."""
     ids = [s for s in cfg.workflow.ids if s != "done"]
-    ids += [s for s in ("split", "needs_human", "paused", "done") if s not in ids]
+    ids += [s for s in ("split", "needs_human", "paused", "done", "dropped") if s not in ids]
     return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow)} for i in ids]
 
 
@@ -262,4 +263,6 @@ def ticket_detail(name: str, tid: str) -> dict:
             "decisions": _part(warnings, "decisions", lambda: [
                 {**d, "ts": _iso_local(d["ts"]), "text": ops.decision_text(d, ticket=False, raw=True),
                  "timing": ops.merge_timing_text(d)} for d in store.decisions(t.id, 20)], []),
+            "open_parts": [p.id for p in dropped.open_parts(t, tickets)],  # what Drop asks about
+            **({"dropped": dropped.sentence(t)} if t.status == dropped.DROPPED else {}),
             "warnings": warnings}
