@@ -4,54 +4,25 @@ The coordinator copies the relevant notes into each run's `ctx/brain/` (so agent
 short notes instead of exploring the repository), stages the notes an agent writes to
 `out/brain/` per ticket, and applies them to the brain only after the ticket merged (parallel
 branches never see each other's unmerged knowledge). Pure functions, stdlib only, no AI.
+The rules of a note are in `brain_rules`, the append-only notes in `brain_log`; callers import them from here.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 import glob
-import os
 import re
 import shutil
-import tempfile
 from pathlib import Path
 
-from koi.mdcode import without_code
-
-FIXED_NAMES = ("Brief.md", "Map.md", "Runtimes.md", "Decisions.md", "Log.md")
-_AREA = re.compile(r"^Map - ([A-Za-z0-9][A-Za-z0-9 _-]{0,149})\.md$")
-_BRIEF_PART = re.compile(r"^Brief - ([A-Za-z0-9][A-Za-z0-9 _-]{0,149})\.md$")
-_LOG_ARCHIVE = re.compile(r"^(Log|Decisions) (\d{4})-(\d{2})(?: part (\d{1,3}))?\.md$")
-_UPDATED = re.compile(r"^updated:\s*['\"]?\d{4}-\d{2}-\d{2}['\"]?\s*$", re.M)
-_FRONTMATTER = re.compile(r"\A---\n(.*?)\n---\s*(?:\n|\Z)", re.S)
-_LOG_ENTRY = re.compile(r"^- (\d{4})-(\d{2})-\d{2} ")
-_WIKILINK = re.compile(r"\[\[([^\[\]|#\n]+)(?:[|#][^\[\]\n]*)?\]\]")
-_TICKET_ID = re.compile(r"^T-\d+$")
-NO_LINK_NEEDED = ("Decisions.md",)  # plus every Log*.md
-APPEND_ONLY = ("Decisions.md", "Log.md")  # never replaced on apply: agents write only their new lines
-TAIL_LINES = 20  # agents see the last lines of Decisions.md in ctx instead of the whole log
-TAIL_NAME = "Decisions (tail).md"  # not a valid note name, so it can never be staged
-DELETE_SUFFIX = ".delete"  # out/brain/<Note>.md.delete (or an empty <Note>.md) un-stages the note
-SECRET_PATTERNS = (
-    re.compile(r"sk-ant-"),
-    re.compile(r"ghp_"),
-    re.compile(r"BEGIN .*PRIVATE KEY"),
-    re.compile(r"TOKEN="),
+from koi.brain_log import (  # noqa: F401  (re-exported)
+    _append_lines, _archive_all, _prepend_entry, _write_atomic, record_merge, record_note, roll_over,
 )
-
-
-def valid_name(name: str) -> bool:
-    """Only the known note names; never a path."""
-    if not name or "/" in name or "\\" in name or ".." in name:
-        return False
-    if name in FIXED_NAMES or _AREA.match(name) or _BRIEF_PART.match(name):
-        return True
-    m = _LOG_ARCHIVE.match(name)
-    return bool(m and 1 <= int(m.group(3)) <= 12)
-
-
-def area_note(area: str) -> str:
-    return f"Map - {area}.md"
+from koi.brain_rules import (  # noqa: F401  (re-exported)
+    _AREA, _BRIEF_PART, _FRONTMATTER, _LOG_ARCHIVE, _LOG_ENTRY, _TICKET_ID, _UPDATED, _WIKILINK, APPEND_ONLY,
+    DELETE_SUFFIX, FIXED_NAMES, NO_LINK_NEEDED, SECRET_PATTERNS, TAIL_LINES, TAIL_NAME, _additions, _merge_lines,
+    _split_frontmatter, _with_updated, area_note, broken_links, check_note, size_warning, valid_name, validate,
+)
 
 
 def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: int) -> list[str]:
@@ -88,89 +59,6 @@ def assemble(brain_dir: Path, areas: list[str] | None, dest: Path, max_bytes: in
         except (OSError, UnicodeDecodeError):
             pass
     return copied
-
-
-def check_note(name: str, text: str, max_lines: int, append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
-               check_size: bool = True) -> str | None:
-    """Why the note is not acceptable, or None. Append-only notes are additions: no frontmatter or link needed."""
-    if not valid_name(name):
-        return f"{name}: not an allowed note name (Brief, Brief - <Part>, Map, Map - <Area>, Decisions, Log, Log/Decisions YYYY-MM)"
-    if name in append_only:
-        text = _split_frontmatter(text)[1]
-    lines = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
-    if check_size and lines > max_lines:
-        return f"{name}: {lines} lines, over the {max_lines}-line limit; split it into smaller notes"
-    fm = _FRONTMATTER.match(text)
-    if name not in append_only and (not fm or not _UPDATED.search(fm.group(1))):
-        return f"{name}: needs frontmatter with `updated: YYYY-MM-DD`"
-    for pat in SECRET_PATTERNS:
-        if pat.search(text):
-            return f"{name}: looks like it contains a secret; not stored"
-    if not name.startswith(("Log", "Decisions")) and name not in NO_LINK_NEEDED and not _WIKILINK.search(text):
-        return f"{name}: has no [[wikilink]]; link related notes, e.g. [[Map]] or [[Map - <Area>]]"
-    return None
-
-
-def size_warning(text: str, max_lines: int) -> bool:
-    """True when the note is over 80% of the line limit (time to split it)."""
-    lines = text.count("\n") + (0 if text.endswith("\n") or not text else 1)
-    return lines > max_lines * 0.8
-
-
-def broken_links(brain_dir: Path) -> list[str]:
-    """`Note: [[Target]]` for every wikilink to a note that has no file. Ticket ids (T-012) and links in code
-    are ignored."""
-    if not brain_dir.is_dir():
-        return []
-    broken: list[str] = []
-    for f in sorted(brain_dir.glob("*.md")):
-        try:
-            text = f.read_text()
-        except (OSError, UnicodeDecodeError):
-            continue
-        for target in dict.fromkeys(m.group(1).strip() for m in _WIKILINK.finditer(without_code(text))):
-            if _TICKET_ID.match(target) or (brain_dir / f"{target}.md").is_file():
-                continue
-            broken.append(f"{f.stem}: [[{target}]]")
-    return broken
-
-
-def validate(files: list[Path], max_lines: int,
-             append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
-             check_size: bool = True) -> tuple[list[Path], list[str]]:
-    ok: list[Path] = []
-    problems: list[str] = []
-    for f in files:
-        if f.is_symlink() or not f.is_file():
-            problems.append(f"{f.name}: not a regular file")
-            continue
-        try:
-            text = f.read_text()
-        except (OSError, UnicodeDecodeError):
-            problems.append(f"{f.name}: not readable as text")
-            continue
-        why = check_note(f.name, text, max_lines, append_only, check_size)
-        if why:
-            problems.append(why)
-        else:
-            ok.append(f)
-    return ok, problems
-
-
-def _additions(text: str) -> list[str]:
-    """The non-blank lines of an addition (frontmatter dropped, trailing spaces kept out)."""
-    return [ln.rstrip() for ln in _split_frontmatter(text)[1].splitlines() if ln.strip()]
-
-
-def _merge_lines(existing: list[str], new: list[str]) -> list[str]:
-    """`new` lines that are not in `existing` (compared stripped), without repeats."""
-    seen = {ln.strip() for ln in existing}
-    out: list[str] = []
-    for ln in new:
-        if ln.strip() not in seen:
-            seen.add(ln.strip())
-            out.append(ln)
-    return out
 
 
 def stage(out_brain: Path, pending: Path, max_lines: int,
@@ -215,7 +103,7 @@ def stage(out_brain: Path, pending: Path, max_lines: int,
             lines = have + _merge_lines(have, _additions(f.read_text()))
             target.write_text("\n".join(lines) + "\n")
         else:
-            from . import brainsplit  # brainsplit imports this module
+            from . import brainsplit
             text = f.read_text()
             keep = {c.name for c in ok}
             for old in _own_subnotes(f.stem, pending):  # a re-run replaces its earlier sub-notes
@@ -285,48 +173,6 @@ def copy_staged(pending: Path, dest: Path) -> list[str]:
     return copied
 
 
-def _write_atomic(path: Path, text: str) -> None:
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tmp-", suffix=".md")
-    try:
-        with os.fdopen(fd, "w") as fh:
-            fh.write(text)
-        os.replace(tmp, path)
-    except BaseException:
-        Path(tmp).unlink(missing_ok=True)
-        raise
-
-
-def _append_lines(existing: str | None, additions: str, name: str, day: str) -> str:
-    """The live note with `additions` added (never replaced). Lines already present are skipped.
-    Log.md gets them above its first `- ` entry (newest first); other notes at the end."""
-    new = _additions(additions)
-    if existing is None:
-        front, body = "", ("# Log\n\n" if name.startswith("Log") else "")
-    else:
-        front, body = _split_frontmatter(existing)
-    lines = body.splitlines()
-    new = _merge_lines(lines, new)
-    if new:
-        at = next((i for i, ln in enumerate(lines) if ln.startswith("- ")), None) if name.startswith("Log") else None
-        if at is not None:
-            lines[at:at] = new
-        else:
-            while lines and not lines[-1].strip():
-                lines.pop()
-            lines += new
-    return _with_updated(front, day) + "\n".join(lines).rstrip("\n") + "\n"
-
-
-def _archive_all(brain_dir: Path, max_lines: int, day: str, archived: list | None) -> None:
-    """Move older Log/Decisions entries into archives and repair `[[X#Heading]]` links after a split."""
-    from . import brainsplit  # brainsplit imports this module
-    for name in APPEND_ONLY:
-        made = brainsplit.archive(brain_dir, name, max_lines, day)
-        if archived is not None:
-            archived += [f"{name[:-3]}: moved older entries to {m[:-3]}" for m in made]
-    brainsplit.fix_section_links(brain_dir)
-
-
 def apply(pending: Path, brain_dir: Path, append_only: tuple[str, ...] | list[str] = APPEND_ONLY,
           day: str | None = None, max_lines: int | None = None, archived: list | None = None) -> list[str]:
     """Move staged notes into the brain (atomic per note) and delete the pending dir.
@@ -353,80 +199,6 @@ def apply(pending: Path, brain_dir: Path, append_only: tuple[str, ...] | list[st
     if max_lines is not None:
         _archive_all(brain_dir, max_lines, day, archived)
     return applied
-
-
-def _split_frontmatter(text: str) -> tuple[str, str]:
-    m = _FRONTMATTER.match(text)
-    return (m.group(1), text[m.end():]) if m else ("", text)
-
-
-def _with_updated(front: str, day: str) -> str:
-    kept = [ln for ln in front.splitlines() if not ln.startswith("updated:")]
-    return "---\n" + "\n".join(kept + [f"updated: {day}"]) + "\n---\n"
-
-
-def roll_over(brain_dir: Path, day: str) -> list[str]:
-    """Move Log.md entries from months older than its newest entry into `Log YYYY-MM.md` (appended)."""
-    log = brain_dir / "Log.md"
-    if not log.is_file():
-        return []
-    front, body = _split_frontmatter(log.read_text())
-    lines = body.splitlines()
-    months = [f"{m.group(1)}-{m.group(2)}" for ln in lines if (m := _LOG_ENTRY.match(ln))]
-    if not months:
-        return []
-    newest = max(months)
-    keep: list[str] = []
-    moved: dict[str, list[str]] = {}
-    for ln in lines:
-        m = _LOG_ENTRY.match(ln)
-        month = f"{m.group(1)}-{m.group(2)}" if m else None
-        if month and month < newest:
-            moved.setdefault(month, []).append(ln)
-        else:
-            keep.append(ln)
-    for month, entries in sorted(moved.items()):
-        archive = brain_dir / f"Log {month}.md"
-        if archive.is_file():
-            a_front, a_body = _split_frontmatter(archive.read_text())
-            text = _with_updated(a_front, day) + a_body.rstrip("\n") + "\n" + "\n".join(entries) + "\n"
-        else:
-            text = _with_updated("", day) + f"# Log {month}\n\n" + "\n".join(entries) + "\n"
-        _write_atomic(archive, text)
-    if moved:
-        _write_atomic(log, _with_updated(front, day) + "\n".join(keep).rstrip("\n") + "\n")
-    return sorted(moved)
-
-
-def record_merge(brain_dir: Path, ticket_id: str, title: str, day: str) -> None:
-    """Prepend `- YYYY-MM-DD [[T-nnn]] title` to Log.md (newest first), then roll older months over."""
-    brain_dir.mkdir(parents=True, exist_ok=True)
-    log = brain_dir / "Log.md"
-    front, body = _split_frontmatter(log.read_text()) if log.is_file() else ("", "# Log\n\n")
-    entry = f"- {day} [[{ticket_id}]] {' '.join(title.split())}"
-    _prepend_entry(brain_dir, log, front, body, entry, day)
-
-
-def record_note(brain_dir: Path, text: str, day: str) -> None:
-    """Prepend a plain `- YYYY-MM-DD text` line to Log.md (same mechanism as `record_merge`)."""
-    brain_dir.mkdir(parents=True, exist_ok=True)
-    log = brain_dir / "Log.md"
-    front, body = _split_frontmatter(log.read_text()) if log.is_file() else ("", "# Log\n\n")
-    _prepend_entry(brain_dir, log, front, body, f"- {day} {' '.join(text.split())}", day)
-
-
-def _prepend_entry(brain_dir: Path, log: Path, front: str, body: str, entry: str, day: str) -> None:
-    lines = body.splitlines()
-    at = next((i for i, ln in enumerate(lines) if ln.startswith("- ")), None)
-    if at is None:  # no entries yet: after the heading and blank lines
-        at = len(lines)
-        while at > 0 and not lines[at - 1].strip():
-            at -= 1
-        lines = lines[:at] + ([""] if at else []) + [entry]
-    else:
-        lines.insert(at, entry)
-    _write_atomic(log, _with_updated(front, day) + "\n".join(lines).rstrip("\n") + "\n")
-    roll_over(brain_dir, day)
 
 
 def after_merge(brain_dir: Path, pending_root: Path, ticket_id: str, title: str,
