@@ -12,6 +12,7 @@ button.status:disabled{opacity:1;cursor:default}
 .meters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
 .meter{display:flex;align-items:center;gap:6px}
 .meter .bar{display:block;width:48px}
+.mreset,.pillusage,.tlabel,#moreBtn{display:none}  /* phones only: phonebar.css */
 .controls{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .controls>*{min-height:var(--tap)}
 .controls .btn{display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card2);color:var(--text);text-decoration:none}
@@ -37,18 +38,3 @@ div.qr{background:#fff;border-radius:10px;padding:8px;width:200px;height:200px;f
 div.qr svg{display:block;width:184px;height:184px}
 .devtab{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px;overflow-wrap:anywhere}
 .devtab th,.devtab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
-
-@media (max-width:640px){
-  header{position:static;padding:8px 12px;gap:6px 10px}
-  .projsel{flex:1 1 0}
-  .projsel select{width:100%;max-width:none}
-  button.status{flex-basis:100%;order:1;padding-left:0}
-  .meters{order:2;flex-basis:100%}
-  .controls{order:3;width:100%;margin-left:0}
-  .controls{gap:4px}
-  .controls>*{flex:1 0 auto;padding:6px 4px;font-size:13px}
-  .lanbadge{padding:0 4px;margin-left:2px}
-  .controls>.themebtn{flex:0 0 auto}
-  .brand span:not(.koi-logo){display:none}
-  .foot{padding:10px 12px}
-}

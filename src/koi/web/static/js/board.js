@@ -80,7 +80,7 @@ function boardCard(name, t){
     t.status==="dropped" ? [el("span",{class:"tag"}, "dropped"), t.dropped_reason ? el("span",{}, t.dropped_reason) : null] : null,
     t.status==="needs_human" ? el("span",{class:"tag warn"+(t.waiting_since?" since":"")}, t.waiting_since ? sinceNodes("waits for your answer since ", t.waiting_since) : "waiting for you") : null,
     t.waits_ok ? el("span",{class:"tag warn"}, "waits for your OK") : null,
-    t.waiting_to_plan && !t.wait ? el("span",{class:"tag"}, "waiting to be planned") : null,
+    t.waiting_to_plan && !t.wait ? el("span",{class:"tag wait"}, "waiting to be planned") : null,
     showStage ? el("span",{class:"tag merge-"+t.merge_stage.stage, title:"Merge queue"}, t.merge_stage.label) : null,
     t.split_summary ? el("span",{}, t.split_summary) : null].flat().filter(Boolean);
   return el("div",{class:"tk"+(blocked?" blk":""),tabindex:0,role:"button","data-ticket":t.id,onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
@@ -93,7 +93,7 @@ function boardCard(name, t){
       blocked ? el("span",{class:"tag blk"}, "blocked") : null,
       t.role_tag ? el("span",{class:"tag"+(t.run?" live":"")}, t.role_tag) : null,
       t.work ? workTag(t.work) : null,
-      t.wait ? el("span",{class:"tag",title:timeStr(t.wait.why)}, t.wait.label) : null,
+      t.wait ? el("span",{class:"tag wait",title:timeStr(t.wait.why)}, t.wait.label) : null,
       t.complexity ? el("span",{class:"tag"}, t.complexity) : null,
       t.risk==="sensitive" ? el("span",{class:"tag warn"}, "sensitive") : null,
       t.proof>0 ? el("span",{class:"tag ok",title:`${t.proof} proof file(s)`}, "proof")

@@ -32,6 +32,8 @@ dialog::backdrop{background:var(--edge)}
 @keyframes koi-reveal{from{transform:translateY(14px)}to{transform:none}}
 @keyframes koi-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes koi-frost{from{opacity:0}to{opacity:1}}
+@keyframes koi-condense{from{transform:none}to{transform:translateY(-10px)}}
+@keyframes koi-recentre{from{transform:none}to{transform:translateY(5px)}}
 @media (prefers-reduced-motion:no-preference){
   @supports (animation-timeline:view()){
     /* reveal-on-view: rise only (content is never hidden), stagger with style="--i:2" */
@@ -39,6 +41,11 @@ dialog::backdrop{background:var(--edge)}
     /* sticky header: frosted layer fades in and a thin coral line tracks page scroll */
     header::before{content:"";position:absolute;inset:0;z-index:-1;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;animation:koi-frost linear both;animation-timeline:scroll(root);animation-range:0 90px;pointer-events:none}
     header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);animation:koi-progress linear both;animation-timeline:scroll(root);pointer-events:none}
+    /* phones: 10px of the bar slide off the top and its row moves back to the middle of what is left; no layout changes */
+    @media (max-width:640px){
+      header{animation:koi-condense linear both;animation-timeline:scroll(root);animation-range:0 90px}
+      header>*{animation:koi-recentre linear both;animation-timeline:scroll(root);animation-range:0 90px}
+    }
     .sheetprog{animation:koi-progress linear both;animation-timeline:--sheet}
   }
 }

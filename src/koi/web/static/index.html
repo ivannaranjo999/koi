@@ -22,9 +22,15 @@
     <button id="phoneBtn" type="button" aria-haspopup="dialog" aria-controls="phoneDlg">Phone <span id="lan" class="pill lanbadge" hidden></span></button>
     <a class="btn" id="boardBtn" href="#/board" data-place="board">Board</a>
   <button id="kaiBtn" class="ghost kaibtn" type="button" aria-expanded="false" aria-controls="kaiPanel" aria-keyshortcuts="Control+Shift+K" title="kAI, the koi assistant (Ctrl+Shift+K)" data-v="__KOI_VERSION__">kAI</button>
-    <button id="themeBtn" class="themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+    <button id="themeBtn" class="themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg><span class="tlabel">Switch between light and dark</span></button>
+    <button id="moreBtn" type="button" aria-haspopup="dialog" aria-controls="barSheet" aria-label="More controls"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="2.5" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13.5" cy="8" r="1.5"/></svg></button>
   </nav>
 </header>
+
+<dialog id="barSheet" class="barsheet" aria-labelledby="barSheetH">
+  <div class="dlghd"><h2 id="barSheetH">Controls</h2><button id="barSheetClose" type="button" class="ghost" aria-label="Close">×</button></div>
+  <div id="barSheetBody" class="barsheetbody"></div>
+</dialog>
 
 <dialog id="phoneDlg" class="phonedlg" aria-labelledby="phoneH">
   <div class="dlghd"><h2 id="phoneH">Phone</h2><button id="phoneClose" type="button" class="ghost" aria-label="Close">×</button></div>

@@ -7,8 +7,13 @@ Loopback, link-local, public and unspecified addresses are never returned or acc
 from __future__ import annotations
 
 import ipaddress
+import os
 import socket
 from typing import Callable, Iterable
+
+# Set in the dashboard container: the host addresses it is published on, comma separated, empty while the LAN is off.
+# In there the OS only knows the container's own address (172.17.x.x), which no phone can open.
+PUBLISHED_ENV = "KOI_DASH_LAN_ADDRS"
 
 
 def is_private(addr: str) -> bool:
@@ -78,12 +83,19 @@ def allowed_hosts(gcfg, addrs: Iterable[str], port: int) -> set[str]:
 
 
 def lan_status(gcfg, source: Callable[[], Iterable[str]] | None = None) -> dict:
-    """{on, addresses, port, url} for the dashboard badge and `koi doctor`; url is "" when off or no address."""
+    """{on, addresses, port, url, restart_needed} for the dashboard badge and `koi doctor`; url is "" when off or no
+    address. In the dashboard container the addresses are the published ones; `restart_needed`: on, but it was started
+    without them."""
     port = int(getattr(gcfg, "dashboard_port", 7777))
     on = bool(getattr(gcfg, "dashboard_lan", False))
+    published = os.environ.get(PUBLISHED_ENV) if source is None else None
     try:
-        addrs = bind_addresses(gcfg, source) if on else []
+        if published is not None:
+            addrs = private_addresses(lambda: published.split(",")) if on else []
+        else:
+            addrs = bind_addresses(gcfg, source) if on else []
     except ValueError:
         addrs = []
     url = f"http://{_hostport(addrs[0], port)}" if addrs else ""
-    return {"on": on, "addresses": addrs, "port": port, "url": url}
+    return {"on": on, "addresses": addrs, "port": port, "url": url,
+            "restart_needed": on and published is not None and not addrs}

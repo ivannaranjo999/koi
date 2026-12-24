@@ -16,7 +16,7 @@ function renderLanBadge(){
   const b = $("#lan"), s = LAN.status, on = !!(s && s.on);
   b.hidden = !on;
   if (!on) return;
-  const pending = LAN.pending;
+  const pending = LAN.pending || s.restart_needed;
   b.textContent = pending ? "after restart" : "on";
   b.title = `LAN: ${pending?"on after a restart":"on"} · ${lanHost(s) || "no private address found"}`;
 }
@@ -93,6 +93,7 @@ function phoneParts(){
     el("p",{class:"muted small",style:"margin:6px 0 0"}, "Phones on the same Wi-Fi can open the dashboard after pairing. This applies after a restart: the dashboard container is recreated. Paired phones stay paired while it is off."),
   ];
   if (!on) parts.push(el("p",{class:"muted small"}, "Turn it on, then restart koi, to pair a phone."));
+  else if (s.restart_needed) parts.push(el("p",{class:"muted small"}, "Phone access starts when koi restarts. Pair a phone after that."));
   else if (!url) parts.push(el("p",{class:"muted small"}, "No private network address was found. Set dashboard_lan_bind to your 192.168.x.x address."));
   else {
     if (PHONE.code){
@@ -129,4 +130,4 @@ async function openPhone(){
 }
 $("#phoneBtn").addEventListener("click", openPhone);
 $("#phoneClose").addEventListener("click", ()=>$("#phoneDlg").close());
-$("#phoneDlg").addEventListener("close", ()=>$("#phoneBtn").focus());
+$("#phoneDlg").addEventListener("close", ()=>barFocus("#phoneBtn"));

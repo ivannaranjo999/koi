@@ -74,7 +74,7 @@ def test_bar_marks_lan_access_and_the_dialog_switches_it():
 
 def test_phone_dialog_pairs_shows_qr_countdown_and_device_table():
     assert '<dialog id="phoneDlg"' in HTML and 'aria-labelledby="phoneH"' in HTML
-    assert "dlg.showModal()" in HTML and '$("#phoneBtn").focus()' in HTML  # focus in; back on close
+    assert "dlg.showModal()" in HTML and 'barFocus("#phoneBtn")' in HTML  # focus in; back on close
     assert "phoneToggle" in HTML and "setLan(e.target.checked)" in HTML
     assert 'api("/api/devices/pair-code"' in HTML and "Pair a phone" in HTML
     assert "KoiQR.encode(" in HTML and '<script src="/qr.js"></script>' in HTML
@@ -108,7 +108,7 @@ def test_phone_media_query_widens_targets_and_scrolls_the_board():
     assert "min-height:44px" in block
     assert "scroll-snap-type:x mandatory" in block and "scroll-snap-align:start" in block
     assert ".drawer{width:100%" in block
-    assert "header{position:static" in css[css.index("@media (max-width:640px)"):]
+    assert "header{flex-wrap:nowrap" in css and "header{position:static" not in css  # one slim sticky row (T-295)
     assert ".tabs{flex-wrap:wrap}" in block
 
 
