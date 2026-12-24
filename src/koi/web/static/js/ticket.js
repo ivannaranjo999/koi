@@ -48,13 +48,14 @@ function whereSentence(t, snap){
   if (t.status==="dropped") return [t.dropped];
   if (t.status==="done" || t.status==="paused" || t.status==="failed") return nextStepText(t);
   if (t.run) return [`The ${t.run.role} is working on it now.`];
+  if (t.work) return [`${stageLabel(t.status)}: ${workText(t.work)}.`];
   const q = queueEntry(snap, t.id);
   if (q){
     const stage = stageLabel(t.status);
     if (q.list==="running") return [`${stage}: koi is working on it now.`];
-    if (q.list==="next") return [`${stage}: it starts when an agent is free.`];
-    const r = (q.entry.reasons||[])[0];
-    const why = q.list==="merge" ? q.entry.text || "it is in line to be merged" : r && qText(r);
+    const r = (q.entry.reasons||[])[0], held = q.list==="next" && t.wait && t.wait.why;  // a limit slows what is next
+    if (q.list==="next" && !held) return [`${stage}: it starts when an agent is free.`];
+    const why = held || (q.list==="merge" ? q.entry.text || "it is in line to be merged" : r && qText(r));
     if (why) return timeNodes(`${stage}, waiting: ${clip(String(why).replace(/\.$/,""), 200)}.`);
   }
   return nextStepText(t);

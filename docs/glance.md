@@ -83,6 +83,13 @@ Two merge queue stages have no queue code and have their own word:
 | landing | landing |
 | merging | merging |
 
+Work without AI says what it is, `no AI` and how long it takes (T-272): `▸ full tests · no AI · 4 min`, under 100 columns
+`▸ full tests`. The words are in [queue.md](queue.md#what-runs-now-t-441).
+
+Tags of the board cards (T-272) put `waiting` before the word: `waiting · T-461`, `waiting for you: merge`. Three differ:
+`no_slot` and `agents_total` say `waiting for a free slot`, `usage_slow` says `waiting · paced`, and a check or merge that
+waits for a free worker (`check_running`, `merge_check`) says `waiting · check queue` or `waiting · merge queue`.
+
 Speed causes (`speed.py`); a held limit uses its code's word above.
 
 | cause | word | cause | word |

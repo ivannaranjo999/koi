@@ -23,6 +23,8 @@ WORDS = {
     "release_merge_in_flight": "merging",
     "landing": "landing", "merging": "merging",  # merge queue stages with no queue code
 }
+_FREE_SLOT = ("no_slot", "agents_total")
+_WAIT_LABELS = {"usage_slow": "paced", "check_running": "check queue", "merge_check": "merge queue"}
 CAUSE_WORDS = {"week_pace": "week pace", "session_pace": "session pace", "usage_line": "usage line",
                "unknown_usage": "usage ?", "api_cap": "spend cap", "paused": "paused", "same_file_cap": "same files",
                "no_work": "no work", "full": "full speed", "held": "waiting", "usage_pause": "usage"}
@@ -61,6 +63,16 @@ def word(code: str, reason: Any = None) -> str:
         return "you"
     from koi.queue import info  # lazy: queue imports this module
     return info(code).title
+
+
+def wait_label(code: str, reason: Any = None) -> str:
+    """The tag of a board card that waits: `waiting for a free slot`, `waiting · paced`, `waiting · T-461`,
+    `waiting for you: merge`. For a ticket that does not run: a check or merge koi counts as started then waits for
+    a free worker."""
+    if code in _FREE_SLOT:
+        return "waiting for a free slot"
+    text = _WAIT_LABELS.get(code) or word(code, reason)
+    return f"waiting for {text}" if text.startswith("you") else f"waiting · {text}"
 
 
 def line_word(stage: str, blocked: list | None = None) -> str:
