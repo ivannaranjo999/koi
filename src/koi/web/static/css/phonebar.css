@@ -32,10 +32,3 @@
   #moreBtn{display:inline-flex;align-items:center;justify-content:center;min-width:var(--tap);padding:0;border-color:transparent;background:none}
   .foot{padding:10px 12px}
 }
-/* The row gets slimmer as the page scrolls. The margin grows by what the padding loses, so the page below never moves. */
-@media (max-width:640px) and (prefers-reduced-motion:no-preference){
-  @supports (animation-timeline:view()){
-    header{animation:koi-condense linear both;animation-timeline:scroll(root);animation-range:0 90px}
-  }
-}
-@keyframes koi-condense{from{padding-block:6px;margin-bottom:0}to{padding-block:1px;margin-bottom:10px}}

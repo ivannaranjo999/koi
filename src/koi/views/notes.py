@@ -4,8 +4,10 @@ The words come from `koi.glance`. The long sentences stay in `koi ls --json` (`c
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
-from koi import gates, glance, queue_places
+from koi import activities, gates, glance, queue_places
+from koi.textfmt import clip
 
 WIDE = 100  # from this many columns on, the tables of docs/glance.md have their wide layout
 _STAGE = {"in_progress": "building", "ready_to_merge": "merge", "needs_human": "-", "paused": "-", "done": "-", "dropped": "-"}
@@ -19,8 +21,11 @@ class Note:
     word: str
     who: str = ""  # the role or the work that runs
     rank: int = 0  # place in the queue; 0 = none
+    work: Any = None  # the snapshot row of work without AI
 
     def text(self, unicode: bool, wide: bool = False) -> str:
+        if wide and self.work:
+            return f"{glance.symbol(self.symbol, unicode)} {activities.label_for(self.work, unicode)}"
         who = f" {self.who}" if wide and self.who else ""
         return f"{glance.symbol(self.symbol, unicode)} {self.word}{who}"
 
@@ -37,7 +42,14 @@ def _wait(code: str, reason=None) -> Note:
     return Note("you" if word.startswith("you") else "failed" if word.endswith("failed") else "waits", word)
 
 
+def _short(doing: str) -> str:
+    """The words of work without AI for a narrow terminal, where the title needs the room."""
+    return clip(doing.split(" (")[0], 22)
+
+
 def _of_place(p: queue_places.Place) -> Note:
+    if p.kind == "running" and p.work:
+        return Note("now", _short(p.work.get("doing") or activities.doing(p.role)), work=p.work)
     if p.kind == "running":
         return Note("now", "running", p.role.replace("_", " "))
     if p.kind == "next":

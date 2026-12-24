@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Dashboard on a phone: the top bar is one slim row that gets slimmer as you scroll, with the project, a status mark and your session and week usage. Pause, Stop all, Phone, kAI, the theme and the usage bars with short reset times (`resets 20:00`, `resets Tue`) are behind **⋯**. Board cards show their tags side by side. The Phone dialog shows the LAN address phones can open instead of the address inside Docker (T-295).
+
+## v0.12.9 (2026-12-24)
+
+- Work without AI has one plain label on board cards, in the ticket view, the Queue tab, `koi status`, `koi ls` and `koi show`: `full tests · no AI · 4 min`, `merge tests`, `resolving conflicts (rules)`, `refreshing branch`, `command stage: lint`. A card that waits says for what: `waiting · paced`, `waiting for a free slot` (T-272).
 ## v0.12.8 (2026-12-24)
 
 - The model reason of a run says what escalated it: `escalated: sonnet → opus after 2 rejections (last: reviewer haiku, run 727)`. One rejection, a rebase or a continued run no longer moves a learned or explored cheaper model up to the default one: `models.escalate_after` counts for it too. `koi cost` and `koi models` count opus runs by cause, and `koi models` shows the reason of the newest escalated run per role (T-205).

@@ -108,7 +108,7 @@ def test_phone_media_query_widens_targets_and_scrolls_the_board():
     assert "min-height:44px" in block
     assert "scroll-snap-type:x mandatory" in block and "scroll-snap-align:start" in block
     assert ".drawer{width:100%" in block
-    assert "header{position:static" in css[css.index("@media (max-width:640px)"):]
+    assert "header{flex-wrap:nowrap" in css and "header{position:static" not in css  # one slim sticky row (T-295)
     assert ".tabs{flex-wrap:wrap}" in block
 
 

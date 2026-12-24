@@ -48,9 +48,8 @@ $("#pauseBtn").addEventListener("click", ()=>{
 $("#stopall").addEventListener("click", ()=>{ if (confirm("Stop every running agent and pause all projects? Work is kept.")) act("/api/stop"); });
 
 // The Board panel's height depends on the sticky header, which wraps on narrow windows.
-// Its margin counts too: on phones the header shrinks into it while the page scrolls, so the sum stays the same.
 const hdrEl = document.querySelector("header");
-const setHdrVar = () => document.documentElement.style.setProperty("--hdr", (hdrEl.offsetHeight + (parseFloat(getComputedStyle(hdrEl).marginBottom)||0))+"px");
+const setHdrVar = () => document.documentElement.style.setProperty("--hdr", hdrEl.offsetHeight+"px");
 if (typeof ResizeObserver === "function") new ResizeObserver(setHdrVar).observe(hdrEl); else setHdrVar();
 
 // ---- The project picker.

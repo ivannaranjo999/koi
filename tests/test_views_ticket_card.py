@@ -112,7 +112,7 @@ def test_what_runs_comes_only_from_the_queue_snapshot(proj):
     store.add_run(t.id, "reviewer", "opus")
     assert "running" not in card(proj, t.id)  # not in the saved list: the CLI has no second opinion
     works(store, t.id, "merge", ai=False)
-    assert "now      > merging" in card(proj, t.id)
+    assert "now      > merging, no AI" in card(proj, t.id)
     assert "waits    = koi is stopped" in card(proj, t.id, alive=False)  # work without AI ends with koi
 
 

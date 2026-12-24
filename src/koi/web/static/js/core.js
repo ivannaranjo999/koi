@@ -140,6 +140,13 @@ function fmtReset(ts){
 function timeStr(text){ return String(text==null?"":text).replace(TIME_TOKEN, ts=>fmtWhen(ts)||ts); }
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
+// How long something runs so far: "4 min", "1 hr 5 min" (same locale as the other times); "" when unknown.
+function forTime(ts){
+  const d=parseTs(ts); if(!d) return "";
+  const s=Math.max(0, Math.trunc((Date.now()-d.getTime())/1000)), m=Math.trunc(s/60);
+  const unit=(n,u)=>new Intl.NumberFormat(undefined, {style:"unit",unit:u,unitDisplay:"short"}).format(n);
+  return m<1 ? unit(s,"second") : [m>=60 ? unit(Math.trunc(m/60),"hour") : "", m%60 ? unit(m%60,"minute") : ""].filter(Boolean).join(" ");
+}
 function whenEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, fmtWhen(ts)) : ""; }
 // timeStr as nodes: strings and <time> elements (absolute time on hover). Append as text nodes only.
 function timeNodes(text){
