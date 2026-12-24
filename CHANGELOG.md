@@ -3,6 +3,8 @@
 ## Unreleased
 
 - Phone: a paired phone whose browser dropped the login signs in again with a 6-digit code from the computer (the Phone button, `koi status`) or Telegram, no new pairing. A link from another site no longer ends on the pairing page, the page says which browsers forget the login, koi can be added to the Home Screen, and Docker addresses are no longer offered (T-296).
+## v0.12.10 (2026-12-24)
+
 - Dashboard: the board's Done column shows every closed ticket, the last closed first, and loads more as you scroll or use the keyboard. Dropped tickets are in it too, with the tag `dropped` and the reason; the Dropped column, **Show dropped tickets** and "Show latest 12" are gone (T-180).
 
 - Dashboard on a phone: the top bar is one slim row that gets slimmer as you scroll, with the project, a status mark and your session and week usage. Pause, Stop all, Phone, kAI, the theme and the usage bars with short reset times (`resets 20:00`, `resets Tue`) are behind **⋯**. Board cards show their tags side by side. The Phone dialog shows the LAN address phones can open instead of the address inside Docker (T-295).
