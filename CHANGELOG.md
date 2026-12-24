@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dashboard: the Speed panel, pause line, health alerts and Queue show bars and short words; sentences and settings sit behind a closed "why" (T-491).
 - `koi show T-x` is now a short card: stage, why it waits, cost and the next step. `koi show T-x --full` (or `-n N`) prints everything as before. `koi why T-x` starts with the full reason and the setting that changes it, and `koi why usage` explains how many agents koi runs (T-488).
 - Dashboard: only Home, the Board, the ticket view, kAI and the Phone dialog remain. The old pages (Runs, History, Release, Models, Settings, Workflow, MCP, Maintenance, Project summary) are gone; each action has a `koi` command (table in docs/dashboard.md), old bookmarks open Home or the Board, and the speed panel shows the command for each setting with a Copy button (T-482).
 - Tables in the terminal always fit its width: long text in any column wraps or is cut, ids and numbers stay whole. `--json` output has short words for why something waits (`short`, `word`) and an `ok`, `slow` or `stop` state per usage window; all old fields are unchanged (T-486).

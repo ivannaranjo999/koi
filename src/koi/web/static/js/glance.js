@@ -1,0 +1,47 @@
+// ---- Glance look (docs/glance.md, T-491): the usage bar, the wait word and the short agent line. Pure DOM and CSS.
+// The words come from the server fields `short`, `state`, `word` and `why`; this file holds no word list. An older
+// snapshot without them falls back to the title. The symbols are decoration: a word or number is always beside them.
+function mark(sym){ return el("span",{class:"gsym","aria-hidden":"true"}, sym); }
+function agentSlots(running, max){
+  const r = running || 0;
+  if (!max) return running == null ? "" : String(r);
+  const n = Math.min(r, max);
+  return el("span",{class:"gslots"}, max > 8 ? null : mark("■".repeat(n) + "□".repeat(max - n) + " "), `${r}/${max}`);
+}
+// The parts of the one short line on speed, joined with " · ": `‖ paused · by you` or `■□ 1/2 · session pace`.
+function speedParts(sp){
+  const word = sp.why || sp.word || sp.label || sp.cause || "";
+  const head = sp.paused ? [[mark("‖ "), "paused"], word !== "paused" ? word : null] : [agentSlots(sp.running, sp.max), word];
+  return [...head, sp.resume_at ? "until " + fmtWhen(sp.resume_at) : null].filter(Boolean);
+}
+function speedNodes(sp){ return speedParts(sp).flatMap((p,i)=>i ? [" · ", ...[p].flat()] : [p].flat()); }
+// One usage window: name, bar (used, with a line for the time passed), number, pace, state word, reset.
+function usageBar(w){
+  const used = w.pct == null ? null : Math.round(w.pct), passed = w.passed == null ? null : Math.round(w.passed);
+  const state = w.state && w.state !== "?" ? w.state : "";
+  const label = [`${w.name} ${used == null ? "usage unknown" : used + "% used"}`,
+    passed == null ? "time passed unknown" : `${passed}% of the time passed`, state].filter(Boolean).join(", ");
+  const pace = w.ahead == null ? "?" : (w.ahead > 0 ? "+" : "") + w.ahead;
+  const clamp = v => Math.max(0, Math.min(100, v));
+  return el("span",{class:"ubar" + (state ? " " + state : "")},
+    el("span",{class:"uname","aria-hidden":"true"}, w.name),
+    el("span",{class:"utrack",role:"img","aria-label":label}, el("i",{style:`width:${clamp(used || 0)}%`}),
+      passed == null ? null : el("b",{style:`left:${clamp(passed)}%`})),
+    el("span",{class:"upct","aria-hidden":"true"}, used == null ? "?" : used + "%"),
+    el("span",{class:"upace",title:"points used ahead (+) or behind (-) the time passed"}, pace),
+    el("span",{class:"uword","aria-hidden":"true"}, state),
+    el("span",{class:"ureset"}, w.resets ? "resets " + fmtWhen(w.resets) : "reset ?"));
+}
+// The short word of one wait reason (a queue reason, gate or group). `title` is the fallback.
+function waitWord(r, title){
+  const code = String((r && r.code) || "");
+  const you = code.startsWith("status:") || code === "approval" || code === "auto_merge_off";
+  const word = (r && (r.short || r.word || r.title)) || title || code;
+  return el("span",{class:"wword" + (you ? " you" : "")}, mark(you ? "! " : "· "), ...timeNodes(word));
+}
+// A page part that is redrawn every few seconds keeps the keyboard focus: call before the redraw, run the result after.
+// Elements that can be focused again carry `data-fk`.
+function holdFocus(box){
+  const a = document.activeElement, key = a && box.contains(a) ? a.dataset.fk : null;
+  return ()=>{ if (key) box.querySelector(`[data-fk="${CSS.escape(key)}"]`)?.focus({preventScroll:true}); };
+}

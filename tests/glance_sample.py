@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from koi import autoideas, config as config_mod, deploys, paths, projects, usage
+from koi import autoideas, config as config_mod, deploys, glance, paths, projects, usage
 from koi.board import Board
 from koi.budget import SESSION_SECONDS, WEEK_SECONDS, SubscriptionBudget
 from koi.supervisor import state_path
@@ -57,7 +57,7 @@ def _tickets(board: Board) -> dict[str, list[str]]:
 
 
 def _reason(code: str, text: str, clears: str, **data) -> dict:
-    return {"code": code, "text": text, "clears_when": clears, "tickets": data.pop("tickets", []), "data": data}
+    return {"code": code, "short": glance.word(code, {"data": data}), "text": text, "clears_when": clears, "tickets": data.pop("tickets", []), "data": data}
 
 
 def _queue(now: str, ids: dict[str, list[str]]) -> dict:
@@ -71,15 +71,16 @@ def _queue(now: str, ids: dict[str, list[str]]) -> dict:
         ("status:needs_human", ids["needs_human"],
          _reason("status:needs_human", "Needs your answer", "you answer")),
     ]
-    waiting = [{"code": code, "entries": [{"id": i, "reasons": [reason]} for i in group]}
+    waiting = [{"code": code, "word": glance.word(code), "entries": [{"id": i, "reasons": [reason]} for i in group]}
                for code, group, reason in groups]
     line = [{"pos": i + 1, "id": tid, "stage": "merge_check" if i == 0 else "ready_to_merge",
              "text": "merge is being verified" if i == 0 else "one merge lands at a time",
-             "blocked_by": [] if i == 0 else [ids["ready_to_merge"][0]]}
+             "blocked_by": [] if i == 0 else [ids["ready_to_merge"][0]],
+             "short": glance.line_word("landing" if i == 0 else "waiting_merge", [] if i == 0 else [ids["ready_to_merge"][0]])}
             for i, tid in enumerate(ids["ready_to_merge"])]
     return {"ts": now,
             "now": {"agents_used": 1, "agents_max": 2, "work": [], "changes_at": None,
-                    "limit": {"code": "usage_slow", "text": "Session pacing: 1 of 2 agents.", "data": {}}},
+                    "limit": {"code": "usage_slow", "short": glance.word("usage_slow"), "text": "Session pacing: 1 of 2 agents.", "data": {}}},
             "stages": [{"status": s, "count": len(v), "gates": []} for s, v in ids.items() if s != "done"],
             "running": [{"id": run, "role": "reviewer", "model": "opus", "since": now}],
             "next": [{"rank": i + 1, "id": tid, "tags": ["usage"]} for i, tid in enumerate(ids["review"][1:6])],

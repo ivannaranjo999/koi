@@ -57,6 +57,25 @@ def word(code: str, reason: Any = None) -> str:
     return info(code).title
 
 
+def line_word(stage: str, blocked: list | None = None) -> str:
+    """The short word of a merge queue row (`merge_queue.stage`); a ticket it waits for replaces the word."""
+    ids = [str(x) for x in blocked or [] if x]
+    if ids:
+        return ids[0] + (f" +{len(ids) - 1}" if len(ids) > 1 else "")
+    return WORDS[{"waiting_check": "check_slot", "checking": "check_running", "waiting_merge": "merge_lane"}.get(
+        stage, "merge_check")]
+
+
+def alert(a: dict[str, Any], words: int = 7) -> dict[str, Any]:
+    """A health alert (`{key, text, severity}`) with `name` and a short `fact` for its one line; `text` stays whole."""
+    kind, _, rest = str(a.get("key") or "").partition(":")
+    name = (f"{kind} {rest}" if kind == "deploy" else rest or kind).replace("_", " ")
+    fact = str(a.get("text") or "").split(" (fix:")[0]
+    head, sep, tail = fact.partition(": ")
+    fact = (tail if sep else head).split()
+    return {**a, "name": name, "fact": " ".join(fact[:words]) + ("..." if len(fact) > words else "")}
+
+
 def symbol(name: str, unicode: bool = True) -> str:
     return SYMBOLS[name][0 if unicode else 1]
 

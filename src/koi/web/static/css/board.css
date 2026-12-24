@@ -84,7 +84,6 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .qrow .id{color:var(--koi-ink);font-weight:600}
 .qrow .qt{flex:1 1 160px;min-width:0}
 .qrow .tag{white-space:normal}
-.qrow .qwhy{flex:1 0 100%;min-width:0}
 .qrank{font-weight:600;min-width:1.6em;color:var(--muted)}
 .qdet{padding:0 0 8px}
 .qdet p{margin:4px 0}
