@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Needs you says for each item what it blocks: other tickets, a split parent, the next release, only its own ticket or nothing. What blocks most comes first, with one line on what to do, in the dashboard, `koi todo`, `koi status` and Telegram. The BLOCKING column of `koi todo` is now BLOCKS (T-188).
+- Dashboard: the Speed panel, pause line, health alerts and Queue show bars and short words; sentences and settings sit behind a closed "why" (T-491).
 - `koi show T-x` is now a short card: stage, why it waits, cost and the next step. `koi show T-x --full` (or `-n N`) prints everything as before. `koi why T-x` starts with the full reason and the setting that changes it, and `koi why usage` explains how many agents koi runs (T-488).
 - Dashboard: only Home, the Board, the ticket view, kAI and the Phone dialog remain. The old pages (Runs, History, Release, Models, Settings, Workflow, MCP, Maintenance, Project summary) are gone; each action has a `koi` command (table in docs/dashboard.md), old bookmarks open Home or the Board, and the speed panel shows the command for each setting with a Copy button (T-482).
 - `koi status`, `koi ls` and `koi usage` have a new look you can read in a few seconds: usage as bars, one short word on why a ticket waits, the reason koi is slowed only once, and every problem with its command. The new `koi logs --events` shows every event with its whole text; `koi status` keeps only those that matter to you. `koi ls --json` and `-q` are unchanged (T-487).

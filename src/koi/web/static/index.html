@@ -40,10 +40,13 @@
   <div class="picstage" id="picStage"><img id="picImg" alt=""><p id="picMsg" hidden>This picture is not there any more: koi removes old run files.</p></div>
 </dialog>
 <dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">
-  <div class="row"><h2 id="speedH" style="margin:0">Why this speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
+  <div class="row"><h2 id="speedH" style="margin:0">Speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
   <p id="speedText" class="speedtext"></p>
   <div id="speedWins"></div>
-  <div id="speedSet"></div>
+  <details id="speedWhy" class="why"><summary>why</summary>
+    <div id="speedSaid"></div>
+    <div id="speedSet"></div>
+  </details>
   <p id="speedSay" class="muted small" role="status"></p>
 </div></dialog>
 

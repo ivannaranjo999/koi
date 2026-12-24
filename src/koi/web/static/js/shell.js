@@ -10,14 +10,13 @@ function renderBar(o){
   d.hidden = !o.disk;
   if (o.disk) d.textContent = ".koi " + bytes(o.disk.bytes);
 }
-// One sentence: koi's speed sentence, or that koi is not running. It opens the speed panel.
+// The pill: the short speed line, or that koi is stopped. It opens the speed panel; the sentence is its tooltip.
 function renderStatus(o){
   const b = $("#speedPill"), sp = speedOf(o), on = !!(o && o.supervisor && o.supervisor.running);
   const busy = on && (o.supervisor.activity || o.supervisor.busy) ? `busy: ${o.supervisor.activity || "working"}` : "";
-  const txt = !on ? "koi is not running: start it with koi up -d" : sp ? sp.text : "koi is running";
-  fill(b, el("span",{}, ...timeNodes(txt)));
+  fill(b, el("span",{}, ...(!on ? [mark("‖ "), "stopped · koi up -d"] : sp ? speedNodes(sp) : [mark("● "), "running"])));
   b.disabled = !sp; b.onclick = sp ? ()=>openSpeed() : null;
-  b.title = sp ? timeStr([busy, sp.detail || sp.text].filter(Boolean).join(" · ")) + " (click for details)" : busy;
+  b.title = !on ? "koi is not running: start it with koi up -d" : sp ? timeStr([busy, sp.detail || sp.text].filter(Boolean).join(" · ")) + " (click for details)" : busy;
   b.className = "status " + (!on ? "bad" : SPEED_WARN.has(sp && sp.cause) ? "warn" : "ok");
 }
 function barError(text){
@@ -33,7 +32,10 @@ function renderUsage(o){
       bar.append(el("i",{style:`width:${Math.min(w.pct,100)}%`}), el("b",{style:`left:${stop}%`,title:"koi stops here (your reserve)"}));
       m.append(el("span",{class:"meter",title:when}, el("span",{}, w.name), bar, el("span",{}, `${pct}%`)));
     }
-  } else m.append(el("span",{}, ...timeNodes(o.gate || "usage: n/a")));
+  } else {  // no meter data: numbers only, the sentence is the tooltip and in the speed panel
+    const ws = o.speed && o.speed.windows || [];
+    m.append(el("span",{}, ws.length ? ws.map(w=>`${w.name} ${w.pct == null ? "?" : w.pct + "%"}`).join(" · ") : "usage ?"));
+  }
   if (o.image && o.image.warning) m.append(el("span",{class:"tag warn small"}, "⚠ "+o.image.warning));
   if (o.gate) m.title = timeStr(o.gate);
 }

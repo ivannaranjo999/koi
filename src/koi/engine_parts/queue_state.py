@@ -6,7 +6,7 @@ import datetime as dt
 import json
 import time
 
-from koi import limit_reasons, merge_queue
+from koi import glance, limit_reasons, merge_queue
 from koi import queue as queue_mod
 from koi.workflow import END
 
@@ -130,6 +130,7 @@ class QueueStateMixin:
                                                          ready and self._resolver_budget_spent(t.id))})
         line = merge_queue.build(items)
         for e in line:
+            e["short"] = glance.line_word(e["stage"], e["blocked_by"])
             if (r := unnumbered.get(e["id"])):
                 e["text"] = r.text = merge_queue.waiting_text(e["pos"])
         return line

@@ -21,12 +21,13 @@ function qDetail(e){
   if (parts.length) kids.push(el("p",{class:"small"}, "Key parts: " + parts.join(", ")));
   if (e.lost_to){ const l = e.lost_to; kids.push(el("p",{class:"small"}, `Lost to ${l.ticket} on ${Q_PART[l.part]||l.part}: ${l.mine} vs ${l.theirs}`)); }
   for (const r of e.reasons||[]){ const i = qInfo(r.code, r); kids.push(el("p",{class:"small qr"}, el("span",{class:"qicon","aria-hidden":"true"}, i.icon), " ", ...timeNodes(qText(r) + (r.clears_when ? ` (starts when ${r.clears_when})` : "")))); }
+  for (const t of e.extra||[]) kids.push(el("p",{class:"small muted"}, ...timeNodes(t)));
   return kids;
 }
 function qRow(name, e, lead, ...after){
   const open = (ev)=>{ ev.preventDefault(); ev.stopPropagation(); openTicket(name, e.id); };
   return el("details",{class:"qrow","data-id":e.id},
-    el("summary",{}, lead||null, e.ticket===null ? el("span",{class:"id"}, e.id) : el("a",{class:"id",href:"#","data-ticket":e.id,onclick:open}, e.id), " ", el("span",{class:"qt"}, e.title||""), " ",
+    el("summary",{"data-fk":"row:"+e.id}, lead||null, e.ticket===null ? el("span",{class:"id"}, e.id) : el("a",{class:"id",href:"#","data-ticket":e.id,onclick:open,"data-fk":"id:"+e.id}, e.id), " ", el("span",{class:"qt"}, e.title||""), " ",
       e.role ? el("span",{class:"tag"}, e.role) : null,
       ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)), ...after),
     el("div",{class:"qdet"}, ...qDetail(e)));
@@ -43,57 +44,70 @@ function qMergeRow(name, e){
   // Like `koi ls --queue`: the tickets it waits for lead when the text does not name them.
   const by = e.blocked_by||[], named = String(e.text||"").match(/\w+-\d+/g)||[];
   const why = [qWaits(by.filter(i=>!named.includes(i))), e.text].filter(Boolean).join(" · ");
+  const stage = String(e.stage||"").replace(/_/g," ");
   const row = qRow(name, {id:e.id, title:e.title}, el("span",{class:"qrank"}, String(e.pos)),
-    el("span",{class:"tag"}, String(e.stage||"").replace("_"," ")), why ? el("span",{class:"qwhy small muted"}, ...timeNodes(why)) : null);
+    waitWord({short:e.short}, stage));
+  for (const k of row.querySelectorAll("[data-fk]")) k.dataset.fk = "merge:" + k.dataset.fk;
   row.dataset.id = "merge:"+e.id;
-  row.querySelector(".qdet").replaceChildren(el("p",{class:"muted small"}, Q_MERGE_RULE),
+  row.querySelector(".qdet").replaceChildren(el("p",{class:"small"}, stage, why ? ": " : "", ...timeNodes(why)),
+    el("p",{class:"muted small"}, Q_MERGE_RULE),
     el("p",{class:"small"}, qWaits(by) || "Waits for no other ticket."));
   return row;
 }
 function renderQueue(name, snap){
   const box = $("#tab-queue");
   // Polling re-renders every few seconds: keep the rows the user opened.
-  const wasOpen = new Set([...box.querySelectorAll("details.qrow[open]")].map(d=>d.dataset.id));
+  const wasOpen = new Set([...box.querySelectorAll("details.qrow[open], details.why[open]")].map(d=>d.dataset.id));
+  const refocus = holdFocus(box);
   box.replaceChildren();
   if (!snap){ box.append(emptyState("No queue yet. It appears after koi's next tick.")); return; }
   const now = snap.now || {};
-  box.append(el("p",{class:"qnow"}, ...timeNodes(qNowSentence(now)), qWork(now) ? el("span",{class:"qwork"}, ` · without AI: ${qWork(now)}`) : null, now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
-  const strip = el("ol",{class:"qstrip","aria-label":"Pipeline"});
+  const limit = now.limit;
+  box.append(el("p",{class:"qnow"}, "agents ", agentSlots(now.agents_used||0, now.agents_max), limit ? [" ", waitWord(limit, qInfo(limit.code, limit).title)] : null,
+    qWork(now) ? el("span",{class:"qwork"}, ` · without AI: ${qWork(now)}`) : null, now.changes_at ? [" · changes ", relEl(now.changes_at)] : null));
+  const strip = el("ol",{class:"qstrip","aria-label":"Pipeline"}), said = limit ? [qNowSentence(now)] : [];
   for (const s of snap.stages||[]){
     const gates = s.gates||[];
+    for (const g of gates) said.push(`${stageLabel(s.status)}: ${qText(g)}`);
     strip.append(el("li",{class:"qstage"+(gates.length?" gated":"")}, el("span",{class:"qsn"}, stageLabel(s.status)), " ", el("span",{class:"pill"}, String(s.count||0)),
-      ...gates.map(g=>{ const i = qInfo(g.code, g); return el("span",{class:"qgate",title:timeStr(qText(g))}, el("span",{"aria-hidden":"true"}, i.icon), el("span",{class:"small"}, ...timeNodes(` ${qText(g)}`))); })));
+      ...gates.map(g=>el("span",{class:"qgate",title:timeStr(qText(g))}, waitWord(g, qInfo(g.code, g).title)))));
   }
+  if (said.length) box.append(el("details",{class:"why","data-id":"why:now"}, el("summary",{"data-fk":"why:now"}, "why"),
+    ...said.map(t=>el("p",{class:"small"}, ...timeNodes(t)))));
   box.append(strip);
   const secs = el("div",{class:"qsecs"});
   const run = snap.running||[], nxt = snap.next||[], wait = snap.waiting||[];
   const sec1 = el("section",{class:"qsec"}, el("h3",{}, "Running now"));
-  if (!run.length) sec1.append(el("p",{class:"muted small"}, "Nothing is running."));
+  if (!run.length) sec1.append(el("p",{class:"muted small"}, "none"));
   for (const e of run) sec1.append(qRow(name, e, null, el("span",{class:"tag"+(e.ai===false?" work":"")}, e.model||"no AI"), e.since ? relEl(e.since) : null));
   secs.append(sec1);
   if (Array.isArray(snap.merge_queue)){  // missing in a snapshot of an older koi
     const secM = el("section",{class:"qsec qmerge"}, el("h3",{}, "Merge queue"));
-    if (!snap.merge_queue.length) secM.append(el("p",{class:"muted small"}, "Nothing is in line to be checked or merged."));
+    if (!snap.merge_queue.length) secM.append(el("p",{class:"muted small"}, "none"));
     for (const e of snap.merge_queue) secM.append(qMergeRow(name, e));
     secs.append(secM);
   }
   const sec2 = el("section",{class:"qsec"}, el("h3",{}, "Next up"));
-  if (!nxt.length) sec2.append(el("p",{class:"muted small"}, "Nothing is ready to start."));
+  if (!nxt.length) sec2.append(el("p",{class:"muted small"}, "none"));
   for (const e of nxt) sec2.append(qRow(name, e, el("span",{class:"qrank"}, String(e.rank==null?"-":e.rank))));
   secs.append(sec2);
   const sec3 = el("section",{class:"qsec"}, el("h3",{}, "Waiting"));
-  if (!wait.length) sec3.append(el("p",{class:"muted small"}, "Nothing is waiting."));
+  if (!wait.length) sec3.append(el("p",{class:"muted small"}, "none"));
   for (const g of wait){
-    const es = g.entries||[], first = ((es[0]||{}).reasons||[]).find(r=>r.code===g.code) || {};
+    const es = g.entries||[], reasons = es.map(e=>(e.reasons||[])[0]||{}), first = ((es[0]||{}).reasons||[]).find(r=>r.code===g.code) || {};
     const known = !!Q_CODES[g.code], i = qInfo(g.code, g);
     const title = g.code==="usage_gate" && first.text ? first.text : g.summary ? g.summary : known ? i.title : (first.text ? `${g.code}: ${first.text}` : g.code);
-    sec3.append(el("div",{class:"qgrp"}, el("h4",{}, el("span",{class:"qicon","aria-hidden":"true"}, known ? i.icon : (g.icon||"•")), " ", el("span",{}, ...timeNodes(title)), " ", el("span",{class:"pill"}, String(es.length))),
-      first.clears_when ? el("p",{class:"muted small"}, ...timeNodes(`Starts when ${first.clears_when}`)) : null,
-      ...es.map(e=>qRow(name, e, null))));
+    // one word for the group when every ticket has the same, else the word of the code
+    const same = new Set(reasons.map(r=>r.short)).size===1 ? reasons[0].short : null;
+    // each row's own reason already says when it starts; the group's line is only for a row that lacks it
+    const extra = e=>[g.summary, first.clears_when && !g.summary && !(e.reasons||[]).some(r=>r.clears_when===first.clears_when) ? `Starts when ${first.clears_when}` : ""].filter(Boolean);
+    sec3.append(el("div",{class:"qgrp"}, el("h4",{title:timeStr(title)}, waitWord({code:g.code, short:same||g.word}, i.title), " ", el("span",{class:"pill"}, String(es.length))),
+      ...es.map((e,n)=>qRow(name, {...e, extra:extra(e)}, null, waitWord(reasons[n], i.title)))));
   }
   secs.append(sec3);
   box.append(secs);
-  for (const d of box.querySelectorAll("details.qrow")) if (wasOpen.has(d.dataset.id)) d.open = true;
+  for (const d of box.querySelectorAll("details.qrow, details.why")) if (wasOpen.has(d.dataset.id)) d.open = true;
+  refocus();
 }
 async function loadQueue(){
   const name = state.selected; let snap = null;
