@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.12.3 (2026-12-24)
+
 - Everything the old dashboard pages do now has a command that needs no editor: `koi workflow set --from FILE` and `koi workflow show --yaml`, `koi role show NAME` and `koi role set NAME --from FILE` (`-` = standard input), `koi logs --list`, `koi show summary`; `koi show release` also lists the tickets that wait for a release. kAI can use them all (T-476).
 - Dashboard: Home is now an idea box, "Needs you" (answered in place), Now, Next and Done today with proof pictures, and a "New project" question. The digest, agent, decision, project, test sweep and "What happened" cards and "Add an existing repository" left Home: use `koi digest`, `koi show`, `koi job show`, `koi project ls` and `koi project add`.
 
