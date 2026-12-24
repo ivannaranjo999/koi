@@ -172,7 +172,7 @@ def test_favicon_uses_only_the_koi_palette():
 
 def test_header_inputs_sit_on_the_nav_layer():
     # light header text is cream; an input on --inset (paper) would hide it (T-276)
-    assert "--inset:var(--nav-btn)" in re.search(r"header,nav\.shell\{([^}]*)\}", CSS).group(1)
+    assert "--inset:var(--nav-btn)" in re.search(r"\nheader\{(--text[^}]*)\}", CSS).group(1)
 
 
 def test_light_header_and_nav_are_light_not_navy():

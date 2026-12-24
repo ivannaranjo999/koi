@@ -1,4 +1,4 @@
-"""Dashboard shell (T-256): five places, hash routes, every old tab reachable."""
+"""Dashboard shell (T-256, T-477): top bar, Home and Board, old pages behind one link, hash routes."""
 from koi.web import assets
 from koi.web.assets import page_source
 import re
@@ -15,10 +15,22 @@ def _places_js():
     return {m.group(1): re.findall(r'"(\w+)"', m.group(2)) for m in re.finditer(r"(\w+):\{title:\"\w+\", tabs:\[([^\]]*)\]", block)}
 
 
-def test_five_places_in_nav_with_hash_links():
-    nav = re.search(r'<nav class="shell".*?</nav>', HTML, re.S).group(0)
-    assert 'aria-label="Places"' in nav
-    assert re.findall(r'href="#/(\w+)"', nav) == PLACES
+def test_home_and_board_in_the_bar_and_old_pages_behind_one_link():
+    header = re.search(r"<header>.*?</header>", HTML, re.S).group(0)
+    assert re.findall(r'href="#/(\w+)"', header) == ["home", "board"]
+    old = re.search(r'<nav id="oldNav".*?</nav>', HTML, re.S).group(0)
+    assert re.findall(r'href="#/(\w+)"', old) == PLACES[2:]
+    assert re.findall(r'<footer.*?</footer>', HTML, re.S)[0].count("Old pages") == 1
+    assert 'const OLD_PLACES = ["activity","insights","settings"]' in HTML
+
+
+def test_bar_has_every_control_and_works_without_ai():
+    header = re.search(r"<header>.*?</header>", HTML, re.S).group(0)
+    for i in ("projSel", "speedPill", "meters", "pauseBtn", "stopall", "phoneBtn", "boardBtn", "kaiBtn", "themeBtn"):
+        assert f'id="{i}"' in header, i
+    assert '${p.paused?"resume":"pause"}' in HTML and 'act("/api/stop")' in HTML
+    assert 'if (confirm("Stop every running agent' in HTML  # stop asks first
+    assert 'renderStatus(o)' in HTML and "koi is not running" in HTML
 
 
 def test_every_tab_is_in_exactly_one_place():
@@ -43,7 +55,7 @@ def test_routing_and_a11y_hooks():
 
 def test_js_ids_and_panels_still_exist():
     for i in ("needs", "sweeps", "decisions", "ideaText", "projects", "agents", "events", "stopall",
-              "meters", "sup", "projPanel", "overheadPanel", "runsTable"):
+              "meters", "speedPill", "projPanel", "overheadPanel", "runsTable"):
         assert f'id="{i}"' in HTML, i
     for t in ("board", "deps", "runs", "models", "maintenance", "release", "history", "summary", "settings", "workflow", "mcp"):
         assert f'id="tab-{t}"' in HTML
@@ -52,7 +64,9 @@ def test_js_ids_and_panels_still_exist():
 def test_shell_css_layouts():
     assert "body:not([data-place=home]) .home-only{display:none}" in CSS
     assert "env(safe-area-inset-bottom)" in CSS
-    assert "@media (min-width:1100px)" in CSS and "@media (min-width:701px)" in CSS
+    assert "max-width:1600px" not in CSS and "380px}" not in CSS  # pages use the whole width
+    assert "@media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}" in CSS
+    assert "@media (max-width:640px)" in CSS
     assert "--tap:44px" in CSS and "min-height:var(--tap)" in CSS
     assert ".skip:focus" in CSS
     # a closed drawer is not focusable and casts no shadow

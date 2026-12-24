@@ -1,6 +1,6 @@
 /* ---------- base components ---------- */
-/* header and nav sit on the --hdr-bg layer (frosted navy in dark, frosted cream in light; in light the --nav-* tokens equal the normal light tokens): re-scope text tokens so everything inside stays AA */
-header,nav.shell{--text:var(--nav-text);--inset:var(--nav-btn);--muted:var(--nav-muted);--koi-ink:var(--nav-ink);--line:var(--nav-line);--card2:var(--nav-btn);--ok:var(--nav-ok);--warn:var(--nav-warn);--bad:var(--nav-bad);--panel:var(--nav-panel);--panel2:var(--nav-panel2);color:var(--text)}
+/* the header sits on the --hdr-bg layer (frosted navy in dark, frosted cream in light; in light the --nav-* tokens equal the normal light tokens): re-scope text tokens so everything inside stays AA */
+header{--text:var(--nav-text);--inset:var(--nav-btn);--muted:var(--nav-muted);--koi-ink:var(--nav-ink);--line:var(--nav-line);--card2:var(--nav-btn);--ok:var(--nav-ok);--warn:var(--nav-warn);--bad:var(--nav-bad);--panel:var(--nav-panel);--panel2:var(--nav-panel2);color:var(--text)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--page-bg) fixed;color:var(--text);font-size:var(--fs-md)}

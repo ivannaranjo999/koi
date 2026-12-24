@@ -544,10 +544,10 @@ def test_disk_walk_does_not_follow_symlinks_and_survives_missing_paths(home, tmp
     assert srv._tree_bytes(tmp_path / "does-not-exist") == 0
 
 
-def test_header_shows_size_next_to_meters(web):
+def test_footer_shows_size(web):
     html = call(web + "/")[1] + call(web + "/app.js")[1]
     assert 'id="disk"' in html and 'title="Size of ~/.koi' in html
-    assert html.index('id="meters"') < html.index('id="disk"') < html.index('id="stopall"')
+    assert html.index('<footer class="foot">') < html.index('id="disk"') < html.index("</footer>")
     assert "function bytes(n)" in html
 
 

@@ -1,18 +1,12 @@
 /* ---------- page rules (moved from index.html) ---------- */
-header{display:flex;align-items:center;gap:14px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--hdr-bg);backdrop-filter:blur(6px);position:sticky;top:0;z-index:5;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:700;letter-spacing:.5px}
-.brand small{font-weight:400;color:var(--muted);font-size:13px}
 .dot{width:10px;height:10px;flex:0 0 10px!important;border-radius:50%;display:inline-block;background:var(--muted)}
 .dot.on{background:var(--ok);box-shadow:0 0 0 4px var(--ok-glow)}
 .dot.off{background:var(--bad)}
-.supWarn{color:var(--warn);font-weight:600;font-size:13px}
-.meters{display:flex;gap:16px;margin-left:auto;align-items:center;flex-wrap:wrap}
-.meter{min-width:170px}
-.meter .lbl{display:flex;justify-content:space-between;gap:10px;color:var(--muted);font-size:12px;margin-bottom:4px}
 .bar{position:relative;height:8px;border-radius:6px;background:var(--inset2);overflow:hidden;border:1px solid var(--line)}
 .bar>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--ok),var(--warn),var(--bad));}
 .bar>b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--text);opacity:.6}
-main{padding:20px 24px 20px calc(24px + var(--nav-w,0px));display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:20px;max-width:1600px;margin:0 auto}
+/* Full width (T-477): a content column and a side column that collapses below the breakpoint. */
+main{padding:20px 24px;display:grid;grid-template-columns:minmax(0,3fr) minmax(360px,1fr);gap:20px}
 @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
 .card{background:linear-gradient(180deg,var(--card),var(--card-end));border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy);margin:0 0 12px;font-weight:600}
@@ -20,7 +14,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .row>*{flex:1}
 .row>button,.row>.fit{flex:0 0 auto}
-.projects{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:20px}
+.projects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:14px;margin-top:20px}
 .proj{cursor:pointer;transition:transform .12s,border-color .12s}
 .proj:hover{transform:translateY(-2px);border-color:var(--koi)}
 .proj.sel{border-color:var(--koi);box-shadow:0 0 0 2px var(--koi-glow),var(--shadow)}
@@ -127,7 +121,6 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .agent .top{display:flex;justify-content:space-between;gap:8px;align-items:center}
 .fish{display:inline-block;animation:swim 3s ease-in-out infinite}
 .koi-logo .w,.fishsvg .w{fill:var(--logo-water)}.koi-logo .f,.fishsvg .f{fill:var(--koi)}.fishsvg .p{fill:var(--cream)}.koi-logo .l{stroke:var(--logo-line)}.lilysvg .leaf{fill:var(--ok-line)}.lilysvg .st{stroke:var(--logo-water)}.lilysvg .p{fill:var(--cream)}.lilysvg .c{fill:var(--koi)}
-.brand .koi-logo svg{display:block;width:26px;height:26px}
 .fish svg{width:16px;height:16px;vertical-align:middle;margin-right:6px}
 @keyframes swim{50%{transform:translateX(6px) rotate(-6deg)}}
 pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0 0;max-height:360px;overflow:auto}
@@ -231,20 +224,7 @@ ul.wferrs{margin:0 0 12px;padding-left:20px}
 .mcpuse input.tools{flex:1;min-width:130px;max-width:260px}
 .diff .add{color:var(--ok)}.diff .del{color:var(--bad)}
 
-.lanbadge{border-color:var(--ok-line);color:var(--ok)}
 .linkbtn{padding:2px 8px;font-size:12px;border-radius:8px}
-.phone h3{margin:0 0 10px;font-size:15px}
-.phonesub{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:16px 0 8px}
-.phonetoggle{display:flex;gap:10px;align-items:center;font-weight:600}
-.phonetoggle input{width:20px;height:20px;accent-color:var(--koi)}
-.pcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:.15em;font-weight:700;text-align:center;padding:10px;border:1px dashed var(--koi);border-radius:12px;margin:12px 0 4px}
-.pairrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0}
-/* a QR code needs pure white behind it to scan, so div.qr keeps #fff on purpose.
-   Scoped to div: the queue reason <p class="small qr"> (board.js) reuses the class name (T-427) */
-div.qr{background:#fff;border-radius:10px;padding:8px;width:200px;height:200px;flex:0 0 auto}
-div.qr svg{display:block;width:184px;height:184px}
-.devtab{width:100%;border-collapse:collapse;font-size:13px}
-.devtab th,.devtab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
 /* MCP health (T-370): dots reuse the status tokens; text labels carry the meaning too */
 .dot.green{background:var(--ok)}.dot.amber{background:var(--warn)}.dot.red{background:var(--bad)}.dot.grey{background:var(--muted)}
 .mcphealth{display:inline-flex;align-items:center;margin-right:8px}

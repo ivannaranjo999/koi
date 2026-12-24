@@ -2,7 +2,7 @@ async function refresh(){
   try{
     const o = await api("/api/overview"); state.overview = o;
     if (!state.selected && o.projects.length) state.selected = o.projects[0].name;
-    renderHeader(o); renderShellSelect(o); renderProjects(o); renderAgents(o);
+    renderBar(o); renderShellSelect(o); renderProjects(o); renderAgents(o);
     if (document.activeElement!==$("#ideaProject")) renderIdeaSelect(o);
     for (const r of o.requests||[]) if (!seen.has(r.request)){ seen.add(r.request); if (booted) toast(r.message, !r.ok); }
     booted = true;
@@ -12,7 +12,7 @@ async function refresh(){
     await loadDecisions();
     await loadQueue();
     await renderProject();
-  }catch(e){ $("#sup").textContent = "dashboard can't reach its data: "+e.message; }
+  }catch(e){ barError("dashboard can't reach its data: "+e.message); }
 }
 const seen = new Set(); let booted = false;
 
@@ -47,10 +47,6 @@ async function loadNeeds(){
 function showNeedsCount(n){
   $("#needsN").textContent = n ? String(n) : "";
   showNeedsCount.n = n || 0; setTitle();
-}
-function setTitle(){
-  const place = document.body.dataset.place || "home", n = showNeedsCount.n;
-  document.title = (n ? `(${n}) ` : "") + PLACES[place].title + " · koi";
 }
 function renderNeeds(list, nq, error){
   const box = $("#needs");
@@ -156,66 +152,9 @@ $("#addBtn").addEventListener("click", ()=>{ const repo=$("#addRepo").value.trim
   const body={mode:"add", repo, auto_merge:$("#addMerge").checked};
   if(addDet){ const v={name:addVal("addName"),base_branch:addVal("addBase"),work_branch:addVal("addWork"),verify:addVal("addVerify"),runner:addVal("addRunner")}; for(const k in v) if(v[k]) body[k]=v[k]; }
   act("/api/projects",body).then(r=>{ if(r){ $("#addRepo").value=""; $("#addDetect").replaceChildren(); addDet=null; } }); });
-$("#stopall").addEventListener("click", ()=>{ if (confirm("Stop every running agent and pause all projects? Work is kept.")) act("/api/stop"); });
 $("#projPause").addEventListener("click", ()=>{ const p = state.overview.projects.find(x=>x.name===state.selected); act(`/api/projects/${state.selected}/${p.paused?"resume":"pause"}`, p.paused?{force:true}:{}); });
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
-// ---- Shell routing (T-256): five places, hash routes #/<place>[/<view>]. Every old tab lives in exactly one place.
-const PLACES = {
-  home:{title:"Home", tabs:[]},
-  board:{title:"Board", tabs:["board","deps","queue"]},
-  activity:{title:"Activity", tabs:["runs","history","release"]},
-  insights:{title:"Insights", tabs:["models"]},
-  settings:{title:"Settings", tabs:["settings","workflow","mcp","maintenance","summary"]},
-};
-const ALL_TABS = ["board","deps","queue","runs","models","maintenance","release","history","summary","settings","workflow","mcp"];
-function parseRoute(){
-  const [pl, sub] = location.hash.replace(/^#\/?/,"").split("/");
-  const place = PLACES[pl] ? pl : "home";
-  const tabs = PLACES[place].tabs;
-  return {place, tab: tabs.includes(sub) ? sub : (tabs[0]||state.tab)};
-}
-function applyRoute(focus){
-  const {place, tab} = parseRoute();
-  const placeChanged = document.body.dataset.place !== place;
-  document.body.dataset.place = place;
-  setTitle();
-  $("#placeH").textContent = PLACES[place].title;
-  document.querySelectorAll("#shell a").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
-  document.querySelectorAll(".tabs button").forEach(b=>{
-    const here = PLACES[place].tabs.includes(b.dataset.tab), on = here && b.dataset.tab===tab;
-    b.hidden = !here || PLACES[place].tabs.length<2; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on?0:-1;
-  });
-  if (place!=="home"){
-    for (const t of ALL_TABS) $("#tab-"+t).hidden = (t!==tab);
-    $("#boardTop").hidden = (tab!=="board");
-    document.querySelector(".stagebar").hidden = $("#tab-board").hidden;
-    if (routed && (state.tab!==tab || focus!==undefined)) showTab(tab);
-    state.tab = tab;
-  }
-  if (focus && placeChanged) { const h = $("#placeH"); h.focus({preventScroll:true}); window.scrollTo(0,0); }
-}
-function go(place, tab){ location.hash = "#/"+place+(tab?"/"+tab:""); }
-let routed = false;
-window.addEventListener("hashchange", ()=>{ applyRoute(true); });
-// Skip link: focus <main> without touching the hash (a "#main" hash is not a route and would send the user Home).
-$("#skipLink").addEventListener("click", e=>{ e.preventDefault(); const m=$("#main"); m.focus(); m.scrollIntoView(); });
-document.querySelectorAll(".tabs button").forEach(b=>{
-  b.addEventListener("click",()=>go(parseRoute().place, b.dataset.tab));
-  b.addEventListener("keydown",e=>{
-    if (e.key!=="ArrowRight" && e.key!=="ArrowLeft") return;
-    const vis = [...document.querySelectorAll(".tabs button")].filter(x=>!x.hidden); const i = vis.indexOf(b); if (i<0) return;
-    const n = vis[(i+(e.key==="ArrowRight"?1:vis.length-1))%vis.length]; e.preventDefault(); go(parseRoute().place, n.dataset.tab); n.focus();
-  });
-});
-function showTab(tab){
-  state.tab = tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance(); if (state.tab==="runs" && state.selected) loadOverhead(state.selected);
-}
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
-
-// The panel's height depends on the header, which wraps on narrow windows.
-const hdrEl = document.querySelector("header");
-const setHdrVar = () => document.documentElement.style.setProperty("--hdr", hdrEl.offsetHeight+"px");
-if (typeof ResizeObserver === "function") new ResizeObserver(setHdrVar).observe(hdrEl); else setHdrVar();
 
 applyRoute(false); refresh().then(()=>{ routed = true; const r = parseRoute(); if (r.place!=="home") showTab(r.tab); }); setInterval(refresh, 4000);
