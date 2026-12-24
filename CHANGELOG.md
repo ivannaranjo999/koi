@@ -2,9 +2,11 @@
 
 ## Unreleased
 
+## v0.12.7 (2026-12-24)
+- Drop a ticket you will not do: `koi drop T-x --reason "…"` or **Drop this ticket** in the ticket view. Its agent stops, it leaves the board and counts nowhere as done; its log and runs stay, its branch becomes the git tag `dropped/T-x`, and `koi undrop T-x` puts it back in Ideas. A split ticket can take its open parts along. Tickets that depend on a dropped one show in Needs you; `koi edit T-y --without T-x` lets them go on (T-201).
+
 ## v0.12.6 (2026-12-24)
 
-- Drop a ticket you will not do: `koi drop T-x --reason "…"` or **Drop this ticket** in the ticket view. Its agent stops, it leaves the board and counts nowhere as done; its log and runs stay, its branch becomes the git tag `dropped/T-x`, and `koi undrop T-x` puts it back in Ideas. A split ticket can take its open parts along. Tickets that depend on a dropped one show in Needs you; `koi edit T-y --without T-x` lets them go on (T-201).
 - Dashboard: a new person can send an idea, answer, approve and see the result with the keyboard alone, without AI. Fixed on the way: a kAI panel that cannot open closes itself, questions are no longer called "Stuck", the keyboard stays in Needs you after an answer, hints are readable in the dark look, "Show latest 12" stays at the top of the Done column, and times and stage names have one format. The page script is 28% smaller than in v0.10.50 (122,600 of 170,604 bytes) and docs/dashboard.md is short (T-484).
 
 - Watch live: the dashboard and `koi logs` show a run as plain sentences: the agent's own words first, its steps below (`Ran the tests: 812 passed, 2 failed`), errors with one line why, and a header with the phase, time, cost and model. **Raw** and `koi logs --raw` show the old output (T-199).
