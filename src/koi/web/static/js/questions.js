@@ -37,7 +37,7 @@ function questionRow(q, {inTicket=false, onAnswered=null}={}){
       q.waiting_since ? el("span",{class:"tag warn"}, ...sinceNodes("waits for you since ", q.waiting_since))
         : q.kind==="go" ? el("span",{class:"tag",title:"Work does not wait: koi uses the default until you answer"}, "goes on with the default") : null),
     inTicket ? null : titleLink(q.project, q.ticket, q.title),
-    el("p",{class:"qtext"}, q.text),
+    el("p",{class:"qtext"}, ...mdInline(q.text)),
     q.yes_no && q.default && def!=="yes" && def!=="no" ? el("p",{class:"why"}, `Default: ${q.default}`) : null,
     controls);
   return row;
