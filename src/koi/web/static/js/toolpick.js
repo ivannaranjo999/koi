@@ -1,5 +1,5 @@
-// "AI tool" of a new or added project (T-503): the same fields in the Add form (#addTool) and next to the new project's
-// name (#newTool). The choices come from /api/overview `ai_tools`: what the supervisor found on the host.
+// "AI tool" of a new or added project (T-503): the fields in the new-project form on Home
+// (#newTool). The choices come from /api/overview `ai_tools`: what the supervisor found on the host.
 const LOCAL_TOOL = "local-ai";
 const toolPicks = {};
 function toolPick(id){
@@ -13,9 +13,14 @@ function toolPick(id){
     el("label",{class:"small"}, "Model on your server (required)", p.model),
     el("label",{class:"small"}, "Server address, as seen from the machine koi runs on", p.url));
   $("#"+id).replaceChildren(el("label",{class:"small"}, "AI tool", p.tool), p.hint, p.local);
+  syncToolPick(p);
   return toolPicks[id] = p;
 }
-function syncToolPick(p){ p.local.hidden = p.tool.value !== LOCAL_TOOL; }
+// The local-ai fields are off while hidden: a hidden required field would silently block the form's submit.
+function syncToolPick(p){
+  const off = p.tool.value !== LOCAL_TOOL;
+  p.local.hidden = p.model.disabled = p.url.disabled = off;
+}
 // Called on every refresh: rebuilds only when the offer changed, and never replaces what the person chose or typed.
 function renderToolPicks(o){
   const t = o.ai_tools; if (!t) return;

@@ -85,3 +85,9 @@ def test_done_today_has_the_first_picture_and_skips_older_work(web, tmp_path):
     assert done[0]["shot"] == f"/api/projects/webby/tickets/{new.id}/proof/r3-home.png"
     status, text = call(f"{web}/api/projects/webby")
     assert status == 200 and json.loads(text)["done_today"] == done
+
+
+def test_hidden_local_ai_fields_do_not_block_creating_a_project():
+    js = (assets.JS_DIR / "toolpick.js").read_text()
+    assert "p.local.hidden = p.model.disabled = p.url.disabled = off" in js  # required + hidden would block submit
+    assert js.count("syncToolPick(p);") >= 2  # also when the fields are first drawn, before koi offered tools
