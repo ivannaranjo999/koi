@@ -114,5 +114,3 @@ async function loadMaintenance(msg){
   pane.replaceChildren(el("p",{class:"muted small"},"Everything koi does by itself, with no AI tokens. \"Run now\" appears only where it is safe."),
     msg ? el("p",{role:"status"},msg) : "", el("ul",{class:"mlist"}, ...cards));
 }
-
-// ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
