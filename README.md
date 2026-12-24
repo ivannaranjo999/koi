@@ -20,7 +20,7 @@ idea ──► builder ──► diff review ──► merge (checks run) ──
 curl -fsSL https://raw.githubusercontent.com/ivannaranjo999/koi/main/install.sh | sh
 ```
 
-Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents run in it). `install.sh` installs the latest release (the highest `vX.Y.Z` tag; `main` if there are none) with `uv tool`, else `pipx`, else a private venv, builds the agent image if Docker works, and runs `koi doctor`. No sudo. Run it again to upgrade; it is safe to repeat. Overrides: `KOI_HOME` (default `~/.koi`), `KOI_REPO`, `KOI_VERSION` (e.g. `0.3.0`), `KOI_INSTALLER` (`uv`, `pipx` or `venv`).
+Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents run in it). `install.sh` installs the latest release (the highest `vX.Y.Z` tag; `main` if there are none) with `uv tool`, else `pipx`, else a private venv, asks which AI tool you use (`claude`, `codex` or `local-ai`; Enter takes the one found on your machine) and shows its login step, builds the agent image with it if Docker works, and runs `koi doctor`. No sudo. Run it again to upgrade; it is safe to repeat. Overrides: `KOI_HOME` (default `~/.koi`), `KOI_REPO`, `KOI_VERSION` (e.g. `0.3.0`), `KOI_INSTALLER` (`uv`, `pipx` or `venv`), `KOI_TOOLS` (e.g. `codex` or `codex,claude`: no question, the first is for new projects, all go into the agent image). `curl ... | sh -s -- --tool codex` does the same as `KOI_TOOLS` and wins over it.
 
 **What goes where:** the program lives in the tool environment (uv/pipx, or `~/.koi/venv` with `~/.local/bin/koi` linking to it); your data (projects, tickets, run history, `.env` tokens) lives in `~/.koi` (see [Where koi keeps things](docs/storage.md)); `~/.koi/state/install.json` records how koi was installed. The repository is not needed afterwards: delete the clone if you used one. If `~/.local/bin` is not on your `PATH`, the script says so and prints the line to add. See [Update](docs/getting-started.md#update) and [Uninstall](docs/getting-started.md#uninstall).
 
@@ -29,7 +29,7 @@ Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents 
 ## Quick start
 
 ```sh
-claude setup-token                # subscription: you'll paste this token into ~/.koi/config/secrets.env
+koi system tool                   # your AI tool and how to log in to it (Claude: `claude setup-token`)
 koi project new habit-tracker --idea "A web app to track daily habits with streaks"
 #   or, in your own repo (an empty one works too):  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard

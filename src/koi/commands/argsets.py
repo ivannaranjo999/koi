@@ -152,8 +152,16 @@ def _args_image(s) -> None:
     s.add_argument("--no-browser", action="store_true",
                    help="skip headless Chromium and the koi-shot helper (smaller image)")
     s.add_argument("--tools", metavar="LIST",
-                   help="agent CLIs to install, comma-separated: claude, codex (default: claude only)")
+                   help="agent CLIs to install, comma-separated: claude, codex (default: the variable KOI_TOOLS, the "
+                        "setting new_project_tool, what the projects need and what the image already has)")
     s.set_defaults(fn=cli.cmd_image, cmd="image")
+
+
+def _args_system_tool(s) -> None:
+    s.add_argument("names", nargs="?", metavar="NAMES",
+                   help=f"{', '.join(executors.project_names())}; several with commas: the first is for new projects, all "
+                        "get their login step (default: the saved choice, else asked in a terminal, else the one found here)")
+    s.set_defaults(fn=cli.cmd_tool, cmd="tool")
 
 
 def _args_uninstall(s) -> None:
@@ -167,6 +175,8 @@ _BRAIN_DESC = ("`maintain` splits oversize notes into an index plus sub-notes, a
                "corrects the paths of moved files and adds unlisted files in the map notes, refreshes the code "
                "skeleton (brain.skeleton) and lists what "
                "still needs a human. koi also does this on its own while paused and after merges.")
+_TOOL_DESC = ("Choose the AI tool of new projects on this machine (setting new_project_tool) and show its login step. "
+              "Without NAMES a saved choice is only shown. Existing projects keep their tool.")
 _UNINSTALL_DESC = ("Stop koi, remove koi-* containers, koi-agent, dashboard and kAI images, the login service and the "
                    "tool install. ~/.koi (tickets, history, .env tokens under config/) is kept unless you confirm "
                    "in a terminal or pass --purge. Project repositories are never touched.")
