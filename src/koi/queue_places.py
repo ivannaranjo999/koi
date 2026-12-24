@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+from koi import activities
 from koi.queue import _g
 
 
@@ -43,3 +44,17 @@ def places(snap: dict | None) -> dict[str, Place]:
 def other_work(snap: dict | None) -> list[str]:
     """The names of the running work that belongs to no ticket, e.g. a deploy."""
     return [str(_g(r, "id") or "") for r in _g(snap, "running", []) or [] if not _g(r, "ticket", _g(r, "id"))]
+
+
+def _running(snaps) -> list[dict]:
+    return [r for snap in snaps for r in _g(snap, "running", []) or []]
+
+
+def agents(snaps) -> int:
+    """How many AI agents run, over the snapshots of several projects."""
+    return activities.agents(_running(snaps))
+
+
+def work_text(snaps) -> str:
+    """The work without AI that runs beside them: `1 check, 2 merges`."""
+    return activities.work_text(activities.work(_running(snaps)))

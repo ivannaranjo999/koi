@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import textwrap
 
-from koi import activities, glance, needs, ops, pause as pause_mod, queue, queue_places, textfmt, times
+from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, textfmt, times
 from koi.textfmt import plain
 from koi.views import events, notes as notes_view, usage as usage_view
 
@@ -38,19 +38,23 @@ def _bare(rows: list[tuple], **kw) -> str:
 
 
 # ---------------------------------------------------------------- the top
-def speed_of(cfg, running: int, gate_info, facts, paused: dict | None) -> dict:
-    """`ops.speed_info` with the supervisor's facts first, then the gate, then this project."""
+def speed_of(cfg, snaps: list, gate_info, facts, paused: dict | None) -> dict:
+    """`ops.speed_info` for the header. The agents that run come only from the queue snapshots (`snaps`, one per
+    project), like the NOW rows. The supervisor's facts count used slots, which a command stage without AI takes too:
+    they only choose the word that says why fewer agents run."""
     sp = facts if isinstance(facts, dict) else {}
     gi = gate_info if isinstance(gate_info, dict) else {}
-    n = next((v for v in (_int(sp.get("running")), _int(gi.get("running"))) if v is not None), running)
-    return ops.speed_info(gate_info, running=n, mx=_int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel,
+    n = queue_places.agents(snaps)
+    slots = next((v for v in (_int(sp.get("running")), _int(gi.get("running"))) if v is not None), n)
+    info = ops.speed_info(gate_info, running=slots, mx=_int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel,
                           pause=paused, same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
                           ready=_int(sp.get("ready")), held=sp.get("held"))
-
-
-def _agents(store) -> int:
-    """How many agents run, from the same list as the NOW rows."""
-    return activities.agents((queue.load(store) or {}).get("running") or [])
+    word = info["word"]
+    if n >= info["max"]:
+        word = ""
+    elif info["cause"] == "full":  # every slot is used, some by work without AI: name that work
+        word = queue_places.work_text(snaps)
+    return {"cause": info["cause"], "word": word, "running": n, "max": info["max"]}
 
 
 def _pause_word(p: dict | None, until: bool = True) -> str:
@@ -70,7 +74,7 @@ def header(name: str, alive: bool, paused: dict | None, info: dict, bars: list[d
     state = ", ".join(x for x in ("" if alive else "stopped", _pause_word(paused)) if x) or "running"
     agents = f"agents {glance.slots(info['running'] if alive else 0, info['max'], uni)}"
     shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
-    if alive and not paused and info["cause"] != "full" and not shown:
+    if alive and not paused and info["word"] and not shown:
         agents += f" {info['word']}"
     symbol = glance.symbol("run" if state == "running" else "stop", uni)
     out = _flow([f"koi {name}".strip() + f"  {symbol} {state}", agents, f"needs you {count}"], "   ")
@@ -250,8 +254,9 @@ def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, g
 
 
 def render_all(projects: list[tuple], alive: bool, all_open: bool = False, reading=None, gate_info=None,
-               facts=None) -> str:
-    """One or more projects (config, store, board). State, usage and what slows koi are shared: they stand once."""
+               facts=None, others: list | tuple = ()) -> str:
+    """One or more projects (config, store, board). State, usage and what slows koi are shared: they stand once.
+    `others`: the queue snapshots of the projects that are not shown; the header counts the agents of all."""
     many = len(projects) > 1
     mine = [needs.items(cfg, store, board.tickets()) for cfg, store, board in projects]
     pauses = [pause_mod.pause_state(store) for _, store, _ in projects]
@@ -259,7 +264,7 @@ def render_all(projects: list[tuple], alive: bool, all_open: bool = False, readi
     paused = pause_mod.earliest(pauses)
     claude = next((cfg for cfg, _, _ in projects if _uses_claude(cfg)), None)
     bars = bars_of(claude, reading, facts) if claude else []
-    info = speed_of(projects[0][0], sum(_agents(s) for _, s, _ in projects), gate_info, facts, paused)
+    info = speed_of(projects[0][0], [*(queue.load(s) for _, s, _ in projects), *others], gate_info, facts, paused)
     held = _held(info, alive, paused)
     # the same alert in several projects is about this machine: once, at the top
     common = [a for a in dict.fromkeys(a for w in warned for a in w) if many and sum(a in w for w in warned) > 1]

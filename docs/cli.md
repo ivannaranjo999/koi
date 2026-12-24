@@ -146,7 +146,7 @@ A wrong or missing argument prints the usage line, koi's error, then what can be
 
 The words, symbols and bars are those of [glance.md](glance.md). `koi status` shows, in this order:
 
-- the state (`running`, `stopped`, `paused by you`, `paused: week pace until Tue 19:00`), busy agents of all, and how many items wait for you. A word after the agents says why fewer run, unless a usage bar says it; `koi ls --queue` has the numbers and the setting;
+- the state (`running`, `stopped`, `paused by you`, `paused: week pace until Tue 19:00`), busy agents of all projects (AI agents only, the same list as `NOW`), and how many items wait for you. A word after the agents says why fewer run, unless a usage bar says it; `1/2 1 check` = a check without AI uses the other slot; `koi ls --queue` has the numbers and the setting;
 - problems, each with its command: broken ticket files, failed deploys, tool updates and data fetches, health alerts;
 - usage bars, as in `koi usage`. With API billing: the money of today and this month against its caps. `usage ?` = koi has no reading yet;
 - `NOW` what runs, `YOU` the first 3 items of `koi todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait;

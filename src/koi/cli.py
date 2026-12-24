@@ -13,7 +13,7 @@ from koi.board import STATUSES, Board  # noqa: F401  (tests use cli.STATUSES)
 from koi.broken_tickets import BrokenTicketError
 from koi.commands.daemon import (  # noqa: E402,F401
     cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, _stop_kai, cmd_down, _dash_lan_info,
-    cmd_dash, _dash_pair, cmd_project, _gate_info, _speed_facts, cmd_status,
+    cmd_dash, _dash_pair, cmd_project, _gate_info, _other_queues, _speed_facts, cmd_status,
 )
 from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401

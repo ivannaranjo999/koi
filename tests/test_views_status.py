@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from koi import autoideas, cli, config as config_mod, projects, textfmt, usage
+from koi import autoideas, cli, config as config_mod, paths, projects, textfmt, usage
 from koi.board import Board
 from koi.store import Store
 from koi.views import events, status, usage as usage_view
@@ -28,6 +28,13 @@ def gate():
 
 
 FACTS = {"running": 1, "max": 2, "windows": windows()}
+AGENT = {"id": "T-001", "ticket": "T-001", "role": "builder", "ai": True}
+CHECK = {"id": "T-002", "ticket": "T-002", "role": "check", "ai": False, "activity": "run:2"}
+
+
+def runs(store, *rows):
+    """The saved queue: the one source for what runs."""
+    store.set("queue", json.dumps({"running": list(rows)}))
 
 
 @pytest.fixture
@@ -84,11 +91,29 @@ def test_all_lists_every_open_ticket(sample, capsys):
 
 
 def test_running_names_a_limit_the_bars_do_not_show(one):
+    runs(one[1], AGENT)
     out = status.render(*one, True, gate_info=gate(), speed=FACTS)
     assert out.splitlines()[0] == "koi test  * running   agents #- 1/2   needs you 0"
     held = [{"code": "role_limit", "count": 1, "role": "tester", "used": 1, "limit": 1, "setting": "x"}]
     out = status.render(*one, True, speed={**FACTS, "windows": windows("ok"), "held": held})
     assert "agents #- 1/2 role limit" in out.splitlines()[0]
+
+
+def test_a_command_stage_is_no_agent(one):
+    """It takes a slot (`speed.running`, `store.active_runs`), but the header counts what the NOW rows show."""
+    cfg, store, board = one
+    board.create("Second", status="planned")
+    store.add_run("T-001", "builder", "opus")
+    store.add_run("T-002", "check", "")
+    runs(store, AGENT, CHECK)
+    facts = {"running": 2, "max": 2, "windows": windows("ok")}
+    out = status.render(*one, True, speed=facts)
+    assert out.splitlines()[0] == "koi test  * running   agents #- 1/2 1 check   needs you 0"
+    assert out.count("> running") == 2
+    runs(store, CHECK)
+    assert "agents -- 0/2 1 check" in status.render(*one, True, speed=facts)
+    runs(store, AGENT, {**AGENT, "id": "T-002", "ticket": "T-002"})  # newer than the facts: no word beside 2/2
+    assert "agents ## 2/2   needs" in status.render(*one, True, speed={**facts, "running": 1})
 
 
 def test_stopped_runs_nothing(one):
@@ -100,6 +125,7 @@ def test_stopped_runs_nothing(one):
 
 
 def test_paused_by_you(one):
+    runs(one[1], AGENT)
     one[1].set("paused", "1")
     lines = status.render(*one, True, speed=FACTS).splitlines()
     assert lines[0].startswith("koi test  = paused by you   agents #- 1/2") and lines[1] == "go on: koi resume"
@@ -151,6 +177,7 @@ def test_several_projects_share_usage_reason_and_machine_alerts(repo, tmp_path, 
         cfg = config_mod.load(name)
         Board.for_config(cfg).create("Same work", status="planned")
         Store(cfg.db_path).set(autoideas.HEALTH_KEY, disk)
+    runs(Store(cfg.db_path), AGENT)
     Store(cfg.db_path).set("paused", "1")
     monkeypatch.setattr("koi.commands.daemon._gate_info", gate)
     monkeypatch.setattr("koi.commands.daemon._speed_facts", lambda: FACTS)
@@ -160,6 +187,13 @@ def test_several_projects_share_usage_reason_and_machine_alerts(repo, tmp_path, 
     assert out.startswith("koi  * running   agents #- 1/2   needs you 0")
     assert out.count("36%") == out.count("91% full") == out.count("paused by you") == 1
     assert "PROJECT one   needs you 0" in out and "PROJECT two  = paused by you" in out
+    # one project alone still counts the agents of all, from the same queues
+    state = paths.state_json()
+    state.parent.mkdir(parents=True, exist_ok=True)
+    state.write_text(json.dumps({"projects": {"one": {}, "two": {}, "gone": {}}}))
+    for name in ("one", "two"):
+        assert cli.main(["-p", name, "status"]) == 0
+        assert "agents #- 1/2" in capsys.readouterr().out.splitlines()[0]
 
 
 def test_no_tickets(cfg):

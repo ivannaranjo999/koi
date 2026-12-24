@@ -286,6 +286,21 @@ def _speed_facts():
     return sp if isinstance(sp, dict) and (data.get("supervisor") or {}).get("running") and cli._pid_alive() else None
 
 
+def _other_queues(shown: list[str]) -> list[dict]:
+    """The queue snapshots of the projects the running koi serves besides `shown`: they use the same agent slots."""
+    import json
+
+    from koi import queue
+    from koi.store import Store
+
+    try:
+        served = json.loads(paths.state_json().read_text())["projects"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    dbs = [paths.project_db(n) for n in served or [] if n not in shown]
+    return [snap for db in dbs if db.exists() and (snap := queue.load(Store(db)))]
+
+
 def cmd_status(args) -> int:
     from koi.views import status as status_view
 
@@ -297,5 +312,5 @@ def cmd_status(args) -> int:
             names = config_mod.projects()
     cfgs = [config_mod.load(n) if n else cli._cfg(args) for n in names]
     print(status_view.render_all([(cfg, *cli._stores(cfg)) for cfg in cfgs], bool(cli._pid_alive()), args.all,
-                                 _digest_usage(), _gate_info(), _speed_facts()))
+                                 _digest_usage(), _gate_info(), _speed_facts(), _other_queues([c.name for c in cfgs])))
     return 0
