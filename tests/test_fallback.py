@@ -37,7 +37,7 @@ def test_cap_medium():
 
 
 def test_settings_registered():
-    assert settings.find("fallback_tool").choices == ("", "claude", "codex", "local-ai")
+    assert settings.find("fallback_tool").choices == ("", "claude", "codex", "copilot", "local-ai")
     with pytest.raises(ValueError):
         settings.validate(settings.find("fallback_tool"), "nope")
     assert settings.validate(settings.find("fallback_stages"), ["a"]) == ["a"]
