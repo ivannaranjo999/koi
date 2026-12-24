@@ -10,7 +10,7 @@ import pytest
 HTML = page_source()
 START = HTML.index("function cleanTicketText")
 BLOCK = HTML[START:HTML.index("function ticketSummary(", START)]
-OPEN = HTML[HTML.index("async function openTicket"):HTML.index("async function renderHistory")]
+OPEN = HTML[HTML.index("// ---- Ticket view"):HTML.index("// ---- Old pages")]
 
 TEXT = "---\nid: T-1\nbranch: null\npr: null\nreturn_to: ~\nlast_failure: ''\ndepends_on: []\nstatus: planned\nnote: 'a\n  null'\n---\n\n## Goal\nbranch: null stays in the body\n"
 
@@ -100,3 +100,11 @@ console.log(JSON.stringify(node.kids));
     out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr[-500:]
     assert json.loads(out.stdout) == ["a", "b", 0]
+
+
+def test_opening_sheet_can_take_focus_at_once():
+    # a visibility transition keeps the sheet hidden in the first frame, so Close could not be focused (T-480)
+    from koi.web.assets import css_bundle
+
+    css = css_bundle().decode()
+    assert css.rindex(".drawer.open{transition:transform .2s}") > css.index("transition:transform .2s,visibility .2s")

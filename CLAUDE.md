@@ -29,12 +29,14 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/limit_reasons.py`: the wording of every limit a ticket waits for and `summary`, the one choice of the main limit; `unstarted.py` explains candidates that did not start.
 - `src/koi/house_rules.py`: the project's house rules (`projects/<n>/house-rules.md`): parse, change, the copy for each run (`ctx/house-rules.md`) and the names a review may report. `commands/rule_cmd.py` is `koi rule`.
 - `src/koi/rule_proposals.py`: house rules agents propose (`house_rules_proposed` in result.json), one state key each; accept adds the rule through `house_rules.add`. `commands/rules_todo.py` handles the `RULES` rows of `koi todo`.
+- `src/koi/kai/opening.py`: start kAI and wait for its session (shared by `koi chat`, `koi init` and the dashboard); `kai/requests.py` starts it for the dashboard in a thread and opens the setup chat of a new project; `kai/setup.py` writes its prompt (`setup_prompt.md` + `setup_repo.md` or `setup_idea.md`).
 - `src/koi/speed.py`: the gate and speed sentences (why koi runs fewer agents), re-exported by `ops.py`.
 - `src/koi/first_tool.py`: which AI tool a new project gets (flag, question, `new_project_tool`, detection); `koi init` and `koi project new|add` call `resolve` before anything is created.
 - `src/koi/tool_offer.py`: the same choice for the dashboard: the supervisor looks for the tools on a thread and writes `ai_tools` to state.json, the dashboard offers and checks them, the request file carries the answer (`static/js/toolpick.js` draws both forms). `commands/first_tool_cmd.py` is `koi system tool`, run by install.sh.
 - `src/koi/local_probe.py`: `koi doctor` checks of the `local-ai` server; `checks` is quick (the hourly health scan runs it), `prompt_checks` loads the model (only `koi doctor`).
 - `src/koi/tool_update.py`: the weekly `tool_update` job (newest agent CLIs in the agent image); `tool_smoke.py` checks the new image, `tool_versions.py` knows packages, pins and the npm registry.
 - `src/koi/archscan.py`: hints for an architecture review without AI (`changed`, `growing`, `twins`, `report`), read from git at a revision; `archtwins.py` compares the functions and holds the thresholds.
+- `src/koi/arch_review.py`: the weekly architecture review (pure: due, skips, its own stage, the one cleanup ticket); `engine_parts/architecture.py` files it and acts on the result. The ticket has `review: architecture` and runs the role `architect` while it is in the first stage.
 - `src/koi/remote_data.py`: state, folders and swap of the copies of `data.remote`; `remote_data_jobs.py` shows them as jobs and Needs you rows, `engine_parts/remote_fetch.py` runs the fetches on the host, `mounts.for_run` gives each run its own copy.
 - `src/koi/store.py`: SQLite (runs, costs, events, state).
 - `src/koi/budget.py`, `src/koi/usage.py`: subscription (`claude -p "/usage"`) and API budgets.

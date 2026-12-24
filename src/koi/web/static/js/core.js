@@ -51,7 +51,7 @@ function ticketSummary(t){
       el("dd",{style:"margin:0"}, key==="pr" ? prLink(v, v) : v)]));
 }
 // One ticket sheet (T-286): tickets, runs and commits all open through openSheet().
-let sheetOpener = null;
+let sheetOpener = null, sheetTicket = null;  // the ticket title that opened the sheet
 function splitFront(text){
   const lines = String(text==null?"":text).split("\n");
   if (lines[0]!=="---") return ["", lines.join("\n")];
@@ -59,19 +59,25 @@ function splitFront(text){
   if (end<0) return ["", lines.join("\n")];
   return [lines.slice(0,end+1).join("\n"), lines.slice(end+1).join("\n").trim()];
 }
-function openSheet(title){
-  sheetOpener = document.activeElement;
+function openSheet(title, opener){
+  const d = $("#drawer");
+  if (!d.classList.contains("open")){  // moving inside the sheet keeps the first opener
+    sheetOpener = document.activeElement;
+    if (opener) sheetOpener = opener;
+    const named = sheetOpener && sheetOpener.closest && sheetOpener.closest("[data-ticket]");
+    sheetTicket = named ? named.dataset.ticket : null;
+  }
   $("#dTitle").textContent = title;
-  const d = $("#drawer"); d.querySelector(".bd").scrollTop = 0;
+  d.querySelector(".bd").scrollTop = 0;
   d.classList.add("open"); $("#dClose").focus();
 }
 function sec(title, ...kids){ return el("section",{class:"sec reveal"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
 const NEXT_STEP = {backlog:"Waiting in the backlog until it is planned.", planned:"Planned: it starts when an agent is free.", paused:"Paused: nothing happens until you resume it.",
   blocked:"Blocked: it needs your decision (see below).", done:"Done: nothing more to do.", failed:"Failed: retry it, or read the history for why."};
 function nextStepText(t){ return t.waiting_since ? ["The work waits for your answer since ", el("time",{datetime:t.waiting_since, title:fmtTime(t.waiting_since)}, fmtWhen(t.waiting_since)), " (see below)."] : NEXT_STEP[t.status] || `Now: ${t.status}. koi moves it on by itself.`; }
-$("#drawer").addEventListener("keydown", e=>{
-  if (e.key!=="Tab") return;
-  const f = [...$("#drawer").querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled && x.offsetParent!==null);
+document.addEventListener("keydown", e=>{
+  if (e.key!=="Tab" || !$("#drawer").classList.contains("open") || document.querySelector("dialog[open]")) return;
+  const f = [...$("#drawer").querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled && (x.checkVisibility ? x.checkVisibility() : x.offsetParent!==null));
   if (!f.length) return;
   const first=f[0], last=f[f.length-1];
   if (e.shiftKey && (document.activeElement===first || !$("#drawer").contains(document.activeElement))){ e.preventDefault(); last.focus(); }

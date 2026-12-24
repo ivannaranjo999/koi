@@ -256,6 +256,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `planner.questions` | enum | `auto` | auto \| never_wait \| always_wait | no | project and machine-wide | may planner questions hold a ticket: auto (the planner decides per question), never_wait (work starts on the default answer), always_wait (work waits for your answer) |
 | `jobs.enabled` | bool | `true` |  | no | project and machine-wide | run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults: |
 | `jobs.disabled` | list_str | `[]` |  | no | project and machine-wide | names of idle jobs that never run |
+| `architecture_review.enabled` | bool | `true` |  | no | project and machine-wide | once a week one strong-model run looks at the whole code (the same thing built twice, growing files) and files at most one cleanup ticket; uses tokens; false turns it off |
 | `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
 | `local.base_url` | str | `http://localhost:11434/v1` |  | no | project and machine-wide | address of the OpenAI-compatible server as seen from this machine (`localhost` is rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner |
 | `local.model` | str | `""` |  | no | project and machine-wide | model name on that server, e.g. qwen2.5-coder:14b, for every tier without a `models.tools.local-ai.<tier>`; required before `local-ai` can be the `tool`, the `fallback_tool` or a stage's tool |
@@ -272,8 +273,8 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `models.routing.<role>.<complexity>` | enum | per role (`koi config list`) | small \| medium \| large | no | project and machine-wide | model tier this role uses for tickets of this complexity; unset, builder, programmer and reviewer follow `models.quality_bias` |
 | `models.effort.<role>.<complexity>` | enum | per role (`koi config list`) | default \| low \| medium \| high \| xhigh \| max | no | project and machine-wide | how hard this role thinks on tickets of this complexity (`claude --effort`; other tools ignore it); `default` passes nothing. `bug` exists for planner and builder and replaces the size for bug tickets. Sensitive tickets and escalated runs never go below `default` |
 | `roles.<role>.model` | str | `auto` |  | no | project and machine-wide | auto (pick by ticket complexity) or a fixed model for this role, e.g. opus |
-| `roles.<role>.max_parallel` | int | planner `1`, builder `2`, programmer `2`, uiux `1`, reviewer `2`, tester `1`, resolver `1` | ≥ 0 | no | project and machine-wide | agents of this role at once |
-| `roles.<role>.max_turns` | int | planner `40`, builder `60`, programmer `30`, uiux `30`, reviewer `25`, tester `15`, resolver `30` | ≥ 1 | no | project and machine-wide | most agent turns per run of this role |
+| `roles.<role>.max_parallel` | int | planner `1`, builder `2`, programmer `2`, uiux `1`, reviewer `2`, tester `1`, resolver `1`, architect `1` | ≥ 0 | no | project and machine-wide | agents of this role at once |
+| `roles.<role>.max_turns` | int | planner `40`, builder `60`, programmer `30`, uiux `30`, reviewer `25`, tester `15`, resolver `30`, architect `60` | ≥ 1 | no | project and machine-wide | most agent turns per run of this role |
 | `ANTHROPIC_API_KEY` | secret | — | secret | yes | project .env, shared .env | API key for billing.mode api |
 | `CLAUDE_CODE_OAUTH_TOKEN` | secret | — | secret | yes | project .env, shared .env | subscription token from `claude setup-token` |
 | `OPENAI_API_KEY` | secret | — | secret | yes | project .env, shared .env | OpenAI API key for codex runs (or log in with `codex login` on the host) |

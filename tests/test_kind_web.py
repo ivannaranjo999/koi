@@ -49,7 +49,7 @@ def test_mark_as_bug_endpoint(web):
 def test_page_has_bug_checkbox_and_mark_button(web):
     html = page_source()
     assert 'id="ideaBug"' in html and "It is a bug" in html
-    assert "Mark as bug" in html and "/kind`" in html
+    assert "Mark as bug" in html and 'run("kind",{kind:"bug"})' in html
 
 
 def test_new_project_request_carries_kind(web, home):

@@ -9,10 +9,11 @@ import re
 from pathlib import Path
 from typing import Any, Iterable
 
-from koi import brain as brain_mod
+from koi import arch_review, brain as brain_mod
 from koi.board import Board, Ticket
 from koi.executors import Usage, parse_stream_json
 from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
+from koi.workflow import PLAN_ROLES  # noqa: F401  (used by the mixins)
 
 
 def active_statuses(wf: Workflow) -> tuple[str, ...]:
@@ -116,7 +117,10 @@ def building_status(t: Ticket, role: str, wf: Workflow) -> str | None:
 
 def stage_of(t: Ticket, wf: Workflow) -> Stage | None:
     """The workflow stage whose settings and next steps apply to a ticket. A ticket that moved to Building when its
-    run started from Ideas (`Ticket.origin`) keeps the Ideas stage's, while that stage still writes code."""
+    run started from Ideas (`Ticket.origin`) keeps the Ideas stage's, while that stage still writes code. The weekly
+    architecture review has a stage of its own while it waits in the first one."""
+    if review := arch_review.stage_for(t, wf):
+        return review
     first = wf.get(t.origin)
     return first if t.origin == t.status or _builds(first) else wf.get(t.status)
 

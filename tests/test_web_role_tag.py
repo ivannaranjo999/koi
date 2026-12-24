@@ -7,8 +7,8 @@ from koi.web.assets import page_source
 from koi.workflow import default_workflow
 
 
-def tk(status, role="auto"):
-    return SimpleNamespace(id="T-1", status=status, role=role, origin=status)
+def tk(status, role="auto", **meta):
+    return SimpleNamespace(id="T-1", status=status, role=role, origin=status, meta=meta)
 
 
 def test_running_card_shows_role_and_model_of_the_run():
@@ -21,6 +21,7 @@ def test_idle_card_shows_next_role_of_its_column():
     assert server.role_tag(tk("review"), None, wf) == "reviewer"
     assert server.role_tag(tk("testing"), None, wf) == "tester"
     assert server.role_tag(tk("backlog"), None, wf) == "planner"
+    assert server.role_tag(tk("backlog", review="architecture"), None, wf) == "architect"
 
 
 def test_building_card_uses_the_planners_coding_role_and_done_has_none():

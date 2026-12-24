@@ -23,7 +23,7 @@ koi idea "what you want built"
 koi up -d                        # the dashboard: http://localhost:7777
 ```
 
-**kAI needs Claude.** The setup chat of `koi init` and `koi chat` run on Claude only. Without a Claude login `koi init` asks [short questions](#koi-init) instead and never asks for one; the agents, the dashboard and Telegram do not need it.
+**kAI needs Claude.** The setup chat (of `koi init` or a new project in the dashboard) and `koi chat` run on Claude only. Without a Claude login `koi init` asks [short questions](#koi-init) instead and never asks for one; the agents, the dashboard and Telegram do not need it.
 
 ## The agent image
 
@@ -41,6 +41,10 @@ The agent image includes headless Chromium and `koi-shot`, so agents can check a
 | a choice is already saved, or the machine has projects | no question, nothing changes |
 
 An unknown tool name or an older release without the command gives a warning and the install goes on. It also creates `~/.koi/config/secrets.env` (mode 600, no values), the file the login step names. Run `koi system tool` at any time to see the login step again, and `koi system tool NAME` to change the choice. Existing projects keep their tool, and the agent image never loses one.
+
+### From the dashboard
+
+With no projects yet, Home asks "What do you want to build?". One answer creates the project in your projects folder, files the idea and opens kAI's [setup chat](kai.md#a-new-project-from-the-dashboard). Without Docker or a Claude login the project and the idea are created all the same.
 
 ### `koi init`
 

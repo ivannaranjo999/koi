@@ -61,18 +61,6 @@ fieldset.setg.place legend{text-transform:none;font-size:var(--fs-md)}
   .setf .ctl input:not([type=checkbox]),.setf .ctl select{max-width:none;min-width:0;flex:1 1 100%}
   fieldset.setg{padding:8px 10px 4px}
 }
-.tag.auto{color:var(--koi-ink);border-color:var(--koi);font-weight:600;margin-right:2px;white-space:nowrap}
-.boardbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
-.boardbar .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:13px;cursor:pointer}
-.boardbar .chk input{width:20px;height:20px;margin:0;accent-color:var(--koi)}
-.health{margin:0;padding:0 10px;font-size:13px;border-color:var(--warn-line);background:var(--card2)}
-.health[open]{flex:1 1 100%;max-height:35vh;overflow-y:auto;padding-bottom:8px}
-.health summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--warn);font-weight:600}
-.health p{margin:0 0 6px}
-.health ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
-.health li{line-height:1.4;overflow-wrap:anywhere}
-#boardTop{flex:none}
-
 /* ---------- shared list rows (T-259): Runs, History, Models, Maintenance ----------
    A dense table at >= 768px (scrolls inside its own box if it is wider than the pane); stacked labelled rows below. */
 .rowswrap{overflow-x:auto;max-width:100%;margin:0 0 12px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:var(--panel2)}
@@ -118,65 +106,7 @@ table.rows td.act{text-align:right;white-space:nowrap}
 .tag.bad{color:var(--bad);border-color:var(--bad-line)}
 .tag.ok{color:var(--ok);border-color:var(--ok-line)}
 
-/* board (T-258): the Stage selector shows only on phones; cards show the stage name and a blocked marker */
-.stagebar{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
-.stagebar[hidden]{display:none}
-.stagebar label{font-size:var(--fs-sm);color:var(--muted)}
-.stagebar select{max-width:100%}
-.tk .idline{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.tk .stage{font-size:11px;color:var(--muted);text-align:right;overflow-wrap:anywhere}
-.tk.blk{border-color:var(--bad-line);box-shadow:inset 3px 0 0 var(--bad)}
-@media (max-width:700px){
-  .stagebar{display:flex}
-  main{overflow-x:clip}
-  .col{min-width:0}
-  .board{grid-auto-columns:100%;gap:0}
-  .col{scroll-snap-stop:always}
-  .tk{min-height:56px;padding:12px}
-}
-
 /* ticket sheet (T-258) */
-.sheet{timeline-scope:--sheet}
-.sheet .hd{position:relative}
-.sheet .bd{min-width:0;overflow-x:hidden;overflow-y:auto;scroll-timeline:--sheet block}
-.sheetprog{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);pointer-events:none}
-.sheet .sec{margin:0 0 20px;min-width:0}
-.sheet .sec h2{font-size:15px;margin:0 0 8px}
-.sheet .sec h3{font-size:13px;margin:14px 0 6px}
-.sheet .details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-.sheet .details dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px}
-.sheet .details dd{margin:0;overflow-wrap:anywhere}
-.sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
-.sheet .row{flex-wrap:wrap}
-.sheet .row input{flex:1 1 180px;min-width:0}
-.sheet .scrollx{overflow-x:auto;max-width:100%}
-@media (max-width:700px){
-  .drawer.sheet{width:100%;height:100dvh}
-  .sheet button,.sheet select,.sheet summary{min-height:44px}
-}
-
-/* queue tab and Home card (T-332): palette tokens only; no motion */
-.qnow{margin:0 0 10px;font-weight:600}
-.qwork{color:var(--info);font-weight:400}
-.qstrip{list-style:none;margin:0 0 14px;padding:0 0 4px;display:flex;gap:8px;overflow-x:auto}
-.qstage{flex:none;display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card2)}
-.qstage.gated{border-color:var(--warn-line);background:var(--warn-bg)}
-.qgate{display:inline-flex;align-items:center;color:var(--warn)}
-.qsec h3{margin:14px 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
-.qgrp h4{margin:10px 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.qgrp>p{margin:0 0 6px}
-.qrow{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card2);margin:0 0 6px}
-.qrow>summary{cursor:pointer;padding:8px 10px;min-height:var(--tap);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.qrow .id{color:var(--koi2);font-weight:600}
-.qrow .qt{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
-.qrank{font-weight:600;min-width:1.6em;color:var(--muted)}
-.qrow .qwhy{flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
-.qdet{padding:0 10px 8px}
-.qdet p{margin:4px 0}
-.qicon{display:inline-block;min-width:1.4em;text-align:center}
-@media (max-width:700px){.qrow .qt{flex-basis:100%}}
-.qrow>summary::before{content:"▸";color:var(--muted);flex:none}
-.qrow[open]>summary::before{content:"▾"}
 
 /* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Home and the board header, details dialog. */
 .speedline.warn{color:var(--warn);border-color:var(--warn-line)}

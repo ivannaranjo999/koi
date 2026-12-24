@@ -30,8 +30,10 @@ function homeList(id, rows, data, empty){
 function renderWork(d, snap){
   const byId = new Map((d.tickets||[]).map(t=>[t.id, t]));
   const running = snap ? snap.running||[] : [];
-  const next = snap ? (snap.next||[]).slice(0,3)
-    : (d.tickets||[]).filter(t=>t.status==="planned").sort(byPriority).slice(0,3);
+  // koi names no next ticket while it is stopped or paused: show what is open, so a new project shows its idea.
+  const named = snap ? snap.next||[] : [];
+  const next = (named.length || running.length ? named
+    : (d.tickets||[]).filter(t=>t.status==="planned"||t.status==="backlog").sort(byPriority)).slice(0,3);
   const nowData = running.map(e=>[d.name, e.id, e.title, (byId.get(e.ticket)||{}).status, e.activity]);
   homeList("#nowList", running.map(e=>{
     const t = byId.get(e.ticket);
@@ -82,9 +84,24 @@ $("#newForm").addEventListener("submit", async e=>{
   if (!name){ toast("Name the project.", true); $("#newName").focus(); return; }
   const tool = toolChoice("newTool"); if (!tool) return;
   const send = $("#newSend"); send.disabled = true;
-  const r = await act("/api/projects", {mode:"new", name, idea, auto_merge:true, kind:"feature", ...tool});
-  send.disabled = false;
-  if (!r) return;
-  state.selected = name.toLowerCase().replace(/\s+/g,"-"); state.newProject = false; nameTyped = false;
-  $("#newIdea").value = $("#newName").value = ""; resetToolPick("newTool");
+  homeNote("");
+  const r = await act("/api/projects", {mode:"new", setup:true, name, idea, auto_merge:true, kind:"feature", ...tool});
+  if (!r){ send.disabled = false; return; }
+  state.creating = r.request; homeNote(r.message);
 });
+// A message that stays until the person closes it or the next one comes.
+function homeNote(text, bad){
+  $("#homeNote").replaceChildren(...text ? [el("div",{class:"card homenote"+(bad?" bad":"")}, el("p",{}, text),
+    el("button",{type:"button", class:"ghost", "aria-label":"Close this message", onclick:()=>homeNote("")}, "×"))] : []);
+}
+// koi's answer to the new-project form. The text stays in the form until the project is there; then kAI's panel opens.
+function projectCreated(o){
+  const r = state.creating && (o.requests||[]).find(x=>x.request===state.creating);
+  if (!r) return;
+  state.creating = null; $("#newSend").disabled = false; homeNote("");
+  if (!r.ok){ seen.add(r.request); homeNote("The project was not created: "+r.message, true); return; }
+  state.selected = r.project; state.newProject = false; nameTyped = false;
+  $("#newIdea").value = $("#newName").value = ""; resetToolPick("newTool");
+  if (!r.no_kai) return kaiShow(true, true, true);
+  homeNote(`${r.project} is created and the team starts on your idea. kAI was not opened: ${r.no_kai}.`);
+}

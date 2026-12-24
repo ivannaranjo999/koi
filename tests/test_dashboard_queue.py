@@ -56,7 +56,7 @@ def test_queue_css_uses_tokens_and_no_motion():
     block = CSS[a:end if end > 0 else len(CSS)]
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", block)
     assert "animation" not in block and "transition" not in block
-    assert "overflow-x:auto" in block
+    assert "flex-wrap:wrap" in block  # the pipeline strip wraps; only the board scrolls sideways (T-481)
 
 
 def test_queue_keeps_open_rows_on_rerender():

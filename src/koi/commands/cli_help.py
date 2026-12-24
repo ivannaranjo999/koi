@@ -32,7 +32,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("rule", "House rules every change must follow: ls, add, edit, rm"),
         ("mcp", "MCP servers: ls, add, edit, rm, enable, disable, assign, import, test, status, usage"),
         ("skill", "Skills: ls, add, rm, assign"),
-        ("job", "Routines (free housekeeping): ls, show, run"),
+        ("job", "Routines (housekeeping, architecture review): ls, show, run"),
         ("dash", "The dashboard and phone access: pair, devices, revoke"),
     ]),
     ("Reports", [

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-ROLES = ("planner", "builder", "programmer", "uiux", "reviewer", "tester", "resolver")
+ROLES = ("planner", "builder", "programmer", "uiux", "reviewer", "tester", "resolver", "architect")
 
 
 @dataclass
@@ -27,6 +27,8 @@ DEFAULT_ROLES: dict[str, RoleConfig] = {
     "tester": RoleConfig("auto", 1, 15, ["Read", "Glob", "Grep", "Write", "Bash"]),
     # resolves merge conflicts in koi's merge workspace (auto-merge); see conflicts.py
     "resolver": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
+    # the weekly architecture review: reads the whole code, files at most one cleanup ticket; see arch_review.py
+    "architect": RoleConfig("auto", 1, 60, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]),
 }
 
 
@@ -41,4 +43,5 @@ def _default_routing() -> dict[str, dict[str, str]]:
         "reviewer": {"small": "small", "medium": "medium", "large": "medium"},
         "tester": {"small": "small", "medium": "small", "large": "medium"},
         "resolver": {"small": "small", "medium": "small", "large": "small"},
+        "architect": {"small": "large", "medium": "large", "large": "large"},
     }

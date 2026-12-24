@@ -273,9 +273,10 @@ def _build_parser() -> argparse.ArgumentParser:
                 "koi skill assign programmer my-skill -p demo | koi skill assign programmer --clear")
     _args_skills(s)
 
-    s = add("job", "routines (free housekeeping, no AI), deploys and data fetches: ls, show NAME, run NAME",
+    s = add("job", "routines (housekeeping, the weekly architecture review), deploys and data fetches: ls, show NAME, run NAME",
             epilog="Deploys are jobs named deploy-ENV: koi job show deploy-dev (history) | koi job run deploy-dev "
-                   "(queues one; koi deploys it). Fetches of data.remote are jobs named data-NAME: the same verbs.")
+                   "(queues one; koi deploys it). Fetches of data.remote are jobs named data-NAME: the same verbs. "
+                   "Only architecture_review leads to an AI run: koi job run architecture_review files its ticket now.")
     _args_jobs(s)
 
     s = add("dash", "start the web dashboard in Docker (http://localhost:7777)",

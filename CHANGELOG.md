@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v0.12.4 (2026-12-24)
+
+- Dashboard: "What do you want to build?" creates the project, files the idea and opens kAI in setup mode for it. Without Docker or a Claude login the project is still created and the page says what happened; a taken name keeps your text (T-479).
+- Dashboard: the Board, Dependencies and Queue tabs have the new, cleaner look; a board card leads with the title and one line on why it waits; the dependency graph and queue use the whole width and wrap long text.
+- Dashboard: the ticket view shows one sentence on where a ticket is and why it waits, what it needs from you, the proof and the actions; everything else is behind **Details**. Focus now moves into the view when it opens.
+
+- Weekly architecture review: once a week one strong-model run (new role `architect`) looks at the whole code for things built twice, rules applied in only one of two places and growing files, and files at most one cleanup ticket; it may also propose house rules. **It uses tokens.** The first one runs a week after this update; `koi job run architecture_review` starts one now, `koi config set architecture_review.enabled false` turns it off (docs/routines.md#weekly-architecture-review) (T-474).
+
 ## v0.12.3 (2026-12-24)
 
 - Everything the old dashboard pages do now has a command that needs no editor: `koi workflow set --from FILE` and `koi workflow show --yaml`, `koi role show NAME` and `koi role set NAME --from FILE` (`-` = standard input), `koi logs --list`, `koi show summary`; `koi show release` also lists the tickets that wait for a release. kAI can use them all (T-476).
