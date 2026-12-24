@@ -59,6 +59,7 @@ GROUPS = {
     "lane": "solo lane: small non-sensitive tickets built by one agent",
     "issues": "mirror tickets to issues on GitHub, Gitea/Forgejo or GitLab",
     "jobs": "idle jobs: free housekeeping when no agent is running",
+    "architecture_review": "the weekly architecture review (one strong-model run)",
     "planner": "questions the planner asks you",
     "general": "dashboard, where projects live, project on/off",
     "local": "local AI: one OpenAI-compatible endpoint (Ollama…)",
@@ -401,6 +402,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
         "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),
+    }),
+    "architecture_review": (config_mod.ArchitectureReviewConfig, {
+        "enabled": ("bool", "architecture_review", "once a week one strong-model run looks at the whole code (the same thing "
+                    "built twice, growing files) and files at most one cleanup ticket; uses tokens; false turns it off", {}),
     }),
     "telegram": (config_mod.TelegramConfig, {
         "chat_ids": ("list_int", "notifications", "Telegram chats koi answers and notifies", {}),

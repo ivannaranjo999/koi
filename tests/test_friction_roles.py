@@ -31,6 +31,7 @@ def _warned(cfg):
     ("lean", "builder", True),
     ("lean", "uiux", True),  # a split part can be for uiux, in no stage's role list
     ("lean", "resolver", True),  # runs outside stages
+    ("lean", "architect", True),  # the weekly review, in no stage's role list
     ("lean", "programmer", False),  # the builder builds programmer parts
     ("lean", "tester", False),  # lean's testing stage only finishes tickets already in it
     ("standard", "builder", False),

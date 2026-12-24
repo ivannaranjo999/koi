@@ -35,6 +35,7 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/local_probe.py`: `koi doctor` checks of the `local-ai` server; `checks` is quick (the hourly health scan runs it), `prompt_checks` loads the model (only `koi doctor`).
 - `src/koi/tool_update.py`: the weekly `tool_update` job (newest agent CLIs in the agent image); `tool_smoke.py` checks the new image, `tool_versions.py` knows packages, pins and the npm registry.
 - `src/koi/archscan.py`: hints for an architecture review without AI (`changed`, `growing`, `twins`, `report`), read from git at a revision; `archtwins.py` compares the functions and holds the thresholds.
+- `src/koi/arch_review.py`: the weekly architecture review (pure: due, skips, its own stage, the one cleanup ticket); `engine_parts/architecture.py` files it and acts on the result. The ticket has `review: architecture` and runs the role `architect` while it is in the first stage.
 - `src/koi/remote_data.py`: state, folders and swap of the copies of `data.remote`; `remote_data_jobs.py` shows them as jobs and Needs you rows, `engine_parts/remote_fetch.py` runs the fetches on the host, `mounts.for_run` gives each run its own copy.
 - `src/koi/store.py`: SQLite (runs, costs, events, state).
 - `src/koi/budget.py`, `src/koi/usage.py`: subscription (`claude -p "/usage"`) and API budgets.

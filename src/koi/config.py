@@ -14,6 +14,7 @@ from typing import Any
 import yaml
 
 from koi import deploy_config, effort as effort_mod, executors, local_ai, mcp as mcp_mod, paths, remote_data_config, skills as skills_mod
+from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
 from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models  # noqa: F401  (re-exported)
 from koi.questions import MODES as QUESTION_MODES
@@ -266,6 +267,7 @@ class Config:
     lane: LaneConfig = field(default_factory=LaneConfig)
     auto_ideas: AutoIdeasConfig = field(default_factory=AutoIdeasConfig)
     jobs: JobsConfig = field(default_factory=JobsConfig)
+    architecture_review: ArchitectureReviewConfig = field(default_factory=ArchitectureReviewConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
     planner: PlannerConfig = field(default_factory=PlannerConfig)
     workflow: Workflow = field(default_factory=lambda: preset("lean"))  # the pipeline the engine runs tickets through
@@ -612,6 +614,7 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         lane=_build(LaneConfig, raw.get("lane")),
         auto_ideas=_build(AutoIdeasConfig, raw.get("auto_ideas")),
         jobs=_build(JobsConfig, raw.get("jobs")),
+        architecture_review=_build(ArchitectureReviewConfig, raw.get("architecture_review")),
         issues=_build_issues(raw.get("issues")),
         planner=_build_planner(raw.get("planner")),
         tool=tool,

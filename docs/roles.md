@@ -4,7 +4,7 @@ Agent roles (override and custom), the project brain, skills and how commits are
 
 ## Agent roles: override and custom
 
-Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`planner`, `programmer`, `uiux`, `reviewer`, `tester`, `security`, a security reviewer that the engine does not schedule yet, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `lean` workflow preset, the default; the `standard` preset uses `planner`, `programmer`, `reviewer` and `tester`). `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
+Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`planner`, `programmer`, `uiux`, `reviewer`, `tester`, `security`, a security reviewer that the engine does not schedule yet, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `lean` workflow preset, the default; the `standard` preset uses `planner`, `programmer`, `reviewer` and `tester`). `architect` runs the [weekly architecture review](routines.md#weekly-architecture-review): it reads the whole code, writes none, and files at most one cleanup ticket. `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
 
 - `koi role list`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
 - `koi role show NAME`: prints the text in use; whether it is built-in or the project's goes to stderr.
@@ -18,7 +18,7 @@ Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading 
 
 ## Code layout
 
-The planner's `out/tickets/*.md` files are checked before koi acts on them: an unquoted value with `: ` is repaired as text; a file that still does not parse fails the run with outcome `bad_output` naming the file and line (normal retry, no tickets created). If koi itself fails while processing a finished run, the run stays recorded with outcome `finish_error` and the ticket becomes `needs_human` (see `koi why`; `koi retry` resumes).
+The planner's and the architect's `out/tickets/*.md` files are checked before koi acts on them: an unquoted value with `: ` is repaired as text; a file that still does not parse fails the run with outcome `bad_output` naming the file and line (normal retry, no tickets created). If koi itself fails while processing a finished run, the run stays recorded with outcome `finish_error` and the ticket becomes `needs_human` (see `koi why`; `koi retry` resumes).
 
 The default roles ask for modular code: one responsibility per file, new focused modules instead of growing big ones, and hand-written files under `code.max_file_lines` (400 lines by default; see the `code.*` settings in the settings table). The planner plans for it, programmer and uiux follow it, and the reviewer requests changes when a ticket breaks it (never on a hotfix). Projects can override any role as before (see above).
 

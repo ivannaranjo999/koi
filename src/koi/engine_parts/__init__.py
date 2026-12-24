@@ -1,6 +1,7 @@
 """Mixins of `koi.engine.Engine`, one module per area (T-311). engine.py stays the hub.
 
 - common.py: module-level constants and helpers shared by Engine and the mixins.
+- architecture.py: ArchitectureMixin (the weekly architecture review: files it, gives the run the scan, files the one cleanup ticket).
 - housekeeping.py: HousekeepingMixin (mirror, digests, weekly overhead, brain housekeeping).
 - idle.py: IdleMixin (idle work: scans, sweeps, idle jobs, broken-ticket reports).
 - integrate.py: IntegrateMixin (integrate early, refresh in-flight, sync remote, conflicts).

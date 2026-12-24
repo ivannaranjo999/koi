@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import shutil
 import threading
 import time
 from pathlib import Path
@@ -34,6 +33,7 @@ from koi.engine_parts.common import (  # noqa: F401  re-exports
     _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
     integrate_statuses, parse_stream, read_result, role_for, stage_of, touches_overlap,
 )
+from koi.engine_parts.architecture import ArchitectureMixin
 from koi.engine_parts.deploying import DeployMixin
 from koi.engine_parts.housekeeping import HousekeepingMixin
 from koi.engine_parts.hotfix import HotfixMixin
@@ -70,7 +70,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, ProofGate, DamageGate, QuestionsMixin,
-             DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin):
+             DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
         self.cfg = cfg
@@ -273,7 +273,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         if phase == "after":
             return [(self._mirror_flush, "syncing issues"),
                     (lambda: self.brain_housekeeping() if self.is_paused() else None, "brain upkeep"),
-                    (self._weekly_overhead_safe, None),
+                    (self._weekly_overhead_safe, None), (self._architecture_review_safe, "filing the architecture review"),
                     (self.run_idle_jobs, "running idle jobs"),
                     (self.auto_release, "checking for a release"),
                     (self.deploy_tick, "checking deploys"),  # after the release: one deploy covers both

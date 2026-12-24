@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from koi import arch_review
+
 
 def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahead: int,
                workflow=None, blocked: int = 0) -> tuple[list, list]:
@@ -16,7 +18,8 @@ def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahea
     status = {t.id: t.status for t in tickets}
 
     def fresh(t) -> bool:
-        return (t.status == "backlog" and not t.meta.get("branch") and not (t.meta.get("replans") or 0)
+        return (t.status == "backlog" and not arch_review.is_review(t)  # an architecture review plans nothing
+                and not t.meta.get("branch") and not (t.meta.get("replans") or 0)
                 and not t.meta.get("questions")  # planned before: back with the human's answers
                 and all(status.get(d) == "done" for d in t.depends_on))
 

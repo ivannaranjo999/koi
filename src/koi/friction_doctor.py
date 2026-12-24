@@ -37,7 +37,9 @@ def current_roles(cfg) -> set[str]:
     from koi.board import Board
     from koi.engine_parts.common import startable_roles
     from koi.prompts import STANDALONE_ROLES
+    from koi.arch_review import ROLE as ARCHITECT
     roles = startable_roles(cfg.workflow, {t.status for t in Board(cfg.board_dir).tickets()})
+    roles |= {ARCHITECT} if cfg.architecture_review.enabled else set()
     return roles | set(STANDALONE_ROLES if cfg.limits.conflict_resolver else ())
 
 

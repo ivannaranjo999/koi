@@ -104,7 +104,7 @@ class ModelsMixin:
         choice = None
         if lc.enabled and not m.can_learn(tool):
             pick_reason += f" (learning off: {tool} tiers share one model)"
-        elif lc.enabled:
+        elif lc.enabled and role != "architect":  # one review a week: always the routed tier, nothing to learn from
             try:
                 table = modelstats.scores(self.store, half_life_days=lc.half_life_days,
                                           harm=self._harm(), damage_weight=lc.damage_weight)
