@@ -1,4 +1,4 @@
-"""LocalRunner: runs Claude Code directly on this machine, in the run's own git checkout.
+"""LocalRunner: runs the agent tool directly on this machine, in the run's own git checkout.
 
 Less isolated than Docker: the agent's Bash runs as you. Tool allowlists still apply.
 Like Docker, the agent gets an empty HOME (the run's home/ dir), so your own ~/.claude (CLAUDE.md,

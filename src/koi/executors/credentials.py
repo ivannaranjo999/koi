@@ -19,6 +19,20 @@ def secret_env(tool: str, billing_mode: str) -> list[str]:
     return []
 
 
+def login_help(tool: str, billing_mode: str, env_files: str) -> tuple[str, str]:
+    """(what a run of `tool` could not log in to, what the person does about it), for messages."""
+    who = "Claude" if tool == "claude" else f"the agent tool ({tool})"
+    names = secret_env(tool, billing_mode)
+    if not names:
+        return who, f"Check the login of {tool}"
+    need = names[0]
+    if need == "CLAUDE_CODE_OAUTH_TOKEN":
+        need += " (run `claude setup-token`)"
+    elif tool == "codex":
+        need += " (or run `codex login`)"
+    return who, f"Add {need} to {env_files}"
+
+
 def auth_files(tool: str) -> list[tuple[Path, str]]:
     """Existing host login files of `tool` as (host path, path relative to the run's HOME)."""
     if tool != "codex":
