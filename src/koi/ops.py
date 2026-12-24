@@ -18,6 +18,7 @@ from koi import tool_hold
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.plan_queue import plan_queue
+from koi.same_files import effective_touches, planning_credit, shares_lines, shares_with  # noqa: F401 (re-exports)
 from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
                        gate_line, gate_text, speed_info, speed_sentence)
@@ -33,47 +34,6 @@ CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
 PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
 PERIODS = ("today", "week", "month")
-
-
-def _is_union(repo, path: str) -> bool:
-    """`is_union_file`, but False when the repo cannot be read (the dashboard container mounts only ~/.koi).
-    CHANGELOG.md is still recognised without git; other union files are then treated as ordinary files."""
-    try:
-        return gitops.is_union_file(repo, path)
-    except (OSError, gitops.GitError):
-        return path == "CHANGELOG.md"
-
-
-def effective_touches(repo, t) -> list[str]:
-    """A ticket's `touches` without literal union-merge files (CHANGELOG.md): those never conflict."""
-    out = []
-    for p in t.touches:
-        if any(c in p for c in "*?[") or not _is_union(repo, p.strip().lstrip("./") or p):
-            out.append(p)
-    return out
-
-
-def shares_with(repo, tickets: list, t, workflow=None) -> dict[str, list[str]]:
-    """In-flight tickets (branch, in progress/review/testing) whose touches overlap `t`'s: {id: [files]}."""
-    from koi.engine import HOLDING_STATUSES, _norm_path, holding_statuses, touches_overlap  # lazy: engine imports ops
-
-    holding = holding_statuses(workflow) if workflow is not None else HOLDING_STATUSES
-
-    mine = effective_touches(repo, t)
-    out: dict[str, list[str]] = {}
-    for o in tickets:
-        if o.id == t.id or o.status not in holding or not o.meta.get("branch"):
-            continue
-        theirs = effective_touches(repo, o)
-        files = [_norm_path(p) for p in mine if touches_overlap([p], theirs)]
-        if files:
-            out[o.id] = files
-    return out
-
-
-def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
-    return [f"shares {', '.join(files)} with {oid} (will merge)"
-            for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
 def decision_text(d: dict, ticket: bool = True, raw: bool = False) -> str:
@@ -178,7 +138,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
             lines.append(f"  {pl}")
     active = {r["ticket_id"]: r for r in store.active_runs()}
     tickets = board.tickets()
-    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow)
+    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow, planning_credit(cfg, tickets))
     waiting_ids = {t.id for t in waiting}
     all_t = tickets
     if mine := needs.items(cfg, store, all_t):

@@ -26,7 +26,7 @@ complexity: small       # small | medium (never large for a coding ticket)
 risk: normal            # normal | sensitive (optional)
 depends_on: [01]        # file numbers of new tickets that must merge first (optional)
 ships_with: [02]        # tickets that are only safe merged together (optional; never also depends_on)
-touches: [src/koi/engine.py, "tests/test_*.py"]   # files or globs it will change (optional)
+touches: [src/koi/engine.py, tests/test_engine.py]   # exact files it will change; tickets sharing a file may wait for each other
 split_reason: one sentence on why the work was split
 ---
 ## Goal

@@ -106,7 +106,7 @@ def test_ls_notes_come_from_the_queue_snapshot(proj, capsys):
             "waiting": [{"code": "usage_gate", "entries": [{"id": "T-001", "reasons": [
                 {"code": "usage_gate", "text": "a very long sentence about both usage windows"}]}]},
                         {"code": "same_files", "entries": [{"id": "T-005", "reasons": [
-                            {"code": "same_files", "text": "1 ticket in flight touches the same files: T-003"}]}]}]}
+                            {"code": "same_files", "text": "src/a.py (T-003 has it first)"}]}]}]}
     Store(proj.db_path).set("queue", json.dumps(snap))
     assert koi("ls") == 0
     out = capsys.readouterr().out
@@ -115,7 +115,7 @@ def test_ls_notes_come_from_the_queue_snapshot(proj, capsys):
     assert notes["T-003"].endswith("running: tester (haiku)")
     assert notes["T-002"].endswith("next #1")
     assert notes["T-001"].endswith("paused for usage")  # a gate: the short title, not the long sentence
-    assert notes["T-005"].endswith("waits: 1 ticket in flight touches the same files: T-003")
+    assert notes["T-005"].endswith("waits: src/a.py (T-003 has it first)")
 
 
 @pytest.mark.parametrize("argv", [["queue"], ["ls", "--queue"]])
