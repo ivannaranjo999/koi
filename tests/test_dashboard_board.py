@@ -134,8 +134,10 @@ def test_sheet_note_field_keeps_its_width_on_phones():
 def test_card_leads_with_title_then_why_it_waits_then_the_small_facts():
     card = INDEX[INDEX.index("function boardCard"):INDEX.index("const PRIORITIES")]
     assert card.index('el("div",{class:"t"}') < card.index('class:"why"') < card.index('class:"idline"') < card.index('class:"tags"')
-    # the queue's reason fills the line only when the card says nothing more specific
-    assert "if (!why.length && queueWhy)" in card and "queueWhys(state.queue)" in INDEX
+    # T-272: work without AI and the reason to wait are tags beside the agent's; the merge stage only without them
+    assert card.index("t.role_tag ?") < card.index("workTag(t.work)") < card.index("t.wait.label")
+    assert "t.merge_stage && !t.work && !t.wait" in card
+    assert "workTag(e)" in _function("renderQueue") and "workText(t.work)" in _function("whereSentence")
 
 
 def test_board_place_styles_live_in_board_css():

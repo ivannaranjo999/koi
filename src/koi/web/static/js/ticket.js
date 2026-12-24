@@ -48,6 +48,7 @@ function whereSentence(t, snap){
   if (t.status==="dropped") return [t.dropped];
   if (t.status==="done" || t.status==="paused" || t.status==="failed") return nextStepText(t);
   if (t.run) return [`The ${t.run.role} is working on it now.`];
+  if (t.work) return [`${stageLabel(t.status)}: ${workText(t.work)}.`];
   const q = queueEntry(snap, t.id);
   if (q){
     const stage = stageLabel(t.status);

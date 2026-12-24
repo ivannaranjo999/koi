@@ -34,25 +34,29 @@ global reasons with `blocks: release`.
 
 `Engine.activities` (`src/koi/engine_parts/activity.py`) is the one list of what koi works on: agent runs, and work
 without AI. `running` in the snapshot is that list, and `koi ls --queue`, the notes of `koi ls` and `koi status`, the
-dashboard's Queue tab and the badge on the board cards all read it from there.
+dashboard's Queue tab, the ticket view and the badge on the board cards all read it from there.
+
+Work without AI has one label everywhere: `full tests · no AI · 4 min` (`activities.label`; the terminal and the browser
+add the time from `since`). A ticket that waits has one too, `waiting · paced` or `waiting for a free slot`
+(`queue_places.waits`, words of [glance.md](glance.md)), so a card without a tag never means "unknown".
 
 Each entry also has `ticket` (null for work that belongs to no ticket, whose `id` is then a name such as `deploy-dev`),
-`role` (the kind), `doing` (the words on the card), `ai`, `model`, `since` and `activity` (tickets that ship together have
+`role` (the kind), `doing` (the plain words), `label` (`doing` with `no AI`; null for an agent), `ai`, `model`, `since` and `activity` (tickets that ship together have
 one entry each with the same `activity`: one merge). `now.work` counts the work without AI per kind, e.g.
 `{"check": 1, "merge": 1}`; `now.agents_used` counts AI agents only.
 
 | kind | what runs | card says |
 | --- | --- | --- |
 | an agent's role | an AI run | role and model |
-| the stage's id | a [command stage](workflow.md) of the workflow, whatever its name | the id (`deploy`: deploying) |
-| `check` | the full check | check |
-| `merge` | conflict rules, the tests of a merge or hotfix, the push | merging |
-| `refresh` | the work branch is merged into the ticket's branch | updating branch |
+| the stage's id | a [command stage](workflow.md) of the workflow, whatever its name | command stage: the id |
+| `check` | the full check | full tests |
+| `merge` | conflict rules, the tests of a merge or hotfix, the push | resolving conflicts (rules), merge tests, merging |
+| `refresh` | the work branch is merged into the ticket's branch | refreshing branch |
 | `deploy` | a deploy from `commands.deploy` or its health check; no ticket | - |
 | `job` | an idle job such as `image_rebuild`; no ticket | - |
 | `sweep`, `mcp check` | a test sweep, a check of an MCP server; no ticket | - |
 
-A background job of a new type shows up by itself, with the first part of its key as its kind. Work that waits for a free
+A background job of a new type shows up by itself, with the first part of its key as its kind and its words. Work that waits for a free
 background worker is not listed. A command stage counts as work, not as an agent, but it still takes an agent slot, so
 all slots can be busy with fewer agents than `agents_max`. A push and most idle jobs block koi's loop, so koi updates
 `running` when they start and end; everything else is as of the last tick.

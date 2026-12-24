@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Work without AI has one plain label on board cards, in the ticket view, the Queue tab, `koi status`, `koi ls` and `koi show`: `full tests · no AI · 4 min`, `merge tests`, `resolving conflicts (rules)`, `refreshing branch`, `command stage: lint`. A card that waits says for what: `waiting · paced`, `waiting for a free slot` (T-272).
+
 ## v0.12.7 (2026-12-24)
 - Drop a ticket you will not do: `koi drop T-x --reason "…"` or **Drop this ticket** in the ticket view. Its agent stops, it leaves the board and counts nowhere as done; its log and runs stay, its branch becomes the git tag `dropped/T-x`, and `koi undrop T-x` puts it back in Ideas. A split ticket can take its open parts along. Tickets that depend on a dropped one show in Needs you; `koi edit T-y --without T-x` lets them go on (T-201).
 
