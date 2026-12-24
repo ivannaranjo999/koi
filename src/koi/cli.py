@@ -25,7 +25,7 @@ from koi.commands.tickets import (  # noqa: E402,F401
 from koi.commands.todo_cmd import cmd_actions  # noqa: F401
 from koi.commands.reports import (  # noqa: E402,F401
     cmd_usage, cmd_cost, _digest_usage, cmd_digest, cmd_issues, _jobs_engine, cmd_jobs, cmd_models,
-    cmd_release, cmd_brain, cmd_logs,
+    cmd_release, cmd_brain, _run_list, cmd_logs,
 )
 from koi.commands.maintenance import (  # noqa: E402,F401
     cmd_smoke, cmd_doctor, cmd_ci_check, cmd_image, cmd_update, cmd_uninstall,
@@ -35,12 +35,12 @@ from koi.commands.config_cmd import (  # noqa: E402,F401
     CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input, _config_rows, _config_table,
     _config_list, _config_edit, _config_menu, cmd_config,
 )
-from koi.commands.role_cmd import _role_file, cmd_role  # noqa: E402,F401
+from koi.commands.role_cmd import _role_file, _role_set, _role_show, cmd_role  # noqa: E402,F401
 from koi.commands.rule_cmd import cmd_rule  # noqa: E402,F401
 from koi.commands.workflow_cmd import (  # noqa: E402,F401
     _workflow_problems, _workflow_table, cmd_workflow_show, _workflow_removal, _workflow_apply,
     cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
-    cmd_skills,
+    cmd_skills, cmd_workflow_yaml, cmd_workflow_set, _unknown_roles,
 )
 from koi.commands.cli_help import (  # noqa: E402,F401
     _verbs, _with_verbs, top_help, commands_hint,
@@ -48,7 +48,7 @@ from koi.commands.cli_help import (  # noqa: E402,F401
 from koi.commands.argsets import (  # noqa: E402,F401
     _args_init, _args_service, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions, _args_todo,
     _args_move, _args_brain, _args_jobs, _args_rule, _args_issues, _args_ci_check, _args_skills, _args_image,
-    _args_uninstall, _args_tool, _args_system_tool,
+    _args_uninstall, _args_tool, _args_system_tool, _args_workflow, _args_role,
 )
 from koi.commands.parser import (  # noqa: E402,F401
     _hint_for, _build_parser,
@@ -237,6 +237,8 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex` picks the agent CLIs)"}},
     "role": {"action": {
         "list": "every role with its source: built-in, override (a project copy of a built-in), or custom",
+        "show": "print the text in use; whether it is built-in or the project's goes to stderr",
+        "set": "save a file (or standard input, `--from -`) as the project's text, without an editor; a new name makes a custom role",
         "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
         "reset": "delete the project's file so the built-in is used again (a custom role needs --yes)",
         "diff": "show how the project's file differs from the built-in",
@@ -268,7 +270,8 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     }},
     "workflow": {
         "action": {
-            "show": "print the project's stages and whether the workflow is valid",
+            "show": "print the project's stages and whether the workflow is valid (`--yaml`: the full text for `set`)",
+            "set": "replace the workflow with a file: `koi workflow set --from FILE`, - = standard input (`--move-to STAGE` for removed stages)",
             "edit": "open the workflow in $VISUAL/$EDITOR; saved only when valid (`--move-to STAGE` for removed stages)",
             "preset": "switch to a preset: `koi workflow preset NAME` (`--move-to STAGE` for removed stages)",
         },

@@ -12,7 +12,8 @@ import shlex
 from koi import paths
 from koi.commands.cli_help import VERB_ALIASES
 
-# Work on ~/.koi (tickets, settings, history), or only read.
+# Work on ~/.koi (tickets, settings, history), or only read. Every verb of `workflow` and `role` does; only their
+# `edit` needs an editor (`_needs_editor`), and `workflow set` / `role set --from -` do the same without one.
 WORKS = frozenset("""status idea ls show logs edit retry pause resume todo config workflow role rule skill
     usage cost models digest doctor smoke
     goal new why queue done move actions skills""".split())

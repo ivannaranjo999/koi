@@ -12,7 +12,6 @@ import argparse
 import textwrap
 from pathlib import Path
 from koi import __version__
-from koi import workflow as w
 from koi.board import STATUSES
 from koi import cli
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
@@ -28,13 +27,13 @@ from koi.commands.argsets import (  # noqa: F401
     _args_move,
     _args_new,
     _args_queue,
-    _args_rule,
+    _args_role, _args_rule,
     _args_service,
     _args_skills,
     _args_status, _args_system_tool,
     _args_todo,
     _args_uninstall,
-    _args_why,
+    _args_why, _args_workflow,
     _BRAIN_DESC,
     _CI_DESC,
     _SERVICE_DESC, _TOOL_DESC, _UNINSTALL_DESC,
@@ -113,14 +112,17 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cli.cmd_ls)
 
     s = add("show", "show a ticket, its latest decisions, handoff and runs",
-            epilog="`koi show release` shows the latest release decisions. " + cli.HINT)
-    s.add_argument("id", nargs="?")
+            epilog="`koi show release` shows what waits for a release and the latest release decisions, "
+                   "`koi show summary` the project summary agents read. " + cli.HINT)
+    s.add_argument("id", nargs="?", help="ticket id, release or summary")
     s.add_argument("-n", "--decisions", dest="limit", type=int, default=5, metavar="N",
                    help="how many decisions (default 5)")
     s.set_defaults(fn=cli.cmd_show)
 
     s = add("logs", "readable transcript of a run (run number or ticket id)", epilog=cli.HINT)
     s.add_argument("target", nargs="?", help="run number or ticket id (a list of recent runs is shown when missing)")
+    s.add_argument("--list", action="store_true", help="only list recent runs (of TARGET when it is a ticket id), without asking")
+    s.add_argument("-n", "--limit", type=int, default=15, metavar="N", help="--list: how many runs (default 15)")
     s.set_defaults(fn=cli.cmd_logs)
 
     s = add("edit", "change a ticket's priority, kind, title or status",
@@ -208,28 +210,14 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="get/set/unset: this project's level (same as -p NAME)")
     s.set_defaults(fn=_with_verbs(cli.cmd_config, {"ls": "list"}))
 
-    s = add("workflow", "show, edit or switch the project's pipeline (stages)",
+    s = add("workflow", "show, set, edit or switch the project's pipeline (stages)",
             epilog="The workflow lives in the project file (`workflow:`); see `koi config path`.")
-    s.description = ("The stages a ticket goes through. `show` prints them and whether they are valid; "
-                     "`edit` opens the workflow in $VISUAL/$EDITOR and writes it only when valid; "
-                     "`preset NAME` switches to a preset. Removing a stage that tickets sit in is refused "
-                     "unless --move-to STAGE names a stage that stays; the tickets then move, with a log line. "
-                     "Nothing is deleted, and nothing changes while the engine runs one of those tickets.")
-    s.add_argument("action", nargs="?", choices=["show", "edit", "preset"])
-    s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
-    s.add_argument("--move-to", metavar="STAGE", help="edit/preset: where tickets in a removed stage go")
-    s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
-    s.add_argument("--tool", metavar="NAME",
-                   help="edit --stage ID: the stage's agent tool (e.g. claude, codex); `default` = the project's tool")
-    s.set_defaults(fn=cli.cmd_workflow)
+    _args_workflow(s)
 
-    s = add("role", "list and override agent role prompts for this project",
+    s = add("role", "list, show and override agent role prompts for this project",
             epilog="Overrides live in ~/.koi/projects/<n>/roles/NAME.md; a new NAME makes a custom role. "
                    "Agents of a role read the file on their next run.")
-    s.add_argument("action", choices=_verbs(["ls", "edit", "diff", "reset"], {"ls": "list"}))
-    s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for ls): letters, digits, - and _")
-    s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_role, {"ls": "list"}))
+    _args_role(s)
 
     _args_rule(add("rule", "the project's house rules: every agent follows them, the reviewer checks each change",
                    epilog='Example: koi rule add one-text-builder "One function builds each user-facing text."'))

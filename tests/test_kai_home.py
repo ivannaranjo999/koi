@@ -11,7 +11,7 @@ import pytest
 from koi import cli, config as config_mod, kai, paths, settings
 from koi.kai import permissions
 
-CHANGING = {"set", "unset", "edit", "add", "rm", "idea", "retry", "done", "apply", "release", "up", "down"}
+CHANGING = {"set", "reset", "preset", "unset", "edit", "add", "rm", "idea", "retry", "done", "apply", "release", "up", "down"}
 
 
 def _project(name: str, repo: str) -> None:
@@ -116,7 +116,7 @@ def test_pre_approved_commands_parse_and_change_nothing():
 
 
 def test_brief_names_only_commands_that_parse():
-    values = {"NAME": "demo", "KEY": "tick_seconds", "VALUE": "5", "PATH": "/tmp/x", "PRESET": "lean", "COMMAND": "status"}
+    values = {"ROLE": "tester", "NAME": "demo", "KEY": "tick_seconds", "VALUE": "5", "PATH": "/tmp/x", "PRESET": "lean", "COMMAND": "status"}
     found = re.findall(r"`(koi [^`]+)`", kai.home.BRIEF.read_text())
     assert len(found) > 20
     for command in found:

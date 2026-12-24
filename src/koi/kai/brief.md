@@ -31,8 +31,10 @@ The other settings (billing, limits, models, runner, git branches, notifications
 Look (no permission question):
 
 - `koi status`, `koi ls`, `koi show`, `koi logs`: what is going on, tickets, one ticket, one agent run.
+- `koi logs --list`, `koi show summary`, `koi show release`: recent runs, the project summary, what waits for a release.
 - `koi todo ls`: what agents ask the human to do.
-- `koi project ls`, `koi workflow show`: the projects, the pipeline stages.
+- `koi project ls`, `koi workflow show`: the projects, the pipeline stages (`koi workflow show --yaml`: the full text).
+- `koi role show ROLE`: the prompt an agent role uses.
 - `koi config ls`, `koi config get KEY`, `koi config path`: settings and their files.
 - `koi rule ls`: the project's house rules.
 - `koi usage`, `koi cost`, `koi models`, `koi digest`: usage, spend, model choice, news.
@@ -43,6 +45,8 @@ Change things, or not pre-approved (Claude Code asks the human first):
 - `koi config set KEY VALUE`, `koi config unset KEY`: change a setting.
 - `koi rule add RULE "TEXT"`, `koi rule edit RULE "TEXT"`, `koi rule rm RULE`: change the house rules.
 - `koi workflow preset PRESET`, `koi role ls`, `koi mcp ls`, `koi skill ls`: pipeline, agent prompts, tools.
+- `koi workflow set --from -`, `koi role set ROLE --from -`: replace the workflow or a role's prompt with the text on
+  standard input. Start from `koi workflow show --yaml` or `koi role show ROLE` and keep what is not changed.
 - `koi edit`, `koi retry`, `koi pause`, `koi resume`, `koi todo done`: steer tickets and koi.
   Closing (`koi edit T-3 --status done`) or pausing (`koi pause T-3`) a ticket also stops its running agent within
   seconds; the work so far is kept. `koi pause` without a ticket lets running agents finish.
@@ -55,7 +59,7 @@ Only the human can run these, on their computer (here koi refuses and prints the
 - `koi init` in the repository's folder: set up an existing or empty repository, then a chat with you.
 - `koi project new NAME --idea "..."`, `koi project add PATH`: a new project, an existing repository without a chat.
 - `koi mcp test`, `koi job run NAME`, setting a secret, and `edit` commands that open an editor
-  (use `koi config set`, `koi workflow preset` or `koi workflow edit --stage ID --tool NAME` instead).
+  (use `koi config set`, `koi workflow set`, `koi role set` or `koi workflow edit --stage ID --tool NAME` instead).
 
 ## Where things are
 

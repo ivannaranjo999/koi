@@ -62,7 +62,7 @@ Idle jobs are free housekeeping (no AI tokens) that koi runs when nothing better
 
 ## Workflow presets: standard, lean, solo, strict, docs-only, design
 
-Set `workflow: <name>` in a project's config, or run `koi workflow preset NAME`; `koi workflow show` lists the stages.
+Set `workflow: <name>` in a project's config, or run `koi workflow preset NAME`; `koi workflow show` lists the stages. For stages of your own, write them with `koi workflow show --yaml > wf.yaml`, change the file and run `koi workflow set --from wf.yaml`, or use `koi workflow edit`.
 
 - `lean` (the default, used when a project has no `workflow:`): one `builder` session takes a ticket from idea to a checked branch (it plans, builds, runs the product and checks its own work), a cheap diff-only review on the small model follows (turn cap learned from past reviews), then merge. An idea that is too big is split by the builder; split parts are built by the builder, or by `uiux` when the part says so (those parts follow the `uiux` role, without the builder). A rejected review sends the ticket back to the builder on the same branch, where it is not split again. `limits.plan_ahead` does not apply, since planning and building are one run. No tester runs: koi's full check still guards the merge. The `testing` stage is kept only so tickets already in it when you switch presets can finish.
 - `standard`: planner, programmer, reviewer, tester, merge. Set `workflow: standard` to use it: pick it when you want a separate plan and an independent tester for each ticket, at a higher cost (compare with `koi cost --overhead`). Tickets already `planned`, `in_progress`, in `review` or `testing` when the default changes finish normally.
