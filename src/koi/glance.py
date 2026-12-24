@@ -21,6 +21,7 @@ WORDS = {
     "ships_with": "other ticket", "approval": "you: OK", "auto_merge_off": "you: merge", "merge_retry": "merge retry",
     "no_branch": "no branch", "release_wait": "release", "release_failed": "release failed",
     "release_merge_in_flight": "merging",
+    "landing": "landing", "merging": "merging",  # merge queue stages with no queue code
 }
 CAUSE_WORDS = {"week_pace": "week pace", "session_pace": "session pace", "usage_line": "usage line",
                "unknown_usage": "usage ?", "api_cap": "spend cap", "paused": "paused", "same_file_cap": "same files",
@@ -60,6 +61,25 @@ def word(code: str, reason: Any = None) -> str:
         return "you"
     from koi.queue import info  # lazy: queue imports this module
     return info(code).title
+
+
+def line_word(stage: str, blocked: list | None = None) -> str:
+    """The short word of a merge queue row (`merge_queue.stage`); a ticket it waits for replaces the word."""
+    ids = [str(x) for x in blocked or [] if x]
+    if ids:
+        return ids[0] + (f" +{len(ids) - 1}" if len(ids) > 1 else "")
+    code = {"waiting_check": "check_slot", "checking": "check_running", "waiting_merge": "merge_lane"}.get(stage, stage)
+    return WORDS.get(code) or code.replace("_", " ")
+
+
+def alert(a: dict[str, Any], words: int = 7) -> dict[str, Any]:
+    """A health alert (`{key, text, severity}`) with `name` and a short `fact` for its one line; `text` stays whole."""
+    kind, _, rest = str(a.get("key") or "").partition(":")
+    name = (f"{kind} {rest}" if kind == "deploy" else rest or kind).replace("_", " ")
+    fact = str(a.get("text") or "").split(" (fix:")[0]
+    head, sep, tail = fact.partition(": ")
+    fact = (tail if sep else head).split()
+    return {**a, "name": name, "fact": " ".join(fact[:words]) + ("..." if len(fact) > words else "")}
 
 
 def cause_word(cause: str) -> str:

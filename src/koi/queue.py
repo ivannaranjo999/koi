@@ -251,7 +251,7 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
             if t.status in active or no_merge_reason:
                 unexplained.append(t.id)
     waiting = [{"code": c, "title": info(c).title, "group": info(c).group, "icon": info(c).icon, "entries": es,
-                "summary": _limit_text(c, es)} for c, es in waiting_by_code.items()]
+                "summary": _limit_text(c, es), "word": glance.word(c)} for c, es in waiting_by_code.items()]
     stages = []
     for s in limits.get("statuses") or []:
         gates, seen = [], set()
