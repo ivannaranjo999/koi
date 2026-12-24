@@ -61,11 +61,9 @@ function redrawSplit(first, later, list, draw){
   redrawKeeping($(first), list.filter(x=>x.rank<2).map(x=>draw(x)));
   redrawKeeping($(later), list.filter(x=>!(x.rank<2)).map(x=>draw(x)));
 }
-// The line of every card that says what it blocks and what to do. The ticket view has its own sentence: no line there.
+// The line of every card that says what it blocks and what to do (`needs.impact_line`). The ticket view has its own sentence: no line there.
 function blocksLine(x){
-  if (!x.blocks) return null;
-  const up = s => s.charAt(0).toUpperCase()+s.slice(1);
-  return el("p",{class:"blocks"+(x.rank===0 ? " others" : "")}, el("b",{}, up(x.blocks)+"."), " To do: "+x.todo+".");
+  return x.blocks_line ? el("p",{class:"blocks"+(x.rank===0 ? " others" : "")}, x.blocks_line) : null;
 }
 // The first line of every card: what kind of thing it is, in which project, and any mark.
 function kindLine(kind, project, ...marks){

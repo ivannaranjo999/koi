@@ -148,16 +148,16 @@ def test_ls_and_status_show_the_wait(board, capsys):
     tid = mk(board)
     note = f"waits for your answer since {ASKED}"
     capsys.readouterr()
-    assert koi("ls") == 0 and note in capsys.readouterr().out
+    assert koi("ls") == 0 and "! you" in capsys.readouterr().out
     assert koi("ls", "--json") == 0 and json.loads(capsys.readouterr().out)[0]["note"] == note
     assert koi("status") == 0
     out = capsys.readouterr().out
-    assert note in out and "2 (koi todo)" in out  # the one that waits and the one that goes on
+    assert "! answer" in out and "needs you 2" in out  # the one that waits and the one that goes on
     board.update(tid, status="planned")  # the human let it go on without an answer
-    assert koi("ls") == 0 and "waits for your answer" not in capsys.readouterr().out
+    assert koi("ls") == 0 and "! you" not in capsys.readouterr().out
     board.update(tid, status="needs_human")
     assert koi("todo", "answer", tid, "Q1", "no") == 0
-    assert koi("ls") == 0 and "waits for your answer" not in capsys.readouterr().out
+    assert koi("ls", "--json") == 0 and "waits for your answer" not in capsys.readouterr().out
 
 
 def test_a_running_agent_wins_over_the_wait():

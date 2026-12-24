@@ -84,9 +84,9 @@ def test_cli_why(home, tmp_path, capsys):
     assert "No decisions recorded" in capsys.readouterr().out
     Store(cfg.db_path).decision("merge", "merged", "checks passed", t.id)
     assert cli.main(["-p", "webby", "why", t.id]) == 0
-    assert capsys.readouterr().out.splitlines()[1].split()[2:] == ["merge", "merged", "checks", "passed"]
+    assert capsys.readouterr().out.splitlines()[-1].split()[2:] == ["merge", "merged", "checks", "passed"]
     assert cli.main(["-p", "webby", "why", t.id.lower()]) == 0
-    assert capsys.readouterr().out.splitlines()[1].split()[2:] == ["merge", "merged", "checks", "passed"]
+    assert capsys.readouterr().out.splitlines()[-1].split()[2:] == ["merge", "merged", "checks", "passed"]
 
 
 def test_cli_why_release_shows_input(home, tmp_path, capsys):

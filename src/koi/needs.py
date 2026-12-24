@@ -191,6 +191,11 @@ def todo(n: Need) -> str:
     return "retry; add a note when something should change"
 
 
+def impact_line(n: Need) -> str:
+    """The sentence of every dashboard card: what the item blocks and what to do about it."""
+    return f"{n.impact.text[0].upper()}{n.impact.text[1:]}. To do: {todo(n)}."
+
+
 def _with_impact(cfg, store, tickets, found: list[Need]) -> list[Need]:
     impacts = Impacts(cfg, store, tickets)
     return [replace(n, impact=impacts.of(n)) for n in found]

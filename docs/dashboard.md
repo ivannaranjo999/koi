@@ -11,7 +11,7 @@ Home answers "what do I need to do?".
 - **Now, Next, Done today**: titles open the ticket; the id is a tooltip. Done work shows its first proof picture.
 - **New project**: choose "+ New project…" in the picker. koi asks what to build and proposes a name. For code you already have, run `koi init` in its folder or `koi project add PATH`.
 
-Elsewhere now: the paused digest is `koi digest`, running agents `koi show` / `koi job show`, projects `koi project ls`.
+Elsewhere now: the paused digest is `koi digest`, running agents `koi show T-x --full` / `koi job show`, projects `koi project ls`.
 
 ## The dashboard
 

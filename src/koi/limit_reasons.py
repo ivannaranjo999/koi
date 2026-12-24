@@ -15,6 +15,9 @@ SETTING = {"role_limit": "roles.{role}.max_parallel", "check_slot": "limits.max_
 LABEL = {"role_limit": "Role limit", "check_slot": "Check slot", "wip_full": "Merging limit",
          "no_slot": "Agent limit", "agents_total": "Agent limit of all projects",
          "same_files": "Same-file cap", "plan_ahead": "Plan-ahead limit"}
+# Other waits a setting changes; they have no number to count, so they are no limits for `held` and `summary`.
+_WAIT_SETTING = {"usage_slow": "billing.pace", "usage_gate": "billing.pace", "ticket_budget": "billing.per_ticket_usd",
+                 "auto_merge_off": "git.auto_merge", "release_wait": "git.release"}
 # Limits that keep an agent from starting, strongest first. Within a tier the one that holds most tickets leads.
 # plan_ahead and check_slot come last: the first follows from builds that wait, the second holds no agent.
 _TIER = {"docker_gate": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,
@@ -38,6 +41,19 @@ def reason(code: str, used: int, limit: int, role: str = "", who: Iterable[str] 
     if role:
         data["role"] = role
     return {"text": f"{text} ({setting})", "clears_when": clears, "data": data}
+
+
+def setting_of(reason: dict[str, Any], gate_setting: str | None = None) -> str:
+    """The config key that changes a wait (a queue reason as a dict), "" when no setting does. `gate_setting`: the key
+    the budget gate names now, which is more exact than the usual one of a usage wait."""
+    code, data = str(reason.get("code") or ""), reason.get("data")
+    data = data if isinstance(data, dict) else {}
+    if data.get("setting") or data.get("settings"):
+        return str(data.get("setting") or data["settings"][0])
+    if code in ("usage_slow", "usage_gate") and gate_setting:
+        return gate_setting
+    key = SETTING.get(code) or _WAIT_SETTING.get(code, "")
+    return key if "{role}" not in key else key.format(role=data["role"]) if data.get("role") else ""
 
 
 def held(reasons: Iterable, project: str = "") -> list[dict[str, Any]]:

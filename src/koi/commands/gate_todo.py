@@ -47,7 +47,7 @@ def show_open(cfg, items, verbose: bool) -> None:
     """The gates part of `koi todo`: the `gate` items of `koi.needs`."""
     if verbose:
         for n in items:
-            print(details(cfg, n.obj, n.raw) + "\n" + textfmt.kv([("Blocks", n.impact.text.removeprefix("blocks "))]) + "\n")
+            print(details(cfg, n.obj, n.raw) + "\n" + textfmt.kv([("Blocks", n.impact.detail)]) + "\n")
     else:
         print(textfmt.table(["TICKET", "GATE", "BLOCKS", "WAITS", "BRANCH", "TITLE"],
                             [(t.id, g["id"], n.impact.short, times.local(g.get("asked_at")) or "-", t.meta.get("branch") or "-", t.title)

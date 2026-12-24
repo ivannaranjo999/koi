@@ -5,6 +5,7 @@ import pytest
 
 from koi import cli, config, needs, ops
 from koi.board import Board
+from koi.need_impact import Impact
 from koi.store import Store
 from koi.web.assets import page_source
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
@@ -128,18 +129,44 @@ def test_order_most_blocking_first_everywhere(ctx, capsys):
     assert rows[0]["blocks_release"] is False and rows[0]["todo"].startswith("retry")
     text = ops.status_text(cfg, store, board, running=True)
     assert f"{blocker} [blocks {dep}] " in text and f"{done} A1 [blocks nothing: optional] " in text
-    for argv in (["todo"], ["status"]):
-        assert cli.main(["-p", "webby", *argv]) == 0
-        out = capsys.readouterr().out
-        assert "BLOCKS" in out and out.index(dep) < out.index("this ticket") < out.index("nothing")
+    assert cli.main(["-p", "webby", "todo"]) == 0
+    out = capsys.readouterr().out
+    assert "BLOCKS" in out and out.index(dep) < out.index("this ticket") < out.index("nothing")
+    assert cli.main(["-p", "webby", "status"]) == 0
+    out = capsys.readouterr().out
+    assert out.index(f"blocks {dep}") < out.index("blocks itself") < out.index("blocks nothing")
     assert cli.main(["-p", "webby", "todo", "-v"]) == 0
     out = capsys.readouterr().out
     assert "nothing: optional" in out and "To do:" in out
     holds = json.loads(call(url + "/api/gates")[1])["holds"]
-    assert [(h["ticket"], h["rank"], h["blocks"]) for h in holds] == [
-        (blocker, 0, f"blocks {dep}"), (alone, 1, "blocks only this ticket")]
+    assert [(h["ticket"], h["rank"], h["blocks_line"].split(". To do: ")[0]) for h in holds] == [
+        (blocker, 0, f"Blocks {dep}"), (alone, 1, "Blocks only this ticket")]
     action, = json.loads(call(url + "/api/actions")[1])["actions"]
-    assert action["rank"] == 2 and action["blocks"] == "blocks nothing: optional" and action["todo"]
+    assert action["rank"] == 2 and action["blocks_line"] == "Blocks nothing: optional. To do: do the step, then mark it done."
+
+
+def test_rows_stay_when_the_impact_cannot_be_worked_out(ctx, monkeypatch):
+    board, url = ctx[2], ctx[3]
+    board.update(board.create("Asked").id, human_actions=[OPTIONAL],
+                 questions=[{"id": "Q1", "text": "Blue?", "default": "yes", "status": "open"}])
+
+    def broken(*_):
+        raise ValueError("broken")
+    monkeypatch.setattr("koi.needs.Impacts", broken)
+    for view in ("questions", "actions"):
+        row, = json.loads(call(f"{url}/api/{view}")[1])[view]
+        assert row["blocks_line"] == "" and row["rank"] == 1
+
+
+@pytest.mark.parametrize("impact,brief,detail", [
+    (Impact("T-1", ("T-2",), ("T-3", "T-4"), True), "blocks release +3", "T-2, parent T-3, parent T-4, the next release"),
+    (Impact("T-1", ("T-2", "T-5"), ("T-3",)), "blocks T-2 +2", "T-2, T-5, parent T-3"),
+    (Impact("T-1", (), ("T-3",)), "blocks T-3", "parent T-3"),
+    (Impact("T-1", release=True), "blocks release", "the next release"),
+    (Impact("T-1"), "blocks itself", "only this ticket"),
+    (Impact(why_not="optional"), "blocks nothing", "nothing: optional")])
+def test_wordings(impact, brief, detail):
+    assert (impact.brief, impact.detail, impact.text) == (brief, detail, f"blocks {detail}")
 
 
 def test_questions_api_ranks(ctx):

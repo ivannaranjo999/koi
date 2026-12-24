@@ -11,7 +11,6 @@ from urllib.parse import unquote
 
 from koi import answers, config as config_mod, needs, questions
 from koi.board import Board, BrokenTicketError, normalize_id
-from koi.store import Store
 from koi.web import common
 from koi.web.api_needs import Marks
 from koi.web.common import ApiError, _iso_local, _text
@@ -43,7 +42,7 @@ def questions_view() -> dict:
         try:
             cfg = common.load_project(name)
             tickets = Board.for_config(cfg).tickets()
-            marks = Marks(cfg, Store(cfg.db_path), tickets)
+            marks = Marks(cfg, tickets)
         except Exception:
             continue  # an unreadable project must not hide the questions of the others
         for t in tickets:

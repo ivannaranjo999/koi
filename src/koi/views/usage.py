@@ -1,29 +1,88 @@
-"""`koi usage`: the subscription windows as a table (WINDOW USED RESETS ELAPSED PACE); `--full` adds Claude's text."""
+"""The usage windows as bars, for `koi usage` and `koi status` (docs/glance.md): name, bar, pace, state, reset."""
 from __future__ import annotations
 
 import datetime as dt
+from types import SimpleNamespace
 
-from koi.textfmt import plain, table, when
+from koi import glance, textfmt
+from koi.views.notes import WIDE
+
+DAY = 86400
+
+
+def windows(u, cfg=None, now: dt.datetime | None = None) -> list[dict]:
+    """The rows of `budget.windows_info` for a usage reading, judged with the project's (or the default) settings."""
+    from koi.budget import SubscriptionBudget
+    from koi.config import BillingConfig
+
+    cfg = cfg or SimpleNamespace(billing=BillingConfig())
+    clock = lambda: now or dt.datetime.now(dt.timezone.utc)  # noqa: E731
+    return SubscriptionBudget(cfg, {}, clock=clock).windows_info(u) if u else []
+
+
+def _time(iso) -> dt.datetime | None:
+    try:
+        return dt.datetime.fromisoformat(str(iso)).astimezone()
+    except ValueError:
+        return None
+
+
+def _reset(w: dict, now: dt.datetime, long: bool) -> str:
+    """`02:59` within a day, else `Tue`; long: `today 02:59`, `Tue 23:07`. `?` when unknown."""
+    at = _time(w.get("resets"))
+    if at is None:
+        return "?"
+    if long:
+        return f"{'today' if at.date() == now.astimezone().date() else f'{at:%a}'} {at:%H:%M}"
+    return f"{at:%H:%M}" if (at - now).total_seconds() < DAY else f"{at:%a}"
+
+
+def bar(pct: float | None, passed: float | None, unicode: bool) -> str:
+    """The bar with its number, always the same length."""
+    return f"{glance.bar(pct, passed, unicode=unicode)} {'?' if pct is None else f'{pct:.0f}%':>4}"
+
+
+def cells(rows: list[dict], now: dt.datetime, unicode: bool, long: bool = False) -> list[tuple]:
+    """(name, bar with number, passed, pace, state, reset) for each window."""
+    out, weeks = [], 0
+    for w in rows:
+        name = str(w.get("name") or "week")
+        if name == "week":
+            weeks += 1
+            name = f"week {weeks}" if weeks > 1 else name  # a limit of one model has a week of its own
+        passed, ahead = w.get("passed"), w.get("ahead")
+        out.append((name, bar(w.get("pct"), passed, unicode), "?" if passed is None else f"{passed:.0f}%",
+                    "?" if ahead is None else f"{ahead:+.0f}" if round(ahead) else "0", glance.window_state(w),
+                    _reset(w, now, long)))
+    return out
+
+
+def status_rows(rows: list[dict], now: dt.datetime, unicode: bool) -> list[tuple]:
+    """The usage rows of `koi status`. The reading may be old there: a window that ended since has unknown usage."""
+    fresh = [{"name": w.get("name"), "state": None} if (at := _time(w.get("resets"))) and at <= now else w for w in rows]
+    return [(n, b, pace, state, f"resets {at}" if at != "?" else "reset unknown")
+            for n, b, _, pace, state, at in cells(fresh, now, unicode)]
 
 
 def render(u, cfg=None, full: bool = False, now: dt.datetime | None = None) -> str:
     if not u:
         return "Could not read subscription usage (API key login, or the /usage format changed)."
-    from koi.budget import WEEK_SECONDS
-
     now = now or dt.datetime.now(dt.timezone.utc)
-    rows = []
-    for name, w, span in ([("session", u.session, 5 * 3600)] if u.session else []) + \
-            [("week" if i == 0 else f"week {i + 1}", w, WEEK_SECONDS) for i, w in enumerate(u.weeks)]:
-        elapsed = pace = "-"
-        if w.resets is not None and 0 < (left := (w.resets - now).total_seconds()) <= (w.span_s or span):
-            e = (1 - left / (w.span_s or span)) * 100
-            elapsed, pace = f"{e:.0f}%", f"{w.pct - e:+.0f}"
-        rows.append((name, f"{w.pct:.0f}%", when(w.resets) if w.resets else "unknown", elapsed, pace))
-    out = table(["WINDOW", "USED", "RESETS", "ELAPSED", "PACE"], rows, right=[1, 3, 4]) if rows else "No limits reported."
-    if cfg is not None and u.weeks:
-        out += (f"\n\nPACE is used minus elapsed. koi slows down above +{cfg.billing.pace_week_slow * 100:.0f} "
-                f"(billing.pace_week_slow).")
+    long = textfmt.width() >= WIDE
+    rows = windows(u, cfg, now)
+    body = cells(rows, now, textfmt.symbols(), long)
+    if not body:
+        out = "No limits reported."
+    elif long:
+        heads = ["", "USED", "PASSED", "PACE", "NOW"] + (["AGENTS"] if cfg else []) + ["RESETS"]
+        most = cfg.billing.max_parallel if cfg else 0
+        agents = {"ok": most, "slow": min(1, most), "stop": 0}
+        out = textfmt.table(heads, [(*c[:5], *([f"{agents.get(c[4], '?')} of {most}"] if cfg else []), c[5])
+                                    for c in body], right=[2, 3])
+    else:
+        out = textfmt.table(["", "USED", "PACE", "NOW", "RESETS"], [(*c[:2], *c[3:]) for c in body], right=[2])
+    if any(w.get("passed") is not None for w in rows):
+        out += "\n| = time passed"
     if full and u.raw:
-        out += "\n\n" + plain(u.raw.strip())
+        out += "\n\n" + textfmt.plain(u.raw.strip())
     return out

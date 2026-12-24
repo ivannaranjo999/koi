@@ -90,7 +90,7 @@ def gates_view() -> dict:
             continue
         try:
             tickets, store = Board.for_config(cfg).tickets(), Store(cfg.db_path)
-            marks = Marks(cfg, store, tickets)
+            marks = Marks(cfg, tickets)
             out["gates"] += [marks.add(r, "gate", r["ticket"], r["id"]) for r in gate_rows(name, tickets)]
             out["holds"] += [marks.add(r, "hold", r["ticket"]) for r in hold_rows(cfg, store, tickets)]
         except Exception:

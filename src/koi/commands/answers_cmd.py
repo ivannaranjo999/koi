@@ -46,7 +46,7 @@ def show_open(items, verbose: bool) -> None:
         for t, q, impact in rows:
             print(textfmt.kv([("Ticket", t.id), ("Question", f"{q['id']} ({_kind(q)})"), ("Text", q.get("text") or "-"),
                               ("Default", q.get("default") or "-"),
-                              ("Blocks", impact.text.removeprefix("blocks ")),
+                              ("Blocks", impact.detail),
                               ("Status", (q.get("kind") == "wait" and wait_note(t)) or f"asked {q.get('asked') or '-'}")])
                   + "\n")
     else:

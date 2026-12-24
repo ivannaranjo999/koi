@@ -222,13 +222,18 @@ def speed_sentence(gate_info, running: int | None = None, mx: int | None = None,
                       held=held)["text"]
 
 
-def all_projects_speed(gate_info, speed) -> str:
-    """The whole-koi speed sentence for `koi status` with several projects (T-299), from the supervisor's facts."""
+def all_projects_info(gate_info, speed) -> dict:
+    """`speed_info` of the whole koi from the supervisor's facts (`gate_info` and `speed` of state.json)."""
     sp = speed if isinstance(speed, dict) else {}
     gi = gate_info if isinstance(gate_info, dict) else {}
     running = _int(sp.get("running"))
-    return speed_sentence(gate_info, running=running if running is not None else _int(gi.get("running")),
-                          mx=_int(sp.get("max")) or _int(gi.get("max")), paused=bool(sp.get("paused")),
-                          same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
-                          pause=sp.get("pause") if isinstance(sp.get("pause"), dict) else None, ready=_int(sp.get("ready")),
-                          held=sp.get("held"))
+    return speed_info(gate_info, running=running if running is not None else _int(gi.get("running")),
+                      mx=_int(sp.get("max")) or _int(gi.get("max")), paused=bool(sp.get("paused")),
+                      same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
+                      pause=sp.get("pause") if isinstance(sp.get("pause"), dict) else None, ready=_int(sp.get("ready")),
+                      held=sp.get("held"), windows=sp.get("windows"))
+
+
+def all_projects_speed(gate_info, speed) -> str:
+    """The whole-koi speed sentence for `koi status` with several projects (T-299), from the supervisor's facts."""
+    return all_projects_info(gate_info, speed)["text"]

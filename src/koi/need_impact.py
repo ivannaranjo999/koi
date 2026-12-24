@@ -41,11 +41,22 @@ class Impact:
         return (self._named(SHORT), "this ticket", "nothing")[self.rank]
 
     @property
+    def brief(self) -> str:
+        """For one cell of `koi status`: `blocks T-166 +2`, `blocks release +1`, `blocks itself` or `blocks nothing`."""
+        if self.rank == 0:
+            held = [*(["release"] if self.release else []), *self.tickets, *self.parents]
+            return f"blocks {held[0]}" + (f" +{len(held) - 1}" if held[1:] else "")
+        return ("", "blocks itself", "blocks nothing")[self.rank]
+
+    @property
+    def detail(self) -> str:
+        """For a labelled line `Blocks:`: `T-166, parent T-145`, `only this ticket` or `nothing: optional`."""
+        return (self._named(FULL), "only this ticket", f"nothing: {self.why_not}")[self.rank]
+
+    @property
     def text(self) -> str:
-        """`blocks T-166, parent T-145`, `blocks only this ticket` or `blocks nothing: optional`."""
-        if self.rank == 2:
-            return f"blocks nothing: {self.why_not}"
-        return f"blocks {self._named(FULL)}" if self.rank == 0 else "blocks only this ticket"
+        """`detail` as a phrase: `blocks only this ticket`."""
+        return f"blocks {self.detail}"
 
 
 def release_waits_for(cfg, store) -> set[str]:

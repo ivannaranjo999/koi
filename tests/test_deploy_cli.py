@@ -105,7 +105,7 @@ def test_todo_status_show_done(proj, capsys):
     assert koi("todo", "-v") == 0 and "koi job run deploy-dev" in capsys.readouterr().out
     assert koi("status") == 0
     out = capsys.readouterr().out
-    assert "NEEDS YOU" in out and "koi job run deploy-dev" in out and "1 (koi todo)" in out
+    assert "x deploy to dev failed: exit code 3   koi job run deploy-dev" in out and "needs you 1" in out
     assert "DEPLOY dev [blocks nothing: no ticket waits for it] deploy to dev failed" in ops.status_text(proj, store, board, False)
     assert koi("todo", "show", "deploy", "dev") == 0
     out = capsys.readouterr().out

@@ -37,18 +37,18 @@ def _show_holds(rows: list[needs.Need], verbose: bool) -> None:
         for n in rows:
             print(textfmt.kv([("Ticket", f"{n.ticket} {n.title}"), ("Since", n.since or "-"),
                               ("Why", [textfmt.plain(x) for x in times.localize(n.raw["reason"]).splitlines()]),
-                              ("Blocks", n.impact.text.removeprefix("blocks ")), ("To do", needs.todo(n)),
+                              ("Blocks", n.impact.detail), ("To do", needs.todo(n)),
                               ("Command", n.command)]) + "\n")
     else:
         print(textfmt.table(["TICKET", "BLOCKS", "WHY", "COMMAND"],
                             [(n.ticket, n.impact.short, textfmt.plain(n.text), n.command) for n in rows], flex=2))
-    print("\nThe whole reason: koi todo -v, or koi show TICKET.", file=sys.stderr)
+    print("\nThe whole reason: koi todo -v, or koi why TICKET.", file=sys.stderr)
 
 
 def _show_actions(rows: list[needs.Need], verbose: bool) -> None:
     if verbose:
         for n in rows:
-            print(textfmt.kv([("Ticket", n.ticket), ("Action", n.id), ("Blocks", n.impact.text.removeprefix("blocks ")),
+            print(textfmt.kv([("Ticket", n.ticket), ("Action", n.id), ("Blocks", n.impact.detail),
                               ("What", n.raw.get("what") or "-"), ("Why", n.raw.get("why")), ("How", n.raw.get("how")),
                               ("To do", needs.todo(n))]) + "\n")
     else:

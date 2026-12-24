@@ -68,11 +68,11 @@ def proj(repo, monkeypatch, tmp_path):
 
 COMMANDS = [
     [], ["status"], ["status", "-a"], ["ls"], ["ls", "-a"], ["ls", "--queue"], ["queue"],
-    ["show", "T-002"], ["show", "release"], ["why", "T-002"], ["logs", "1"], ["logs", "T-002"],
+    ["show", "T-002"], ["show", "T-002", "--full"], ["show", "T-004"], ["show", "release"], ["why", "T-002"], ["why", "T-004"], ["why", "usage"], ["why", "-h"], ["logs", "1"], ["logs", "T-002"],
     ["cost"], ["cost", "-a"], ["cost", "--overhead"], ["models"], ["models", "-a"], ["usage"], ["usage", "--full"],
     ["digest"], ["doctor"], ["job", "ls"], ["job", "show", "selfcheck"], ["job", "show", "data-stats"], ["todo", "show", "DATA", "F-stats"], ["skill", "ls"], ["mcp", "ls"],
     ["mcp", "status"], ["mcp", "usage"], ["project", "ls"], ["todo"], ["todo", "-v"], ["config", "ls"],
-    ["role", "ls"], ["logs", "--list"], ["show", "summary"], ["workflow", "show"], ["dash", "devices"], ["-h"], ["ls", "-h"], ["show", "-h"], ["chat"], ["chat", "-h"],
+    ["role", "ls"], ["logs", "--list"], ["logs", "--events"], ["show", "summary"], ["workflow", "show"], ["dash", "devices"], ["-h"], ["ls", "-h"], ["show", "-h"], ["chat"], ["chat", "-h"],
 ]
 
 

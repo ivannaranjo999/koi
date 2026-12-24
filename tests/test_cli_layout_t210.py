@@ -69,7 +69,7 @@ def test_ls_lists_open_tickets_closest_to_done_first(proj, capsys):
     _tickets(proj)
     assert koi("ls") == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0].split() == ["ID", "STATUS", "P", "KIND", "TITLE", "NOTE"]
+    assert lines[0].split() == ["ID", "P", "KIND", "STAGE", "NOW", "COST", "TITLE"]
     assert [ln.split()[0] for ln in lines[1:]] == ["T-003", "T-002", "T-005", "T-001"]
 
 
@@ -96,9 +96,10 @@ def test_ls_unknown_status_is_a_usage_error(proj, capsys):
     assert "unknown status nope" in capsys.readouterr().err
 
 
-def test_ls_notes_come_from_the_queue_snapshot(proj, capsys):
+def test_ls_notes_come_from_the_queue_snapshot(proj, capsys, monkeypatch):
     from koi.store import Store
 
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 1)
     _tickets(proj)
     snap = {"now": {"agents_used": 1, "agents_max": 2},
             "running": [{"id": "T-003", "role": "tester", "model": "haiku"}],
@@ -110,12 +111,16 @@ def test_ls_notes_come_from_the_queue_snapshot(proj, capsys):
     Store(proj.db_path).set("queue", json.dumps(snap))
     assert koi("ls") == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0].split() == ["ID", "STATUS", "P", "KIND", "TITLE", "NOTE"]
+    assert out.splitlines()[0].split() == ["ID", "P", "KIND", "STAGE", "NOW", "COST", "TITLE"]
     notes = {ln.split()[0]: ln for ln in out.splitlines()[1:]}
-    assert notes["T-003"].endswith("running: tester (haiku)")
-    assert notes["T-002"].endswith("next #1")
-    assert notes["T-001"].endswith("paused for usage")  # a gate: the short title, not the long sentence
-    assert notes["T-005"].endswith("waits: src/a.py (T-003 has it first)")
+    assert "  > running " in notes["T-003"] and "  . next 1 " in notes["T-002"]
+    assert "  . usage " in notes["T-001"] and "  . same files " in notes["T-005"]
+    assert koi("ls", "--json") == 0  # scripts read these: the old text stays
+    assert {r["id"]: r["note"] for r in json.loads(capsys.readouterr().out)} == {
+        "T-003": "running: tester (haiku)", "T-002": "next #1", "T-001": "paused for usage",
+        "T-005": "waits: src/a.py (T-003 has it first)"}
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)  # a stopped koi runs nothing
+    assert koi("ls") == 0 and "= stopped" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("argv", [["queue"], ["ls", "--queue"]])

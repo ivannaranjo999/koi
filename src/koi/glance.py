@@ -25,11 +25,20 @@ WORDS = {
 CAUSE_WORDS = {"week_pace": "week pace", "session_pace": "session pace", "usage_line": "usage line",
                "unknown_usage": "usage ?", "api_cap": "spend cap", "paused": "paused", "same_file_cap": "same files",
                "no_work": "no work", "full": "full speed", "held": "waiting", "usage_pause": "usage"}
+STAGE_WORDS = {"backlog": "plan", "in_progress": "build", "review": "review", "testing": "test", "approve": "your OK",
+               "ready_to_merge": "merge"}  # a custom stage uses its own title
+SYMBOLS = {"on": ("●", "*"), "off": ("‖", "="), "you": ("!", "!"), "failed": ("✗", "x"), "ok": ("✓", "+"),
+           "now": ("▸", ">"), "waits": ("·", ".")}  # (UTF-8, ASCII); always printed next to a word
 # Codes whose `data` names the blocking tickets. Two or more ids are shown only where the ticket is the reason
 # itself; for shared files several holders are the word "same files".
 _IDS_OF = {"depends_on": "deps", "ships_with": "partners", "same_files": "holders", "check_lane": "waits_for"}
 _ALWAYS_IDS = ("depends_on", "ships_with")
 STATES = ("ok", "slow", "stop")
+
+
+def symbol(name: str, unicode: bool = True) -> str:
+    """The symbol of a meaning in `SYMBOLS`."""
+    return SYMBOLS[name][0 if unicode else 1]
 
 
 def _blockers(code: str, reason: Any) -> list[str]:

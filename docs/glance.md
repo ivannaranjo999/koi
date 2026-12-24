@@ -1,6 +1,6 @@
 # At a glance: how koi looks
 
-The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486); no koi output looks like this yet, later tickets build from this page.
+The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486). `koi show` and `koi why` (T-488) and `koi status`, `koi ls` and `koi usage` (T-487) look like this; later tickets build the rest from this page.
 A person must see in 5 seconds: what runs, what waits for what, how much usage is left, whether koi needs them.
 
 ## Rules
@@ -8,7 +8,7 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 1. Status = symbol + word + number. Numbers, bars and short words first; sentences only where someone asks why.
 2. At most about 8 words per cell (ticket titles are cut with `...`).
 3. One reason in one place. Never the same sentence twice on a screen.
-4. A setting's name appears only in the detail (`koi why`, `koi show`, a closed "why").
+4. A setting's name appears only in the detail (`koi why`, a closed "why").
 5. Meaning is never carried by colour or a symbol alone: the word is always there.
 6. A bar always has its number.
 7. Order on every screen (a screen leaves out what it lacks): the count of what needs you in the header, problems,
@@ -103,10 +103,10 @@ koi shop  ● running   agents ■□ 1/2   needs you 3
 session  ███|████░░░░░░░░░░░░░  36%  +23  slow   resets 02:59
 week     █░░|░░░░░░░░░░░░░░░░░   3%  -11  ok     resets Tue
 
-NOW    T-034  Knowledge sources: agents read an Ob...  review   ▸ running
-YOU    T-054  Weekly job that updates the agent CL...  -        ! answer
-NEXT   T-035  Keep the dashboard usable on a phon...   review   · usage
-       T-023  Keep the dashboard usable on a phon...   planned  · T-034
+NOW    T-034  Knowledge sources: agents read...  review         ▸ running
+YOU    T-054  Weekly job that updates the ag...  blocks T-023   ! answer
+NEXT   T-035  Keep the dashboard usable on a...  review         · usage
+       T-023  Keep the dashboard usable on a...  planned        · T-034
 
 open 60: backlog 14 · planned 16 · building 3 · review 9
          testing 5 · merging 6 · you 3 · paused 4
@@ -121,18 +121,20 @@ koi shop  ● running   agents ■□ 1/2   needs you 3
 session  ███|████░░░░░░░░░░░░░  36%  +23  slow   resets 02:59
 week     █░░|░░░░░░░░░░░░░░░░░   3%  -11  ok     resets Tue
 
-        ID     TITLE                                                                  STAGE     NOW
-NOW     T-034  Knowledge sources: agents read an Obsidian vault first                 review    ▸ running reviewer
-YOU     T-054  Weekly job that updates the agent CLIs in the image                    -         ! answer
-        T-055  Count MCP server usage per role and show it in the dashboard           -         ! add deploy key
-        T-056  Explain why koi runs fewer agents than it may                          -         ! answer
-NEXT    T-035  Keep the dashboard usable on a phone screen at 390 pixels              review    · usage
-        T-023  Keep the dashboard usable on a phone screen at 390 pixels              planned   · T-034
+        ID     TITLE                                                            STAGE           NOW
+NOW     T-034  Knowledge sources: agents read an Obsidian vault first           review          ▸ running reviewer
+YOU     T-054  Weekly job that updates the agent CLIs in the image              blocks T-023    ! answer
+        T-056  Explain why koi runs fewer agents than it may                    blocks itself   ! answer
+        T-055  Count MCP server usage per role and show it in the dashboard     blocks nothing  ! add deploy key
+NEXT    T-035  Keep the dashboard usable on a phone screen at 390 pixels        review          · usage
+        T-023  Keep the dashboard usable on a phone screen at 390 pixels        planned         · T-034
 
 open 60: backlog 14 · planned 16 · building 3 · review 9 · testing 5 · merging 6 · you 3 · paused 4
 ```
 
-`YOU` shows at most 3 rows, then `+N more: koi todo`. A line without items is left out.
+`YOU` shows at most 3 rows, then `+N more: koi todo`. What blocks most comes first; in place of a stage each row says
+what it blocks: `blocks T-023 +2` (other tickets or split parents), `blocks release +1` (the next release and one
+more), `blocks itself` or `blocks nothing` (T-188). A line without items is left out.
 
 ### koi ls
 
@@ -197,8 +199,9 @@ same files     2  T-025 T-026                                         those tick
 
 ### koi show
 
-A card first: title, stage line (`✓` passed, `▸` now, plain = still ahead), why it waits, cost, next step.
-The goal, runs and handoff follow as today.
+A card only: title, stage line (`✓` passed, `▸` now, plain = still ahead), why it waits, cost, next step.
+The goal, runs and handoff follow with `--full`. Stage words: plan, build, review, test, your OK, merge; a
+custom stage uses its own title. Stages where nothing happens (`planned`) count as the one they lead to.
 
 ```text w80
 T-023  Keep the dashboard usable on a phone screen at 390 pixels

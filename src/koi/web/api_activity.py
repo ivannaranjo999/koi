@@ -40,7 +40,7 @@ def actions_view() -> dict:
         try:
             cfg = common.load_project(name)
             tickets = Board.for_config(cfg).tickets()
-            marks = Marks(cfg, Store(cfg.db_path), tickets)
+            marks = Marks(cfg, tickets)
             for t in tickets:
                 for a in needs.open_actions(t):
                     row = {"project": name, "ticket": t.id, "title": t.title, **a,
