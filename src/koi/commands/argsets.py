@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 
-from koi import cli, executors
+from koi import cli, executors, workflow as w
 from koi.board import STATUSES
 from koi.commands.cli_help import _Choices, _verbs, _with_verbs
 
@@ -113,6 +113,34 @@ def _args_jobs(s) -> None:
     s.add_argument("--json", action="store_true", help="machine-readable output (ls, show)")
     s.add_argument("--yes", "-y", action="store_true", help="run: deploy to a release environment without asking")
     s.set_defaults(fn=_with_verbs(cli.cmd_jobs, {"ls": "list"}))
+
+
+def _args_workflow(s) -> None:
+    s.description = ("The stages a ticket goes through. `show` prints them and whether they are valid "
+                     "(--yaml: the full text, to change and give to `set`); "
+                     "`set --from FILE` replaces the workflow with a preset name or a YAML list of stages; "
+                     "`edit` opens the workflow in $VISUAL/$EDITOR; both write it only when valid. "
+                     "`preset NAME` switches to a preset. Removing a stage that tickets sit in is refused "
+                     "unless --move-to STAGE names a stage that stays; the tickets then move, with a log line. "
+                     "Nothing is deleted, and nothing changes while the engine runs one of those tickets.")
+    s.add_argument("action", nargs="?", choices=["show", "set", "edit", "preset"])
+    s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
+    s.add_argument("--from", dest="from_file", metavar="FILE", help="set: read the workflow from FILE (- = standard input)")
+    s.add_argument("--yaml", action="store_true", help="show: print the stages as YAML, ready for set --from")
+    s.add_argument("--move-to", metavar="STAGE", help="set/edit/preset: where tickets in a removed stage go")
+    s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
+    s.add_argument("--tool", metavar="NAME",
+                   help="edit --stage ID: the stage's agent tool (e.g. claude, codex); `default` = the project's tool")
+    s.set_defaults(fn=cli.cmd_workflow)
+
+
+def _args_role(s) -> None:
+    s.add_argument("action", choices=_verbs(["ls", "show", "set", "edit", "diff", "reset"], {"ls": "list"}))
+    s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for ls): letters, digits, - and _")
+    s.add_argument("--from", dest="from_file", metavar="FILE",
+                   help="set: read the role's prompt from FILE (- = standard input)")
+    s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
+    s.set_defaults(fn=_with_verbs(cli.cmd_role, {"ls": "list"}))
 
 
 def _args_rule(s) -> None:

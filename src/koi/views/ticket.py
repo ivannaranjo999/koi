@@ -135,6 +135,18 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     return f"{text}\n\n{proof_section(cfg, store, t)}"  # proof is shown as the agent wrote it
 
 
+def release_waiting(cfg, store, board) -> str:
+    """`koi show release`, first part: the done tickets no release has yet, and what holds the release up."""
+    from koi.web.api_board import release_info
+
+    info = release_info(cfg, store, board)
+    last = info["last_tag"] and f"{info['last_tag']} ({when(info['last_date'], date_only=True)})"
+    return kv([("Waiting", [f"{t['id']}  {plain(t['title'])}" for t in info["unreleased"]] or "nothing"),
+               ("Last release", last or "-"), ("Mode", info["mode"]),
+               ("Held up since", info["blocked_since"] and when(info["blocked_since"])),
+               ("Last failure", info["failed"] or None)])
+
+
 def release_text(store, limit: int) -> str:
     """`koi show release`: each release decision (time, choice, reason) with its exact input below it."""
     rows = [r for r in store.decisions(None, 500) if r.get("kind") == "release"][:limit]

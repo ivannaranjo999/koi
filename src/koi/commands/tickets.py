@@ -8,6 +8,7 @@ from koi import coauthor
 from koi import ops
 from koi import person_stop
 from koi import prompt
+from koi import textfmt
 from koi.board import Board
 from koi.board import normalize_id
 from koi.store import Store
@@ -76,9 +77,16 @@ def cmd_show(args) -> int:
     store, board = cli._stores(cfg)
     limit = max(1, getattr(args, "limit", 5) or 5)
     if (args.id or "").lower() == "release":
-        from koi.views.ticket import release_text
+        from koi.views.ticket import release_text, release_waiting
 
+        print(release_waiting(cfg, store, board) + "\n")
         print(release_text(store, limit))
+        return 0
+    if (args.id or "").lower() == "summary":
+        if not board.summary_path.is_file():
+            return textfmt.empty(f"No project summary yet: an agent writes {board.summary_path} during its first runs.")
+        text = board.summary_path.read_text()
+        print(text, end="" if text.endswith("\n") else "\n")
         return 0
     tid = cli._pick_ticket(args, board, "show")
     if tid is None:

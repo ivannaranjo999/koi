@@ -9,6 +9,7 @@ from koi import ops
 from koi import prompt
 from koi import workflow as w
 from koi import cli
+from koi.commands import from_file
 
 
 def _workflow_problems(raw) -> tuple[w.Workflow | None, list[str]]:
@@ -57,6 +58,26 @@ def cmd_workflow_show(args) -> int:
         return 1
     print("validation: ok")
     return 0
+
+
+def cmd_workflow_yaml(args) -> int:
+    """`koi workflow show --yaml`: every key of every stage, as `koi workflow set --from` reads it (a preset is
+    written out as its stages). Where it comes from and what is wrong with it go to stderr."""
+    import yaml
+
+    from koi import mcp_cli, settings
+
+    name = cli._project_name(args)
+    present, raw = settings.read_path("project", name, ["workflow"])
+    raw = raw if present else None
+    wf, errors = _workflow_problems(raw)
+    if wf is not None and not isinstance(raw, list):
+        print(f"project {name}: the stages of the preset {raw or 'lean'}", file=sys.stderr)
+        raw = mcp_cli._materialize(wf, raw)
+    print(yaml.safe_dump(raw, default_flow_style=False, sort_keys=False, allow_unicode=True), end="")
+    for e in errors:
+        print(f"koi: invalid workflow: {e}", file=sys.stderr)
+    return 1 if errors else 0
 
 
 def _workflow_removal(args, name: str, old_raw, wf_new: w.Workflow) -> tuple[list[str], list]:
@@ -130,6 +151,41 @@ def cmd_workflow_stage_tool(args) -> int:
         return 1
 
 
+def _unknown_roles(name: str, wf: w.Workflow) -> list[str]:
+    """Roles no file exists for: a run of that stage could not start (the dashboard refuses them too)."""
+    from koi import paths, prompts
+
+    known = {n for n, _ in prompts.list_roles(paths.project_roles_dir(name))}
+    return [f"stage {st.id}: unknown role {r!r} (see `koi role ls`)" for st in wf.stages for r in st.roles if r not in known]
+
+
+def cmd_workflow_set(args) -> int:
+    """`koi workflow set --from FILE`: `edit` without an editor (same checks, same writer)."""
+    import yaml
+
+    name = cli._project_name(args)
+    if not args.from_file:
+        cli._missing("workflow", "--from FILE (- = standard input)")
+    text = from_file.read_text(args.from_file)
+    try:
+        value = yaml.safe_load(text)
+        if value is None:
+            raise ValueError("the workflow is empty: write a preset name or a list of stages")
+        wf, errors = _workflow_problems(value)
+        if wf is not None:
+            errors = errors + _unknown_roles(name, wf)
+        if not errors:
+            return _workflow_apply(args, name, value, wf)
+    except yaml.YAMLError as e:
+        errors = [f"not valid YAML: {e}"]
+    except (ValueError, TypeError) as e:
+        errors = [str(e)]
+    print("koi: the workflow was not changed:", file=sys.stderr)
+    for e in errors:
+        print(f"  - {e}", file=sys.stderr)
+    return 1
+
+
 def cmd_workflow_edit(args) -> int:
     import shlex
     import shutil
@@ -194,12 +250,18 @@ def cmd_workflow(args) -> int:
         return cmd_workflow_preset(args)
     if args.arg:
         cli._SUBS["workflow"].error(f"{args.action} takes no NAME")
+    if args.from_file and args.action != "set":
+        cli._SUBS["workflow"].error("--from goes with set: koi workflow set --from FILE")
+    if args.yaml and args.action != "show":
+        cli._SUBS["workflow"].error("--yaml goes with show: koi workflow show --yaml")
     if getattr(args, "stage", None) or getattr(args, "tool", None):
         if args.action != "edit" or not (args.stage and args.tool):
             cli._SUBS["workflow"].error("--stage and --tool go together, with edit: koi workflow edit --stage ID --tool NAME")
         return cmd_workflow_stage_tool(args)
     if args.action == "show":
-        return cmd_workflow_show(args)
+        return cmd_workflow_yaml(args) if args.yaml else cmd_workflow_show(args)
+    if args.action == "set":
+        return cmd_workflow_set(args)
     return cmd_workflow_edit(args)
 
 

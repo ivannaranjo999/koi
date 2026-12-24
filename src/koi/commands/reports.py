@@ -290,12 +290,27 @@ def cmd_brain(args) -> int:
     return 0
 
 
+def _run_list(store, target: str | None, limit: int) -> int:
+    """`koi logs --list`: recent runs, newest first (of one ticket when given)."""
+    from koi import textfmt
+
+    rows = store.runs(normalize_id(target) if target else None, max(1, limit))
+    if not rows:
+        return textfmt.empty(f"No runs of {normalize_id(target)} yet." if target else "No runs yet.")
+    print(textfmt.table(["RUN", "TICKET", "ROLE", "STATUS", "COST", "STARTED"],
+                        [(r["id"], r["ticket_id"], r["role"], f"{r['status']}, {r['outcome'] or '-'}",
+                          textfmt.usd(r["cost_usd"]), textfmt.when(r["started_at"])) for r in rows], right=[0, 4]))
+    return 0
+
+
 def cmd_logs(args) -> int:
     from koi.store import Store
 
     cfg = cli._cfg(args)
     store = Store(cfg.db_path)
     target = args.target
+    if args.list:
+        return _run_list(store, target, args.limit)
     if not target:
         if not prompt.interactive(args):
             cli._missing("logs", "target")

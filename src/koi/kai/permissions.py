@@ -10,8 +10,9 @@ import re
 from koi import paths
 
 # Commands whose handlers change no setting, ticket or koi state, whatever arguments follow.
+# `show` covers `show release` and `show summary`, `logs` covers `logs --list`.
 # Left out on purpose: `doctor` (calls Claude for the usage check).
-READ_COMMANDS = ("status", "ls", "show", "logs", "todo ls", "todo show", "workflow show",
+READ_COMMANDS = ("status", "ls", "show", "logs", "todo ls", "todo show", "workflow show", "role show",
                  "config ls", "config get", "config path", "rule ls", "usage", "cost", "models")
 MACHINE_COMMANDS = ("project ls",)  # no per-project form
 EXACT_COMMANDS = ("digest", "todo", "-h")  # only as written: `digest --mark` writes state

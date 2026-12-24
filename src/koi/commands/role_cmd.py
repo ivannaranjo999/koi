@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from koi import paths
 from koi import cli
+from koi.commands import from_file
 
 
 def _role_file(args) -> tuple[str, Path]:
@@ -23,12 +24,45 @@ def _role_file(args) -> tuple[str, Path]:
     return role, paths.project_roles_dir(name) / f"{role}.md"
 
 
+def _role_show(role: str, path: Path, builtin: str | None) -> int:
+    """The prompt in use on stdout, as it is; where it comes from on stderr."""
+    if path.is_file():
+        source, text = f"this project's own prompt ({path})", path.read_text()
+    elif builtin is not None:
+        source, text = "the built-in prompt", builtin
+    else:
+        print(f"koi: no role {role!r} in this project (see `koi role ls`)", file=sys.stderr)
+        return 1
+    print(f"{role}: {source}", file=sys.stderr)
+    print(text, end="" if text.endswith("\n") else "\n")
+    return 0
+
+
+def _role_set(role: str, path: Path, builtin: str | None, source: str | None) -> int:
+    from koi import prompts
+
+    if not source:
+        cli._missing("role", "--from FILE (- = standard input)")
+    try:
+        text = prompts.check_role_text(from_file.read_text(source))
+    except ValueError as e:
+        print(f"koi: {role} was not changed: {e}", file=sys.stderr)
+        return 1
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    print(f"saved {role} to {path} ({'replaces the built-in' if builtin is not None else 'a custom role'}; "
+          "used from its next run)")
+    return 0
+
+
 def cmd_role(args) -> int:
     import difflib
     import shlex
 
     from koi import prompts
 
+    if args.from_file and args.action != "set":
+        cli._SUBS["role"].error("--from goes with set: koi role set NAME --from FILE")
     if args.action == "list":
         rows = prompts.list_roles(paths.project_roles_dir(cli._project_name(args)))
         width = max(len(n) for n, _ in rows)
@@ -39,6 +73,10 @@ def cmd_role(args) -> int:
 
     role, path = _role_file(args)
     builtin = prompts.builtin_text(role)
+    if args.action == "show":
+        return _role_show(role, path, builtin)
+    if args.action == "set":
+        return _role_set(role, path, builtin, args.from_file)
     if args.action == "edit":
         if not path.exists():
             path.parent.mkdir(parents=True, exist_ok=True)

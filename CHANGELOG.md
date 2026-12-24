@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Everything the old dashboard pages do now has a command that needs no editor: `koi workflow set --from FILE` and `koi workflow show --yaml`, `koi role show NAME` and `koi role set NAME --from FILE` (`-` = standard input), `koi logs --list`, `koi show summary`; `koi show release` also lists the tickets that wait for a release. kAI can use them all (T-476).
 - Dashboard: Home is now an idea box, "Needs you" (answered in place), Now, Next and Done today with proof pictures, and a "New project" question. The digest, agent, decision, project, test sweep and "What happened" cards and "Add an existing repository" left Home: use `koi digest`, `koi show`, `koi job show`, `koi project ls` and `koi project add`.
 
 - Agents can propose house rules (`house_rules_proposed` in `result.json`) when they see the same mistake in several places. A proposal is a `RULES` row in `koi todo`, `koi status` and the dashboard, with one notification; `koi todo apply RULES NAME` accepts it and `koi todo done RULES NAME` dismisses it for good. Nothing becomes a rule without your yes (docs/roles.md#house-rules) (T-472).
