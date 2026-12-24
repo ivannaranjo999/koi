@@ -22,6 +22,30 @@ def test_readme_doc_links_resolve():
     assert all((ROOT / link).is_file() for link in _linked())
 
 
+def _slug(heading):
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading.replace("`", "").replace("*", "")).strip().lower()
+    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+
+
+def test_links_between_docs_pages_and_to_their_headings_resolve():
+    broken = []
+    for page in (ROOT / "README.md", *(ROOT / "docs").glob("*.md")):
+        for link in re.findall(r"\]\(([^)\s:]*\.md(?:#[^)\s]+)?|#[^)\s]+)\)", page.read_text()):
+            path, _, anchor = link.partition("#")
+            target = page.parent / path if path else page
+            heads = re.findall(r"^#+ (.+)$", target.read_text(), re.M) if target.is_file() else []
+            if not target.is_file() or (anchor and anchor not in map(_slug, heads)):
+                broken.append(f"{page.name}: {link}")
+    assert broken == []
+
+
+def test_docs_send_nobody_to_a_removed_dashboard_page():
+    gone = re.compile(r"\b(Settings|Workflow|MCP|Models|Insights|Activity|Maintenance|Release|History) (tab|page|place)\b|Old pages")
+    pages = [*(ROOT / "docs").glob("*.md"), *(ROOT / "src/koi/roles").glob("*.md"), *(ROOT / "src/koi/kai").glob("*.md"),
+             ROOT / "README.md", ROOT / "DESIGN.md", ROOT / "CLAUDE.md"]
+    assert [(p.name, m[0]) for p in pages for m in gone.finditer(p.read_text())] == []
+
+
 def test_every_docs_page_is_linked():
     pages = {f"docs/{p.name}" for p in (ROOT / "docs").glob("*.md")}
     assert pages - _linked() == set()

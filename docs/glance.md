@@ -340,7 +340,7 @@ number as text. Each bar has a text label for screen readers: `session: 36% used
 | part | shows first | behind a closed "why" |
 |---|---|---|
 | Top-bar pill | `■□ 1/2 · session pace` | (opens the panel) |
-| Speed panel | agents `1/2` + word; one row per window: name, bar, used, pace, word, reset | the sentence, passed %, bands, settings with links |
+| Speed panel | agents `1/2` + word; one row per window: name, bar, used, pace, word, reset | the sentence, passed %, bands, settings with their command |
 | Pause line | `‖ paused · by you` or `‖ paused · usage · until 02:59` | what still runs, how to resume |
 | Health alerts | one row each: symbol, name, fact (`✗ deploy production · 502`) | full text and the fix |
 | Queue tab | counts, running, then `waits for` groups: word + count + ids | each ticket's sentence and setting |

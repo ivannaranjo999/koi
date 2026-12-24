@@ -57,7 +57,7 @@ merges, while the agents can already work. The first time, its image is built, w
 
 | When | What happens |
 |---|---|
-| Docker is missing or kAI cannot start | the project and the idea are there, and the page says why. Fix it and press **Try again** (or open kAI): the setup chat opens then. koi forgets it when it restarts: say "set up NAME" in kAI |
+| Docker is missing or kAI cannot start | the project and the idea are there, and the page says why. Fix it and open kAI: the setup chat opens then. koi forgets it when it restarts: say "set up NAME" in kAI |
 | subscription without a Claude token | kAI opens with Claude Code's login screen |
 | the project uses another tool and no Claude credential is set | kAI is not opened, and Home says so |
 | the name is taken | nothing is created; the page says so and keeps your text |

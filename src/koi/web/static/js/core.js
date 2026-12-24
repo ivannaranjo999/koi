@@ -106,13 +106,20 @@ async function api(path, body){
   return data;
 }
 function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
-async function act(path, body, okMsg){ try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }catch(e){ toast(e.message, true); } }
+async function act(path, body, okMsg){
+  const on = document.activeElement;
+  try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }
+  catch(e){ toast(e.message, true); }
+  finally{ if (on && on.closest("#needs")) setTimeout(()=>keepNeedsFocus(on)); }
+}
 // One time format for the whole dashboard: the browser locale and time zone (a Spanish browser shows 24h, an English one 12h).
 // fmtTime = absolute date and time; relTime = "5 min. ago" (Intl, so it follows the same locale).
 const DT_ABS = new Intl.DateTimeFormat(undefined, {dateStyle:"medium", timeStyle:"short"});
+const DT_CLOCK = new Intl.DateTimeFormat(undefined, {timeStyle:"short"});  // a time of today
 const DT_REL = new Intl.RelativeTimeFormat(undefined, {numeric:"auto", style:"short"});
 function parseTs(ts){ if(!ts) return null; const d=new Date(ts); return isNaN(d) ? null : d; }
 function fmtTime(ts){ const d=parseTs(ts); return d ? DT_ABS.format(d) : ""; }
+function clockEl(ts){ const d=parseTs(ts); return d ? el("time",{datetime:ts, title:fmtTime(ts)}, DT_CLOCK.format(d)) : ""; }
 function relTime(ts){
   const d=parseTs(ts); if(!d) return "";
   const s=(d.getTime()-Date.now())/1000;
@@ -154,7 +161,7 @@ function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
 function byPriority(a,b){ return (prioOf(a)-prioOf(b)) || (ticketNum(a.id)-ticketNum(b.id)); }
 function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n} ${PRIORITIES[n]||""}`.trim()); }
 // Plain stage names for cards and the phone Stage selector (filled from the board's columns on each render).
-const STAGE_NAMES = {};
+const STAGE_NAMES = Object.fromEntries(COLS);  // until the project's own names are loaded
 function stageLabel(st){ return STAGE_NAMES[st] || st; }
 // The Stage selector lists the board's columns. Rebuild its options only when the list changes, so an open picker isn't reset every refresh.
 function fillStageSelect(board){

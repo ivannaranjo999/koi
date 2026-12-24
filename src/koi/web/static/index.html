@@ -40,7 +40,7 @@
   <div class="picstage" id="picStage"><img id="picImg" alt=""><p id="picMsg" hidden>This picture is not there any more: koi removes old run files.</p></div>
 </dialog>
 <dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">
-  <div class="row"><h2 id="speedH" style="margin:0">Speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
+  <div class="row"><h2 id="speedH" style="margin:0">Speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">×</button></div>
   <p id="speedText" class="speedtext"></p>
   <div id="speedWins"></div>
   <details id="speedWhy" class="why"><summary>why</summary>
@@ -80,7 +80,7 @@
       </form>
 
       <section id="needs" aria-labelledby="needs-h" hidden>
-        <h2 id="needs-h">Needs you <span id="needsN" class="pill"></span></h2>
+        <h2 id="needs-h" tabindex="-1">Needs you <span id="needsN" class="pill"></span></h2>
         <p id="questionsErr" class="muted small" role="status"></p>
         <p id="gatesErr" class="muted small" role="status"></p>
         <div class="needgrid">
@@ -131,12 +131,12 @@
 <footer class="foot"><span id="ver"></span><span id="disk" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span></footer>
 
 <div class="drawer sheet" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle">
-  <div class="hd"><strong id="dTitle" style="flex:1"></strong><button class="ghost" id="dClose" aria-label="Close">✕</button><i class="sheetprog" aria-hidden="true"></i></div>
+  <div class="hd"><strong id="dTitle" style="flex:1"></strong><button class="ghost" id="dClose" aria-label="Close">×</button><i class="sheetprog" aria-hidden="true"></i></div>
   <div class="bd" id="dBody"></div>
 </div>
 <aside class="kaipanel" id="kaiPanel" aria-labelledby="kaiH" hidden>
   <div class="kaigrip" id="kaiGrip" role="separator" aria-orientation="vertical" aria-label="Width of the kAI panel" tabindex="0"></div>
-  <div class="kaihd"><h2 id="kaiH">kAI</h2><span class="muted small">Ctrl+Shift+K closes</span><button class="ghost" id="kaiClose" type="button" aria-label="Close kAI">✕</button></div>
+  <div class="kaihd"><h2 id="kaiH">kAI</h2><span class="muted small">Ctrl+Shift+K closes</span><button class="ghost" id="kaiClose" type="button" aria-label="Close kAI">×</button></div>
   <div class="kaistate" id="kaiState" role="status"><p id="kaiMsg"></p><button id="kaiRetry" type="button" hidden>Try again</button></div>
   <div class="kaiterm" id="kaiTerm"></div>
 </aside>

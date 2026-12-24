@@ -21,7 +21,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
 .board{background:linear-gradient(90deg,var(--bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--edge),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
 .col{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
-.col h4{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;text-transform:uppercase;letter-spacing:.06em}
+.col h3{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;text-transform:uppercase;letter-spacing:.06em}
 .cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1px;scrollbar-width:thin}
 
 /* cards: title first, then why it waits, then small facts */
@@ -81,7 +81,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .qrow>summary{cursor:pointer;padding:8px 0;min-height:var(--tap);display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--text)}
 .qrow>summary::before{content:"▸";color:var(--muted);flex:none}
 .qrow[open]>summary::before{content:"▾"}
-.qrow .id{color:var(--koi-ink);font-weight:600}
+.qrow .id{color:var(--koi-ink);font-weight:600;display:inline-flex;align-items:center;min-width:24px;min-height:24px}
 .qrow .qt{flex:1 1 160px;min-width:0}
 .qrow .tag{white-space:normal}
 .qrank{font-weight:600;min-width:1.6em;color:var(--muted)}

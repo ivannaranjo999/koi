@@ -71,7 +71,7 @@ class McpGateMixin:
         mcp_health.record(self.store, res)
 
     def mcp_health_tick(self) -> None:
-        """Dashboard test requests, the interval check and down/recovered notices. Never raises."""
+        """Test requests, the interval check and down/recovered notices. Never raises."""
         try:
             for name in mcp_health.take_requests(self.store):
                 self._mcp_probe_submit(name)

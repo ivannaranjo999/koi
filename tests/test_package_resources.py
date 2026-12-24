@@ -88,6 +88,5 @@ def test_packaged_docs_are_the_repository_docs():
     assert docs.resolve() == ROOT / "docs"  # one source of truth
     globs = tomllib.loads((ROOT / "pyproject.toml").read_text())["tool"]["setuptools"]["package-data"]["koi"]
     # rglob does not follow the link, so the test above does not see the docs
-    # docs/design/ holds mockups for people who work on koi; it is not shipped.
-    missing = [p.name for p in docs.iterdir() if p.name != "design" and not _covered(f"docs/{p.name}", globs)]
+    missing = [p.name for p in docs.iterdir() if not _covered(f"docs/{p.name}", globs)]
     assert missing == []

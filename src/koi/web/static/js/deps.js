@@ -17,7 +17,7 @@ function renderDeps(name, d){
   const keys = [...cols.keys()].sort((a,b)=> a==="cycle" ? 1 : b==="cycle" ? -1 : a-b);
   const grid = el("div",{class:"dg"});
   for (const k of keys){
-    const col = el("div",{class:"col"}, el("h4",{}, k==="cycle" ? "In a cycle" : k===0 ? "Start (no dependencies)" : `After level ${k-1}`, el("span",{}, String(cols.get(k).length))));
+    const col = el("div",{class:"col"}, el("h3",{}, k==="cycle" ? "In a cycle" : k===0 ? "Start (no dependencies)" : `After level ${k-1}`, el("span",{}, String(cols.get(k).length))));
     for (const n of cols.get(k)){
       const open = ()=>openTicket(name, n.id);
       col.append(el("div",{class:"tk"+(n.on_critical?" crit":"")+(n.status==="done"?" done":""),tabindex:0,role:"button",onclick:open,onkeydown:e=>{if(e.key==="Enter")open();}},
@@ -25,7 +25,7 @@ function renderDeps(name, d){
         el("div",{class:"t"}, n.title),
         el("div",{class:"tags"},
           n.on_critical ? el("span",{class:"tag crit"}, "critical") : null,
-          el("span",{class:"tag"}, n.status),
+          el("span",{class:"tag"}, stageLabel(n.status)),
           n.complexity ? el("span",{class:"tag"}, n.complexity) : null),
         n.blocked_by.length ? el("div",{class:"needs"}, "needs: " + n.blocked_by.join(", ")) : null));
     }
