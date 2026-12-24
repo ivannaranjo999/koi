@@ -29,27 +29,12 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 /* The panel is as tall as the window below the sticky header; only the columns' card lists scroll (min-height:0 at every level). */
 #projPanel{display:flex;flex-direction:column;height:calc(100vh - var(--hdr,76px) - 20px);min-height:420px;scroll-margin-top:var(--hdr,76px)}
 #projPanel>.row,#projPanel>.tabs{flex:none}
-#tab-runs,#tab-history,#tab-summary,#tab-release,#tab-deps,#tab-queue{flex:1;min-height:0;overflow:auto}
+#tab-runs,#tab-history,#tab-summary,#tab-release{flex:1;min-height:0;overflow:auto}
 .relhead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
 #unreleased{list-style:none;margin:0 0 12px;padding:0;display:flex;flex-direction:column;gap:6px}
 #unreleased li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 #unreleased li b{color:var(--koi-ink);font-weight:600;margin-right:8px}
 #releaseBtn:disabled{opacity:.5;cursor:not-allowed}
-.board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
-.col{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
-.board{background:linear-gradient(90deg,var(--bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--edge),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
-.col h4{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;text-transform:uppercase;letter-spacing:1px}
-.cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding-right:2px;scrollbar-width:thin}
-.tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;cursor:pointer}
-.dg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(200px,1fr);gap:12px;align-items:start;overflow-x:auto}
-.tk.crit{border-color:var(--koi);box-shadow:0 0 0 1px var(--koi)}
-.tk.done{color:var(--done-text);border-color:var(--line-soft)}  /* T-276: a token colour, not opacity, so done text stays AA */
-.tk.done .id,.tk.done .t{color:inherit}
-.tk .needs{font-size:11px;color:var(--muted);margin-top:5px}
-.tag.crit{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
-.tk:hover{border-color:var(--koi)}
-.tk .id{color:var(--koi2);font-weight:600;font-size:12px}
-.tk .t{margin:3px 0 6px;line-height:1.3}
 .tags{display:flex;gap:6px;flex-wrap:wrap}
 .tag{font-size:11px;padding:1px 7px;border-radius:999px;background:var(--inset2);color:var(--muted);border:1px solid var(--line)}
 /* "Needs you" (human actions from agents): one row per action, blocking ones marked in red. */
@@ -79,7 +64,6 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .qans button{flex:none;min-width:72px;min-height:var(--tap)}
 @media (max-width:700px){.qans input{flex-basis:100%}.qans button{flex:1 1 0}}
 #questionsErr{margin:0 0 8px}#questionsErr:empty{display:none}
-.tk .tag.since{border-radius:var(--r-sm)}  /* wraps on a narrow card */
 .questions .na{padding:10px 0;border-top:1px solid var(--line)}
 .questions .na:first-child{border-top:0}
 .questions .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -102,14 +86,10 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .tag.warn{color:var(--warn);border-color:var(--warn-line)}
 .tag.live{color:var(--ok);border-color:var(--ok-line);animation:pulse 1.6s infinite}
 .tag.work{color:var(--info);border-color:var(--info)}
-.tk .tag.work{animation:pulse 1.6s infinite}
-.tag.merge-tests{color:var(--ok);border-color:var(--ok-line)}
-.tag.merge-landing{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
-.tag.merge-resolver{color:var(--warn);border-color:var(--warn-line)}
 @keyframes fresh{from{background:var(--fresh)}to{background:transparent}}
 .fresh td{animation:fresh 3s ease-out}
 @keyframes pulse{50%{opacity:.55}}
-@media (prefers-reduced-motion:reduce){.tag.live,.tk .tag.work{animation:none}}
+@media (prefers-reduced-motion:reduce){.tag.live{animation:none}}
 .koi-logo .w{fill:var(--logo-water)}.koi-logo .f{fill:var(--koi)}.koi-logo .l{stroke:var(--logo-line)}.lilysvg .leaf{fill:var(--ok-line)}.lilysvg .st{stroke:var(--logo-water)}.lilysvg .p{fill:var(--cream)}.lilysvg .c{fill:var(--koi)}
 @keyframes swim{50%{transform:translateX(6px) rotate(-6deg)}}
 pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;margin:8px 0 0;max-height:360px;overflow:auto}

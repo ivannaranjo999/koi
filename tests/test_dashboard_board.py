@@ -129,3 +129,22 @@ def test_front_matter_moves_to_details_fold():
 def test_sheet_note_field_keeps_its_width_on_phones():
     # the retry note shares a wrapping row with buttons; it must not shrink to a sliver
     assert ".sheet .row input{flex:1 1 180px;min-width:0}" in CSS
+
+
+def test_card_leads_with_title_then_why_it_waits_then_the_small_facts():
+    card = INDEX[INDEX.index("function boardCard"):INDEX.index("const PRIORITIES")]
+    assert card.index('el("div",{class:"t"}') < card.index('class:"why"') < card.index('class:"idline"') < card.index('class:"tags"')
+    # the queue's reason fills the line only when the card says nothing more specific
+    assert "if (!why.length && queueWhy)" in card and "queueWhys(state.queue)" in INDEX
+
+
+def test_board_place_styles_live_in_board_css():
+    board = (assets.CSS_DIR / "board.css").read_text()
+    for name in ("views.css", "components.css"):
+        other = (assets.CSS_DIR / name).read_text()
+        assert not re.search(r"^\.(tk|col|dg|qrow|qsec|qstrip|qstage|qnow)\b", other, re.M), name
+    assert "board.css" in assets.CSS_PARTS
+    # graph, strip and queue sections wrap instead of scrolling sideways
+    assert ".dg{display:grid;grid-template-columns:repeat(auto-fit," in board
+    assert ".qsecs{display:grid;grid-template-columns:repeat(auto-fit," in board
+    assert "#tab-deps,#tab-queue{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden" in board
