@@ -32,11 +32,12 @@ function usageBar(w){
     el("span",{class:"uword","aria-hidden":"true"}, state),
     el("span",{class:"ureset"}, w.resets ? "resets " + fmtWhen(w.resets) : "reset ?"));
 }
-// The short word of one wait reason (a queue reason, gate or group). `title` is the fallback.
+// The short word of one wait reason (a queue reason, gate or group). `title` is the fallback; a raw code is made readable.
 function waitWord(r, title){
   const code = String((r && r.code) || "");
   const you = code.startsWith("status:") || code === "approval" || code === "auto_merge_off";
-  const word = (r && (r.short || r.word || r.title)) || title || code;
+  const plain = code.replace(/^status:/, "").replace(/_/g, " ");
+  const word = (r && (r.short || r.word || r.title)) || (title !== code && title) || plain;
   return el("span",{class:"wword" + (you ? " you" : "")}, mark(you ? "! " : "· "), ...timeNodes(word));
 }
 // A page part that is redrawn every few seconds keeps the keyboard focus: call before the redraw, run the result after.

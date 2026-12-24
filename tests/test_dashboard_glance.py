@@ -40,8 +40,18 @@ def test_redraws_keep_open_parts_and_focus():
     assert "details.why" in _fn("renderQueue")
 
 
+def test_why_styles_do_not_reach_the_board_cards():
+    css = (assets.CSS_DIR / "glance.css").read_text()  # a card's reason line has the class `why` too
+    assert "details.why{" in css and not any(line.startswith(".why") for line in css.splitlines())
+
+
+def test_queue_row_says_once_when_it_starts():
+    assert "r.clears_when===first.clears_when" in _fn("renderQueue")
+
+
 def test_js_words_come_from_the_server():
     assert "r.short || r.word || r.title" in _fn("waitWord")
+    assert 'replace(/_/g, " ")' in _fn("waitWord")  # an older snapshot never shows a raw code like usage_slow
     assert speed.speed_info(None, 0, 2, paused=True)["why"] == "by you"
     assert speed.speed_info(None, 2, 2)["why"] == "full speed"
 

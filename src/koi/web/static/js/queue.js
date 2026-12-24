@@ -44,7 +44,7 @@ function qMergeRow(name, e){
   // Like `koi ls --queue`: the tickets it waits for lead when the text does not name them.
   const by = e.blocked_by||[], named = String(e.text||"").match(/\w+-\d+/g)||[];
   const why = [qWaits(by.filter(i=>!named.includes(i))), e.text].filter(Boolean).join(" · ");
-  const stage = String(e.stage||"").replace("_"," ");
+  const stage = String(e.stage||"").replace(/_/g," ");
   const row = qRow(name, {id:e.id, title:e.title}, el("span",{class:"qrank"}, String(e.pos)),
     waitWord({short:e.short}, stage));
   for (const k of row.querySelectorAll("[data-fk]")) k.dataset.fk = "merge:" + k.dataset.fk;
@@ -99,9 +99,10 @@ function renderQueue(name, snap){
     const title = g.code==="usage_gate" && first.text ? first.text : g.summary ? g.summary : known ? i.title : (first.text ? `${g.code}: ${first.text}` : g.code);
     // one word for the group when every ticket has the same, else the word of the code
     const same = new Set(reasons.map(r=>r.short)).size===1 ? reasons[0].short : null;
-    const extra = [g.summary, first.clears_when && !g.summary ? `Starts when ${first.clears_when}` : ""].filter(Boolean);
+    // each row's own reason already says when it starts; the group's line is only for a row that lacks it
+    const extra = e=>[g.summary, first.clears_when && !g.summary && !(e.reasons||[]).some(r=>r.clears_when===first.clears_when) ? `Starts when ${first.clears_when}` : ""].filter(Boolean);
     sec3.append(el("div",{class:"qgrp"}, el("h4",{title:timeStr(title)}, waitWord({code:g.code, short:same||g.word}, i.title), " ", el("span",{class:"pill"}, String(es.length))),
-      ...es.map((e,n)=>qRow(name, {...e, extra}, null, waitWord(reasons[n], i.title)))));
+      ...es.map((e,n)=>qRow(name, {...e, extra:extra(e)}, null, waitWord(reasons[n], i.title)))));
   }
   secs.append(sec3);
   box.append(secs);

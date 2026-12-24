@@ -122,9 +122,9 @@ def build(home: Path, repo: Path):
     deploys.save(store, "production", {"status": "failed", "sha": "c14eff0", "at": stamp,
                                        "detail": "health check returned 502"})
     store.set(autoideas.HEALTH_KEY, json.dumps([
-        {"key": "deploy:production", "severity": "error",
+        {"key": "deploy:production", "severity": "doctor",
          "text": "Deploy to production failed: health check returned 502 (fix: koi job run deploy)"},
-        {"key": "health:disk", "severity": "warn", "text": "Disk is 91% full (fix: koi cleanup)"}]))
+        {"key": "health:disk", "severity": "overdue", "text": "disk: 91% full (fix: koi cleanup)"}]))
 
     raw = usage_text(now)
     budget = SubscriptionBudget(cfg, store, fetch=lambda: usage.parse(raw, now))
