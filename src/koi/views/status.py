@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import textwrap
 
-from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, textfmt, times
+from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, relogin, textfmt, times
 from koi.board import CLOSED
 from koi.textfmt import plain
 from koi.views import events, notes as notes_view, usage as usage_view
@@ -241,6 +241,12 @@ def _screen(parts: list[str]) -> str:
     return "\n\n".join(p for p in parts if p)
 
 
+def sign_ins() -> list[str]:
+    """One block per paired phone that waits for its sign-in code (this machine, not a project)."""
+    return [textwrap.fill(f"{glance.symbol('you', textfmt.symbols())} {plain(r['text'])}", textfmt.width(),
+                          subsequent_indent="  ") for r in relogin.pending()]
+
+
 def _held(info: dict, alive: bool, paused: dict | None) -> str:
     """The word the next tickets wait for while a usage or spending limit is what slows koi."""
     if not alive or paused:
@@ -270,6 +276,7 @@ def render_all(projects: list[tuple], alive: bool, all_open: bool = False, readi
     # the same alert in several projects is about this machine: once, at the top
     common = [a for a in dict.fromkeys(a for w in warned for a in w) if many and sum(a in w for w in warned) > 1]
     top = [header("" if many else projects[0][0].name, alive, paused, info, bars, sum(map(len, mine)))]
+    top += sign_ins()
     if many:
         top += [problems([], [], common), usage_bars(bars) if claude else ""]
     blocks = []

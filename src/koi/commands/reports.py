@@ -348,12 +348,12 @@ def cmd_logs(args) -> int:
         head = feed.summary(run, shown)
         print(kv([("Run", run["id"]), ("Now" if run["status"] == "running" else "Status", head["phase"]), *head["facts"],
                   ("Started", when(run["started_at"]))]) + "\n")
-        print(feed.render(shown, run["id"]))
+        print(feed.render(shown, run["id"], full=args.full))
         return 0
     from koi.transcript import render
 
     print(kv([("Run", run["id"]), ("Ticket", run["ticket_id"]), ("Role", run["role"]), ("Model", run["model"] or "-"),
               ("Status", f"{run['status']}, {run['outcome'] or '-'}"), ("Cost", usd(run["cost_usd"])),
               ("Started", when(run["started_at"])), ("Ended", when(run["ended_at"]))]) + "\n")
-    print(render(path))
+    print(render(path, full=args.full))
     return 0

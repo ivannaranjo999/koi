@@ -29,10 +29,17 @@ class Notifier:
             print(f"[koi] {message}", file=sys.stderr, flush=True)
         if push and self.token and self.chat_ids:
             for chat in self.chat_ids:
-                self._send(chat, f"🐟 {message}")
+                self._send(chat, message)
+
+    def private(self, messages: list[str], skip: set[int]) -> None:
+        """Telegram only, for sign-in codes: never in the event log or on the terminal. `skip`: chats that have them."""
+        for chat in self.chat_ids if self.token else []:
+            if chat not in skip:
+                for message in messages:
+                    self._send(chat, message)
 
     def _send(self, chat_id: int, text: str) -> None:
-        data = urllib.parse.urlencode({"chat_id": chat_id, "text": text[:4000], "disable_web_page_preview": "true"})
+        data = urllib.parse.urlencode({"chat_id": chat_id, "text": f"🐟 {text}"[:4000], "disable_web_page_preview": "true"})
         req = urllib.request.Request(f"https://api.telegram.org/bot{self.token}/sendMessage", data=data.encode())
         try:
             with urllib.request.urlopen(req, timeout=15) as resp:

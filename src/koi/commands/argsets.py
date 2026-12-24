@@ -53,6 +53,7 @@ def _args_logs(s) -> None:
                       help="every event koi recorded, with its whole text, newest last (of TARGET when it is a ticket id)")
     only.add_argument("--raw", action="store_true",
                       help="every tool call as the agent sent it, instead of plain sentences")
+    s.add_argument("--full", action="store_true", help="what the agent thought in full, not one shortened line each")
     s.add_argument("-n", "--limit", type=int, default=15, metavar="N",
                    help="--list, --events: how many (default 15)")
     s.set_defaults(fn=cli.cmd_logs)

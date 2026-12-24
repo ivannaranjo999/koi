@@ -77,6 +77,7 @@ def test_script_disables_co_authored_by_trailer(tmp_path):
     assert settings["attribution"]["commit"] == ""
     assert settings["attribution"]["pr"] == ""
     assert settings["includeCoAuthoredBy"] is False
+    assert settings["showThinkingSummaries"] is True  # else thinking blocks arrive empty (T-394)
     assert args.index("--settings") < args.index("--allowedTools")  # variadic flag must come after
 
 

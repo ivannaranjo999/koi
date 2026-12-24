@@ -66,6 +66,7 @@ Click a title anywhere. You see one sentence on where the ticket is and why it w
 the full text, runs, transcripts, handoffs, cost, branch. Escape closes it.
 
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
+What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
 
 **Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
 **Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).
@@ -109,11 +110,29 @@ The dashboard listens on `127.0.0.1` only unless you opt in:
 koi dash --lan        # sets dashboard_lan on, restarts the container, prints the URL and a pairing code
 ```
 
-Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi dash devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
+Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi dash devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
 
-Or use the **Phone** button in the top bar of the computer: it has the LAN switch, **Pair a phone** (code and QR code), and the paired phones with Revoke and Revoke all.
+Or use the **Phone** button in the top bar of the computer: it has the LAN switch, **Pair a phone** (code and QR code), and the paired phones with Revoke and Revoke all. koi offers only addresses a phone can reach: Docker and virtual machine networks of the computer are left out.
 
-What is exposed: the same dashboard (Home, Board, tickets, actions, kAI) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request needs the paired-device cookie; the local port is unchanged.
+### When the phone is asked to pair again
+
+Some browsers drop the login although the phone is still paired. You do not need a new pairing: on the pairing page, under **Paired before? Sign in again**, press **Show me a code** (the phone's name is asked when the browser forgot that too). A 6-digit code appears on the computer (the **Phone** button, `koi status`) and in Telegram if koi uses it. Type it on the phone within 5 minutes.
+
+The code works only on the phone that asked, once, and dies after 5 wrong tries. The phone stays the same device with the same expiry, and its old login ends. A revoked or expired phone gets no code, and the page does not say so: pair it as a new phone. If a code appears and nobody asked for one, ignore it.
+
+To stay signed in:
+
+| Browser or mode | What happens to the login |
+| --- | --- |
+| Private tab, any browser | lost when the tab closes |
+| Brave with **Forget me when I close this site** (Shields) | lost when the site closes; turn it off for koi's address |
+| Clearing history or website data | lost |
+| Safari or Chrome, normal tab | kept until the pairing expires |
+| iPhone, **Share** → **Add to Home Screen** | koi opens as an app with its own storage: sign in once inside it |
+
+A link to koi on another website opens koi without the cookie (it is `SameSite=Strict`); the pairing page notices the valid login and goes on to the dashboard by itself.
+
+What is exposed: the same dashboard (Home, Board, tickets, actions, kAI) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request for data needs the paired-device cookie (`HttpOnly`, so no script can read it); without it a phone gets only the pairing page, its styles and icons. The local port is unchanged.
 
 **Risk: plain HTTP on Wi-Fi.** The connection is not encrypted. Anyone on the same network who can watch the traffic can steal the cookie and act as you, including starting work that spends your budget. Use it only on a network you trust (not a café or office guest Wi-Fi), and revoke devices you no longer use. Tailscale or self-signed HTTPS are possible future options. `koi doctor` warns while `dashboard_lan` is on.
 

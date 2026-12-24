@@ -50,6 +50,11 @@ def _load(path: Path) -> dict:
 def _save(path: Path, data: dict, now: float) -> None:
     data["codes"] = [c for c in data["codes"] if _num(c["expires"]) > now]
     data["devices"] = [d for d in data["devices"] if _num(d.get("expires")) > now]
+    write_private(path, data)
+
+
+def write_private(path: Path, data: dict) -> None:
+    """Write JSON atomically, readable by the owner only (mode 600)."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".devices-")
     try:
@@ -132,6 +137,21 @@ def check(token: str, now: float | None = None) -> dict | None:
             found["last_seen"] = now
             _save(path, data, now)
         return _public(found)
+
+
+def new_token(device_id: str, now: float | None = None) -> tuple[dict, str] | None:
+    """Give a paired device a new token and end its old one; the expiry stays. None when it is revoked or expired."""
+    now = time.time() if now is None else now
+    with _lock:
+        path = paths.devices_file()
+        data = _load(path)
+        found = next((d for d in data["devices"] if d["id"] == device_id and _num(d.get("expires")) > now), None)
+        if found is None:
+            return None
+        token = secrets.token_urlsafe(32)
+        found.update(token_hash=_hash(token), last_seen=now)
+        _save(path, data, now)
+        return _public(found), token
 
 
 def list_devices(now: float | None = None) -> list[dict]:

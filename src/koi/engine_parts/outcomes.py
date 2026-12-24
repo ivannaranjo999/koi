@@ -148,7 +148,7 @@ class OutcomesMixin:
                 f"out of turns {n + 1} times (limit {MAX_CONTINUATIONS} continuations)"
         if not text:
             try:
-                tail = "\n".join(transcript.render(out / "stream.jsonl").splitlines()[-40:])
+                tail = "\n".join(transcript.render(out / "stream.jsonl", thoughts=False).splitlines()[-40:])
             except Exception:
                 tail = ""
             self.board.add_handoff(tid, "coordinator", (
