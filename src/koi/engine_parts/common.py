@@ -12,7 +12,8 @@ from typing import Any, Iterable
 from koi import arch_review, brain as brain_mod
 from koi.board import Board, Ticket
 from koi.executors import Usage, parse_stream_json
-from koi.workflow import BUILD_ROLES, CODING_ROLES, END, PLAN_ROLES, Stage, Workflow, default_workflow, reachable  # noqa: F401
+from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
+from koi.workflow import PLAN_ROLES  # noqa: F401  (used by the mixins)
 
 
 def active_statuses(wf: Workflow) -> tuple[str, ...]:

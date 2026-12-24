@@ -1,6 +1,7 @@
 """The weekly architecture review through the engine, with a fake architect (T-474)."""
 
 import datetime as dt
+import json
 import re
 
 import pytest
@@ -131,6 +132,52 @@ def test_nothing_changed_since_the_last_review(twins):
     commit(twins.repo, "new.py", "x = 1\n")
     assert "filed" in e.architecture_review()
     assert e.board.tickets()[-1].touches == ["new.py"]  # only what changed since
+
+
+def close_all(e):
+    for c in e.board.tickets():
+        e.board.update(c.id, status="done")
+
+
+def test_a_repository_without_a_remote_skips_the_next_week(twins):
+    assert git("remote", cwd=twins.repo).strip() == ""
+    agent = Architect()
+    e = engine(twins, agent)
+    once(e)
+    assert "format_time" in agent.scan
+    assert e.store.get(arch_review.SHA_KEY) == git("rev-parse", "refs/heads/main", cwd=twins.repo).strip()
+    close_all(e)
+    before = len(e.board.tickets())
+    routines.report(e, arch_review.NAME, True, "filed", kind="ok")
+    state = routines.load_state(e, arch_review.NAME)
+    state["last_run"] = iso(8)
+    e.store.set(routines._key(arch_review.NAME), json.dumps(state))
+    e._architecture_review_safe()
+    assert len(e.board.tickets()) == before
+    assert row(e)["last_result"] == "nothing filed: no code file changed since the last review"
+
+
+@pytest.mark.parametrize("remote", [False, True])
+def test_the_review_looks_at_the_work_branch_not_the_release_branch(cfg, tmp_path, remote):
+    """The twins are only on the work branch: the scan and the stored commit must be that branch's."""
+    cfg.git.work_branch = "koi/dev"
+    git("checkout", "-q", "-b", "koi/dev", cwd=cfg.repo)
+    commit(cfg.repo, "clock.py", TWIN.format(name="format_time"))
+    commit(cfg.repo, "report.py", TWIN.format(name="time_text"))
+    tip = git("rev-parse", "HEAD", cwd=cfg.repo).strip()
+    git("checkout", "-q", "main", cwd=cfg.repo)
+    if remote:
+        git("init", "-q", "--bare", str(tmp_path / "origin.git"), cwd=cfg.repo)
+        git("remote", "add", "origin", str(tmp_path / "origin.git"), cwd=cfg.repo)
+        git("push", "-q", "origin", "main", "koi/dev", cwd=cfg.repo)
+    assert git("rev-parse", "main", cwd=cfg.repo).strip() != tip
+    agent = Architect()
+    e = engine(cfg, agent)
+    once(e)
+    assert "format_time" in agent.scan and "time_text" in agent.scan
+    assert e.store.get(arch_review.SHA_KEY) == tip
+    close_all(e)
+    assert "no code file changed" in e.architecture_review()
 
 
 def test_a_lost_commit_counts_as_no_review_yet(twins):

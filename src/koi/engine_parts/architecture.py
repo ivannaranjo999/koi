@@ -8,6 +8,10 @@ from pathlib import Path
 from koi import arch_review, archscan, gitops, routines
 from koi.board import Ticket, render
 
+# The run's own base (`_base_ref`: the work branch, local without a remote) as `gitops.prepare_workspace` names it in
+# every workspace. The host's name for it does not exist there.
+RUN_BASE = "refs/remotes/origin/main"
+
 
 class ArchitectureMixin:
     def _architecture_review_safe(self) -> None:
@@ -80,7 +84,7 @@ class ArchitectureMixin:
             return False
         try:
             (ctx / "architecture.md").write_text(
-                archscan.report(repo, self.store.get(arch_review.SHA_KEY), "refs/remotes/origin/main", self.cfg.code))
+                archscan.report(repo, self.store.get(arch_review.SHA_KEY), RUN_BASE, self.cfg.code))
             return True
         except Exception as e:  # noqa: BLE001
             self.store.event("stage_context_error", f"could not write the architecture scan: {e}", t.id)
@@ -106,6 +110,6 @@ class ArchitectureMixin:
             self.board.update(t.id, status="done", attempts=0, log=f"architect: nothing to clean up: {why}")
         self._decide("review", "cleanup" if found else "clean", why, t.id, {"run": run_id})
         self.notify(f"{t.id} “{t.title}”: {why}", t.id, kind="planned", push=False)
-        sha = gitops.git("rev-parse", "--verify", "-q", "refs/remotes/origin/main", cwd=workdir / "repo", check=False).strip()
+        sha = gitops.git("rev-parse", "--verify", "-q", RUN_BASE, cwd=workdir / "repo", check=False).strip()
         if sha:
             self.store.set(arch_review.SHA_KEY, sha)
