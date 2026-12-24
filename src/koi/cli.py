@@ -17,6 +17,7 @@ from koi.commands.daemon import (  # noqa: E402,F401
 )
 from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
+from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
 from koi.commands.tickets import (  # noqa: E402,F401
     _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, _skips_gate, _stops, cmd_set_status, cmd_retry,
     cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, cmd_edit,
