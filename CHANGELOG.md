@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- README quick start and docs/getting-started.md show the first run with Claude, Codex and your own model side by side, and say that only kAI needs Claude. A new end-to-end test plays a newcomer with only codex and one with only claude, from `install.sh` to a done ticket (T-504).
+- `koi system tool` (run by `install.sh`) creates `~/.koi/config/secrets.env` when it is missing, so the login step it prints names a file that exists before the first project (T-504).
 - Dashboard: *Add an existing repository* and *New project* ask which AI tool the project uses, with the one found on the machine koi runs on chosen, also when the dashboard runs in Docker; local-ai asks for its model and server address (T-503).
 - Dashboard: new top bar (project, status sentence, usage, pause/resume, stop, Phone, Board, kAI, theme) instead of the side navigation; Home and Board are the places and use the full width; phone pairing moved to a Phone dialog; Activity, Insights and Settings are under "Old pages" (T-477).
 - Internal: a scan without AI that lists often changed files, files growing past the size limit and functions that look built twice (`koi.archscan`), as a starting point for a coming weekly architecture review; nothing runs it yet (T-473).

@@ -28,8 +28,18 @@ Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents 
 
 ## Quick start
 
+First give koi the AI you use; you need only one of them:
+
+| Your AI | Set it up once |
+|---|---|
+| **Claude** (subscription) | run `claude setup-token`, then paste the token after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env` |
+| **Codex** | run `codex login`, or add `OPENAI_API_KEY=...` to `~/.koi/config/secrets.env` |
+| **Your own model** | `ollama pull qwen2.5-coder:14b`, then `koi config set local.model qwen2.5-coder:14b --global` ([local AI](docs/local-ai.md)) |
+
+Then, whichever you chose:
+
 ```sh
-koi system tool                   # your AI tool and how to log in to it (Claude: `claude setup-token`)
+koi system tool                   # shows your choice and its login step; `koi system tool codex` changes it
 koi project new habit-tracker --idea "A web app to track daily habits with streaks"
 #   or, in your own repo (an empty one works too):  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
@@ -38,7 +48,7 @@ open http://localhost:7777
 
 (`koi system image build` builds the agent image again if the installer skipped it because Docker was not running. More on the image, `koi init`, hand-edited tickets and the runners: [Getting started](docs/getting-started.md).)
 
-`koi init` asks which AI tool to use, registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI).
+`koi init` asks which AI tool to use, registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI). kAI itself runs only on Claude: without a Claude login, `koi init` asks a few short questions instead, and the team works without it.
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
 

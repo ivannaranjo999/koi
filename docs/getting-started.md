@@ -1,7 +1,31 @@
 # Getting started and upkeep
 
-Setup details after the [quick start](../README.md#quick-start): the agent image, `koi init`, updating and uninstalling.
+Setup details after the [quick start](../README.md#quick-start): the first run per AI tool, the agent image, `koi init`, updating and uninstalling.
 
+## First run: Claude, Codex or your own model
+
+You need one of the three. Only the first rows differ:
+
+| | Claude | Codex | Your own model (`local-ai`) |
+|---|---|---|---|
+| Install koi for it | `install.sh --tool claude` | `install.sh --tool codex` | `install.sh --tool local-ai` |
+| Before the first run | `claude setup-token`, then paste the token after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env` | `codex login`, or `OPENAI_API_KEY=...` in `~/.koi/config/secrets.env` | a running server with a model, e.g. `ollama pull qwen2.5-coder:14b` ([local AI](local-ai.md)) |
+| In your repository | `koi init --tool claude` | `koi init --tool codex` | `koi init --tool local-ai --local-model qwen2.5-coder:14b` |
+| CLI for `--runner local` | Claude Code | Codex CLI | Codex CLI (it drives your model) |
+| What koi reads your limits from | `/usage` of your subscription | none; optional `tool_limits` ([executors](executors.md)) | none, it costs nothing per run |
+| `koi init` opens kAI | yes (in Docker) | only with a Claude login | only with a Claude login |
+
+With `curl`, the option goes after `sh -s --`: `curl -fsSL .../install.sh | sh -s -- --tool codex`. The rest is the same for all three:
+
+```sh
+koi doctor                       # no check should fail
+koi idea "what you want built"
+koi up -d                        # the dashboard: http://localhost:7777
+```
+
+**kAI needs Claude.** The setup chat of `koi init` and `koi chat` run on Claude only. Without a Claude login `koi init` asks [short questions](#koi-init) instead and never asks for one; the agents, the dashboard and Telegram do not need it.
+
+## The agent image
 
 The agent image includes headless Chromium and `koi-shot`, so agents can check a UI they serve inside their container: `koi-shot http://localhost:8000 --size 390x844 --locale es-ES --click "#menu" --wait-for ".ready" --out out/shots/home.png` (add `--text` to print the visible text; `--scale` defaults to 0.5). Screenshots show CSS transitions and one-time animations already finished, so a panel opened with `--click` appears in its final place. Only `localhost`, `127.0.0.1`, `[::1]` and `file://` URLs are allowed. The uiux and tester roles use it to check UI changes at desktop and phone widths and save the PNGs under `out/shots/`. `koi system image build --no-browser` leaves it out (smaller image); `koi doctor` warns when the image has no browser. With the docker runner `koi doctor` also starts a throwaway container (`container start`, required; a broken Docker networking after a kernel update shows here with a hint) and, on Linux, warns when the running kernel has no modules in `/lib/modules` (`kernel modules`: reboot). A failed `docker run` is classified without AI (`src/koi/runner_health.py`): infrastructure problems raise `InfraError` instead of failing the ticket's run as its own fault. The image carries `koi.code` and `koi.browser` labels; `koi doctor`, `koi status` and the dashboard warn when it is older than the code or has no `koi.browser` label (run `koi system image build`). An image without that label (built before it existed) is not taken to have no browser: koi runs `koi-shot` in it once to find out (cached per image id; if docker gives no answer, the image is kept and the probe retried after 5 minutes). The check is cached for 60 s and silent without Docker. With the docker runner, the idle job `image_rebuild` (see `koi job`) rebuilds a stale image, or one without the `koi.browser` label, on its own, keeping its browser choice: it builds `<tag>-new`, then retags, so the old image works until the build succeeds; a failed build is logged and retried after the job gap. uiux and tester runs wait while such a rebuild is due; other roles proceed. The image installs only the agent CLIs you pick: `koi system image build --tools claude,codex` (build arg `KOI_TOOLS`; default: Claude Code only). `koi update` rebuilds with the same tools. A `runner.image` you built yourself is used as is and never rebuilt.
 
@@ -16,7 +40,7 @@ The agent image includes headless Chromium and `koi-shot`, so agents can check a
 | no terminal | the tool found here (claude first); when none is found, claude, and nothing is saved |
 | a choice is already saved, or the machine has projects | no question, nothing changes |
 
-An unknown tool name or an older release without the command gives a warning and the install goes on. Run `koi system tool` at any time to see the login step again, and `koi system tool NAME` to change the choice. Existing projects keep their tool, and the agent image never loses one.
+An unknown tool name or an older release without the command gives a warning and the install goes on. It also creates `~/.koi/config/secrets.env` (mode 600, no values), the file the login step names. Run `koi system tool` at any time to see the login step again, and `koi system tool NAME` to change the choice. Existing projects keep their tool, and the agent image never loses one.
 
 ### `koi init`
 
