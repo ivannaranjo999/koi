@@ -1,7 +1,13 @@
 // ---- Ticket view (T-480): title, a short description, one sentence on where it is and why it waits,
 // what it needs from you, proof and actions. Everything else is built only when "Details" is opened.
 // Ticket text, reasons and questions come from agents: they only go in through el() as text nodes.
-const clip = (text, max)=> text.length<=max ? text : text.slice(0, max).replace(/\s+\S*$/,"")+"…";
+// Shortened text keeps no half of a bold or code mark, so mdInline does not show it as raw text.
+function clip(text, max){
+  if (text.length<=max) return text;
+  let s = text.slice(0, max).replace(/\s+\S*$/,"");
+  for (const mark of ["`","**"]) if (s.split(mark).length%2===0){ const at = s.lastIndexOf(mark); s = s.slice(0, at)+s.slice(at+mark.length); }
+  return s+"…";
+}
 
 // The first paragraph under "## Goal", or else the first paragraph of the text (markdown, for mdInline).
 function shortAbout(body){

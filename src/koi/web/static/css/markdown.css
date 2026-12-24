@@ -17,7 +17,7 @@
 .md li.task>div{min-width:0;flex:1}
 .mdbox{flex:none;width:16px;height:16px;margin-top:3px;border:1px solid var(--muted);border-radius:4px;font-size:12px;line-height:14px;text-align:center;font-weight:700}
 .mdbox.on{color:var(--ok);border-color:var(--ok);background:var(--ok-bg)}
-.md code,.qtext code,.why code,.blocked code,.checklist code{font:.9em/1.45 var(--mono);background:var(--code);border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.md code,.about code,.qtext code,.why code,.blocked code,.checklist code{font:.9em/1.45 var(--mono);background:var(--code);border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
 .md pre code{font:inherit;background:none;border:0;padding:0}
 .md blockquote{border-left:3px solid var(--koi);padding:2px 0 2px var(--sp-3);color:var(--muted)}
 .md blockquote>:last-child{margin-bottom:0}
@@ -25,6 +25,7 @@
 .md .mdtable{overflow-x:auto;max-width:100%}
 .md .mdtable table{width:auto;min-width:50%;font-size:13px}
 .md .mdtable td,.md .mdtable th{padding:6px 10px;border:1px solid var(--line-soft);vertical-align:top;overflow-wrap:normal}
+.md .mdtable code{overflow-wrap:normal}
 .md .mdtable th{background:var(--panel);color:var(--text);font-weight:600}
 .md pre:focus-visible,.md .mdtable:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .prooffile .md{border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp-3);max-height:480px;overflow:auto;max-width:none}

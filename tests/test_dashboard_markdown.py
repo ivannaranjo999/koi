@@ -129,6 +129,16 @@ def test_odd_input_is_fast_and_never_fails():
     assert slow < 15000
 
 
+@needs_node
+def test_a_shortened_text_keeps_no_half_mark():
+    ticket = (assets.JS_DIR / "ticket.js").read_text()
+    clip = ticket[ticket.index("function clip("):ticket.index("// The first paragraph under")]
+    cut = lambda text, n: _run(f"(()=>{{ {clip}; return clip({json.dumps(text)}, {n}); }})()")
+    assert cut("one `two` **three four five**", 24) == "one `two` three four…"
+    assert cut("run `koi show T-1 --full` now", 16) == "run koi show…"
+    assert cut("`a` **b**", 40) == "`a` **b**"
+
+
 def test_the_ticket_view_and_questions_use_the_reader():
     js = {n: (assets.JS_DIR / n).read_text() for n in ("ticket.js", "questions.js", "holds.js")}
     assert "mdView(body)" in js["ticket.js"] and "mdView(h.text)" in js["ticket.js"] and "mdView(shown)" in js["ticket.js"]
