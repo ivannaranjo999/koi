@@ -48,8 +48,10 @@ esac
     return e, bin_, home, log
 
 
-def run(e):
-    return subprocess.run([SH, str(SCRIPT)], env=e, capture_output=True, text=True, timeout=60)
+def run(e, *args):
+    """Without a controlling terminal, so /dev/tty cannot be opened."""
+    return subprocess.run([SH, str(SCRIPT), *args], env=e, capture_output=True, text=True, timeout=60,
+                          stdin=subprocess.DEVNULL, start_new_session=True)
 
 
 def calls(log):
@@ -121,3 +123,91 @@ def test_git_required(env):
     (bin_ / "git").unlink()
     r = run(e)
     assert r.returncode != 0 and "git" in r.stderr
+
+
+# ------------------------------------------------------------------ the AI tool
+KOI_SHIM = """echo "koi $* [KOI_TOOLS=${KOI_TOOLS-unset}]" >> LOG
+[ "$1 $2" = "system tool" ] || exit 0
+[ -n "$TOOL_FAILS" ] && exit 2
+if [ -t 0 ]; then printf 'which tool? '; read -r a; echo "answer=$a" >> LOG; fi
+"""
+
+
+@pytest.fixture
+def koi_env(env):
+    e, bin_, home, log = env
+    shim(bin_ / "koi", KOI_SHIM.replace("LOG", str(log)))
+    shim(bin_ / "uv", f'mkdir -p "$HOME/.local/bin"\ncp {bin_}/koi "$HOME/.local/bin/koi"\n')
+    return e, log
+
+
+def koi_calls(log):
+    return [c for c in calls(log) if c.startswith(("koi", "answer"))]
+
+
+@pytest.mark.parametrize("variable, args, tools", [
+    ("codex", [], "codex"), ("codex,claude", [], "codex,claude"), (None, ["--tool", "codex"], "codex"),
+    (None, ["--tool=local-ai"], "local-ai"), ("claude", ["--tool", "codex"], "codex"),  # the option wins
+])
+def test_a_named_tool_reaches_the_command_and_the_image(koi_env, variable, args, tools):
+    e, log = koi_env
+    if variable:
+        e["KOI_TOOLS"] = variable
+    r = run(e, *args)
+    assert r.returncode == 0, r.stderr
+    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS={tools}]" for c in (f"system tool {tools}", "image build", "doctor")]
+
+
+def test_no_choice_and_no_terminal(koi_env):
+    e, log = koi_env
+    r = run(e)
+    assert r.returncode == 0 and "tty" not in r.stderr
+    assert koi_calls(log) == [f"koi {c} [KOI_TOOLS=]" for c in ("system tool", "image build", "doctor")]
+
+
+def test_an_older_koi_without_the_command_still_installs(koi_env):
+    e, log = koi_env
+    e.update(TOOL_FAILS="1", KOI_TOOLS="codex")
+    r = run(e)
+    assert r.returncode == 0 and "no AI tool was chosen" in r.stderr
+    assert "koi image build [KOI_TOOLS=]" in calls(log)
+
+
+@pytest.mark.parametrize("args", [["--bogus"], ["codex"], ["--tool"], ["--tool", ""], ["--tool="]])
+def test_wrong_options_stop_before_installing(koi_env, args):
+    e, log = koi_env
+    r = run(e, *args)
+    assert r.returncode == 1 and "usage: install.sh [--tool" in r.stderr and calls(log) == []
+
+
+def test_without_docker_the_later_command_keeps_the_tools(koi_env, env):
+    e, log = koi_env
+    (env[1] / "docker").unlink()
+    r = run(e, "--tool", "codex,claude")
+    assert "KOI_TOOLS=codex,claude koi system image build" in r.stderr
+
+
+def test_curl_pipe_sh_asks_once_in_a_terminal(koi_env):
+    """stdin is the script, the answer comes from the controlling terminal."""
+    pty = pytest.importorskip("pty")
+    e, log = koi_env
+    pid, fd = pty.fork()
+    if pid == 0:  # pragma: no cover - the child
+        script = os.open(SCRIPT, os.O_RDONLY)
+        os.dup2(script, 0)
+        os.execve(SH, [SH], e)
+    seen, sent = b"", False
+    while True:
+        try:
+            data = os.read(fd, 4096)
+        except OSError:
+            break
+        if not data:
+            break
+        seen += data
+        if not sent and b"which tool?" in seen:
+            os.write(fd, b"codex\n")
+            sent = True
+    assert os.waitstatus_to_exitcode(os.waitpid(pid, 0)[1]) == 0, seen
+    os.close(fd)
+    assert [c.split(" [")[0] for c in koi_calls(log)] == ["koi system tool", "answer=codex", "koi image build", "koi doctor"]

@@ -1,7 +1,7 @@
 """Which AI tool a new project gets: the flag, else one question, else what this machine has.
 
-Used by `koi init`, `koi project add` and `koi project new`. Nothing here writes a file. The only network call asks the
-`local-ai` server for its model list; no key is sent or shown."""
+Used by `koi init`, `koi project add`, `koi project new` and `koi system tool`. Nothing here writes a file. The only
+network call asks the `local-ai` server for its model list; no key is sent or shown."""
 
 from __future__ import annotations
 
@@ -39,6 +39,15 @@ def _models(url: str, probe: Probe | None) -> list[str] | None:
         return None
 
 
+def parse_names(text: str) -> list[str]:
+    """`codex,claude` -> ["codex", "claude"]; raises ValueError for a tool koi does not know."""
+    names = list(dict.fromkeys(n.strip().lower() for n in text.split(",") if n.strip()))
+    for name in names:
+        if name not in choices():
+            raise ValueError(f"unknown AI tool {name!r}; koi knows {', '.join(choices())}")
+    return names
+
+
 def detected(which: Which | None = None, probe: Probe | None = None, url: str | None = None) -> list[str]:
     """The choices this machine has: their CLI is on PATH; for `local-ai` its server answers (codex alone is not enough)."""
     def here(tool: str) -> bool:
@@ -60,11 +69,11 @@ def default(found: list[str], machine: str = "") -> str:
     return machine or suggest(found) or executors.DEFAULT
 
 
-def ask(found: list[str], preset: str, input_fn=None) -> str:
+def ask(found: list[str], preset: str, input_fn=None, what: str = "this project") -> str:
     names = choices()
     here = f"found here: {', '.join(found)}" if found else "none found here"
     while True:
-        answer = prompt.ask(f"AI tool for this project: {', '.join(names)} ({here})", preset, input_fn).lower()
+        answer = prompt.ask(f"AI tool for {what}: {', '.join(names)} ({here})", preset, input_fn).lower()
         if answer in names:
             return answer
         print(f"  please answer one of: {', '.join(names)}")
