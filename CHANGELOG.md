@@ -3,6 +3,7 @@
 ## Unreleased
 
 - House rules per project: `koi rule add NAME "TEXT"` (also `ls`, `edit`, `rm`) keeps a short list of rules every change must follow. Every agent reads them, and the reviewer sends a change that breaks one back with the rule's name in the ticket log (docs/roles.md#house-rules) (T-471).
+- Wording: help, settings help and docs say AI tool / agent / model where the text is not about Claude; a failed login of a run on another tool (codex, local-ai) names that tool (T-433).
 
 ## v0.12.1 (2026-12-24)
 - One agent per file in new projects: `limits.max_same_file` now starts at 1, so tickets run in parallel only when they touch different files, and `koi ls` says which file a ticket waits for and who has it (`waits: src/a.py (T-003 has it first)`). In every project a ticket in Merging now keeps its files until it has merged (with `git.auto_merge: false`: until you merge it), and tickets linked with `ships_with` never wait for each other. Existing projects keep their limit (3 unless set); opt in with `koi config set limits.max_same_file 1` (T-389).

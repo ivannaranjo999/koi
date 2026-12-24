@@ -12,6 +12,7 @@ from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, pa
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
+from koi.executors.credentials import login_help
 from koi.runners import RunSpec
 from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, RUN_COPIES, _now, limit_hit, read_result
 
@@ -132,12 +133,12 @@ class RunsMixin:
         if stats.api_error in ("no_credential", "authentication_failed", "invalid_credential") or (
                 stats.is_error and "not logged in" in stats.text.lower()):
             self.store.update_run(run["id"], status="interrupted", outcome="no_credential")
-            self.board.update(tid, log=f"{role}: run {run['id']} could not log in to Claude")
+            who, fix = login_help(run["tool"] or "claude", self.cfg.billing.mode,
+                                  f"{paths.secrets_env()} (or {self.cfg.env_path} for this project only)")
+            self.board.update(tid, log=f"{role}: run {run['id']} could not log in to {who}")
             self.store.set("paused", "1")
-            need = "ANTHROPIC_API_KEY" if self.cfg.billing.mode == "api" else "CLAUDE_CODE_OAUTH_TOKEN (run `claude setup-token`)"
-            self.notify(f"Agents can't log in to Claude. koi is paused. Add {need} to {paths.secrets_env()} "
-                        f"(or {self.cfg.env_path} for this project only), "
-                        "restart koi and run `koi resume`.", kind="error")
+            self.notify(f"Agents can't log in to {who}. koi is paused. {fix}, restart koi and run `koi resume`.",
+                        kind="error")
             return
 
         hit = limit_hit(stats, out)

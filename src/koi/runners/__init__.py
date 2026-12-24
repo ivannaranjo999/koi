@@ -15,7 +15,7 @@ from koi.config import Config
 #   repo/   git checkout the agent works in
 #   ctx/    read-only context: ticket.md, handoffs/, project-summary.md, diff.patch, prompt.md, system.md, run.sh
 #   out/    agent output: handoff.md, result.json, tickets/, project-summary.md; plus stream.jsonl, stderr.log, exit_code
-#   home/   HOME for the agent (Claude Code state)
+#   home/   HOME for the agent (the agent tool's state)
 
 
 @dataclass

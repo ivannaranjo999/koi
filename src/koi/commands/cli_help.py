@@ -92,7 +92,7 @@ def _with_verbs(fn, to_handler: dict[str, str], field: str = "action"):
 def top_help() -> str:
     """`koi -h`: the grouped command list, like docker's."""
     width = max(len(n) for _, rows in SECTIONS for n, _ in rows)
-    out = ["Usage:  koi [-p PROJECT] COMMAND [ARGS]", "", "A self-hosted software team of Claude Code agents.", ""]
+    out = ["Usage:  koi [-p PROJECT] COMMAND [ARGS]", "", "A self-hosted software team of AI coding agents (Claude Code, Codex, ...).", ""]
     for title, rows in SECTIONS:
         out.append(f"{title}:")
         out += [f"  {name:<{width}}  {text}" for name, text in rows]

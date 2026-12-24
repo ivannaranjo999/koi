@@ -2,9 +2,9 @@
 
 [![tests](../../actions/workflows/tests.yml/badge.svg)](../../actions/workflows/tests.yml)
 
-> A self-hosted software team of Claude Code agents, run by an AI project manager.
+> A self-hosted software team of AI coding agents (Claude Code, Codex, …), run by an AI project manager.
 
-You bring the ideas; koi's team makes them real. A builder takes each idea to a checked branch in a container, a small review reads the diff, and koi merges it by itself and updates the docs. With `workflow: standard`, a planner, programmer, reviewer and tester each take a step instead. It works on several projects at once, shows everything in a local dashboard, picks the lightest Claude model that can do each job, and pauses and resumes around your usage limits or API budget.
+You bring the ideas; koi's team makes them real. A builder takes each idea to a checked branch in a container, a small review reads the diff, and koi merges it by itself and updates the docs. With `workflow: standard`, a planner, programmer, reviewer and tester each take a step instead. It works on several projects at once, shows everything in a local dashboard, picks the lightest model of your agent tool that can do each job, and pauses and resumes around your usage limits or API budget.
 
 ```
 idea ──► builder ──► diff review ──► merge (checks run) ──► main
@@ -76,7 +76,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 
 ## Safety
 
-Agents work in isolated checkouts and never push. The coordinator saves their work to a `koi/T-…` branch. Only after review and tests pass does it push that branch and open a PR (or send you a compare link). **You merge.** Agents get only the Claude credential, never your GitHub token.
+Agents work in isolated checkouts and never push. The coordinator saves their work to a `koi/T-…` branch. Only after review and tests pass does it push that branch and open a PR (or send you a compare link). **You merge.** Agents get only their AI tool's credential, never your GitHub token.
 
 ## License
 
