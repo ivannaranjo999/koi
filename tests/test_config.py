@@ -187,3 +187,8 @@ def test_unquoted_off_loads_as_off(tmp_path):
     assert _load_yaml(tmp_path, "issues:\n  mode: off\n").issues.mode == "off"
     with pytest.raises(ValueError):
         _load_yaml(tmp_path, "proof:\n  mode: on\n")
+
+
+def test_architecture_review_is_on_without_the_key_and_can_be_turned_off(tmp_path):
+    assert _load_yaml(tmp_path, "tool: claude\n").architecture_review.enabled is True
+    assert _load_yaml(tmp_path, "architecture_review: {enabled: false}\n").architecture_review.enabled is False

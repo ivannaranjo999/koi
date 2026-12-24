@@ -16,6 +16,7 @@ PERSON_KINDS = ("human", "approve")  # a ticket there waits for a person: no run
 WHENS = ("all", "design")  # which tickets an approve stage asks about (`when`)
 CODING_ROLES = ("programmer", "uiux")  # the roles a ticket can have
 BUILD_ROLES = CODING_ROLES + ("builder",)  # the roles whose runs write code on the ticket's branch
+PLAN_ROLES = ("planner", "architect")  # the roles that only read the code and may file tickets: no branch
 MODELS = ("auto", "small", "medium", "large")
 END = "done"
 NEEDS_HUMAN = "needs_human"

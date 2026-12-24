@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Weekly architecture review: once a week one strong-model run (new role `architect`) looks at the whole code for things built twice, rules applied in only one of two places and growing files, and files at most one cleanup ticket; it may also propose house rules. **It uses tokens.** The first one runs a week after this update; `koi job run architecture_review` starts one now, `koi config set architecture_review.enabled false` turns it off (docs/routines.md#weekly-architecture-review) (T-474).
+
 ## v0.12.3 (2026-12-24)
 
 - Everything the old dashboard pages do now has a command that needs no editor: `koi workflow set --from FILE` and `koi workflow show --yaml`, `koi role show NAME` and `koi role set NAME --from FILE` (`-` = standard input), `koi logs --list`, `koi show summary`; `koi show release` also lists the tickets that wait for a release. kAI can use them all (T-476).

@@ -164,7 +164,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 proof: tuple[str, str] | None = None, has_data: bool = False,
                 data_is_original: bool = False, app_url: str | None = None,
                 commands: Sequence[str] | None = None,
-                knowledge: Sequence[knowledge_mod.Copy] = (), house_rules: bool = False) -> str:
+                knowledge: Sequence[knowledge_mod.Copy] = (), house_rules: bool = False,
+                has_scan: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     lines += _knowledge_lines(knowledge, root)  # nothing without sources: the prompt stays byte for byte
@@ -187,6 +188,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if has_code_skeleton:
         lines.append(f"- Code skeleton of the files this ticket touches: {root}/ctx/skeleton.md "
                      "(names and line numbers; open a file only for the bodies you need)")
+    if has_scan:  # only for the architect: other prompts stay byte for byte
+        lines.append(f"- Architecture scan, where to start looking: {root}/ctx/architecture.md")
     if has_attention:
         lines.append(f"- Brain items needing attention: {root}/ctx/brain-attention.md; mention the ones you fixed "
                      "in your handoff.")
@@ -264,4 +267,6 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if role in ("planner", "builder"):  # the working directory is repo/, so the paths must be absolute
         lines.append(f"- {root}/out/tickets/*.md (only if you split the work)")
         lines.append(f"- {root}/out/project-summary.md (only if it is missing or out of date)")
+    elif role == "architect":
+        lines.append(f"- {root}/out/tickets/01-cleanup.md (only if you found something worth fixing; never a second file)")
     return "\n".join(lines) + "\n"

@@ -14,7 +14,7 @@ from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
 from koi.executors.credentials import login_help
 from koi.runners import RunSpec
-from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, RUN_COPIES, _now, limit_hit, read_result
+from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, PLAN_ROLES, RUN_COPIES, _now, limit_hit, read_result
 
 
 RUN_DIR = re.compile(r"^(\d{5,})-")
@@ -167,7 +167,7 @@ class RunsMixin:
             return
 
         ok = not stats.is_error and result.get("status") == "success"
-        bad_tickets = agent_output.check_tickets(out) if ok and (role == "planner" or (role == "builder" and t.origin == "backlog")) else None
+        bad_tickets = agent_output.check_tickets(out) if ok and (role in PLAN_ROLES or (role == "builder" and t.origin == "backlog")) else None
         if bad_tickets:
             ok = False
         out_of_turns = False
@@ -201,7 +201,7 @@ class RunsMixin:
         elif result.get("status") == "needs_human":
             qs = result.get("questions") or []
             why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
-            if role == "planner" or result.get("human_only"):
+            if role in PLAN_ROLES or result.get("human_only"):
                 self._needs_human(t, why)
             else:
                 self._replan(t, why)
@@ -218,6 +218,8 @@ class RunsMixin:
                 self._after_coding(t, result, workdir, run["id"])
             elif role == "planner":
                 self._after_planner(t, result, workdir)
+            elif role == "architect":
+                self._after_architect(t, result, workdir, run["id"])
             elif role == "reviewer":
                 self._after_reviewer(t, result, workdir)
             elif role == "tester":

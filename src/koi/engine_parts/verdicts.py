@@ -7,7 +7,7 @@ from koi import needs
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
-from koi.engine_parts.common import BUILD_ROLES, build_role, MAX_INFRA_FAILURES
+from koi.engine_parts.common import BUILD_ROLES, build_role, MAX_INFRA_FAILURES, PLAN_ROLES
 
 
 class VerdictsMixin:
@@ -154,7 +154,7 @@ class VerdictsMixin:
         self.board.update(t.id, last_failure=str(reason)[:200])
         if attempts >= self.cfg.limits.max_attempts:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed: {reason}")
-            if role == "planner":
+            if role in PLAN_ROLES:  # nobody plans for them
                 self._needs_human(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
             else:
                 self._replan(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")

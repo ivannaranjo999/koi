@@ -1,6 +1,7 @@
-"""The routines registry: one read-only list of everything koi does without an AI.
+"""The routines registry: one read-only list of everything koi does on its own.
 
-Pure logic, no AI. `overview` describes every idle job (`koi.jobs`) and every engine routine (brain upkeep, daily
+Pure logic, no AI (only the weekly architecture review files a ticket that an agent then works on).
+`overview` describes every idle job (`koi.jobs`) and every engine routine (brain upkeep, daily
 digest, weekly overhead line, release check, branch refresh, test sweep, ...) with its schedule, whether it is on
 (and if not, why and which setting turns it on), when it last ran and when it should run next. Engine routines
 write their outcome with `report` (store key `routine:<name>`, JSON); jobs keep their own `job:<name>` state.
@@ -14,7 +15,7 @@ import json
 from dataclasses import dataclass
 from typing import Callable
 
-from koi import deploy_jobs, jobs, remote_data_jobs
+from koi import arch_review, deploy_jobs, jobs, remote_data_jobs
 
 CHIPS = ("ok", "off", "failing", "never ran", "overdue")
 GRACE_HOURS = 1.0  # overdue = next run passed by more than half the interval plus this
@@ -31,6 +32,7 @@ class Routine:
     runnable: bool = False  # safe to start by hand (`run`)
     kinds: tuple[str, ...] = ()  # store event kinds this routine writes (for `history`)
     interval_fn: Callable | None = None  # interval_fn(cfg) -> hours; only for next_run (never overdue/never ran)
+    since_key: str = ""  # store key: when koi could first run it; the first run is one interval later, not at once
 
 
 def _on(why: str, key: str | None):
@@ -80,6 +82,10 @@ def _image(cfg):
     return True, "on: docker runner and the image_rebuild job", "jobs.disabled"
 
 
+def _architecture(cfg):
+    return _flag(cfg.architecture_review.enabled, "architecture_review.enabled", "on: architecture_review.enabled")
+
+
 ROUTINES: list[Routine] = [
     Routine("brain_upkeep", "Brain upkeep and code skeleton", "every tick while paused, and after each merge "
             "(at most every 10 min, only when HEAD changed)", _brain, runnable=True, kinds=("brain_maint", "brain_error")),
@@ -87,6 +93,9 @@ ROUTINES: list[Routine] = [
             "happened (so no fixed interval)", _on("always on", None), kinds=("digest", "digest_failed")),
     Routine("weekly_overhead", "Weekly overhead line in the brain log", "every 7 days", _brain,
             every_hours=168, kinds=("overhead_weekly_failed",)),
+    Routine(arch_review.NAME, "Weekly architecture review (uses tokens)", "every 7 days: files a review ticket for one "
+            "strong-model run, unless no code changed or the last review is still open", _architecture,
+            every_hours=arch_review.EVERY_HOURS, runnable=True, kinds=(arch_review.NAME,), since_key=arch_review.SINCE_KEY),
     Routine("auto_release", "Release check and automatic release", "each tick (releases only when the work "
             "branch or the merged tickets changed)", _release, kinds=("release_check", "release_check_error", "release_failed")),
     Routine("branch_refresh", "Refresh in-flight ticket branches", "after a merge and once after a restart",
@@ -243,13 +252,15 @@ def overview(engine, now=None) -> list[dict]:
         st = load_state(engine, r.name)
         last = _parse(st.get("last_run"))
         step = _step(r, engine.cfg)
-        nxt = last + dt.timedelta(hours=step) if last and step else None
+        start = (_parse(engine.store.get(r.since_key)) or now) if r.since_key else since
+        begin = last or (start if r.since_key else None)
+        nxt = begin + dt.timedelta(hours=step) if begin and step else None
         out.append({"name": r.name, "title": r.title, "kind": "routine", "schedule": r.trigger, "enabled": on,
                     "reason": reason, "setting": setting, "running": False, "last_run": st.get("last_run"),
                     "next_run": _iso(nxt) if nxt and on else None, "last_result": st.get("last_result"),
                     "last_ok": st.get("last_ok"), "last_error": st.get("last_error"),
                     "duration_s": st.get("duration_s"), "runnable": r.runnable,
-                    "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, r.every_hours, since, now)})
+                    "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, r.every_hours, start, now)})
     return out + deploy_jobs.rows(engine.cfg, engine.store) + remote_data_jobs.rows(engine.cfg, engine.store)
 
 
@@ -296,4 +307,6 @@ def run(engine, name: str, running: bool | None = None) -> str:
         res = engine.brain_housekeeping(force=True)
         return "brain upkeep did not run (brain.enabled is false)" if res is None else (
             f"brain upkeep: fixed {len(res['fixed'])}, attention {len(res['attention'])}")
+    if name == arch_review.NAME:
+        return engine.architecture_review()
     raise ValueError(f"{name} is not safe to run by hand")

@@ -21,7 +21,7 @@ from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
-from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now, building_status
+from koi.engine_parts.common import BUILD_ROLES, PLAN_ROLES, RUN_COPIES, _now, building_status
 
 
 class RunStartMixin:
@@ -113,7 +113,7 @@ class RunStartMixin:
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
 
             branch = None
-            if role != "planner":
+            if role not in PLAN_ROLES:
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = self._base_ref(t)
             existing = t.meta.get("branch")
@@ -169,6 +169,7 @@ class RunStartMixin:
                     shutil.rmtree(ctx / "skeleton", ignore_errors=True)
                     self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
             has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
+            has_scan = self._write_architecture(t, role, ctx, workdir / "repo")
             if role in ("reviewer", "tester"):
                 try:
                     proof.copy_latest(paths.proofs_dir(self.cfg.name) / t.id, ctx / "proof")
@@ -233,7 +234,7 @@ class RunStartMixin:
                                     knowledge=notes, house_rules=has_rules, has_data=has_data,
                                     data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
                                     app_url=spec.app_url if spec.app_command else None,
-                                    has_stages=has_stages, has_code_skeleton=has_code_skeleton,
+                                    has_stages=has_stages, has_code_skeleton=has_code_skeleton, has_scan=has_scan,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     skills=[(s.name, s.description) for s in run_skills], browser=browser,
