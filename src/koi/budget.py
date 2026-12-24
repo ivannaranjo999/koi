@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-from koi import live_usage
+from koi import glance, live_usage
 from koi import usage as usage_mod
 from koi.config import Config
 from koi.store import Store
@@ -62,8 +62,7 @@ def pace_lines(u: usage_mod.Usage, cfg: Config, now: dt.datetime | None = None) 
             continue
         elapsed = (1 - left / WEEK_SECONDS) * 100
         ahead = w.pct - elapsed
-        out.append(f"week: {w.pct:.0f}% used, {elapsed:.0f}% passed, {ahead:.0f} "
-                   f"ahead "
+        out.append(f"week: {w.pct:.0f}% used, {elapsed:.0f}% passed, {ahead:.0f} ahead "
                    f"(limit +{cfg.billing.pace_week_slow * 100:.0f})")
     return out
 
@@ -125,21 +124,22 @@ class SubscriptionBudget:
         return g
 
     def windows_info(self, u: usage_mod.Usage) -> list[dict]:
-        """Each window for the speed details panel: used %, % of the window passed, points ahead and the bands."""
+        """Each window for the speed details panel: used %, % of the window passed, points ahead, the bands and
+        `state` (ok | slow | stop), judged on the exact numbers and the same lines as `_gate`."""
         b, now = self.cfg.billing, self.clock()
+        stop_at = (1 - b.reserve_for_me) * 100
         out = []
         for name, w, length, full, slow in ([("session", u.session, SESSION_SECONDS, PACE_MARGIN, PACE_MARGIN + PACE_SLOW_BAND)]
                                             if u.session else []) + [
                 ("week", w, WEEK_SECONDS, b.pace_week_full, b.pace_week_slow) for w in u.weeks]:
-            passed = ahead = None
-            if w.resets is not None:
-                left = (w.resets - now).total_seconds()
-                if 0 < left <= length:
-                    passed = round((1 - left / length) * 100)
-                    ahead = round(w.pct - passed)
-            out.append({"name": name, "pct": round(w.pct), "passed": passed, "ahead": ahead,
-                        "full": round(full * 100), "slow": round(slow * 100),
-                        "resets": w.resets.isoformat() if w.resets else None})
+            left = (w.resets - now).total_seconds() if w.resets else 0
+            passed = (1 - left / length) * 100 if 0 < left <= length else None
+            exact = {"name": name, "pct": w.pct, "ahead": None if passed is None else w.pct - passed,
+                     "full": full * 100, "slow": slow * 100, "resets": w.resets.isoformat() if w.resets else None}
+            state = glance.window_state(exact, stop_at, max(stop_at - b.slow_band * 100, 0), b.pace in ("even", name))
+            out.append({**exact, "pct": round(w.pct), "passed": None if passed is None else round(passed),
+                        "ahead": None if passed is None else round(w.pct - round(passed)),
+                        "full": round(full * 100), "slow": round(slow * 100), "state": state})
         return out
 
     def _gate(self, fresh: bool = False) -> Gate:

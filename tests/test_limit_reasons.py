@@ -4,7 +4,7 @@ import json
 import threading
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
-from koi import limit_reasons, ops, queue, speed
+from koi import limit_reasons, ops, queue, speed, textfmt
 from koi.budget import Gate
 from koi.supervisor import Supervisor
 from koi.views import status as status_view
@@ -55,7 +55,8 @@ def test_status_names_the_role_limits(cfg):
     assert info["settings"] == ["roles.planner.max_parallel", "roles.programmer.max_parallel", "billing.max_parallel"]
 
 
-def test_every_surface_names_the_same_limit(cfg):
+def test_every_surface_names_the_same_limit(cfg, monkeypatch):
+    monkeypatch.setattr(textfmt, "width", lambda: 200)  # the wording, not how the table wraps it
     e = _role_limited(cfg)
     short, want = "3 of 5 agents: role limits, 5 tickets wait.", "Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)"
     snap = _snap(e)
