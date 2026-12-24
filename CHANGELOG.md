@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `koi doctor` and the NEXT STEPS of `koi init` check and name only the AI tools the project uses: a codex or local-ai project gets no Claude warnings and is told how to log in to, install or start its own tool. A missing CLI or login of the project's own tool now fails the doctor (T-501).
+
 ## v0.12.2 (2026-12-24)
 
 - Wording: help, settings help and docs say AI tool / agent / model where the text is not about Claude; a failed login of a run on another tool (codex, local-ai) names that tool (T-433).

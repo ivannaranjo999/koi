@@ -19,7 +19,8 @@ from koi import budget, codesize, gitops, migrate, paths, usage
 from koi import config as config_mod
 from koi.config import Config
 from koi.mcp_doctor import check_mcp  # noqa: F401 - re-exported
-from koi.tool_doctor import check_tools, check_versions, tools_in_use  # noqa: F401 - re-exported
+from koi.tool_doctor import (check_claude_cli, check_credentials, check_tools, check_versions,  # noqa: F401 - re-exported
+                             tools_in_use)
 
 
 @dataclass
@@ -29,6 +30,8 @@ class Check:
     detail: str = ""
     fix: str = ""
     required: bool = True
+    tool: str = ""  # the AI tool this check is about; with `need` it makes a NEXT STEPS entry (koi.wizard)
+    need: str = ""  # what the tool misses when not ok: cli | login | server | other (`fix` is the step)
 
     @property
     def status(self) -> str:
@@ -89,10 +92,7 @@ def check_repo(cfg: Config) -> list[Check]:
 
 def check_runner(cfg: Config) -> list[Check]:
     if cfg.runner.kind == "local":
-        found = shutil.which("claude")
-        ver = _claude_version(["claude", "--version"]) if found else None
-        return [Check("claude CLI", bool(found), ("found on PATH" + (f", {ver}" if ver else "")) if found else "not on PATH",
-                      "install Claude Code (https://claude.com/claude-code) and make sure `claude` is on PATH")]
+        return check_claude_cli(cfg)
     proc = _run(["docker", "info"])
     if proc is None or proc.returncode != 0:
         return [Check("docker", False, "not reachable", "install/start Docker and make sure your user can run `docker info`")]
@@ -121,18 +121,6 @@ def check_runner(cfg: Config) -> list[Check]:
         out.append(Check("browser", shot is not None, shot or "koi-shot (headless Chromium) is not in the image",
                          "run `koi system image build` (without --no-browser)", required=False))
     return out
-
-
-def check_credentials(cfg: Config) -> list[Check]:
-    env_file = paths.secrets_env()
-    if cfg.billing.mode == "api":
-        var = "ANTHROPIC_API_KEY"
-        need = True
-    else:
-        var = "CLAUDE_CODE_OAUTH_TOKEN"
-    present = bool(cfg.secret(var))
-    return [Check(f"credentials ({var})", present, "set" if present else "missing",
-                  f"add {var}=... to {env_file} (or {cfg.env_path} for this project only)" + (" (get it with `claude setup-token`)" if var == "CLAUDE_CODE_OAUTH_TOKEN" else ""))]
 
 
 def check_env_perms(cfg: Config) -> list[Check]:
