@@ -10,8 +10,10 @@ from koi.executors import Needs, Usage, parse_stream_json, register
 
 # Commits are authored by plain "koi" (no Co-Authored-By trailer). Empty attribution hides the trailer in
 # current Claude Code; includeCoAuthoredBy covers older versions. Passed as a flag so it applies in both runners.
-NO_ATTRIBUTION_SETTINGS = json.dumps(
-    {"attribution": {"commit": "", "pr": ""}, "includeCoAuthoredBy": False}, separators=(",", ":"))
+# showThinkingSummaries: without it `claude -p` streams thinking blocks with an empty text (T-394). A setting, not the
+# hidden --thinking-display flag, because an older CLI ignores a setting it does not know but stops at an unknown flag.
+RUN_SETTINGS = json.dumps(
+    {"attribution": {"commit": "", "pr": ""}, "includeCoAuthoredBy": False, "showThinkingSummaries": True}, separators=(",", ":"))
 
 
 class ClaudeExecutor:
@@ -33,7 +35,7 @@ class ClaudeExecutor:
             "--strict-mcp-config",
             "--setting-sources", "project",  # only the repo's own .claude/ settings, never the user's
             "--add-dir", f"{root}/ctx", f"{root}/out", *(f"{root}/{d}" for d in spec.read_dirs),  # else reading the ticket or writing the result is refused
-            "--settings", NO_ATTRIBUTION_SETTINGS,  # before --allowedTools (variadic)
+            "--settings", RUN_SETTINGS,  # before --allowedTools (variadic)
         ]
         if spec.effort:
             args += ["--effort", spec.effort]

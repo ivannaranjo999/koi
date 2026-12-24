@@ -9,9 +9,10 @@
 .feed{list-style:none;margin:0;padding:0}
 .feed li{overflow-wrap:anywhere}
 .feed .say{margin:var(--sp-4) 0 var(--sp-2);font-size:var(--fs-lg);line-height:1.5;white-space:pre-wrap}
-.feed .act,.feed .end{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-3);padding:2px 0 2px var(--sp-3);border-left:2px solid var(--line);color:var(--muted);font-size:var(--fs-md)}
+.feed .act,.feed .think,.feed .end{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-3);padding:2px 0 2px var(--sp-3);border-left:2px solid var(--line);color:var(--muted);font-size:var(--fs-md)}
 .feed .what{flex:0 1 auto;min-width:0}
 .feed .now .what{color:var(--run)}
+.feed .think .what{font-style:italic}
 .feed .end{margin-top:var(--sp-4);color:var(--text);font-weight:600}
 .feed .err{border-left-color:var(--bad)}
 .feed .err .what,.feed .errwhy{color:var(--bad)}
@@ -23,7 +24,7 @@
 .runfeed .newest{position:sticky;bottom:0;display:block;margin:var(--sp-3) auto 0;min-height:var(--tap);border-color:var(--koi)}
 .runfeed [hidden]{display:none}
 @media (max-width:700px){
-  .feed .act{align-items:center}
+  .feed .act,.feed .think{align-items:center}
   .feed .what{flex:1 1 0}
   .sheet .feed summary{display:flex;align-items:center;min-height:var(--tap);padding:0 var(--sp-2)}
 }

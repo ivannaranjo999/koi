@@ -4,11 +4,12 @@ const FEED_EVERY = 3000;  // ms between two looks at a running agent
 
 function feedRow(i){
   if (i.kind==="say") return el("li",{class:"say"}, ...mdInline(i.text));
-  const line = [el("span",{class:"what"}, i.text, i.pending ? "…" : null), i.why ? el("span",{class:"errwhy"}, i.why) : null];
+  const think = i.kind==="think";  // a thought: one line, the whole of it formatted in its details
+  const line = [el("span",{class:"what"}, ...(think ? mdInline(i.text) : [i.text]), i.pending ? "…" : null), i.why ? el("span",{class:"errwhy"}, i.why) : null];
   const cls = `${i.kind}${i.error?" err":""}${i.pending?" now":""}`;
   if (!i.details.length) return el("li",{class:cls}, ...line);
   return el("li",{class:cls}, ...line,
-    el("details",{}, el("summary",{"aria-label":`details: ${i.text}`},"details"), el("pre",{tabindex:0}, i.details.join("\n\n"))));
+    el("details",{}, el("summary",{"aria-label":`details: ${i.text}`},"details"), think ? mdView(i.details[0]) : el("pre",{tabindex:0}, i.details.join("\n\n"))));
 }
 // Only lines that changed are redrawn, so open details, the focus and a text selection survive a refresh.
 function drawFeed(list, items){

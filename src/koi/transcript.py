@@ -1,6 +1,6 @@
 """Turn a run's stream.jsonl into a short readable transcript (the agent's "chat").
 
-One line per event, a fixed-width kind first: init, say, tool, error, result (plain ASCII, T-383)."""
+One line per event, a fixed-width kind first: init, think, say, tool, error, result (plain ASCII, T-383)."""
 
 from __future__ import annotations
 
@@ -14,7 +14,8 @@ def _short(value, limit: int = 200) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
-def render(path: Path) -> str:
+def render(path: Path, thoughts: bool = True, full: bool = False) -> str:
+    """`thoughts=False` leaves out the think lines, `full` prints them uncut."""
     if not path.exists():
         return f"no transcript at {path}"
     lines: list[str] = []
@@ -30,6 +31,8 @@ def render(path: Path) -> str:
             for block in (ev.get("message") or {}).get("content") or []:
                 if block.get("type") == "text" and block.get("text", "").strip():
                     lines.append(f"say     {_short(block['text'], 600)}")
+                elif block.get("type") == "thinking" and thoughts and (text := str(block.get("thinking") or "").strip()):
+                    lines.append(f"think   {_short(text, len(text) if full else 600)}")
                 elif block.get("type") == "tool_use":
                     lines.append(f"tool    {block.get('name')} {_short(block.get('input'), 160)}")
         elif kind == "user":
