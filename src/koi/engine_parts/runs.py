@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import re
 from pathlib import Path
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals, run_folders
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
@@ -17,7 +16,6 @@ from koi.runners import RunSpec
 from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, PLAN_ROLES, RUN_COPIES, _now, limit_hit, read_result
 
 
-RUN_DIR = re.compile(r"^(\d{5,})-")
 
 
 class RunsMixin:
@@ -367,13 +365,8 @@ class RunsMixin:
         self._copies_swept = True
         try:
             removed = []
-            for d in sorted(self.cfg.runs_dir.iterdir()) if self.cfg.runs_dir.is_dir() else []:
-                m = RUN_DIR.match(d.name)
-                if not m or d.is_symlink() or not any((d / sub).exists() for sub in RUN_COPIES):
-                    continue
-                run = self.store.run(int(m.group(1)))
-                if (run is None or run["status"] == "running"
-                        or d.name != f"{run['id']:05d}-{run['ticket_id']}-{run['role']}"):
+            for d, run in run_folders.ended(self.cfg.runs_dir, self.store.run):
+                if not any((d / sub).exists() for sub in RUN_COPIES):
                     continue
                 mount_copy.remove_run_copies(d, RUN_COPIES)
                 removed.append(str(run["id"]))

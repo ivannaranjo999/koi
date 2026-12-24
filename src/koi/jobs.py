@@ -95,6 +95,16 @@ register(Job("tool_update", "Update the agent tools in the agent image", "every"
              max_minutes=45, alongside=True, tokens=True))
 
 
+def _run_cleanup(engine, deadline) -> str:
+    from koi import run_folders
+
+    return run_folders.job(engine.cfg, deadline)
+
+
+register(Job("run_cleanup", "Clean up old run folders", "every", _run_cleanup, every_hours=24, max_minutes=30,
+             alongside=True))
+
+
 # ------------------------------------------------------------------ state
 def _key(name: str) -> str:
     return f"job:{name}"

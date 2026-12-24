@@ -59,6 +59,7 @@ GROUPS = {
     "lane": "solo lane: small non-sensitive tickets built by one agent",
     "issues": "mirror tickets to issues on GitHub, Gitea/Forgejo or GitLab",
     "jobs": "idle jobs: free housekeeping when no agent is running",
+    "runs": "how long koi keeps the folders of agent runs",
     "architecture_review": "the weekly architecture review (one strong-model run)",
     "planner": "questions the planner asks you",
     "general": "dashboard, where projects live, project on/off",
@@ -402,6 +403,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     "jobs": (config_mod.JobsConfig, {
         "enabled": ("bool", "jobs", "run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults:", {}),
         "disabled": ("list_str", "jobs", "names of idle jobs that never run", {}),
+    }),
+    "runs": (config_mod.RunsConfig, {
+        "keep_days": ("int", "runs", "delete the folder of a run (transcript, agent output) this many days after it ended; "
+                      "costs and statistics stay; 0 = keep forever", {"min": 0}),
     }),
     "architecture_review": (config_mod.ArchitectureReviewConfig, {
         "enabled": ("bool", "architecture_review", "once a week one strong-model run looks at the whole code (the same thing "

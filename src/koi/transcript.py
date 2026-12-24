@@ -7,6 +7,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from koi import streamfile
+
 
 def _short(value, limit: int = 200) -> str:
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
@@ -16,10 +18,12 @@ def _short(value, limit: int = 200) -> str:
 
 def render(path: Path, thoughts: bool = True, full: bool = False) -> str:
     """`thoughts=False` leaves out the think lines, `full` prints them uncut."""
-    if not path.exists():
-        return f"no transcript at {path}"
+    try:
+        raw_lines = streamfile.lines(path)
+    except OSError:
+        return streamfile.missing(path)
     lines: list[str] = []
-    for raw in path.read_text(errors="replace").splitlines():
+    for raw in raw_lines:
         try:
             ev = json.loads(raw)
         except json.JSONDecodeError:
