@@ -3,21 +3,34 @@
 // only on the local page: a phone opens the LAN address, so the switch, pairing and device list stay here.
 // Markup: el() for text; the QR is drawn with innerHTML from digits only (never user text).
 const LOCAL_PAGE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-const LAN = {status:null, devices:null, pending:false};  // pending: switched here, applies after a restart
+const LAN = {status:null, devices:null, logins:[], pending:false};  // pending: switched here, applies after a restart
 const PHONE = {code:"", until:0, timer:null, timerEl:null, err:"", note:"", ticks:0};
 function lanHost(s){ return s && s.url ? s.url.replace(/^https?:\/\//,"") : ""; }
 function isoOf(sec){ return sec ? new Date(sec*1000).toISOString() : ""; }  // devices carry epoch seconds
 async function loadLan(){
   try{ LAN.status = await api("/api/lan"); }catch(e){ LAN.status = null; }
+  if (LOCAL_PAGE && LAN.status && LAN.status.on) await loadLogins();
   renderLanBadge();
 }
+// Phones that ask to sign in again: their codes show here as soon as they ask.
+async function loadLogins(){
+  const before = JSON.stringify(LAN.logins);
+  try{ LAN.logins = (await api("/api/devices")).logins || []; }catch(e){ LAN.logins = []; }
+  if (JSON.stringify(LAN.logins)!==before && $("#phoneDlg").open) redrawPhone();
+}
+// A phone remembers its id (not a secret), so the pairing page can offer to sign it in again.
+async function keepDeviceId(){
+  if (LOCAL_PAGE) return;
+  try{ const s = await api("/api/session"); if (s.signed_in) localStorage.setItem("koi.device", s.device); }catch(e){}
+}
+keepDeviceId();
 // The mark on the Phone button: the dashboard is (or will be) reachable from the network.
 function renderLanBadge(){
   const b = $("#lan"), s = LAN.status, on = !!(s && s.on);
   b.hidden = !on;
   if (!on) return;
   const pending = LAN.pending || s.restart_needed;
-  b.textContent = pending ? "after restart" : "on";
+  b.textContent = LAN.logins.length ? "sign-in code" : pending ? "after restart" : "on";
   b.title = `LAN: ${pending?"on after a restart":"on"} · ${lanHost(s) || "no private address found"}`;
 }
 async function setLan(on){
@@ -55,7 +68,7 @@ function tickPhone(){
 }
 async function loadDevices(){
   if (!LOCAL_PAGE) return;
-  try{ LAN.devices = (await api("/api/devices")).devices || []; }
+  try{ const r = await api("/api/devices"); LAN.devices = r.devices || []; LAN.logins = r.logins || []; }
   catch(e){ LAN.devices = LAN.devices || []; PHONE.err = "Could not load paired phones: " + e.message; }
   redrawPhone();
 }
@@ -88,6 +101,8 @@ function deviceTable(list){
 function phoneParts(){
   const s = LAN.status, on = !!(s && s.on), url = lanHost(s) ? `${s.url}/pair` : "";
   const parts = [
+    ...LAN.logins.map(r=>el("div",{class:"phonelogin",role:"status"}, el("div",{class:"small"}, r.text),
+      el("div",{class:"pcode","aria-label":`Sign-in code ${r.code.split("").join(" ")}`}, `${r.code.slice(0,3)} ${r.code.slice(3)}`))),
     el("label",{class:"phonetoggle"}, el("input",{type:"checkbox",id:"phoneToggle",checked:on,onchange:e=>setLan(e.target.checked)}),
       "Open the dashboard to phones on this computer's private network"),
     el("p",{class:"muted small",style:"margin:6px 0 0"}, "Phones on the same Wi-Fi can open the dashboard after pairing. This applies after a restart: the dashboard container is recreated. Paired phones stay paired while it is off."),

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Phone: a paired phone whose browser dropped the login signs in again with a 6-digit code from the computer (the Phone button, `koi status`) or Telegram, no new pairing. A link from another site no longer ends on the pairing page, the page says which browsers forget the login, koi can be added to the Home Screen, and Docker addresses are no longer offered (T-296).
 ## v0.12.10 (2026-12-24)
 
 - Dashboard: the board's Done column shows every closed ticket, the last closed first, and loads more as you scroll or use the keyboard. Dropped tickets are in it too, with the tag `dropped` and the reason; the Dropped column, **Show dropped tickets** and "Show latest 12" are gone (T-180).

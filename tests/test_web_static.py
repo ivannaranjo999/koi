@@ -87,7 +87,7 @@ def test_phone_dialog_pairs_shows_qr_countdown_and_device_table():
 
 def test_pair_page_is_mobile_and_talks_to_the_pairing_api():
     assert 'name="viewport"' in PAIR and "width=device-width" in PAIR
-    assert 'fetch("/api/pair"' in PAIR and 'location.replace("/")' in PAIR
+    assert 'post("/api/pair"' in PAIR and 'location.replace("/")' in PAIR
     assert "Too many tries" in PAIR and "That code did not work" in PAIR
     assert 'autocomplete="one-time-code"' in PAIR and 'inputmode="text"' in PAIR
     assert "min-height:var(--tap)" in PAIR and "--tap:44px" in assets.css_bundle().decode()

@@ -63,3 +63,18 @@ def test_lan_status_in_the_container_shows_the_published_address(monkeypatch):
     monkeypatch.setenv(lan.PUBLISHED_ENV, "")  # switched on, container not recreated yet
     s = lan.lan_status(GlobalConfig(dashboard_lan=True))
     assert s["url"] == "" and s["restart_needed"]
+
+
+def test_docker_networks_are_not_offered(monkeypatch):
+    monkeypatch.setattr(lan.socket, "getaddrinfo", lambda *a: [(2, 1, 6, "", (a, 0)) for a in ("172.17.0.1", "192.168.1.224")])
+    monkeypatch.setattr(lan, "virtual_addresses", lambda: {"172.17.0.1"})
+    found = lan.private_addresses()
+    assert "172.17.0.1" not in found and "192.168.1.224" in found
+
+
+def test_virtual_interface_names():
+    for name in ("docker0", "br-0123456789ab", "veth12ab", "virbr0", "podman0"):
+        assert lan._VIRTUAL.fullmatch(name), name
+    for name in ("eth0", "wlan0", "enp3s0", "br0", "br-lan", "tailscale0"):
+        assert not lan._VIRTUAL.fullmatch(name), name
+    assert isinstance(lan.virtual_addresses(), set)

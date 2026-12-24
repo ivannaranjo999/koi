@@ -1,0 +1,13 @@
+{
+  "name": "koi",
+  "short_name": "koi",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#24344d",
+  "theme_color": "#24344d",
+  "icons": [
+    {"src": "/icon-180.png", "sizes": "180x180", "type": "image/png"},
+    {"src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}
