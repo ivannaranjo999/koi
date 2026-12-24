@@ -38,6 +38,13 @@ class ActivityMixin:
         rows += [activities.row(f"job:{name}", "job", None, name, since) for name, since in jobs.working(self)]
         return rows + list(self._steps)
 
+    def busy_tickets(self) -> set[str]:
+        """Tickets whose branch something still needs: what runs now, every merge in flight (also parked, landing, or
+        with this ticket as a member), and jobs that wait for a worker or whose result is not read yet."""
+        ids = {r["ticket_id"] for r in self.activities() if r["ticket_id"]} | set(self._merges_in_flight())
+        ids |= {m for c in self._merges.values() for m in c.get("members") or []}
+        return ids | set(self._refreshing) | set(self._checks)
+
     @contextmanager
     def showing(self, kind: str, tickets: list[str] | None = None, name: str = ""):
         """Around a step that blocks the loop: the saved queue lists it at once, not only after the tick."""

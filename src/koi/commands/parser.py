@@ -19,6 +19,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_actions,
     _args_brain,
     _args_ci_check,
+    _args_drop,
     _args_goal,
     _args_image,
     _args_init, _args_tool,
@@ -32,6 +33,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_skills,
     _args_logs, _args_status, _args_system_tool,
     _args_todo,
+    _args_undrop,
     _args_uninstall,
     _args_why, _args_workflow,
     _BRAIN_DESC,
@@ -98,9 +100,9 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cli.cmd_idea)
 
     s = add("ls", "list tickets and what each one waits for",
-            epilog="Without filters: every ticket that is not done, the ones closest to done first. "
+            epilog="Without filters: every open ticket, the ones closest to done first. "
                    "Examples: koi ls --bug | koi ls -s backlog -P 1 | koi ls --parent T-311 | koi ls -q")
-    s.add_argument("-a", "--all", action="store_true", help="include done tickets")
+    s.add_argument("-a", "--all", action="store_true", help="include done and dropped tickets")
     s.add_argument("-s", "--status", action="append", metavar="STATUS",
                    help="only this status (repeat or comma-separate: -s testing,review)")
     s.add_argument("-P", "--priority", action="append", metavar="N", help="only this priority (repeat or comma-separate)")
@@ -128,6 +130,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("-P", "--priority", type=int, help="1 (most urgent) to 5; only while the ticket is backlog or planned")
     s.add_argument("--kind", choices=["feature", "bug", "chore"])
     s.add_argument("--title")
+    s.add_argument("--without", metavar="IDS", help="no longer wait for these tickets, e.g. one that was dropped")
     s.add_argument("--status", choices=cli._AnyStatus(STATUSES), metavar="STATUS",
                    help="move it: " + ", ".join(STATUSES))
     s.set_defaults(fn=cli.cmd_edit)
@@ -146,6 +149,11 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("id", nargs="?")
     s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause")
     s.set_defaults(fn=cli.cmd_resume)
+
+    _args_drop(add("drop", "say that a ticket will not be done: it leaves the board, its agent stops",
+                   epilog="Nothing is lost: the ticket keeps its log and runs, and its branch becomes the git tag dropped/T-3. "
+                          "`koi ls -s dropped` lists dropped tickets. " + cli.HINT))
+    _args_undrop(add("undrop", "put a dropped ticket back in Ideas"))
 
     s = add("todo", "what waits for you: held tickets, questions, approvals, actions (Needs you)",
             epilog="Examples: koi todo | koi todo --json | koi todo done T-12 A1 | koi todo apply T-12 A1 (writes the setting it asks for, then done). "

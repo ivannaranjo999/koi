@@ -9,9 +9,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
-from koi.board import normalize_id
+from koi.board import CLOSED, normalize_id
 
-CLOSED = ("done", "dropped")
 FULL, SHORT = 6, 3  # how many ticket ids a sentence and a table cell name before "and N more"
 NOTHING = {"action": "optional", "question": "koi goes on with the default"}  # why an item that does not wait blocks nothing
 

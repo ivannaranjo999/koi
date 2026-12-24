@@ -5,7 +5,8 @@ from __future__ import annotations
 import textwrap
 from dataclasses import dataclass, field
 
-from koi import activities, glance, needs, paths, pause, proof, queue, times, workflow
+from koi import activities, dropped, glance, needs, paths, pause, proof, queue, times, workflow
+from koi.board import CLOSED
 from koi.textfmt import clip, plain, symbols, usd, width
 from koi.workflow import NEEDS_HUMAN
 
@@ -35,7 +36,7 @@ def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
         return State("dropped", "off", "dropped")
     if t.status == "split":
         kids = board.children(t.id)
-        done = sum(1 for c in kids if c.status in ("done", "dropped"))
+        done = sum(1 for c in kids if c.status in CLOSED)
         return State("split", "waits", f"its parts, {done} of {len(kids)} done" if kids else "split, no parts found",
                      needs=mine)
     place, entry = queue.entry(snap, t.id)
@@ -158,7 +159,7 @@ def when_clears(reason: dict) -> str:
 def next_step(t, st: State, store, alive: bool = True) -> str:
     """What happens next: a command when a person is needed, else when the ticket goes on by itself."""
     if st.kind == "dropped":
-        return ""
+        return f"nothing (koi undrop {t.id} puts it back)"
     if st.kind == "paused":
         return f"koi resume {t.id}"
     if st.needs:
@@ -211,6 +212,7 @@ def render(cfg, board, store, tid: str, alive: bool = True) -> str:
     bad = proof_word(cfg, store, t)
     runs = len(store.runs(t.id, 1000))
     rows = [("now" if st.kind in ("running", "done", "dropped") else "waits", word),
+            ("why", dropped.reason(t) if st.kind == "dropped" else ""),
             ("cost", f"{usd(store.cost_for_ticket(t.id))}{GAP}{runs} run{'' if runs == 1 else 's'}"),
             ("proof", f"{glance.symbol('failed', unicode)} {bad}" if bad else ""),
             ("next", todo + (more if len(todo) + len(more) <= room else ""))]

@@ -45,7 +45,7 @@ project is there. While koi is not running the page cannot know the tools and pr
 **Board** shows what koi is doing and why, in three tabs:
 
 - **Board**: one column per stage, sorted by priority. A card says why it waits; a green badge is a running agent, a
-  blue one work without AI. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
+  blue one work without AI. Dropped tickets are hidden; **Show dropped tickets** adds their column. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
 - **Dependencies**: what must be done first. The longest chain of open work is marked *critical*.
 - **Queue**: what runs, the merge queue, what is next, and what waits, grouped by reason ([the queue](queue.md)).
 
@@ -58,6 +58,9 @@ Click a title anywhere. You see one sentence on where the ticket is and why it w
 the full text, runs, transcripts, handoffs, cost, branch. Escape closes it.
 
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
+
+**Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
+**Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).
 
 The full text, handoffs and `.md` proof files are shown formatted (headings, lists, checkboxes, tables, code, links); HTML in agent text stays plain text.
 

@@ -83,6 +83,14 @@ def test_retry_done_pause_resume(env):
     assert e.store.get("paused") is None
 
 
+@pytest.mark.parametrize("cmd", ["retry", "resume", "pause", "done"])
+def test_a_dropped_ticket_only_comes_back_with_undrop(env, cmd):
+    e = env[0]
+    t = e.board.create("x", status="dropped")
+    assert f"koi undrop {t.id}" in say(env, f"/{cmd} {t.id}")
+    assert e.board.get(t.id).status == "dropped"
+
+
 def test_cost_usage_stop_help(env):
     e = env[0]
     assert "Cost since" in say(env, "/cost week")

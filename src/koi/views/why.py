@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import textwrap
 
-from koi import glance, limit_reasons, queue, settings, speed, times
+from koi import dropped, glance, limit_reasons, queue, settings, speed, times
 from koi.textfmt import plain, section, symbols, table, when, width
 from koi.views import ticket_card
 from koi.views.ticket import decisions_table
@@ -72,8 +72,7 @@ def _needs(cfg, st) -> list[str]:
     return [*parts, setting_lines(cfg.name, [key] if key else [])]
 
 
-_PLAIN = {"done": "It is done.", "dropped": "It was dropped: koi does not work on it.",
-          "split": "It was split: it is done when its parts are.",
+_PLAIN = {"done": "It is done.", "split": "It was split: it is done when its parts are.",
           "paused": "A person paused it: koi does not start it until it is resumed.",
           "next": "Nothing holds it back: it starts as soon as an agent is free.",
           "new": "koi has not looked at it since it changed, or there is no saved queue: see again after its next tick.",
@@ -98,6 +97,8 @@ def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None, decisions: 
         parts += _needs(cfg, st)
     elif st.kind in ("waits", "stopped") and st.reasons:
         parts += _reasons(cfg, st, gate_info)
+    elif st.kind == "dropped":
+        parts.append(_wrap(dropped.sentence(t)) + f"\ndo       koi undrop {t.id}")
     elif st.kind in _PLAIN and (alive or st.kind != "running"):
         parts.append(_wrap(_PLAIN[st.kind]) + (f"\ndo       koi resume {t.id}" if st.kind == "paused" else ""))
     decs = store.decisions(t.id, decisions)
