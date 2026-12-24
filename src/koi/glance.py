@@ -21,6 +21,7 @@ WORDS = {
     "ships_with": "other ticket", "approval": "you: OK", "auto_merge_off": "you: merge", "merge_retry": "merge retry",
     "no_branch": "no branch", "release_wait": "release", "release_failed": "release failed",
     "release_merge_in_flight": "merging",
+    "landing": "landing", "merging": "merging",  # merge queue stages with no queue code
 }
 CAUSE_WORDS = {"week_pace": "week pace", "session_pace": "session pace", "usage_line": "usage line",
                "unknown_usage": "usage ?", "api_cap": "spend cap", "paused": "paused", "same_file_cap": "same files",
@@ -62,8 +63,8 @@ def line_word(stage: str, blocked: list | None = None) -> str:
     ids = [str(x) for x in blocked or [] if x]
     if ids:
         return ids[0] + (f" +{len(ids) - 1}" if len(ids) > 1 else "")
-    return WORDS[{"waiting_check": "check_slot", "checking": "check_running", "waiting_merge": "merge_lane"}.get(
-        stage, "merge_check")]
+    code = {"waiting_check": "check_slot", "checking": "check_running", "waiting_merge": "merge_lane"}.get(stage, stage)
+    return WORDS.get(code) or code.replace("_", " ")
 
 
 def alert(a: dict[str, Any], words: int = 7) -> dict[str, Any]:

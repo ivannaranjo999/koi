@@ -1,6 +1,8 @@
 """T-491: the dashboard shows bars and short words; sentences only behind a closed "why"."""
 
-from koi import glance, speed
+from pathlib import Path
+
+from koi import glance, merge_queue, speed
 from koi.web import assets
 from koi.web.assets import page_source
 
@@ -61,7 +63,11 @@ def test_merge_line_words_and_alert_lines():
     assert glance.line_word("waiting_merge") == "merge queue"
     assert glance.line_word("waiting_check") == "check queue"
     assert glance.line_word("checking") == "checking"
-    assert glance.line_word("landing") == "verifying"
+    assert glance.line_word("landing") == "landing"
+    assert glance.line_word("merging") == "merging"
+    page = (Path(__file__).parents[1] / "docs" / "glance.md").read_text(encoding="utf-8")
+    for stage in merge_queue.STAGES:  # no stage borrows the background check's word
+        assert glance.line_word(stage) != "verifying" and f"| {glance.line_word(stage)} |" in page, stage
     a = glance.alert({"key": "deploy:production", "severity": "error",
                       "text": "Deploy to production failed: health check returned 502 (fix: koi job run deploy)"})
     assert (a["name"], a["fact"]) == ("deploy production", "health check returned 502")
