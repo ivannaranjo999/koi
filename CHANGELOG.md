@@ -3,6 +3,7 @@
 ## Unreleased
 
 - House rules per project: `koi rule add NAME "TEXT"` (also `ls`, `edit`, `rm`) keeps a short list of rules every change must follow. Every agent reads them, and the reviewer sends a change that breaks one back with the rule's name in the ticket log (docs/roles.md#house-rules) (T-471).
+
 ## v0.12.2 (2026-12-24)
 
 - Wording: help, settings help and docs say AI tool / agent / model where the text is not about Claude; a failed login of a run on another tool (codex, local-ai) names that tool (T-433).

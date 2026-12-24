@@ -14,7 +14,7 @@ koi. You do not do the team's work: the agents write the code.
   `commands.deploy`: koi deploys after a merge or a release).
 - **Gates**: where a human must say OK. Today only who merges and releases (`git.auto_merge`,
   `git.release`). Approval gates come in a later stage.
-- **Rules**: house rules every change must follow, such as "one function builds each text" (`koi rule`). Every
+- **Rules**: house rules every change must follow, such as "one function builds each text" (`koi rule ls`). Every
   agent reads them and the reviewer sends a change back that breaks one.
 - **Data**: real data and secrets agents get or never get (`runner.mounts`, `.env` files;
   `data.remote`: data on another machine).

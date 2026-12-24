@@ -106,7 +106,7 @@ def _args_jobs(s) -> None:
 def _args_rule(s) -> None:
     s.add_argument("action", choices=_verbs(["ls", "add", "edit", "rm"], {"ls": "list", "rm": "remove"}))
     s.add_argument("name", nargs="?", metavar="NAME", help="rule name: lower case letters, digits and -")
-    s.add_argument("text", nargs="*", metavar="TEXT", help="add, edit: the rule, one line of at most 300 characters")
+    s.add_argument("text", nargs="*", default=[], metavar="TEXT", help="add, edit: the rule, one line of at most 300 characters")
     s.set_defaults(fn=_with_verbs(cli.cmd_rule, {"ls": "list", "rm": "remove"}))
 
 
