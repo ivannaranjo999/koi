@@ -40,8 +40,20 @@ def _args_service(s) -> None:
 
 
 def _args_status(s) -> None:
-    s.add_argument("-a", "--all", action="store_true", help="include done tickets")
+    s.add_argument("-a", "--all", action="store_true", help="every open ticket, not only the first ones")
     s.set_defaults(fn=cli.cmd_status)
+
+
+def _args_logs(s) -> None:
+    s.add_argument("target", nargs="?", help="run number or ticket id (a list of recent runs is shown when missing)")
+    only = s.add_mutually_exclusive_group()
+    only.add_argument("--list", action="store_true",
+                      help="only list recent runs (of TARGET when it is a ticket id), without asking")
+    only.add_argument("--events", action="store_true",
+                      help="every event koi recorded, with its whole text, newest last (of TARGET when it is a ticket id)")
+    s.add_argument("-n", "--limit", type=int, default=15, metavar="N",
+                   help="--list, --events: how many (default 15)")
+    s.set_defaults(fn=cli.cmd_logs)
 
 
 def _args_goal(s) -> None:

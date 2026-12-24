@@ -287,28 +287,15 @@ def _speed_facts():
 
 
 def cmd_status(args) -> int:
+    from koi.views import status as status_view
+
+    names = [None]
     if not args.project and len(config_mod.projects()) > 1:
         try:
             config_mod.find_project(None)  # inside a project's repo: show just that one
         except SystemExit:
-            from koi.textfmt import plain
-            from koi.views import status as status_view
-
-            gi, sp, alive = _gate_info(), _speed_facts(), bool(cli._pid_alive())
-            blocks = []
-            for name in config_mod.projects():
-                cfg = config_mod.load(name)
-                store, board = cli._stores(cfg)
-                blocks.append(status_view.render(cfg, store, board, alive, args.all, usage=_digest_usage(),
-                                                 gate_info=gi, speed=sp))
-            print("\n\n".join(blocks))
-            if alive:  # the sentence is about the whole koi: once, not under every project (T-299)
-                print("\nAll projects: " + plain(ops.all_projects_speed(gi, sp)))
-            return 0
-    from koi.views import status as status_view
-
-    cfg = cli._cfg(args)
-    store, board = cli._stores(cfg)
-    print(status_view.render(cfg, store, board, bool(cli._pid_alive()), args.all, usage=_digest_usage(),
-                             gate_info=_gate_info(), speed=_speed_facts()))
+            names = config_mod.projects()
+    cfgs = [config_mod.load(n) if n else cli._cfg(args) for n in names]
+    print(status_view.render_all([(cfg, *cli._stores(cfg)) for cfg in cfgs], bool(cli._pid_alive()), args.all,
+                                 _digest_usage(), _gate_info(), _speed_facts()))
     return 0

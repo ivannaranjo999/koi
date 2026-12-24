@@ -7,6 +7,9 @@ from __future__ import annotations
 
 from typing import Any
 
+# meaning -> (UTF-8, ASCII); a symbol always stands next to its word
+SYMBOLS = {"run": ("●", "*"), "stop": ("‖", "="), "you": ("!", "!"), "failed": ("✗", "x"), "ok": ("✓", "+"),
+           "now": ("▸", ">"), "wait": ("·", ".")}
 CELLS = 20  # cells of a usage bar, without the time mark
 MAX_SLOTS = 8  # more agent slots than this are shown as the number alone
 
@@ -30,6 +33,11 @@ CAUSE_WORDS = {"week_pace": "week pace", "session_pace": "session pace", "usage_
 _IDS_OF = {"depends_on": "deps", "ships_with": "partners", "same_files": "holders", "check_lane": "waits_for"}
 _ALWAYS_IDS = ("depends_on", "ships_with")
 STATES = ("ok", "slow", "stop")
+
+
+def symbol(name: str, unicode: bool = True) -> str:
+    """The symbol of a meaning in `SYMBOLS`."""
+    return SYMBOLS[name][0 if unicode else 1]
 
 
 def _blockers(code: str, reason: Any) -> list[str]:

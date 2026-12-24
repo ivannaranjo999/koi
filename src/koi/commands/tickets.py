@@ -15,6 +15,7 @@ from koi.store import Store
 from koi import cli
 from koi import gates
 from koi.commands import answers_cmd
+from koi.views import notes as notes_view
 
 
 def _idea_flow(args) -> tuple[str, str | None, int] | None:
@@ -248,7 +249,8 @@ def _ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
 
 
 def _queue_notes(snap: dict | None) -> dict[str, str]:
-    """Ticket id -> one short note from the saved queue snapshot: running, next up, or why it waits."""
+    """Ticket id -> the `note` of `koi ls --json` (its text is an interface): running, next up, or why it waits.
+    The tables show the short words of `views.notes` instead."""
     from koi import queue as queue_mod
 
     notes: dict[str, str] = {}
@@ -320,20 +322,29 @@ def cmd_ls(args) -> int:
         print("\n".join(t.id for t in rows))
         return 0
     snap = queue_mod.load(store)
-    notes = answers_cmd.with_waits(_queue_notes(snap), rows)
     if args.json:
+        notes = answers_cmd.with_waits(_queue_notes(snap), rows)
         print(json.dumps([{"id": t.id, "status": t.status, "priority": t.priority, "kind": t.kind,
                            "title": t.title, "parent": t.meta.get("parent"), "note": notes.get(t.id, "")}
                           for t in rows], indent=2))
         return 0
-    from koi import textfmt
-
     if not rows:
         return textfmt.empty("No tickets" + (" match." if statuses or prios or args.bug or parent else "."))
-    print(textfmt.table(["ID", "STATUS", "P", "KIND", "TITLE", "NOTE"],
-                        [(t.id, t.status, t.priority, t.kind, t.title, notes.get(t.id, "")) for t in rows],
-                        flex=4, right=[2]))
+    print(_ls_table(rows, notes_view.of(snap, rows, store.active_runs(), bool(cli._pid_alive(cfg))), store))
     return 0
+
+
+def _ls_table(rows: list, notes: dict, store: Store) -> str:
+    """The title last with all the room that is left; kind and cost only on a wide terminal (docs/glance.md)."""
+    uni, wide = textfmt.symbols(), textfmt.width() >= notes_view.WIDE
+    heads = ["ID", "P", *(["KIND"] if wide else []), "STAGE", "NOW", *(["COST"] if wide else []), "TITLE"]
+    body = []
+    for t in rows:
+        cost = store.cost_for_ticket(t.id) if wide else 0
+        note = notes[t.id].text(uni) if t.id in notes else "-"
+        body.append((t.id, t.priority, *([t.kind] if wide else []), notes_view.stage(t.status), note,
+                     *([textfmt.usd(cost) if cost else "-"] if wide else []), t.title))
+    return textfmt.table(heads, body, flex=len(heads) - 1, shrink=[heads.index("NOW")], right=[1, 5] if wide else [1])
 
 
 def cmd_edit(args) -> int:

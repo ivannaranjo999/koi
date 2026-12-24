@@ -64,7 +64,7 @@ def _queue(now: str, ids: dict[str, list[str]]) -> dict:
     run = ids["review"][0]
     groups = [
         ("usage_slow", ids["planned"][:8], _reason("usage_slow", "Session pacing: 1 of 2 agents", "session catches up")),
-        ("depends_on", ids["planned"][8:10], _reason("depends_on", f"Waits for {run}", f"{run} is done", tickets=[run])),
+        ("depends_on", ids["planned"][8:10], _reason("depends_on", f"Waits for {run}", f"{run} is done", tickets=[run], deps=[run])),
         ("same_files", ids["planned"][10:12],
          _reason("same_files", "Same files as tickets in flight", "those tickets merge")),
         ("role_limit", ids["testing"][:3], _reason("role_limit", "Role limit reached: tester", "a tester is free")),
