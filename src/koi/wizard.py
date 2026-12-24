@@ -19,26 +19,32 @@ def ask_yes_no(prompt: str, default: bool = False, input_fn=None) -> bool:
     return prompt_mod.confirm(prompt, default, input_fn)
 
 
+def _tool_step(cfg, check) -> str:
+    """The step for something an AI tool misses (`check.tool` and `check.need`, see `doctor.Check`)."""
+    from koi import paths
+    from koi.executors import credentials
+
+    if check.need in ("login", "server"):
+        return credentials.login_steps(check.tool, cfg.billing.mode, str(paths.secrets_env()), cfg.local)
+    if check.tool == "claude" and check.need == "cli":
+        return "Install Claude Code (https://claude.com/claude-code) so `claude` is on PATH"
+    return check.fix[:1].upper() + check.fix[1:]
+
+
 def next_steps(cfg, checks, running: bool) -> list[str]:
     """Numbered, short steps for what is still missing."""
-    from koi import paths
     from koi.config import load_global
 
     steps: list[str] = []
     for c in checks:
         if c.ok:
             continue
-        if c.name.startswith("credentials"):
-            var = "ANTHROPIC_API_KEY" if cfg.billing.mode == "api" else "CLAUDE_CODE_OAUTH_TOKEN"
-            how = "Get an API key from console.anthropic.com, then" if var == "ANTHROPIC_API_KEY" \
-                else "Run `claude setup-token`, then"
-            steps.append(f"{how} paste it after {var}= in {paths.secrets_env()}")
+        if c.tool and c.need:
+            steps.append(_tool_step(cfg, c))
         elif c.name == "docker":
             steps.append(f"Start Docker (or switch to `runner.kind: local` in {cfg.config_path})")
         elif c.name == "agent image":
             steps.append("Build the agent image: `koi system image build`")
-        elif c.name == "claude CLI":
-            steps.append("Install Claude Code (https://claude.com/claude-code) so `claude` is on PATH")
         elif c.name == "remote":
             steps.append(f"Add a git remote (`git remote add {cfg.git.remote} <url>`) and check `git push` works, "
                          f"or set `git.push: false` in {cfg.config_path}")
@@ -50,6 +56,7 @@ def next_steps(cfg, checks, running: bool) -> list[str]:
             steps.append("Log in to Claude with your subscription: `claude /login`")
         elif c.required:
             steps.append(f"Fix {c.name}: {c.fix or c.detail}")
+    steps = list(dict.fromkeys(steps))  # codex and local-ai share a CLI: one step is enough
     if not running:
         steps.append("Start koi: `koi up -d`")
     steps.append('Give it a first idea: `koi idea "what you want built"`')

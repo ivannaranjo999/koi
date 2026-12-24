@@ -92,6 +92,19 @@ A project that uses claude nowhere (`tool`, `fallback_tool`, a stage's `tool`) n
 it, also with `billing.mode: subscription`. Changing the tool while koi runs takes effect at the next tick.
 In a project that mixes tools, Claude's gate pauses only the claude stages, and the pause names Claude.
 
+## What `koi doctor` checks per tool
+`koi doctor` and the NEXT STEPS of `koi init` / `koi project add` name only the tools a project uses: its `tool`,
+`fallback_tool` and each stage's `tool`. Docker, image and git checks are for everyone.
+
+| tool | checks | step when it is missing |
+| --- | --- | --- |
+| claude | CLI (local runner), `CLAUDE_CODE_OAUTH_TOKEN` or with api billing `ANTHROPIC_API_KEY`, `/usage` with a subscription | `claude setup-token`, or an API key |
+| codex | `codex` on PATH or in the agent image, a login | `codex login`, or `OPENAI_API_KEY` in `~/.koi/config/secrets.env` |
+| local-ai | `codex` as above, then the [server and model](local-ai.md#4-check-it) | start the server, set `local.base_url` and `local.model` |
+
+A missing CLI or login of `codex` or `local-ai` fails the doctor when it is the project's `tool`; when only a stage or the
+fallback uses it, it is a warning. The image is not searched for a CLI while Docker or the image itself is missing.
+
 ## codex specifics
 `codex exec --json --skip-git-repo-check --sandbox workspace-write --add-dir <root>/out -C <root>/repo --model <model> -`.
 koi names no Codex model by itself: `--model` is left out, Codex uses its own default model and the run row says

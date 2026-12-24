@@ -130,9 +130,10 @@ def _used_by(cfg: Config) -> list[str]:
     return doctor.tools_in_use(cfg).get(local_ai.TOOL, [])
 
 
-def _check(name: str, ok: bool, detail: str, fix: str = "") -> Check:
+def _check(name: str, ok: bool, detail: str, fix: str = "", need: str = "") -> Check:
+    """A warning; with `need` a failure is also a NEXT STEPS entry (see `doctor.Check`)."""
     from koi import doctor
-    return doctor.Check(name, ok, detail, fix, required=False)
+    return doctor.Check(name, ok, detail, fix, required=False, tool=local_ai.TOOL if need else "", need=need)
 
 
 def _endpoint_fix(e: ProbeError) -> str:
@@ -150,7 +151,7 @@ def _model_check(cfg: Config, models: list[str]) -> Check:
     more = f" and {len(models) - SHOWN_MODELS} more" if len(models) > SHOWN_MODELS else ""
     has = f"it has {', '.join(models[:SHOWN_MODELS])}{more}" if models else "it has no models"
     return _check(MODEL, False, f"{want} is not on the server; {has}",
-                  f"`ollama pull {want}`, or set `local.model` to a listed name")
+                  f"get the model with `ollama pull {want}`, or set `local.model` to a listed name", need="other")
 
 
 def _container_check(cfg: Config, key: str | None) -> Check:
@@ -174,9 +175,10 @@ def _container_check(cfg: Config, key: str | None) -> Check:
                       "fix the docker and agent image checks first")
     detail = f"{url} does not answer inside a container ({r.stdout.strip()[:80] or 'no reason given'})"
     if urlsplit(url).hostname == local_ai.HOST_ALIAS:
-        return _check(CONTAINER, False, detail, LISTEN_FIX)
+        return _check(CONTAINER, False, detail, LISTEN_FIX, need="other")
     return _check(CONTAINER, False, detail,
-                  "check that containers can reach that address (firewall, DNS name, VPN), or use its IP in `local.base_url`")
+                  "check that containers can reach that address (firewall, DNS name, VPN), or use its IP in `local.base_url`",
+                  need="other")
 
 
 def checks(cfg: Config) -> list[Check]:
@@ -188,7 +190,8 @@ def checks(cfg: Config) -> list[Check]:
     try:
         models = list_models(cfg.local.base_url, key)
     except ProbeError as e:
-        return [_check(ENDPOINT, False, f"{cfg.local.base_url}: {e}; needed by {', '.join(used_by)}", _endpoint_fix(e))]
+        return [_check(ENDPOINT, False, f"{cfg.local.base_url}: {e}; needed by {', '.join(used_by)}", _endpoint_fix(e),
+                       need="other" if e.code in (401, 403) else "server")]  # 401: only the key is missing
     out = [_check(ENDPOINT, True, f"{cfg.local.base_url} answers"), _model_check(cfg, models)]
     if cfg.runner.kind == "docker":
         out.append(_container_check(cfg, key))

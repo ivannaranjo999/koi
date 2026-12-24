@@ -55,7 +55,7 @@ def test_ask_defaults_and_cancel():
 
 
 def test_next_steps(cfg):
-    checks = [Check("credentials (CLAUDE_CODE_OAUTH_TOKEN)", False, "missing"),
+    checks = [Check("credentials (CLAUDE_CODE_OAUTH_TOKEN)", False, "missing", tool="claude", need="login"),
               Check("agent image", False, "x", "run `koi system image build`"),
               Check("remote", False, "x", required=False)]
     text = "\n".join(wizard.next_steps(cfg, checks, False))
