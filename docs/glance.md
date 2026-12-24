@@ -8,7 +8,7 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 1. Status = symbol + word + number. Numbers, bars and short words first; sentences only where someone asks why.
 2. At most about 8 words per cell (ticket titles are cut with `...`).
 3. One reason in one place. Never the same sentence twice on a screen.
-4. A setting's name appears only in the detail (`koi why`, `koi show`, a closed "why").
+4. A setting's name appears only in the detail (`koi why`, a closed "why").
 5. Meaning is never carried by colour or a symbol alone: the word is always there.
 6. A bar always has its number.
 7. Order on every screen (a screen leaves out what it lacks): the count of what needs you in the header, problems,

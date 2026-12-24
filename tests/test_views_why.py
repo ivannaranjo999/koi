@@ -8,7 +8,7 @@ from koi import cli, limit_reasons, paths, queue
 from koi.speed import gate_info_of
 from koi.budget import Gate
 from koi.views import why
-from test_views_ticket_card import hold, proj  # noqa: F401  (fixture)
+from test_views_ticket_card import hold, proj, works  # noqa: F401  (fixture)
 
 
 @pytest.fixture
@@ -81,8 +81,11 @@ def test_other_states_and_no_snapshot(proj, say, monkeypatch):  # noqa: F811
     hold(proj[2], t.id, "role_limit", **limit_reasons.reason("role_limit", 1, 1, "tester")["data"])
     out = say(t.id)
     assert "koi is stopped" in out and "what koi saw last" in out and "roles.tester.max_parallel" in out
-    proj[2].add_run(t.id, "tester", "opus")
-    assert "koi is stopped; this run goes on" in say(t.id)
+    works(proj[2], t.id, "tester")
+    out = say(t.id)
+    assert "This run goes on" in out
+    same = "koi is stopped, so no agent starts (start it: koi up -d)."
+    assert same in out and same in say("usage")  # one sentence for one state
     say("T-999", code=1)
 
 

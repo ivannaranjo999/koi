@@ -5,7 +5,7 @@ import re
 
 import pytest
 
-from koi import cli, config as config_mod, glance, paths, projects, queue, textfmt, workflow
+from koi import activities, cli, config as config_mod, glance, paths, projects, queue, textfmt, workflow
 from koi.board import Board
 from koi.store import Store
 from koi.views import ticket_card
@@ -25,6 +25,12 @@ def hold(store, tid, code, text="held", clears="", tickets=None, **data):
     r = queue.Reason(code, text, [tid] if tickets is None else tickets, clears_when=clears, data=data).to_dict()
     store.set("queue", json.dumps({"ts": "2026-12-24T09:00:00+00:00", "now": {}, "waiting": [
         {"code": code, "entries": [{"id": tid, "reasons": [r]}]}]}))
+
+
+def works(store, tid, role, ai=True):
+    """The saved queue lists a run or a background job of the ticket, as the engine writes it."""
+    row = activities.row(f"x:{tid}", role, tid, ai=ai, model="opus")
+    store.set("queue", json.dumps(queue.with_running(queue.load(store) or {"now": {}}, {}, [row])))
 
 
 def card(proj, tid, width=80, alive=True, monkeypatch=None):
@@ -91,12 +97,23 @@ def test_waits_for_another_ticket_names_what_it_does(proj, narrow):
     a, b = board.create("The first one", "", status="review"), board.create("x", "", status="planned")
     store.add_run(a.id, "reviewer", "opus")
     hold(store, b.id, "depends_on", f"waits for {a.id}", f"when {a.id} is done", deps=[a.id])
+    works(store, a.id, "reviewer")
     out = card(proj, b.id)
     assert "(review > running)" in out and f"starts by itself when {a.id} is done" in out
     assert ("The first one" in out) == (narrow == 120)
     out = card(proj, a.id)
     assert "now      > running reviewer" in out and "1 run\n" in out
     assert "next     koi up -d" in card(proj, a.id, alive=False)
+
+
+def test_what_runs_comes_only_from_the_queue_snapshot(proj):
+    cfg, board, store = proj
+    t = board.create("x", "", status="ready_to_merge")
+    store.add_run(t.id, "reviewer", "opus")
+    assert "running" not in card(proj, t.id)  # not in the saved list: the CLI has no second opinion
+    works(store, t.id, "merge", ai=False)
+    assert "now      > merging" in card(proj, t.id)
+    assert "waits    = koi is stopped" in card(proj, t.id, alive=False)  # work without AI ends with koi
 
 
 @pytest.mark.parametrize("code", list(queue.CODES))

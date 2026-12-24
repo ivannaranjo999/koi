@@ -80,16 +80,20 @@ _PLAIN = {"done": "It is done.", "dropped": "It was dropped: koi does not work o
           "running": "It is being worked on now."}
 
 
+def _stopped(more: str = "") -> str:
+    """The one sentence that koi is stopped; `more`: what that means for the thing asked about."""
+    return _wrap(f"koi is stopped, so no agent starts (start it: koi up -d). {more}")
+
+
 def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None, decisions: int = 10,
            resolver: str | None = None) -> str:
     t, snap = board.get(tid), queue.load(store)
     st = ticket_card.state(cfg, store, board, t, snap, alive)
     parts = [f"{t.id}  {glance.symbol(st.symbol, symbols())} {st.word}"]
     if st.kind == "running" and not alive:
-        parts.append("koi is stopped; this run goes on when koi starts again (koi up -d).")
+        parts.append(_stopped("This run goes on when koi starts again."))
     elif st.kind == "stopped":
-        seen = f" This is what koi saw last, {when(snap.get('ts'))}:" if st.reasons and snap else ""
-        parts.append(_wrap(f"koi is stopped, so nothing starts (start it: koi up -d).{seen}"))
+        parts.append(_stopped(f"This is what koi saw last, {when(snap.get('ts'))}:" if st.reasons and snap else ""))
     if st.kind == "you":
         parts += _needs(cfg, st)
     elif st.kind in ("waits", "stopped") and st.reasons:
@@ -106,9 +110,10 @@ def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None, decisions: 
 
 def usage(project: str | None, alive: bool, gate_info, facts) -> str:
     """The whole koi: agents, windows, the long sentence and every setting that changes it."""
-    if not alive or not (gate_info or facts):
-        return ("koi is stopped, so no agent starts (start it: koi up -d; usage now: koi usage)." if not alive
-                else "koi has not saved its speed yet: try again in a moment (usage now: koi usage).")
+    if not alive:
+        return _stopped("Usage now: koi usage.")
+    if not (gate_info or facts):
+        return "koi has not saved its speed yet: try again in a moment (usage now: koi usage)."
     info = speed.all_projects_info(gate_info, facts)
     head = f"agents {glance.slots(info['running'], info['max'], symbols())}  {info['word']}"
     return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap(_sentence(info["detail"])),

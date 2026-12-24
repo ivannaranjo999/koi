@@ -5,7 +5,7 @@ from __future__ import annotations
 import textwrap
 from dataclasses import dataclass, field
 
-from koi import glance, needs, paths, pause, proof, queue, times, workflow
+from koi import activities, glance, needs, paths, pause, proof, queue, times, workflow
 from koi.textfmt import clip, plain, symbols, usd, width
 from koi.workflow import NEEDS_HUMAN
 
@@ -26,7 +26,8 @@ class State:
 
 
 def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
-    """The one answer to "what does this ticket do now" for the card and `koi why`."""
+    """The one answer to "what does this ticket do now" for the card and `koi why`. What runs comes only from the
+    `running` list of the queue snapshot, as everywhere in the CLI (T-441)."""
     mine = sorted(needs.ticket_items(cfg, store, [t]), key=lambda n: not n.waits)
     if t.status == "done":
         return State("done", "ok", "done", needs=mine)
@@ -39,10 +40,10 @@ def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
                      needs=mine)
     place, entry = queue.entry(snap, t.id)
     reasons = [r for r in entry.get("reasons") or [] if isinstance(r, dict) and _still_true(r, t)]
-    if run := next((r for r in store.active_runs() if r["ticket_id"] == t.id and r["role"] != "command"), None):
-        return State("running", "now", f"running {run['role']}", reasons, mine)
-    if alive and place == "running":
-        return State("running", "now", str(entry.get("doing") or entry.get("role") or "running"), reasons, mine)
+    agent = place == "running" and activities.is_ai(entry)
+    if place == "running" and (alive or agent):  # without koi only an agent's run goes on; other work ended with it
+        word = f"running {entry.get('role') or ''}".strip() if agent else str(entry.get("doing") or "running")
+        return State("running", "now", word, reasons, mine)
     if t.status == "paused":
         return State("paused", "off", "paused", needs=mine)
     if mine and mine[0].waits:
