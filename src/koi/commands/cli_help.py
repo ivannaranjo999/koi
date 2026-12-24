@@ -29,6 +29,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("config", "Settings: get, set, unset, ls, edit, path"),
         ("workflow", "The pipeline stages: show, edit, preset"),
         ("role", "Agent prompts: ls, edit, diff, reset"),
+        ("rule", "House rules every change must follow: ls, add, edit, rm"),
         ("mcp", "MCP servers: ls, add, edit, rm, enable, disable, assign, import, test, status, usage"),
         ("skill", "Skills: ls, add, rm, assign"),
         ("job", "Routines (free housekeeping): ls, show, run"),

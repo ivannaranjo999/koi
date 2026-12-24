@@ -13,7 +13,7 @@ from koi import paths
 from koi.commands.cli_help import VERB_ALIASES
 
 # Work on ~/.koi (tickets, settings, history), or only read.
-WORKS = frozenset("""status idea ls show logs edit retry pause resume todo config workflow role skill
+WORKS = frozenset("""status idea ls show logs edit retry pause resume todo config workflow role rule skill
     usage cost models digest doctor smoke
     goal new why queue done move actions skills""".split())
 # Need Docker, systemd, a writable repository, the secrets or the installed koi of the host.
