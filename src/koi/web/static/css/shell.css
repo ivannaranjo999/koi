@@ -18,7 +18,7 @@ button.status:disabled{opacity:1;cursor:default}
 .controls .btn:hover{border-color:var(--koi)}
 .controls .btn[aria-current=page]{border-color:var(--koi);color:var(--koi-ink)}
 .lanbadge{margin-left:4px;font-size:11px;border-color:var(--ok-line);color:var(--ok)}
-.oldnav{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.oldnav{display:flex;flex-wrap:wrap;gap:6px}
 .oldnav a{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 14px;border-bottom:3px solid transparent;color:var(--muted);text-decoration:none}
 .oldnav a[aria-current=page]{color:var(--text);border-color:var(--koi);font-weight:600}
 .foot{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 24px;font-size:12px;color:var(--muted)}

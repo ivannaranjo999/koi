@@ -121,18 +121,10 @@ function renderQueue(name, snap){
   box.append(sec3);
   for (const d of box.querySelectorAll("details.qrow")) if (wasOpen.has(d.dataset.id)) d.open = true;
 }
-function renderHomeQueue(snap){
-  const box = $("#homeQueue"); box.replaceChildren();
-  if (!snap){ box.append(el("p",{class:"muted small"}, "No queue yet.")); return; }
-  box.append(el("p",{class:"qnow"}, ...timeNodes(qNowSentence(snap.now))));
-  const nxt = (snap.next||[]).slice(0,3);
-  box.append(nxt.length ? el("ol",{class:"qhome"}, ...nxt.map(e=>el("li",{}, el("a",{href:"#",onclick:ev=>{ ev.preventDefault(); openTicket(state.selected, e.id); }}, e.id), " ", e.title||"", " ", ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)))))
-                       : el("p",{class:"muted small"}, "Nothing is waiting to start."));
-}
 async function loadQueue(){
   const name = state.selected; let snap = null;
   if (name){ try{ snap = (await api("/api/queue?project="+encodeURIComponent(name))).queue || null; }catch(e){ snap = null; } }
-  state.queue = snap; renderHomeQueue(snap); renderQueue(name, snap);
+  state.queue = snap; renderQueue(name, snap);
 }
 // cached=true re-renders the last data without asking the server (view toggles such as Show done are instant).
 async function renderProject(cached){
@@ -141,7 +133,7 @@ async function renderProject(cached){
   panel.hidden=false;
   let d = cached && state.project && state.project.name===name ? state.project : null;
   if (!d){ try{ d = await api(`/api/projects/${name}`); }catch(e){ toast(e.message,true); return; } }
-  state.project = d; if (state.overview) renderHome(state.overview);
+  state.project = d; 
   const p = state.overview.projects.find(x=>x.name===name);
   $("#projTitle").textContent = name;
   $("#projMeta").textContent = `${p.billing} · ${p.runner} runner · ${p.auto_merge?"merges by itself":"you merge"}${p.billing_mode==="subscription"?" · costs are "+SUB_COST_LABEL:""}`;
@@ -249,10 +241,6 @@ async function renderProject(cached){
          : el("ul",{id:"unreleased","aria-label":"Unreleased tickets"}, ...rl.unreleased.map(t=>el("li",{}, el("b",{},t.id), t.title))));
   // summary
   $("#tab-summary").replaceChildren(d.summary ? el("pre",{style:"max-height:none"}, d.summary) : emptyState("The planner writes this the first time it plans."));
-  // events
-  const ev = $("#events"); ev.replaceChildren();
-  for (const e of d.events) ev.append(el("div",{class:"ev "+e.kind}, el("div",{class:"k"}, relEl(e.ts), ` · ${e.kind}${e.ticket?" · "+e.ticket:""}`), el("div",{}, ...timeNodes(e.message.split("\n")[0]))));
-  if (!d.events.length) ev.append(el("div",{class:"empty"},"Nothing yet."));
 }
 
 const PRIORITIES = {1:"urgent",2:"high",3:"normal",4:"low",5:"someday"};

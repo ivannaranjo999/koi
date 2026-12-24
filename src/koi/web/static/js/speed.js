@@ -1,0 +1,57 @@
+// ---- Speed: why koi runs fewer agents than it may (top-bar sentence, board header, details dialog).
+// Speed (T-299): one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
+// Shown as the top-bar status sentence (shell.js), the Home card and the board header; each opens the #speedPanel details dialog.
+const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","usage_pause","same_file_cap"]);
+const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week koi still runs 1 agent",
+  "billing.pace_week_full":"how far ahead of the week koi runs at full speed","billing.reserve_for_me":"usage koi keeps for you",
+  "billing.slow_band":"the band before the usage line where koi slows to 1","billing.max_parallel":"agents at once in this project",
+  "limits.max_same_file":"in-flight tickets that may touch the same file","billing.per_day_usd":"API spending per day","billing.per_month_usd":"API spending per month"};
+function speedOf(o){ return o && o.supervisor && o.supervisor.running ? o.speed : null; }
+function renderSpeed(o){
+  const sp = speedOf(o), warn = sp && SPEED_WARN.has(sp.cause);
+  renderStatus(o);
+  const b = $("#boardSpeed");
+  if (b){
+    const txt = sp && sp.text;
+    b.hidden = !sp; fill(b, el("span",{}, ...timeNodes(txt || "")));  // one child: the pill is a flex box
+    b.classList.toggle("warn", !!warn);
+    if (sp){ b.title = timeStr(sp.detail || sp.text) + " (click for details)"; b.onclick = ()=>openSpeed(); }
+  }
+  const dlg = $("#speedPanel"); if (dlg && dlg.open) fillSpeed(sp);
+}
+function winRow(w, lead){
+  const n = w.name === "week" ? "Week (7 days)" : w.name === "session" ? "Session (5 hours)" : w.name;
+  const ahead = w.ahead == null ? "timing unknown" : `${w.ahead > 0 ? w.ahead + " points ahead" : w.ahead < 0 ? (-w.ahead) + " points behind" : "on pace"}`;
+  return el("tr",{class:lead?"lead":null}, el("th",{scope:"row"}, n), el("td",{}, `${w.pct}%`), el("td",{}, w.passed == null ? "?" : `${w.passed}%`),
+    el("td",{}, ahead), el("td",{}, `full speed up to +${w.full}, 1 agent up to +${w.slow}, then wait`), el("td",{}, w.resets ? fmtTime(w.resets) : "unknown"));
+}
+function fillSpeed(sp){
+  fill($("#speedText"), ...timeNodes(sp ? sp.text : "koi is not running."));
+  const wb = $("#speedWins"); wb.replaceChildren();
+  if (sp && sp.detail) wb.append(el("p",{class:"muted small"}, ...timeNodes(sp.detail)));
+  const ws = sp && sp.windows || [];
+  if (ws.length){
+    const leadName = sp.cause === "week_pace" ? "week" : sp.cause === "session_pace" ? "session" : "";
+    wb.append(el("h3",{}, "Usage windows"), el("div",{class:"rowswrap"}, el("table",{class:"rows speedwins","aria-label":"Usage windows"},
+      el("thead",{}, el("tr",{}, ...["window","used","time passed","pace","bands","resets"].map(h=>el("th",{scope:"col"}, h)))),
+      el("tbody",{}, ...ws.map(w=>winRow(w, w.name === leadName))))));
+    for (const tr of wb.querySelectorAll("tbody tr")) [...tr.children].forEach((td,i)=>td.setAttribute("data-label", ["window","used","time passed","pace","bands","resets"][i]));
+  } else if (sp) wb.append(el("p",{class:"muted small"}, "No usage window details yet (API billing, or koi has not read /usage)."));
+  if (sp && sp.also) wb.append(el("p",{class:"small"}, ...timeNodes("Also limiting: " + sp.also + ".")));
+  const sb = $("#speedSet"); sb.replaceChildren();
+  if (sp && sp.settings && sp.settings.length){
+    sb.append(el("h3",{}, "Settings that change this"), el("ul",{class:"speedsets"}, ...sp.settings.map(k=>el("li",{},
+      el("a",{href:"#/settings",onclick:ev=>{ ev.preventDefault(); $("#speedPanel").close(); openSettingsFor(k); }}, k),
+      SET_WHY[k] ? el("span",{class:"muted small"}, " · " + SET_WHY[k]) : null))));
+  }
+}
+function openSpeed(){
+  const dlg = $("#speedPanel"); fillSpeed(speedOf(state.overview));
+  $("#speedClose").onclick = ()=>dlg.close();
+  dlg.onclick = ev=>{ if (ev.target === dlg) dlg.close(); };  // only the backdrop is the dialog itself (padding sits on .speedbody)
+  if (!dlg.open) dlg.showModal();
+}
+function openSettingsFor(key){
+  go("settings","settings");
+  setTimeout(()=>{ const f = document.querySelector(`#tab-settings input[data-key="${key}"], #tab-settings select[data-key="${key}"], #tab-settings [data-key="${key}"] input`); if (f){ f.scrollIntoView({block:"center"}); if (f.focus) f.focus(); } }, 400);
+}
