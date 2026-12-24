@@ -1,13 +1,14 @@
 """`koi system tool`: the AI tool of new projects on this machine (setting `new_project_tool`) and its login step.
 
 install.sh runs it before the first image build. Without a name it asks at most once: a saved choice, or a machine that
-already has projects, is only shown. Never asks for or stores a secret."""
+already has projects, is only shown. Creates the empty secrets.env the login step names; never asks for or stores a
+secret."""
 from __future__ import annotations
 
 import sys
 
 from koi import config as config_mod
-from koi import first_tool, local_ai, paths, prompt, settings
+from koi import first_tool, local_ai, paths, projects, prompt, settings
 from koi.executors import credentials
 
 
@@ -61,6 +62,7 @@ def _tool(args) -> int:
         print(f"Also for the agent image: {', '.join(names[1:])}")
     if given:
         print(f"Agent image: {_image_hint(names)}")
+    paths.ensure_secret_file(paths.secrets_env(), projects.SHARED_ENV)  # the login steps name lines of this file
     for name in names:
         print(f"Login: {_login_step(name, gcfg)}")
     return 0
