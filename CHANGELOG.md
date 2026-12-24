@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- The model reason of a run says what escalated it: `escalated: sonnet → opus after 2 rejections (last: reviewer haiku, run 727)`. One rejection, a rebase or a continued run no longer moves a learned or explored cheaper model up to the default one: `models.escalate_after` counts for it too. `koi cost` and `koi models` count opus runs by cause (T-205).
+
 ## v0.12.6 (2026-12-24)
 
 - Dashboard: a new person can send an idea, answer, approve and see the result with the keyboard alone, without AI. Fixed on the way: a kAI panel that cannot open closes itself, questions are no longer called "Stuck", the keyboard stays in Needs you after an answer, hints are readable in the dark look, "Show latest 12" stays at the top of the Done column, and times and stage names have one format. The page script is 28% smaller than in v0.10.50 (122,600 of 170,604 bytes) and docs/dashboard.md is short (T-484).

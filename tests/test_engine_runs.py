@@ -280,7 +280,7 @@ def test_failure_escalation_reason_and_retry_decision(cfg, cost_bias):
     e.tick(); e.tick()
     t = e.board.get(t.id)
     assert int(t.meta.get("attempts") or 0) == 1
-    assert e.choose_model(t, "programmer")[1].startswith("escalated to opus: 1 failure of sonnet")
+    assert e.choose_model(t, "programmer")[1].startswith("escalated: sonnet → opus after 1 failed attempt (")
     assert any("-> escalated to" in (d.get("reason") or d.get("why") or str(dict(d)))
                for d in e.store.decisions(t.id) if d["kind"] == "retry")
 
