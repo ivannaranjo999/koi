@@ -13,5 +13,5 @@ function ruleNeedRow(a){
   return el("div",{class:"na rule"},
     el("div",{class:"head"}, el("span",{class:"tag"}, "NEW RULE?"), el("span",{class:"muted small"}, a.project),
       el("span",{class:"what"}, el("code",{}, a.id), " · "+a.text), dismiss, accept),
-    el("p",{class:"why"}, a.why));
+    el("p",{class:"why"}, a.why), blocksLine(a));
 }

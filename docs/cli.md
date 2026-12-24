@@ -36,7 +36,15 @@ ids can be written `T-143`, `t143` or `143`.
 
 #### What koi todo lists
 
-One table per kind, what holds work first:
+One table per kind. What holds other work comes first, then what holds only its own ticket, then what blocks nothing. The BLOCKS column says which:
+
+- `T-166, parent T-145`: open tickets that cannot finish before this one, directly or through another ticket (`depends_on`, `ships_with`), and split ideas that stay open;
+- `the next release`: koi's last release check waits for this ticket or for one behind it. Never said with `git.release: manual`, where you decide;
+- `this ticket`: only the ticket itself waits;
+- `nothing`: no work waits for it. `-v` and Telegram's `/status` say why, for example *koi goes on with the default*.
+
+The kinds:
+
 
 - approval gates (`G1`), see [below](#approval-gates);
 - held tickets: every ticket in Needs you (`needs_human`), with the reason and the command that lets it go on;
@@ -45,9 +53,9 @@ One table per kind, what holds work first:
 
 The command for a held ticket depends on the reason. It is `koi retry T-3 --note "your answer"` when an agent asked something and `koi retry T-3` after a failure (a note is welcome there too). When a retry alone would stop at the same point, the command also removes the cause, for example `koi config set billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own planner question or blocking action shows as that `Q1` or `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
 
-`-v` prints each item in full. `--json` prints one list of `{kind, ticket, id, title, text, command, waits, since, why, how, default}`; `kind` is `gate`, `hold`, `question`, `action`, `deploy`, `tools`, `data`, `fetch` or `rule`, and `waits` says whether work is held.
+`-v` prints each item in full, with one line on what to do. `--json` prints one list of `{kind, ticket, id, title, text, command, waits, blocks, blocks_tickets, blocks_release, todo, since, why, how, default}`; `kind` is `gate`, `hold`, `question`, `action`, `deploy`, `tools`, `data`, `fetch` or `rule`, and `waits` says whether work is held, `blocks` is the sentence above and `todo` what to do.
 
-`koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you show the same items with the same count. The digest prints the first three and how many more there are.
+`koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you show the same items with the same count. `koi status` says it in short in its YOU rows (`blocks T-166 +1`, `blocks release +1`, `blocks itself`, `blocks nothing`); failed deploys, data fetches and tool updates stand there as problems and block nothing. The digest prints the first three and how many more there are.
 
 #### Approval gates
 

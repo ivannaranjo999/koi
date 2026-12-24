@@ -9,10 +9,11 @@ own open planner question or blocking action (which end the wait) are listed alr
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from koi import data_requests, deploy_jobs, gates, human_actions, questions, remote_data_jobs, rule_proposals, times, tool_update
+from koi.need_impact import Impact, Impacts
 from koi.workflow import NEEDS_HUMAN
 
 ASK_NOTHING = ("done", "dropped", "paused")  # closed, or stopped by the person: their questions wait for nobody
@@ -38,11 +39,14 @@ class Need:
     chat: str = ""  # the same as a Telegram command, when there is one
     obj: Any = field(default=None, compare=False, repr=False)  # the ticket
     raw: dict = field(default_factory=dict, compare=False, repr=False)  # the gate, question or action
+    impact: Impact = field(default=Impact(), compare=False)  # what it blocks; set by `ticket_items` and `items`
 
     def as_dict(self) -> dict:
         """For `koi todo --json`."""
         return {"kind": self.kind, "ticket": self.ticket, "id": self.id or None, "title": self.title,
                 "text": times.localize(self.text), "command": self.command, "waits": self.waits,
+                "blocks": self.impact.text, "blocks_tickets": [*self.impact.tickets, *self.impact.parents],
+                "blocks_release": self.impact.release, "todo": todo(self),
                 "since": self.since or None, "why": self.raw.get("why") or None, "how": self.raw.get("how") or None,
                 "default": self.raw.get("default") or None}
 
@@ -159,16 +163,55 @@ def _rule(p: dict) -> Need:
                 "Proposed house rule", since=p["at"], raw=p)
 
 
+_TODO = {"gate": "look at the result, then approve it or say what to change",
+         "action": "do the step, then mark it done",
+         "deploy": "try the deploy again, or dismiss it",
+         "tools": "read why it failed, then dismiss it",
+         "data": "allow or skip the data",
+         "fetch": "try the fetch again, or dismiss it",
+         "rule": "accept or dismiss the rule"}
+
+
+def todo(n: Need) -> str:
+    """One line in plain words: what the person does about it."""
+    if n.kind == "question":
+        return "answer it, or take the default" if n.raw.get("default") else "answer it"
+    if n.kind == "action" and n.raw.get("setting"):
+        return "apply the setting, or change it yourself and mark this done"
+    if n.kind != "hold":
+        return _TODO[n.kind]
+    if n.command.startswith("koi done "):
+        return "mark it done: the work is merged"
+    if n.command.startswith("koi config set "):
+        return "raise the limit, then retry"
+    if n.command.endswith("--to in_progress"):
+        return "retry: the work is built again"
+    if wants_answer(n.raw["reason"]):
+        return "answer the agents"
+    return "retry; add a note when something should change"
+
+
+def impact_line(n: Need) -> str:
+    """The sentence of every dashboard card: what the item blocks and what to do about it."""
+    return f"{n.impact.text[0].upper()}{n.impact.text[1:]}. To do: {todo(n)}."
+
+
+def _with_impact(cfg, store, tickets, found: list[Need]) -> list[Need]:
+    impacts = Impacts(cfg, store, tickets)
+    return [replace(n, impact=impacts.of(n)) for n in found]
+
+
 def ticket_items(cfg, store, tickets) -> list[Need]:
     """What the tickets themselves wait for, by kind and then in board order."""
     out = [_gate(t, g) for t in tickets if (g := gates.open_gate(t))]
     out += [n for t in tickets if (n := hold(t, cfg, store))]
     out += [_action(t, a) for t in tickets for a in open_actions(t)]
-    return out + [_question(t, q) for t in tickets for q in open_questions(t)]
+    out += [_question(t, q) for t in tickets for q in open_questions(t)]
+    return _with_impact(cfg, store, tickets, out)
 
 
 def items(cfg, store, tickets) -> list[Need]:
-    """Everything that waits for the person in one project, what holds work first."""
+    """Everything that waits for the person in one project, what holds other work first, then what holds only its own ticket."""
     out = ticket_items(cfg, store, tickets)
     if cfg.deploy:
         out += [_system("deploy", "Failed deploy", deploy_jobs.TICKET, f) for f in deploy_jobs.failures(cfg, store)]
@@ -178,4 +221,4 @@ def items(cfg, store, tickets) -> list[Need]:
     out += [_system("fetch", "Failed data fetch", remote_data_jobs.TICKET, f)
             for f in remote_data_jobs.failures(cfg, store)]
     out += [_rule(p) for p in rule_proposals.todo_rows(cfg, store)]
-    return sorted(out, key=lambda n: not n.waits)
+    return sorted(out, key=lambda n: (n.impact.rank, not n.waits))

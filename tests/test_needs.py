@@ -109,7 +109,7 @@ def test_the_telegram_command_works(cfg7):
     cfg, store, board, _ = cfg7
     t = board.create("Card", "", status="needs_human")
     board.update(t.id, log="needs human: uiux has questions: Which logo?")
-    assert f"  {t.id} uiux has questions: Which logo?  (/retry {t.id} your answer)" in ops.status_text(cfg, store, board, True)
+    assert f"  {t.id} [blocks only this ticket] uiux has questions: Which logo?  (/retry {t.id} your answer)" in ops.status_text(cfg, store, board, True)
     TelegramBot(SimpleNamespace(cfg=cfg, store=store, board=board), [1], transport=None).handle(f"/retry {t.id} the blue one")
     assert "human note: the blue one" in board.get(t.id).body and needs.items(cfg, store, board.tickets()) == []
 

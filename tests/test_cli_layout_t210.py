@@ -183,7 +183,7 @@ def _with_action(proj):
 def test_todo_done_and_old_actions_resolve(proj, argv, capsys):
     _with_action(proj)
     assert koi("todo") == 0
-    assert ["T-001", "A1", "no"] in [ln.split()[:3] for ln in capsys.readouterr().out.splitlines()]
+    assert ["T-001", "A1", "nothing"] in [ln.split()[:3] for ln in capsys.readouterr().out.splitlines()]
     assert koi(*argv) == 0
     assert koi("todo", "ls") == 0
     assert "T-001 A1" not in capsys.readouterr().out

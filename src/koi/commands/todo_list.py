@@ -37,20 +37,23 @@ def _show_holds(rows: list[needs.Need], verbose: bool) -> None:
         for n in rows:
             print(textfmt.kv([("Ticket", f"{n.ticket} {n.title}"), ("Since", n.since or "-"),
                               ("Why", [textfmt.plain(x) for x in times.localize(n.raw["reason"]).splitlines()]),
+                              ("Blocks", n.impact.detail), ("To do", needs.todo(n)),
                               ("Command", n.command)]) + "\n")
     else:
-        print(textfmt.table(["TICKET", "WHY", "COMMAND"], [(n.ticket, textfmt.plain(n.text), n.command) for n in rows], flex=1))
+        print(textfmt.table(["TICKET", "BLOCKS", "WHY", "COMMAND"],
+                            [(n.ticket, n.impact.short, textfmt.plain(n.text), n.command) for n in rows], flex=2))
     print("\nThe whole reason: koi todo -v, or koi why TICKET.", file=sys.stderr)
 
 
 def _show_actions(rows: list[needs.Need], verbose: bool) -> None:
     if verbose:
         for n in rows:
-            print(textfmt.kv([("Ticket", n.ticket), ("Action", n.id), ("Blocking", "yes" if n.waits else "no"),
-                              ("What", n.raw.get("what") or "-"), ("Why", n.raw.get("why")), ("How", n.raw.get("how"))]) + "\n")
+            print(textfmt.kv([("Ticket", n.ticket), ("Action", n.id), ("Blocks", n.impact.detail),
+                              ("What", n.raw.get("what") or "-"), ("Why", n.raw.get("why")), ("How", n.raw.get("how")),
+                              ("To do", needs.todo(n))]) + "\n")
     else:
-        print(textfmt.table(["TICKET", "ACTION", "BLOCKING", "WHAT"],
-                            [(n.ticket, n.id, "yes" if n.waits else "no", n.raw.get("what", "")) for n in rows], flex=3))
+        print(textfmt.table(["TICKET", "ACTION", "BLOCKS", "WHAT"],
+                            [(n.ticket, n.id, n.impact.short, n.raw.get("what", "")) for n in rows], flex=3))
     print("\nDetails: koi todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
     if any(n.kind == "rule" for n in rows):  # "done" would be misleading for these
         print("House rules (RULES): koi todo apply RULES NAME accepts one, koi todo done RULES NAME dismisses it.", file=sys.stderr)

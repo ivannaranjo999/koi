@@ -157,7 +157,7 @@ def _you(mine: list, titles: dict, wide: bool, uni: bool) -> list[tuple]:
         return _HOLD_WORD.get(n.kind, n.kind)
 
     asks = [n for n in mine if n.kind not in PROBLEMS]
-    rows = [(n.ticket, titles.get(n.ticket) or plain(n.text), "-", f"{glance.symbol('you', uni)} {word(n)}")
+    rows = [(n.ticket, titles.get(n.ticket) or plain(n.text), n.impact.brief, f"{glance.symbol('you', uni)} {word(n)}")
             for n in asks[:MAX_YOU]]
     return rows + ([("", f"+{len(asks) - MAX_YOU} more: koi todo", "", "")] if len(asks) > MAX_YOU else [])
 

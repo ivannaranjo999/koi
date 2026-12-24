@@ -12,6 +12,7 @@ from urllib.parse import unquote
 from koi import answers, config as config_mod, needs, questions
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.web import common
+from koi.web.api_needs import Marks
 from koi.web.common import ApiError, _iso_local, _text
 
 
@@ -35,17 +36,19 @@ def _waits_first(row: dict) -> bool:
 
 
 def questions_view() -> dict:
-    """Open questions across all projects, those that hold a ticket first (then projects and tickets in order)."""
+    """Open questions across all projects, those that hold other work or their ticket first (then projects and tickets in order)."""
     out = []
     for name in config_mod.projects():
         try:
-            tickets = Board.for_config(common.load_project(name)).tickets()
+            cfg = common.load_project(name)
+            tickets = Board.for_config(cfg).tickets()
+            marks = Marks(cfg, tickets)
         except Exception:
             continue  # an unreadable project must not hide the questions of the others
         for t in tickets:
             if needs.open_questions(t):
-                out += question_rows(name, t)
-    return {"questions": sorted(out, key=_waits_first)}
+                out += [marks.add(r, "question", t.id, r["id"]) for r in question_rows(name, t)]
+    return {"questions": sorted(out, key=lambda r: (r["rank"], _waits_first(r)))}
 
 
 def answer_action(path: str, body: dict) -> dict:
