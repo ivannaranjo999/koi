@@ -12,9 +12,7 @@ class DropsMixin:
         todo = [t for t in self.board.tickets() if t.status == dropped.DROPPED and t.meta.get("branch")]
         if not todo:
             return
-        busy = {r["ticket_id"] for r in self.store.active_runs()} | set(self._refreshing) | set(self._merges)
-        busy |= {j["ticket_id"] for j in self.background.running()}
-        busy |= {m for c in self._merges.values() for m in c.get("members") or []}
+        busy = self.busy_tickets()
         g, repo = self.cfg.git, self.cfg.repo
         for t in todo:
             if t.id in busy:

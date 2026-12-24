@@ -164,7 +164,7 @@ def dropped_deps(cfg, tickets) -> list[Need]:
         for dep in map(normalize_id, [*t.depends_on, *t.ships_with]):
             if dep not in status:  # the caller asked about some tickets only
                 try:
-                    status[dep] = Board(cfg.board_dir).get(dep).status
+                    status[dep] = Board.for_config(cfg).get(dep).status
                 except (KeyError, BrokenTicketError):
                     status[dep] = ""
         for dep in dropped.blockers(t, status):

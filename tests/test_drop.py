@@ -52,16 +52,45 @@ def test_drop_stops_the_agent_and_keeps_its_work_as_a_tag(cfg):
     assert not e.store.active_runs() and len(e.runner.started) == 1
 
 
-def test_a_branch_in_use_waits(cfg):
+def _use(e, how, tid):
+    """Make one kind of work need the ticket's branch; returns what ends it."""
+    if how == "run":
+        rid = e.store.add_run(tid, "tester", "opus")
+        return lambda: e.store.update_run(rid, status="finished")
+    if how == "landing":
+        e._landing = tid
+        return lambda: setattr(e, "_landing", None)
+    if how == "check":
+        e._checks.add(tid)
+        return e._checks.clear
+    name, key, ctx = {"refresh": ("_refreshing", tid, {}), "parked": ("_parked_merge", tid, {}),
+                      "merge": ("_merges", tid, {"members": [tid]}),
+                      "member": ("_merges", "T-099", {"members": ["T-099", tid]})}[how]
+    getattr(e, name)[key] = ctx
+    return getattr(e, name).clear
+
+
+@pytest.mark.parametrize("how", ["run", "refresh", "check", "merge", "member", "parked", "landing"])
+def test_a_branch_in_use_waits(cfg, how):
     e = running_engine(cfg)
     git("branch", "koi/T-001-x", cwd=cfg.repo)
     t = e.board.create("X", status="dropped", branch="koi/T-001-x")
-    e._refreshing[t.id] = {}
+    end = _use(e, how, t.id)
     e.settle_dropped()
     assert e.board.get(t.id).meta["branch"]
-    e._refreshing.clear()
+    end()
     e.settle_dropped()
     assert e.board.get(t.id).meta["branch"] is None
+
+
+def test_a_parked_merge_does_not_hold_the_branch_of_a_dropped_ticket(cfg):
+    e = running_engine(cfg)
+    git("branch", "koi/T-001-x", cwd=cfg.repo)
+    t = e.board.create("X", status="ready_to_merge", branch="koi/T-001-x")
+    e._park_merge(e.board.get(t.id), "no free slot")
+    drop(e, t.id)
+    e.tick(); e.tick()
+    assert t.id not in e._parked_merge and e.board.get(t.id).meta["branch"] is None
 
 
 def test_retire_branch_never_overwrites_another_tag(repo):

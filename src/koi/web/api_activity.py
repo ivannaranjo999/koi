@@ -16,8 +16,9 @@ from koi.web.api_needs import Marks
 
 
 def actions_view() -> dict:
-    """Open human actions and tickets that depend on a dropped one (`kind: dropped`) across all projects, what blocks most first (stable: projects, then ticket order), then a
-    failed tool update (`kind: tools`), proposed house rules (`kind: rule`) and the DATA rows (`kind: data`), which never block."""
+    """Open human actions and tickets that depend on a dropped one (`kind: dropped`) across all projects, what
+    blocks most first (stable: projects, then ticket order), then a failed tool update (`kind: tools`), proposed house
+    rules (`kind: rule`) and the DATA rows (`kind: data`), which never block."""
     out, data = [], []
     for name in config_mod.projects():
         try:
