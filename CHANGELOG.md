@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Internal: a scan without AI that lists often changed files, files growing past the size limit and functions that look built twice (`koi.archscan`), as a starting point for a coming weekly architecture review; nothing runs it yet (T-473).
+
 ## v0.12.2 (2026-12-24)
 
 - Wording: help, settings help and docs say AI tool / agent / model where the text is not about Claude; a failed login of a run on another tool (codex, local-ai) names that tool (T-433).
