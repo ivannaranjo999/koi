@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Internal: `brain.py` and `brainsplit.py` are split: the rules of a note are in `brain_rules.py`, the append-only notes in `brain_log.py`, reading a note for a split in `brainparse.py`; `brain` and `brainsplit` stay the modules callers import. No change in behaviour (T-513).
+
 ## v0.12.12 (2026-12-24)
 
 - `koi config ls` and `koi models` show only what matters: changed or detected settings, and the picks in short; `-a` shows everything (T-489).
