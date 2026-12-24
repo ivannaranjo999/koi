@@ -43,65 +43,68 @@ $("#pauseBtn").addEventListener("click", ()=>{
 });
 $("#stopall").addEventListener("click", ()=>{ if (confirm("Stop every running agent and pause all projects? Work is kept.")) act("/api/stop"); });
 
-// The Board panel's height and the old Settings bar depend on the sticky header, which wraps on narrow windows.
+// The Board panel's height depends on the sticky header, which wraps on narrow windows.
 const hdrEl = document.querySelector("header");
 const setHdrVar = () => document.documentElement.style.setProperty("--hdr", (getComputedStyle(hdrEl).position==="sticky" ? hdrEl.offsetHeight : 0)+"px");
 if (typeof ResizeObserver === "function") new ResizeObserver(setHdrVar).observe(hdrEl); else setHdrVar();
 
-// ---- Routing (T-256, T-477): hash routes #/<place>[/<view>]. Home and Board are the places; the "old" ones
-// stay reachable through the "Old pages" link until they are removed. Every tab lives in exactly one place.
+// ---- The project picker.
+const NEW_PROJECT = "__new__";
+function renderShellSelect(o){
+  const sel = $("#projSel"); if (document.activeElement===sel) return;
+  const names = o.projects.map(p=>p.name); sel.hidden = sel.parentElement.hidden = !names.length;
+  if (sel.dataset.names!==names.join("\n")){ sel.dataset.names = names.join("\n"); sel.replaceChildren(...names.map(n=>el("option",{value:n},n)), el("option",{value:NEW_PROJECT},"+ New project\u2026")); }
+  sel.value = state.newProject ? NEW_PROJECT : state.selected||"";
+}
+$("#projSel").addEventListener("change", e=>selectProject(e.target.value));
+function selectProject(name){
+  state.newProject = name===NEW_PROJECT;
+  if (state.newProject){ go("home"); if (state.overview) renderHome(state.overview); return; }
+  state.selected=name; localStorage.setItem("koi.project",name); refresh();
+}
+
+// ---- Routing (T-256, T-477): hash routes #/home and #/board[/<tab>].
 const PLACES = {
   home:{title:"Home", tabs:[]},
   board:{title:"Board", tabs:["board","deps","queue"]},
-  activity:{title:"Activity", tabs:["runs","history","release"]},
-  insights:{title:"Insights", tabs:["models"]},
-  settings:{title:"Settings", tabs:["settings","workflow","mcp","maintenance","summary"]},
 };
-const OLD_PLACES = ["activity","insights","settings"];
-const ALL_TABS = ["board","deps","queue","runs","models","maintenance","release","history","summary","settings","workflow","mcp"];
+// Any other address (a bookmark of a removed page, a typo) becomes Home, and an unknown Board tab becomes the Board.
+// `hash` is the address the page should have, or "" when it is fine as it is.
 function parseRoute(){
-  const [pl, sub] = location.hash.replace(/^#\/?/,"").split("/");
-  const place = PLACES[pl] ? pl : "home";
-  const tabs = PLACES[place].tabs;
-  return {place, tab: tabs.includes(sub) ? sub : (tabs[0]||state.tab)};
+  const [pl, sub, more] = location.hash.replace(/^#\/?/,"").split("/");
+  const place = Object.hasOwn(PLACES, pl) ? pl : "home", tabs = PLACES[place].tabs;
+  const known = place===pl && more===undefined && (sub===undefined || tabs.includes(sub));
+  return {place, tab: tabs.includes(sub) ? sub : tabs[0], hash: known || !location.hash ? "" : `#/${place}${tabs.includes(sub) ? "/"+sub : ""}`};
 }
 function applyRoute(focus){
-  const {place, tab} = parseRoute();
+  const {place, tab, hash} = parseRoute();
+  if (hash) history.replaceState(null, "", hash);  // replaced, not added: Back must not return to the old address
   const placeChanged = document.body.dataset.place !== place;
   document.body.dataset.place = place;
   setTitle();
   $("#placeH").textContent = PLACES[place].title;
-  $("#oldNav").hidden = !OLD_PLACES.includes(place);
-  document.querySelectorAll("header a[data-place], #oldNav a").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
-  document.querySelectorAll(".tabs button").forEach(b=>{
-    const here = PLACES[place].tabs.includes(b.dataset.tab), on = here && b.dataset.tab===tab;
-    b.hidden = !here || PLACES[place].tabs.length<2; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on?0:-1;
-  });
-  if (place!=="home"){
-    for (const t of ALL_TABS) $("#tab-"+t).hidden = (t!==tab);
-    $("#boardTop").hidden = (tab!=="board");
-    document.querySelector(".stagebar").hidden = $("#tab-board").hidden;
-    if (routed && (state.tab!==tab || focus!==undefined)) showTab(tab);
-    state.tab = tab;
+  document.querySelectorAll("header a[data-place]").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  if (place==="board"){
+    document.querySelectorAll(".tabs button").forEach(b=>{
+      const on = b.dataset.tab===tab;
+      b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on?0:-1;
+    });
+    for (const t of PLACES.board.tabs) $("#tab-"+t).hidden = (t!==tab);
+    $("#boardTop").hidden = document.querySelector(".stagebar").hidden = (tab!=="board");
   }
   if (focus && placeChanged) { const h = $("#placeH"); h.focus({preventScroll:true}); window.scrollTo(0,0); }
 }
 function go(place, tab){ location.hash = "#/"+place+(tab?"/"+tab:""); }
-let routed = false;
 window.addEventListener("hashchange", ()=>{ applyRoute(true); });
 // Skip link: focus <main> without touching the hash (a "#main" hash is not a route and would send the user Home).
 $("#skipLink").addEventListener("click", e=>{ e.preventDefault(); const m=$("#main"); m.focus(); m.scrollIntoView(); });
-document.querySelectorAll(".tabs button").forEach(b=>{
-  b.addEventListener("click",()=>go(parseRoute().place, b.dataset.tab));
+document.querySelectorAll(".tabs button").forEach((b, i, all)=>{
+  b.addEventListener("click",()=>go("board", b.dataset.tab));
   b.addEventListener("keydown",e=>{
     if (e.key!=="ArrowRight" && e.key!=="ArrowLeft") return;
-    const vis = [...document.querySelectorAll(".tabs button")].filter(x=>!x.hidden); const i = vis.indexOf(b); if (i<0) return;
-    const n = vis[(i+(e.key==="ArrowRight"?1:vis.length-1))%vis.length]; e.preventDefault(); go(parseRoute().place, n.dataset.tab); n.focus();
+    const n = all[(i+(e.key==="ArrowRight"?1:all.length-1))%all.length]; e.preventDefault(); go("board", n.dataset.tab); n.focus();
   });
 });
-function showTab(tab){
-  state.tab = tab; if (state.tab==="history") refresh(); if (state.tab==="settings") loadSettings(); if (state.tab==="workflow") loadWorkflow(); if (state.tab==="mcp") loadMcp(); if (state.tab==="models") loadModels(); if (state.tab==="maintenance") loadMaintenance(); if (state.tab==="runs" && state.selected) loadOverhead(state.selected);
-}
 function setTitle(){
   const place = document.body.dataset.place || "home", n = showNeedsCount.n;
   document.title = (n ? `(${n}) ` : "") + PLACES[place].title + " · koi";

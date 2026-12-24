@@ -35,7 +35,7 @@ For an existing project:
 ```sh
 koi config set local.model qwen2.5-coder:14b
 ```
-or in the project's settings file (dashboard: Settings, group "local"):
+or in the project's settings file (`koi config edit`):
 ```yaml
 local:
   base_url: http://localhost:11434/v1   # as seen from this machine; this is Ollama's default
@@ -98,7 +98,7 @@ Any server with an OpenAI-compatible `/v1` address works; set `local.base_url` a
 | vLLM (`vllm serve MODEL`) | `http://localhost:8000/v1` |
 
 If the server asks for a key, put `KOI_LOCAL_API_KEY=...` in `~/.koi/config/secrets.env`
-(dashboard: Settings, scope Machine-wide, "Local AI server key"). koi sends it only when it is
+(or run `koi config set KOI_LOCAL_API_KEY --stdin --global`). koi sends it only when it is
 set and never shows it.
 
 How the executor works inside: [Executors](executors.md#local-ai).

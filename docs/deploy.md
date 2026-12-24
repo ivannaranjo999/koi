@@ -63,7 +63,7 @@ koi job show deploy-dev       # details and history
 koi job run deploy-dev        # deploy the newest commit (or release) again
 ```
 
-`job run` only queues the request: the running `koi up` starts it within seconds, or when koi next starts. It is refused while a deploy of that environment runs or waits, and it does not wait for agents. For an `after: release` environment it asks y/N in a terminal (`--yes` skips the question; without a terminal it does not ask). It does not work inside kAI's container. The dashboard's Maintenance tab lists deploys too, with "Run now".
+`job run` only queues the request: the running `koi up` starts it within seconds, or when koi next starts. It is refused while a deploy of that environment runs or waits, and it does not wait for agents. For an `after: release` environment it asks y/N in a terminal (`--yes` skips the question; without a terminal it does not ask). It does not work inside kAI's container.
 
 A failed deploy is also an item of Needs you (ticket `DEPLOY`), listed by `koi todo` and `koi status`:
 

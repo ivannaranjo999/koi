@@ -1,7 +1,5 @@
 """Dashboard Settings API and page (T-072)."""
 
-from koi.web import assets
-from koi.web.assets import page_source
 import json
 
 import pytest
@@ -50,14 +48,6 @@ def test_places_on_items_and_detected_origin_t426(web, tmp_path):
     assert (check["origin"], check["value"], check["set_in_project"]) == ("detected", "koi ci-check", False)
     g = json.loads(call(web + "/api/settings")[1])
     assert all("place" in s for s in g["settings"]) and len(g["places"]) == 7
-
-
-def test_settings_page_groups_projects_by_place_t426():
-    html = page_source()
-    render = html[html.index("function renderSettings"):html.index("async function saveSettings")]
-    assert "d.project ? placeSections(d) : groupSections(d)" in render
-    assert "dataSection(), ...fieldNodes(items" in html  # Data is one flat list, without group headings (T-496)
-    assert "koi worked this out from the repo" in html and ".setempty" in assets.css_bundle().decode()
 
 
 def test_secrets_never_in_get_or_post_responses(web):
@@ -139,13 +129,6 @@ def test_settings_post_body_must_be_well_formed(web):
     assert post(web, "/api/settings", {"reset": "max_parallel"})[0] == 400
 
 
-def test_page_has_settings_tab():
-    from koi.web import server
-    html = page_source()
-    assert 'data-tab="settings"' in html and 'id="tab-settings"' in html
-    assert 'type:"password"' in html and "Reset to default" in html and "Restart koi to apply" in html
-
-
 def test_labels_applies_to_and_machine_section(web):
     p = json.loads(call(web + "/api/projects/webby/settings")[1])
     by = {s["key"]: s for s in p["settings"]}
@@ -185,27 +168,3 @@ def test_origin_and_override_three_levels(web):
     s = pv()["git.release_branch"]
     assert (s["origin"], s["value"], s["set_in_project"]) == ("machine-wide", "make a", False)
     assert "release_branch: make a" in paths.global_config().read_text()
-
-
-def test_settings_view_markup_t260():
-    """T-260: plain label first, raw key in a Details line, saved state, confirms, 44px targets."""
-    from pathlib import Path
-    static = Path(__file__).resolve().parents[1] / "src" / "koi" / "web" / "static"
-    html = page_source()
-    css = assets.css_bundle().decode()
-    field = html[html.index("function setField"):html.index("function renderSettings")]
-    assert 'el("span",{class:"key"},s.key)' not in field  # the key is no longer inside the label
-    assert '"Details: ", el("code",{class:"key"},s.key)' in field
-    assert "confirm(`Clear " in field
-    render = html[html.index("function renderSettings"):html.index("async function saveSettings")]
-    assert 'id:"setState",role:"status"' in render
-    assert "phoneCard" not in html  # phone access is the top bar's dialog now (T-477)
-    assert "if (confirm(`Sign out " in html[html.index("async function revokeOne"):]
-    assert "body[data-place=settings] #projPanel{height:auto" in css
-    assert ":is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance) :is(button,select,input" in css
-    assert "min-height:var(--tap)" in css
-    save = html[html.index("async function saveSettings"):html.index("async function saveSettings")+2500]
-    generic = save[save.index("else { toast(e.message, true);"):]
-    generic = generic[:generic.index("\n  }\n}")]
-    assert "renderSettings()" not in generic  # a failed save keeps the typed values
-    assert 'getElementById("setState")' in generic

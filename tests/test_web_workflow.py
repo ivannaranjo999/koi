@@ -132,11 +132,9 @@ def test_role_traversal_and_bad_input_rejected(web, home):
     assert call(web + R + "/programmer", {"text": "x"}, token="bad")[0] == 403
 
 
-def test_workflow_view_offers_presets_and_page_has_tab(web):
+def test_workflow_view_offers_presets(web):
     d = get(web, W)[1]
     assert [s["id"] for s in d["preset_stages"]["solo"]] == ["backlog", "in_progress", "done"]
-    html = call(web + "/")[1]
-    assert 'data-tab="workflow"' in html and 'id="tab-workflow"' in html
 
 
 def test_view_carries_legend_side_lanes_and_release_only_when_branches_differ(web):

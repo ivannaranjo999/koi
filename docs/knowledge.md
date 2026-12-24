@@ -11,7 +11,7 @@ knowledge:
 
 - An entry is a path (a folder or one note) or `{path, read_first}`. `~` is your home folder; a relative path is relative to the repo.
 - `read_first` lists files of that folder, relative to it (no absolute path, no `..`). The agent is told to read them before anything but the ticket. The rest of the folder is there to look things up. A single note is always read first.
-- Set it in the project's config, with `koi config edit`, in the dashboard (Settings, Knowledge) or with a command that replaces the whole list:
+- Set it in the project's config, with `koi config edit` or with a command that replaces the whole list:
 
   ```sh
   koi -p sakinah config set knowledge.sources "[{path: ~/vault/Sakinah, read_first: [Agent Brief.md, Decisions.md]}, ~/notes/style.md]"

@@ -86,7 +86,8 @@ function renderHealth(o){
   }
   showNeedsSection();
 }
-function copyText(text){
-  if (!navigator.clipboard) return toast("Copy is not available here: select the text and copy it.", true);
-  navigator.clipboard.writeText(text).then(()=>toast("Copied."), ()=>toast("Copy failed: select the text and copy it.", true));
+// `say` shows the result; inside a modal dialog pass one that writes there, because a toast sits behind it.
+function copyText(text, say=toast){
+  if (!navigator.clipboard) return say("Copy is not available here: select the text and copy it.", true);
+  navigator.clipboard.writeText(text).then(()=>say("Copied."), ()=>say("Copy failed: select the text and copy it.", true));
 }

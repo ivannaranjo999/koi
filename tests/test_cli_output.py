@@ -6,7 +6,9 @@ seed uses plain words only.
 """
 import builtins
 import json
+import re
 import sys
+import types
 
 import pytest
 
@@ -104,3 +106,47 @@ def test_kv_when_and_human():
     assert textfmt.when(None) == "-" and textfmt.when("2026-12-21T12:00:00+00:00").startswith("2026-12-21 ")
     assert textfmt.human(1234567) == "1.2M" and textfmt.human(3264644, "B") == "3.3MB" and textfmt.human(12) == "12"
     assert textfmt.plain("a \u2192 b \u2026 c \u2014 d") == "a -> b ... c - d"
+
+
+LONG = [("T-1001", "codes and checks of a long note " * 4, "1,234,567", "koi config set billing.pace " * 3, "a title " * 20),
+        ("T-22", "short", "$10.50", "waits for T-461, T-4620 and T-46300 " * 3, "Ends with T-12345 " * 9)]
+
+
+@pytest.mark.parametrize("limit", [80, 120])
+@pytest.mark.parametrize("opts", [{}, {"flex": 4}, {"flex": 4, "shrink": [1]}, {"flex": 4, "wrap": [3]},
+                                  {"flex": 4, "shrink": [1], "wrap": [3]}, {"shrink": [1, 3, 4]}])
+def test_table_is_never_wider_than_the_limit(limit, opts):
+    out = textfmt.table(["id", "note", "cost", "why", "title"], LONG, max_width=limit, **opts)
+    assert all(len(ln) <= limit and ln == ln.rstrip() for ln in out.splitlines()), out
+    known = {i for r in LONG for c in r for i in re.findall(r"T-\d+", c)}
+    assert set(re.findall(r"T-\d*", out)) <= known and {"T-1001", "T-22"} <= set(re.findall(r"T-\d+", out))
+    assert "1,234,567" in out and "$10.50" in out
+    if 3 in opts.get("wrap", []):
+        assert out.count("T-46300") == 3 and "waits for" in out  # wrapped, so nothing is lost
+
+
+def test_table_breaks_a_long_word_only_as_the_last_resort():
+    rows = [("billing.some_very_long_setting_name", "x" * 60, "T-461 built-in default")]
+    out = textfmt.table(["key", "value", "origin"], rows, max_width=80, shrink=[1])
+    assert rows[0][0] in out and "xxx..." in out and max(map(len, out.splitlines())) <= 80
+    out = textfmt.table(["key", "value", "origin"], rows, max_width=40)
+    assert "T-461" in out and max(map(len, out.splitlines())) <= 40
+    assert "".join(ln[:14].strip() for ln in out.splitlines()[1:]).startswith("billing.some")
+
+
+def test_table_that_fits_is_unchanged_by_shrink_and_wrap():
+    rows = [("T-1", "one", "two"), ("T-22", "three", "four")]
+    assert textfmt.table(["id", "a", "b"], rows, max_width=80, shrink=[1], wrap=[2]) == \
+        textfmt.table(["id", "a", "b"], rows, max_width=80) == "ID    A      B\nT-1   one    two\nT-22  three  four"
+
+
+@pytest.mark.parametrize("tty, encoding, term, ok", [
+    (True, "utf-8", "xterm", True), (True, "UTF8", "xterm", True), (False, "utf-8", "xterm", False),
+    (True, "ascii", "xterm", False), (True, "latin-1", "xterm", False), (True, "utf-8", "dumb", False),
+    (True, None, "xterm", False), (True, "nonsense", "xterm", False)])
+def test_symbols_only_on_a_utf8_terminal(monkeypatch, tty, encoding, term, ok):
+    monkeypatch.setattr(sys, "stdout", types.SimpleNamespace(isatty=lambda: tty, encoding=encoding))
+    monkeypatch.setenv("TERM", term)
+    result = textfmt.symbols()
+    monkeypatch.undo()
+    assert result is ok

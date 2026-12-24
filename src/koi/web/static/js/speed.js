@@ -38,20 +38,24 @@ function fillSpeed(sp){
     for (const tr of wb.querySelectorAll("tbody tr")) [...tr.children].forEach((td,i)=>td.setAttribute("data-label", ["window","used","time passed","pace","bands","resets"][i]));
   } else if (sp) wb.append(el("p",{class:"muted small"}, "No usage window details yet (API billing, or koi has not read /usage)."));
   if (sp && sp.also) wb.append(el("p",{class:"small"}, ...timeNodes("Also limiting: " + sp.also + ".")));
-  const sb = $("#speedSet"); sb.replaceChildren();
-  if (sp && sp.settings && sp.settings.length){
-    sb.append(el("h3",{}, "Settings that change this"), el("ul",{class:"speedsets"}, ...sp.settings.map(k=>el("li",{},
-      el("a",{href:"#/settings",onclick:ev=>{ ev.preventDefault(); $("#speedPanel").close(); openSettingsFor(k); }}, k),
-      SET_WHY[k] ? el("span",{class:"muted small"}, " · " + SET_WHY[k]) : null))));
-  }
+  fillSpeedSettings(sp && sp.settings || []);
+}
+// The settings behind the speed, each as the command that changes it. Redrawn only when they change: the panel refreshes every 4 s.
+function setCommand(key){ return `koi config set ${key} VALUE${key.includes(".") && state.selected ? ` --project ${state.selected}` : ""}`; }
+function fillSpeedSettings(keys){
+  const box = $("#speedSet"), cmds = keys.map(setCommand), shown = JSON.stringify(cmds);
+  if (box.dataset.shown===shown) return;
+  box.dataset.shown = shown; $("#speedSay").textContent = "";
+  fill(box, keys.length ? [el("h3",{}, "Settings that change this"),
+    el("p",{class:"muted small"}, "Run the command in a terminal with your value in place of VALUE. A running koi applies a project's setting to new runs without a restart; a machine-wide setting needs koi down, then koi up."),
+    el("ul",{class:"speedsets"}, ...keys.map((k,i)=>el("li",{},
+      SET_WHY[k] ? el("div",{}, SET_WHY[k]) : null,
+      el("div",{class:"cmdline"}, el("code",{}, cmds[i]),
+        el("button",{type:"button",class:"ghost small","aria-label":`Copy: ${cmds[i]}`,onclick:()=>copyText(cmds[i], msg=>{ $("#speedSay").textContent = msg; })}, "Copy")))))] : []);
 }
 function openSpeed(){
-  const dlg = $("#speedPanel"); fillSpeed(speedOf(state.overview));
+  const dlg = $("#speedPanel"); $("#speedSay").textContent = ""; fillSpeed(speedOf(state.overview));
   $("#speedClose").onclick = ()=>dlg.close();
   dlg.onclick = ev=>{ if (ev.target === dlg) dlg.close(); };  // only the backdrop is the dialog itself (padding sits on .speedbody)
   if (!dlg.open) dlg.showModal();
-}
-function openSettingsFor(key){
-  go("settings","settings");
-  setTimeout(()=>{ const f = document.querySelector(`#tab-settings input[data-key="${key}"], #tab-settings select[data-key="${key}"], #tab-settings [data-key="${key}"] input`); if (f){ f.scrollIntoView({block:"center"}); if (f.focus) f.focus(); } }, 400);
 }

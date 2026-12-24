@@ -139,7 +139,7 @@ def _config_table(rows) -> str:
 
     # long values are cut to fit; `koi config get KEY` prints one whole
     cut = [(k, textfmt.clip(v, 48), textfmt.clip(d, 24), a, o) for _, k, v, d, a, o in rows]
-    return textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], cut, right=[])
+    return textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], cut, right=[], shrink=[1, 2])
 
 
 def _config_list(args) -> int:
