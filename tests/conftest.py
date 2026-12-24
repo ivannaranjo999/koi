@@ -71,11 +71,11 @@ def no_real_kai_container(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def machine_free_detection(monkeypatch):
-    """`koi init` detection must not depend on this machine: no AI CLIs, no Docker, never run `docker`.
+    """`koi init` detection must not depend on this machine: no AI CLIs, no Docker, no local AI server.
 
     Tests that want tools present pass their own `which`/`run` to `detect.detect`.
     """
-    from koi import detect
+    from koi import detect, first_tool
 
     real = detect.detect
 
@@ -88,6 +88,12 @@ def machine_free_detection(monkeypatch):
         return real(repo, which, run)
 
     monkeypatch.setattr(detect, "detect", fake)
+
+    def no_server(url):
+        raise OSError("no local AI server in tests")
+
+    monkeypatch.setattr(first_tool, "_which", lambda name: None)
+    monkeypatch.setattr(first_tool, "_probe", no_server)
 
 
 def git(*args, cwd):

@@ -99,8 +99,8 @@ def _request(url: str, key: str | None, timeout: int, body: dict | None = None) 
         raise ProbeError("the answer is not JSON") from None
 
 
-def list_models(base_url: str, key: str | None = None) -> list[str]:
-    data = _request(f"{base_url.rstrip('/')}/models", key, LIST_TIMEOUT)
+def list_models(base_url: str, key: str | None = None, timeout: int = LIST_TIMEOUT) -> list[str]:
+    data = _request(f"{base_url.rstrip('/')}/models", key, timeout)
     rows = data.get("data") if isinstance(data, dict) else None
     if rows is None and isinstance(data, dict) and "data" in data:
         rows = []  # Ollama without any model answers `"data": null`

@@ -4,9 +4,20 @@ from __future__ import annotations
 
 import argparse
 
-from koi import cli
+from koi import cli, executors
 from koi.board import STATUSES
 from koi.commands.cli_help import _Choices, _verbs, _with_verbs
+
+
+def _args_tool(s) -> None:
+    """Which AI tool a new project uses (`koi init`, `koi project new|add`)."""
+    names = executors.project_names()
+    s.add_argument("--tool", choices=names, metavar="NAME",
+                   help=f"AI tool the project runs on: {', '.join(names)} (default: asked in a terminal, else the "
+                        "setting new_project_tool, else the one found here, claude first)")
+    s.add_argument("--local-model", metavar="MODEL",
+                   help="model on your own server, e.g. qwen2.5-coder:14b (tool local-ai, which needs it)")
+    s.add_argument("--local-url", metavar="URL", help="address of that server (default: http://localhost:11434/v1)")
 
 
 def _args_init(s, verb_note: str = "") -> None:
@@ -17,6 +28,7 @@ def _args_init(s, verb_note: str = "") -> None:
     s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
     s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
     s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
+    _args_tool(s)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask and don't open kAI: accept the detected defaults, no AI")
     s.set_defaults(fn=cli.cmd_init)
 
