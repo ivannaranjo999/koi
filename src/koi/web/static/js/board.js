@@ -51,7 +51,7 @@ async function renderProject(cached){
     else ts = [...ts].sort(byPriority);
     if (st==="done" && !state.doneOpen) ts = [];   // collapsed: count and link only
     const cards = el("div",{class:"cards", "data-st":st});
-    const col = el("div",{class:"col","data-st":st}, el("h4",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
+    const col = el("div",{class:"col","data-st":st}, el("h3",{}, label, el("span",{}, String(d.tickets.filter(t=>t.status===st).length))), cards);
     lists[st] = cards;
     if (st==="done"){   // collapsed to the count so every column fits; the link shows the latest 12
       const n = d.tickets.filter(t=>t.status==="done").length;

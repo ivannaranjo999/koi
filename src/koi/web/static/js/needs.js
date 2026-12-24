@@ -15,10 +15,18 @@ function showNeedsCount(n){
   if (n !== showNeedsCount.n) $("#needsSay").textContent = n ? `${n} thing${n===1?" needs":"s need"} you.` : showNeedsCount.n ? "Nothing needs you now." : "";
   showNeedsCount.n = n || 0; setTitle();
 }
+// An answered card goes away with the button that was pressed: the keyboard goes on from the heading, not from the top.
+function keepNeedsFocus(on){
+  if (document.activeElement!==document.body && document.activeElement!==on) return;
+  if (on.isConnected && !on.disabled) return on.focus({preventScroll:true});
+  $($("#needs").hidden ? "#placeH" : "#needs-h").focus({preventScroll:true});
+}
 // The section is hidden while there is nothing to do, to read or to report.
 function showNeedsSection(){
+  const held = $("#needs").contains(document.activeElement);
   $("#needs").hidden = !(showNeedsCount.n || $("#healthList").childElementCount || renderNeeds.error
     || $("#gatesErr").textContent || $("#questionsErr").textContent);
+  if (held && $("#needs").hidden) $("#placeH").focus({preventScroll:true});
 }
 function renderNeeds(list, nq, error){
   renderNeeds.error = !!error;

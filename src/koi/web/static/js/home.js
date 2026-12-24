@@ -13,11 +13,11 @@ function homeItem(d, id, title, ...more){
   return el("li",{"data-row":id}, id ? titleLink(d.name, id, title) : el("span",{class:"ntitle"}, title), ...more);
 }
 function doneItem(d, t){
-  const item = homeItem(d, t.id, t.title, el("div",{class:"meta muted small"}, t.at));
+  const item = homeItem(d, t.id, t.title, el("div",{class:"meta muted small"}, whenEl(t.at)));
   if (!t.shot) return item;
   return el("li",{class:"done","data-row":t.id},
     el("a",{href:t.shot,target:"_blank",rel:"noopener"}, el("img",{class:"shot",src:t.shot,alt:`Picture of: ${t.title}`,loading:"lazy"})),
-    el("div",{}, titleLink(d.name, t.id, t.title), el("div",{class:"meta muted small"}, t.at)));
+    el("div",{}, titleLink(d.name, t.id, t.title), el("div",{class:"meta muted small"}, whenEl(t.at))));
 }
 // Redraw a list only when it changed, keeping the keyboard where it was.
 function homeList(id, rows, data, empty){
@@ -69,7 +69,7 @@ $("#ideaForm").addEventListener("submit", async e=>{
 $("#ideaText").addEventListener("keydown", e=>{ if (e.key==="Enter" && (e.ctrlKey||e.metaKey)){ e.preventDefault(); $("#ideaForm").requestSubmit(); } });
 
 // New project: one question and a name proposed from the answer (the person can change it).
-const NAME_SKIP = new Set("a an the i we want need to build make create for of with that app tool my our me small simple new".split(" "));
+const NAME_SKIP = new Set("a an the i we want need to build make create for of with that app tool my our me small simple new every each day daily in on is it or".split(" "));
 function proposeName(text){
   const words = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").match(/[a-z0-9]+/g) || [];
   return words.filter(w=>!NAME_SKIP.has(w)).slice(0,3).join("-").slice(0,40);
@@ -104,4 +104,12 @@ function projectCreated(o){
   $("#newIdea").value = $("#newName").value = ""; resetToolPick("newTool");
   if (!r.no_kai) return kaiShow(true, true, true);
   homeNote(`${r.project} is created and the team starts on your idea. kAI was not opened: ${r.no_kai}.`);
+}
+// No setup chat: Home says why. A kAI panel without a chat would only cover the page, so it closes; the kAI button opens it again.
+function setupFailed(r){
+  homeNote(r.message, true);
+  if (!kai.open || kai.ws) return;
+  const inside = $("#kaiPanel").contains(document.activeElement);
+  kaiShow(false);
+  if (inside) $("#homeNote button").focus();  // the idea box may still be hidden here
 }

@@ -7,6 +7,8 @@
 .sheet .sec h2{font-size:15px;margin:0 0 8px}
 .sheet .sec h3{font-size:13px;margin:14px 0 6px}
 .sheet .details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.sheet .details>summary::before{content:"+";width:1.1em}
+.sheet .details[open]>summary::before{content:"−"}
 .sheet .details dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px}
 .sheet .details dd{margin:0;overflow-wrap:anywhere}
 .sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}

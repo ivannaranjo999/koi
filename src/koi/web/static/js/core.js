@@ -74,7 +74,7 @@ function closeDrawer(){
 function sec(title, ...kids){ return el("section",{class:"sec reveal"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
 const NEXT_STEP = {backlog:"Waiting in the backlog until it is planned.", planned:"Planned: it starts when an agent is free.", paused:"Paused: nothing happens until you resume it.",
   blocked:"Blocked: it needs your decision (see below).", done:"Done: nothing more to do.", failed:"Failed: retry it, or read the history for why."};
-function nextStepText(t){ return t.waiting_since ? ["The work waits for your answer since ", el("time",{datetime:t.waiting_since, title:fmtTime(t.waiting_since)}, fmtWhen(t.waiting_since)), " (see below)."] : NEXT_STEP[t.status] || `Now: ${t.status}. koi moves it on by itself.`; }
+function nextStepText(t){ return t.waiting_since ? ["The work waits for your answer since ", whenEl(t.waiting_since), " (see below)."] : NEXT_STEP[t.status] || `Now: ${t.status}. koi moves it on by itself.`; }
 document.addEventListener("keydown", e=>{
   if (e.key!=="Tab" || !$("#drawer").classList.contains("open") || document.querySelector("dialog[open]")) return;
   const f = [...$("#drawer").querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled && (x.checkVisibility ? x.checkVisibility() : x.offsetParent!==null));
@@ -106,7 +106,12 @@ async function api(path, body){
   return data;
 }
 function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
-async function act(path, body, okMsg){ try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }catch(e){ toast(e.message, true); } }
+async function act(path, body, okMsg){
+  const on = document.activeElement;
+  try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }
+  catch(e){ toast(e.message, true); }
+  finally{ if (on && on.closest("#needs")) setTimeout(()=>keepNeedsFocus(on)); }
+}
 // One time format for the whole dashboard: the browser locale and time zone (a Spanish browser shows 24h, an English one 12h).
 // fmtTime = absolute date and time; relTime = "5 min. ago" (Intl, so it follows the same locale).
 const DT_ABS = new Intl.DateTimeFormat(undefined, {dateStyle:"medium", timeStyle:"short"});
@@ -127,14 +132,15 @@ function fmtWhen(ts){ const d=parseTs(ts); return !d ? "" : Math.abs(d.getTime()
 function timeStr(text){ return String(text==null?"":text).replace(TIME_TOKEN, ts=>fmtWhen(ts)||ts); }
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
+function whenEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, fmtWhen(ts)) : ""; }
 // timeStr as nodes: strings and <time> elements (absolute time on hover). Append as text nodes only.
 function timeNodes(text){
   if (text==null) return [];
   const s=String(text), out=[]; let at=0;
   for (const m of s.matchAll(TIME_TOKEN)){
-    const when=fmtWhen(m[0]); if (!when) continue;
+    if (!parseTs(m[0])) continue;
     if (m.index>at) out.push(s.slice(at, m.index));
-    out.push(el("time",{datetime:m[0], title:fmtTime(m[0])}, when)); at=m.index+m[0].length;
+    out.push(whenEl(m[0])); at=m.index+m[0].length;
   }
   if (at<s.length) out.push(s.slice(at));
   return out;
@@ -154,7 +160,7 @@ function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
 function byPriority(a,b){ return (prioOf(a)-prioOf(b)) || (ticketNum(a.id)-ticketNum(b.id)); }
 function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n} ${PRIORITIES[n]||""}`.trim()); }
 // Plain stage names for cards and the phone Stage selector (filled from the board's columns on each render).
-const STAGE_NAMES = {};
+const STAGE_NAMES = Object.fromEntries(COLS);  // until the project's own names are loaded
 function stageLabel(st){ return STAGE_NAMES[st] || st; }
 // The Stage selector lists the board's columns. Rebuild its options only when the list changes, so an open picker isn't reset every refresh.
 function fillStageSelect(board){

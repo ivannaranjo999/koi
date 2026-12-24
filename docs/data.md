@@ -40,7 +40,7 @@ koi todo apply DATA A1 --only 1,3      # allow only these (`none` = no data)
 koi todo done DATA A1                  # no, and never ask again
 ```
 
-The dashboard has the same: Allow and Skip in Needs you (docs/dashboard.md).
+The dashboard has the same: Allow and Skip in Needs you ([dashboard](dashboard.md#home)).
 
 Allowed paths are added to `runner.mounts` in the project's config, as snapshots, and used from the next run. With `runner.mounts` set (also `[]`) there is no such item.
 
@@ -142,11 +142,11 @@ Each run gets its own copy at `data/<name>` (`/work/data/<name>` in Docker), del
 A mistake is refused with the project, source and key, e.g. `project shop: data.remote.stats.every_hours must be a whole number of at least 1 (got 0)`. `koi -p NAME config ls --place data` shows one line per source; `koi -p NAME config get data.remote` prints everything as JSON.
 
 The commands are for your machine, with your own SSH keys and logins; agents never get those keys. So only you set them:
-- A setting an agent proposes for `data.remote` is never applied, and the dashboard shows the sources read-only.
+- A setting an agent proposes for `data.remote` is never applied.
 - [kAI](kai.md) proposes the text and you add it.
 - `data.remote` under `defaults:` in `config/koi.yaml` is ignored: only the project's own file counts.
 - A script from the repository would run with your keys too, and agents can change it. Prefer a command that is complete in the setting.
-- Never write a password or token into a command: the settings are shown in the dashboard and in `koi config ls`.
+- Never write a password or token into a command: `koi config ls` shows the settings.
 
 ## In a run
 Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` and `data.remote` runs as before.
