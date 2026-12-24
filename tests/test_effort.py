@@ -136,7 +136,7 @@ def test_models_view_shows_effort_and_suggestion(tmp_path, cfg):
     rep = modelstats.report(s, cfg)
     json.dumps(rep)
     assert next(p for p in rep["picks"])["effort"] == "low"
-    out = models_view.render(rep)
+    out = models_view.render(rep, True)
     assert "THINKING EFFORT (last 90 days)" in out and "koi config set models.effort.programmer.small default" in out
 
 

@@ -236,7 +236,7 @@ def test_cost_and_models_commands_show_the_damage(proj, capsys):
     assert (row["MODEL"], row["REVERTS"], row["LINES OUTSIDE PLAN"]) == ("haiku", "1", "12")
     assert cells(out, "DAMAGE BY MODEL", "haiku")["REVERTS"] == "1"
 
-    assert cli.main(["models"]) == 0
+    assert cli.main(["models", "-a"]) == 0
     out = capsys.readouterr().out
     row = cells(out, "SCORES", "programmer")
     assert (row["SUCCESS"], row["DAMAGE"]) == ("100%", "100%")
@@ -254,7 +254,7 @@ def test_cost_and_models_commands_show_the_damage(proj, capsys):
 def test_models_shows_the_damage_before_any_run_was_judged():
     rep = {"rows": [], "picks": [], "damage": {"tickets": [], "models": {"haiku": {
         "tickets": 1, "reverts": 1, "bugs": 0, "outside_lines": 0, "deleted_tests": 0, "sent_back": 0}}}}
-    out = models_view.render(rep)
+    out = models_view.render(rep, True)
     assert out.startswith("No data yet") and cells(out, "DAMAGE BY MODEL", "haiku")["REVERTS"] == "1"
 
 

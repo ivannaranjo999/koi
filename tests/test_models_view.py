@@ -5,7 +5,7 @@ import json
 import pytest
 
 from koi.board import Board
-from koi import cli, config as config_mod, modelstats, projects, settings
+from koi import cli, config as config_mod, modelstats, projects, settings, textfmt
 from koi.store import Store
 
 
@@ -41,7 +41,7 @@ def test_models_populated_text_and_json(proj, capsys):
     seed(store, model="haiku", good=6)
     seed(store, model="sonnet", good=6)
     seed(store, role="tester", model="haiku", good=1, complexity="medium")
-    assert cli.main(["models", "--role", "programmer"]) == 0
+    assert cli.main(["models", "-a", "--role", "programmer"]) == 0
     out = capsys.readouterr().out
     row = next(ln.split() for ln in out.splitlines() if ln.startswith("programmer  claude  haiku"))
     assert row[5:8] == ["6", "6", "100%"] and "PICKS NOW" in out
@@ -77,7 +77,7 @@ def test_quality_bias_section(proj, capsys):
     seed(store, role="reviewer", model="opus", good=3, complexity="medium")
     store.db.execute("UPDATE runs SET status='finished'")  # running ones have no cost yet
     store.db.commit()
-    assert cli.main(["models"]) == 0
+    assert cli.main(["models", "-a"]) == 0
     out = capsys.readouterr().out
     assert "QUALITY BIAS: QUALITY (MODELS.QUALITY_BIAS)" in out.upper() and "EST. $/WEEK" in out
     assert "Expected change: unknown per week" in out and "unknown: a model has no run" in out
@@ -85,5 +85,48 @@ def test_quality_bias_section(proj, capsys):
     rows = json.loads(capsys.readouterr().out)["quality_bias"]["rows"]
     assert [(r["role"], r["before"], r["after"]) for r in rows] == [("reviewer", "sonnet", "opus")]
     settings.set_value("project", "demo", "models.quality_bias", "cost")
-    cli.main(["models"])
+    cli.main(["models", "-a"])
     assert "cheapest good-enough models (no change)" in capsys.readouterr().out
+
+
+def test_short_view_has_picks_only(proj, capsys):
+    store = Store(proj.db_path)
+    seed(store, model="haiku", good=6)
+    seed(store, model="sonnet", good=1, bad=5)
+    assert cli.main(["-p", "demo", "models"]) == 0
+    out = capsys.readouterr().out
+    row = next(ln for ln in out.splitlines() if ln.startswith("programmer "))
+    assert "haiku" in row and "learned" in row and "100%" in row and "$0.50" in row
+    assert "SCORES" not in out and "QUALITY BIAS" not in out
+    assert out.rstrip().endswith("koi -p demo models -a")
+
+
+def test_short_view_marks_a_pick_that_differs_from_the_default(proj, capsys, monkeypatch):
+    monkeypatch.setenv("COLUMNS", "80")
+    store = Store(proj.db_path)
+    seed(store, model="haiku", good=6, complexity="medium")
+    seed(store, model="sonnet", good=6, complexity="medium")
+    store.db.execute("UPDATE runs SET cost_usd = 2 WHERE model = 'sonnet'")
+    store.db.commit()
+    settings.set_value("project", "demo", "models.quality_bias", "cost")
+    cli.main(["models"])
+    assert "haiku, not sonnet" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("columns", [80, 120])
+def test_no_line_is_too_wide(proj, capsys, monkeypatch, columns):
+    monkeypatch.setattr(textfmt, "width", lambda: columns)
+    monkeypatch.setattr("koi.views.damage.width", lambda: columns)
+    store = Store(proj.db_path)
+    for model in ("haiku", "sonnet", "opus"):
+        for risk in ("normal", "sensitive"):
+            seed(store, model=model, good=6, complexity="medium", risk=risk)
+            seed(store, role="programmer", model=model, good=1, complexity="large", risk=risk)
+    store.db.execute("UPDATE runs SET status='finished'")
+    store.db.commit()
+    for args in (["models"], ["models", "-a"]):
+        assert cli.main(args) == 0
+        out = capsys.readouterr().out
+        wide = [ln for ln in out.splitlines() if len(ln) > columns]
+        assert not wide, wide
+    assert "programmer" in out
