@@ -18,7 +18,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("ls", "List tickets and what each one waits for"),
         ("show", "A ticket: where it is and what it needs (--full: everything)"),
         ("why", "Why a ticket waits, or why koi runs fewer agents (why usage)"),
-        ("logs", "An agent run's transcript (--list: recent runs)"),
+        ("logs", "What an agent did (--list: recent runs)"),
         ("edit", "Change a ticket: priority, kind, title or status"),
         ("retry", "Send a ticket back to work"),
         ("pause", "Pause koi, or one ticket"),

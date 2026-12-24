@@ -118,8 +118,8 @@ def _build_parser() -> argparse.ArgumentParser:
                   epilog="`koi why usage` explains how many agents koi runs now and the settings that change it, "
                          "`koi why release` the release decisions. " + cli.HINT))
 
-    _args_logs(add("logs", "readable transcript of a run (run number or ticket id), or koi's events",
-                   epilog="Examples: koi logs T-12 | koi logs --list | koi logs --events -n 50. " + cli.HINT))
+    _args_logs(add("logs", "what an agent did, in plain sentences (run number or ticket id), or koi's events",
+                   epilog="Examples: koi logs T-12 | koi logs 40 --raw | koi logs --list | koi logs --events -n 50. " + cli.HINT))
 
     s = add("edit", "change a ticket's priority, kind, title or status",
             epilog="Examples: koi edit T-12 -P 1 | koi edit 12 --kind bug | koi edit T-12 --status done | "

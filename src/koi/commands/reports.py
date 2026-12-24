@@ -335,6 +335,16 @@ def cmd_logs(args) -> int:
         return 1
     path = Path(run["workdir"]) / "out" / "stream.jsonl"
     from koi.textfmt import kv, usd, when
+
+    if not args.raw:
+        from koi import feed
+
+        shown = feed.read(path, running=run["status"] == "running")
+        head = feed.summary(run, shown)
+        print(kv([("Run", run["id"]), ("Now" if run["status"] == "running" else "Status", head["phase"]), *head["facts"],
+                  ("Started", when(run["started_at"]))]) + "\n")
+        print(feed.render(shown))
+        return 0
     from koi.transcript import render
 
     print(kv([("Run", run["id"]), ("Ticket", run["ticket_id"]), ("Role", run["role"]), ("Model", run["model"] or "-"),

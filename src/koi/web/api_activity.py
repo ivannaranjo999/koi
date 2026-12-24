@@ -6,7 +6,7 @@ import datetime as dt
 import json
 from http import HTTPStatus
 from pathlib import Path
-from koi import damage_report, human_actions, config as config_mod, gitops, modelstats, needs, overhead, ops, paths, rule_proposals, tool_update
+from koi import damage_report, human_actions, config as config_mod, feed, gitops, modelstats, needs, overhead, ops, paths, rule_proposals, tool_update
 from koi.board import Board, normalize_id
 from koi.store import Store
 from koi.transcript import render
@@ -147,7 +147,8 @@ def overhead_view(name: str) -> dict:
     return {"summary": overhead.summary(rep), "report": rep, "text": overhead.report_text(rep)}
 
 
-def transcript(name: str, run_id: int) -> dict:
+def _run_stream(name: str, run_id: int) -> tuple:
+    """(run, its stream.jsonl); only of a run inside the project's own runs folder."""
     cfg = common.load_project(name)
     r = Store(cfg.db_path).run(run_id)
     if not r:
@@ -155,6 +156,23 @@ def transcript(name: str, run_id: int) -> dict:
     path = Path(r["workdir"] or "") / "out" / "stream.jsonl"
     if cfg.runs_dir.resolve() not in path.resolve().parents:
         raise ApiError(HTTPStatus.FORBIDDEN, "run outside the project")
+    return r, path
+
+
+FEED_ITEMS = 400  # the newest lines of the live view; the raw view and `koi logs` go further back
+
+
+def run_feed(name: str, run_id: int) -> dict:
+    """The run as plain sentences (`koi.feed`), newest last, with its phase and facts."""
+    r, path = _run_stream(name, run_id)
+    running = r["status"] == "running"
+    shown = feed.read(path, running)
+    return {**feed.summary(r, shown), "running": running, "items": [i.row() for i in shown.items[-FEED_ITEMS:]],
+            "earlier": max(0, len(shown.items) - FEED_ITEMS)}
+
+
+def transcript(name: str, run_id: int) -> dict:
+    r, path = _run_stream(name, run_id)
     text = render(path)
     return {"run": run_row(r), "running": r["status"] == "running", "text": text[-60000:]}
 
