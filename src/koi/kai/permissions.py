@@ -12,7 +12,7 @@ from koi import paths
 # Commands whose handlers change no setting, ticket or koi state, whatever arguments follow.
 # Left out on purpose: `doctor` (calls Claude for the usage check).
 READ_COMMANDS = ("status", "ls", "show", "logs", "todo ls", "todo show", "workflow show",
-                 "config ls", "config get", "config path", "usage", "cost", "models")
+                 "config ls", "config get", "config path", "rule ls", "usage", "cost", "models")
 MACHINE_COMMANDS = ("project ls",)  # no per-project form
 EXACT_COMMANDS = ("digest", "todo", "-h")  # only as written: `digest --mark` writes state
 _PROJECT_NAME = re.compile(r"[A-Za-z0-9._-]+")

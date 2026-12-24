@@ -90,13 +90,20 @@ def system_prompt(role: str | Sequence[str], override_dir: Path | None = None) -
     return _text("_common", override_dir).rstrip() + "\n\n" + ROLE_SEPARATOR.join(bodies) + "\n"
 
 
-def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None) -> str:
+def _house_rules_line(root: str) -> str:
+    return f"- House rules of this project (every change must follow them): {root}/ctx/house-rules.md"
+
+
+def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None,
+                    house_rules: bool = False) -> str:
     """User prompt for the merge-conflict resolver (its context is only ctx/conflicts.md and ctx/tickets.md)."""
     lines = [f"Your job: act as koi's merge-conflict **resolver** for ticket {ticket_id}.", "",
              "Context (read these first, nothing else is provided):",
              f"- Conflict hunks with the lines around them: {root}/ctx/conflicts.md",
-             f"- Goals and acceptance criteria of the tickets on both sides: {root}/ctx/tickets.md", "",
-             f"Your working directory is the git repository at {root}/repo, in the middle of a merge. "
+             f"- Goals and acceptance criteria of the tickets on both sides: {root}/ctx/tickets.md"]
+    if house_rules:
+        lines.append(_house_rules_line(root))
+    lines += ["", f"Your working directory is the git repository at {root}/repo, in the middle of a merge. "
              "Conflicted files:"]
     lines += [f"- {f}" for f in files]
     lines.append("")
@@ -145,7 +152,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 proof: tuple[str, str] | None = None, has_data: bool = False,
                 data_is_original: bool = False, app_url: str | None = None,
                 commands: Sequence[str] | None = None,
-                knowledge: Sequence[knowledge_mod.Copy] = ()) -> str:
+                knowledge: Sequence[knowledge_mod.Copy] = (), house_rules: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     lines += _knowledge_lines(knowledge, root)  # nothing without sources: the prompt stays byte for byte
@@ -183,6 +190,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         lines.append(f"- {where} (log: {root}/ctx/app.log); open it with koi-shot.")
     if rules_files:
         lines.append("- Follow the project's rules in: " + ", ".join(rules_files))
+    if house_rules:  # only when the project has some: other prompts stay byte for byte
+        lines.append(_house_rules_line(root))
     if has_diff:
         lines.append(f"- Diff to review: {root}/ctx/diff.patch")
     lines.append("")

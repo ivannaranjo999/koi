@@ -22,12 +22,13 @@ from koi.commands.argsets import (  # noqa: F401
     _args_ci_check,
     _args_goal,
     _args_image,
-    _args_init,
+    _args_init, _args_tool,
     _args_issues,
     _args_jobs,
     _args_move,
     _args_new,
     _args_queue,
+    _args_rule,
     _args_service,
     _args_skills,
     _args_status,
@@ -174,8 +175,9 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--verify", help="add: test command run on merged code before pushing")
     s.add_argument("--runner", choices=["docker", "local"], help="add: default docker if it is running, else local")
     s.add_argument("--branch", help="add: release branch name (default: detected)")
+    _args_tool(s)
     s.add_argument("--billing", choices=["subscription", "api"], default="subscription", help=argparse.SUPPRESS)
-    s.add_argument("-y", "--yes", action="store_true", help="add: don't ask, accept the detected defaults")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
     s.set_defaults(fn=_with_verbs(cli.cmd_project, {"ls": "list"}))
 
     from koi import settings as settings_mod
@@ -229,6 +231,9 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for ls): letters, digits, - and _")
     s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
     s.set_defaults(fn=_with_verbs(cli.cmd_role, {"ls": "list"}))
+
+    _args_rule(add("rule", "the project's house rules: every agent follows them, the reviewer checks each change",
+                   epilog='Example: koi rule add one-text-builder "One function builds each user-facing text."'))
 
     mcp_verbs = ["ls", "add", "edit", "rm", "enable", "disable", "assign", "import", "test", "status", "usage"]
     s = add("mcp", "manage the MCP servers agents may use",
@@ -330,9 +335,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---------------------------------------------------------------- system
     _args_init(add("init", "set up koi for a git repository", description=(
-        "Set up koi for a git repository, also an empty one. In a terminal koi registers it with what it detects and "
-        "opens kAI, which sets up the rest with you in a chat. When kAI cannot start (no Docker, no Claude login), "
-        "koi asks a few questions instead. With --yes, --no-input or without a terminal: no questions and no AI.")))
+        "Set up koi for a git repository, also an empty one. In a terminal koi asks for the AI tool and opens kAI, which "
+        "sets up the rest with you in a chat. When kAI cannot start (no Docker), or the project uses another tool than "
+        "claude and no Claude credential is set, koi asks a few questions instead. With --yes, --no-input or without a "
+        "terminal: no questions and no AI.")))
 
     s = add("release", "release the work branch: version bump, changelog, tag, push")
     s.description = ("Merge release-branch hotfixes back, bump the version (from CHANGELOG.md "

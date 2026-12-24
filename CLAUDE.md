@@ -27,7 +27,9 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/broken_tickets.py`: ticket files koi cannot use (no header or id, wrong id, second file for a number) and their fix.
 - `src/koi/times.py`: times inside sentences: the UTC token the dashboard localizes (`core.js` has the same pattern) and the host timezone. Owns the weekday-and-time format of sentences and the token rule (date formats such as `textfmt.when` stay where they are): stored or dashboard text keeps the token (`raw=True`), CLI and Telegram text goes through `times.localize`.
 - `src/koi/limit_reasons.py`: the wording of every limit a ticket waits for and `summary`, the one choice of the main limit; `unstarted.py` explains candidates that did not start.
+- `src/koi/house_rules.py`: the project's house rules (`projects/<n>/house-rules.md`): parse, change, the copy for each run (`ctx/house-rules.md`) and the names a review may report. `commands/rule_cmd.py` is `koi rule`.
 - `src/koi/speed.py`: the gate and speed sentences (why koi runs fewer agents), re-exported by `ops.py`.
+- `src/koi/first_tool.py`: which AI tool a new project gets (flag, question, `new_project_tool`, detection); `koi init` and `koi project new|add` call `resolve` before anything is created.
 - `src/koi/local_probe.py`: `koi doctor` checks of the `local-ai` server; `checks` is quick (the hourly health scan runs it), `prompt_checks` loads the model (only `koi doctor`).
 - `src/koi/tool_update.py`: the weekly `tool_update` job (newest agent CLIs in the agent image); `tool_smoke.py` checks the new image, `tool_versions.py` knows packages, pins and the npm registry.
 - `src/koi/remote_data.py`: state, folders and swap of the copies of `data.remote`; `remote_data_jobs.py` shows them as jobs and Needs you rows, `engine_parts/remote_fetch.py` runs the fetches on the host, `mounts.for_run` gives each run its own copy.
@@ -43,7 +45,7 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/brainmaint.py`: brain checks and fixes without AI; `brainpaths.py` finds a moved file's new path in git, `mdcode.py` strips code from markdown.
 - `src/koi/roles/*.md`: agent system prompts. They are stable text, so keep them free of variable data (for prompt caching).
 - `src/koi/cli.py`: the `koi` command: `main`, shared helpers (`_cfg`, `_pid_alive`, ...) and re-exports of the moved `cmd_*`.
-- `src/koi/commands/`: the command handlers by group (`daemon`, `tickets`, `reports`, `maintenance`, `config_cmd`, `role_cmd`, `workflow_cmd`) plus `parser.py` (the argparse tree), at most 400 lines each. They call the helpers that stay in cli.py as `cli._pid_alive()` (looked up at call time, so tests can patch `koi.cli`).
+- `src/koi/commands/`: the command handlers by group (`daemon`, `tickets`, `reports`, `maintenance`, `config_cmd`, `role_cmd`, `rule_cmd`, `workflow_cmd`) plus `parser.py` (the argparse tree), at most 400 lines each. They call the helpers that stay in cli.py as `cli._pid_alive()` (looked up at call time, so tests can patch `koi.cli`).
 - `docs/`: user docs, one page per area; README stays short.
 
 ## Conventions

@@ -101,6 +101,11 @@ def project_roles_dir(name: str) -> Path:
     return project_dir(name) / "roles"
 
 
+def house_rules(name: str) -> Path:
+    """The project's house rules, one `- name: text` per line (`koi.house_rules`)."""
+    return project_dir(name) / "house-rules.md"
+
+
 # ------------------------------------------------------------------- state/
 def state_dir() -> Path:
     return home() / "state"

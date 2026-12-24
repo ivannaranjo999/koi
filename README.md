@@ -38,7 +38,7 @@ open http://localhost:7777
 
 (`koi system image build` builds the agent image again if the installer skipped it because Docker was not running. More on the image, `koi init`, hand-edited tickets and the runners: [Getting started](docs/getting-started.md).)
 
-`koi init` registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI).
+`koi init` asks which AI tool to use, registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI).
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
 
@@ -55,7 +55,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Getting started and upkeep](docs/getting-started.md): the agent image, `koi init`, update, uninstall
 - [Workflow](docs/workflow.md): planning, scheduling, models, pacing, idle jobs
 - [Merging, conflicts and releases](docs/merging.md): merge queue, resolver, full check, hotfix lane, CI parity
-- [Roles, brain, skills](docs/roles.md): override and custom roles, project brain, skills, commit credit
+- [Roles, brain, skills](docs/roles.md): override and custom roles, house rules, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
 - [At a glance](docs/glance.md): the approved short, visual look for the terminal, dashboard and Telegram (not built yet)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths

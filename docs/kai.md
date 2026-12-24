@@ -30,7 +30,7 @@ few minutes. There is one session for all projects; two terminals show the same 
 
 ## Setup mode: `koi init`
 
-`koi init` in a terminal registers the project, then opens a new chat in its own tmux window, named after the
+`koi init` in a terminal asks for the project's AI tool, registers the project, then opens a new chat in its own tmux window, named after the
 project. The chat starts with a prompt (`src/koi/kai/setup_prompt.md`) that names the project, its path and
 whether it is empty. Older chats stay: `/resume` lists them. With several
 chats open a bar at the bottom names them: Ctrl-b then w picks one. Other tmux keys, such as opening a plain shell, are off.
@@ -44,9 +44,10 @@ In an empty repository it also asks what the project is, proposes a stack and fi
 after your yes. Otherwise it files no ticket. It never asks for a secret: it names the file to put it in.
 
 There is no separate setup command for later. Open `koi chat` and say "set up NAME" or "change the check command".
-Rules and approval gates have no settings yet; [deploys](deploy.md) have them.
+Rules are the project's [house rules](roles.md#house-rules): say "add a rule" and kAI proposes one, then runs `koi rule add` after
+your yes. Approval gates have no settings yet; [deploys](deploy.md) have them.
 
-If kAI cannot start, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
+If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
 
 ## koi commands inside the container
 

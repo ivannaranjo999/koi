@@ -11,7 +11,7 @@ from koi import config as config_mod
 from koi import ops
 from koi import paths
 from koi import prompt
-from koi import cli
+from koi import cli, first_tool
 from koi.commands import data_init, init_cmd
 from koi.commands.reports import _digest_usage
 
@@ -240,9 +240,14 @@ def cmd_project(args) -> int:
                         print(f"  {e}")
                 if args.idea is None:
                     args.idea = prompt.ask_multiline("First idea for the planner (empty = none)") or None
-            pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge)
+            projects.check_name(args.target)
+            try:
+                tool, local = first_tool.resolve(args, prompt.interactive(args) and not args.yes)
+            except ValueError as e:
+                raise projects.ProjectError(str(e)) from None
+            pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge, tool=tool, local=local)
             print(f"created {pdir.name}: repo {config_mod.load(pdir.name).repo}"
-                  + ("; idea queued for the planner" if args.idea else ""))
+                  + f"; AI tool {tool}" + ("; idea queued for the planner" if args.idea else ""))
             from koi import wizard
 
             wizard.report(pdir, bool(cli._pid_alive()))
