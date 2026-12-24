@@ -16,6 +16,7 @@ const MD_INLINE = new RegExp([
   /(?<![\w\/.*])(\*|_)(?![\s\/.*_])([^]{1,2000}?)(?<![\s*_])\10(?![\w*])/, // 10, 11 italic; not a*b, *.py or __init__
   /( {2,20}|\\)\n/,                                                       // 12 line break
 ].map(r=>r.source).join("|"), "g");
+const MD_HEADS = ["mdh1","mdh2","mdh3","mdh4","mdh5","mdh6"];
 const MD_TAGS = {"**":"strong", "~~":"del", "*":"em", "_":"em"};
 
 function mdLink(url, kids){
@@ -83,7 +84,7 @@ function mdBlocks(lines, depth=0){
     }
     else if (MD_RULE.test(line)){ out.push(el("hr")); i++; }
     else if ((m = MD_HEAD.exec(line))){  // the page's own titles are h1 and h2
-      out.push(el("h"+Math.min(m[1].length+2, 6),{class:"mdh"+m[1].length}, ...mdInline((m[2]||"").replace(/(^| +)#+ *$/,"")))); i++;
+      out.push(el("h"+Math.min(m[1].length+2, 6),{class:MD_HEADS[m[1].length-1]}, ...mdInline((m[2]||"").replace(/(^| +)#+ *$/,"")))); i++;
     }
     else if (/^ {0,3}>/.test(line)){
       const inner = [];
