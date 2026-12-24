@@ -22,7 +22,7 @@ def test_sample_builds_and_status_runs(repo, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(repo)
     assert not cli.main(["-p", cfg.name, "--no-input", "status"])
     out = capsys.readouterr().out
-    assert "Session pacing" in out and "needs human" in out
+    assert "+23  slow" in out and "you 3, paused 4" in out
 
 
 def _doc() -> str:

@@ -1,9 +1,11 @@
-"""`koi show`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
+"""`koi show --full`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
 from __future__ import annotations
 
+import json
 import re
 
-from koi import gates, needs, paths, proof, times
+from koi import gates, gitops, needs, paths, proof, times
+from koi.board import BrokenTicketError
 from koi.effort import flag as effort_flag
 from koi.textfmt import human, kv, plain, section, table, usd, when
 
@@ -36,7 +38,7 @@ def decisions_table(rows, ticket: bool = False) -> str:
     heads = ["TIME", "KIND", "CHOICE", "REASON"]
     if ticket:
         heads.insert(1, "TICKET")
-    return table(heads, out, flex=len(heads) - 1)
+    return table(heads, out, wrap=[len(heads) - 1])
 
 
 def runs_table(runs) -> str:
@@ -135,10 +137,31 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     return f"{text}\n\n{proof_section(cfg, store, t)}"  # proof is shown as the agent wrote it
 
 
+def release_info(cfg, store, board) -> dict:
+    """Done tickets merged since the last release, the last tag and what holds the release up (read-only)."""
+    try:
+        ids = json.loads(store.get("unreleased_tickets") or "[]")
+    except json.JSONDecodeError:
+        ids = []
+    unreleased = []
+    for tid in ids if isinstance(ids, list) else []:
+        try:
+            t = board.get(str(tid))
+        except (KeyError, BrokenTicketError):
+            continue
+        if t.status == "done":
+            unreleased.append({"id": t.id, "title": t.title})
+    try:
+        last = gitops.last_tag(cfg.repo, f"refs/heads/{cfg.git.work_branch}") or gitops.last_tag(cfg.repo)
+        last_date = gitops.tag_date(cfg.repo, last) if last else None
+    except Exception:  # the repo is missing or unreadable
+        last, last_date = None, None
+    return {"unreleased": unreleased, "last_tag": last, "last_date": last_date, "mode": cfg.git.release,
+            "blocked_since": store.get("release_blocked_since") or None, "failed": store.get("release_failed_msg")}
+
+
 def release_waiting(cfg, store, board) -> str:
     """`koi show release`, first part: the done tickets no release has yet, and what holds the release up."""
-    from koi.web.api_board import release_info
-
     info = release_info(cfg, store, board)
     last = info["last_tag"] and f"{info['last_tag']} ({when(info['last_date'], date_only=True)})"
     return kv([("Waiting", [f"{t['id']}  {plain(t['title'])}" for t in info["unreleased"]] or "nothing"),

@@ -10,7 +10,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import activities, limit_reasons, reason
+from koi import activities, glance, limit_reasons, reason
 
 BLOCKS = ("start", "merge", "release")
 
@@ -31,8 +31,8 @@ class Reason:
     def to_dict(self) -> dict[str, Any]:
         info_ = info(self.code)
         return {"code": self.code, "title": info_.title, "group": info_.group, "icon": info_.icon,
-                "text": self.text, "tickets": list(self.tickets), "blocks": self.blocks,
-                "clears_when": self.clears_when, "stage": self.stage, "data": dict(self.data)}
+                "text": self.text, "short": glance.word(self.code, self), "tickets": list(self.tickets),
+                "blocks": self.blocks, "clears_when": self.clears_when, "stage": self.stage, "data": dict(self.data)}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Reason":
@@ -251,7 +251,7 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
             if t.status in active or no_merge_reason:
                 unexplained.append(t.id)
     waiting = [{"code": c, "title": info(c).title, "group": info(c).group, "icon": info(c).icon, "entries": es,
-                "summary": _limit_text(c, es)} for c, es in waiting_by_code.items()]
+                "summary": _limit_text(c, es), "word": glance.word(c)} for c, es in waiting_by_code.items()]
     stages = []
     for s in limits.get("statuses") or []:
         gates, seen = [], set()
@@ -300,6 +300,25 @@ def load(store) -> dict[str, Any] | None:
 
 def _g(d: Any, key: str, default: Any = None) -> Any:
     return d.get(key, default) if isinstance(d, dict) else default
+
+
+def entry(snap: dict[str, Any] | None, tid: str) -> tuple[str, dict[str, Any]]:
+    """Where the snapshot has a ticket: ("running" | "next" | "waiting", its entry); ("", {}) when nowhere."""
+    waiting = [e for g in _g(snap, "waiting") or [] for e in _g(g, "entries") or []]
+    for place, rows in (("running", _g(snap, "running") or []), ("next", _g(snap, "next") or []), ("waiting", waiting)):
+        for e in rows:
+            if _g(e, "id") == tid:
+                return place, e
+    return "", {}
+
+
+def global_reason(snap: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The reason that holds every ticket now (a pause, no Docker), with its full sentence; None without one."""
+    limit = _g(_g(snap, "now"), "limit")
+    code = str(_g(limit, "code") or "")
+    if info(code).group not in ("pause", "gate") or _g(limit, "tickets"):
+        return None
+    return {**limit, "text": _g(limit, "detail") or _g(limit, "text") or ""}
 
 
 def _line_row(e: Any) -> tuple:

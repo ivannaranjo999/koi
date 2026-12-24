@@ -14,6 +14,7 @@ from koi import config as config_mod, deploy_jobs, deploys, gates, needs, paths,
 from koi.board import Board, BrokenTicketError, normalize_id
 from koi.store import Store
 from koi.web import common
+from koi.web.api_needs import Marks
 from koi.web.common import ApiError, _iso_local, _text
 
 _GATE_ACTION = re.compile(r"/api/gates/([^/]+)/([^/]+)/(approve|answer)")
@@ -73,12 +74,6 @@ def deploy_rows(cfg, store: Store) -> list[dict]:
     return out
 
 
-def waiting_counts(cfg, store: Store, tickets) -> dict:
-    """The overview's "need you" (every item of `koi todo`), and how many of them are gates and failed deploys."""
-    kinds = [n.kind for n in needs.items(cfg, store, tickets)]
-    return {"needs_you": len(kinds), "waiting_ok": kinds.count("gate"), "failed_deploys": kinds.count("deploy")}
-
-
 def gates_view() -> dict:
     """Open gates, held tickets and failed deploys of all projects. An unreadable project does not hide the others."""
     out: dict = {"gates": [], "holds": [], "deploys": []}
@@ -88,25 +83,26 @@ def gates_view() -> dict:
         except Exception:
             continue
         try:
-            tickets = Board.for_config(cfg).tickets()
-            out["gates"] += gate_rows(name, tickets)
-            out["holds"] += hold_rows(cfg, Store(cfg.db_path), tickets)
+            tickets, store = Board.for_config(cfg).tickets(), Store(cfg.db_path)
+            marks = Marks(cfg, tickets)
+            out["gates"] += [marks.add(r, "gate", r["ticket"], r["id"]) for r in gate_rows(name, tickets)]
+            out["holds"] += [marks.add(r, "hold", r["ticket"]) for r in hold_rows(cfg, store, tickets)]
         except Exception:
             pass
         try:
             if cfg.deploy:
-                out["deploys"] += deploy_rows(cfg, Store(cfg.db_path))
+                out["deploys"] += [Marks().add(r, "deploy") for r in deploy_rows(cfg, Store(cfg.db_path))]
         except Exception:
             pass
     for key in ("gates", "holds"):
-        out[key].sort(key=lambda r: r["since"] or "")  # the longest wait first
+        out[key].sort(key=lambda r: (r["rank"], r["since"] or ""))  # what holds other work, then the longest wait
     return out
 
 
-def gate_action(method: str, path: str, body: dict) -> dict:
+def gate_action(path: str, body: dict) -> dict:
     """POST /api/gates/<ticket>/<gid>/approve|answer {project, text}; /api/deploys/<env>/retry|dismiss {project}."""
     m, d = _GATE_ACTION.fullmatch(path), _DEPLOY_ACTION.fullmatch(path)
-    if method != "POST" or not (m or d):
+    if not (m or d):
         raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")
     cfg = common.load_project(_text(body, "project"))
     if d:

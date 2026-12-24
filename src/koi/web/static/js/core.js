@@ -7,7 +7,7 @@ document.getElementById("themeBtn").addEventListener("click", () => {
   const next = themeNow() === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = next; try { localStorage.setItem("koi.theme", next); } catch (e) {}
 });
-let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
+let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, drawer:null};
 
 function el(tag, attrs={}, ...kids){
   const e = document.createElement(tag);
@@ -43,14 +43,7 @@ function prLink(url, label){
   const u = String(url);
   return /^https?:\/\//i.test(u) ? el("a",{href:u,target:"_blank",rel:"noopener"}, label) : el("span",{class:"tag"}, u);
 }
-function ticketSummary(t){
-  const items = ticketSummaryItems(t);
-  if (!items.length) return null;
-  return el("dl",{class:"muted small",style:"display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px"},
-    ...items.flatMap(([label,v,key])=>[el("dt",{},label),
-      el("dd",{style:"margin:0"}, key==="pr" ? prLink(v, v) : v)]));
-}
-// One ticket sheet (T-286): tickets, runs and commits all open through openSheet().
+// One ticket sheet (T-286): tickets and runs open through openSheet().
 let sheetOpener = null, sheetTicket = null;  // the ticket title that opened the sheet
 function splitFront(text){
   const lines = String(text==null?"":text).split("\n");
@@ -71,6 +64,13 @@ function openSheet(title, opener){
   d.querySelector(".bd").scrollTop = 0;
   d.classList.add("open"); $("#dClose").focus();
 }
+function closeDrawer(){
+  $("#drawer").classList.remove("open"); state.drawer=null;
+  // the page redraws every few seconds: when the title is gone, find the new one of the same ticket
+  if (sheetOpener && !document.contains(sheetOpener) && sheetTicket) sheetOpener = document.querySelector(`[data-ticket="${CSS.escape(sheetTicket)}"]`);
+  if (sheetOpener && document.contains(sheetOpener) && sheetOpener.focus) sheetOpener.focus();
+  sheetOpener = null;
+}
 function sec(title, ...kids){ return el("section",{class:"sec reveal"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
 const NEXT_STEP = {backlog:"Waiting in the backlog until it is planned.", planned:"Planned: it starts when an agent is free.", paused:"Paused: nothing happens until you resume it.",
   blocked:"Blocked: it needs your decision (see below).", done:"Done: nothing more to do.", failed:"Failed: retry it, or read the history for why."};
@@ -83,8 +83,8 @@ document.addEventListener("keydown", e=>{
   if (e.shiftKey && (document.activeElement===first || !$("#drawer").contains(document.activeElement))){ e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
 });
-function requestOpts(body, method){
-  return body===undefined ? {} : {method:method||"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
+function requestOpts(body){
+  return body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
 }
 // The token changes each time the dashboard restarts, so an open tab can hold a stale one.
 // Re-read it from the page (same origin, not cached). Returns false if that fails.
@@ -98,11 +98,11 @@ async function refreshToken(){
     return true;
   }catch(e){ return false; }
 }
-async function api(path, body, method){
-  let r = await fetch(path, requestOpts(body, method));
-  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body, method));
+async function api(path, body){
+  let r = await fetch(path, requestOpts(body));
+  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body));
   const data = await r.json().catch(()=>({error:r.statusText}));
-  if (!r.ok){ const err = new Error(data.error||r.statusText); if (data.errors) err.errors = data.errors; throw err; }
+  if (!r.ok) throw new Error(data.error||r.statusText);
   return data;
 }
 function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }

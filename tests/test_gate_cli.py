@@ -112,15 +112,16 @@ def test_defaults_never_answers_a_gate(board, capsys):
 
 def test_status_ls_show_say_it_waits(board, capsys):
     tid = mk(board)
-    for argv in (["status"], ["ls"], ["ls", "--json"], ["show", tid]):
+    for argv in (["status"], ["ls"], ["ls", "--json"], ["show", tid, "--full"]):
         capsys.readouterr()
         assert koi(*argv) == 0
         out = capsys.readouterr().out
-        assert "waits for your OK since" in out, argv
+        want = "! you: OK" if argv == ["ls"] else "! OK" if argv == ["status"] else "waits for your OK since"
+        assert want in out, argv
         assert "2026-12-23T10:00+00:00" not in out, argv
     capsys.readouterr()
     koi("status")
-    assert "1 (koi todo)" in capsys.readouterr().out
+    assert "needs you 1" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("argv", [["done", "{}"], ["edit", "{}", "--status", "done", "--title", "New"],

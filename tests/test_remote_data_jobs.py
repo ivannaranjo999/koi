@@ -94,9 +94,9 @@ def test_todo_status_show_done(proj, capsys):
     assert "agents keep using the copy from Sun 09:00" in out and "koi job run data-stats" in out
     assert koi("status") == 0
     out = capsys.readouterr().out
-    assert "NEEDS YOU" in out and "1 (koi todo)" in out and "F-stats" in out and "koi job run data-stats" in out
+    assert "needs you 1" in out and "fetching stats failed" in out and "koi job run data-stats" in out
     text = ops.status_text(proj, store, board, False)  # Telegram's /status
-    assert "DATA F-stats fetching stats failed: exit code 3  (koi job run data-stats)" in text
+    assert "DATA F-stats [blocks nothing: no ticket waits for it] fetching stats failed: exit code 3  (koi job run data-stats)" in text
     assert koi("todo", "show", "data", "f-STATS") == 0
     out = capsys.readouterr().out
     assert "boom here" in out and "2026-12-23 10:00" in out and "2026-12-20 09:00" in out

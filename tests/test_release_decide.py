@@ -295,15 +295,14 @@ def test_max_wait_forces_release_of_finished_work(cfg):
 
 
 def test_release_info_real_last_tag_and_no_null(cfg, tmp_path):
-    from koi.web.server import release_info
+    from koi.views.ticket import release_info
     _auto_setup(cfg, tmp_path)
     git("tag", "v0.1.0", cwd=cfg.repo)
     e = make_engine(cfg, changelog_agent)
     e.store.set("release_blocked_since", "2026-12-01T10:00:00+00:00")
     info = release_info(cfg, e.store, e.board)
     assert info["last_tag"] == "v0.1.0" and info["last_date"]
-    assert info["blocked_since"] == "2026-12-01T10:00:00+00:00" and info["max_wait_days"] == 3
-    assert info["work_branch"] and info["release_branch"]
+    assert info["blocked_since"] == "2026-12-01T10:00:00+00:00" and info["mode"] == cfg.git.release
 
 
 def test_debounce_config_default_and_validation():
@@ -338,3 +337,18 @@ def test_release_every_does_not_release_children_of_an_open_parent():
     ts = [r.ReleaseTicket(f"T-27{i}", "x", "T-252", ["src/a.py"], [], "feature") for i in range(5)]
     d = r.decide(ts, ["- a"], r.ReleaseRules(5), {"T-252": ["T-270"]})
     assert d.action == "wait" and d.blocked and "still has open tickets" in d.reason
+
+
+def test_wait_names_the_tickets_it_waits_for(cfg, tmp_path):
+    """T-188: Needs you reads them to say what holds the next release."""
+    assert decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, {}).waits_for == ("T-3",)
+    assert decide([RT("T-2", parent="T-1")], FIX, R5, {"T-1": ["T-4", "T-5"]}).waits_for == ("T-4", "T-5")
+    _, e = _merged_engine(cfg, tmp_path)
+    cfg.git.release = "auto"
+    e.tick()
+    last = json.loads(e.store.get("release_last_decision"))
+    assert last["waits_for"]
+    old = {k: v for k, v in last.items() if k != "waits_for"}
+    e.store.set("release_last_decision", json.dumps(old))  # stored by an older koi: checked again
+    e.tick()
+    assert json.loads(e.store.get("release_last_decision"))["waits_for"] == last["waits_for"]

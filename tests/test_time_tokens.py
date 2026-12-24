@@ -15,7 +15,7 @@ from koi.cli import main
 from koi.notify import Notifier
 from koi.telegram import TelegramBot
 from koi.views import ticket as ticket_view
-from koi.web import server
+from koi.web import common
 
 from test_dashboard_gate import overview, write_state
 from test_pause_reason import _paused_engine
@@ -71,7 +71,7 @@ def test_queue_and_overview_share_tokens_in_any_server_timezone(cfg, web, server
         limit = snap["now"]["limit"]["text"]
         pause = pause_mod.pause_state(e.store)
         write_state(None)
-        path = server.state_path()
+        path = common.state_path()
         state = json.loads(path.read_text())
         state["speed"] = {"pause": pause, "running": 0, "max": 2}
         path.write_text(json.dumps(state))
@@ -110,9 +110,10 @@ def test_cli_and_telegram_and_push_show_local_time(web, capsys, monkeypatch, ser
     assert local in sent[0] and local in capsys.readouterr().err
     assert e.store.events(1)[0]["message"] == f"Resuming at {token}."
 
+    e.store.set("paused_until", str(_until()))  # `koi status` says until when
     outputs = [ops.status_text(cfg, e.store, e.board, running=True), ops.decisions_text(e.store),
                ticket_view.render(cfg, e.board, e.store, "T-001", decisions=5)]
-    for argv in (["status"], ["ls", "--queue"], ["ls"], ["show", "T-001"]):
+    for argv in (["status"], ["ls", "--queue"], ["ls"], ["show", "T-001", "--full"]):
         assert main(["-p", cfg.name, *argv]) == 0
         outputs.append(capsys.readouterr().out)
 

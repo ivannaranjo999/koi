@@ -340,6 +340,7 @@ class Decision:
     action: str  # release | wait | unsure
     reason: str
     blocked: bool = False  # waiting with finished work and no clear signal (the max-wait clock runs); never a ships_with wait
+    waits_for: tuple[str, ...] = ()  # open tickets a `wait` is about
 
 
 def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: ReleaseRules,
@@ -358,7 +359,7 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
         return Decision("wait", "nothing unreleased")
     for t in unreleased:
         if t.ships_pending:
-            return Decision("wait", f"{t.id} ships with {', '.join(t.ships_pending)}, which is not merged yet")
+            return Decision("wait", f"{t.id} ships with {', '.join(t.ships_pending)}, which is not merged yet", False, tuple(t.ships_pending))
     if idle or blocked_long:
         return Decision("release", "idle: no open tickets left")
     for t in unreleased:
@@ -377,7 +378,7 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
     held = next((t for t in unreleased if t.parent and t.parent in open_children), None)
     if held:
         return Decision("wait", f"{held.id} belongs to {held.parent}, which still has open tickets: "
-                        f"{', '.join(open_children[held.parent])}", True)
+                        f"{', '.join(open_children[held.parent])}", True, tuple(open_children[held.parent]))
     if rules.release_every > 0 and len(unreleased) >= rules.release_every:
         what = f"release_every: {len(unreleased)} tickets are waiting"
         return Decision("release", what) if settled else Decision("wait", f"{what}; {debounce}")

@@ -17,7 +17,7 @@ the dashboard on top of it.
 | `stage` | workflow status it holds the flow before (pipeline gate icon), or null |
 | `data` | extra facts (holders, deps, ...) |
 
-`to_dict()` also adds `title`, `group` and `icon` from the `CODES` registry. An unknown code is fine: `queue.info`
+`to_dict()` also adds `title`, `group` and `icon` from the `CODES` registry and `short`, the short word of `glance.word` (missing in snapshots of an older koi). An unknown code is fine: `queue.info`
 returns a generic entry, never an error.
 
 ## Snapshot
@@ -95,7 +95,7 @@ and the reason's own text. All server text goes in as text nodes.
 ## Which limit is named (T-410)
 
 `src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
-`limit_reasons.summary` picks the main one. The `Agents` line of `koi status`, `koi ls --queue`, Telegram `/status`, the
+`limit_reasons.summary` picks the main one. `koi status` shows its short word; `koi ls --queue`, Telegram `/status`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
 `src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: planner 1/1,
 programmer 2/2 (roles.<role>.max_parallel)`, are in the Waiting list, `now.limit.detail` and the dashboard's speed details.
@@ -103,7 +103,7 @@ programmer 2/2 (roles.<role>.max_parallel)`, are in the Waiting list, `now.limit
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else the main limit while agents are free.
   `now.limit.text` is the headline; `now.limit.detail` (limits only) keeps the long text.
 - The limit that holds the most tickets leads. `plan_ahead` and `check_slot` lead only when nothing else holds a ticket.
-- A failed start (`start_retry`) is no limit: it is listed under Waiting only, and `koi status` says `0 of 5 agents: 1 ready ticket waits. See koi ls.`
+- A failed start (`start_retry`) is no limit: it is listed under Waiting only, and `koi ls --queue` and Telegram say `0 of 5 agents: 1 ready ticket waits. See koi ls.` (`koi status`: `0/5 waiting`)
 - Each `waiting` group has a `summary` with the numbers of its limit, or null when its code is no numbered limit.
 - `now.agents_used` counts agents only; `now.work` counts the rest.
 - `state.json` carries the same facts as `speed.held`; with several projects each number names its project.

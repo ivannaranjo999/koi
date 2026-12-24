@@ -40,19 +40,18 @@
   <div class="picstage" id="picStage"><img id="picImg" alt=""><p id="picMsg" hidden>This picture is not there any more: koi removes old run files.</p></div>
 </dialog>
 <dialog id="speedPanel" class="speedpanel" aria-labelledby="speedH"><div class="speedbody">
-  <div class="row"><h2 id="speedH" style="margin:0">Why this speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
+  <div class="row"><h2 id="speedH" style="margin:0">Speed</h2><button class="fit ghost" type="button" id="speedClose" aria-label="Close">✕</button></div>
   <p id="speedText" class="speedtext"></p>
   <div id="speedWins"></div>
-  <div id="speedSet"></div>
+  <details id="speedWhy" class="why"><summary>why</summary>
+    <div id="speedSaid"></div>
+    <div id="speedSet"></div>
+  </details>
+  <p id="speedSay" class="muted small" role="status"></p>
 </div></dialog>
 
 <main id="main" tabindex="-1">
   <h1 id="placeH" class="placeh" tabindex="-1">Home</h1>
-  <nav id="oldNav" class="oldnav" aria-label="Old pages" hidden>
-    <a href="#/activity" data-place="activity">Activity</a>
-    <a href="#/insights" data-place="insights">Insights</a>
-    <a href="#/settings" data-place="settings">Settings</a>
-  </nav>
   <div id="home" class="home home-only">
     <div id="homeNote" role="status"></div>
     <div id="newProj" class="newproj" hidden>
@@ -88,8 +87,10 @@
           <div id="gatesList"></div>
           <div id="holdsList"></div>
           <div id="questionsList"></div>
-          <div id="deploysList"></div>
           <div id="needsList"></div>
+          <div id="questionsLaterList"></div>
+          <div id="deploysList"></div>
+          <div id="needsLaterList"></div>
           <div id="healthList"></div>
         </div>
       </section>
@@ -113,39 +114,21 @@
         <button class="fit" id="projPause">Pause</button>
         <button class="fit danger" id="projStop">Stop runs</button>
       </div>
-      <div class="tabs" role="tablist" aria-label="Views in this place">
+      <div class="tabs" role="tablist" aria-label="Views of the Board">
         <button data-tab="board" role="tab" aria-selected="false">Board</button>
         <button data-tab="deps" role="tab" aria-selected="false">Dependencies</button>
         <button data-tab="queue" role="tab" aria-selected="false">Queue</button>
-        <button data-tab="runs" role="tab" aria-selected="false">Runs</button>
-        <button data-tab="history" role="tab" aria-selected="false">History</button>
-        <button data-tab="release" role="tab" aria-selected="false" id="relTab">Release</button>
-        <button data-tab="models" role="tab" aria-selected="false">Models</button>
-        <button data-tab="settings" role="tab" aria-selected="false">Settings</button>
-        <button data-tab="workflow" role="tab" aria-selected="false">Workflow</button>
-        <button data-tab="mcp" role="tab" aria-selected="false">MCP</button>
-        <button data-tab="maintenance" role="tab" aria-selected="false">Maintenance</button>
-        <button data-tab="summary" role="tab" aria-selected="false">Project summary</button>
       </div>
       <div id="boardTop"></div>
       <div class="stagebar" hidden><label for="stageSel">Stage</label><select id="stageSel" aria-describedby="stageHelp"></select><span id="stageHelp" class="muted small">Swipe the board or pick a stage</span></div>
       <div id="tab-board" class="board"></div>
       <div id="tab-deps" hidden></div>
       <div id="tab-queue" hidden></div>
-      <div id="tab-runs" hidden><div id="overheadPanel" class="card" hidden></div><div id="runsTable"></div></div>
-      <div id="tab-models" hidden></div>
-      <div id="tab-maintenance" hidden></div>
-      <div id="tab-release" hidden></div>
-      <div id="tab-history" hidden></div>
-      <div id="tab-summary" hidden></div>
-      <div id="tab-settings" hidden></div>
-      <div id="tab-workflow" hidden></div>
-      <div id="tab-mcp" hidden></div>
     </div>
   </section>
 
 </main>
-<footer class="foot"><a href="#/activity">Old pages</a><span id="ver"></span><span id="disk" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span></footer>
+<footer class="foot"><span id="ver"></span><span id="disk" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span></footer>
 
 <div class="drawer sheet" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle">
   <div class="hd"><strong id="dTitle" style="flex:1"></strong><button class="ghost" id="dClose" aria-label="Close">✕</button><i class="sheetprog" aria-hidden="true"></i></div>

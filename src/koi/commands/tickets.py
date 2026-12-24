@@ -15,6 +15,7 @@ from koi.store import Store
 from koi import cli
 from koi import gates
 from koi.commands import answers_cmd
+from koi.views import notes as notes_view
 
 
 def _idea_flow(args) -> tuple[str, str | None, int] | None:
@@ -75,7 +76,8 @@ def cmd_new(args) -> int:
 def cmd_show(args) -> int:
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    limit = max(1, getattr(args, "limit", 5) or 5)
+    asked = getattr(args, "limit", None)  # -n is about the decisions, so it asks for the full view
+    limit = max(1, asked or 5)
     if (args.id or "").lower() == "release":
         from koi.views.ticket import release_text, release_waiting
 
@@ -91,34 +93,45 @@ def cmd_show(args) -> int:
     tid = cli._pick_ticket(args, board, "show")
     if tid is None:
         return 1
-    from koi import overhead
+    if asked is None and not getattr(args, "full", False):
+        from koi.views import ticket_card
 
-    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+        print(ticket_card.render(cfg, board, store, tid, alive=bool(cli._pid_alive())))
+        return 0
+    from koi import overhead
     from koi.views import ticket as ticket_view
 
+    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
     print(ticket_view.render(cfg, board, store, tid, decisions=limit, resolver=res and res["text"]))
     return 0
 
 
 def cmd_why(args) -> int:
+    from koi.views import why
+
+    what = (args.id or "").lower()
+    if what == "usage":  # about the whole koi: no project needed
+        try:
+            name = cli._cfg(args).name
+        except SystemExit:
+            if args.project:
+                raise
+            name = None
+        print(why.usage(name, bool(cli._pid_alive()), cli._gate_info(), cli._speed_facts()))
+        return 0
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    if (args.id or "").lower() == "release":
+    if what == "release":
         print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
         return 0
     tid = cli._pick_ticket(args, board, "why")
     if tid is None:
         return 1
     from koi import overhead
-    tid = normalize_id(tid)
-    res = overhead.ticket_resolver(store, tid, cfg.limits.max_resolver_runs)
-    from koi.views.ticket import decisions_table
-    from koi.textfmt import plain
 
-    decs = store.decisions(tid, max(1, args.limit))
-    print(decisions_table(decs) if decs else f"No decisions recorded for {tid} yet.")
-    if res:
-        print(plain(res["text"]))
+    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+    print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), cli._gate_info(), decisions=max(1, args.limit),
+                     resolver=res and res["text"]))
     return 0
 
 
@@ -248,33 +261,22 @@ def _ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
 
 
 def _queue_notes(snap: dict | None) -> dict[str, str]:
-    """Ticket id -> one short note from the saved queue snapshot: running, next up, or why it waits."""
-    from koi import queue as queue_mod
+    """Ticket id -> the `note` of `koi ls --json` (its text is an interface): running, next up, or why it waits.
+    The tables show the short words of `views.notes` instead."""
+    from koi import queue as queue_mod, queue_places
 
-    notes: dict[str, str] = {}
-    if not snap:
-        return notes
-    g = queue_mod._g
-    for r in g(snap, "running", []) or []:
-        if g(r, "ticket", g(r, "id")):  # agents come first; work without a ticket (a deploy) has no row here
-            notes.setdefault(str(g(r, "id")), f"running: {g(r, 'role') or '-'}" + (f" ({g(r, 'model')})" if g(r, "model") else ""))
-    for e in g(snap, "next", []) or []:
-        notes.setdefault(str(g(e, "id")), f"next #{g(e, 'rank', '-')}")
-    for grp in g(snap, "waiting", []) or []:
-        code = str(g(grp, "code", ""))
-        for e in g(grp, "entries", []) or []:
-            tid = str(g(e, "id"))
-            if tid in notes:
-                continue
-            reason = next((r for r in g(e, "reasons", []) or [] if g(r, "code") == code), None)
-            info = queue_mod.CODES.get(code)
-            # a gate holds every ticket: its long sentence is printed once above the table, here the short title
-            text = info.title if info and info.group in ("gate", "pause") else (g(reason, "text") if reason else None)
-            if not text and info:
-                text = info.title
-            # a gate holds every ticket: its short title alone ("paused for usage"); else what it waits for
-            notes[tid] = (text or code).lower() if info and info.group in ("gate", "pause") else f"waits: {text or code}"
-    return notes
+    def text(p) -> str:
+        if p.kind == "running":
+            return f"running: {p.role or '-'}" + (f" ({p.model})" if p.model else "")
+        if p.kind == "next":
+            return f"next #{p.rank}"
+        info = queue_mod.CODES.get(p.code)
+        if info and info.group in ("gate", "pause"):  # a gate holds every ticket: its short title alone
+            return (info.title or p.code).lower()
+        own = queue_mod._g(p.reason, "text") if p.reason else None
+        return f"waits: {own or (info.title if info else '') or p.code}"
+
+    return {i: text(p) for i, p in queue_places.places(snap).items() if p.kind != "line"}
 
 
 def _csv(values) -> list[str]:
@@ -320,20 +322,29 @@ def cmd_ls(args) -> int:
         print("\n".join(t.id for t in rows))
         return 0
     snap = queue_mod.load(store)
-    notes = answers_cmd.with_waits(_queue_notes(snap), rows)
     if args.json:
+        notes = answers_cmd.with_waits(_queue_notes(snap), rows)
         print(json.dumps([{"id": t.id, "status": t.status, "priority": t.priority, "kind": t.kind,
                            "title": t.title, "parent": t.meta.get("parent"), "note": notes.get(t.id, "")}
                           for t in rows], indent=2))
         return 0
-    from koi import textfmt
-
     if not rows:
         return textfmt.empty("No tickets" + (" match." if statuses or prios or args.bug or parent else "."))
-    print(textfmt.table(["ID", "STATUS", "P", "KIND", "TITLE", "NOTE"],
-                        [(t.id, t.status, t.priority, t.kind, t.title, notes.get(t.id, "")) for t in rows],
-                        flex=4, right=[2]))
+    print(_ls_table(rows, notes_view.of(snap, rows, bool(cli._pid_alive(cfg))), store))
     return 0
+
+
+def _ls_table(rows: list, notes: dict, store: Store) -> str:
+    """The title last with all the room that is left; kind and cost only on a wide terminal (docs/glance.md)."""
+    uni, wide = textfmt.symbols(), textfmt.width() >= notes_view.WIDE
+    heads = ["ID", "P", *(["KIND"] if wide else []), "STAGE", "NOW", *(["COST"] if wide else []), "TITLE"]
+    body = []
+    for t in rows:
+        cost = store.cost_for_ticket(t.id) if wide else 0
+        note = notes[t.id].text(uni) if t.id in notes else "-"
+        body.append((t.id, t.priority, *([t.kind] if wide else []), notes_view.stage(t.status), note,
+                     *([textfmt.usd(cost) if cost else "-"] if wide else []), t.title))
+    return textfmt.table(heads, body, flex=len(heads) - 1, shrink=[heads.index("NOW")], right=[1, 5] if wide else [1])
 
 
 def cmd_edit(args) -> int:

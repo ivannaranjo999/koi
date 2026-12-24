@@ -7,7 +7,7 @@ async function loadNeeds(){
   let list;
   try{ list = (await api("/api/actions")).actions || []; }
   catch(e){ renderNeeds(null, nq, e.message); return; }
-  renderNeeds(list.slice().sort((a,b)=>(b.blocking?1:0)-(a.blocking?1:0)), nq);
+  renderNeeds(list, nq);  // the API sorts: what blocks most first
 }
 // The count sits next to "Needs you" and in the browser tab's title; a change is announced once.
 function showNeedsCount(n){
@@ -21,18 +21,17 @@ function showNeedsSection(){
     || $("#gatesErr").textContent || $("#questionsErr").textContent);
 }
 function renderNeeds(list, nq, error){
-  const body = $("#needsList");
   renderNeeds.error = !!error;
-  if (error){ renderNeeds.last = null; showNeedsCount(nq); body.replaceChildren(el("p",{class:"muted small"}, "Can't load your open steps: "+error)); showNeedsSection(); return; }
+  if (error){ renderNeeds.last = null; showNeedsCount(nq); $("#needsLaterList").replaceChildren(); $("#needsList").replaceChildren(el("p",{class:"muted small"}, "Can't load your open steps: "+error)); showNeedsSection(); return; }
   const key = JSON.stringify(list);
   showNeedsCount(list.length + (nq||0));
   if (key!==renderNeeds.last){  // the page refreshes every 4 s: keep the buttons (and focus) when nothing changed
     renderNeeds.last = key;
-    redrawKeeping(body, list.map(a=>{
+    redrawSplit("#needsList", "#needsLaterList", list, a=>{
       const row = a.kind==="data" ? dataNeedRow(a) : a.kind==="rule" ? ruleNeedRow(a) : actionRow(a);
       row.dataset.row = [a.project, a.ticket, a.id].join(" ");
       return row;
-    }));
+    });
   }
   showNeedsSection();
 }
@@ -51,11 +50,20 @@ function actionRow(a){
     kindLine(a.kind==="tools" ? "Agent tools" : "Step for you", a.project, a.blocking ? el("span",{class:"tag blk", title:"the work cannot finish until this is done"}, "work waits") : null),
     el("p",{class:"ntitle"}, a.what||""),
     a.kind==="tools" ? null : titleLink(a.project, a.ticket, name),
-    a.why ? el("p",{class:"why"}, a.why) : null);
+    a.why ? el("p",{class:"why"}, a.why) : null, blocksLine(a));
   if (a.how) item.append(el("pre",{class:"how", tabindex:0, "aria-label":`How to do it: ${a.what}`}, a.how),
     el("div",{class:"howrow"}, el("button",{type:"button",class:"ghost small", onclick:()=>copyText(a.how)}, "Copy")));
   item.append(el("div",{class:"howrow"}, apply, done));
   return item;
+}
+// What blocks something goes to one list, what blocks nothing to a second one further down the page.
+function redrawSplit(first, later, list, draw){
+  redrawKeeping($(first), list.filter(x=>x.rank<2).map(x=>draw(x)));
+  redrawKeeping($(later), list.filter(x=>!(x.rank<2)).map(x=>draw(x)));
+}
+// The line of every card that says what it blocks and what to do (`needs.impact_line`). The ticket view has its own sentence: no line there.
+function blocksLine(x){
+  return x.blocks_line ? el("p",{class:"blocks"+(x.rank===0 ? " others" : "")}, x.blocks_line) : null;
 }
 // The first line of every card: what kind of thing it is, in which project, and any mark.
 function kindLine(kind, project, ...marks){
@@ -76,7 +84,8 @@ function renderHealth(o){
   }
   showNeedsSection();
 }
-function copyText(text){
-  if (!navigator.clipboard) return toast("Copy is not available here: select the text and copy it.", true);
-  navigator.clipboard.writeText(text).then(()=>toast("Copied."), ()=>toast("Copy failed: select the text and copy it.", true));
+// `say` shows the result; inside a modal dialog pass one that writes there, because a toast sits behind it.
+function copyText(text, say=toast){
+  if (!navigator.clipboard) return say("Copy is not available here: select the text and copy it.", true);
+  navigator.clipboard.writeText(text).then(()=>say("Copied."), ()=>say("Copy failed: select the text and copy it.", true));
 }

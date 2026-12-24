@@ -12,7 +12,7 @@ import os
 import sys
 from pathlib import Path
 
-from koi import autoideas, config as config_mod, deploys, paths, projects, usage
+from koi import autoideas, config as config_mod, deploys, glance, paths, projects, usage
 from koi.board import Board
 from koi.budget import SESSION_SECONDS, WEEK_SECONDS, SubscriptionBudget
 from koi.supervisor import state_path
@@ -57,29 +57,30 @@ def _tickets(board: Board) -> dict[str, list[str]]:
 
 
 def _reason(code: str, text: str, clears: str, **data) -> dict:
-    return {"code": code, "text": text, "clears_when": clears, "tickets": data.pop("tickets", []), "data": data}
+    return {"code": code, "short": glance.word(code, {"data": data}), "text": text, "clears_when": clears, "tickets": data.pop("tickets", []), "data": data}
 
 
 def _queue(now: str, ids: dict[str, list[str]]) -> dict:
     run = ids["review"][0]
     groups = [
         ("usage_slow", ids["planned"][:8], _reason("usage_slow", "Session pacing: 1 of 2 agents", "session catches up")),
-        ("depends_on", ids["planned"][8:10], _reason("depends_on", f"Waits for {run}", f"{run} is done", tickets=[run])),
+        ("depends_on", ids["planned"][8:10], _reason("depends_on", f"Waits for {run}", f"{run} is done", tickets=[run], deps=[run])),
         ("same_files", ids["planned"][10:12],
          _reason("same_files", "Same files as tickets in flight", "those tickets merge")),
         ("role_limit", ids["testing"][:3], _reason("role_limit", "Role limit reached: tester", "a tester is free")),
         ("status:needs_human", ids["needs_human"],
          _reason("status:needs_human", "Needs your answer", "you answer")),
     ]
-    waiting = [{"code": code, "entries": [{"id": i, "reasons": [reason]} for i in group]}
+    waiting = [{"code": code, "word": glance.word(code), "entries": [{"id": i, "reasons": [reason]} for i in group]}
                for code, group, reason in groups]
     line = [{"pos": i + 1, "id": tid, "stage": "merge_check" if i == 0 else "ready_to_merge",
              "text": "merge is being verified" if i == 0 else "one merge lands at a time",
-             "blocked_by": [] if i == 0 else [ids["ready_to_merge"][0]]}
+             "blocked_by": [] if i == 0 else [ids["ready_to_merge"][0]],
+             "short": glance.line_word("landing" if i == 0 else "waiting_merge", [] if i == 0 else [ids["ready_to_merge"][0]])}
             for i, tid in enumerate(ids["ready_to_merge"])]
     return {"ts": now,
             "now": {"agents_used": 1, "agents_max": 2, "work": [], "changes_at": None,
-                    "limit": {"code": "usage_slow", "text": "Session pacing: 1 of 2 agents.", "data": {}}},
+                    "limit": {"code": "usage_slow", "short": glance.word("usage_slow"), "text": "Session pacing: 1 of 2 agents.", "data": {}}},
             "stages": [{"status": s, "count": len(v), "gates": []} for s, v in ids.items() if s != "done"],
             "running": [{"id": run, "role": "reviewer", "model": "opus", "since": now}],
             "next": [{"rank": i + 1, "id": tid, "tags": ["usage"]} for i, tid in enumerate(ids["review"][1:6])],
@@ -121,9 +122,9 @@ def build(home: Path, repo: Path):
     deploys.save(store, "production", {"status": "failed", "sha": "c14eff0", "at": stamp,
                                        "detail": "health check returned 502"})
     store.set(autoideas.HEALTH_KEY, json.dumps([
-        {"key": "deploy:production", "severity": "error",
+        {"key": "deploy:production", "severity": "doctor",
          "text": "Deploy to production failed: health check returned 502 (fix: koi job run deploy)"},
-        {"key": "health:disk", "severity": "warn", "text": "Disk is 91% full (fix: koi cleanup)"}]))
+        {"key": "health:disk", "severity": "overdue", "text": "disk: 91% full (fix: koi cleanup)"}]))
 
     raw = usage_text(now)
     budget = SubscriptionBudget(cfg, store, fetch=lambda: usage.parse(raw, now))
@@ -168,7 +169,9 @@ def main(argv: list[str]) -> int:
             while True:
                 data = json.loads(state_path().read_text())
                 data["supervisor"]["updated"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-                state_path().write_text(json.dumps(data))
+                tmp = state_path().with_suffix(".tmp")  # replaced in one step: a page never reads half a file
+                tmp.write_text(json.dumps(data))
+                tmp.replace(state_path())
                 time.sleep(20)
 
         threading.Thread(target=heartbeat, daemon=True).start()

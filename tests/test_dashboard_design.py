@@ -39,7 +39,7 @@ def test_scroll_animations_are_guarded_and_reduced_motion_is_honoured():
     assert "@media (prefers-reduced-motion:no-preference)" in CSS
     assert re.search(r"@media \(prefers-reduced-motion:reduce\)\{[^}]*animation:none!important", CSS)
     # scroll-linked keyframes only move transform/opacity
-    for name in ("koi-reveal", "koi-fill", "koi-progress", "koi-frost", "koi-drift"):
+    for name in ("koi-reveal", "koi-progress", "koi-frost"):
         body = re.search(r"@keyframes " + name + r"\{(.*?)\}\s*(?=@|\Z)", CSS, re.S).group(1)
         props = set(re.findall(r"([a-z-]+):", body)) - {"from", "to"}
         assert props <= {"opacity", "transform"}, (name, props)
@@ -81,7 +81,7 @@ def test_text_and_status_colours_meet_aa_on_their_surfaces():
 
 def test_koi_accent_is_not_used_as_text_colour():
     import re
-    for sel in ("#unreleased li b", ".tag.crit"):
+    for sel in (".tag.crit",):
         rule = re.search(re.escape(sel) + r"\{([^}]*)\}", CSS).group(1)
         assert "color:var(--koi-ink)" in rule.replace(" ", "").replace("border-color", "")
 

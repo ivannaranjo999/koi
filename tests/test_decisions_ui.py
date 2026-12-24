@@ -2,7 +2,6 @@
 
 import json
 
-import pytest
 
 from koi import ops
 from koi.store import Store
@@ -52,24 +51,15 @@ def test_show_and_status_list_decisions(env):
     assert "model: opus - hard ticket" in ops.status_text(e.cfg, e.store, e.board, True)
 
 
-def test_api_decisions_and_ticket_detail(web, home):
+def test_ticket_detail_lists_its_decisions(web, home):
     cfg = load_project("webby")
-    code, body = call(f"{web}/api/decisions")
-    assert code == 200 and json.loads(body) == {"decisions": []}
     st = Store(cfg.db_path)
     from koi.board import Board
     t = Board.for_config(cfg).create("x", "## Goal\nx\n", status="planned")
     st.decision("split", "single", "small", t.id)
     st.decision("pacing", "pause", "limit")
-    d = json.loads(call(f"{web}/api/decisions?limit=5")[1])["decisions"]
-    assert len(d) == 2 and d[0]["project"] == "webby" and d[0]["text"]
-    d = json.loads(call(f"{web}/api/decisions?project=webby&ticket={t.id}")[1])["decisions"]
-    assert [x["kind"] for x in d] == ["split"]
-    d = json.loads(call(f"{web}/api/decisions?project=webby&ticket={t.id.lower()}")[1])["decisions"]
-    assert [x["kind"] for x in d] == ["split"]
     detail = json.loads(call(f"{web}/api/projects/webby/tickets/{t.id}")[1])
-    assert detail["decisions"][0]["choice"] == "single"
-    assert json.loads(call(f"{web}/api/decisions?limit=abc")[1])["decisions"]
+    assert [(d["kind"], d["choice"]) for d in detail["decisions"]] == [("split", "single")]
 
 
 def test_cli_why(home, tmp_path, capsys):
@@ -84,9 +74,9 @@ def test_cli_why(home, tmp_path, capsys):
     assert "No decisions recorded" in capsys.readouterr().out
     Store(cfg.db_path).decision("merge", "merged", "checks passed", t.id)
     assert cli.main(["-p", "webby", "why", t.id]) == 0
-    assert capsys.readouterr().out.splitlines()[1].split()[2:] == ["merge", "merged", "checks", "passed"]
+    assert capsys.readouterr().out.splitlines()[-1].split()[2:] == ["merge", "merged", "checks", "passed"]
     assert cli.main(["-p", "webby", "why", t.id.lower()]) == 0
-    assert capsys.readouterr().out.splitlines()[1].split()[2:] == ["merge", "merged", "checks", "passed"]
+    assert capsys.readouterr().out.splitlines()[-1].split()[2:] == ["merge", "merged", "checks", "passed"]
 
 
 def test_cli_why_release_shows_input(home, tmp_path, capsys):

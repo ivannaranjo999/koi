@@ -6,7 +6,7 @@ from engine_helpers import FixedBudget, happy_agent, make_engine
 from koi import ops, pause, queue, times
 from koi.budget import Gate
 from koi.store import Store
-from koi.web import api_board, server
+from koi.web import api_board, common
 
 NUMBERS = "week 79% used, 69% of the week passed, 10 ahead"
 
@@ -99,7 +99,6 @@ def test_resume_force_clears_pause_info(cfg):
 
 
 def test_overview_pause_fallback_for_old_state_json():
-    from koi.web import server
     later = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)).isoformat()
     sp = pause.overview_pause({}, [{"paused_until": later}, {"paused_until": later}])
     assert sp["by"] == "usage_pause" and "Paused for usage" in ops.speed_info(None, 0, 2, pause=sp)["text"]
@@ -112,8 +111,8 @@ def test_cli_api_overview_and_queue_give_the_same_headline(cfg):
     e, _ = _paused_engine(cfg)
     queued = queue.load(e.store)["now"]["limit"]["text"]
     p = pause.pause_state(e.store)
-    server.state_path().parent.mkdir(parents=True, exist_ok=True)
-    server.state_path().write_text(json.dumps({
+    common.state_path().parent.mkdir(parents=True, exist_ok=True)
+    common.state_path().write_text(json.dumps({
         "supervisor": {"running": True, "updated": dt.datetime.now(dt.timezone.utc).isoformat()},
         "projects": {}, "speed": {"running": 0, "max": 2, "pause": p}}))
     api = api_board.overview()["speed"]["text"]

@@ -9,8 +9,8 @@ import pytest
 
 HTML = page_source()
 START = HTML.index("function cleanTicketText")
-BLOCK = HTML[START:HTML.index("function ticketSummary(", START)]
-OPEN = HTML[HTML.index("// ---- Ticket view"):HTML.index("// ---- Old pages")]
+BLOCK = HTML[START:HTML.index("// Only http(s) becomes a link", START)]
+OPEN = HTML[HTML.index("// ---- Ticket view"):HTML.index("// --- questions.js ---")]
 
 TEXT = "---\nid: T-1\nbranch: null\npr: null\nreturn_to: ~\nlast_failure: ''\ndepends_on: []\nstatus: planned\nnote: 'a\n  null'\n---\n\n## Goal\nbranch: null stays in the body\n"
 
@@ -83,9 +83,8 @@ def test_no_replacechildren_call_can_receive_null():
     assert not bad, f"replaceChildren with a possible null child at app.js bundle lines {bad}"
 
 
-def test_drawer_and_release_tab_use_fill():
+def test_drawer_uses_fill():
     assert 'fill($("#dBody"),' in OPEN and '$("#dBody").replaceChildren(' not in OPEN
-    assert 'fill($("#tab-release"),' in HTML
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")

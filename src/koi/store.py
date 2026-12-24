@@ -7,7 +7,7 @@ import json
 import re
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
 from koi.store_damage import DAMAGE_SCHEMA, DamageStoreMixin
 from koi.store_mcp import MCP_SCHEMA, McpStoreMixin
@@ -319,8 +319,18 @@ class Store(McpStoreMixin, DamageStoreMixin):
         )
         self.db.commit()
 
-    def events(self, limit: int = 20) -> list[sqlite3.Row]:
-        return self.db.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    def events(self, limit: int = 20, kinds: Iterable[str] = (), ticket_id: str | None = None) -> list[sqlite3.Row]:
+        """The newest events first; only these `kinds` and this ticket when given."""
+        kinds = list(kinds)
+        where, args = [], []
+        if kinds:
+            where.append(f"kind IN ({', '.join('?' * len(kinds))})")
+            args += kinds
+        if ticket_id:
+            where.append("ticket_id = ?")
+            args.append(ticket_id)
+        sql = "SELECT * FROM events" + (f" WHERE {' AND '.join(where)}" if where else "")
+        return self.db.execute(f"{sql} ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
 
     def events_of_kind(self, kind: str, limit: int = 500) -> list[sqlite3.Row]:
         """Newest `kind` events only, so busy projects do not push them out of a fixed window (T-267)."""

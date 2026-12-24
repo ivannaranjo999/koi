@@ -5,9 +5,8 @@ import json
 import pytest
 
 from koi.board import Board
-from koi import cli, config as config_mod, modelstats, ops, projects, settings
+from koi import cli, config as config_mod, modelstats, projects, settings
 from koi.store import Store
-from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 
 def seed(store, role="programmer", model="haiku", good=6, bad=0, complexity="small", risk="normal"):
@@ -68,26 +67,8 @@ def test_unjudged_runs_listed_without_scores(proj):
 def test_show_prints_model_reason(proj, capsys):
     t = Board(proj.board_dir).create("Thing")
     Store(proj.db_path).add_run(t.id, "programmer", "haiku", model_reason="default routing: x")
-    assert cli.main(["show", t.id]) == 0
+    assert cli.main(["show", t.id, "--full"]) == 0
     assert "(last run haiku: default routing: x)" in capsys.readouterr().out
-
-
-def test_web_models_endpoint(web, home):  # noqa: F811
-    status, text = call(web + "/api/projects/webby/models")
-    assert status == 200 and json.loads(text)["rows"] == []
-    cfg = config_mod.load("webby")
-    seed(Store(cfg.db_path), good=6)
-    d = json.loads(call(web + "/api/projects/webby/models")[1])
-    assert d["rows"][0]["judged"] == 6 and d["picks"]
-    assert d["min_samples"] == config_mod.load("webby").models.learning.min_samples
-    assert call(web + "/api/projects/nope/models")[0] == 404
-
-
-def test_web_run_rows_have_model_reason(web):
-    cfg = config_mod.load("webby")
-    seed(Store(cfg.db_path), good=1)
-    d = json.loads(call(web + "/api/projects/webby")[1])
-    assert d["runs"][0]["model_reason"] == "why not"
 
 
 def test_quality_bias_section(proj, capsys):
