@@ -208,10 +208,10 @@ def test_overview_sums_max_parallel_for_old_state(home):
     from unittest import mock
     write_state(None, key=False)  # old state.json: no speed facts, so the ceiling comes from the projects
     projs = {n: {"name": n, "max_parallel": 2, "active": [{}, {}], "paused": False, "counts": {}} for n in ("a", "b")}
-    with mock.patch.object(server.config_mod, "projects", return_value=list(projs)), \
-            mock.patch.object(server.config_mod, "load", side_effect=lambda n: n), \
+    with mock.patch.object(api_board.config_mod, "projects", return_value=list(projs)), \
+            mock.patch.object(api_board.config_mod, "load", side_effect=lambda n: n), \
             mock.patch.object(api_board, "project_summary", side_effect=lambda n, st: projs[n]):
-        sp = server.overview()["speed"]
+        sp = api_board.overview()["speed"]
     assert "4 of 4 agents" in sp["text"]
 
 
