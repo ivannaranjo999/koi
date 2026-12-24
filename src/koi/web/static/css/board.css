@@ -64,7 +64,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
   .board{grid-auto-columns:100%;gap:0}
   .col{scroll-snap-stop:always}
   /* the column heading names the stage, so a card is its title, a hint and one row of id and tags */
-  .tk{min-height:56px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  .tk{position:relative;min-height:56px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
   .tk .t,.tk>.why{flex:1 0 100%;min-width:0;margin:0}
   .tk .idline,.tk .tags{margin:0}
   .tk .tags{flex:1 1 0}
