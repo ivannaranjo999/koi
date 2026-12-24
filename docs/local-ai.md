@@ -63,7 +63,8 @@ Limit the runs per day, fallback runs included, with `tool_limits: {local-ai: {r
 | `local AI from containers` | Docker runner: asks again from inside the agent image | see the next section |
 | `local AI prompt` | sends a tiny prompt, up to 60 s because the model may have to load | use a smaller model, or update a server that does not offer `/v1/responses` |
 
-These are warnings; they never make `koi doctor` fail. koi's own hourly health scan runs the first three only, so it never
+These are warnings; they never make `koi doctor` fail. NEXT STEPS of `koi init` names the server and the model when the
+server does not answer or lacks the model. What does fail for a project whose `tool` is `local-ai`: no `codex` CLI. koi's own hourly health scan runs the first three only, so it never
 loads a model. A working prompt does not prove that the model is good enough, only that it answers.
 
 ## Docker on Linux
