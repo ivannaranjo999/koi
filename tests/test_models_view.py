@@ -68,7 +68,7 @@ def test_unjudged_runs_listed_without_scores(proj):
 def test_show_prints_model_reason(proj, capsys):
     t = Board(proj.board_dir).create("Thing")
     Store(proj.db_path).add_run(t.id, "programmer", "haiku", model_reason="default routing: x")
-    assert cli.main(["show", t.id]) == 0
+    assert cli.main(["show", t.id, "--full"]) == 0
     assert "(last run haiku: default routing: x)" in capsys.readouterr().out
 
 

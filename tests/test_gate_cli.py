@@ -112,7 +112,7 @@ def test_defaults_never_answers_a_gate(board, capsys):
 
 def test_status_ls_show_say_it_waits(board, capsys):
     tid = mk(board)
-    for argv in (["status"], ["ls"], ["ls", "--json"], ["show", tid]):
+    for argv in (["status"], ["ls"], ["ls", "--json"], ["show", tid, "--full"]):
         capsys.readouterr()
         assert koi(*argv) == 0
         out = capsys.readouterr().out

@@ -75,7 +75,8 @@ def cmd_new(args) -> int:
 def cmd_show(args) -> int:
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    limit = max(1, getattr(args, "limit", 5) or 5)
+    asked = getattr(args, "limit", None)  # -n is about the decisions, so it asks for the full view
+    limit = max(1, asked or 5)
     if (args.id or "").lower() == "release":
         from koi.views.ticket import release_text, release_waiting
 
@@ -91,34 +92,45 @@ def cmd_show(args) -> int:
     tid = cli._pick_ticket(args, board, "show")
     if tid is None:
         return 1
-    from koi import overhead
+    if asked is None and not getattr(args, "full", False):
+        from koi.views import ticket_card
 
-    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+        print(ticket_card.render(cfg, board, store, tid, alive=bool(cli._pid_alive())))
+        return 0
+    from koi import overhead
     from koi.views import ticket as ticket_view
 
+    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
     print(ticket_view.render(cfg, board, store, tid, decisions=limit, resolver=res and res["text"]))
     return 0
 
 
 def cmd_why(args) -> int:
+    from koi.views import why
+
+    what = (args.id or "").lower()
+    if what == "usage":  # about the whole koi: no project needed
+        try:
+            name = cli._cfg(args).name
+        except SystemExit:
+            if args.project:
+                raise
+            name = None
+        print(why.usage(name, bool(cli._pid_alive()), cli._gate_info(), cli._speed_facts()))
+        return 0
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    if (args.id or "").lower() == "release":
+    if what == "release":
         print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
         return 0
     tid = cli._pick_ticket(args, board, "why")
     if tid is None:
         return 1
     from koi import overhead
-    tid = normalize_id(tid)
-    res = overhead.ticket_resolver(store, tid, cfg.limits.max_resolver_runs)
-    from koi.views.ticket import decisions_table
-    from koi.textfmt import plain
 
-    decs = store.decisions(tid, max(1, args.limit))
-    print(decisions_table(decs) if decs else f"No decisions recorded for {tid} yet.")
-    if res:
-        print(plain(res["text"]))
+    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+    print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), cli._gate_info(), decisions=max(1, args.limit),
+                     resolver=res and res["text"]))
     return 0
 
 

@@ -1,6 +1,6 @@
 # At a glance: how koi looks
 
-The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486); no koi output looks like this yet, later tickets build from this page.
+The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486); `koi show` and `koi why` look like this (T-488), later tickets build the rest from this page.
 A person must see in 5 seconds: what runs, what waits for what, how much usage is left, whether koi needs them.
 
 ## Rules
@@ -8,7 +8,7 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 1. Status = symbol + word + number. Numbers, bars and short words first; sentences only where someone asks why.
 2. At most about 8 words per cell (ticket titles are cut with `...`).
 3. One reason in one place. Never the same sentence twice on a screen.
-4. A setting's name appears only in the detail (`koi why`, `koi show`, a closed "why").
+4. A setting's name appears only in the detail (`koi why`, a closed "why").
 5. Meaning is never carried by colour or a symbol alone: the word is always there.
 6. A bar always has its number.
 7. Order on every screen (a screen leaves out what it lacks): the count of what needs you in the header, problems,
@@ -197,8 +197,9 @@ same files     2  T-025 T-026                                         those tick
 
 ### koi show
 
-A card first: title, stage line (`✓` passed, `▸` now, plain = still ahead), why it waits, cost, next step.
-The goal, runs and handoff follow as today.
+A card only: title, stage line (`✓` passed, `▸` now, plain = still ahead), why it waits, cost, next step.
+The goal, runs and handoff follow with `--full`. Stage words: plan, build, review, test, your OK, merge; a
+custom stage uses its own title. Stages where nothing happens (`planned`) count as the one they lead to.
 
 ```text w80
 T-023  Keep the dashboard usable on a phone screen at 390 pixels

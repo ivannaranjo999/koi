@@ -1,4 +1,4 @@
-"""`koi show`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
+"""`koi show --full`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
 from __future__ import annotations
 
 import re
@@ -36,7 +36,7 @@ def decisions_table(rows, ticket: bool = False) -> str:
     heads = ["TIME", "KIND", "CHOICE", "REASON"]
     if ticket:
         heads.insert(1, "TICKET")
-    return table(heads, out, flex=len(heads) - 1)
+    return table(heads, out, wrap=[len(heads) - 1])
 
 
 def runs_table(runs) -> str:

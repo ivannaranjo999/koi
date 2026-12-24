@@ -180,7 +180,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         lines += [f"  ✗ {b.describe_fix()}" for b in broken]
     decs = store.decisions(None, 3)
     if decs:
-        lines.append("last decisions (koi show <ticket> for more):")
+        lines.append("last decisions (koi why <ticket> for more):")
         lines += [f"  {decision_text(d)}"[:160] for d in decs]
     events = store.events(5)
     if events:

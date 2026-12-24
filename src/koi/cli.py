@@ -46,7 +46,7 @@ from koi.commands.cli_help import (  # noqa: E402,F401
     _verbs, _with_verbs, top_help, commands_hint,
 )
 from koi.commands.argsets import (  # noqa: E402,F401
-    _args_init, _args_service, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions, _args_todo,
+    _args_init, _args_service, _args_show, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions, _args_todo,
     _args_move, _args_brain, _args_jobs, _args_rule, _args_issues, _args_ci_check, _args_skills, _args_image,
     _args_uninstall, _args_tool, _args_system_tool, _args_workflow, _args_role,
 )
@@ -293,7 +293,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "ready_to_merge": "reviewed and tested; you merge the branch",
         "split": "split into children; becomes done when they all are (set by koi)",
         "done": "finished",
-        "needs_human": 'an agent needs your answer (`koi show T-3`, then `koi retry T-3 --note "your answer"`)',
+        "needs_human": 'an agent needs your answer (`koi why T-3`, then `koi retry T-3 --note "your answer"`)',
         "paused": "set aside until `koi resume T-3` puts it back",
     }},
     "cost": {"period": {
