@@ -211,14 +211,16 @@ def cmd_jobs(args) -> int:
 def cmd_models(args) -> int:
     import json as _json
 
-    from koi import damage_report, modelstats
+    from koi import damage_report, modelstats, quality_cost
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
     tickets = board.tickets()
-    rep = modelstats.report(store, cfg, harm=damage_report.harm(cfg, store, tickets),
+    harm = damage_report.harm(cfg, store, tickets)
+    rep = modelstats.report(store, cfg, harm=harm,
                             bug_ids={t.id for t in tickets if t.kind == "bug"})
     rep["damage"] = damage_report.report(cfg, store, tickets)
+    rep["quality_bias"] = quality_cost.estimate(store, cfg, harm, role=args.role)
     if args.role:
         rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
                "picks": [p for p in rep["picks"] if p["role"] == args.role],

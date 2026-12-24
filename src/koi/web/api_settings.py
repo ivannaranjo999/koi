@@ -55,7 +55,7 @@ def settings_view(project: str | None) -> dict:
         if s.secret:
             item["set"] = bool(cur["set"])
         else:
-            item.update(default=s.default, value=cur["value"], is_default=cur["is_default"], set=cur["set"])
+            item.update(default=cur["default"], value=cur["value"], is_default=cur["is_default"], set=cur["set"])
             if project is not None and s.scope == "project":
                 r = settings_mod.resolve(name, s.key)
                 value, origin = places.detected(cfg.repo, s.key, r["value"], r["origin"], cfg.git.verify_command)

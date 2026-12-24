@@ -8,7 +8,7 @@ from typing import Any
 
 def build(cls, data: dict[str, Any] | None):
     data = data or {}
-    known = {f.name for f in fields(cls)}
+    known = {f.name for f in fields(cls) if f.init}
     unknown = set(data) - known
     if unknown:
         raise ValueError(f"unknown {cls.__name__} keys: {', '.join(sorted(unknown))}")

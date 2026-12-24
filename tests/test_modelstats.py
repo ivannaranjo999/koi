@@ -112,7 +112,7 @@ def seed(e, **kw):
     e.store.db.commit()
 
 
-def test_engine_uses_learned_model_and_records_reason(cfg):
+def test_engine_uses_learned_model_and_records_reason(cfg, cost_bias):
     e = make_engine(cfg, happy_agent)
     seed(e, cx="small")
     t = e.board.create("X", complexity="small", role="programmer")
@@ -128,7 +128,7 @@ def test_engine_uses_learned_model_and_records_reason(cfg):
     assert row["complexity"] == "medium" and row["risk"] == "normal" and row["tool"] == "claude"
 
 
-def test_engine_default_disabled_fixed_and_floors(cfg):
+def test_engine_default_disabled_fixed_and_floors(cfg, cost_bias):
     e = make_engine(cfg, happy_agent)
     e._explore_roll = lambda: 1.0
     seed(e)
@@ -276,3 +276,14 @@ def test_model_that_runs_out_of_turns_is_not_routed_down_to(tmp_path):
                                               "roles": {}})(), NOW)
     assert any(r["model"] == "haiku" and r["out_of_turns"] == 12 for r in rep["rows"])
     assert "no turns" in modelstats.report_text(rep)
+
+
+def test_no_lower_keeps_the_default_tier(tmp_path):
+    store = Store(tmp_path / "k.db")
+    history(store)
+    table = modelstats.scores(store, NOW, 30)
+
+    def choose(**kw):
+        return modelstats.choose(table, "claude", "programmer", "medium", "normal", MODELS, 1, LearningConfig(), 0.0, **kw)
+    assert choose().tier == 0
+    assert choose(no_lower=True) is None  # neither learned down nor explored down
