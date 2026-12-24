@@ -1,4 +1,4 @@
-"""T-221: why koi runs fewer agents: /api/overview gate_line, `koi status` line, hidden at full capacity."""
+"""T-221: why koi runs fewer agents: the speed sentence of /api/overview and the `koi status` line."""
 
 from koi.web import assets
 from koi.web.assets import page_source
@@ -6,7 +6,7 @@ import datetime as dt
 import json
 
 from koi import ops
-from koi.web import api_board, server
+from koi.web import api_board, common
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 LIMITED = {"kind": "slow_band", "allowed": 1, "max": 3, "reason": "tech reason", "setting": "billing.slow_band",
@@ -18,30 +18,14 @@ def write_state(gate_info, running=True, key=True):
             "projects": {}}
     if key:
         data["gate_info"] = gate_info
-    server.state_path().parent.mkdir(parents=True, exist_ok=True)
-    server.state_path().write_text(json.dumps(data))
+    common.state_path().parent.mkdir(parents=True, exist_ok=True)
+    common.state_path().write_text(json.dumps(data))
 
 
 def overview(web):
     status, text = call(web + "/api/overview")
     assert status == 200, text
     return json.loads(text)
-
-
-def test_overview_exposes_gate_line_when_limited(web):
-    write_state(LIMITED)
-    o = overview(web)
-    assert o["gate_info"]["allowed"] == 1 and o["gate_info"]["max"] == 3
-    assert o["gate_line"] == "Slowed to 1 of 3 agents: usage is close to your limit"
-
-
-def test_overview_hidden_at_full_capacity_and_old_state(web):
-    write_state({**LIMITED, "kind": "full", "allowed": 3})
-    assert overview(web)["gate_line"] == "" and overview(web)["gate_info"] is None
-    write_state(None, key=False)  # old state.json without gate_info
-    assert overview(web)["gate_info"] is None
-    write_state(LIMITED, running=False)
-    assert overview(web)["gate_line"] == ""
 
 
 def test_gate_line_resume_time():

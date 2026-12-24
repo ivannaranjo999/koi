@@ -83,8 +83,8 @@ document.addEventListener("keydown", e=>{
   if (e.shiftKey && (document.activeElement===first || !$("#drawer").contains(document.activeElement))){ e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
 });
-function requestOpts(body, method){
-  return body===undefined ? {} : {method:method||"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
+function requestOpts(body){
+  return body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
 }
 // The token changes each time the dashboard restarts, so an open tab can hold a stale one.
 // Re-read it from the page (same origin, not cached). Returns false if that fails.
@@ -98,11 +98,11 @@ async function refreshToken(){
     return true;
   }catch(e){ return false; }
 }
-async function api(path, body, method){
-  let r = await fetch(path, requestOpts(body, method));
-  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body, method));
+async function api(path, body){
+  let r = await fetch(path, requestOpts(body));
+  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body));
   const data = await r.json().catch(()=>({error:r.statusText}));
-  if (!r.ok){ const err = new Error(data.error||r.statusText); if (data.errors) err.errors = data.errors; throw err; }
+  if (!r.ok) throw new Error(data.error||r.statusText);
   return data;
 }
 function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }

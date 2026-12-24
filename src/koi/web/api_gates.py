@@ -73,12 +73,6 @@ def deploy_rows(cfg, store: Store) -> list[dict]:
     return out
 
 
-def waiting_counts(cfg, store: Store, tickets) -> dict:
-    """The overview's "need you" (every item of `koi todo`), and how many of them are gates and failed deploys."""
-    kinds = [n.kind for n in needs.items(cfg, store, tickets)]
-    return {"needs_you": len(kinds), "waiting_ok": kinds.count("gate"), "failed_deploys": kinds.count("deploy")}
-
-
 def gates_view() -> dict:
     """Open gates, held tickets and failed deploys of all projects. An unreadable project does not hide the others."""
     out: dict = {"gates": [], "holds": [], "deploys": []}
@@ -103,10 +97,10 @@ def gates_view() -> dict:
     return out
 
 
-def gate_action(method: str, path: str, body: dict) -> dict:
+def gate_action(path: str, body: dict) -> dict:
     """POST /api/gates/<ticket>/<gid>/approve|answer {project, text}; /api/deploys/<env>/retry|dismiss {project}."""
     m, d = _GATE_ACTION.fullmatch(path), _DEPLOY_ACTION.fullmatch(path)
-    if method != "POST" or not (m or d):
+    if not (m or d):
         raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")
     cfg = common.load_project(_text(body, "project"))
     if d:

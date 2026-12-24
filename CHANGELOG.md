@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dashboard: the server answers only what Home, the Board, the ticket view, kAI and the Phone dialog use. The endpoints for settings, workflow, roles, skills, MCP, models, overhead, history, jobs, sweeps, decisions, release, repo detection and adding a repository are gone (404): use the `koi` commands. The phone switch has its own `POST /api/lan`, on the computer koi runs on only. koi no longer writes `history.json` for the dashboard (T-483).
 - Dashboard: the Speed panel, pause line, health alerts and Queue show bars and short words; sentences and settings sit behind a closed "why" (T-491).
 - `koi show T-x` is now a short card: stage, why it waits, cost and the next step. `koi show T-x --full` (or `-n N`) prints everything as before. `koi why T-x` starts with the full reason and the setting that changes it, and `koi why usage` explains how many agents koi runs (T-488).
 - Dashboard: only Home, the Board, the ticket view, kAI and the Phone dialog remain. The old pages (Runs, History, Release, Models, Settings, Workflow, MCP, Maintenance, Project summary) are gone; each action has a `koi` command (table in docs/dashboard.md), old bookmarks open Home or the Board, and the speed panel shows the command for each setting with a Copy button (T-482).
