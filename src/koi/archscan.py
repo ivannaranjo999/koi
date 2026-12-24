@@ -14,7 +14,8 @@ from koi import archtwins, codesize
 from koi.config import CodeConfig
 
 CODE_EXTS = (".py", *archtwins.JS_EXTS, ".vue", ".svelte", ".css", ".scss", ".sh", ".go", ".rs", ".java", ".kt",
-             ".swift", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".rb", ".php", ".scala", ".lua", ".dart", ".ex", ".sql")
+             ".swift", ".c", ".h", ".cc", ".cpp", ".hpp", ".cs", ".rb", ".php", ".scala", ".lua", ".dart", ".ex",
+             ".sql")
 TEST_DIRS = {"tests", "test", "__tests__", "testdata"}
 GENERATED = re.compile(rb"@generated|code generated .*do not edit", re.I)
 HISTORY_DAYS = 7  # how far back to look without a usable `since_sha`
