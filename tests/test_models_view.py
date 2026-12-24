@@ -5,7 +5,7 @@ import json
 import pytest
 
 from koi.board import Board
-from koi import cli, config as config_mod, modelstats, ops, projects
+from koi import cli, config as config_mod, modelstats, ops, projects, settings
 from koi.store import Store
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
@@ -32,6 +32,7 @@ def test_models_empty(proj, capsys):
     out = json.loads(capsys.readouterr().out)
     out.pop("overhead")
     assert out.pop("damage") == {"tickets": [], "models": {}}
+    assert out.pop("quality_bias") == {"bias": "quality", "days": 30, "rows": [], "total_week_delta": 0}
     assert out == {"rows": [], "picks": [], "learning": True, "min_samples": 5,
                    "effort": {"rows": [], "suggestions": []}}
 
@@ -87,3 +88,21 @@ def test_web_run_rows_have_model_reason(web):
     seed(Store(cfg.db_path), good=1)
     d = json.loads(call(web + "/api/projects/webby")[1])
     assert d["runs"][0]["model_reason"] == "why not"
+
+
+def test_quality_bias_section(proj, capsys):
+    store = Store(proj.db_path)
+    seed(store, model="haiku", good=6, complexity="medium")
+    seed(store, role="reviewer", model="opus", good=3, complexity="medium")
+    store.db.execute("UPDATE runs SET status='finished'")  # running ones have no cost yet
+    store.db.commit()
+    assert cli.main(["models"]) == 0
+    out = capsys.readouterr().out
+    assert "QUALITY BIAS: QUALITY (MODELS.QUALITY_BIAS)" in out.upper() and "EST. $/WEEK" in out
+    assert "Expected change: unknown per week" in out and "unknown: a model has no run" in out
+    assert cli.main(["models", "--role", "reviewer", "--json"]) == 0
+    rows = json.loads(capsys.readouterr().out)["quality_bias"]["rows"]
+    assert [(r["role"], r["before"], r["after"]) for r in rows] == [("reviewer", "sonnet", "opus")]
+    settings.set_value("project", "demo", "models.quality_bias", "cost")
+    cli.main(["models"])
+    assert "cheapest good-enough models (no change)" in capsys.readouterr().out
