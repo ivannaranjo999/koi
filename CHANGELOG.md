@@ -3,6 +3,7 @@
 ## Unreleased
 
 - `koi init`, `koi project add` and `koi project new` ask which AI tool the project uses (claude, codex or local-ai; the one found on this machine is the default) and save it. New flags `--tool`, `--local-model` and `--local-url`, and a machine-wide setting `new_project_tool`. A project on another tool is set up without kAI unless a Claude credential is already set. Existing projects keep their tool (T-500).
+- House rules per project: `koi rule add NAME "TEXT"` (also `ls`, `edit`, `rm`) keeps a short list of rules every change must follow. Every agent reads them, and the reviewer sends a change that breaks one back with the rule's name in the ticket log (docs/roles.md#house-rules) (T-471).
 - `koi doctor` and the NEXT STEPS of `koi init` check and name only the AI tools the project uses: a codex or local-ai project gets no Claude warnings and is told how to log in to, install or start its own tool. A missing CLI or login of the project's own tool now fails the doctor (T-501).
 
 ## v0.12.2 (2026-12-24)

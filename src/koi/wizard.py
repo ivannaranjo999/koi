@@ -68,12 +68,10 @@ def next_steps(cfg, checks, running: bool) -> list[str]:
 
 def report(pdir: Path, running: bool) -> None:
     """Run doctor on the new project and print the NEXT STEPS."""
-    from koi import budget, config as config_mod, doctor
+    from koi import config as config_mod, doctor
 
     cfg = config_mod.load(pdir.name)
     checks = doctor.run_checks(cfg)
-    if not budget.uses_claude(cfg):  # nobody is asked for a Claude login for a project that never runs Claude
-        checks = [c for c in checks if c.name != "claude CLI" and not c.name.startswith("credentials (")]
     print("\nChecking the setup:")
     for c in checks:
         print("  " + c.line().replace("\n", "\n  "))

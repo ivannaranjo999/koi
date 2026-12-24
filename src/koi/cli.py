@@ -35,6 +35,7 @@ from koi.commands.config_cmd import (  # noqa: E402,F401
     _config_list, _config_edit, _config_menu, cmd_config,
 )
 from koi.commands.role_cmd import _role_file, cmd_role  # noqa: E402,F401
+from koi.commands.rule_cmd import cmd_rule  # noqa: E402,F401
 from koi.commands.workflow_cmd import (  # noqa: E402,F401
     _workflow_problems, _workflow_table, cmd_workflow_show, _workflow_removal, _workflow_apply,
     cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
@@ -45,7 +46,7 @@ from koi.commands.cli_help import (  # noqa: E402,F401
 )
 from koi.commands.argsets import (  # noqa: E402,F401
     _args_init, _args_service, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions, _args_todo,
-    _args_move, _args_brain, _args_jobs, _args_issues, _args_ci_check, _args_skills, _args_image,
+    _args_move, _args_brain, _args_jobs, _args_rule, _args_issues, _args_ci_check, _args_skills, _args_image,
     _args_uninstall, _args_tool,
 )
 from koi.commands.parser import (  # noqa: E402,F401
@@ -238,6 +239,12 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
         "reset": "delete the project's file so the built-in is used again (a custom role needs --yes)",
         "diff": "show how the project's file differs from the built-in",
+    }},
+    "rule": {"action": {
+        "list": "the project's house rules; skipped lines of a hand-edited file are named",
+        "add": 'add a rule: koi rule add NAME "TEXT" (at most 20 rules)',
+        "edit": 'change the text of a rule: koi rule edit NAME "TEXT"',
+        "remove": "delete a rule: koi rule rm NAME",
     }},
     "mcp": {"action": {
         "list": "show the servers, where each is defined, and whether its secrets are set",

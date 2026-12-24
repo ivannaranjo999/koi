@@ -1,10 +1,11 @@
 """Which AI tool a new project gets (T-500). `which` and the server probe are always fakes."""
 import builtins
+import shutil
 import sys
 
 import pytest
 
-from koi import cli, config as config_mod, detect, executors, first_tool, paths, projects, settings
+from koi import cli, config as config_mod, detect, executors, first_tool, paths, projects, settings, tool_doctor
 from koi.doctor import Check
 
 URL = "http://localhost:11434/v1"
@@ -12,9 +13,7 @@ URL = "http://localhost:11434/v1"
 
 @pytest.fixture(autouse=True)
 def quiet(monkeypatch):
-    monkeypatch.setattr("koi.doctor.run_checks", lambda cfg: [
-        Check("repo", True, "x"), Check("claude CLI", False, "not on PATH"),
-        Check("credentials (CLAUDE_CODE_OAUTH_TOKEN)", False, "missing", "`claude setup-token`")])
+    monkeypatch.setattr("koi.doctor.run_checks", lambda cfg: [Check("repo", True, "x")])
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
 
 
@@ -257,7 +256,12 @@ def test_new_project_tool_is_checked(value):
 
 # ------------------------------------------------------------------ what the user is told
 @pytest.mark.parametrize("tool, claude", [("codex", False), ("claude", True)])
-def test_next_steps_name_a_claude_login_only_for_claude(repo, capsys, tool, claude):
+def test_next_steps_name_a_claude_login_only_for_claude(repo, capsys, monkeypatch, tool, claude):
+    """The real tool checks of `koi doctor`, on a machine without any AI CLI or login."""
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN", raising=False)
+    monkeypatch.setattr(shutil, "which", lambda *a, **k: None)
+    monkeypatch.setattr("koi.doctor.run_checks", lambda cfg: [
+        *tool_doctor.check_claude_cli(cfg), *tool_doctor.check_credentials(cfg)])
     assert cli.main(["init", str(repo), "--yes", "--tool", tool]) == 0
     out = capsys.readouterr().out
     assert ("setup-token" in out) is claude and ("Install Claude Code" in out) is claude
