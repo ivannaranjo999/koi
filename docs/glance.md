@@ -11,7 +11,8 @@ A person must see in 5 seconds: what runs, what waits for what, how much usage i
 4. A setting's name appears only in the detail (`koi why`, `koi show`, a closed "why").
 5. Meaning is never carried by colour or a symbol alone: the word is always there.
 6. A bar always has its number.
-7. Order on every screen: needs you, problems, usage, running, waiting.
+7. Order on every screen (a screen leaves out what it lacks): the count of what needs you in the header, problems,
+   usage, running, the tickets that need you, waiting.
 8. Symbols only on a UTF-8 terminal. A pipe, a non-UTF-8 locale or `TERM=dumb` gets ASCII.
    `--json` output and exit codes do not change.
 
