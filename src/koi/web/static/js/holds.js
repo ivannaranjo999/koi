@@ -33,7 +33,7 @@ function holdRow(h){
       el("span",{class:"tag warn"}, ...(h.since ? sinceNodes("waits for you since ", h.since) : ["waits for you"]))),
     titleLink(h.project, h.ticket, h.title),
     blocksLine(h),
-    h.questions.length ? el("ul",{class:"checklist","aria-label":"Questions"}, ...h.questions.map(q=>el("li",{}, q))) : el("p",{class:"why"}, ...timeNodes(h.reason)),
+    h.questions.length ? el("ul",{class:"checklist","aria-label":"Questions"}, ...h.questions.map(q=>el("li",{}, ...mdInline(q)))) : el("p",{class:"why"}, ...mdInline(h.reason)),
     h.command ? [el("p",{class:"muted small"}, "A retry alone stops at the same point. Run this in a terminal, or change the setting and press Retry:"),
       el("pre",{class:"how",tabindex:0,"aria-label":`Command: ${name}`}, h.command),
       el("div",{class:"howrow"}, el("button",{type:"button",class:"ghost small",onclick:()=>copyText(h.command)}, "Copy"))] : null,
