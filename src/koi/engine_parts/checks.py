@@ -219,4 +219,4 @@ class ChecksMixin:
             f"Command: `{st['cmd']}` (exit {code}), run by koi on the branch tip {st['sha'][:12]} "
             f"merged with the work branch{'' if merged else ' (not merged: it conflicts, so the branch alone)'}.\n\n"
             f"```\n{tail}\n```\n\n## Next step\nFix the failures; run the related tests yourself first.\n"))
-        self._reject(self.board.get(tid), "tester", "full check failed")
+        self._reject(self.board.get(tid), "tester", "full check failed", by_run=False)

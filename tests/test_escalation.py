@@ -15,7 +15,7 @@ def test_escalated_programmer_does_not_escalate_tester(cfg, cost_bias):
     t = e.board.create("X", complexity="medium")
     t = e.board.update(t.id, attempts=2, last_failure="boom")
     model, why, esc = e._model_plan(t, "programmer")
-    assert model == "opus" and esc and why.startswith("escalated to opus: 2 failures of sonnet")
+    assert model == "opus" and esc and why.startswith("escalated: sonnet → opus after 2 failed attempts (last: boom)")
     t = e.board.update(t.id, attempts=0)  # the stage advanced: failures are per stage
     model, why, esc = e._model_plan(t, "tester")
     assert model == "haiku" and not esc and why.startswith("default routing")
