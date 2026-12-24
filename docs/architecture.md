@@ -34,6 +34,7 @@
 | `limit_reasons.py` | the wording of every limit a ticket waits for, and `summary`: the one status, queue and dashboard name (pure) |
 | `glance.py` | the short words, window states (ok, slow, stop) and bars of [glance.md](glance.md), one source for terminal, dashboard and Telegram (pure) |
 | `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
+| `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
 | `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
 | `tool_hold.py` | the hold on one tool after its own usage limit |
 | `unstarted.py` | after each scheduling round: why a candidate did not start |

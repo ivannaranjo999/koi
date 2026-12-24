@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from koi import streamfile
+
 RECENT = 10  # latest finished runs of each role
 MIN_RUNS = 5  # fewer runs say nothing yet
 MANY_REFUSED = 3  # refused commands in one run
@@ -15,10 +17,7 @@ def refused(workdir: str | None) -> int:
     """How many tool calls of a run were refused (Claude's result event); 0 when unknown."""
     path = Path(workdir or "") / "out" / "stream.jsonl"
     try:
-        with path.open("rb") as f:
-            f.seek(0, 2)
-            f.seek(max(0, f.tell() - TAIL_BYTES))
-            lines = f.read().splitlines()
+        lines = streamfile.tail(path, TAIL_BYTES).splitlines()
     except OSError:
         return 0
     for line in reversed(lines):

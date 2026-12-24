@@ -256,6 +256,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `planner.questions` | enum | `auto` | auto \| never_wait \| always_wait | no | project and machine-wide | may planner questions hold a ticket: auto (the planner decides per question), never_wait (work starts on the default answer), always_wait (work waits for your answer) |
 | `jobs.enabled` | bool | `true` |  | no | project and machine-wide | run idle jobs (no AI tokens) when nothing better is going on; set it machine-wide under defaults: |
 | `jobs.disabled` | list_str | `[]` |  | no | project and machine-wide | names of idle jobs that never run |
+| `runs.keep_days` | int | `90` | ≥ 0 | no | project and machine-wide | delete the folder of a run (transcript, agent output) this many days after it ended; costs and statistics stay; 0 = keep forever |
 | `architecture_review.enabled` | bool | `true` |  | no | project and machine-wide | once a week one strong-model run looks at the whole code (the same thing built twice, growing files) and files at most one cleanup ticket; uses tokens; false turns it off |
 | `telegram.chat_ids` | list_int | `[]` |  | no | project and machine-wide | Telegram chats koi answers and notifies |
 | `local.base_url` | str | `http://localhost:11434/v1` |  | no | project and machine-wide | address of the OpenAI-compatible server as seen from this machine (`localhost` is rewritten for agent containers); the server must also listen beyond 127.0.0.1 for the docker runner |

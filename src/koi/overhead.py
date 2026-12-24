@@ -9,7 +9,7 @@ import fnmatch
 import json
 from pathlib import Path
 
-from koi import escalation, pipeline_compare, question_stats
+from koi import escalation, pipeline_compare, question_stats, streamfile
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
@@ -31,7 +31,7 @@ def turns_before_first_edit(workdir: str | None) -> int | None:
         return None
     path = Path(workdir) / "out" / "stream.jsonl"
     try:
-        lines = path.read_text(errors="replace").splitlines()
+        lines = streamfile.lines(path)
     except OSError:
         return None
     turns = 0

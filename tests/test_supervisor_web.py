@@ -11,7 +11,7 @@ import pytest
 
 from koi import config as config_mod
 from koi import paths
-from koi import projects, usage
+from koi import projects, streamfile, usage
 from koi.engine import Engine
 from koi.store import Store
 from koi.supervisor import Supervisor, submit_request
@@ -264,6 +264,15 @@ def test_transcript_endpoint(web, home):
     data = json.loads(call(web + f"/api/projects/webby/runs/{rid}/transcript")[1])
     assert "hello from the pond" in data["text"] and data["running"]
 
+    store.update_run(rid, status="finished")
+    assert streamfile.pack(wd / "out" / "stream.jsonl")  # koi compresses old transcripts (T-400)
+    assert "hello from the pond" in json.loads(call(web + f"/api/projects/webby/runs/{rid}/transcript")[1])["text"]
+    assert "hello from the pond" in call(web + f"/api/projects/webby/runs/{rid}/feed")[1]
+    packed = streamfile.packed(wd / "out" / "stream.jsonl")
+    packed.rename(home / "elsewhere.gz")
+    packed.symlink_to(home / "elsewhere.gz")  # a link out of the runs folder is refused
+    assert call(web + f"/api/projects/webby/runs/{rid}/transcript")[0] == 403
+
 
 def test_restart_does_not_see_itself_as_already_running(home, monkeypatch):
     import os
@@ -475,9 +484,9 @@ def test_disk_walk_does_not_follow_symlinks_and_survives_missing_paths(home, tmp
     (home / "link").symlink_to(outside, target_is_directory=True)
     (home / "file-link").symlink_to(outside / "huge.bin")
     (home / "a.txt").write_bytes(b"a" * 7)
-    assert srv._tree_bytes(home) == _tree_sum(home)  # regular files only, symlinks skipped
-    assert srv._tree_bytes(home) < 10000 and srv._tree_bytes(home) >= 7
-    assert srv._tree_bytes(tmp_path / "does-not-exist") == 0
+    assert srv.tree_bytes(home) == _tree_sum(home)  # regular files only, symlinks skipped
+    assert srv.tree_bytes(home) < 10000 and srv.tree_bytes(home) >= 7
+    assert srv.tree_bytes(tmp_path / "does-not-exist") == 0
 
 
 def test_footer_shows_size(web):

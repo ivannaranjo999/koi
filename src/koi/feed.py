@@ -13,7 +13,7 @@ import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from koi import feed_words, textfmt
+from koi import feed_words, streamfile, textfmt
 from koi.feed_words import Action, as_dict
 
 SAY_MAX = 4000
@@ -50,6 +50,7 @@ class Feed:
     items: list[Item] = field(default_factory=list)
     phase: str = "Starting"
     tokens: int = 0  # what Claude read and wrote so far, as far as the stream says
+    missing: str = ""  # why an ended run has nothing to show (its transcript is gone)
 
 
 def _capped(text: str) -> str:
@@ -194,9 +195,9 @@ def read(path: Path, running: bool = True) -> Feed:
     """The feed of a stream.jsonl; empty when the file is not there yet. In a run that ended no call is still open."""
     reader = _Reader()
     try:
-        lines = path.read_text(errors="replace").splitlines()
+        lines = streamfile.lines(path)
     except OSError:
-        return Feed()
+        return Feed(missing="" if running else streamfile.missing(path))
     for at, raw in enumerate(lines):
         try:
             ev = json.loads(raw)
@@ -244,7 +245,7 @@ def summary(run, feed: Feed, now: dt.datetime | None = None) -> dict:
 def note(feed: Feed, run_id: int, earlier: int = 0) -> str:
     """What to say about the lines that are not shown: there are none yet, or `earlier` ones were left out."""
     if not feed.items:
-        return "Nothing to show yet."
+        return feed.missing or "Nothing to show yet."
     if not earlier:
         return ""
     lines = "1 earlier line is" if earlier == 1 else f"{earlier} earlier lines are"

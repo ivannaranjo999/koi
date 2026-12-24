@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Run folders no longer grow forever: the new daily job `run_cleanup` (`koi job ls`) deletes the prompt folder of runs of closed tickets after 3 days, compresses their transcripts after 7 days (`koi logs` and the dashboard read them as before) and deletes the folder of every ended run after `runs.keep_days` days. The default is 90, and the first cleanup runs right after the update: set `koi config set runs.keep_days 0` before it to keep old folders. Costs and statistics stay. `koi doctor` shows the size of the runs folder (T-400).
 - Phone: a paired phone whose browser dropped the login signs in again with a 6-digit code from the computer (the Phone button, `koi status`) or Telegram, no new pairing. A link from another site no longer ends on the pairing page, the page says which browsers forget the login, koi can be added to the Home Screen, and Docker addresses are no longer offered (T-296).
 - `koi logs` and the dashboard's run view show what an agent thought before it acted, as short `Thinking: ...` lines. `koi logs RUN --full` and **details** in the dashboard show the whole thought. koi now asks Claude for its thinking summaries, so this works for runs started from this version on (T-394).
 
