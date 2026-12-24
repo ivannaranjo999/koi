@@ -1,5 +1,4 @@
 """`commands.deploy` (T-460): parsing, loading, who may write it, listing, the doctor check."""
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -10,7 +9,6 @@ import yaml
 from koi import cli, config as config_mod, deploy_config, deploy_doctor, human_actions, paths, projects, settings
 from koi.kai import home as kai_home
 from koi.kai import permissions, setup
-from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 EXAMPLE = """\
 dev:
@@ -147,21 +145,6 @@ def test_human_action_is_refused(proj, scope):
     with pytest.raises(ValueError, match="koi config edit"):
         human_actions.check_setting(a)
     assert not human_actions.can_apply(a)
-
-
-def test_dashboard_shows_but_never_writes_it(web):  # noqa: F811
-    path = write("webby", {"deploy": RAW})
-    before = path.read_text()
-    url = web + "/api/projects/webby/settings"
-    row = next(s for s in json.loads(call(url)[1])["settings"] if s["key"] == "commands.deploy")
-    assert row["readonly"] and row["place"] == "commands" and row["lines"] == deploy_config.lines(RAW)
-    for target in (url, web + "/api/settings"):
-        for body in ({"changes": {"commands.deploy": {"dev": {"run": "evil"}}, "git.push": True}},
-                     {"reset": ["commands.deploy"]}):
-            status, text = call(target, body)
-            assert status == 400 and "koi config edit" in json.loads(text)["errors"]["commands.deploy"]
-    assert path.read_text() == before
-    assert "commands.deploy" not in {s["key"] for s in json.loads(call(web + "/api/settings")[1])["settings"]}
 
 
 def test_kai_is_asked_before_changing_settings():

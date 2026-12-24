@@ -24,22 +24,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.web import assets
-from koi.web.common import ApiError, STATIC, _iso_local, _now, _part, _pid_alive, _text, load_project, read_state  # noqa: F401 (re-exported)
-from koi.web.api_board import COLUMN_LABELS, DISK_TTL, MERGE_STAGE_LABELS, _clock, _disk_cache, _disk_lock, _paused_digest, _tree_bytes, _waiting_ids, blocked_info, blocked_reason, board_columns, broken_row, disk_usage, merge_stage, overview, project_detail, project_summary, release_info, role_tag, run_row, ticket_detail, ticket_row  # noqa: F401 (re-exported)
-from koi.web.api_activity import MAX_SHOTS, SHOT_TYPES, _jobs_engine, _read_snapshot, _shots_dir, actions_view, commit_detail, decisions_view, history, jobs_view, models_view, overhead_view, resolve_action, run_job, shot_file, shots, sweeps_view, transcript  # noqa: F401 (re-exported)
-from koi.web.api_data import data_view
+from koi.web.common import ApiError, STATIC, load_project
+from koi.web.api_board import overview, project_detail, ticket_detail
+from koi.web.api_activity import actions_view, shot_file, shots, transcript
 from koi.web.api_gates import gates_view
 from koi.web.api_questions import questions_view
 from koi.web import api_kai
-from koi.web.api_proof import proof_file, proof_view  # noqa: F401 (re-exported)
-from koi.web.api_actions import _kind, _priority, detect_repo, device_action, post_action  # noqa: F401 (re-exported)
-from koi.web.api_settings import RESTART_COMMAND, SettingsError, _SKILL_ROLES_PATH, _machine_items, _role_map, _scope_of, _settings_for, _settings_target, _skills_project, save_settings, save_skill_role, settings_view, skills_view  # noqa: F401 (re-exported)
-from koi.web.api_mcp_health import mcp_health_view, mcp_test_request  # noqa: F401
-from koi.web.api_mcp import _MCP_FIELDS, _mcp_action, _mcp_assign, _mcp_definition, _mcp_own, _mcp_scope, _mcp_secrets, _mcp_users, _mcp_validated, _mcp_write, mcp_action, mcp_view  # noqa: F401 (re-exported)
-from koi.web.api_workflow import LEGEND, STAGE_KEYS, _AGENT_ONLY, _derived_kind, _release_block, _role_file, _role_name, _stage_dict, _stage_view, _workflow_state, reset_role, role_diff, role_view, roles_view, save_role, save_workflow, workflow_view  # noqa: F401 (re-exported)
-from koi import __version__, devices, lan as lan_mod, config as config_mod, ops  # noqa: F401
+from koi.web.api_proof import proof_file, proof_view
+from koi.web.api_actions import device_action, post_action
+from koi import __version__, config as config_mod, devices, lan as lan_mod
 from koi.store import Store
-from koi.supervisor import state_path  # noqa: F401 (tests read it via server)
 
 MAX_BODY = 64 * 1024
 ALLOWED_HOSTS = {"localhost", "127.0.0.1", "::1"}  # blocks DNS-rebinding pages from reading the API
@@ -63,26 +57,12 @@ GETS = [
     (re.compile(r"/api/actions"), lambda m: actions_view()),
     (re.compile(r"/api/questions"), lambda m: questions_view()),
     (re.compile(r"/api/gates"), lambda m: gates_view()),
-    (re.compile(r"/api/sweeps"), lambda m: sweeps_view()),
-    (re.compile(r"/api/projects/([^/]+)/workflow"), lambda m: workflow_view(m.group(1))),
-    (re.compile(r"/api/projects/([^/]+)/roles"), lambda m: roles_view(m.group(1))),
-    (re.compile(r"/api/projects/([^/]+)/roles/([^/]+)/diff"), lambda m: role_diff(m.group(1), unquote(m.group(2)))),
-    (re.compile(r"/api/projects/([^/]+)/roles/([^/]+)"), lambda m: role_view(m.group(1), unquote(m.group(2)))),
-    (re.compile(r"/api/skills"), lambda m: skills_view(None)),
-    (re.compile(r"/api/projects/([^/]+)/skills"), lambda m: skills_view(m.group(1))),
-    (re.compile(r"/api/settings"), lambda m: settings_view(None)),
-    (re.compile(r"/api/projects/([^/]+)/settings"), lambda m: settings_view(m.group(1))),
     (re.compile(r"/api/overview"), lambda m: overview()),
     (re.compile(r"/api/lan"), lambda m: lan_mod.lan_status(config_mod.load_global())),
     (re.compile(r"/api/devices"), lambda m: {"devices": devices.list_devices()}),
-    (re.compile(r"/api/projects/([^/]+)/jobs"), lambda m: jobs_view(m.group(1))),
-    (re.compile(r"/api/projects/([^/]+)/models"), lambda m: models_view(m.group(1))),
-    (re.compile(r"/api/projects/([^/]+)/overhead"), lambda m: overhead_view(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)/proof"), lambda m: proof_view(m.group(1), unquote(m.group(2)))),
-    (re.compile(r"/api/projects/([^/]+)/history"), lambda m: history(m.group(1))),
-    (re.compile(r"/api/projects/([^/]+)/commits/([^/]+)"), lambda m: commit_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/transcript"), lambda m: transcript(m.group(1), int(m.group(2)))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots"), lambda m: shots(m.group(1), int(m.group(2)))),
 ]
@@ -112,9 +92,6 @@ class LanConfig:
         days = os.environ.get("KOI_DEVICE_DAYS", "").strip()
         return cls(int(raw), os.environ.get("KOI_LAN_HOSTS", "").split(","),
                    ttl_days=int(days) if days.isdigit() and int(days) > 0 else 30)
-
-
-MCP_TEST = re.compile(r"/api/mcp/([^/]+)/test")
 
 
 def make_handler(token: str, lan: "LanConfig | None" = None):
@@ -216,6 +193,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
             if path.startswith("/api/devices"):  # managing devices is local-only
                 self._json(403, {"error": "device management is only available on the local port"})
                 return True
+            if method != "GET" and path == "/api/lan":  # so is opening koi to the network
+                self._json(403, {"error": "phone access can only be switched on the local port"})
+                return True
             return False
 
         def do_GET(self):
@@ -250,25 +230,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 if m:
                     body, ctype = proof_file(m.group(1), unquote(m.group(2)), unquote(m.group(3)))
                     return self._send(200, body, ctype)
-                if path == "/api/decisions":
-                    q = parse_qs(urlparse(self.path).query)
-                    try:
-                        lim = int((q.get("limit") or ["30"])[0])
-                    except ValueError:
-                        lim = 30
-                    return self._json(200, decisions_view((q.get("project") or [None])[0], (q.get("ticket") or [None])[0], lim))
                 if path == "/api/queue":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, queue_view((q.get("project") or [None])[0]))
-                if path == "/api/data":
-                    q = parse_qs(urlparse(self.path).query)
-                    return self._json(200, data_view((q.get("project") or [""])[0]))
-                if path == "/api/mcp/health":
-                    q = parse_qs(urlparse(self.path).query)
-                    return self._json(200, mcp_health_view((q.get("project") or [None])[0]))
-                if path == "/api/mcp":
-                    q = parse_qs(urlparse(self.path).query)
-                    return self._json(200, mcp_view((q.get("project") or [None])[0]))
                 for pattern, fn in GETS:
                     m = pattern.fullmatch(path)
                     if m:
@@ -279,6 +243,12 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
             except Exception as e:
                 print(f"[koi dash] GET {path}: {type(e).__name__}: {e}", file=sys.stderr)
                 self._json(500, {"error": f"internal error: {type(e).__name__}: {e}"[:300]})
+
+        def _no_action(self):  # no page changes anything with these methods
+            if not self._gate(self.command, urlparse(self.path).path):
+                self._json(404, {"error": "not found"})
+
+        do_PUT = do_DELETE = _no_action
 
         def do_POST(self):
             path = urlparse(self.path).path
@@ -297,26 +267,16 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                     raise ApiError(HTTPStatus.BAD_REQUEST, "invalid JSON")
                 if not isinstance(body, dict):
                     raise ApiError(HTTPStatus.BAD_REQUEST, "expected a JSON object")
-                q = parse_qs(urlparse(self.path).query)
-                if "project" in q and "project" not in body:
-                    body["project"] = q["project"][0]
-                tm = MCP_TEST.fullmatch(path)
-                if tm and self.command == "POST":
-                    return self._json(200, mcp_test_request(body.get("project"), unquote(tm.group(1))))
                 self._json(200, device_action(path) if path.startswith("/api/devices/")
-                           else post_action(path, body, self.command))
+                           else post_action(path, body))
             except ApiError as e:
-                self._json(e.status, {"error": str(e), **({"errors": e.errors} if e.errors else {})})
-            except SettingsError as e:
-                self._json(400, {"error": "some settings were not saved", "errors": e.errors})
+                self._json(e.status, {"error": str(e)})
             except (ValueError, KeyError) as e:
                 self._json(400, {"error": str(e)})
             except Exception as e:
                 print(f"[koi dash] POST {path}: {type(e).__name__}: {e}", file=sys.stderr)
                 self._json(500, {"error": f"internal error: {type(e).__name__}: {e}"[:300]})
 
-    Handler.do_DELETE = Handler.do_POST
-    Handler.do_PUT = Handler.do_POST  # same token check and routes: PUT /api/projects/<n>/workflow, .../roles/NAME
     return Handler
 
 

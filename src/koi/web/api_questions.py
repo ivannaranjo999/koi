@@ -48,10 +48,10 @@ def questions_view() -> dict:
     return {"questions": sorted(out, key=_waits_first)}
 
 
-def answer_action(method: str, path: str, body: dict) -> dict:
+def answer_action(path: str, body: dict) -> dict:
     """POST /api/questions/<ticket>/<qid>/answer {project, answer} or {project, use_default: true}."""
     m = re.fullmatch(r"/api/questions/([^/]+)/([^/]+)/answer", path)
-    if not m or method != "POST":
+    if not m:
         raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")
     tid, qid = normalize_id(unquote(m.group(1))), unquote(m.group(2))
     board = Board.for_config(common.load_project(_text(body, "project")))

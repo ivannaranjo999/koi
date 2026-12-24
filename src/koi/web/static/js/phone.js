@@ -22,8 +22,8 @@ function renderLanBadge(){
 }
 async function setLan(on){
   try{
-    const r = await api("/api/settings", {changes:{dashboard_lan:on}, reset:[]});
-    if ((r.restart_needed||[]).includes("dashboard_lan")) LAN.pending = true;
+    const r = await api("/api/lan", {on});
+    if (r.restart_needed) LAN.pending = true;
     PHONE.note = on ? "Phone access is on after a restart." : "Phone access is off after a restart.";
     toast(PHONE.note);
     PHONE.err = "";

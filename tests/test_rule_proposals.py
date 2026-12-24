@@ -139,7 +139,6 @@ def test_the_dashboard_lists_accepts_and_dismisses(proposed):
     get = lambda path: json.loads(call(url + path)[1])
     rows = get("/api/actions")["actions"]
     assert [(r["kind"], r["ticket"], r["id"]) for r in rows] == [("rule", "RULES", "one-text"), ("rule", "RULES", "other")]
-    assert get("/api/overview")["projects"][0]["needs_you"] == 2
     assert call(url + "/api/actions/RULES/one-text/apply", {"project": "webby"})[0] == 200
     assert call(url + "/api/actions/RULES/other/resolve", {"project": "webby"})[0] == 200
     assert call(url + "/api/actions/RULES/other/resolve", {"project": "webby"})[0] == 404

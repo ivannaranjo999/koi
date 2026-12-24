@@ -26,7 +26,7 @@ import time
 import traceback
 from pathlib import Path
 
-from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
+from koi import __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
 from koi import gone, limit_reasons, parity, pause_check, reserve, shared_budget, tool_offer, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
@@ -75,8 +75,9 @@ def submit_request(kind: str, **payload) -> Path:
     return path
 
 
+# A request file of an older dashboard may still wait: it is answered with the command and changes nothing.
+GONE_REQUESTS = {"release": "koi release", "add_project": "koi project add PATH"}
 HEARTBEAT_SECONDS = 15  # state.json is refreshed this often while a long step blocks the loop
-HISTORY_MIN_SECONDS = 5  # snapshot throttle; tests patch it
 
 
 class Supervisor:
@@ -98,7 +99,6 @@ class Supervisor:
         self.started = dt.datetime.now(dt.timezone.utc)
         self.last_gate = None
         self.last_gate_info: dict | None = None  # structured gate for state.json (`gate_info`)
-        self._hist: dict[str, tuple[str, float]] = {}  # project -> (refs fingerprint, last write)
         self._known_projects: set[str] = set()
         self.restart_requested = False
         self.code_hash = parity.safe_code_hash()  # once: hashing the package per heartbeat would be wasteful
@@ -202,8 +202,6 @@ class Supervisor:
         self.process_requests()  # first, so a project created from the dashboard joins this tick
         self.refresh_projects()
         self.tick_engines()
-        for e in self.engines.values():
-            self._guard(e, lambda e=e: self.write_history(e))
         if self.sub_budget:
             self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.
         self.write_state()
@@ -438,27 +436,10 @@ class Supervisor:
                 return text
             why = kai_requests.start_setup(pdir.name, chosen["tool"], req["idea"])
             return {"message": text, "project": pdir.name, "no_kai": why}
-        if kind == "add_project":
-            extra = {k: req[k] for k in ("verify", "base_branch", "work_branch", "runner") if req.get(k)}
-            chosen = self.tools.for_request(req)
-            pdir = projects_mod.init_project(Path(req["repo"]), req.get("name"),
-                                             auto_merge=bool(req.get("auto_merge", False)), **extra, **chosen)
-            return tool_offer.done_text("added", pdir.name, chosen["tool"])
         if kind == "stop_runs":
             names = [req["project"]] if req.get("project") else list(self.engines)
             n = sum(self.engines[name].stop_runs(pause=True) for name in names if name in self.engines)
             return f"stopped {n} run(s); paused {', '.join(names)}"
-        if kind == "release":
-            name = req.get("project")
-            if name not in self.engines:
-                raise ValueError(f"no such project: {name}")
-            from koi.gitops import GitError
-            from koi.release import ReleaseError
-
-            try:
-                return f"{name}: released v{self.engines[name].release(req.get('version') or None, by='dashboard')}"
-            except (ReleaseError, GitError) as e:
-                raise ValueError(f"{name}: release failed: {e}") from None
         if kind == "self_update":  # a release made by `koi release` (another process): restart on it
             name = req.get("project")
             if name not in self.engines:
@@ -472,30 +453,11 @@ class Supervisor:
             return f"{name}: will restart on {tag}"
         if kind == kai_requests.KIND:
             return kai_requests.start()
+        if kind in GONE_REQUESTS:
+            raise ValueError(f"the dashboard no longer does this; run `{GONE_REQUESTS[kind]}`")
         raise ValueError(f"unknown request type {kind!r}")
 
     # ------------------------------------------------------------------ state
-    def write_history(self, e: Engine) -> bool:
-        """Snapshot the repo for the dashboard when its refs changed (at most every HISTORY_MIN_SECONDS)."""
-        name, repo = e.cfg.name, Path(e.cfg.repo)
-        last = self._hist.get(name)
-        now = time.monotonic()
-        if last and now - last[1] < HISTORY_MIN_SECONDS:
-            return False
-        fp = gitops.refs_fingerprint(repo)
-        if last and last[0] == fp and paths.history_json(name).exists():
-            return False
-        g = e.cfg.git
-        data = gitops.snapshot(repo, g.work_branch, g.release_branch, limit=100, details=30)
-        data["updated"] = dt.datetime.now(dt.timezone.utc).isoformat()
-        path = paths.history_json(name)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data))
-        tmp.replace(path)
-        self._hist[name] = (fp, now)
-        return True
-
     def _gate_info(self, gate, max_parallel: int, running: int = 0) -> dict:
         """Structured gate for state.json: why koi runs fewer agents than allowed."""
         kind = gate.kind or ("full" if gate.allowed >= max_parallel else "")

@@ -16,10 +16,9 @@ STATIC = Path(__file__).resolve().parent / "static"
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, message: str, errors: list[str] | None = None):
+    def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
-        self.errors = errors
 
 
 def _now() -> dt.datetime:

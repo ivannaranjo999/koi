@@ -46,12 +46,6 @@ def test_self_update_request_refused_when_off_or_checkout_differs():
     assert not e.self_updated
 
 
-def test_dashboard_release_request_flags_restart():
-    e = FakeEngine()
-    assert _sup(e).handle_request({"type": "release", "project": "p"}) == "p: released v0.3.0"
-    assert e.self_updated
-
-
 def _cli(monkeypatch, home, *, alive, ready, self_update=True, text="released v0.3.0"):
     e = FakeEngine(self_update=self_update, ready=ready)
     e.release_text = lambda version=None, by="": text

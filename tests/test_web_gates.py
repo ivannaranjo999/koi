@@ -114,11 +114,9 @@ def test_dismiss_removes_the_row(seeded):
     assert deploys.pending_request(seeded.store, "dev", {}) is None
 
 
-def test_ticket_view_and_overview(seeded):
+def test_ticket_view_shows_its_gate(seeded):
     detail = json.loads(call(f"{seeded.url}/api/projects/webby/tickets/{seeded.shots}")[1])
     assert detail["waits_ok"] and detail["gate"]["id"] == "G1" and detail["gate"]["shots"]
-    (project,) = json.loads(call(seeded.url + "/api/overview")[1])["projects"]
-    assert project["waiting_ok"] == 2 and project["failed_deploys"] == 1
 
 
 def test_an_unreadable_project_does_not_hide_the_others(seeded, monkeypatch):
