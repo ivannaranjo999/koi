@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dashboard: the ticket view shows one sentence on where a ticket is and why it waits, what it needs from you, the proof and the actions; everything else is behind **Details**. Focus now moves into the view when it opens.
+
 - Dashboard: Home is now an idea box, "Needs you" (answered in place), Now, Next and Done today with proof pictures, and a "New project" question. The digest, agent, decision, project, test sweep and "What happened" cards and "Add an existing repository" left Home: use `koi digest`, `koi show`, `koi job show`, `koi project ls` and `koi project add`.
 
 - Agents can propose house rules (`house_rules_proposed` in `result.json`) when they see the same mistake in several places. A proposal is a `RULES` row in `koi todo`, `koi status` and the dashboard, with one notification; `koi todo apply RULES NAME` accepts it and `koi todo done RULES NAME` dismisses it for good. Nothing becomes a rule without your yes (docs/roles.md#house-rules) (T-472).

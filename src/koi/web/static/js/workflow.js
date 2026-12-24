@@ -221,6 +221,8 @@ function renderShellSelect(o){
 $("#projSel").addEventListener("change", e=>selectProject(e.target.value));
 function closeDrawer(){
   $("#drawer").classList.remove("open"); state.drawer=null;
+  // the page redraws every few seconds: when the title is gone, find the new one of the same ticket
+  if (sheetOpener && !document.contains(sheetOpener) && sheetTicket) sheetOpener = document.querySelector(`[data-ticket="${CSS.escape(sheetTicket)}"]`);
   if (sheetOpener && document.contains(sheetOpener) && sheetOpener.focus) sheetOpener.focus();
   sheetOpener = null;
 }

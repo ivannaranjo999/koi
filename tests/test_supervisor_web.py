@@ -320,9 +320,9 @@ def test_board_sorts_by_priority_and_shows_it_on_cards_and_drawer(web):
     assert "function byPriority(a,b)" in html and "[...ts].sort(byPriority)" in html
     assert 'if (st==="done") ts = ts.slice(-12).reverse();' in html
     assert "function prioOf(t){ return Number(t.priority)||3; }" in html
-    # card and drawer both show the P<n> tag; the sheet's status tags carry it, the cost section follows
+    # card and ticket view both show the P<n> tag; in the view it is in Details, before the cost
     assert 'prioTag(t),' in html
-    drawer = html[html.index('sec("Status and next step"'):]
+    drawer = html[html.index('sec("Status",'):]
     assert drawer.index("prioTag(t)") < drawer.index("money(t.cost)")
 
 

@@ -1,4 +1,11 @@
 async function loadSettings(keepErrors){
+const SET = {saved:null, overriding:new Set(), showAll:false, scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
+const setUrl = scope => scope==="global" ? "/api/settings" : `/api/projects/${scope}/settings`;
+function setScopeNow(){
+  const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
+  if (!SET.scope || (SET.scope!=="global" && !projects.includes(SET.scope))) SET.scope = projects.includes(state.selected)?state.selected:"global";
+  return SET.scope;
+}
   const pane = $("#tab-settings"); const scope = setScopeNow();
   dataTake(scope, null); redrawData();  // the list may have changed in Needs you: never edit or save the old one meanwhile
   try{ SET.data = await api(setUrl(scope)); }catch(e){ pane.replaceChildren(el("div",{class:"empty"},"Can't load settings: "+e.message)); return; }
