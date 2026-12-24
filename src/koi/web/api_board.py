@@ -10,7 +10,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, activities, autoideas, config as config_mod, depgraph, gates, gitops, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, tool_offer, workflow as workflow_mod
+from koi import __version__, activities, autoideas, config as config_mod, depgraph, gates, gitops, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, tool_offer, workflow as workflow_mod
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
@@ -176,7 +176,7 @@ def project_summary(cfg: config_mod.Config, state: dict) -> dict:
         pstate = {"state": "disabled" if not cfg.enabled else "starting", "detail": ""}
     return {
         "digest": _paused_digest(cfg, store, board),
-        "health": autoideas.cached_alerts(store),
+        "health": [glance.alert(a) for a in autoideas.cached_alerts(store)],
         "name": cfg.name, "repo": str(cfg.repo), "billing": cfg.billing.mode, "billing_mode": cfg.billing.mode, "runner": cfg.runner.kind,
         "auto_merge": cfg.git.auto_merge, "enabled": cfg.enabled,
         "state": pstate.get("state"), "detail": pstate.get("detail"),

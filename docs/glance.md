@@ -76,6 +76,13 @@ Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ti
 | `image_rebuild` | image build | `release_merge_in_flight` | merging |
 | `ticket_budget` | budget | `status:<status>` | you |
 
+Two merge queue stages have no queue code and have their own word:
+
+| merge queue stage | word |
+|---|---|
+| landing | landing |
+| merging | merging |
+
 Speed causes (`speed.py`); a held limit uses its code's word above.
 
 | cause | word | cause | word |
