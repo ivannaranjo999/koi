@@ -326,9 +326,8 @@ def test_board_sorts_by_priority_and_shows_it_on_cards_and_drawer(web):
     tickets = json.loads(call(web + "/api/projects/webby")[1])["tickets"]
     assert {t["title"]: t["priority"] for t in tickets} == {"low": 5, "urgent": 1, "normal": 3}
     html = call(web + "/")[1] + call(web + "/app.js")[1]
-    # column sort: priority ascending, then ticket number; done column keeps its newest-first order
-    assert "function byPriority(a,b)" in html and "[...ts].sort(byPriority)" in html
-    assert 'if (st==="done") ts = ts.slice(-12).reverse();' in html
+    # column sort: priority ascending, then ticket number; Done has its own order (test_done_column.py)
+    assert "function byPriority(a,b)" in html and "filter(t=>t.status===st).sort(byPriority)" in html
     assert "function prioOf(t){ return Number(t.priority)||3; }" in html
     # card and ticket view both show the P<n> tag; in the view it is in Details, before the cost
     assert 'prioTag(t),' in html

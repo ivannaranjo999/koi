@@ -20,7 +20,7 @@ def test_phone_board_shows_one_stage_with_snap_and_selector():
     assert ".stagebar{display:flex}" in block
     assert ".board{grid-auto-columns:100%;gap:0}" in block
     assert ".col{scroll-snap-stop:always}" in block
-    assert ".tk{min-height:56px;padding:12px}" in block
+    assert ".tk{position:relative;min-height:56px;padding:10px 12px;display:flex;flex-wrap:wrap" in block
     # the snap strip exists on phones (rule from the phone block above), and the selector is the page's control
     assert re.search(r"\.board\{scroll-snap-type:x mandatory", CSS)
     assert re.search(r"\.col\{scroll-snap-align:start", CSS)
@@ -151,9 +151,3 @@ def test_board_place_styles_live_in_board_css():
     assert ".dg{display:grid;grid-template-columns:repeat(auto-fit," in board
     assert ".qsecs{display:grid;grid-template-columns:repeat(auto-fit," in board
     assert "#tab-deps,#tab-queue{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden" in board
-
-
-def test_a_closed_done_column_keeps_its_button_at_the_top():
-    # an empty card area that grows would push "Show latest 12" below the fold on a long board
-    assert 'col.classList.add("collapsed")' in assets.js_bundle().decode()
-    assert ".col.collapsed .cards{display:none}" in CSS

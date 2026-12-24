@@ -20,10 +20,12 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 /* columns share the width; only the board scrolls sideways, each column scrolls inside itself */
 .board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
 .board{background:linear-gradient(90deg,var(--bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--edge),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
-.col{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.col{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .col h3{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;text-transform:uppercase;letter-spacing:.06em}
 .cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1px;scrollbar-width:thin}
-.col.collapsed .cards{display:none}  /* closed Done column: its button stays under the heading, not below the fold */
+.cards:focus-visible{outline-offset:-2px}  /* the Done list takes the keyboard; the column would clip an outer ring */
+.col .more:empty{display:none}
+.cards[data-st=done]{overflow-anchor:none}  /* donecol.js keeps the place itself */
 
 /* cards: title first, then why it waits, then small facts */
 .tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:8px;cursor:pointer;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
@@ -63,7 +65,16 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
   .col{min-width:0}
   .board{grid-auto-columns:100%;gap:0}
   .col{scroll-snap-stop:always}
-  .tk{min-height:56px;padding:12px}
+  /* the column heading names the stage, so a card is its title, a hint and one row of id and tags */
+  .tk{position:relative;min-height:56px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  .tk .t,.tk>.why{flex:1 0 100%;min-width:0;margin:0}
+  .tk .idline,.tk .tags{margin:0}
+  .tk .tags{flex:1 1 0}
+  .tk .stage{display:none}
+  .tk .pword,.stagebar #stageHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tk .tag.wait{padding:0;border:0;background:none}
+  .stagebar{flex-wrap:nowrap}
+  .stagebar select{flex:1;min-width:0}
 }
 
 /* queue tab and Home card (T-332): palette tokens only; no motion */

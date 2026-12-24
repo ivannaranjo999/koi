@@ -1,4 +1,4 @@
-// ---- Dropped tickets (T-201): "we will not do this". Hidden on the board until asked for; Undrop puts one back.
+// ---- Dropped tickets (T-201): "we will not do this". On the board they are in Done (donecol.js); Undrop puts one back.
 // In the ticket view: closed at first, so Drop always takes a second step and a reason.
 function dropForm(t, run){
   const reason = el("input",{id:"dropReason",maxlength:1000,placeholder:"e.g. nobody needs it any more"});
@@ -10,18 +10,10 @@ function dropForm(t, run){
   };
   return el("details",{class:"sec",id:"dropBox",ontoggle:e=>{ if (e.target.open) reason.focus(); }}, el("summary",{}, "Drop this ticket"),
     el("form",{onsubmit:send},
-      el("p",{class:"muted small"}, "It will not be done and leaves the board. Its log, runs and work so far are kept, and Undrop puts it back in Ideas."),
+      el("p",{class:"muted small"}, "It will not be done and moves to Done, marked as dropped. Its log, runs and work so far are kept, and Undrop puts it back in Ideas."),
       el("label",{for:"dropReason"}, "Why will it not be done?"), reason,
       parts ? el("label",{class:"chk"}, parts, ` Also drop its open parts (${t.open_parts.join(", ")})`) : null,
       el("div",{class:"row"}, el("button",{class:"fit primary"}, "Drop ticket"))));
-}
-// The board's filter; nothing while no ticket is dropped. The choice is kept like the one for koi's own tickets.
-function droppedFilter(n){
-  if (state.showDropped===undefined) state.showDropped = localStorage.getItem("koi.showDropped")==="1";
-  if (!n) return null;
-  return el("label",{class:"chk"}, el("input",{type:"checkbox",id:"droppedFilter",checked:!!state.showDropped,
-    onchange:e=>{ state.showDropped=e.target.checked; localStorage.setItem("koi.showDropped", state.showDropped?"1":"0"); renderProject(true).then(()=>$("#droppedFilter")?.focus()); }}),
-    `Show dropped tickets (${n})`);
 }
 // Needs you: a ticket that depends on a dropped one would wait forever.
 function droppedNeedRow(a){

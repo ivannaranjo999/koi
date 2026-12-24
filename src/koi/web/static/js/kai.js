@@ -232,7 +232,7 @@ function kaiShow(open, focus, watch){
   $("#kaiBtn").setAttribute("aria-expanded", String(open));
   document.body.classList.toggle("kai-open", open);
   kaiWidth();
-  if (!open){ kaiDrop(); if (focus) $("#kaiBtn").focus(); return; }
+  if (!open){ kaiDrop(); if (focus) barFocus("#kaiBtn"); return; }
   kaiStart(watch).then(() => { if (focus && kai.open && kai.term) kai.term.focus(); });
   if (focus) (kai.term ? kai.term : $("#kaiClose")).focus();
 }

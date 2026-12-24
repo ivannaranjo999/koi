@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## v0.12.10 (2026-12-24)
+
+- Dashboard: the board's Done column shows every closed ticket, the last closed first, and loads more as you scroll or use the keyboard. Dropped tickets are in it too, with the tag `dropped` and the reason; the Dropped column, **Show dropped tickets** and "Show latest 12" are gone (T-180).
+
+- Dashboard on a phone: the top bar is one slim row that gets slimmer as you scroll, with the project, a status mark and your session and week usage. Pause, Stop all, Phone, kAI, the theme and the usage bars with short reset times (`resets 20:00`, `resets Tue`) are behind **⋯**. Board cards show their tags side by side. The Phone dialog shows the LAN address phones can open instead of the address inside Docker (T-295).
+
 ## v0.12.9 (2026-12-24)
 
 - Work without AI has one plain label on board cards, in the ticket view, the Queue tab, `koi status`, `koi ls` and `koi show`: `full tests · no AI · 4 min`, `merge tests`, `resolving conflicts (rules)`, `refreshing branch`, `command stage: lint`. A card that waits says for what: `waiting · paced`, `waiting for a free slot` (T-272).

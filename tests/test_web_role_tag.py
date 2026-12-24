@@ -30,7 +30,6 @@ def test_building_card_uses_the_planners_coding_role_and_done_has_none():
     assert api_board.role_tag(tk("done"), None, wf) is None
 
 
-def test_page_renders_only_the_computed_tag_and_collapses_done():
+def test_page_renders_only_the_computed_tag():
     html = page_source()
     assert "t.role_tag" in html and 't.role && t.role!=="auto"' not in html
-    assert "doneOpen" in html
