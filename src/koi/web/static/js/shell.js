@@ -14,13 +14,14 @@ function renderBar(o){
 function renderStatus(o){
   const b = $("#speedPill"), sp = speedOf(o), on = !!(o && o.supervisor && o.supervisor.running);
   const busy = on && (o.supervisor.activity || o.supervisor.busy) ? `busy: ${o.supervisor.activity || "working"}` : "";
-  fill(b, el("span",{}, ...(!on ? [mark("‖ "), "stopped · koi up -d"] : sp ? speedNodes(sp) : [mark("● "), "running"])));
+  const usage = pillUsage(o);
+  fill(b, el("span",{class:"stext"}, ...(!on ? [mark("‖ "), "stopped · koi up -d"] : sp ? speedNodes(sp) : [mark("● "), "running"])), usage);
   b.disabled = !sp; b.onclick = sp ? ()=>openSpeed() : null;
   b.title = !on ? "koi is not running: start it with koi up -d" : sp ? timeStr([busy, sp.detail || sp.text].filter(Boolean).join(" · ")) + " (click for details)" : busy;
-  b.className = "status " + (!on ? "bad" : SPEED_WARN.has(sp && sp.cause) ? "warn" : "ok");
+  b.className = "status " + (!on ? "bad" : SPEED_WARN.has(sp && sp.cause) ? "warn" : "ok") + (!on || !usage || sp && sp.paused ? " say" : "");
 }
 function barError(text){
-  const b = $("#speedPill"); b.className = "status bad"; b.disabled = true; fill(b, el("span",{}, text));
+  const b = $("#speedPill"); b.className = "status bad say"; b.disabled = true; fill(b, el("span",{class:"stext"}, text));
 }
 function renderUsage(o){
   const m = $("#meters"); m.replaceChildren();
@@ -30,7 +31,8 @@ function renderUsage(o){
       const pct = Math.round(w.pct), when = w.resets ? `resets ${fmtTime(w.resets)}` : "reset time unknown";
       const bar = el("span",{class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage","aria-valuetext":`${pct}%, ${when}`});
       bar.append(el("i",{style:`width:${Math.min(w.pct,100)}%`}), el("b",{style:`left:${stop}%`,title:"koi stops here (your reserve)"}));
-      m.append(el("span",{class:"meter",title:when}, el("span",{}, w.name), bar, el("span",{}, `${pct}%`)));
+      m.append(el("span",{class:"meter",title:when}, el("span",{}, w.name), bar, el("span",{}, `${pct}%`),
+        el("span",{class:"mreset"}, w.resets ? `resets ${fmtReset(w.resets)}` : "reset ?")));
     }
   } else {  // no meter data: numbers only, the sentence is the tooltip and in the speed panel
     const ws = o.speed && o.speed.windows || [];
@@ -46,8 +48,9 @@ $("#pauseBtn").addEventListener("click", ()=>{
 $("#stopall").addEventListener("click", ()=>{ if (confirm("Stop every running agent and pause all projects? Work is kept.")) act("/api/stop"); });
 
 // The Board panel's height depends on the sticky header, which wraps on narrow windows.
+// Its margin counts too: on phones the header shrinks into it while the page scrolls, so the sum stays the same.
 const hdrEl = document.querySelector("header");
-const setHdrVar = () => document.documentElement.style.setProperty("--hdr", (getComputedStyle(hdrEl).position==="sticky" ? hdrEl.offsetHeight : 0)+"px");
+const setHdrVar = () => document.documentElement.style.setProperty("--hdr", (hdrEl.offsetHeight + (parseFloat(getComputedStyle(hdrEl).marginBottom)||0))+"px");
 if (typeof ResizeObserver === "function") new ResizeObserver(setHdrVar).observe(hdrEl); else setHdrVar();
 
 // ---- The project picker.

@@ -74,7 +74,7 @@ def test_bar_marks_lan_access_and_the_dialog_switches_it():
 
 def test_phone_dialog_pairs_shows_qr_countdown_and_device_table():
     assert '<dialog id="phoneDlg"' in HTML and 'aria-labelledby="phoneH"' in HTML
-    assert "dlg.showModal()" in HTML and '$("#phoneBtn").focus()' in HTML  # focus in; back on close
+    assert "dlg.showModal()" in HTML and 'barFocus("#phoneBtn")' in HTML  # focus in; back on close
     assert "phoneToggle" in HTML and "setLan(e.target.checked)" in HTML
     assert 'api("/api/devices/pair-code"' in HTML and "Pair a phone" in HTML
     assert "KoiQR.encode(" in HTML and '<script src="/qr.js"></script>' in HTML

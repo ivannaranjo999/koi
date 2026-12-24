@@ -140,3 +140,9 @@ def test_parser_accepts_subcommands():
     assert p.parse_args(["dash", "pair"]).dash_cmd == "pair"
     assert p.parse_args(["dash", "revoke", "--all"]).all is True
     assert p.parse_args(["dash", "--lan"]).lan is True
+
+
+def test_container_knows_the_addresses_it_is_published_on():
+    on = dashboard.run_args(gcfg(dashboard_lan=True), "c1", "/h", ADDRS, 1000, 1000)
+    assert f"{lan.PUBLISHED_ENV}=192.168.1.5,10.0.0.7" in on
+    assert f"{lan.PUBLISHED_ENV}=" in dashboard.run_args(gcfg(), "c1", "/h", None, 1000, 1000)

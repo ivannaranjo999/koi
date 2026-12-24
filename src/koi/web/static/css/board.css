@@ -63,7 +63,16 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
   .col{min-width:0}
   .board{grid-auto-columns:100%;gap:0}
   .col{scroll-snap-stop:always}
-  .tk{min-height:56px;padding:12px}
+  /* the column heading names the stage, so a card is its title, a hint and one row of id and tags */
+  .tk{min-height:56px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  .tk .t,.tk>.why{flex:1 0 100%;min-width:0;margin:0}
+  .tk .idline,.tk .tags{margin:0}
+  .tk .tags{flex:1 1 0}
+  .tk .stage{display:none}
+  .tk .pword,.stagebar #stageHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tk .tag.wait{padding:0;border:0;background:none}
+  .stagebar{flex-wrap:nowrap}
+  .stagebar select{flex:1;min-width:0}
 }
 
 /* queue tab and Home card (T-332): palette tokens only; no motion */

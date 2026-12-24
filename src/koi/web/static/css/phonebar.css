@@ -1,0 +1,41 @@
+/* ---------- the top bar on phones (T-295): one slim row; the rest of the controls sit in #barSheet (js/barsheet.js) ---------- */
+.barsheet{width:min(420px,calc(100vw - 24px));max-height:90dvh;padding:16px;overflow-y:auto}
+.barsheetbody{display:grid;gap:8px;margin-top:8px}
+.barsheetbody>button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap)}
+.barsheet .meters{display:grid;gap:8px;margin-bottom:8px;font-size:13px}
+.barsheet .meter{display:grid;grid-template-columns:4.5em 1fr 3em 7.5em;gap:8px}
+.barsheet .meter .bar{width:auto}
+.barsheet .mreset,.barsheet .tlabel{display:inline}
+.barsheet .themebtn{border-radius:var(--r-sm)}
+
+@media (max-width:640px){
+  header{flex-wrap:nowrap;gap:4px;padding:6px 8px}
+  .brand{flex:none;width:var(--tap);justify-content:center}
+  .brand span:not(.koi-logo){display:none}
+  .projsel{flex:1 1 0}
+  .projsel select{width:100%;min-width:0;max-width:none;padding:0 4px;border-color:transparent;background:none;font-size:16px;font-weight:600;text-overflow:ellipsis}
+  /* dot and usage in one button that opens the speed panel; its sentence stays readable for screen readers */
+  button.status{flex:none;display:flex;align-items:center;padding:0 6px;font-size:12px;line-height:1.3}
+  .status::before{flex:none;margin-right:6px}
+  .status.warn::before{border-radius:1px;transform:rotate(45deg)}  /* a shape too: colour never carries meaning alone */
+  .status.bad::before{border-radius:1px}
+  .pillusage{display:grid;grid-template-columns:auto auto;gap:0 6px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
+  .pillusage b{color:var(--text);text-align:right}
+  button.status:not(.say) .stext{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  /* stopped, paused or no usage reading: the words matter more than the numbers */
+  button.status.say{flex:0 1 auto;max-width:32%;overflow-wrap:break-word}
+  .status.say .gsym{display:none}  /* the shape before the words says it already */
+  .status.say .stext{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+  .status.say .pillusage{display:none}
+  .controls{flex:none;flex-wrap:nowrap;gap:4px}
+  .controls .btn{padding:0 10px;font-size:13px}
+  #moreBtn{display:inline-flex;align-items:center;justify-content:center;min-width:var(--tap);padding:0;border-color:transparent;background:none}
+  .foot{padding:10px 12px}
+}
+/* The row gets slimmer as the page scrolls. The margin grows by what the padding loses, so the page below never moves. */
+@media (max-width:640px) and (prefers-reduced-motion:no-preference){
+  @supports (animation-timeline:view()){
+    header{animation:koi-condense linear both;animation-timeline:scroll(root);animation-range:0 90px}
+  }
+}
+@keyframes koi-condense{from{padding-block:6px;margin-bottom:0}to{padding-block:1px;margin-bottom:10px}}

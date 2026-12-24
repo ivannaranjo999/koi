@@ -84,7 +84,7 @@ function boardCard(name, t, queueWhy){
   const why = [
     t.status==="needs_human" ? el("span",{class:"tag warn"+(t.waiting_since?" since":"")}, t.waiting_since ? sinceNodes("waits for your answer since ", t.waiting_since) : "waiting for you") : null,
     t.waits_ok ? el("span",{class:"tag warn"}, "waits for your OK") : null,
-    t.waiting_to_plan ? el("span",{class:"tag"}, "waiting to be planned") : null,
+    t.waiting_to_plan ? el("span",{class:"tag wait"}, "waiting to be planned") : null,
     t.merge_stage ? el("span",{class:"tag merge-"+t.merge_stage.stage, title:"Merge queue"}, t.merge_stage.label) : null,
     t.split_summary ? el("span",{}, t.split_summary) : null].filter(Boolean);
   // The queue's reason only when the card says nothing more specific.
