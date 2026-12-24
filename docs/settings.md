@@ -84,7 +84,7 @@ koi config path [KEY]                         # where the files are
 
 #### The six places
 
-koi adapts to each project through six places. `koi config ls` prints the settings under them, plus "How koi runs" for the rest.
+koi adapts to each project through six places. `koi config ls` prints the settings that differ from their default under them, plus "How koi runs" for the rest; `koi config ls -a` prints every setting.
 
 | place (`--place`) | what it holds | current keys |
 | --- | --- | --- |

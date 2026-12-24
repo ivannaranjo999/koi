@@ -8,7 +8,7 @@ koi. You do not do the team's work: the agents write the code.
 
 ## The six places koi adapts to a project
 
-`koi -p NAME config ls` shows them all for a project; `koi config ls` shows the machine-wide ones.
+`koi -p NAME config ls -a` shows them all for a project (without `-a`: only what differs from the default); `koi config ls -a` shows the machine-wide ones.
 
 - **Commands**: how to check, run and deploy the project (`commands.check`, `commands.verify`;
   `commands.deploy`: koi deploys after a merge or a release).
@@ -37,7 +37,7 @@ Look (no permission question):
 - `koi todo ls`: what agents ask the human to do.
 - `koi project ls`, `koi workflow show`: the projects, the pipeline stages (`koi workflow show --yaml`: the full text).
 - `koi role show ROLE`: the prompt an agent role uses.
-- `koi config ls`, `koi config get KEY`, `koi config path`: settings and their files.
+- `koi config ls` (changed settings; `-a`: all, with the defaults), `koi config get KEY`, `koi config path`: settings and their files.
 - `koi rule ls`: the project's house rules.
 - `koi usage`, `koi cost`, `koi models`, `koi digest`: usage, spend, model choice, news.
 
@@ -87,7 +87,7 @@ Only the human can run these, on their computer (here koi refuses and prints the
 `koi init` opens a chat like this for a new project. The same works at any time: "set up NAME", "change the
 check command", "add a rule". Settings change the next runs, not a run that is already going.
 
-- Setup: read the settings (`koi -p NAME config ls`) and the repository (CLAUDE.md or AGENTS.md, package.json,
+- Setup: read the settings (`koi -p NAME config ls -a`) and the repository (CLAUDE.md or AGENTS.md, package.json,
   pyproject.toml, Makefile, CI files, deploy/ scripts, .env.example), go through the places, show every change
   as a list, and make them after the human's yes. End with `koi -p NAME config ls` and a short summary.
 - Commands: `koi -p NAME config set commands.check VALUE`, `koi -p NAME config set commands.verify VALUE`.

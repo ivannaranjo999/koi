@@ -18,7 +18,7 @@ from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
 from koi.commands.argsets import (  # noqa: F401
     _args_actions,
     _args_brain,
-    _args_ci_check,
+    _args_ci_check, _args_config,
     _args_drop,
     _args_goal,
     _args_image,
@@ -31,7 +31,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_role, _args_rule,
     _args_service, _args_show,
     _args_skills,
-    _args_logs, _args_status, _args_system_tool,
+    _args_logs, _args_models, _args_status, _args_system_tool,
     _args_todo,
     _args_undrop,
     _args_uninstall,
@@ -202,19 +202,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "line: use --stdin or let koi ask (hidden). A project setting resolves project > machine-wide "
         "(`defaults:` in koi.yaml, `set --global`) > built-in default; `get --show-origin` and `ls` show which. "
         "Without a flag, set/unset act on the project of the current repo (or -p/--project NAME, KOI_PROJECT).", 100)
-    s.add_argument("action", nargs="?", choices=_verbs(["get", "set", "unset", "ls", "edit", "path"], {"ls": "list"}))
-    s.add_argument("key", nargs="?", metavar="KEY", help="setting key (edit: which FILE)")
-    s.add_argument("value", nargs="?", metavar="VALUE", help="set: the new value")
-    s.add_argument("--stdin", action="store_true", help="set: read the value from stdin (for secrets)")
-    s.add_argument("--group", help="ls: only this group")
-    s.add_argument("--place", help="ls: only this place (commands, gates, rules, data, knowledge, tools, koi)")
-    s.add_argument("--show-origin", action="store_true",
-                   help="get: print `value<TAB>origin` (project, machine-wide or built-in default; secrets: never the value)")
-    s.add_argument("--global", dest="glob", action="store_true",
-                   help="get/set/unset: the machine-wide level (koi.yaml `defaults:` for project keys, secrets.env for secrets)")
-    s.add_argument("--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
-                   help="get/set/unset: this project's level (same as -p NAME)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_config, {"ls": "list"}))
+    _args_config(s)
 
     s = add("workflow", "show, set, edit or switch the project's pipeline (stages)",
             epilog="The workflow lives in the project file (`workflow:`); see `koi config path`.")
@@ -318,10 +306,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = add("models", "what koi would pick now per role, and the learned scores behind it (free)",
             epilog="The multi-agent overhead report is `koi cost --overhead`.")
-    s.add_argument("--role", help="only this role (planner, programmer, ...)")
-    s.add_argument("-a", "--all", action="store_true", help="also rows without judged runs")
-    s.add_argument("--json", action="store_true", help="machine-readable output")
-    s.set_defaults(fn=cli.cmd_models)
+    _args_models(s)
 
     s = add("digest", "what happened and what comes next, plain text (free)")
     s.add_argument("--mark", action="store_true", help="remember now as the start of the next digest")
