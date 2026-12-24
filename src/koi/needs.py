@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import data_requests, deploy_jobs, gates, human_actions, questions, remote_data_jobs, times, tool_update
+from koi import data_requests, deploy_jobs, gates, human_actions, questions, remote_data_jobs, rule_proposals, times, tool_update
 from koi.workflow import NEEDS_HUMAN
 
 ASK_NOTHING = ("done", "dropped", "paused")  # closed, or stopped by the person: their questions wait for nobody
@@ -27,8 +27,8 @@ _DECISION = re.compile(r"[\w-]+ needs a decision\b")
 
 @dataclass(frozen=True)
 class Need:
-    kind: str  # gate | hold | question | action | deploy | tools | data | fetch
-    ticket: str  # ticket id, or DEPLOY, TOOLS, DATA
+    kind: str  # gate | hold | question | action | deploy | tools | data | fetch | rule
+    ticket: str  # ticket id, or DEPLOY, TOOLS, DATA, RULES
     id: str  # G1, Q1, A1, ...; "" for a hold, which is the ticket itself
     text: str  # one line; may carry a time token (`times.localize`)
     command: str  # what deals with it
@@ -154,6 +154,11 @@ def _system(kind: str, title: str, ticket: str, item: dict) -> Need:
     return Need(kind, ticket, str(item["id"]), _line(item.get("what")), _line(item.get("how")), title, raw=item)
 
 
+def _rule(p: dict) -> Need:
+    return Need("rule", rule_proposals.TICKET, p["id"], _line(p["what"]), rule_proposals.commands(p["id"])[0],
+                "Proposed house rule", since=p["at"], raw=p)
+
+
 def ticket_items(cfg, store, tickets) -> list[Need]:
     """What the tickets themselves wait for, by kind and then in board order."""
     out = [_gate(t, g) for t in tickets if (g := gates.open_gate(t))]
@@ -172,4 +177,5 @@ def items(cfg, store, tickets) -> list[Need]:
             for i in data_requests.items(cfg, data_requests.load(store))]
     out += [_system("fetch", "Failed data fetch", remote_data_jobs.TICKET, f)
             for f in remote_data_jobs.failures(cfg, store)]
+    out += [_rule(p) for p in rule_proposals.todo_rows(cfg, store)]
     return sorted(out, key=lambda n: not n.waits)

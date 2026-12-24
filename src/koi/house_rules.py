@@ -43,6 +43,11 @@ def _check_text(text: str) -> str:
     return text
 
 
+def check(name: str, text: str) -> Rule:
+    """A rule within the limits, or ValueError."""
+    return Rule(_check_name(name), _check_text(text))
+
+
 def _split(line: str) -> tuple[str, str] | None:
     """(name, text) of a line meant as a rule (`- ...`), unchecked; None for any other line."""
     if not line.startswith("- "):
@@ -59,7 +64,7 @@ def _parse(content: str) -> tuple[list[Rule], list[str]]:
         if parts is None:
             continue
         try:
-            rule = Rule(_check_name(parts[0]), _check_text(parts[1]))
+            rule = check(*parts)
             if any(r.name == rule.name for r in rules):
                 raise ValueError(f"the rule {rule.name} is there twice")
             if len(rules) >= MAX_RULES:
@@ -106,7 +111,7 @@ def _existing(lines: list[str], name: str) -> list[int]:
 
 
 def add(cfg, name: str, text: str) -> None:
-    name, text = _check_name(name), _check_text(text)
+    name, text = check(name, text)
     lines = _lines(cfg)
     if _at(lines, name):
         raise ValueError(f"the rule {name} exists already; change it with `koi rule edit {name} TEXT`")

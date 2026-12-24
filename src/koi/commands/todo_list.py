@@ -52,3 +52,5 @@ def _show_actions(rows: list[needs.Need], verbose: bool) -> None:
         print(textfmt.table(["TICKET", "ACTION", "BLOCKING", "WHAT"],
                             [(n.ticket, n.id, "yes" if n.waits else "no", n.raw.get("what", "")) for n in rows], flex=3))
     print("\nDetails: koi todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
+    if any(n.kind == "rule" for n in rows):  # "done" would be misleading for these
+        print("House rules (RULES): koi todo apply RULES NAME accepts one, koi todo done RULES NAME dismisses it.", file=sys.stderr)

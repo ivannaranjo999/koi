@@ -47,6 +47,10 @@ If the map was wrong, or a file moved or changed role, fix the note and write th
 
 Some steps happen outside the repository and only a person can take them: editing koi's config under `~/.koi`, setting secrets, using an external service, publishing. Never bury them in handoff.md. List each one in `result.json` as `"human_actions": [{"what": "...", "why": "...", "how": "...", "blocking": false}]`. Add `"setting": {"scope": "global" or "project", "name": "<project name, required when scope is project, omit for global>", "key": "...", "value": "..."}` when the step is a koi settings change. Set `"blocking": true` only if the ticket must not be called done until it is done. koi shows these in `koi status` and the dashboard and notifies the owner once. Never put secret values in it.
 
+## Proposing a house rule
+
+When you saw the same mistake in at least two places of the code, you may propose a rule that would prevent it, in `result.json` as `"house_rules_proposed": [{"name": "one-text-builder", "text": "One function builds each user-facing text; views only render it.", "why": "<the places where you saw it broken>"}]`. It must cut across the code (not one module), be checkable in a diff, and not be a matter of taste or something `ctx/house-rules.md` or the repository's own instructions already say. At most 3 per run, usually none. The name has lower case letters, digits and `-` (at most 40 characters), the text is one line of at most 300. The owner decides: until they accept it, it is not a rule, so neither follow nor enforce it.
+
 ## Data you miss
 
 If the work needs a database or data folder of the host that your run does not have, name it in `result.json` as `"data_paths": [{"path": "<path on the host, or relative to the repository>", "why": "..."}]`. koi asks the owner once.

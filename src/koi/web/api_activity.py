@@ -6,7 +6,7 @@ import datetime as dt
 import json
 from http import HTTPStatus
 from pathlib import Path
-from koi import damage_report, human_actions, config as config_mod, gitops, modelstats, needs, overhead, ops, paths, tool_update
+from koi import damage_report, human_actions, config as config_mod, gitops, modelstats, needs, overhead, ops, paths, rule_proposals, tool_update
 from koi.board import Board, normalize_id
 from koi.store import Store
 from koi.transcript import render
@@ -33,7 +33,7 @@ def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
 
 def actions_view() -> dict:
     """Open human actions across all projects, blocking first (stable: projects, then ticket order), then a
-    failed tool update (`kind: tools`) and the DATA rows (`kind: data`), which never block."""
+    failed tool update (`kind: tools`), proposed house rules (`kind: rule`) and the DATA rows (`kind: data`), which never block."""
     out, data = [], []
     for name in config_mod.projects():
         try:
@@ -44,6 +44,8 @@ def actions_view() -> dict:
                                 **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})})
             data += [{**f, "project": name, "ticket": tool_update.TICKET, "title": "Agent tools", "kind": "tools"}
                      for f in tool_update.failures(cfg)]
+            data += [{**p, "project": name, "ticket": rule_proposals.TICKET, "kind": "rule"}
+                     for p in rule_proposals.todo_rows(cfg, Store(cfg.db_path))]
         except Exception:
             pass  # an unreadable board must not hide the data rows (or the other projects)
         try:
@@ -63,6 +65,13 @@ def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) ->
         if ticket.upper() == tool_update.TICKET and not apply:
             tool_update.dismiss(cfg)
             return {"ok": True, "message": "dismissed; the image was not changed"}
+        if ticket.upper() == rule_proposals.TICKET:
+            store = Store(cfg.db_path)
+            if apply:
+                p = rule_proposals.accept(cfg, store, action)
+                return {"ok": True, "message": f"added the house rule {p['id']}"}
+            p = rule_proposals.dismiss(store, action)
+            return {"ok": True, "message": f"dismissed {p['id']}; koi will not ask for it again"}
         msg = ops.resolve_human_action(board, normalize_id(ticket), action, apply=apply)
     except ValueError as e:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e))

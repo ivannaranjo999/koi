@@ -29,7 +29,7 @@ function renderNeeds(list, nq, error){
   if (key!==renderNeeds.last){  // the page refreshes every 4 s: keep the buttons (and focus) when nothing changed
     renderNeeds.last = key;
     redrawKeeping(body, list.map(a=>{
-      const row = a.kind==="data" ? dataNeedRow(a) : actionRow(a);
+      const row = a.kind==="data" ? dataNeedRow(a) : a.kind==="rule" ? ruleNeedRow(a) : actionRow(a);
       row.dataset.row = [a.project, a.ticket, a.id].join(" ");
       return row;
     }));
