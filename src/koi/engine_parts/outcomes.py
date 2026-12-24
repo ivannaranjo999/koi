@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, gitops
+from koi import codesize, executors, gitops, house_rules
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -254,7 +254,10 @@ class OutcomesMixin:
             self._pass(t, "reviewer", "reviewer: approved")
         else:
             kind = "docs" if result.get("blocking_kind") == "docs" else "code"  # absent/invalid = code
-            self._reject(t, "reviewer", "reviewer requested changes", kind=kind)
+            why = "reviewer requested changes"
+            if broken := house_rules.violated(result.get("house_rules"), house_rules.load(self.cfg)[0]):
+                kind, why = "code", f"{why} (house rule: {', '.join(broken)})"
+            self._reject(t, "reviewer", why, kind=kind)
 
     def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "pass":

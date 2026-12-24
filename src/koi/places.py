@@ -10,7 +10,7 @@ from koi.config import SECRET_NAMES
 PLACES: dict[str, tuple[str, str]] = {
     "commands": ("Commands", "how to check, run and deploy the project"),
     "gates": ("Gates", "where a human must say OK"),
-    "rules": ("Rules", "topics agents never decide alone"),
+    "rules": ("Rules", "what every change must follow"),
     "data": ("Data", "real data and secrets agents get or never get"),
     "knowledge": ("Knowledge", "what agents read first"),
     "tools": ("Tools", "MCP servers and skills per stage"),
@@ -19,7 +19,7 @@ PLACES: dict[str, tuple[str, str]] = {
 
 # shown when a place has no rows, so every place always appears
 EMPTY_NOTE = {
-    "rules": "none yet (always-ask topics come with T-384)",
+    "rules": "house rules, no settings (koi rule ls; add one: koi rule add NAME TEXT)",
     "gates": "none shown (project settings: pass -p NAME)",
 }
 

@@ -28,6 +28,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_move,
     _args_new,
     _args_queue,
+    _args_rule,
     _args_service,
     _args_skills,
     _args_status,
@@ -229,6 +230,9 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for ls): letters, digits, - and _")
     s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
     s.set_defaults(fn=_with_verbs(cli.cmd_role, {"ls": "list"}))
+
+    _args_rule(add("rule", "the project's house rules: every agent follows them, the reviewer checks each change",
+                   epilog='Example: koi rule add one-text-builder "One function builds each user-facing text."'))
 
     mcp_verbs = ["ls", "add", "edit", "rm", "enable", "disable", "assign", "import", "test", "status", "usage"]
     s = add("mcp", "manage the MCP servers agents may use",

@@ -22,6 +22,23 @@ The default roles ask for modular code: one responsibility per file, new focused
 
 koi also checks sizes itself (plain code and git, no AI; `src/koi/codesize.py`). After the last coding role and before review it counts the lines of the files the ticket added or changed (a moved file counts as added); for each file that is now over its limit and grew, the reviewer gets a coordinator handoff ("File size check") and a `size` decision is recorded (`koi show`). Test files use `code.max_test_file_lines` (800); lockfiles, vendored and generated code, markdown, json, csv and svg are skipped (`code.size_exclude`); `code.max_file_lines: 0` turns it off. It never blocks or changes a ticket's status (on a hotfix the note says it is informational only), and an error inside it is only logged (`size_check_error`). `koi doctor` also lists tracked files over the limit as a non-required `code size` warning, which feeds the health alerts.
 
+## House rules
+
+House rules are a project's own short list of rules that cut across the code, for example "one function builds each user-facing text; views only render it". Every agent run reads them, and the reviewer checks each diff against them.
+
+```sh
+koi rule add one-text-builder "One function builds each user-facing text; views only render it."
+koi rule ls
+koi rule edit one-text-builder "One function builds each text a person reads."
+koi rule rm one-text-builder
+```
+
+- **The list** is `~/.koi/projects/<n>/house-rules.md`, one rule per line as `- name: text`. You can edit it by hand and add headings or notes: koi keeps those lines and does not show them to agents. A `- ` line that is not a good rule is skipped, never stops a run, and `koi rule ls` names it (on stderr).
+- **Limits:** a name has lower case letters, digits and `-` (at most 40 characters) and is there once; a text is one line of at most 300 characters; a project has at most 20 rules, because every run reads them all.
+- **Runs:** when there are rules, each AI run and the conflict resolver get them as `ctx/house-rules.md` and their prompt names the file. A change applies to the next run, without a restart. Without rules nothing is added to the prompt. An agent that has to break a rule names it and the reason in its handoff.
+- **Review:** the reviewer requests changes when lines the diff adds or changes break a rule, and lists the names as `house_rules` in `result.json`. The ticket goes back with `reviewer requested changes (house rule: one-text-builder)` in its log, always as a code problem. Names that are not rules are ignored; older violations the diff did not touch are not a reason.
+- Only you, or [kAI](kai.md) after your yes, change the list. A project that overrides `reviewer` or `_common` keeps its own copy of the prompt, so add the check there yourself.
+
 ## Damage: what a change broke besides its job
 
 After every successful coding run koi measures the ticket's diff against its base (plain git, no AI; `src/koi/damage.py`):

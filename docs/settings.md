@@ -90,7 +90,7 @@ koi adapts to each project through six places. `koi config ls` prints the settin
 | --- | --- | --- |
 | Commands (`commands`) | how to check, run and deploy the project | `commands.verify`, `commands.check`, `commands.deploy` |
 | Gates (`gates`) | where a human must say OK | `git.auto_merge`, `git.release`; a stage of kind `approve` in `workflow:` ([approval gates](workflow.md#approval-gates)) |
-| Rules (`rules`) | topics agents never decide alone | none yet (always-ask topics come with T-384) |
+| Rules (`rules`) | what every change must follow | no settings: the [house rules](roles.md#house-rules), changed with `koi rule` |
 | Data (`data`) | real data and secrets agents get or never get | `runner.mounts`, `runner.mount_copy_max_mb`, `runner.mounts_rw`, `data.remote`, the secrets (UPPER_CASE keys) |
 | Knowledge (`knowledge`) | what agents read first | groups `brain`, `knowledge` ([knowledge sources](knowledge.md)) |
 | Tools (`tools`) | MCP servers and skills per stage | groups `mcp`, `skills` |
