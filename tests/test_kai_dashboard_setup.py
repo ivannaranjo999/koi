@@ -187,3 +187,11 @@ def test_the_page_waits_for_the_result_and_only_watches_kai():
     js = assets.js_bundle().decode()
     assert "setup:true" in js and "projectCreated(o)" in js and "kaiShow(true, true, true)" in js
     assert 'watch ? api("/api/kai")' in js and 'id="homeNote" role="status"' in (assets.STATIC / "index.html").read_text()
+
+
+def test_a_failed_setup_closes_the_panel_without_a_chat():
+    js = assets.js_bundle().decode()
+    assert "r.setup ? setupFailed(r)" in js
+    body = js.split("function setupFailed(r){", 1)[1].split("\n}\n", 1)[0]
+    assert "homeNote(r.message, true)" in body and "kaiShow(false)" in body
+    assert "if (!kai.open || kai.ws) return;" in body  # a connected terminal stays open

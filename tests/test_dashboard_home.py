@@ -82,6 +82,7 @@ def test_done_today_has_the_first_picture_and_skips_older_work(web, tmp_path):
         {"name": "cli.txt", "kind": "text"}, {"name": "home.png", "kind": "image"}]}]}))
     done = api_home.done_today("webby", board.tickets())
     assert [d["title"] for d in done] == ["Shown"]
+    assert dt.datetime.fromisoformat(done[0]["at"]).tzinfo  # the browser formats it
     assert done[0]["shot"] == f"/api/projects/webby/tickets/{new.id}/proof/r3-home.png"
     status, text = call(f"{web}/api/projects/webby")
     assert status == 200 and json.loads(text)["done_today"] == done
@@ -91,3 +92,10 @@ def test_hidden_local_ai_fields_do_not_block_creating_a_project():
     js = (assets.JS_DIR / "toolpick.js").read_text()
     assert "p.local.hidden = p.model.disabled = p.url.disabled = off" in js  # required + hidden would block submit
     assert js.count("syncToolPick(p);") >= 2  # also when the fields are first drawn, before koi offered tools
+
+
+def test_an_answered_card_keeps_the_keyboard_in_place_and_a_question_is_named():
+    core, needs = ((assets.JS_DIR / f).read_text() for f in ("core.js", "needs.js"))
+    assert 'on.closest("#needs")' in core and "keepNeedsFocus(on)" in core
+    assert '"#placeH" : "#needs-h"' in needs and 'id="needs-h" tabindex="-1"' in HTML
+    assert 'h.answer ? "Question" : "Stuck"' in (assets.JS_DIR / "holds.js").read_text()

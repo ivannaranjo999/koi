@@ -3,7 +3,7 @@
 // What the person typed, per question: survives the 4 s refresh and is shared by Needs you and the ticket view.
 const Q_DRAFTS = new Map();
 const qKey = q => [q.project, q.ticket, q.id].join(" ");
-const sinceNodes = (before, ts) => [before, el("time",{datetime:ts, title:fmtTime(ts)}, fmtWhen(ts))];
+const sinceNodes = (before, ts) => [before, whenEl(ts)];
 
 // One question. onAnswered(message) runs after koi stored the answer; inTicket leaves out the ticket link.
 function questionRow(q, {inTicket=false, onAnswered=null}={}){
@@ -38,7 +38,7 @@ function questionRow(q, {inTicket=false, onAnswered=null}={}){
         : q.kind==="go" ? el("span",{class:"tag",title:"Work does not wait: koi uses the default until you answer"}, "goes on with the default") : null),
     inTicket ? null : titleLink(q.project, q.ticket, q.title),
     blocksLine(q),
-    el("p",{class:"qtext"}, q.text),
+    el("p",{class:"qtext"}, ...mdInline(q.text)),
     q.yes_no && q.default && def!=="yes" && def!=="no" ? el("p",{class:"why"}, `Default: ${q.default}`) : null,
     controls);
   return row;

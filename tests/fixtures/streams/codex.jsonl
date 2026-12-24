@@ -1,0 +1,8 @@
+{"type": "thread.started", "thread_id": "t-1"}
+{"type": "turn.started"}
+{"type": "item.completed", "item": {"id": "i0", "type": "agent_message", "text": "I look at the tests first."}}
+{"type": "item.started", "item": {"id": "i1", "type": "command_execution", "command": "/bin/bash -lc 'cat tests/test_a.py'", "aggregated_output": "", "exit_code": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "i1", "type": "command_execution", "command": "/bin/bash -lc 'cat tests/test_a.py'", "aggregated_output": "x", "exit_code": 0, "status": "completed"}}
+{"type": "item.completed", "item": {"id": "i2", "type": "file_change", "changes": [{"path": "src/a.py", "kind": "update"}, {"path": "src/b.py", "kind": "add"}], "status": "completed"}}
+{"type": "item.completed", "item": {"id": "i3", "type": "command_execution", "command": "/bin/bash -lc 'npm test'", "aggregated_output": "FAIL src/a.test.js\n1 failed, 3 passed", "exit_code": 1, "status": "failed"}}
+{"type": "turn.failed", "error": {"message": "usage limit reached"}}

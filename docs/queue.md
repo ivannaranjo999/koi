@@ -87,9 +87,9 @@ when koi has one project). An unknown code shows its plain `text`.
 Board place → **Queue** tab (next to Board and Dependencies) renders `/api/queue`: the Now sentence,
 a pipeline strip (one chip per stage with its count; a gate icon and short text where a rule holds the flow), then
 RUNNING NOW, MERGE QUEUE (position, stage and what the ticket waits for; T-446), NEXT UP (rank + tags) and WAITING grouped by reason code with "starts when ...". Click a row for
-the ordering rule, its key parts, `lost_to` and all its reasons. Home shows the Now sentence and the first 3
-tickets of NEXT UP for the selected project, or "No queue yet." before the first tick. Known codes get a nicer
-icon and title from a small map in `src/koi/web/static/js/board.js` (`Q_CODES`); an unknown code shows the server icon (or a bullet)
+the ordering rule, its key parts, `lost_to` and all its reasons. Home shows what runs and the first 3
+tickets of NEXT UP for the selected project. Known codes get a nicer
+icon and title from a small map in `src/koi/web/static/js/queue.js` (`Q_CODES`); an unknown code shows the server icon (or a bullet)
 and the reason's own text. All server text goes in as text nodes.
 
 ## Which limit is named (T-410)
@@ -169,3 +169,11 @@ Merges also run while koi is paused, so `paused` does not hold a merge (only a p
 ## Times in the queue
 
 Times inside sentences in the API and in `koi ls --queue --json` are UTC timestamps such as `2026-12-22T20:23+00:00`. The dashboard shows them in your browser's timezone; `koi ls --queue` shows the host's local time.
+
+## The speed sentence
+
+Whenever koi runs fewer agents than `max_parallel`, one short headline, `<what>. <when it ends>.` (at most about 80 characters, no nested parentheses), names the one thing that stops or slows koi: `Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`, `1 of 2 agents: 4 tickets wait for files in use.`, `3 of 5 agents: role limits, 5 tickets wait.` or `Paused by you.`. With several causes it names the one that ends last. At full speed it reads `Full speed: 2 of 2 agents.` (never empty); `No ready work` appears only when no ticket is ready. The wording lives in `src/koi/reason.py`, and `koi status`, `koi ls --queue`, `/api/queue`, `/api/overview` (`speed.text`), the dashboard's **why** parts and tooltips, and Telegram `/status` use it. `koi status` with several projects prints it once, after the projects, as `All projects: …`.
+
+- **Agent counts** cover the whole of koi: every project's `max_parallel` summed (projects on one subscription share its `max_parallel`), capped by `max_agents_total`. A limit on one project or one shared budget only takes that scope's slots away, so with two projects where one is paused by its API budget and the other runs 2 of 2, the detail reads `2 of 4 agents (limit 2)`, not `Pausing`; `max_agents_total` caps only the whole-koi number, so with a total of 3 it reads `2 of 3 agents (limit 2)`.
+- **The long sentence** (`speed.detail`) has the numbers, the other window (`also …`), the way back and the setting. The dashboard shows it under **why**, with the `koi config set …` command of each setting that changes it.
+- **Gate wording** (long form, for `koi why`): it and the pacing decision record follow what runs now (the gate only limits new starts, running agents are never killed): `Slowed to A of M agents: …`, `Slowing down: R agents running, no new agent starts until N finish (limit now A of M: …)`, `Pausing: the R running agents finish, then koi waits until <time>` or `Paused: …`. R counts the agents running across all projects when they share the subscription budget; an API-budget project counts its own. It is empty at full capacity.

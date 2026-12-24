@@ -24,7 +24,8 @@ ids can be written `T-143`, `t143` or `143`.
 | `koi why T-3 [--limit N]` | Why it waits, in full: the sentence from the last [queue](queue.md) snapshot, when it ends, the setting that changes it with its value (usage waits also show the usage bars), or what you are asked and the command for it. Then its decisions, newest first (default 10). |
 | `koi why usage` · `koi why release` | How many agents koi runs now and why, the usage windows and every setting that changes it (one line when koi is stopped); the release decisions with their exact input |
 | `koi show release` · `koi show summary` | What waits for a release, the last release and the latest release decisions; the project summary agents read |
-| `koi logs T-3` · `koi logs RUN` | Readable transcript of an agent run (without an argument, in a terminal: pick one of the recent runs) |
+| `koi logs T-3` · `koi logs RUN` | What an agent did, in plain sentences: its own words, its steps below them (`!` marks what went wrong, with the reason), and a header with the phase, time, cost and model. Works while the run goes on. Without an argument, in a terminal: pick one of the recent runs |
+| `koi logs RUN --raw` | The same run with every tool call as the agent sent it |
 | `koi logs --list [T-3] [-n N]` | Recent runs (number, ticket, role, status, cost, start), newest first, without a question; default 15 |
 | `koi logs --events [T-3] [-n N]` | Every event koi recorded (time, ticket, kind, whole text), also the internal ones `koi status` leaves out; newest last, default 15 |
 | `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). Closing it [stops its agent](#closing-or-pausing-a-ticket). |

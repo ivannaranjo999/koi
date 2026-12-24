@@ -31,6 +31,7 @@
 | `engine_parts/queue_state.py` | merge and release holds, the queue snapshot |
 | `limit_reasons.py` | the wording of every limit a ticket waits for, and `summary`: the one status, queue and dashboard name (pure) |
 | `glance.py` | the short words, window states (ok, slow, stop) and bars of [glance.md](glance.md), one source for terminal, dashboard and Telegram (pure) |
+| `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
 | `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
 | `tool_hold.py` | the hold on one tool after its own usage limit |
 | `unstarted.py` | after each scheduling round: why a candidate did not start |
@@ -60,3 +61,17 @@
 ## Times in sentences
 
 `src/koi/times.py` owns the weekday-and-time format of times inside sentences and the token rule (date formats such as `textfmt.when` are not covered). Stored or dashboard text carries its UTC token; text shown by the CLI or Telegram goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences (re-exported by `ops.py`).
+
+## Dashboard API
+
+For developers; the routes are in `src/koi/web/server.py`. The page is the only client: everything else is a `koi` command,
+and a removed endpoint answers 404. Every POST needs the page's token.
+
+- **Times:** sentences in the API, `state.json` and `--json` output carry UTC tokens (`2026-12-22T20:23+00:00`); other times are ISO. The page formats them in the browser's language and timezone. `koi dash` and `koi up` pass the host's timezone (`TZ`) to the container for text the server formats itself.
+- **Without the repository:** in Docker only `~/.koi` is mounted. Shared-file hints then use plain string overlap, sizes of data come from koi, and what cannot be read is a line in `warnings` of `GET /api/projects/{p}/tickets/{id}`. Actions on the host (projects, fetches, kAI) are request files the running koi handles.
+- **Overview:** `GET /api/overview` has `speed` (`cause`, `text`, `detail`, `short`, `word`, `paused`, `windows`, `settings`; a `state.json` of an older koi without some of them still renders), `disk` (size of `~/.koi`, measured at most every 10 minutes, symlinks not followed), `requests` (results of request files) and `ai_tools` (`detected`, null when unknown; `choices`; `default`; `local`), which the running koi refreshes every 5 minutes.
+- **Projects:** `POST /api/projects` takes `name`, `idea`, `priority` 1-5 (else 400; the old `urgent: true` means 1), `tool`, `local_model`, `local_url` and `setup: true` (needs `idea`; opens kAI's setup chat). It returns `request`, the name of its later result in `requests`. A wrong value is a 400 and nothing is created; without `tool` koi takes the default of its machine.
+- **Needs you:** `GET /api/gates` (`gates`, `holds`, `deploys`), `GET /api/questions` and `GET /api/actions` (steps, data, rules). `POST /api/questions/<ticket>/<id>/answer` takes `{"project", "answer"}` or `{"project", "use_default": true}`; `POST /api/actions/<ticket>/<id>/resolve` or `/apply` takes `{"project"}`; `POST /api/data/<name>/allow` (`{"id", "paths"?}`), `/skip`, `/fetch`, `/dismiss`.
+- **Tickets:** `GET /api/projects/{p}` (board, `deps` from `koi/depgraph.py`, `done_today`), `GET /api/queue`, `POST /api/projects/{p}/tickets/{id}/priority` and `/kind`.
+- **Files:** `GET /api/projects/{p}/runs/{id}/shots` and `/api/projects/{p}/tickets/{id}/proof` list names, `.../{file}` serves one: plain names of allowed types inside that folder, never symlinks. A pull request is a link only when its address is `http://` or `https://`.
+- **Assets:** `/koi.css` and `/app.js` are bundles of `static/css/` and `static/js/`. The kAI terminal (xterm.js) and its fonts come from `/vendor/`, loaded when the panel first opens; nothing comes from another host. Motion is pure CSS and off under reduced motion; every colour pair meets WCAG AA.
