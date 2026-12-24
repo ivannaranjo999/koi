@@ -1,7 +1,7 @@
 # Executors (agent tools) and how to write an adapter
 
 A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
-Built in: `claude` (default), `codex` (OpenAI Codex CLI), `local-ai` (the Codex CLI on your own
+Built in: `claude` (default), `codex` (OpenAI Codex CLI), `copilot` (GitHub Copilot CLI), `local-ai` (the Codex CLI on your own
 OpenAI-compatible server), and the stage-only `command` (no AI).
 Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi config set tool codex` for
 the project, `koi workflow edit --stage ID --tool NAME` for one stage.
@@ -34,9 +34,10 @@ If the build or the check fails, the old image stays and `koi todo` and `koi sta
 No network, no Docker or a reached usage limit is not a failure: koi tries again after 24 hours. The job does not start by
 itself while koi is paused. Projects that share an image share the result.
 
-- Prompts that cost money are skipped, so only `--version` is checked: Claude with `billing.mode: api`, and codex always. Allow them with
+- Prompts that cost money or quota are skipped, so only `--version` is checked: Claude with `billing.mode: api`, and codex and copilot always
+  (a Copilot prompt takes a premium request of your plan). Allow them with
   `runner.tool_check_paid: true`. `local-ai` is covered by the codex version check; no prompt goes to your server.
-- `runner.tool_versions: pinned` stops the updates. Run `koi system image build` to go back to the versions in the Dockerfile (codex has
+- `runner.tool_versions: pinned` stops the updates. Run `koi system image build` to go back to the versions in the Dockerfile (codex and copilot have
   no pin there: a build without Docker's cache takes the newest). One project with `pinned` is enough for every project that uses the same image.
 - Rebuilds (`koi update`, `image_rebuild`, `koi system image build`) keep an updated version, recorded in the image label
   `koi.tool_versions`, unless the Dockerfile names a newer one.
@@ -101,9 +102,11 @@ In a project that mixes tools, Claude's gate pauses only the claude stages, and 
 | --- | --- | --- |
 | claude | CLI (local runner), `CLAUDE_CODE_OAUTH_TOKEN` or with api billing `ANTHROPIC_API_KEY`, `/usage` with a subscription | `claude setup-token`, or an API key |
 | codex | `codex` on PATH or in the agent image, a login | `codex login`, or `OPENAI_API_KEY` in `~/.koi/config/secrets.env` |
+| copilot | `copilot` on PATH or in the agent image, a token | `COPILOT_GITHUB_TOKEN` in `~/.koi/config/secrets.env` ([how](#copilot-specifics)) |
 | local-ai | `codex` as above, then the [server and model](local-ai.md#4-check-it) | start the server, set `local.base_url` and `local.model` |
 
-A missing CLI or login of `codex` or `local-ai` fails the doctor when it is the project's `tool`; when only a stage or the
+`codex` and `copilot` also get a hint while they have no `tool_limits.<tool>.runs_per_day`.
+A missing CLI or login of `codex`, `copilot` or `local-ai` fails the doctor when it is the project's `tool`; when only a stage or the
 fallback uses it, it is a warning. The image is not searched for a CLI while Docker or the image itself is missing.
 
 ## codex specifics
@@ -129,6 +132,31 @@ Read-only means Codex cannot refresh a ChatGPT login inside a run: re-run `codex
 own empty HOME, so a provider in your `~/.codex/config.toml` does not apply; for a local server use `local-ai`. Usage comes from `turn.completed`
 events (`input_tokens`, `cached_input_tokens`, `output_tokens`); Codex reports no cost, so cost is 0.0.
 Check flags with `codex exec --help` for your installed version.
+
+## copilot specifics
+The GitHub Copilot CLI (npm `@github/copilot`, needs Node 22 or later). Microsoft Copilot, the chat app, is something else and is not supported.
+
+`copilot --output-format json --allow-all-tools --no-ask-user --no-auto-update --add-dir <root>/out --add-dir <root>/ctx [--model <model>]`,
+run in `repo/`, with `ctx/system.md` and `ctx/prompt.md` on stdin.
+
+- **Login:** create a fine-grained personal access token on GitHub with the permission "Copilot Requests" and add it as
+  `COPILOT_GITHUB_TOKEN=...` to `~/.koi/config/secrets.env`. It is passed by name. koi cannot use the login the CLI keeps
+  on your machine, and it never gives a run your `GITHUB_TOKEN`, which has rights on the repository.
+- **Use it:** `koi config set tool copilot`, `koi config set fallback_tool copilot` or
+  `koi workflow edit --stage ID --tool copilot`; for Docker add it to the image: `koi system image build --tools claude,copilot`.
+- **Models:** without a name Copilot picks its default model (`copilot default` in the run row). Name one per tier with
+  `koi config set models.tools.copilot.small NAME` (also `medium`, `large`). Names are passed as written, `claude-...` too,
+  because Copilot serves Claude models under its own names; only the bare `haiku`, `sonnet`, `opus` and `fable` are left out.
+- **Usage:** billing is `subscription`: runs use the premium requests of your Copilot plan. koi cannot read what is left and records
+  cost 0, and only the tokens the CLI reports. Cap the runs with `tool_limits: {copilot: {runs_per_day: 20}}`.
+- **MCP:** a stage with `mcp:` servers is refused on copilot; use claude or codex for it.
+- **Isolation:** koi does not pass `--allow-all-paths`, so the CLI's own path check keeps it to `repo/`, `out/` and `ctx/`. With the
+  local runner that check is all there is around its shell tool, which runs as you; use the Docker runner for real isolation.
+  The local runner drops `COPILOT_HOME`, `GH_TOKEN` and `COPILOT_ALLOW_ALL` of your shell, so they change neither login nor permissions.
+- The AWS Copilot CLI has the same binary name: `copilot --version` tells which one is on your PATH.
+
+These flags and the output format have not been tried with a real account yet; compare them with `copilot --help` for your version.
+The path is tested end to end with a fake CLI: see [testing](testing.md).
 
 ## local-ai
 Runs on a model on your own hardware: the Codex CLI is the agent loop and talks to one OpenAI-compatible server

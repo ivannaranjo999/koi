@@ -111,3 +111,20 @@ def test_claude_checks_only_where_claude_is_used(cfg):
     cfg.fallback_tool = ""
     cfg.workflow.get("planned").tool = "claude"
     assert doctor.check_runner(cfg) and doctor.check_credentials(cfg)
+
+
+@pytest.mark.parametrize("kind", ["docker", "local"])
+def test_copilot_missing_cli_and_token(cfg, image_without_codex, monkeypatch, tmp_path, kind):
+    monkeypatch.delenv("COPILOT_GITHUB_TOKEN", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    cfg.tool, cfg.fallback_tool, cfg.runner.kind = "copilot", "", kind
+    cli, login, cap = (named(cfg, f"copilot {what}") for what in ("binary", "credential", "run cap"))
+    assert cli.status == login.status == "fail"
+    assert ("npm install -g @github/copilot" if kind == "local" else "--tools claude,copilot") in cli.fix
+    assert "COPILOT_GITHUB_TOKEN=..." in login.fix and "Copilot Requests" in login.fix and "copilot login" not in login.fix
+    assert not cap.required and "your plan" in cap.detail
+    monkeypatch.setenv("COPILOT_GITHUB_TOKEN", "s3cr3t-value")
+    assert named(cfg, "copilot credential").ok
+    assert "s3cr3t-value" not in "\n".join(x.line() for x in tool_doctor.check_tools(cfg))
+    cfg.tool_limits = {"copilot": {"runs_per_day": 5}}
+    assert "copilot run cap" not in names(cfg)

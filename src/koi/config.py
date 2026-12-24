@@ -24,7 +24,8 @@ from koi.settings_aliases import fold_raw, git_section
 from koi.workflow import Workflow, parse_workflow, preset, validate
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
-SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", local_ai.KEY_ENV, "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
+SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "COPILOT_GITHUB_TOKEN", local_ai.KEY_ENV,
+                "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
 # Per-project secrets kept only on Config, never put into the shared process environment.
 PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
 
@@ -54,7 +55,7 @@ class RunnerConfig:
     mount_copy_max_mb: int = 500  # a path bigger than this is not copied; it is mounted read-only
     mounts_rw: bool = False  # allow `rw` mounts (per project only)
     tool_versions: str = "latest"  # latest: the weekly tool_update job keeps the agent CLIs current | pinned: the Dockerfile's
-    tool_check_paid: bool = False  # tool_update may send its test prompts also where a prompt costs money (api billing, codex)
+    tool_check_paid: bool = False  # tool_update may send its test prompts also where a prompt costs money or uses your quota (api billing, codex, copilot)
     app_command: str = ""  # shell, run from the repo before the agent (docker only); "" = no app
     app_url: str = ""  # where the app answers inside the container, e.g. http://localhost:3000
 

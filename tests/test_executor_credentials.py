@@ -13,6 +13,7 @@ def test_secret_env():
     assert credentials.secret_env("claude", "api") == ["ANTHROPIC_API_KEY"]
     assert credentials.secret_env("claude", "subscription") == ["CLAUDE_CODE_OAUTH_TOKEN"]
     assert credentials.secret_env("codex", "subscription") == ["OPENAI_API_KEY"]
+    assert credentials.secret_env("copilot", "api") == ["COPILOT_GITHUB_TOKEN"]
     assert credentials.secret_env("command", "api") == []
 
 
@@ -109,3 +110,19 @@ def test_local_symlink_and_env(tmp_path, monkeypatch):
     got.clear()
     LocalRunner().start(spec)
     assert "OPENAI_API_KEY" not in got
+
+
+def test_local_drops_host_settings_only_for_copilot(tmp_path, monkeypatch):
+    host = ("GH_TOKEN", "COPILOT_HOME", "COPILOT_ALLOW_ALL")
+    for name in host:
+        monkeypatch.setenv(name, "host")
+    got = {}
+    monkeypatch.setattr(subprocess, "Popen", lambda cmd, env, **k: got.update(env) or SimpleNamespace(pid=1))
+    for tool, kept in (("copilot", []), ("codex", list(host))):
+        spec = _spec(tmp_path / tool, [])
+        spec.tool = tool
+        (spec.workdir / "ctx").mkdir(parents=True)
+        (spec.workdir / "out").mkdir()
+        got.clear()
+        LocalRunner().start(spec)
+        assert [n for n in host if n in got] == kept

@@ -15,12 +15,27 @@ from koi.executors import McpUnsupportedError, Needs, Usage, register
 
 
 # a fixed ticket or role model may be a Claude name, which the Codex API rejects: then Codex uses its own model
-_CLAUDE_MODEL = re.compile(r"^(haiku|sonnet|opus|fable)$|^claude-")
+CLAUDE_ALIASES = ("haiku", "sonnet", "opus", "fable")
+_CLAUDE_MODEL = re.compile(rf"^({'|'.join(CLAUDE_ALIASES)})$|^claude-")
 _REF = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
 
 
 def is_claude_name(model: str) -> bool:
     return bool(_CLAUDE_MODEL.match(model))
+
+
+def unnamed(model: str) -> bool:
+    """koi has no model name for this run: it is empty, or the recorded "<tool> default"."""
+    return not model or model.endswith(" default")
+
+
+def prompts_on_stdin(args: list[str], root: str) -> str:
+    """The `run.sh` line of a CLI without a system-prompt flag: ctx/system.md, then ctx/prompt.md on its stdin."""
+    q = shlex.quote
+    cmd = " ".join(q(a) for a in args)
+    # process substitution (run.sh is bash) keeps `$?` the exit code of the CLI, not of `cat`
+    return (f"{cmd} < <(cat {q(root + '/ctx/system.md')} {q(root + '/ctx/prompt.md')})"
+            f" > {q(root + '/out/stream.jsonl')} 2> {q(root + '/out/stderr.log')}\n")
 
 
 def _toml(v) -> str:
@@ -91,22 +106,18 @@ class CodexExecutor:
     def model_args(self, spec) -> list[str]:
         """No `--model` when koi has no name for this run (empty, or the recorded "codex default")."""
         model = spec.model or ""
-        return [] if not model or model.endswith(" default") or is_claude_name(model) else ["--model", model]
+        return [] if unnamed(model) or is_claude_name(model) else ["--model", model]
 
     def provider_args(self, spec) -> list[str]:
         """Extra `-c` arguments that pick the model provider (none: Codex's own default)."""
         return []
 
     def script(self, spec, root: str) -> str:
-        q = shlex.quote
         args = ["codex", "exec", "--json", "--skip-git-repo-check",
                 "--sandbox", "workspace-write", "--add-dir", f"{root}/out",
                 "-C", f"{root}/repo"]
         args += [*self.model_args(spec), *self.provider_args(spec), *mcp_overrides(spec), "-"]
-        cmd = " ".join(q(a) for a in args)
-        # process substitution (run.sh is bash) keeps `$?` the exit code of codex, not of `cat`
-        return (f"{cmd} < <(cat {q(root + '/ctx/system.md')} {q(root + '/ctx/prompt.md')})"
-                f" > {q(root + '/out/stream.jsonl')} 2> {q(root + '/out/stderr.log')}\n")
+        return prompts_on_stdin(args, root)
 
     def finish(self, spec) -> None:
         return None

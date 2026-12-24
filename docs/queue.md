@@ -126,7 +126,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `paused` | koi is paused (global) |
 | `docker_gate` | Docker is down (global) |
 | `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused: week usage ahead of pace. Resuming Sun 14:55.` (T-377: one short headline, the same text as `koi status` and the dashboard; the numbers are in `koi usage`). Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`). In a project that also uses other tools the sentence names the tool whose gate it is: `Paused: Claude week usage ahead of pace. ...`, long form `Paused by Claude week pacing (...)`; those other tools go on and never get this reason (T-432) |
-| `tool_gate` | a tool other than claude (codex, local-ai) reached its own cap; the text starts with its name, e.g. `codex: 20 runs today, limit 20 (tool_limits.codex.runs_per_day)` |
+| `tool_gate` | a tool other than claude (codex, copilot, local-ai) reached its own cap; the text starts with its name, e.g. `codex: 20 runs today, limit 20 (tool_limits.codex.runs_per_day)` |
 | `agents_total` | `max_agents_total` reached across projects |
 | `no_slot` | all `billing.max_parallel` agents in use (never used while a slot is free) |
 | `usage_slow` | the usage or API budget allows fewer agents than `billing.max_parallel` right now, and they are all in use |

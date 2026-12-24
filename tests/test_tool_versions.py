@@ -70,3 +70,9 @@ def test_newest_is_cached_but_a_failure_is_not(monkeypatch):
     answers = [None, "1.0.0", "2.0.0"]
     monkeypatch.setattr(tool_versions, "fetch", lambda tool, timeout=0: answers.pop(0))
     assert [tool_versions.newest("claude") for _ in range(3)] == [None, "1.0.0", "1.0.0"]
+
+
+def test_copilot_version_is_a_build_argument():
+    assert tool_versions.pin("copilot") == "latest"
+    assert "COPILOT_VERSION=1.2.3" in tool_versions.build_args({"copilot": "1.2.3"})
+    assert tool_versions.parse_label("claude=2.1.400,copilot=1.2.3") == {"claude": "2.1.400", "copilot": "1.2.3"}

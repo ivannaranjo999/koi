@@ -62,6 +62,7 @@ def test_choices_are_the_project_executors():
     ((), None, [], "claude"),
     (("claude",), None, ["claude"], "claude"),
     (("codex",), None, ["codex"], "codex"),
+    (("copilot",), None, ["copilot"], "copilot"),
     (("claude", "codex"), ["m"], ["claude", "codex", "local-ai"], "claude"),
     ((), [], ["local-ai"], "local-ai"),
     (("gemini",), None, [], "claude"),
@@ -271,7 +272,7 @@ def test_next_steps_name_a_claude_login_only_for_claude(repo, capsys, monkeypatc
 def test_new_secrets_file_names_the_tools(repo):
     projects.init_project(repo)
     text = paths.secrets_env().read_text()
-    assert "\nOPENAI_API_KEY=\n" in text and "codex login" in text
+    assert "\nOPENAI_API_KEY=\n" in text and "codex login" in text and "\nCOPILOT_GITHUB_TOKEN=\n" in text
     assert text.count("# Tool claude") == 2
 
 

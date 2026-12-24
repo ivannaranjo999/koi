@@ -1,0 +1,53 @@
+#!/usr/bin/env python3
+"""A fake `copilot --output-format json` for koi's end-to-end tests: stdlib only, no account, never touches the network.
+
+It plays one successful stage run (or, with FAKE_COPILOT_FAIL=1, a failed one; FAKE_COPILOT_CUT=1, a stream that stops
+early) and records how it was called in `<out>/fake-copilot.json`: names of variables, never their values.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))  # tests/fixtures; a copy has fake_agent.py beside it
+
+from fake_agent import claude_secrets, die, emit, option, play_role  # noqa: E402
+
+WHO = "fake copilot"
+WATCHED = ("COPILOT_GITHUB_TOKEN", "GITHUB_TOKEN", "GH_TOKEN", "OPENAI_API_KEY", "COPILOT_HOME", "COPILOT_ALLOW_ALL")
+
+
+def main(argv):
+    if argv == ["--version"]:
+        print("0.0.1")
+        return 0
+    if argv[:2] != ["--output-format", "json"] or "--allow-all-tools" not in argv or "-p" in argv:
+        die(WHO, f"unexpected arguments: {argv}")
+    out = option(argv, "--add-dir")
+    if not out:
+        die(WHO, "missing --add-dir")
+    out, repo = Path(out), Path.cwd()
+    ctx = out.parent / "ctx"
+    if sys.stdin.read() != (ctx / "system.md").read_text() + (ctx / "prompt.md").read_text():
+        die(WHO, "stdin is not ctx/system.md followed by ctx/prompt.md")
+
+    (out / "fake-copilot.json").write_text(json.dumps({
+        "argv": argv, "cwd": str(repo), "model": option(argv, "--model"),
+        "env": [n for n in WATCHED if n in os.environ], "claude_secrets": claude_secrets(),
+    }))
+
+    if os.environ.get("FAKE_COPILOT_FAIL") == "1":
+        emit({"type": "session.error", "data": {"message": "fake failure"}})
+        emit({"type": "result", "sessionId": "fake-session", "exitCode": 1, "usage": {}})
+        return 1
+
+    play_role(WHO, out, repo)
+    emit({"type": "assistant.message", "data": {"content": "done"}})
+    if os.environ.get("FAKE_COPILOT_CUT") != "1":
+        emit({"type": "result", "sessionId": "fake-session", "exitCode": 0, "usage": {"premiumRequests": 1}})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
