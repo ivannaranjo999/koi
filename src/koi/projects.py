@@ -9,7 +9,7 @@ from pathlib import Path
 
 import yaml
 
-from koi import coauthor, config as config_mod, paths
+from koi import coauthor, config as config_mod, executors, paths, yamledit
 from koi.board import Board
 
 NAME = re.compile(r"^[a-z0-9][a-z0-9._-]{0,63}$")
@@ -73,9 +73,33 @@ def _yaml_text(text: str) -> str:
     return yaml.safe_dump(text, default_style='"', allow_unicode=True, width=float("inf")).strip()
 
 
+def _check_tool(tool: str) -> None:
+    known = executors.project_names()
+    if tool not in known:
+        raise ProjectError(f"unknown AI tool {tool!r}; koi knows {', '.join(known)}")
+
+
+def _with_tool(text: str, tool: str, local: dict | None) -> str:
+    """The rendered template with the project's tool, and its commented `local:` example made real for `local`'s keys."""
+    if tool != executors.DEFAULT:
+        text = yamledit.set_value(text, "tool", tool)
+    if local:
+        start = text.index("\n# local:") + 1
+        end = text.index("\nbilling:", start)
+        lines = [ln.removeprefix("# ") for ln in text[start:end].splitlines()]
+        keep = [ln for ln in lines if ln.split(":")[0].strip() in ("local", *local)]
+        text = text[:start] + "\n".join(keep) + "\n" + text[end:]
+        for key, value in local.items():
+            text = yamledit.set_value(text, ["local", key], value)
+    return text
+
+
 def init_project(repo: Path, name: str | None = None, billing: str = "subscription", runner: str = "docker",
                  auto_merge: bool = False, verify: str | None = None, base_branch: str = "main",
-                 work_branch: str | None = "koi/dev") -> Path:
+                 work_branch: str | None = "koi/dev", tool: str = executors.DEFAULT,
+                 local: dict | None = None) -> Path:
+    """`tool`: the AI tool the project runs on. `local`: values of its `local:` section (tool local-ai)."""
+    _check_tool(tool)
     repo = repo.expanduser().resolve()
     if not (repo / ".git").exists():
         raise ProjectError(f"{repo} is not a git repository")
@@ -83,11 +107,13 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
     cfg_path = paths.project_config(name)
     if cfg_path.exists():
         raise ProjectExists(f"project {name!r} already exists at {cfg_path}")
-    cfg_path.parent.mkdir(parents=True, exist_ok=True)
-    cfg_path.write_text(config_mod.TEMPLATE.format(
+    text = _with_tool(config_mod.TEMPLATE.format(
         name=name, repo=_yaml_text(str(repo)), billing=billing, runner=runner, release_branch=base_branch,
         work_branch=work_branch or base_branch,
-        auto_merge="true" if auto_merge else "false", verify=json.dumps(verify) if verify else "null"))
+        auto_merge="true" if auto_merge else "false", verify=json.dumps(verify) if verify else "null"),
+        tool, local)
+    cfg_path.parent.mkdir(parents=True, exist_ok=True)
+    cfg_path.write_text(text)
     paths.ensure_secret_file(paths.project_env(name), PROJECT_ENV)
     paths.ensure_secret_file(paths.secrets_env(), SHARED_ENV)
     pdir = paths.project_dir(name)
@@ -99,9 +125,10 @@ def init_project(repo: Path, name: str | None = None, billing: str = "subscripti
 SHARED_ENV = (
     "# Secrets shared by every koi project on this machine. Keep this file private (mode 600).\n"
     "# A project's own config/projects/<name>.env overrides these; the real environment overrides both.\n"
-    "# Subscription + docker runner: run `claude setup-token` and paste the token here.\n"
+    "# Tool claude, subscription: run `claude setup-token` and paste the token here.\n"
     "CLAUDE_CODE_OAUTH_TOKEN=\n"
-    "# API mode:\nANTHROPIC_API_KEY=\n"
+    "# Tool claude, API mode:\nANTHROPIC_API_KEY=\n"
+    "# Tool codex: an OpenAI API key (or run `codex login` on this machine and leave this empty).\nOPENAI_API_KEY=\n"
     "# Optional: Telegram notifications and commands.\nTELEGRAM_BOT_TOKEN=\n")
 
 PROJECT_ENV = (
@@ -113,6 +140,7 @@ PROJECT_ENV = (
 def new_project(name: str, idea: str | None = None, root: Path | None = None, kind: str = "feature", **kwargs) -> Path:
     """Create an empty git repository for a brand-new idea and register it with koi."""
     name = check_name(name)
+    _check_tool(kwargs.get("tool", executors.DEFAULT))
     root = (root or config_mod.load_global().projects_path).expanduser()
     repo = root / name
     if repo.exists() and any(repo.iterdir()):

@@ -428,6 +428,7 @@ class GlobalConfig:
     max_agents_total: int | None = None  # agents at once across all projects; None = no total cap
     defaults: dict = field(default_factory=dict)  # machine-wide defaults, same shape as a project yaml
     projects_root: str = "~/Code/koi-projects"  # where `koi project new` creates repositories
+    new_project_tool: str = ""  # AI tool `koi init` and `koi project new|add` propose; "" = what this machine has
     dashboard: bool = True  # start the dashboard container with `koi up`
     dashboard_port: int = 7777
     dashboard_image: str = "koi-dash:latest"
@@ -454,6 +455,9 @@ def load_global(path: Path | None = None) -> GlobalConfig:
     g.kai = _build(KaiConfig, kai)
     if not isinstance(g.kai.model, str) or not g.kai.model or any(ch.isspace() for ch in g.kai.model):
         raise ValueError("kai.model must be a model name without spaces (e.g. opus or sonnet)")
+    if g.new_project_tool not in ("", *executors.project_names()):
+        raise ValueError(f"new_project_tool must be empty or one of {', '.join(executors.project_names())} "
+                         f"(got {g.new_project_tool!r})")
     if not isinstance(g.defaults, dict):
         raise ValueError("defaults must be a mapping")
     if g.max_agents_total is not None and (not isinstance(g.max_agents_total, int) or g.max_agents_total < 1):

@@ -140,7 +140,8 @@ def detect(repo: Path, which=shutil.which, run=subprocess.run) -> Detected:
     d.work_branch = detect_work_branch(repo, run=run)
     d.rules_files = [n for n in RULES_FILES if (repo / n).is_file()] + (["docs/"] if (repo / "docs").is_dir() else [])
     d.ai_clis = [c for c in AI_CLIS if which(c)]
-    d.default_tool = "claude" if "claude" in d.ai_clis else (d.ai_clis[0] if d.ai_clis else None)
+    from koi import first_tool
+    d.default_tool = first_tool.suggest(d.ai_clis)  # only a tool koi can run; the others are just listed
     if which("docker"):
         try:
             d.docker = run(["docker", "info"], capture_output=True, text=True, timeout=5).returncode == 0

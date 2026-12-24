@@ -146,7 +146,7 @@ def test_logs_pick(proj, monkeypatch, capsys, tmp_path):
 def test_project_new_interactive(repo, monkeypatch, tmp_path):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     monkeypatch.setattr(config_mod, "load_global", lambda: config_mod.GlobalConfig(projects_root=str(tmp_path / "pr")))
-    tty(monkeypatch, "Bad Name!", "cool", "build it", "")
+    tty(monkeypatch, "Bad Name!", "cool", "build it", "", "")
     assert cli.main(["project", "new"]) == 0
     pdir = paths.project_dir("cool")
     assert Board(pdir / "board").get("T-001").title == "build it"
@@ -171,6 +171,6 @@ def test_project_add_no_input_uses_cwd(repo, monkeypatch):
 def test_project_add_default_cwd(repo, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     monkeypatch.chdir(repo)
-    tty(monkeypatch, "", "", "n", "", "", "local")
+    tty(monkeypatch, "", "", "", "n", "", "", "local")
     assert cli.main(["project", "add"]) == 0
     assert config_mod.projects()
