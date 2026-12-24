@@ -45,7 +45,7 @@ after your yes. Otherwise it files no ticket. It never asks for a secret: it nam
 
 There is no separate setup command for later. Open `koi chat` and say "set up NAME" or "change the check command".
 Rules are the project's [house rules](roles.md#house-rules): say "add a rule" and kAI proposes one, then runs `koi rule add` after
-your yes. Approval gates have no settings yet; [deploys](deploy.md) have them.
+your yes. It can also show you the rules agents propose (`koi todo`) and accept or dismiss them as you say. Approval gates have no settings yet; [deploys](deploy.md) have them.
 
 If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
 

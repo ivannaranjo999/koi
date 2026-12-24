@@ -8,7 +8,7 @@ import re
 from pathlib import Path
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, rule_proposals
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
@@ -194,6 +194,7 @@ class RunsMixin:
         self._record_human_actions(t, role, result)
         self._record_data_paths(run["id"], tid, role, result)
         self._file_followups(run["id"], result)
+        self._record_rule_proposals(tid, role, result)
         if (role == "planner" and (ok or result.get("status") == "needs_human")
                 and self._planner_questions(t, result)):
             pass  # the ticket waits for an answer, or goes on with the planner's defaults
@@ -268,6 +269,14 @@ class RunsMixin:
                 self.file_idea(autoideas.followup_finding(e, run_id))
         except Exception:
             pass
+
+    def _record_rule_proposals(self, tid: str, role: str, result: dict) -> None:
+        """Store the house rules the run proposes and notify each new one. Never fails the run."""
+        try:
+            for p in rule_proposals.record(self.cfg, self.store, tid, role, result.get("house_rules_proposed")):
+                self.notify(rule_proposals.message(p), tid, kind="human_action")
+        except Exception as e:
+            self.store.event("house_rules_error", f"could not record proposed house rules: {e}", tid)
 
     def _record_human_actions(self, t: Ticket, role: str, result: dict) -> None:
         """Store the run's `human_actions`, log and notify each new one. Never fails the run."""

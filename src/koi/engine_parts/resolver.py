@@ -262,6 +262,7 @@ class ResolverMixin:
         self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0)
         self._record_human_actions(t, "resolver", result)
         self._file_followups(run["id"], result)
+        self._record_rule_proposals(t.id, "resolver", result)
         members = []
         for mid in state.get("members") or []:
             try:
