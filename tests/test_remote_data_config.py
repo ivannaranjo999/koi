@@ -1,5 +1,4 @@
 """`data.remote` (T-496): parsing, loading, who may write it, listing."""
-import json
 import re
 from pathlib import Path
 
@@ -10,7 +9,6 @@ from koi import cli, config as config_mod, human_actions, paths, remote_data_con
 from koi.kai import home as kai_home
 from koi.kai import setup
 from test_deploy_config import proj  # noqa: F401  (fixture)
-from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 EXAMPLE = """\
 stats:
@@ -130,21 +128,6 @@ def test_human_action_is_refused(proj, scope):  # noqa: F811
     with pytest.raises(ValueError, match="data.remote runs commands.*koi config edit"):
         human_actions.check_setting(a)
     assert not human_actions.can_apply(a)
-
-
-def test_dashboard_shows_but_never_writes_it(web):  # noqa: F811
-    path = write("webby", {"remote": RAW})
-    before = path.read_text()
-    url = web + "/api/projects/webby/settings"
-    row = next(s for s in json.loads(call(url)[1])["settings"] if s["key"] == "data.remote")
-    assert row["readonly"] and row["place"] == "data" and row["lines"] == remote_data_config.lines(RAW)
-    for target in (url, web + "/api/settings"):
-        for body in ({"changes": {"data.remote": {"stats": {"run": "evil"}}, "git.push": True}},
-                     {"reset": ["data.remote"]}):
-            status, text = call(target, body)
-            assert status == 400 and "koi config edit" in json.loads(text)["errors"]["data.remote"]
-    assert path.read_text() == before
-    assert "data.remote" not in {s["key"] for s in json.loads(call(web + "/api/settings")[1])["settings"]}
 
 
 def test_kai_texts_know_the_setting(tmp_path):

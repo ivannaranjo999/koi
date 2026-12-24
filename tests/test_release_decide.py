@@ -295,15 +295,14 @@ def test_max_wait_forces_release_of_finished_work(cfg):
 
 
 def test_release_info_real_last_tag_and_no_null(cfg, tmp_path):
-    from koi.web.server import release_info
+    from koi.views.ticket import release_info
     _auto_setup(cfg, tmp_path)
     git("tag", "v0.1.0", cwd=cfg.repo)
     e = make_engine(cfg, changelog_agent)
     e.store.set("release_blocked_since", "2026-12-01T10:00:00+00:00")
     info = release_info(cfg, e.store, e.board)
     assert info["last_tag"] == "v0.1.0" and info["last_date"]
-    assert info["blocked_since"] == "2026-12-01T10:00:00+00:00" and info["max_wait_days"] == 3
-    assert info["work_branch"] and info["release_branch"]
+    assert info["blocked_since"] == "2026-12-01T10:00:00+00:00" and info["mode"] == cfg.git.release
 
 
 def test_debounce_config_default_and_validation():

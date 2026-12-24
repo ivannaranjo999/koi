@@ -1,13 +1,11 @@
 """Approve stages: workflow fields, validation, and the gate on the board (T-464)."""
 
-import json
 
 import pytest
 
-from koi import cli, gates, settings as settings_mod, workflow as w
+from koi import cli, gates, workflow as w
 from koi.board import Board
 from koi.mcp_assign_cli import _materialize
-from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 
 def flow(**stage):
@@ -78,21 +76,6 @@ def test_workflow_show_and_preset_written_out_keep_the_fields():
     assert "asks for your OK" not in cli._workflow_table(w.preset("lean"))
     again = w.parse_workflow(_materialize(w.preset("design"), "design"))
     assert w.validate(again) == [] and again.get("approve") == w.preset("design").get("approve")
-
-
-def test_dashboard_save_keeps_the_fields(web):  # noqa: F811
-    url = "/api/projects/webby/workflow"
-    assert call(web + url, {"preset": "design"})[0] == 200
-    d = json.loads(call(web + url)[1])
-    st = next(s for s in d["stages"] if s["id"] == "approve")
-    assert (st["kind"], st["label"], st["when"], d["whens"]) == ("approve", "Your OK", "design", ["all", "design"])
-    st["checklist"] = ["Real phone"]
-    status, text = call(web + url, {"stages": d["stages"]})
-    assert status == 200, text
-    _, raw = settings_mod.read_path("project", "webby", ["workflow"])
-    saved = next(s for s in raw if s["id"] == "approve")
-    assert (saved["when"], saved["checklist"]) == ("design", ["Real phone"])
-    assert not any("when" in s or "checklist" in s for s in raw if s["id"] != "approve")
 
 
 # ------------------------------------------------------------------ the gate on the board

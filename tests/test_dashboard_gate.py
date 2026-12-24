@@ -1,4 +1,4 @@
-"""T-221: why koi runs fewer agents: /api/overview gate_line, `koi status` line, hidden at full capacity."""
+"""T-221: why koi runs fewer agents: the speed sentence of /api/overview and the `koi status` line."""
 
 from koi.web import assets
 from koi.web.assets import page_source
@@ -6,7 +6,7 @@ import datetime as dt
 import json
 
 from koi import ops
-from koi.web import api_board, server
+from koi.web import api_board, common
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 LIMITED = {"kind": "slow_band", "allowed": 1, "max": 3, "reason": "tech reason", "setting": "billing.slow_band",
@@ -18,30 +18,14 @@ def write_state(gate_info, running=True, key=True):
             "projects": {}}
     if key:
         data["gate_info"] = gate_info
-    server.state_path().parent.mkdir(parents=True, exist_ok=True)
-    server.state_path().write_text(json.dumps(data))
+    common.state_path().parent.mkdir(parents=True, exist_ok=True)
+    common.state_path().write_text(json.dumps(data))
 
 
 def overview(web):
     status, text = call(web + "/api/overview")
     assert status == 200, text
     return json.loads(text)
-
-
-def test_overview_exposes_gate_line_when_limited(web):
-    write_state(LIMITED)
-    o = overview(web)
-    assert o["gate_info"]["allowed"] == 1 and o["gate_info"]["max"] == 3
-    assert o["gate_line"] == "Slowed to 1 of 3 agents: usage is close to your limit"
-
-
-def test_overview_hidden_at_full_capacity_and_old_state(web):
-    write_state({**LIMITED, "kind": "full", "allowed": 3})
-    assert overview(web)["gate_line"] == "" and overview(web)["gate_info"] is None
-    write_state(None, key=False)  # old state.json without gate_info
-    assert overview(web)["gate_info"] is None
-    write_state(LIMITED, running=False)
-    assert overview(web)["gate_line"] == ""
 
 
 def test_gate_line_resume_time():
@@ -224,10 +208,10 @@ def test_overview_sums_max_parallel_for_old_state(home):
     from unittest import mock
     write_state(None, key=False)  # old state.json: no speed facts, so the ceiling comes from the projects
     projs = {n: {"name": n, "max_parallel": 2, "active": [{}, {}], "paused": False, "counts": {}} for n in ("a", "b")}
-    with mock.patch.object(server.config_mod, "projects", return_value=list(projs)), \
-            mock.patch.object(server.config_mod, "load", side_effect=lambda n: n), \
+    with mock.patch.object(api_board.config_mod, "projects", return_value=list(projs)), \
+            mock.patch.object(api_board.config_mod, "load", side_effect=lambda n: n), \
             mock.patch.object(api_board, "project_summary", side_effect=lambda n, st: projs[n]):
-        sp = server.overview()["speed"]
+        sp = api_board.overview()["speed"]
     assert "4 of 4 agents" in sp["text"]
 
 

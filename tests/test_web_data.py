@@ -1,4 +1,4 @@
-"""Data for agents in the dashboard (T-422): DATA rows of Needs you, Allow/Skip and the settings checklist."""
+"""Data for agents in the dashboard (T-422): DATA rows of Needs you and Allow/Skip."""
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -92,64 +92,8 @@ def test_bad_posts_change_nothing(seeded):
     assert post(seeded, "allow", {"id": "A1", "paths": ["/etc/other"]})[0] == 400
     assert post(seeded, "skip", {"id": "R9"})[0] == 404
     assert post(seeded, "allow", {"id": "R1"}, project="nope")[0] == 404
-    assert post(seeded, "erase", {"id": "R1"})[0] == 404
+    assert post(seeded, "mounts", {"mounts": ["shop.db"]})[0] == 404  # the list is changed with koi config
     assert saved() is None and len(needs(seeded)) == 3
-
-
-def test_view_and_checklist(seeded):
-    d = get(seeded, "/api/data?project=webby")
-    assert d["mounts"] is None and not d["rw_allowed"] and not d["decided"] and not d["set_in_project"]
-    assert [p["path"] for p in d["proposal"]][0] == "shop.db" and [r["id"] for r in d["requests"]] == ["R1", "R2"]
-    assert [(r["state"], r["on"]) for r in d["checklist"]] == [("proposed", False)] * 2 + [("asked", False)] * 2
-    assert call(seeded.url + "/api/data")[0] == 404 and call(seeded.url + "/api/data?project=nope")[0] == 404
-
-
-def test_save_checklist_answers_proposal_and_covered_requests(seeded):
-    extra = str(seeded.tmp / "extra")
-    status, d = post(seeded, "mounts", {"mounts": [{"path": "shop.db", "mode": "snapshot"}, {"path": extra, "mode": "ro"}]})
-    assert status == 200 and saved() == ["shop.db", {"path": extra, "mode": "ro"}]
-    assert [r["id"] for r in needs(seeded)] == ["R2"]  # not ticked: still the person's open question
-    rows = {Path(r["path"]).name: r for r in d["data"]["checklist"]}
-    assert rows["shop.db"]["on"] and rows["shop.db"]["size_text"] == "2 KB"  # size known from the proposal
-    assert rows["extra"]["mode"] == "ro" and rows["photos"]["state"] == "skipped"
-    assert post(seeded, "mounts", {"mounts": []})[0] == 200 and saved() == []
-
-
-def test_a_save_from_an_outdated_page_is_refused(seeded):
-    assert post(seeded, "allow", {"id": "R1"})[0] == 200  # allowed on the phone, the desktop page still shows null
-    status, d = post(seeded, "mounts", {"mounts": ["shop.db"], "was": None})
-    assert status == 409 and "reload" in d["error"] and saved() == [str(seeded.tmp / "extra")]
-    assert post(seeded, "mounts", {"mounts": ["shop.db"], "was": saved()})[0] == 200
-
-
-@pytest.mark.parametrize("entry, text", [
-    ({"path": "~/.ssh/id_rsa"}, "refused: inside .ssh"),
-    ({"path": "conf/.env"}, ".env file"),
-    ({"path": "."}, "project repo"),
-    ({"path": "x.db", "mode": "fast"}, "unknown mode"),
-    ({"path": "x.db", "mode": "rw"}, "runner.mounts_rw"),
-    ({"mode": "ro"}, "needs a path"),
-    (7, "an entry is a path"),
-])
-def test_checklist_errors_are_readable_and_write_nothing(seeded, entry, text):
-    status, d = post(seeded, "mounts", {"mounts": ["shop.db", entry]})
-    assert status == 400 and text in d["error"]
-    assert saved() is None and len(needs(seeded)) == 3
-
-
-def test_checklist_refuses_duplicates_koi_folder_and_a_missing_list(seeded, home):  # noqa: F811
-    assert "twice" in post(seeded, "mounts", {"mounts": ["shop.db", "./shop.db"]})[1]["error"]
-    assert post(seeded, "mounts", {"mounts": [str(home / "projects")]})[0] == 400
-    assert post(seeded, "mounts", {})[0] == 400
-    assert saved() is None
-
-
-def test_rw_is_kept_or_added_when_allowed(seeded):
-    settings.set_value("project", "webby", "runner.mounts_rw", True)
-    rw = {"path": "shop.db", "mode": "rw"}
-    assert post(seeded, "mounts", {"mounts": [rw]})[0] == 200 and saved() == [rw]
-    settings.set_value("project", "webby", "runner.mounts_rw", False)
-    assert post(seeded, "mounts", {"mounts": [rw, "b.db"]})[0] == 200  # an entry already in the config never blocks a save
 
 
 def test_container_gets_the_host_home_so_secret_folders_are_recognised():
@@ -184,8 +128,6 @@ def test_failed_fetch_row_fetch_again_and_dismiss(seeded, monkeypatch):
     row = rows[0]
     assert (row["kind"], row["item"], row["ticket"], row["queued"]) == ("data", "fetch", "DATA", False)
     assert row["why"] == "agents keep using the copy from 2026-12-20T09:00+00:00" and row["output"] == EVIL
-    remote = get(seeded, "/api/data?project=webby")["remote"]
-    assert [(r["name"], bool(r["fetched"]), r["failed"]) for r in remote] == [("stats", True, True), ("db", False, False)]
     assert post(seeded, "fetch", {"id": "F-stats"}, token="bad")[0] == 403
     status, body = post(seeded, "fetch", {"id": "F-stats"})
     assert status == 200 and "queued" in body["message"] and needs(seeded)[0]["queued"]

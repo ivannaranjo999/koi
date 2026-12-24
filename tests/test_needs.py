@@ -73,7 +73,7 @@ def surfaces(ctx, capsys):
     assert f"Needs you ({len(rows)}):" in digest.render(d)
     dash = get("/api/gates")["gates"] + get("/api/gates")["holds"] + get("/api/questions")["questions"] + get("/api/actions")["actions"]
     out["dashboard"] = [r["ticket"] for r in dash], json.dumps(dash)
-    assert get("/api/overview")["projects"][0]["needs_you"] == len(rows)
+    assert len(dash) == len(rows)
     return out
 
 

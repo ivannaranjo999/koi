@@ -15,7 +15,7 @@ from koi.cli import main
 from koi.notify import Notifier
 from koi.telegram import TelegramBot
 from koi.views import ticket as ticket_view
-from koi.web import server
+from koi.web import common
 
 from test_dashboard_gate import overview, write_state
 from test_pause_reason import _paused_engine
@@ -71,7 +71,7 @@ def test_queue_and_overview_share_tokens_in_any_server_timezone(cfg, web, server
         limit = snap["now"]["limit"]["text"]
         pause = pause_mod.pause_state(e.store)
         write_state(None)
-        path = server.state_path()
+        path = common.state_path()
         state = json.loads(path.read_text())
         state["speed"] = {"pause": pause, "running": 0, "max": 2}
         path.write_text(json.dumps(state))

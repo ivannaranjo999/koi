@@ -3,7 +3,7 @@ import yaml
 
 from koi import cli, human_actions, ops, paths, projects
 from koi.board import Board
-from koi.web import common as common_mod, server
+from koi.web import common as common_mod, api_activity
 
 
 def setup(cfg, monkeypatch, setting, name="x"):
@@ -64,15 +64,15 @@ def test_cli_confirmation(cfg, monkeypatch):
 def test_api_apply_and_can_apply_flag(cfg, monkeypatch):
     board, t = setup(cfg, monkeypatch, GOOD)
     monkeypatch.setattr(common_mod, "load_project", lambda n: cfg)
-    monkeypatch.setattr(server.config_mod, "projects", lambda: ["test"])
-    acts = {a["id"]: a for a in server.actions_view()["actions"]}
+    monkeypatch.setattr(api_activity.config_mod, "projects", lambda: ["test"])
+    acts = {a["id"]: a for a in api_activity.actions_view()["actions"]}
     assert acts["A1"]["can_apply"] is True and "can_apply" not in acts["A2"]
     try:
-        server.resolve_action(t.id, "A2", {"project": "test"}, apply=True)
+        api_activity.resolve_action(t.id, "A2", {"project": "test"}, apply=True)
         raise AssertionError("expected ApiError")
-    except server.ApiError as e:
+    except api_activity.ApiError as e:
         assert e.status == 400
-    assert server.resolve_action(t.id, "A1", {"project": "test"}, apply=True)["ok"]
+    assert api_activity.resolve_action(t.id, "A1", {"project": "test"}, apply=True)["ok"]
     assert conf()["git"]["work_branch"] == "koi/dev"
 
 
