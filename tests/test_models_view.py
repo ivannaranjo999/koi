@@ -32,7 +32,7 @@ def test_models_empty(proj, capsys):
     out.pop("overhead")
     assert out.pop("damage") == {"tickets": [], "models": {}}
     assert out.pop("quality_bias") == {"bias": "quality", "days": 30, "rows": [], "total_week_delta": 0}
-    assert out == {"rows": [], "picks": [], "learning": True, "min_samples": 5,
+    assert out == {"rows": [], "picks": [], "escalated": [], "learning": True, "min_samples": 5,
                    "effort": {"rows": [], "suggestions": []}}
 
 

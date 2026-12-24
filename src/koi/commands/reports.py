@@ -226,20 +226,20 @@ def cmd_models(args) -> int:
                "picks": [p for p in rep["picks"] if p["role"] == args.role],
                "effort": {"rows": [r for r in rep["effort"]["rows"] if r["role"] == args.role],
                           "suggestions": [s for s in rep["effort"]["suggestions"] if s["key"].split(".")[2] == args.role]}}
-    from koi import overhead
+    from koi import escalation, overhead
 
+    since = ops.period_start("week").isoformat()
+    runs = [r for r in overhead._runs(store, since) if args.role in (None, r["role"])]
+    escalated = escalation.latest(runs)
     if args.json:
-        oh = overhead.report(store, board, ops.period_start("week").isoformat(), repo=cfg.repo,
-                             work_branch=cfg.git.work_branch)
-        print(_json.dumps({**rep, "overhead": oh}, indent=2))
+        oh = overhead.report(store, board, since, repo=cfg.repo, work_branch=cfg.git.work_branch)
+        print(_json.dumps({**rep, "escalated": escalated, "overhead": oh}, indent=2))
     else:
+        from koi.views import cost as cost_view
         from koi.views import models as models_view
 
-        from koi import escalation
-        from koi.views import cost as cost_view
-
-        runs = [r for r in overhead._runs(store, ops.period_start("week").isoformat()) if args.role in (None, r["role"])]
         print("\n\n".join(x for x in (models_view.render(rep, args.all),
+                                      models_view.escalated(escalated, "last 7 days"),
                                       cost_view.opus_causes(escalation.opus_causes(runs), "last 7 days")) if x))
     return 0
 

@@ -1,7 +1,8 @@
 """Why a run got a stronger model, in words and in numbers. No AI, reads only the store and the ticket.
 
 `cause` names the failures behind an escalation, `origin` finds the run a stage started from (a retry stays on that
-model until `models.escalate_after` failures), `opus_causes` counts the opus runs per cause."""
+model until `models.escalate_after` failures), `latest` lists the newest escalated run per role, `opus_causes` counts the
+opus runs per cause."""
 
 from __future__ import annotations
 
@@ -78,6 +79,14 @@ def run_cause(row) -> str:
     if is_learned(reason):
         return "learned"
     return "default" if reason.startswith("default routing") else "fixed" if reason.startswith("fixed by") else "other"
+
+
+def latest(rows) -> list[dict]:
+    """The newest escalated run of each role in `rows` (ordered by id), newest first, with its stored reason.
+    Runs from before the reason named the escalation are left out: their reason says something else."""
+    by_role = {r["role"]: r for r in rows if r["escalated"] and (r["model_reason"] or "").startswith("escalated:")}
+    return [{"role": r["role"], "ticket": r["ticket_id"], "run": r["id"], "model": r["model"], "reason": r["model_reason"]}
+            for r in sorted(by_role.values(), key=lambda r: -r["id"])]
 
 
 def opus_causes(rows) -> dict[str, dict]:

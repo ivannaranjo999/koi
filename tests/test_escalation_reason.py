@@ -162,3 +162,31 @@ def test_opus_causes_shown(repo, monkeypatch, capsys):
     assert cli.main(["models", "--role", "tester"]) == 0
     assert "BY CAUSE" not in capsys.readouterr().out.upper()
     assert escalation.opus_causes([]) == {}
+
+
+def test_models_shows_the_newest_escalated_run_per_role(repo, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
+    cfg = config_mod.load(projects.init_project(repo, "demo").name)
+    monkeypatch.chdir(repo)
+    s = Store(cfg.db_path)
+
+    def run(ticket, role, why, esc=True):
+        rid = s.add_run(ticket, role, "opus", model_reason=why, escalated=esc)
+        s.update_run(rid, status="finished", cost_usd=1.0)
+        return rid
+
+    assert cli.main(["models"]) == 0
+    assert "ESCALATED RUN" not in capsys.readouterr().out
+    run("T-1", "programmer", "escalated: sonnet → opus after 2 rejections (last: old one)")
+    prog = run("T-2", "programmer", "escalated: sonnet → opus after 2 rejections (last: reviewer haiku, run 727)")
+    tester = run("T-3", "tester", "escalated: sonnet → opus after 1 failed attempt (no result, run 9)")
+    run("T-4", "programmer", "default routing: programmer medium/normal → opus")  # an escalated run of an older koi
+    run("T-5", "programmer", "learned: opus 90%", esc=False)
+    assert cli.main(["models", "--json"]) == 0
+    assert [(r["role"], r["ticket"], r["run"]) for r in json.loads(capsys.readouterr().out)["escalated"]] == [
+        ("tester", "T-3", tester), ("programmer", "T-2", prog)]
+    assert cli.main(["models", "--role", "programmer"]) == 0
+    out = capsys.readouterr().out
+    section = " ".join(out[out.index("NEWEST ESCALATED RUN PER ROLE"):out.index("OPUS RUNS BY CAUSE")].split())
+    assert f"T-2 {prog} escalated: sonnet -> opus after 2 rejections (last: reviewer haiku, run 727)" in section
+    assert "T-3" not in section and "old one" not in section
