@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tables in the terminal always fit its width: long text in any column wraps or is cut, ids and numbers stay whole. `--json` output has short words for why something waits (`short`, `word`) and an `ok`, `slow` or `stop` state per usage window; all old fields are unchanged (T-486).
+
 ## v0.12.4 (2026-12-24)
 
 - Dashboard: "What do you want to build?" creates the project, files the idea and opens kAI in setup mode for it. Without Docker or a Claude login the project is still created and the page says what happened; a taken name keeps your text (T-479).

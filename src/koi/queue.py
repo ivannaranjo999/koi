@@ -31,8 +31,8 @@ class Reason:
     def to_dict(self) -> dict[str, Any]:
         info_ = info(self.code)
         return {"code": self.code, "title": info_.title, "group": info_.group, "icon": info_.icon,
-                "text": self.text, "short": glance.word(self.code, self), "tickets": list(self.tickets), "blocks": self.blocks,
-                "clears_when": self.clears_when, "stage": self.stage, "data": dict(self.data)}
+                "text": self.text, "short": glance.word(self.code, self), "tickets": list(self.tickets),
+                "blocks": self.blocks, "clears_when": self.clears_when, "stage": self.stage, "data": dict(self.data)}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Reason":
