@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import ipaddress
 import os
+import re
 import socket
 from typing import Callable, Iterable
 
@@ -29,6 +30,32 @@ def is_private(addr: str) -> bool:
     return ip in ipaddress.ip_network("fc00::/7")
 
 
+# Networks inside this computer (Docker, Podman, virtual machines): private addresses no phone can reach.
+_VIRTUAL = re.compile(r"docker\d+|br-[0-9a-f]{12}|veth.*|virbr\d+|podman\d+|cni\d+|lxcbr\d+|lxdbr\d+")
+
+
+def virtual_addresses() -> set[str]:
+    """Addresses of the virtual network interfaces of this machine (Linux; elsewhere empty: Docker has none there)."""
+    out: set[str] = set()
+    try:
+        import fcntl
+
+        names = [n for _, n in socket.if_nameindex() if _VIRTUAL.fullmatch(n)]
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            for n in names:
+                try:
+                    got = fcntl.ioctl(s.fileno(), 0x8915, n.encode()[:15].ljust(256, b"\0"))  # SIOCGIFADDR
+                    out.add(socket.inet_ntoa(got[20:24]))
+                except OSError:
+                    pass  # no IPv4 address
+        with open("/proc/net/if_inet6") as f:
+            rows = [line.split() for line in f]
+        out |= {str(ipaddress.ip_address(int(r[0], 16).to_bytes(16, "big"))) for r in rows if r and r[-1] in names}
+    except (ImportError, OSError, ValueError):
+        pass
+    return out
+
+
 def _os_addresses() -> list[str]:
     found: list[str] = []
     try:
@@ -42,7 +69,8 @@ def _os_addresses() -> list[str]:
                 found.append(s.getsockname()[0])
         except OSError:
             pass
-    return found
+    inside = virtual_addresses()
+    return [a for a in found if a.split("%")[0] not in inside]
 
 
 def private_addresses(source: Callable[[], Iterable[str]] | None = None) -> list[str]:

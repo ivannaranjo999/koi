@@ -19,7 +19,6 @@ import secrets
 import sys
 import threading
 from http import HTTPStatus
-from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 
@@ -29,10 +28,10 @@ from koi.web.api_board import closed_page, overview, project_detail, ticket_deta
 from koi.web.api_activity import actions_view, run_feed, shot_file, shots, transcript
 from koi.web.api_gates import gates_view
 from koi.web.api_questions import questions_view
-from koi.web import api_kai
+from koi.web import api_kai, phone_login
 from koi.web.api_proof import proof_file, proof_view
 from koi.web.api_actions import device_action, post_action
-from koi import __version__, config as config_mod, devices, lan as lan_mod
+from koi import __version__, config as config_mod, devices, lan as lan_mod, relogin
 from koi.store import Store
 
 MAX_BODY = 64 * 1024
@@ -59,7 +58,7 @@ GETS = [
     (re.compile(r"/api/gates"), lambda m: gates_view()),
     (re.compile(r"/api/overview"), lambda m: overview()),
     (re.compile(r"/api/lan"), lambda m: lan_mod.lan_status(config_mod.load_global())),
-    (re.compile(r"/api/devices"), lambda m: {"devices": devices.list_devices()}),
+    (re.compile(r"/api/devices"), lambda m: {"devices": devices.list_devices(), "logins": relogin.pending()}),
     (re.compile(r"/api/projects/([^/]+)"), lambda m: project_detail(m.group(1))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)/proof"), lambda m: proof_view(m.group(1), unquote(m.group(2)))),
@@ -67,6 +66,10 @@ GETS = [
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/feed"), lambda m: run_feed(m.group(1), int(m.group(2)))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots"), lambda m: shots(m.group(1), int(m.group(2)))),
 ]
+
+
+STATIC_OPEN = {"/favicon.svg": ("favicon.svg", "image/svg+xml"), "/icon-180.png": ("icon-180.png", "image/png"),
+               "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json")}  # no data in them
 
 
 CLOSED_PAGE = re.compile(r"/api/projects/([^/]+)/closed")
@@ -78,7 +81,6 @@ SHOT_FILE = re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots/([^/]+)")
 PROOF_FILE = re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)/proof/([^/]+)")
 
 
-COOKIE = "koi_device"
 class LanConfig:
     """Settings of the LAN listener: exact allowed Host values, cookie lifetime, `secure` cookie flag."""
 
@@ -86,7 +88,8 @@ class LanConfig:
                  limiter: "devices.RateLimiter | None" = None):
         self.port, self.host, self.ttl_days, self.secure = port, host, ttl_days, secure
         self.hosts = {h.strip().lower() for h in hosts if h and h.strip()}
-        self.limiter = limiter or devices.RateLimiter()
+        self.limiter = limiter or devices.RateLimiter()  # wrong codes
+        self.starts = devices.RateLimiter()  # requests to sign in again
 
     @classmethod
     def from_env(cls) -> "LanConfig | None":
@@ -132,39 +135,22 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
             return host in ALLOWED_HOSTS
 
         def _device(self):
-            c = SimpleCookie()
-            try:
-                c.load(self.headers.get("Cookie") or "")
-            except Exception:
-                return None
-            return devices.check(c[COOKIE].value) if COOKIE in c else None
+            return phone_login.device_of(self.headers.get("Cookie"))
 
         def _lan_host(self) -> bool:
             return (self.headers.get("Host") or "").strip().lower() in lan.hosts
 
-        def _pair(self):
-            ip = self.client_address[0]
-            if lan.limiter.locked(ip):
-                return self._json(429, {"error": "too many attempts, try again later"})
-            try:
-                length = int(self.headers.get("Content-Length") or 0)
-                body = json.loads(self.rfile.read(min(length, 4096)) or b"{}") if length else {}
-                code = body.get("code") if isinstance(body, dict) else None
-                label = body.get("label", "") if isinstance(body, dict) else ""
-            except (ValueError, TypeError):
-                code = label = None
-            res = devices.redeem(code, str(label or ""), ttl_days=lan.ttl_days) if isinstance(code, str) else None
-            if res is None:
-                lan.limiter.fail(ip)
-                return self._json(403, {"error": "invalid or expired code"})
-            _id, tok = res
-            attrs = f"{COOKIE}={tok}; HttpOnly; SameSite=Strict; Path=/; Max-Age={int(lan.ttl_days * 86400)}"
-            if lan.secure:
-                attrs += "; Secure"
-            self._cookie = attrs
-            self._json(200, {"ok": True})
+        def _login(self, path: str) -> None:
+            length = self.headers.get("Content-Length") or ""
+            raw = self.rfile.read(min(int(length), 4096)) if length.isdecimal() else b""
+            status, data, self._cookie = phone_login.post(path, raw, self.client_address[0], lan)
+            self._json(status, data)
 
         _cookie = None
+
+        def _static_open(self, path: str) -> None:
+            name, ctype = STATIC_OPEN[path]
+            self._send(200, (STATIC / name).read_bytes(), ctype)
 
         def _gate(self, method: str, path: str) -> bool:
             """True when the request was answered here (host/login rules); False to carry on."""
@@ -182,8 +168,14 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
             if method == "GET" and path == "/koi.css":  # static styles, no data: the pair page needs them before pairing
                 self._send(200, assets.css_bundle(), "text/css; charset=utf-8")
                 return True
-            if method == "POST" and path == "/api/pair":
-                self._pair()
+            if method == "GET" and path in STATIC_OPEN:  # Add to Home Screen reads these before the login
+                self._static_open(path)
+                return True
+            if method == "POST" and path in phone_login.PATHS:
+                self._login(path)
+                return True
+            if method == "GET" and path == "/api/session":
+                self._json(200, phone_login.session(self._device()))
                 return True
             if self._device() is None:
                 if method == "GET" and path in ("/", "/index.html"):
@@ -218,8 +210,8 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                     if found is None:
                         return self._json(404, {"error": "not found"})
                     return self._send(200, *found, cache="private, max-age=31536000, immutable")
-                if path == "/favicon.svg":
-                    return self._send(200, (STATIC / "favicon.svg").read_bytes(), "image/svg+xml")
+                if path in STATIC_OPEN:
+                    return self._static_open(path)
                 if path == "/koi.css":  # design system stylesheet (after the pairing gate, so LAN devices need a cookie too)
                     return self._send(200, assets.css_bundle(), "text/css; charset=utf-8")
                 if path == "/qr.js":  # client-side QR encoder for the Phone access card (no external requests)
