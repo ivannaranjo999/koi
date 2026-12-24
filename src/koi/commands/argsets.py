@@ -4,9 +4,20 @@ from __future__ import annotations
 
 import argparse
 
-from koi import cli
+from koi import cli, executors, workflow as w
 from koi.board import STATUSES
 from koi.commands.cli_help import _Choices, _verbs, _with_verbs
+
+
+def _args_tool(s) -> None:
+    """Which AI tool a new project uses (`koi init`, `koi project new|add`)."""
+    names = executors.project_names()
+    s.add_argument("--tool", choices=names, metavar="NAME",
+                   help=f"AI tool the project runs on: {', '.join(names)} (default: asked in a terminal, else the "
+                        "setting new_project_tool, else the one found here, claude first)")
+    s.add_argument("--local-model", metavar="MODEL",
+                   help="model on your own server, e.g. qwen2.5-coder:14b (tool local-ai, which needs it)")
+    s.add_argument("--local-url", metavar="URL", help="address of that server (default: http://localhost:11434/v1)")
 
 
 def _args_init(s, verb_note: str = "") -> None:
@@ -17,6 +28,7 @@ def _args_init(s, verb_note: str = "") -> None:
     s.add_argument("--auto-merge", action="store_true", help="koi merges by itself after review and tests")
     s.add_argument("--verify", help='command run on the merged code before pushing, e.g. "python3 -m pytest -q"')
     s.add_argument("--branch", help="release branch name (default: detected main/master/current)")
+    _args_tool(s)
     s.add_argument("-y", "--yes", action="store_true", help="don't ask and don't open kAI: accept the detected defaults, no AI")
     s.set_defaults(fn=cli.cmd_init)
 
@@ -73,8 +85,8 @@ def _args_actions(s) -> None:
 
 def _args_todo(s) -> None:
     s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
-    s.add_argument("id", nargs="?", help="ticket id, DATA (show, done, apply) or DEPLOY (show, done)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1 or a deploy environment (show, done, apply), question Q1 (answer) or gate G1")
+    s.add_argument("id", nargs="?", help="ticket id, DATA or RULES (show, done, apply), DEPLOY or TOOLS (show, done)")
+    s.add_argument("action_id", nargs="?", help="item id such as A1, a deploy environment or a rule name (show, done, apply), question Q1 (answer) or gate G1")
     s.add_argument("text", nargs="*", help="answer: your answer or change (asked for when missing, in a terminal)")
     s.add_argument("--defaults", action="store_true", help="answer: take the default of every open question")
     s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
@@ -101,6 +113,41 @@ def _args_jobs(s) -> None:
     s.add_argument("--json", action="store_true", help="machine-readable output (ls, show)")
     s.add_argument("--yes", "-y", action="store_true", help="run: deploy to a release environment without asking")
     s.set_defaults(fn=_with_verbs(cli.cmd_jobs, {"ls": "list"}))
+
+
+def _args_workflow(s) -> None:
+    s.description = ("The stages a ticket goes through. `show` prints them and whether they are valid "
+                     "(--yaml: the full text, to change and give to `set`); "
+                     "`set --from FILE` replaces the workflow with a preset name or a YAML list of stages; "
+                     "`edit` opens the workflow in $VISUAL/$EDITOR; both write it only when valid. "
+                     "`preset NAME` switches to a preset. Removing a stage that tickets sit in is refused "
+                     "unless --move-to STAGE names a stage that stays; the tickets then move, with a log line. "
+                     "Nothing is deleted, and nothing changes while the engine runs one of those tickets.")
+    s.add_argument("action", nargs="?", choices=["show", "set", "edit", "preset"])
+    s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
+    s.add_argument("--from", dest="from_file", metavar="FILE", help="set: read the workflow from FILE (- = standard input)")
+    s.add_argument("--yaml", action="store_true", help="show: print the stages as YAML, ready for set --from")
+    s.add_argument("--move-to", metavar="STAGE", help="set/edit/preset: where tickets in a removed stage go")
+    s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
+    s.add_argument("--tool", metavar="NAME",
+                   help="edit --stage ID: the stage's agent tool (e.g. claude, codex); `default` = the project's tool")
+    s.set_defaults(fn=cli.cmd_workflow)
+
+
+def _args_role(s) -> None:
+    s.add_argument("action", choices=_verbs(["ls", "show", "set", "edit", "diff", "reset"], {"ls": "list"}))
+    s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for ls): letters, digits, - and _")
+    s.add_argument("--from", dest="from_file", metavar="FILE",
+                   help="set: read the role's prompt from FILE (- = standard input)")
+    s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
+    s.set_defaults(fn=_with_verbs(cli.cmd_role, {"ls": "list"}))
+
+
+def _args_rule(s) -> None:
+    s.add_argument("action", choices=_verbs(["ls", "add", "edit", "rm"], {"ls": "list", "rm": "remove"}))
+    s.add_argument("name", nargs="?", metavar="NAME", help="rule name: lower case letters, digits and -")
+    s.add_argument("text", nargs="*", default=[], metavar="TEXT", help="add, edit: the rule, one line of at most 300 characters")
+    s.set_defaults(fn=_with_verbs(cli.cmd_rule, {"ls": "list", "rm": "remove"}))
 
 
 def _args_issues(s) -> None:
@@ -133,8 +180,16 @@ def _args_image(s) -> None:
     s.add_argument("--no-browser", action="store_true",
                    help="skip headless Chromium and the koi-shot helper (smaller image)")
     s.add_argument("--tools", metavar="LIST",
-                   help="agent CLIs to install, comma-separated: claude, codex (default: claude only)")
+                   help="agent CLIs to install, comma-separated: claude, codex (default: the variable KOI_TOOLS, the "
+                        "setting new_project_tool, what the projects need and what the image already has)")
     s.set_defaults(fn=cli.cmd_image, cmd="image")
+
+
+def _args_system_tool(s) -> None:
+    s.add_argument("names", nargs="?", metavar="NAMES",
+                   help=f"{', '.join(executors.project_names())}; several with commas: the first is for new projects, all "
+                        "get their login step (default: the saved choice, else asked in a terminal, else the one found here)")
+    s.set_defaults(fn=cli.cmd_tool, cmd="tool")
 
 
 def _args_uninstall(s) -> None:
@@ -148,6 +203,8 @@ _BRAIN_DESC = ("`maintain` splits oversize notes into an index plus sub-notes, a
                "corrects the paths of moved files and adds unlisted files in the map notes, refreshes the code "
                "skeleton (brain.skeleton) and lists what "
                "still needs a human. koi also does this on its own while paused and after merges.")
+_TOOL_DESC = ("Choose the AI tool of new projects on this machine (setting new_project_tool) and show its login step. "
+              "Without NAMES a saved choice is only shown. Existing projects keep their tool.")
 _UNINSTALL_DESC = ("Stop koi, remove koi-* containers, koi-agent, dashboard and kAI images, the login service and the "
                    "tool install. ~/.koi (tickets, history, .env tokens under config/) is kept unless you confirm "
                    "in a terminal or pass --purge. Project repositories are never touched.")

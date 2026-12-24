@@ -12,17 +12,24 @@
 <body data-place="home">
 <a class="skip" id="skipLink" href="#main">Skip to content</a>
 <header>
-  <div class="brand"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle class="w" cx="32" cy="32" r="30"/><path class="f" d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z"/><circle class="w" cx="24" cy="31" r="2"/><path class="l" d="M30 27c3 2 3 6 0 8" stroke-width="2" fill="none" opacity=".7"/></svg></span> koi <small id="ver"></small></div>
-  <div class="row fit" style="flex:0 0 auto;gap:8px"><span id="supdot" class="dot" aria-hidden="true"></span><span id="sup" class="muted small">…</span></div>
-  <button id="speedPill" class="pill speedpill" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
-  <label class="projsel"><span class="muted small">Project</span> <select id="projSel" aria-label="Project"></select></label>
-  <button id="themeBtn" class="ghost themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark">◐</button>
+  <a class="brand" href="#/home" data-place="home" aria-label="koi home"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle class="w" cx="32" cy="32" r="30"/><path class="f" d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z"/><circle class="w" cx="24" cy="31" r="2"/><path class="l" d="M30 27c3 2 3 6 0 8" stroke-width="2" fill="none" opacity=".7"/></svg></span> <span>koi</span></a>
+  <label class="projsel"><span class="sr">Project</span> <select id="projSel" aria-label="Project"></select></label>
+  <button id="speedPill" class="status" type="button" aria-haspopup="dialog" aria-controls="speedPanel" disabled><span>…</span></button>
   <div class="meters" id="meters" aria-label="Claude usage"></div>
-  <span id="lan" class="pill lanbadge" hidden></span>
-  <span id="disk" class="muted small" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span>
+  <nav class="controls" aria-label="Places and controls">
+    <button id="pauseBtn" type="button" disabled>Pause</button>
+    <button id="stopall" type="button" class="danger" title="Stop every running agent and pause all projects">Stop all</button>
+    <button id="phoneBtn" type="button" aria-haspopup="dialog" aria-controls="phoneDlg">Phone <span id="lan" class="pill lanbadge" hidden></span></button>
+    <a class="btn" id="boardBtn" href="#/board" data-place="board">Board</a>
   <button id="kaiBtn" class="ghost kaibtn" type="button" aria-expanded="false" aria-controls="kaiPanel" aria-keyshortcuts="Control+Shift+K" title="kAI, the koi assistant (Ctrl+Shift+K)" data-v="__KOI_VERSION__">kAI</button>
-  <button class="danger" id="stopall" title="Stop every running agent and pause all projects">Stop all</button>
+    <button id="themeBtn" class="themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg></button>
+  </nav>
 </header>
+
+<dialog id="phoneDlg" class="phonedlg" aria-labelledby="phoneH">
+  <div class="dlghd"><h2 id="phoneH">Phone</h2><button id="phoneClose" type="button" class="ghost" aria-label="Close">×</button></div>
+  <div id="phoneBody" class="phone"></div>
+</dialog>
 
 <dialog id="picView" class="picview" aria-labelledby="picName">
   <div class="pichd"><span id="picName" aria-live="polite"></span>
@@ -39,51 +46,64 @@
   <div id="speedSet"></div>
 </div></dialog>
 
-<nav class="shell" id="shell" aria-label="Places">
-  <a href="#/home" data-place="home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg><span>Home</span></a>
-  <a href="#/board" data-place="board"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 4h4v16H4zM10 4h4v10h-4zM16 4h4v13h-4z"/></svg><span>Board</span></a>
-  <a href="#/activity" data-place="activity"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg><span>Activity</span></a>
-  <a href="#/insights" data-place="insights"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Insights</span></a>
-  <a href="#/settings" data-place="settings"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></svg><span>Settings</span></a>
-</nav>
-
 <main id="main" tabindex="-1">
   <h1 id="placeH" class="placeh" tabindex="-1">Home</h1>
-  <section>
-    <div class="card statuscard home-only reveal" id="homeStatus" aria-labelledby="status-h">
-      <h2 id="status-h">Is koi OK?</h2>
-      <p class="statline" id="homeState">Checking…</p>
-      <button id="gateLine" class="speedline small" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
-      <div id="homeQueue" class="homeq" aria-live="polite"><p class="muted small">No queue yet.</p></div>
-      <dl class="facts">
-        <div><dt>Next up</dt><dd id="homeNext">…</dd></div>
-        <div><dt>Last release</dt><dd id="homeRel">…</dd></div>
-      </dl>
+  <nav id="oldNav" class="oldnav" aria-label="Old pages" hidden>
+    <a href="#/activity" data-place="activity">Activity</a>
+    <a href="#/insights" data-place="insights">Insights</a>
+    <a href="#/settings" data-place="settings">Settings</a>
+  </nav>
+  <div id="home" class="home home-only">
+    <div id="newProj" class="newproj" hidden>
+      <form id="newForm">
+        <h2><label for="newIdea">What do you want to build?</label></h2>
+        <textarea id="newIdea" rows="3" placeholder="For example: a small app to track habits"></textarea>
+        <label for="newName">Project name</label>
+        <input id="newName" autocomplete="off" placeholder="habit-tracker">
+        <div id="newTool" class="toolpick"></div>
+        <button class="primary" id="newSend">Create project</button>
+      </form>
+      <p class="muted small">Already have code? Run <code>koi init</code> in its folder, or <code>koi project add PATH</code>.</p>
     </div>
 
-    <div class="card needsyou home-only reveal" id="needs" aria-labelledby="needs-h">
-      <h2 id="needs-h">Needs you <span id="needsN" class="pill"></span></h2>
-      <p id="questionsErr" class="muted small" role="status"></p>
-      <p id="gatesErr" class="muted small" role="status"></p>
-      <div id="gatesList"></div>
-      <div id="holdsList"></div>
-      <div id="questionsList"></div>
-      <div id="deploysList"></div>
-      <div id="needsList"></div>
+    <div id="homeMain" class="homemain">
+      <form class="card idea" id="ideaForm">
+        <h2><label for="ideaText">What should the team do next?</label></h2>
+        <div class="idealine">
+          <textarea id="ideaText" rows="1" placeholder="For example: add a dark mode" aria-keyshortcuts="Control+Enter"></textarea>
+          <button class="primary" id="ideaSend">Send</button>
+        </div>
+        <details class="ideaopts"><summary>Options</summary>
+          <label>Priority <select id="ideaPriority"></select></label>
+          <label class="check"><input type="checkbox" id="ideaBug"> It is a bug</label>
+        </details>
+      </form>
+
+      <section id="needs" aria-labelledby="needs-h" hidden>
+        <h2 id="needs-h">Needs you <span id="needsN" class="pill"></span></h2>
+        <p id="questionsErr" class="muted small" role="status"></p>
+        <p id="gatesErr" class="muted small" role="status"></p>
+        <div class="needgrid">
+          <div id="gatesList"></div>
+          <div id="holdsList"></div>
+          <div id="questionsList"></div>
+          <div id="deploysList"></div>
+          <div id="needsList"></div>
+          <div id="healthList"></div>
+        </div>
+      </section>
+      <p id="needsSay" class="sr" role="status"></p>
+
+      <p id="homeEmpty" class="card homeempty" hidden></p>
+      <div id="homeCols" class="homecols">
+        <section class="card" aria-labelledby="now-h"><h2 id="now-h">Now</h2><ul id="nowList" class="homelist"></ul></section>
+        <section class="card" aria-labelledby="next-h"><h2 id="next-h">Next</h2><ol id="nextList" class="homelist"></ol><a class="more" href="#/board/queue">See the whole queue</a></section>
+        <section class="card" aria-labelledby="done-h"><h2 id="done-h">Done today</h2><ul id="doneList" class="homelist"></ul></section>
+      </div>
     </div>
+  </div>
 
-    <div class="card pondcard home-only reveal" id="pond" aria-labelledby="pond-h">
-      <h2 id="pond-h">Agents in the pond</h2>
-      <div id="agents"></div>
-    </div>
-
-    <div class="card home-only" id="decisions" aria-labelledby="decisions-h">
-      <h2 id="decisions-h">Decisions</h2>
-      <div id="decisionsList"><p class="muted small">No decisions recorded yet.</p></div>
-    </div>
-
-    <div class="projects home-only" id="projects" aria-label="Projects"></div>
-
+  <section id="places">
     <div class="card" style="margin-top:20px" id="projPanel" hidden>
       <div class="row" style="margin-bottom:12px">
         <h2 style="margin:0" id="projTitle"></h2>
@@ -123,41 +143,8 @@
     </div>
   </section>
 
-  <aside class="home-only" aria-label="Secondary">
-    <div class="card idea" aria-labelledby="idea-h">
-      <h2 id="idea-h">Give the team an idea</h2>
-      <div class="row">
-        <select id="ideaProject" aria-label="Project"></select>
-        <input id="newName" placeholder="new project name (lowercase, e.g. habit-tracker)" aria-label="New project name" style="display:none">
-      </div>
-      <textarea id="ideaText" placeholder="Describe what you want. One line is fine: “Add dark mode”. The planner decides the details and splits big ideas into tickets."></textarea>
-      <div class="row">
-        <select id="ideaPriority" class="fit" aria-label="Priority"></select>
-        <label class="small"><input type="checkbox" id="ideaBug"> bug / hotfix</label>
-        <span class="muted small" id="ideaHint"></span>
-        <button class="primary" id="ideaSend">Send idea</button>
-      </div>
-    </div>
-
-    <div class="card" id="sweeps" aria-labelledby="sweeps-h" hidden>
-      <h2 id="sweeps-h">Test sweeps</h2>
-      <div id="sweepsList"></div>
-    </div>
-
-    <div class="card">
-      <h2>What happened</h2>
-      <div class="events" id="events"></div>
-    </div>
-    <div class="card">
-      <h2>Add an existing repository</h2>
-      <div class="idea">
-        <input id="addRepo" placeholder="/home/you/Code/github.com/you/project" aria-label="Repository path">
-        <div id="addDetect" class="small muted" style="margin:6px 0"></div>
-        <div class="row"><label class="fit small muted"><input type="checkbox" id="addMerge" style="width:auto" checked> koi merges by itself</label><button id="addBtn">Add</button></div>
-      </div>
-    </div>
-  </aside>
 </main>
+<footer class="foot"><a href="#/activity">Old pages</a><span id="ver"></span><span id="disk" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span></footer>
 
 <div class="drawer sheet" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle">
   <div class="hd"><strong id="dTitle" style="flex:1"></strong><button class="ghost" id="dClose" aria-label="Close">✕</button><i class="sheetprog" aria-hidden="true"></i></div>

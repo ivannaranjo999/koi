@@ -118,7 +118,7 @@ APPLIES_TO = {
     "billing.warn_at": "api", "ANTHROPIC_API_KEY": "api",
 }
 LABELS = {
-    "max_agents_total": "Agents at once (all projects)", "projects_root": "Projects folder", "dashboard": "Start dashboard",
+    "max_agents_total": "Agents at once (all projects)", "projects_root": "Projects folder", "new_project_tool": "AI tool for new projects", "dashboard": "Start dashboard",
     "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",
     "dashboard_lan": "Dashboard on the LAN", "dashboard_lan_bind": "LAN address", "dashboard_lan_hostname": "LAN host name",
     "dashboard_device_days": "Paired device days", "kai.model": "kAI model", "tick_seconds": "Seconds between ticks",
@@ -183,6 +183,9 @@ _GLOBAL = {
     "max_agents_total": ("int", "limits", "optional cap on agents at once across ALL projects; unset = no cap",
                          {"min": 1, "nullable": True}),
     "projects_root": ("path", "general", "where `koi project new` creates repositories", {}),
+    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi project add`, `koi project new` and the dashboard's forms propose, and take when they "
+                         "do not ask; empty = the one found on this machine, claude first. Existing projects keep their `tool`",
+                         {"choices": ("", *executors.project_names())}),
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),
     "dashboard_port": ("int", "general", "port of the web dashboard", {"min": 1, "max": 65535}),
     "dashboard_image": ("str", "general", "Docker image of the dashboard", {}),

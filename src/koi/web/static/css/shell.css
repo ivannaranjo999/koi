@@ -1,0 +1,57 @@
+/* ---------- top bar, footer and Phone dialog (T-477) ---------- */
+header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--hdr-bg);backdrop-filter:blur(6px)}
+.brand{display:flex;align-items:center;gap:8px;min-height:var(--tap);font-weight:700;font-size:18px;color:var(--text);text-decoration:none}
+.brand .koi-logo svg{display:block;width:28px;height:28px}
+.projsel{display:flex;min-width:0}
+.projsel select{min-height:var(--tap);min-width:120px;max-width:220px}
+button.status{flex:1 1 240px;min-width:0;min-height:var(--tap);border:0;background:none;text-align:left;font-weight:600;overflow-wrap:anywhere}
+button.status:disabled{opacity:1;cursor:default}
+.status::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--ok);margin-right:8px}
+.status.warn::before{background:var(--warn)}
+.status.bad::before{background:var(--bad)}
+.meters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--muted);min-width:0;overflow-wrap:anywhere}
+.meter{display:flex;align-items:center;gap:6px}
+.meter .bar{display:block;width:48px}
+.controls{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
+.controls>*{min-height:var(--tap)}
+.controls .btn{display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card2);color:var(--text);text-decoration:none}
+.controls .btn:hover{border-color:var(--koi)}
+.controls .btn[aria-current=page]{border-color:var(--koi);color:var(--koi-ink)}
+.lanbadge{margin-left:4px;font-size:11px;border-color:var(--ok-line);color:var(--ok)}
+.oldnav{display:flex;flex-wrap:wrap;gap:6px}
+.oldnav a{display:inline-flex;align-items:center;min-height:var(--tap);padding:0 14px;border-bottom:3px solid transparent;color:var(--muted);text-decoration:none}
+.oldnav a[aria-current=page]{color:var(--text);border-color:var(--koi);font-weight:600}
+.foot{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 24px;font-size:12px;color:var(--muted)}
+.foot a{display:inline-flex;align-items:center;min-height:var(--tap)}
+.foot span{align-self:center}
+
+.phonedlg{width:min(480px,calc(100vw - 24px));max-height:90dvh;padding:16px;overflow-y:auto}
+.dlghd{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dlghd h2{margin:0}
+.dlghd button{min-width:var(--tap);min-height:var(--tap)}
+.phone button{min-height:var(--tap)}
+.phonetoggle{display:flex;gap:10px;align-items:center;min-height:var(--tap);font-weight:600}
+.phonetoggle input{flex:none;width:20px;height:20px;accent-color:var(--koi)}
+.phonesub{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:16px 0 8px}
+.pcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:.15em;font-weight:700;text-align:center;padding:10px;border:1px dashed var(--koi);border-radius:12px;margin:12px 0 4px}
+.pairrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0}
+/* a QR code needs pure white behind it to scan, so div.qr keeps #fff on purpose */
+div.qr{background:#fff;border-radius:10px;padding:8px;width:200px;height:200px;flex:0 0 auto}
+div.qr svg{display:block;width:184px;height:184px}
+.devtab{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:10px;overflow-wrap:anywhere}
+.devtab th,.devtab td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+
+@media (max-width:640px){
+  header{position:static;padding:8px 12px;gap:6px 10px}
+  .projsel{flex:1 1 0}
+  .projsel select{width:100%;max-width:none}
+  button.status{flex-basis:100%;order:1;padding-left:0}
+  .meters{order:2;flex-basis:100%}
+  .controls{order:3;width:100%;margin-left:0}
+  .controls{gap:4px}
+  .controls>*{flex:1 0 auto;padding:6px 4px;font-size:13px}
+  .lanbadge{padding:0 4px;margin-left:2px}
+  .controls>.themebtn{flex:0 0 auto}
+  .brand span:not(.koi-logo){display:none}
+  .foot{padding:10px 12px}
+}

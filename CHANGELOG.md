@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+## v0.12.3 (2026-12-24)
+
+- Everything the old dashboard pages do now has a command that needs no editor: `koi workflow set --from FILE` and `koi workflow show --yaml`, `koi role show NAME` and `koi role set NAME --from FILE` (`-` = standard input), `koi logs --list`, `koi show summary`; `koi show release` also lists the tickets that wait for a release. kAI can use them all (T-476).
+- Dashboard: Home is now an idea box, "Needs you" (answered in place), Now, Next and Done today with proof pictures, and a "New project" question. The digest, agent, decision, project, test sweep and "What happened" cards and "Add an existing repository" left Home: use `koi digest`, `koi show`, `koi job show`, `koi project ls` and `koi project add`.
+
+- Agents can propose house rules (`house_rules_proposed` in `result.json`) when they see the same mistake in several places. A proposal is a `RULES` row in `koi todo`, `koi status` and the dashboard, with one notification; `koi todo apply RULES NAME` accepts it and `koi todo done RULES NAME` dismisses it for good. Nothing becomes a rule without your yes (docs/roles.md#house-rules) (T-472).
+- README quick start and docs/getting-started.md show the first run with Claude, Codex and your own model side by side, and say that only kAI needs Claude. A new end-to-end test plays a newcomer with only codex and one with only claude, from `install.sh` to a done ticket (T-504).
+- `koi system tool` (run by `install.sh`) creates `~/.koi/config/secrets.env` when it is missing, so the login step it prints names a file that exists before the first project (T-504).
+- Dashboard: *Add an existing repository* and *New project* ask which AI tool the project uses, with the one found on the machine koi runs on chosen, also when the dashboard runs in Docker; local-ai asks for its model and server address (T-503).
+- Dashboard: new top bar (project, status sentence, usage, pause/resume, stop, Phone, Board, kAI, theme) instead of the side navigation; Home and Board are the places and use the full width; phone pairing moved to a Phone dialog; Activity, Insights and Settings are under "Old pages" (T-477).
+- Internal: a scan without AI that lists often changed files, files growing past the size limit and functions that look built twice (`koi.archscan`), as a starting point for a coming weekly architecture review; nothing runs it yet (T-473).
+- `install.sh` asks which AI tool you use (claude, codex or local-ai; the one found on the machine is the default), builds the agent image with it and shows its login step. Without a question: `KOI_TOOLS=codex,claude` or `curl ... | sh -s -- --tool codex`. The new command `koi system tool` shows or changes the choice. Upgrades ask nothing on a machine with a saved choice or projects, and the image keeps its tools (T-502).
+- `koi init`, `koi project add` and `koi project new` ask which AI tool the project uses (claude, codex or local-ai; the one found on this machine is the default) and save it. New flags `--tool`, `--local-model` and `--local-url`, and a machine-wide setting `new_project_tool`. A project on another tool is set up without kAI unless a Claude credential is already set. Existing projects keep their tool (T-500).
+- House rules per project: `koi rule add NAME "TEXT"` (also `ls`, `edit`, `rm`) keeps a short list of rules every change must follow. Every agent reads them, and the reviewer sends a change that breaks one back with the rule's name in the ticket log (docs/roles.md#house-rules) (T-471).
+- `koi doctor` and the NEXT STEPS of `koi init` check and name only the AI tools the project uses: a codex or local-ai project gets no Claude warnings and is told how to log in to, install or start its own tool. A missing CLI or login of the project's own tool now fails the doctor (T-501).
+
 ## v0.12.2 (2026-12-24)
 
 - Wording: help, settings help and docs say AI tool / agent / model where the text is not about Claude; a failed login of a run on another tool (codex, local-ai) names that tool (T-433).

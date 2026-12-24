@@ -26,6 +26,12 @@ silently drops the start of the prompt. Raise it with `OLLAMA_CONTEXT_LENGTH=327
 environment of the Ollama server.
 
 ## 2. Tell koi
+For a new project, in its repository (the [first run](getting-started.md#first-run-claude-codex-or-your-own-model) next to
+Claude and Codex):
+```sh
+koi init --tool local-ai --local-model qwen2.5-coder:14b    # --local-url for a server at another address
+```
+For an existing project:
 ```sh
 koi config set local.model qwen2.5-coder:14b
 ```
@@ -63,7 +69,8 @@ Limit the runs per day, fallback runs included, with `tool_limits: {local-ai: {r
 | `local AI from containers` | Docker runner: asks again from inside the agent image | see the next section |
 | `local AI prompt` | sends a tiny prompt, up to 60 s because the model may have to load | use a smaller model, or update a server that does not offer `/v1/responses` |
 
-These are warnings; they never make `koi doctor` fail. koi's own hourly health scan runs the first three only, so it never
+These are warnings; they never make `koi doctor` fail. NEXT STEPS of `koi init` names the server and the model when the
+server does not answer or lacks the model. What does fail for a project whose `tool` is `local-ai`: no `codex` CLI. koi's own hourly health scan runs the first three only, so it never
 loads a model. A working prompt does not prove that the model is good enough, only that it answers.
 
 ## Docker on Linux

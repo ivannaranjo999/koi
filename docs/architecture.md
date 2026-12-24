@@ -13,6 +13,7 @@
 | `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store (partly re-exported by `ops.py`) |
 | `agent_output.py` | checks of files an agent wrote (planner ticket files) before koi acts on them; no engine import |
 | `broken_tickets.py` | ticket files koi cannot use: `BrokenTicket` (file, line, error, its fix), `BrokenTicketError`, the header/id/file name check; `Board` calls it when it reads a file |
+| `archscan.py`, `archtwins.py` | starting points for an architecture review, no AI: changed and growing files at a git revision and the capped markdown report; pairs of functions that look built twice (Python by syntax tree, JS/TS by name; pure). Hints only, nothing calls it yet |
 | `check_reuse.py` | when a passed full check still counts after branches moved, and the one file-overlap rule (git only, no engine import) |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
 | `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |
@@ -42,9 +43,12 @@
 | `remote_data_jobs.py`, `remote_data_doctor.py` | the fetches of `data.remote` as jobs and Needs you rows (reads state, queues requests); their `koi doctor` warnings |
 | `engine_parts/remote_fetch.py`, `remote_data.py`, `remote_data_config.py` | `RemoteFetchMixin.remote_data_tick`: starts and follows the fetches of `data.remote` (with `deploy_process.py`); state, requests, what is due and the swap of the copies; the setting |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
+| `first_tool.py`, `tool_offer.py` | which AI tool a new project gets; the same choice through state.json and the request file for the dashboard |
 | `tool_update.py`, `tool_smoke.py`, `tool_versions.py` | the weekly job that updates the agent CLIs in the image: build, swap and last result; the check of the new image; packages, pins and the npm registry |
 | `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
 | `kai/` | the kAI assistant: its home `~/.koi/kai` (`home.py`, `permissions.py`), setup mode for `koi init` (`setup.py`, `setup_prompt.md`; the command's flow is `commands/init_cmd.py`), the `koi-kai` container (`container.py`), what it can see (`mounts.py`), the check from inside (`guard.py`) its start script (`session.sh`, `tmux.conf`), and the `koi` command inside it: what works there (`inside.py`) and its `koi doctor` (`doctor.py`) and the terminal server on a unix socket (`term.py`, WebSocket frames in `ws.py`), and starting it for the dashboard (`requests.py`; the endpoint is `web/api_kai.py`), see [kAI](kai.md) |
+| `house_rules.py` | the project's house rules: read, add, edit, remove, the copy for one run (`ctx/house-rules.md`), the names a review may report (`koi rule` is `commands/rule_cmd.py`) |
+| `rule_proposals.py` | house rules agents propose (`house_rules_proposed` in result.json): check, store (one state key each), accept, dismiss; `commands/rules_todo.py` is their part of `koi todo` |
 | `knowledge.py`, `knowledge_doctor.py` | notes from outside the repo that agents read first (`knowledge.sources`): parse, choose and copy for one run; `koi doctor` warnings |
 | `brainmaint.py`, `brainpaths.py`, `mdcode.py` | brain checks and fixes without AI; new path of a moved file from git; markdown without its code (pure) |
 | `mcp_cli.py`, `mcp_assign_cli.py`, `mcp_import_cli.py` | `koi mcp`: shared helpers, dispatch and add/edit/remove; `assign`; `import` (the last two call the shared helpers as `mcp_cli._x`) |

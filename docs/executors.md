@@ -11,8 +11,10 @@ dashboard's Workflow page for one stage. The dropdowns list `executors.project_n
 The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):
 `koi system image build --tools claude,codex`. The image gets a `koi.tools` label so `koi update` rebuilds with the same
 list. The tools come from config: every enabled project's `tool`, `fallback_tool` and stage `tool` (`src/koi/image_tools.py`),
-always joined with the tools the image already has, so a rebuild never drops one. Without `--tools`, `image build` uses
-that list and prints `tools: claude,codex (from config)`. When config needs a tool the image lacks, the `image_rebuild`
+always joined with the tools the image already has, so a rebuild never drops one. The first build has no image to join
+with: it installs only the chosen tools and what the projects need, and claude when that names nothing. kAI needs claude
+in the image. Without `--tools`, `image build` uses that list plus the setting `new_project_tool` and the tools in the
+variable `KOI_TOOLS` (`install.sh` sets it), and prints `tools: claude,codex (from config)`. When config needs a tool the image lacks, the `image_rebuild`
 idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi system image build --tools claude,codex`. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
 `src/koi/agent_image/Dockerfile` and its name to `IMAGE_TOOLS` in `runners/docker.py`; one that runs on another
 tool's CLI (`local-ai` on codex) goes in `CLI_OF` in `image_tools.py`. A user image set in
@@ -91,6 +93,19 @@ A cap holds only that tool's runs, and the reason starts with the tool's name (`
 A project that uses claude nowhere (`tool`, `fallback_tool`, a stage's `tool`) never reads `/usage` and never pauses for
 it, also with `billing.mode: subscription`. Changing the tool while koi runs takes effect at the next tick.
 In a project that mixes tools, Claude's gate pauses only the claude stages, and the pause names Claude.
+
+## What `koi doctor` checks per tool
+`koi doctor` and the NEXT STEPS of `koi init` / `koi project add` name only the tools a project uses: its `tool`,
+`fallback_tool` and each stage's `tool`. Docker, image and git checks are for everyone.
+
+| tool | checks | step when it is missing |
+| --- | --- | --- |
+| claude | CLI (local runner), `CLAUDE_CODE_OAUTH_TOKEN` or with api billing `ANTHROPIC_API_KEY`, `/usage` with a subscription | `claude setup-token`, or an API key |
+| codex | `codex` on PATH or in the agent image, a login | `codex login`, or `OPENAI_API_KEY` in `~/.koi/config/secrets.env` |
+| local-ai | `codex` as above, then the [server and model](local-ai.md#4-check-it) | start the server, set `local.base_url` and `local.model` |
+
+A missing CLI or login of `codex` or `local-ai` fails the doctor when it is the project's `tool`; when only a stage or the
+fallback uses it, it is a warning. The image is not searched for a CLI while Docker or the image itself is missing.
 
 ## codex specifics
 `codex exec --json --skip-git-repo-check --sandbox workspace-write --add-dir <root>/out -C <root>/repo --model <model> -`.

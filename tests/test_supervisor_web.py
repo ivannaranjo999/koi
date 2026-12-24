@@ -205,7 +205,6 @@ def test_page_uses_inline_svg_koi_not_fish_emoji(web):
     assert "\U0001F41F" not in html  # the fish emoji renders differently per OS
     brand = html[html.index('class="brand"'):html.index("</div>", html.index('class="brand"'))]
     assert "<svg" in brand and 'aria-hidden="true"' in brand
-    assert "FISH_SVG" in html and "pondFish(" in html  # agents in the pond are inline SVG koi
     assert "http://" not in html.replace("http://www.w3.org/2000/svg", "") and "https://" not in html
 
 
@@ -544,10 +543,10 @@ def test_disk_walk_does_not_follow_symlinks_and_survives_missing_paths(home, tmp
     assert srv._tree_bytes(tmp_path / "does-not-exist") == 0
 
 
-def test_header_shows_size_next_to_meters(web):
+def test_footer_shows_size(web):
     html = call(web + "/")[1] + call(web + "/app.js")[1]
     assert 'id="disk"' in html and 'title="Size of ~/.koi' in html
-    assert html.index('id="meters"') < html.index('id="disk"') < html.index('id="stopall"')
+    assert html.index('<footer class="foot">') < html.index('id="disk"') < html.index("</footer>")
     assert "function bytes(n)" in html
 
 

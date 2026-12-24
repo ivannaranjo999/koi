@@ -12,7 +12,7 @@ from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts,
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
-from koi import executors, gitops, local_ai, prompts, role_shell
+from koi import executors, gitops, house_rules, local_ai, prompts, role_shell
 from koi import pause as pause_mod, paths, proof
 from koi.executors import credentials
 from koi.board import Ticket
@@ -215,12 +215,13 @@ class RunStartMixin:
             if tool != "command":
                 (ctx / "system.md").write_text(prompts.system_prompt(
                     stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
-            has_data, notes = False, []
+            has_data, notes, has_rules = False, [], False
             if tool != "command":
                 spec.mounts, has_data = mounts.for_run(self.cfg, workdir, root,
                                                        lambda kind, msg: self.store.event(kind, msg, t.id),
                                                        remote_data.copies(self.cfg, self.store))
                 notes = knowledge.for_run(self.cfg, workdir, lambda kind, msg: self.store.event(kind, msg, t.id))
+                has_rules = house_rules.for_run(self.cfg, ctx, lambda kind, msg: self.store.event(kind, msg, t.id))
                 spec.read_dirs = [knowledge.FOLDER] if notes else []
             spec.app_command, spec.app_url = app_service.for_run(
                 self.cfg.runner, tool, lambda kind, msg: self.store.event(kind, msg, t.id))
@@ -229,7 +230,8 @@ class RunStartMixin:
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
-                                    knowledge=notes, has_data=has_data, data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
+                                    knowledge=notes, house_rules=has_rules, has_data=has_data,
+                                    data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
                                     app_url=spec.app_url if spec.app_command else None,
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),

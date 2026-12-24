@@ -12,7 +12,6 @@ import argparse
 import textwrap
 from pathlib import Path
 from koi import __version__
-from koi import workflow as w
 from koi.board import STATUSES
 from koi import cli
 from koi.commands.cli_help import _TopHelp, _verbs, _with_verbs
@@ -22,22 +21,22 @@ from koi.commands.argsets import (  # noqa: F401
     _args_ci_check,
     _args_goal,
     _args_image,
-    _args_init,
+    _args_init, _args_tool,
     _args_issues,
     _args_jobs,
     _args_move,
     _args_new,
     _args_queue,
+    _args_role, _args_rule,
     _args_service,
     _args_skills,
-    _args_status,
+    _args_status, _args_system_tool,
     _args_todo,
     _args_uninstall,
-    _args_why,
+    _args_why, _args_workflow,
     _BRAIN_DESC,
     _CI_DESC,
-    _SERVICE_DESC,
-    _UNINSTALL_DESC,
+    _SERVICE_DESC, _TOOL_DESC, _UNINSTALL_DESC,
 )
 
 
@@ -113,14 +112,17 @@ def _build_parser() -> argparse.ArgumentParser:
     s.set_defaults(fn=cli.cmd_ls)
 
     s = add("show", "show a ticket, its latest decisions, handoff and runs",
-            epilog="`koi show release` shows the latest release decisions. " + cli.HINT)
-    s.add_argument("id", nargs="?")
+            epilog="`koi show release` shows what waits for a release and the latest release decisions, "
+                   "`koi show summary` the project summary agents read. " + cli.HINT)
+    s.add_argument("id", nargs="?", help="ticket id, release or summary")
     s.add_argument("-n", "--decisions", dest="limit", type=int, default=5, metavar="N",
                    help="how many decisions (default 5)")
     s.set_defaults(fn=cli.cmd_show)
 
     s = add("logs", "readable transcript of a run (run number or ticket id)", epilog=cli.HINT)
     s.add_argument("target", nargs="?", help="run number or ticket id (a list of recent runs is shown when missing)")
+    s.add_argument("--list", action="store_true", help="only list recent runs (of TARGET when it is a ticket id), without asking")
+    s.add_argument("-n", "--limit", type=int, default=15, metavar="N", help="--list: how many runs (default 15)")
     s.set_defaults(fn=cli.cmd_logs)
 
     s = add("edit", "change a ticket's priority, kind, title or status",
@@ -154,7 +156,9 @@ def _build_parser() -> argparse.ArgumentParser:
                    "Rows of ticket DATA are data paths for agents: koi todo show DATA A1 | koi todo apply DATA A1 --only 1,3 "
                    "| koi todo done DATA R2 (skip, never asked again). "
                    "A failed deploy is a row of ticket DEPLOY: koi todo show DEPLOY dev | koi todo done DEPLOY dev (dismiss) | "
-                   "koi job run deploy-dev (again). A failed fetch of data.remote is DATA F-NAME (show, done; again: koi job run data-NAME). "
+                   "koi job run deploy-dev (again). A house rule an agent proposes is a row of ticket RULES: koi todo apply RULES NAME "
+                   "(accept: adds the rule) | koi todo done RULES NAME (dismiss, never asked again). "
+                   "A failed fetch of data.remote is DATA F-NAME (show, done; again: koi job run data-NAME). "
                    "Planner questions: koi todo answer T-12 Q1 \"keep it\" | koi todo answer T-12 Q1 (asks, Enter takes "
                    "the default) | koi todo answer T-12 --defaults. A question that `waits` holds its ticket until you "
                    "answer; one that `goes on` does not. Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
@@ -174,8 +178,9 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--verify", help="add: test command run on merged code before pushing")
     s.add_argument("--runner", choices=["docker", "local"], help="add: default docker if it is running, else local")
     s.add_argument("--branch", help="add: release branch name (default: detected)")
+    _args_tool(s)
     s.add_argument("--billing", choices=["subscription", "api"], default="subscription", help=argparse.SUPPRESS)
-    s.add_argument("-y", "--yes", action="store_true", help="add: don't ask, accept the detected defaults")
+    s.add_argument("-y", "--yes", action="store_true", help="don't ask, accept the detected defaults")
     s.set_defaults(fn=_with_verbs(cli.cmd_project, {"ls": "list"}))
 
     from koi import settings as settings_mod
@@ -207,28 +212,17 @@ def _build_parser() -> argparse.ArgumentParser:
                    help="get/set/unset: this project's level (same as -p NAME)")
     s.set_defaults(fn=_with_verbs(cli.cmd_config, {"ls": "list"}))
 
-    s = add("workflow", "show, edit or switch the project's pipeline (stages)",
+    s = add("workflow", "show, set, edit or switch the project's pipeline (stages)",
             epilog="The workflow lives in the project file (`workflow:`); see `koi config path`.")
-    s.description = ("The stages a ticket goes through. `show` prints them and whether they are valid; "
-                     "`edit` opens the workflow in $VISUAL/$EDITOR and writes it only when valid; "
-                     "`preset NAME` switches to a preset. Removing a stage that tickets sit in is refused "
-                     "unless --move-to STAGE names a stage that stays; the tickets then move, with a log line. "
-                     "Nothing is deleted, and nothing changes while the engine runs one of those tickets.")
-    s.add_argument("action", nargs="?", choices=["show", "edit", "preset"])
-    s.add_argument("arg", nargs="?", metavar="NAME", choices=w.PRESETS, help="preset name (for preset only)")
-    s.add_argument("--move-to", metavar="STAGE", help="edit/preset: where tickets in a removed stage go")
-    s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
-    s.add_argument("--tool", metavar="NAME",
-                   help="edit --stage ID: the stage's agent tool (e.g. claude, codex); `default` = the project's tool")
-    s.set_defaults(fn=cli.cmd_workflow)
+    _args_workflow(s)
 
-    s = add("role", "list and override agent role prompts for this project",
+    s = add("role", "list, show and override agent role prompts for this project",
             epilog="Overrides live in ~/.koi/projects/<n>/roles/NAME.md; a new NAME makes a custom role. "
                    "Agents of a role read the file on their next run.")
-    s.add_argument("action", choices=_verbs(["ls", "edit", "diff", "reset"], {"ls": "list"}))
-    s.add_argument("name", nargs="?", metavar="NAME", help="role name (not for ls): letters, digits, - and _")
-    s.add_argument("--yes", action="store_true", help="reset: also delete a custom role (one with no built-in)")
-    s.set_defaults(fn=_with_verbs(cli.cmd_role, {"ls": "list"}))
+    _args_role(s)
+
+    _args_rule(add("rule", "the project's house rules: every agent follows them, the reviewer checks each change",
+                   epilog='Example: koi rule add one-text-builder "One function builds each user-facing text."'))
 
     mcp_verbs = ["ls", "add", "edit", "rm", "enable", "disable", "assign", "import", "test", "status", "usage"]
     s = add("mcp", "manage the MCP servers agents may use",
@@ -330,9 +324,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
     # ---------------------------------------------------------------- system
     _args_init(add("init", "set up koi for a git repository", description=(
-        "Set up koi for a git repository, also an empty one. In a terminal koi registers it with what it detects and "
-        "opens kAI, which sets up the rest with you in a chat. When kAI cannot start (no Docker, no Claude login), "
-        "koi asks a few questions instead. With --yes, --no-input or without a terminal: no questions and no AI.")))
+        "Set up koi for a git repository, also an empty one. In a terminal koi asks for the AI tool and opens kAI, which "
+        "sets up the rest with you in a chat. When kAI cannot start (no Docker), or the project uses another tool than "
+        "claude and no Claude credential is set, koi asks a few questions instead. With --yes, --no-input or without a "
+        "terminal: no questions and no AI.")))
 
     s = add("release", "release the work branch: version bump, changelog, tag, push")
     s.description = ("Merge release-branch hotfixes back, bump the version (from CHANGELOG.md "
@@ -351,11 +346,12 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="install this version (tag vX.Y.Z)")
     s.set_defaults(fn=cli.cmd_update)
 
-    s = add("system", "machine-level commands: service, image, brain, issues, ci-check, uninstall")
+    s = add("system", "machine-level commands: service, image, tool, brain, issues, ci-check, uninstall")
     sys_sub = s.add_subparsers(dest="system_cmd", metavar="COMMAND", required=True, parser_class=cli._KoiParser)
     _args_service(sys_sub.add_parser("service", help="start koi at login (Linux systemd user service)",
                                      description=_SERVICE_DESC))
     _args_image(sys_sub.add_parser("image", help="build the agent image", description="Build the agent image."))
+    _args_system_tool(sys_sub.add_parser("tool", help="the AI tool of new projects and its login step", description=_TOOL_DESC))
     _args_brain(sys_sub.add_parser("brain", help="brain upkeep without AI: `koi system brain maintain`",
                                    description=_BRAIN_DESC))
     _args_issues(sys_sub.add_parser("issues", help="issue mirror: `sync` pushes every ticket to the git host's issues now",
@@ -390,5 +386,3 @@ def _build_parser() -> argparse.ArgumentParser:
 
     cli._SUBS.update({k: v for k, v in sub.choices.items() if k not in cli._SUBS})
     return p
-
-

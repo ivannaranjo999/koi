@@ -7,7 +7,7 @@ const sinceNodes = (before, ts) => [before, el("time",{datetime:ts, title:fmtTim
 
 // One question. onAnswered(message) runs after koi stored the answer; inTicket leaves out the ticket link.
 function questionRow(q, {inTicket=false, onAnswered=null}={}){
-  const key = qKey(q), name = `${q.ticket} ${q.id}`;
+  const key = qKey(q), name = q.title || q.ticket;
   const send = async body => {
     const off = [...row.querySelectorAll("button,input")]; off.forEach(x=>{ x.disabled = true; });
     const r = await act(`/api/questions/${encodeURIComponent(q.ticket)}/${encodeURIComponent(q.id)}/answer`, {project:q.project, ...body});
@@ -33,9 +33,10 @@ function questionRow(q, {inTicket=false, onAnswered=null}={}){
   }
   const row = el("div",{class:"na question","data-q":key},
     el("div",{class:"head"},
-      inTicket ? el("b",{}, q.id) : [el("a",{href:"#",title:q.title||"",onclick:e=>{ e.preventDefault(); openTicket(q.project, q.ticket); }}, q.ticket), el("span",{class:"muted small"}, `${q.project} · ${q.id}`)],
+      inTicket ? el("b",{}, q.id) : [el("span",{class:"kind"}, "Question"), el("span",{class:"muted small"}, q.project)],
       q.waiting_since ? el("span",{class:"tag warn"}, ...sinceNodes("waits for you since ", q.waiting_since))
         : q.kind==="go" ? el("span",{class:"tag",title:"Work does not wait: koi uses the default until you answer"}, "goes on with the default") : null),
+    inTicket ? null : titleLink(q.project, q.ticket, q.title),
     el("p",{class:"qtext"}, q.text),
     q.yes_no && q.default && def!=="yes" && def!=="no" ? el("p",{class:"why"}, `Default: ${q.default}`) : null,
     controls);

@@ -82,24 +82,24 @@ PAIR = (server.STATIC / "pair.html").read_text()
 QR_JS = (server.STATIC / "qr.js").read_text()
 
 
-def test_header_badge_and_turn_off_link_come_from_api_lan():
+def test_bar_marks_lan_access_and_the_dialog_switches_it():
     assert 'id="lan" class="pill lanbadge" hidden' in HTML
     assert 'api("/api/lan")' in HTML and "LAN: " in HTML
-    # the turn-off link only on the local page, and it writes dashboard_lan through the settings API
-    assert "LOCAL_PAGE ? el(\"button\"" in HTML and "turn off" in HTML
+    # the dialog writes dashboard_lan through the settings API
     assert 'changes:{dashboard_lan:on}' in HTML and 'api("/api/settings"' in HTML
 
 
-def test_phone_access_card_pairs_shows_qr_countdown_and_device_table():
-    assert 'id:"phoneCard"' in HTML and "Phone access" in HTML  # built by JS, see phoneCard()
+def test_phone_dialog_pairs_shows_qr_countdown_and_device_table():
+    assert '<dialog id="phoneDlg"' in HTML and 'aria-labelledby="phoneH"' in HTML
+    assert "dlg.showModal()" in HTML and '$("#phoneBtn").focus()' in HTML  # focus in; back on close
     assert "phoneToggle" in HTML and "setLan(e.target.checked)" in HTML
     assert 'api("/api/devices/pair-code"' in HTML and "Pair a phone" in HTML
     assert "KoiQR.encode(" in HTML and '<script src="/qr.js"></script>' in HTML
     assert "timerText()" in HTML and "Expires in" in HTML
     assert "relEl(isoOf(d.last_seen))" in HTML and "Revoke all" in HTML
     assert 'api("/api/devices")' in HTML and "/revoke-all" in HTML
-    # the card is for the local page only; a phone never sees device management
-    assert 'if (LOCAL_PAGE) kids.push(phoneCard());' in HTML
+    # device management is for the local page only; a phone only reads where to do it
+    assert "LOCAL_PAGE ? phoneParts()" in HTML and "works on the computer koi runs on" in HTML
 
 
 def test_pair_page_is_mobile_and_talks_to_the_pairing_api():
@@ -124,7 +124,8 @@ def test_phone_media_query_widens_targets_and_scrolls_the_board():
     block = css[start:css.index("\n}\n", start)]
     assert "min-height:44px" in block
     assert "scroll-snap-type:x mandatory" in block and "scroll-snap-align:start" in block
-    assert ".drawer{width:100%" in block and "header{" in block
+    assert ".drawer{width:100%" in block
+    assert "header{position:static" in css[css.index("@media (max-width:640px)"):]
     assert ".tabs{flex-wrap:wrap}" in block
 
 

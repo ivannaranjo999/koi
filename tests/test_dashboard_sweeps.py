@@ -26,8 +26,3 @@ def test_latest_per_branch_with_trend(web, home):
         ("webby", "bbb2222", True, ["t::flaky"], [], 12.5)
     assert [t["duration_s"] for t in m["trend"]] == [10.0, 12.5]
     assert len(by["dev"]["trend"]) == 1
-
-
-def test_index_has_panel(web, home):
-    code, body = call(f"{web}/")
-    assert 'id="sweeps"' in body and "loadSweeps" in call(f"{web}/app.js")[1]

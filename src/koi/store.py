@@ -381,3 +381,8 @@ class Store(McpStoreMixin, DamageStoreMixin):
                 (key, value),
             )
         self.db.commit()
+
+    def state_prefix(self, prefix: str) -> dict[str, str]:
+        """Every key that starts with `prefix`, with its value. substr, not LIKE: "_" is a LIKE wildcard."""
+        return dict(self.db.execute("SELECT key, value FROM state WHERE substr(key, 1, ?) = ? ORDER BY key",
+                                    (len(prefix), prefix)).fetchall())

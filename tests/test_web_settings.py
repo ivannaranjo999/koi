@@ -38,7 +38,7 @@ def test_places_on_items_and_detected_origin_t426(web, tmp_path):
     assert [x["id"] for x in p["places"]] == ["commands", "gates", "rules", "data", "knowledge", "tools", "koi"]
     assert [x["title"] for x in p["places"]][-1] == "How koi runs"
     empty = {x["id"]: x["empty"] for x in p["places"]}
-    assert empty["rules"].startswith("none yet") and empty["commands"] is None
+    assert "koi rule add NAME TEXT" in empty["rules"] and empty["commands"] is None
     by = {s["key"]: s for s in p["settings"]}
     assert all(s["place"] in empty for s in p["settings"])
     assert by["commands.check"]["place"] == "commands" and by["git.auto_merge"]["place"] == "gates"
@@ -188,7 +188,7 @@ def test_origin_and_override_three_levels(web):
 
 
 def test_settings_view_markup_t260():
-    """T-260: plain label first, raw key in a Details line, saved state, confirms, phone card last, 44px targets."""
+    """T-260: plain label first, raw key in a Details line, saved state, confirms, 44px targets."""
     from pathlib import Path
     static = Path(__file__).resolve().parents[1] / "src" / "koi" / "web" / "static"
     html = page_source()
@@ -199,8 +199,8 @@ def test_settings_view_markup_t260():
     assert "confirm(`Clear " in field
     render = html[html.index("function renderSettings"):html.index("async function saveSettings")]
     assert 'id:"setState",role:"status"' in render
-    assert render.index('kids.push(el("div",{class:"setfoot"}') < render.index("kids.push(phoneCard())")
-    assert "if (!confirm(`Sign out " in html[html.index("async function revokeOne"):]
+    assert "phoneCard" not in html  # phone access is the top bar's dialog now (T-477)
+    assert "if (confirm(`Sign out " in html[html.index("async function revokeOne"):]
     assert "body[data-place=settings] #projPanel{height:auto" in css
     assert ":is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance) :is(button,select,input" in css
     assert "min-height:var(--tap)" in css

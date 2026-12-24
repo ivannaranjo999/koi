@@ -10,11 +10,11 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, activities, autoideas, config as config_mod, depgraph, gates, gitops, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, workflow as workflow_mod
+from koi import __version__, activities, autoideas, config as config_mod, depgraph, gates, gitops, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, tool_offer, workflow as workflow_mod
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
-from koi.web import common
+from koi.web import api_home, common
 from koi.web.api_gates import gate_row, waiting_counts
 from koi.web.api_questions import question_rows, waiting_since
 from koi.web.common import _now, ApiError, _iso_local, _part, read_state
@@ -235,7 +235,7 @@ def overview() -> dict:
              "missing_tools": miss}
     return {"version": __version__, "image": image, "supervisor": state.get("supervisor"), "usage": state.get("usage"),
             "gate": state.get("gate"), "gate_info": gi, "gate_line": ops.gate_text(gi, with_resume=False, with_setting=False, raw=True), "speed": speed,
-            "projects": projects, "requests": results, "disk": disk_usage(),
+            "projects": projects, "requests": results, "disk": disk_usage(), "ai_tools": tool_offer.offer(state),
             "pending_requests": len(list(requests_dir().glob("*.json"))) if requests_dir().exists() else 0}
 
 
@@ -295,7 +295,7 @@ def project_detail(name: str) -> dict:
     return {"name": name, "release": release_info(cfg, store, board),
             "broken": [broken_row(b) for b in board.broken()],
             "columns": board_columns(cfg), "tickets": rows, "deps": depgraph.analyze(rows),
-            "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
+            "done_today": api_home.done_today(name, tickets), "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
             "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
 
 

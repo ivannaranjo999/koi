@@ -20,7 +20,7 @@ idea ──► builder ──► diff review ──► merge (checks run) ──
 curl -fsSL https://raw.githubusercontent.com/ivannaranjo999/koi/main/install.sh | sh
 ```
 
-Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents run in it). `install.sh` installs the latest release (the highest `vX.Y.Z` tag; `main` if there are none) with `uv tool`, else `pipx`, else a private venv, builds the agent image if Docker works, and runs `koi doctor`. No sudo. Run it again to upgrade; it is safe to repeat. Overrides: `KOI_HOME` (default `~/.koi`), `KOI_REPO`, `KOI_VERSION` (e.g. `0.3.0`), `KOI_INSTALLER` (`uv`, `pipx` or `venv`).
+Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents run in it). `install.sh` installs the latest release (the highest `vX.Y.Z` tag; `main` if there are none) with `uv tool`, else `pipx`, else a private venv, asks which AI tool you use (`claude`, `codex` or `local-ai`; Enter takes the one found on your machine) and shows its login step, builds the agent image with it if Docker works, and runs `koi doctor`. No sudo. Run it again to upgrade; it is safe to repeat. Overrides: `KOI_HOME` (default `~/.koi`), `KOI_REPO`, `KOI_VERSION` (e.g. `0.3.0`), `KOI_INSTALLER` (`uv`, `pipx` or `venv`), `KOI_TOOLS` (e.g. `codex` or `codex,claude`: no question, the first is for new projects, all go into the agent image). `curl ... | sh -s -- --tool codex` does the same as `KOI_TOOLS` and wins over it.
 
 **What goes where:** the program lives in the tool environment (uv/pipx, or `~/.koi/venv` with `~/.local/bin/koi` linking to it); your data (projects, tickets, run history, `.env` tokens) lives in `~/.koi` (see [Where koi keeps things](docs/storage.md)); `~/.koi/state/install.json` records how koi was installed. The repository is not needed afterwards: delete the clone if you used one. If `~/.local/bin` is not on your `PATH`, the script says so and prints the line to add. See [Update](docs/getting-started.md#update) and [Uninstall](docs/getting-started.md#uninstall).
 
@@ -28,8 +28,18 @@ Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents 
 
 ## Quick start
 
+First give koi the AI you use; you need only one of them:
+
+| Your AI | Set it up once |
+|---|---|
+| **Claude** (subscription) | run `claude setup-token`, then paste the token after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env` |
+| **Codex** | run `codex login`, or add `OPENAI_API_KEY=...` to `~/.koi/config/secrets.env` |
+| **Your own model** | `ollama pull qwen2.5-coder:14b`, then `koi config set local.model qwen2.5-coder:14b --global` ([local AI](docs/local-ai.md)) |
+
+Then, whichever you chose:
+
 ```sh
-claude setup-token                # subscription: you'll paste this token into ~/.koi/config/secrets.env
+koi system tool                   # shows your choice and its login step; `koi system tool codex` changes it
 koi project new habit-tracker --idea "A web app to track daily habits with streaks"
 #   or, in your own repo (an empty one works too):  cd ~/Code/your-project && koi init
 koi up -d                         # starts every project + the dashboard
@@ -38,7 +48,7 @@ open http://localhost:7777
 
 (`koi system image build` builds the agent image again if the installer skipped it because Docker was not running. More on the image, `koi init`, hand-edited tickets and the runners: [Getting started](docs/getting-started.md).)
 
-`koi init` registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI).
+`koi init` asks which AI tool to use, registers the repo with what koi detects and opens a chat with [kAI](docs/kai.md), which sets up the rest with you (`--yes`: detection only, no AI). kAI itself runs only on Claude: without a Claude login, `koi init` asks a few short questions instead, and the team works without it.
 
 From then on, the only thing koi needs from you is ideas: in the dashboard, with `koi idea "…"`, or on Telegram. Questions about koi itself? `koi chat` opens [kAI](docs/kai.md), its assistant, in your terminal.
 
@@ -55,7 +65,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Getting started and upkeep](docs/getting-started.md): the agent image, `koi init`, update, uninstall
 - [Workflow](docs/workflow.md): planning, scheduling, models, pacing, idle jobs
 - [Merging, conflicts and releases](docs/merging.md): merge queue, resolver, full check, hotfix lane, CI parity
-- [Roles, brain, skills](docs/roles.md): override and custom roles, project brain, skills, commit credit
+- [Roles, brain, skills](docs/roles.md): override and custom roles, house rules, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
 - [At a glance](docs/glance.md): the approved short, visual look for the terminal, dashboard and Telegram (not built yet)
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths

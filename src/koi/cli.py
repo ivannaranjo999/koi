@@ -17,6 +17,7 @@ from koi.commands.daemon import (  # noqa: E402,F401
 )
 from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
+from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
 from koi.commands.tickets import (  # noqa: E402,F401
     _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, _skips_gate, _stops, cmd_set_status, cmd_retry,
     cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, cmd_edit,
@@ -24,7 +25,7 @@ from koi.commands.tickets import (  # noqa: E402,F401
 from koi.commands.todo_cmd import cmd_actions  # noqa: F401
 from koi.commands.reports import (  # noqa: E402,F401
     cmd_usage, cmd_cost, _digest_usage, cmd_digest, cmd_issues, _jobs_engine, cmd_jobs, cmd_models,
-    cmd_release, cmd_brain, cmd_logs,
+    cmd_release, cmd_brain, _run_list, cmd_logs,
 )
 from koi.commands.maintenance import (  # noqa: E402,F401
     cmd_smoke, cmd_doctor, cmd_ci_check, cmd_image, cmd_update, cmd_uninstall,
@@ -34,19 +35,20 @@ from koi.commands.config_cmd import (  # noqa: E402,F401
     CONFIG_FILES, _FILE_SCOPE, _project_name, _setting_scope, _changed, _secret_input, _config_rows, _config_table,
     _config_list, _config_edit, _config_menu, cmd_config,
 )
-from koi.commands.role_cmd import _role_file, cmd_role  # noqa: E402,F401
+from koi.commands.role_cmd import _role_file, _role_set, _role_show, cmd_role  # noqa: E402,F401
+from koi.commands.rule_cmd import cmd_rule  # noqa: E402,F401
 from koi.commands.workflow_cmd import (  # noqa: E402,F401
     _workflow_problems, _workflow_table, cmd_workflow_show, _workflow_removal, _workflow_apply,
     cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
-    cmd_skills,
+    cmd_skills, cmd_workflow_yaml, cmd_workflow_set, _unknown_roles,
 )
 from koi.commands.cli_help import (  # noqa: E402,F401
     _verbs, _with_verbs, top_help, commands_hint,
 )
 from koi.commands.argsets import (  # noqa: E402,F401
     _args_init, _args_service, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions, _args_todo,
-    _args_move, _args_brain, _args_jobs, _args_issues, _args_ci_check, _args_skills, _args_image,
-    _args_uninstall,
+    _args_move, _args_brain, _args_jobs, _args_rule, _args_issues, _args_ci_check, _args_skills, _args_image,
+    _args_uninstall, _args_tool, _args_system_tool, _args_workflow, _args_role,
 )
 from koi.commands.parser import (  # noqa: E402,F401
     _hint_for, _build_parser,
@@ -93,7 +95,7 @@ def _pid_alive(cfg=None) -> int | None:
 def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS.
     `kai`: kAI does the setup afterwards, so ask nothing and leave the check and NEXT STEPS out."""
-    from koi import projects, wizard
+    from koi import first_tool, projects, wizard
 
     if repo_arg is None and args.cmd == "project" and prompt.interactive(args) and not args.yes:
         # Without a terminal (or with --yes) the current directory is used, as before.
@@ -117,6 +119,11 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     print("\n".join("  " + ln for ln in detect.summary_lines(found)))
     if not found.docker:
         print(detect.LOCAL_NOTE)
+    try:
+        tool, local = first_tool.resolve(args, interactive)
+    except ValueError as e:
+        print(f"koi: {e}", file=sys.stderr)
+        return None
     if branch is None:
         branch = found.base_branch
     if verify is None and not interactive:
@@ -146,6 +153,7 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
                 print("  please answer docker or local")
     try:
         pdir = projects.init_project(repo, name, args.billing, runner or found.runner, auto_merge, verify, branch,
+                                     tool=tool, local=local,
                                      **({"work_branch": found.work_branch} if found.work_branch else {}))
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
@@ -154,7 +162,7 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
         return None
     print(f"\nCreated koi project {pdir.name!r}\n  config: {paths.project_config(pdir.name)}\n"
           f"  secrets: {paths.secrets_env()} (shared), {paths.project_env(pdir.name)} (this project)\n"
-          f"  board: {pdir / 'board'}")
+          f"  board: {pdir / 'board'}\n  AI tool: {tool}")
     if not kai:
         wizard.report(pdir, bool(_pid_alive()))
     return pdir
@@ -229,9 +237,17 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex` picks the agent CLIs)"}},
     "role": {"action": {
         "list": "every role with its source: built-in, override (a project copy of a built-in), or custom",
+        "show": "print the text in use; whether it is built-in or the project's goes to stderr",
+        "set": "save a file (or standard input, `--from -`) as the project's text, without an editor; a new name makes a custom role",
         "edit": "copy the built-in to the project (if not yet) and open it in $VISUAL/$EDITOR; a new name makes a custom role",
         "reset": "delete the project's file so the built-in is used again (a custom role needs --yes)",
         "diff": "show how the project's file differs from the built-in",
+    }},
+    "rule": {"action": {
+        "list": "the project's house rules; skipped lines of a hand-edited file are named",
+        "add": 'add a rule: koi rule add NAME "TEXT" (at most 20 rules)',
+        "edit": 'change the text of a rule: koi rule edit NAME "TEXT"',
+        "remove": "delete a rule: koi rule rm NAME",
     }},
     "mcp": {"action": {
         "list": "show the servers, where each is defined, and whether its secrets are set",
@@ -254,7 +270,8 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     }},
     "workflow": {
         "action": {
-            "show": "print the project's stages and whether the workflow is valid",
+            "show": "print the project's stages and whether the workflow is valid (`--yaml`: the full text for `set`)",
+            "set": "replace the workflow with a file: `koi workflow set --from FILE`, - = standard input (`--move-to STAGE` for removed stages)",
             "edit": "open the workflow in $VISUAL/$EDITOR; saved only when valid (`--move-to STAGE` for removed stages)",
             "preset": "switch to a preset: `koi workflow preset NAME` (`--move-to STAGE` for removed stages)",
         },

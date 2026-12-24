@@ -40,6 +40,22 @@ def test_has_credential(tmp_path, monkeypatch):
     assert not credentials.has_credential("claude", cfg)
 
 
+def test_login_steps(fake_tool):
+    from koi import executors, local_ai
+    step = credentials.login_steps
+    assert step("claude", "subscription", "F") == "Run `claude setup-token`, then paste it after CLAUDE_CODE_OAUTH_TOKEN= in F"
+    assert step("claude", "api", "F") == \
+        "Get an API key from console.anthropic.com, then paste it after ANTHROPIC_API_KEY= in F"
+    assert "`codex login`" in step("codex", "api", "F") and "OPENAI_API_KEY=... to F" in step("codex", "api", "F")
+    text = step("local-ai", "api", "F", local_ai.LocalConfig(base_url="http://box:1/v1", model="qwen"))
+    assert "http://box:1/v1" in text and "qwen" in text and "local.base_url" in text and "local.model" in text
+    assert "KEY" not in text and "token" not in text
+    fake_tool.needs = executors.Needs(binary="fake", env=("FAKE_KEY",))
+    assert step("fake", "api", "F") == "Log in to fake: add FAKE_KEY=... to F"
+    fake_tool.needs = executors.Needs(binary="fake")
+    assert step("fake", "api", "F") == step("unknown", "api", "F").replace("unknown", "fake") == "Check the login of fake"
+
+
 def _spec(tmp_path, auth):
     return RunSpec(run_id=7, ticket_id="T-1", role="programmer", model="m", workdir=tmp_path / "w", tools=[],
                    max_turns=1, secret_env=["OPENAI_API_KEY"], tool="codex", auth_files=auth)

@@ -51,9 +51,9 @@ def test_gate_line_resume_time():
     assert ops.gate_line(None) == "" and ops.gate_line({"allowed": 3, "max": 3, "message": "x"}) == ""
 
 
-def test_html_has_gate_line_and_settings_link(web):
+def test_html_has_speed_line_and_settings_link(web):
     html = page_source()
-    assert 'id="gateLine"' in html and "openSettingsFor" in html
+    assert 'id="boardSpeed"' in html and "openSettingsFor" in html
 
 
 def _g(allowed, **kw):
@@ -185,10 +185,10 @@ def test_overview_speed_old_and_new_state(web):
 def test_dashboard_speed_markup():
     html = page_source()
     assert "no total agent cap" not in html
-    for hook in ('id="speedPill"', 'id="boardSpeed"', 'id="gateLine"', '<dialog id="speedPanel"', "showModal()",
+    for hook in ('id="speedPill"', 'id="boardSpeed"', '<dialog id="speedPanel"', "showModal()",
                  "openSettingsFor(k)"):
         assert hook in html
-    assert html.count('aria-controls="speedPanel"') == 3
+    assert html.count('aria-controls="speedPanel"') == 2
 
 
 # --- T-299 review: the ceiling covers every project, not one project's max_parallel -----------------------

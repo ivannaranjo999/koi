@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""A fake Claude Code CLI for koi's end-to-end tests: stdlib only, no account, never touches the network.
+
+It answers `--version`, `-p "/usage"` (a subscription with plenty left) and the headless `-p` run of a stage, and
+records how a run was called in `<out>/fake-claude.json`. Anything else is an error.
+"""
+
+import datetime as dt
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+FIXTURES = Path(__file__).resolve().parent.parent
+sys.path.append(str(FIXTURES))
+
+from fake_agent import claude_secrets, die, emit, option, play_role  # noqa: E402
+
+WHO = "fake claude"
+
+
+def usage_text():
+    """The text of `fixtures/usage/new.txt` with 5% used and both windows half way, whatever today's date is."""
+    now = dt.datetime.now(dt.timezone.utc)
+    left = iter((dt.timedelta(hours=2, minutes=30), dt.timedelta(days=3, hours=12)))  # session, then week
+
+    def fresh(line):
+        when = now + next(left)
+        reset = f"{when:%b} {when.day}, {when:%I:%M%p} (UTC)"
+        line = re.sub(r"\d+% used", "5% used", line)
+        line = re.sub(r"· (?!resets)[^·]+(?=·)", "", line)  # "4h 23m of 5h", "day 3 of 7"
+        return re.sub(r"resets .*", f"resets {reset}", line)
+
+    lines = (FIXTURES / "usage" / "new.txt").read_text().splitlines()
+    return "\n".join(fresh(x) if x.startswith("Current ") else x for x in lines)
+
+
+def run_stage(argv):
+    system = option(argv, "--append-system-prompt-file")
+    if not system or option(argv, "--output-format") != "stream-json" or "--verbose" not in argv:
+        die(WHO, f"unexpected arguments: {argv}")
+    ctx = Path(system).parent
+    root = ctx.parent
+    prompt = (ctx / "prompt.md").read_text()
+    if not prompt.strip() or sys.stdin.read() != prompt or not Path(system).read_text().strip():
+        die(WHO, "stdin does not hold ctx/prompt.md, or ctx/system.md is empty")
+    out = root / "out"
+    (out / "fake-claude.json").write_text(json.dumps({
+        "argv": argv,
+        "model": option(argv, "--model"),
+        "claude_secrets": claude_secrets(),
+        "openai_key_set": "OPENAI_API_KEY" in os.environ,
+    }))
+    emit({"type": "system", "subtype": "init", "session_id": "fake-session"})
+    play_role(WHO, out, root / "repo")
+    emit({"type": "result", "subtype": "success", "is_error": False, "result": "done", "session_id": "fake-session",
+          "num_turns": 3, "total_cost_usd": 0.01,
+          "usage": {"input_tokens": 90, "cache_read_input_tokens": 30, "output_tokens": 45}})
+    return 0
+
+
+def main(argv):
+    if argv == ["--version"]:
+        print("2.1.339 (Claude Code)")
+        return 0
+    if argv[:2] == ["-p", "/usage"]:
+        emit({"type": "result", "subtype": "success", "is_error": False, "result": usage_text()})
+        return 0
+    if argv[:2] == ["-p", "--model"]:
+        return run_stage(argv)
+    die(WHO, f"unexpected arguments: {argv}")
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

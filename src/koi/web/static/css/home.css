@@ -1,0 +1,45 @@
+/* ---------- Home (T-478): idea box, Needs you, Now, Next, Done today ---------- */
+.home{display:flex;flex-direction:column;gap:20px;min-width:0}
+.homemain{display:flex;flex-direction:column;gap:20px;min-width:0}
+.home h2{font-size:18px;margin:0 0 10px}
+.home .card{margin:0;min-width:0}
+.idea h2{font-size:20px}
+.idealine{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.idealine textarea{flex:1 1 280px;width:auto;min-width:0;min-height:48px;field-sizing:content;max-height:40vh}
+.idealine button{min-height:48px;padding-inline:22px}
+.ideaopts summary{cursor:pointer;min-height:var(--tap);display:inline-flex;align-items:center;color:var(--muted)}
+.ideaopts[open]{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center}
+.ideaopts label{display:inline-flex;gap:8px;align-items:center;min-height:var(--tap);width:auto}
+.ideaopts select{width:auto}
+.ideaopts input[type=checkbox]{width:20px;height:20px;accent-color:var(--koi)}
+.needgrid,.homecols{display:grid;gap:14px;align-items:start}
+.needgrid{grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}
+.needgrid>div{display:contents}
+.homecols{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+#needs .na{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
+#needs .na:first-child{border-top:1px solid var(--line);padding-top:14px}
+#needs .howrow{justify-content:flex-start;flex-wrap:wrap}
+#needs button{min-height:var(--tap)}
+.kind{font-size:12px;font-weight:700;color:var(--warn);text-transform:uppercase;letter-spacing:.06em}
+.ntitle{color:var(--text);font-weight:600;overflow-wrap:anywhere;margin:0}
+a.ntitle{text-decoration:none;display:inline-block;min-height:24px}
+a.ntitle:hover{color:var(--koi-ink);text-decoration:underline}
+.homelist{list-style:none;margin:0;padding:0}
+.homelist li{padding:10px 0;border-top:1px solid var(--line);min-width:0;overflow-wrap:anywhere}
+.homelist li:first-child{border-top:0;padding-top:0}
+.meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px}
+.steps{display:flex;gap:3px}
+.steps i{width:22px;height:5px;border-radius:9px;background:var(--line)}
+.steps i.on{background:var(--run)}
+.homelist li.done{display:flex;gap:12px;align-items:center}
+.homelist li.done>div{min-width:0}
+.homelist .shot{display:block;width:112px;height:72px;object-fit:cover;border:1px solid var(--line);border-radius:8px}
+.more{display:inline-flex;align-items:center;min-height:var(--tap);font-size:13px}
+.newproj{width:100%;max-width:640px;margin:0 auto;padding:24px 0;text-align:center}
+.newproj form{display:flex;flex-direction:column;gap:10px;text-align:left}
+.newproj h2{font-size:28px;text-align:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.home h2{text-transform:none;letter-spacing:0}
+.ideaopts,.ideaopts summary{border:0;background:none;padding:0}
+#needs .howrow .primary,#needs .howrow .ghost{flex:0 0 auto;width:auto}
+#needs .howrow{display:flex;flex-direction:row;align-items:center}

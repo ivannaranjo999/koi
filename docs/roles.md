@@ -7,6 +7,8 @@ Agent roles (override and custom), the project brain, skills and how commits are
 Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`planner`, `programmer`, `uiux`, `reviewer`, `tester`, `security`, a security reviewer that the engine does not schedule yet, `builder`, one session that plans, builds, runs the product and checks its own work (or splits a large unplanned ticket), and `diffreview`, a short add-on appended after `reviewer` that reviews only the final diff; `builder` and `diffreview` are used by the `lean` workflow preset, the default; the `standard` preset uses `planner`, `programmer`, `reviewer` and `tester`). `resolver` is standalone: its file is the whole prompt, with no `_common.md`. To change a role for one project, use `koi role`; the files live in `~/.koi/projects/<project>/roles/NAME.md`:
 
 - `koi role list`: every role and its source: `built-in`, `override` (a project copy of a built-in) or `custom` (a new name, with no built-in).
+- `koi role show NAME`: prints the text in use; whether it is built-in or the project's goes to stderr.
+- `koi role set NAME --from FILE`: saves FILE (`-` = standard input) as the project's text, without an editor. A new name makes a custom role.
 - `koi role edit NAME`: copies the built-in to the project if needed and opens it in `$VISUAL`/`$EDITOR`. A new name starts an empty custom role. The copy is a pinned snapshot: later changes to the built-in file do not reach the project's override. `koi role diff NAME` shows that gap.
 - `koi role diff NAME`: how the project's file differs from the built-in.
 - `koi role reset NAME`: deletes the project's file so the built-in is used again. A custom role needs `--yes`.
@@ -21,6 +23,24 @@ The planner's `out/tickets/*.md` files are checked before koi acts on them: an u
 The default roles ask for modular code: one responsibility per file, new focused modules instead of growing big ones, and hand-written files under `code.max_file_lines` (400 lines by default; see the `code.*` settings in the settings table). The planner plans for it, programmer and uiux follow it, and the reviewer requests changes when a ticket breaks it (never on a hotfix). Projects can override any role as before (see above).
 
 koi also checks sizes itself (plain code and git, no AI; `src/koi/codesize.py`). After the last coding role and before review it counts the lines of the files the ticket added or changed (a moved file counts as added); for each file that is now over its limit and grew, the reviewer gets a coordinator handoff ("File size check") and a `size` decision is recorded (`koi show`). Test files use `code.max_test_file_lines` (800); lockfiles, vendored and generated code, markdown, json, csv and svg are skipped (`code.size_exclude`); `code.max_file_lines: 0` turns it off. It never blocks or changes a ticket's status (on a hotfix the note says it is informational only), and an error inside it is only logged (`size_check_error`). `koi doctor` also lists tracked files over the limit as a non-required `code size` warning, which feeds the health alerts.
+
+## House rules
+
+House rules are a project's own short list of rules that cut across the code, for example "one function builds each user-facing text; views only render it". Every agent run reads them, and the reviewer checks each diff against them.
+
+```sh
+koi rule add one-text-builder "One function builds each user-facing text; views only render it."
+koi rule ls
+koi rule edit one-text-builder "One function builds each text a person reads."
+koi rule rm one-text-builder
+```
+
+- **The list** is `~/.koi/projects/<n>/house-rules.md`, one rule per line as `- name: text`. You can edit it by hand and add headings or notes: koi keeps those lines and does not show them to agents. A `- ` line that is not a good rule is skipped, never stops a run, and `koi rule ls` names it (on stderr).
+- **Limits:** a name has lower case letters, digits and `-` (at most 40 characters) and is there once; a text is one line of at most 300 characters; a project has at most 20 rules, because every run reads them all.
+- **Runs:** when there are rules, each AI run and the conflict resolver get them as `ctx/house-rules.md` and their prompt names the file. A change applies to the next run, without a restart. Without rules nothing is added to the prompt. An agent that has to break a rule names it and the reason in its handoff.
+- **Review:** the reviewer requests changes when lines the diff adds or changes break a rule, and lists the names as `house_rules` in `result.json`. The ticket goes back with `reviewer requested changes (house rule: one-text-builder)` in its log, always as a code problem. Names that are not rules are ignored; older violations the diff did not touch are not a reason.
+- **Proposals:** an agent that saw the same mistake in at least two places can propose a rule, in `result.json` as `house_rules_proposed: [{name, text, why}]` (at most 3 per run, same limits as above). It changes nothing by itself: koi notifies you once and shows it as a `RULES` row in `koi todo`, `koi status` and the dashboard's Needs you. `koi todo show RULES NAME` prints it, `koi todo apply RULES NAME` accepts it (asks first; `-y` skips that) and `koi todo done RULES NAME` dismisses it. Malformed proposals, names that are rules already and names proposed before, accepted or dismissed, are dropped silently. With 20 rules in the list accepting fails and the proposal stays open.
+- Only you, or [kAI](kai.md) after your yes, change the list. A project that overrides `reviewer` or `_common` keeps its own copy of the prompt, so add the check there yourself.
 
 ## Damage: what a change broke besides its job
 

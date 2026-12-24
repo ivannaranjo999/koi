@@ -1,43 +1,15 @@
-/* ---------- shell (T-256): five places; sidebar >=1100px, rail 701-1099px, bottom bar <=700px ---------- */
+/* ---------- places (T-256, T-477) ---------- */
 .skip{position:absolute;left:12px;top:-60px;z-index:var(--z-toast);padding:10px 14px;border-radius:var(--r-sm);background:var(--koi);color:var(--on-koi);font-weight:600;text-decoration:none}
 .skip:focus{top:8px}
-.projsel{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-.projsel select{min-width:120px;max-width:200px}
 .placeh{grid-column:1/-1;margin:0;color:var(--navy);font-size:var(--fs-xl);font-weight:700;outline:none}
 main:focus{outline:none}
-nav.shell{position:fixed;z-index:4;display:flex;background:var(--hdr-bg);backdrop-filter:blur(6px);border:solid var(--line);border-width:0}
-nav.shell a{display:flex;align-items:center;gap:10px;min-height:var(--tap);padding:8px 12px;color:var(--muted);text-decoration:none;border-radius:var(--r-sm);font-weight:600;font-size:var(--fs-md)}
-nav.shell a:hover{color:var(--text);background:var(--panel2)}
-nav.shell a[aria-current=page]{color:var(--koi-ink);background:var(--panel);box-shadow:inset 3px 0 0 var(--koi)}
-nav.shell a:focus-visible{outline:2px solid var(--koi-ink);outline-offset:-2px}
-nav.shell svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media (min-width:701px){
-  :root{--nav-w:72px}
-  nav.shell{left:0;top:var(--hdr,56px);bottom:0;width:var(--nav-w);flex-direction:column;gap:4px;padding:12px 8px;border-right-width:1px}
-  nav.shell a{flex-direction:column;justify-content:center;gap:2px;padding:6px 2px;font-size:var(--fs-xs);text-align:center}
-}
-@media (min-width:1100px){
-  :root{--nav-w:200px}
-  nav.shell a{flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 12px;font-size:var(--fs-md);text-align:left}
-}
-/* Home keeps the overview panels; every other place shows the selected project's panel. */
 body:not([data-place=home]) .home-only{display:none}
 body[data-place=home] #projPanel{display:none}
 body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
 .tabs button[hidden]{display:none}
 .tabs{overflow-x:auto}
-@media (max-width:700px){
-  :root{--nav-w:0px}
-  nav.shell{left:0;right:0;bottom:0;top:auto;justify-content:space-around;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top-width:1px}
-  nav.shell a{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;font-size:var(--fs-xs);min-height:var(--tap)}
-  nav.shell a[aria-current=page]{box-shadow:inset 0 3px 0 var(--koi)}
-  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
-  .projsel select{max-width:150px}
-}
 @media (max-width: 700px){
-  header{padding:12px 14px;gap:12px}
   .row>#projMeta{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
-  .meters{margin-left:0}
   main{padding:14px}
   .board{scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
   .col{scroll-snap-align:start}
@@ -48,26 +20,8 @@ body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
   .setf input[type=checkbox],.phonetoggle input{width:24px;height:24px}
 }
 
-/* Home: status card, pond lanes, calm needs state, secondary column */
-section>.card{margin-bottom:20px}
-section>.projects{margin-top:0;margin-bottom:20px}
-aside{display:flex;flex-direction:column;gap:20px;align-content:start}
-aside>.card{margin:0}
-.statline{font-size:var(--fs-lg);font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
-.statline::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--ok)}
-.statline.warn::before{background:var(--warn)}.statline.bad::before{background:var(--bad)}
-.statline.warn{color:var(--warn)}.statline.bad{color:var(--bad)}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0 0}
-.facts dt{color:var(--muted);font-size:var(--fs-sm)}.facts dd{margin:2px 0 0;overflow-wrap:anywhere}
-.facts a{display:inline-block;min-height:24px}
-.lane{position:relative;height:30px;margin-bottom:6px;border-radius:var(--r-sm);background:var(--inset);border:1px solid var(--line-soft);overflow:hidden;container-type:inline-size}
-.pondfish{position:absolute;left:4px;top:4px;display:block;width:40px;height:20px;will-change:transform}
-.pondfish svg{display:block;width:40px;height:20px}
-.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
-.needsyou.calm{border-color:var(--line)}
 .lily .lilypad svg{width:64px;height:40px;display:block;margin:0 auto 6px}
 .lily p{margin:0}
-@media (prefers-reduced-motion:reduce){.pondfish,.pulse{animation:none!important}}
 .pill:empty{display:none}
 /* Settings: skills section (T-245) */
 .sklist{list-style:none;margin:4px 0 10px;padding:0;display:grid;gap:6px}
@@ -93,7 +47,6 @@ body[data-place=settings] :is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintena
 .setstate{flex:1 1 100%;font-size:var(--fs-sm);color:var(--ok);min-height:1em}
 .setstate:empty{display:none}
 .setstate.bad{color:var(--bad)}
-#tab-settings>.phone{margin-top:14px}
 .setfoot{display:flex;justify-content:flex-end;margin:0 0 14px}
 .setghelp{margin-bottom:4px}
 .setempty{padding:4px 0 10px}
@@ -107,7 +60,6 @@ fieldset.setg.place legend{text-transform:none;font-size:var(--fs-md)}
   .setbar .grow{flex:1 1 100%}
   .setf .ctl input:not([type=checkbox]),.setf .ctl select{max-width:none;min-width:0;flex:1 1 100%}
   fieldset.setg{padding:8px 10px 4px}
-  .devtab td:last-child{text-align:right}
 }
 .tag.auto{color:var(--koi-ink);border-color:var(--koi);font-weight:600;margin-right:2px;white-space:nowrap}
 .boardbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
@@ -156,7 +108,7 @@ table.rows td.act{text-align:right;white-space:nowrap}
 #overheadPanel h2{margin-top:0}
 .empty.lily .ripples{display:block;margin:0 auto 10px;width:48px;height:48px}
 /* Maintenance tab: one card per routine (T-263) */
-.mlist{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
+.mlist{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr))}
 .mcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
 .mhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mhead strong{flex:1 1 140px}
@@ -222,19 +174,15 @@ table.rows td.act{text-align:right;white-space:nowrap}
 .qdet{padding:0 10px 8px}
 .qdet p{margin:4px 0}
 .qicon{display:inline-block;min-width:1.4em;text-align:center}
-.homeq{margin-top:10px}
-.qhome{margin:0;padding-left:1.4em}
-.qhome li{margin:4px 0;overflow-wrap:anywhere}
 @media (max-width:700px){.qrow .qt{flex-basis:100%}}
 .qrow>summary::before{content:"▸";color:var(--muted);flex:none}
 .qrow[open]>summary::before{content:"▾"}
 
 /* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Home and the board header, details dialog. */
-.speedpill{cursor:pointer;background:transparent;font:inherit;font-size:12px;min-height:28px}
-.speedpill.warn,.speedline.warn{color:var(--warn);border-color:var(--warn-line)}
+.speedline.warn{color:var(--warn);border-color:var(--warn-line)}
 .speedline{display:block;text-align:left;background:transparent;border:1px solid var(--line-soft);border-radius:8px;padding:6px 10px;color:var(--muted);font:inherit;font-size:13px;line-height:1.4;cursor:pointer;min-height:44px;width:100%;margin:6px 0}
 #projPanel .speedline{width:auto;max-width:48ch;margin:0}
-.speedpill:hover,.speedline:hover{border-color:var(--line)}
+.speedline:hover{border-color:var(--line)}
 .speedpanel{width:min(720px,calc(100% - 24px));max-height:calc(100% - 48px);overflow:auto;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:var(--r);padding:0;box-shadow:var(--shadow-drawer)}
 .speedpanel .speedbody{padding:16px}
 .speedpanel::backdrop{background:var(--edge)}
@@ -243,4 +191,4 @@ table.rows td.act{text-align:right;white-space:nowrap}
 .speedpanel tr.lead th{color:var(--warn)}
 .speedpanel #speedClose{min-width:44px;min-height:44px}
 .speedsets{margin:0;padding-left:18px;line-height:1.9}
-@media (max-width:700px){.speedpill{max-width:60vw;overflow:hidden;text-overflow:ellipsis}#projPanel .speedline{max-width:none;width:100%}}
+@media (max-width:700px){#projPanel .speedline{max-width:none;width:100%}}
