@@ -1,3 +1,12 @@
+// ---- Settings tab: schema + values from /api/settings and /api/projects/<n>/settings. Secrets are write-only.
+const SET = {saved:null, overriding:new Set(), showAll:false, scope:null, data:null, errors:{}, restart:new Set(), cmd:"koi down && koi up"};
+const setUrl = scope => scope==="global" ? "/api/settings" : `/api/projects/${scope}/settings`;
+function setScopeNow(){
+  const projects = (state.overview&&state.overview.projects||[]).map(p=>p.name);
+  if (!SET.scope || (SET.scope!=="global" && !projects.includes(SET.scope))) SET.scope = projects.includes(state.selected)?state.selected:"global";
+  return SET.scope;
+}
+
 async function loadSettings(keepErrors){
   const pane = $("#tab-settings"); const scope = setScopeNow();
   dataTake(scope, null); redrawData();  // the list may have changed in Needs you: never edit or save the old one meanwhile

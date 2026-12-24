@@ -136,24 +136,6 @@ table.rows td.act{text-align:right;white-space:nowrap}
 }
 
 /* ticket sheet (T-258) */
-.sheet{timeline-scope:--sheet}
-.sheet .hd{position:relative}
-.sheet .bd{min-width:0;overflow-x:hidden;overflow-y:auto;scroll-timeline:--sheet block}
-.sheetprog{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);pointer-events:none}
-.sheet .sec{margin:0 0 20px;min-width:0}
-.sheet .sec h2{font-size:15px;margin:0 0 8px}
-.sheet .sec h3{font-size:13px;margin:14px 0 6px}
-.sheet .details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-.sheet .details dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px}
-.sheet .details dd{margin:0;overflow-wrap:anywhere}
-.sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
-.sheet .row{flex-wrap:wrap}
-.sheet .row input{flex:1 1 180px;min-width:0}
-.sheet .scrollx{overflow-x:auto;max-width:100%}
-@media (max-width:700px){
-  .drawer.sheet{width:100%;height:100dvh}
-  .sheet button,.sheet select,.sheet summary{min-height:44px}
-}
 
 /* queue tab and Home card (T-332): palette tokens only; no motion */
 .qnow{margin:0 0 10px;font-weight:600}

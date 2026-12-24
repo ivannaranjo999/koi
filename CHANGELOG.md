@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dashboard: the ticket view shows one sentence on where a ticket is and why it waits, what it needs from you, the proof and the actions; everything else is behind **Details**. Focus now moves into the view when it opens.
+
 ## v0.12.3 (2026-12-24)
 
 - Everything the old dashboard pages do now has a command that needs no editor: `koi workflow set --from FILE` and `koi workflow show --yaml`, `koi role show NAME` and `koi role set NAME --from FILE` (`-` = standard input), `koi logs --list`, `koi show summary`; `koi show release` also lists the tickets that wait for a release. kAI can use them all (T-476).

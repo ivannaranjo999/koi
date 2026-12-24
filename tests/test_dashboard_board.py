@@ -58,19 +58,37 @@ def test_stage_selector_follows_board_visibility():
 
 
 def _open_ticket():
-    return INDEX[INDEX.index("async function openTicket"):INDEX.index("async function renderHistory")]
+    return INDEX[INDEX.index("// ---- Ticket view"):INDEX.index("// ---- Old pages")]
 
 
-def test_sheet_sections_in_order_and_details_fold():
-    body = _open_ticket()
-    titles = ["What and why", "Status and next step", "What it needs from me", "History and decisions", "Cost", '"Code"']
-    pos = [body.index(f'sec({t if t.startswith(chr(34)) else chr(34) + t + chr(34)}') for t in titles]
+def _function(name):
+    return re.search(rf"function {name}\(.*?\n}}\n", INDEX, re.S).group(0)
+
+
+def test_view_order_and_everything_else_in_details():
+    view = _function("openTicket")
+    order = ["whereSentence(t", "shortAbout(body)", 'sec("What it needs from you"', 'sec("Proof"', 'sec("Actions"', 'fold);']
+    order.sort(key=view.index)
+    assert order == ['whereSentence(t', "shortAbout(body)", 'sec("What it needs from you"', 'sec("Proof"', 'sec("Actions"', 'fold);']
+    for hidden in ("t.runs", "t.handoffs", "t.cost", "t.decisions", "t.branch", "openRun", "money("):
+        assert hidden not in view
+    details = _function("ticketDetails")
+    titles = ['"Full text"', '"Status"', '"Decisions"', '"Runs"', "`Handoffs", '"Cost"', '"Code"', '"Ticket header"']
+    pos = [details.index(f"sec({t}") for t in titles]
     assert pos == sorted(pos)
-    assert body.index('class:"sec details"') > pos[-1]
-    assert "Nothing: no decision is waiting for you." in body
-    for keep in ("/retry", "/pause", "/resume", "/done", "/priority", "/kind", "blockedAnswer"):
-        assert keep in body
-    assert 'class:"scrollx"' in body
+    for kept in ("t.split_summary", "t.shares_with", "t.warnings", "t.resolutions", "t.pr", "model_reason"):
+        assert kept in details
+    assert 'class:"scrollx"' in details
+    # Details is built when opened, not before
+    assert "ontoggle" in view and "fold.open" in view
+
+
+def test_actions_keep_every_verb_and_mark_done_asks_first():
+    actions = _function("ticketActions")
+    for verb in ('"retry"', '"pause"', '"resume"', '"done"', '"priority"', '"kind"'):
+        assert f"run({verb}" in actions
+    assert 'confirm("Mark this ticket done?")' in actions
+    assert "blockedAnswer" in _function("ticketNeed")
 
 
 def test_sheet_is_one_component_with_focus_return_and_trap():
@@ -102,12 +120,10 @@ def test_long_title_word_keeps_close_button_on_screen():
 
 
 def test_front_matter_moves_to_details_fold():
-    body = _open_ticket()
-    assert "splitFront(t.text)" in body
+    assert "splitFront(t.text)" in _open_ticket()
     assert "function splitFront" in INDEX
-    what = body[body.index('sec("What and why"'):body.index('sec("Status')]
-    assert "front" not in what
-    assert "cleanTicketText(front)" in body[body.index('class:"sec details"'):]
+    assert "front" not in _function("openTicket")
+    assert "cleanTicketText(front)" in _function("ticketDetails")
 
 
 def test_sheet_note_field_keeps_its_width_on_phones():

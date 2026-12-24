@@ -63,7 +63,7 @@ function kindLine(kind, project, ...marks){
 }
 // A ticket is named by its title; the id is only a tooltip. It opens the ticket view.
 function titleLink(project, ticket, title){
-  return el("a",{class:"ntitle",href:"#",title:ticket,onclick:e=>{ e.preventDefault(); openTicket(project, ticket); }}, title || "Open the ticket");
+  return el("a",{class:"ntitle",href:"#",title:ticket,"data-ticket":ticket,onclick:e=>{ e.preventDefault(); openTicket(project, ticket); }}, title || "Open the ticket");
 }
 // koi health alerts (the last scan) stay visible next to what needs you.
 function renderHealth(o){
