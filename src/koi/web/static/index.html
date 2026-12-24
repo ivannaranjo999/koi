@@ -134,6 +134,7 @@
         <select id="ideaProject" aria-label="Project"></select>
         <input id="newName" placeholder="new project name (lowercase, e.g. habit-tracker)" aria-label="New project name" style="display:none">
       </div>
+      <div id="newTool" class="toolpick" hidden></div>
       <textarea id="ideaText" placeholder="Describe what you want. One line is fine: “Add dark mode”. The planner decides the details and splits big ideas into tickets."></textarea>
       <div class="row">
         <select id="ideaPriority" class="fit" aria-label="Priority"></select>
@@ -157,6 +158,7 @@
       <div class="idea">
         <input id="addRepo" placeholder="/home/you/Code/github.com/you/project" aria-label="Repository path">
         <div id="addDetect" class="small muted" style="margin:6px 0"></div>
+        <div id="addTool" class="toolpick"></div>
         <div class="row"><label class="fit small muted"><input type="checkbox" id="addMerge" style="width:auto" checked> koi merges by itself</label><button id="addBtn">Add</button></div>
       </div>
     </div>

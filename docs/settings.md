@@ -132,7 +132,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 |---|---|---|---|---|---|---|
 | `max_agents_total` | int | `null` | ≥ 1 or null | yes | machine-wide | optional cap on agents at once across ALL projects; unset = no cap |
 | `projects_root` | path | `~/Code/koi-projects` |  | yes | machine-wide | where `koi project new` creates repositories |
-| `new_project_tool` | enum | `""` |  \| claude \| codex \| local-ai | yes | machine-wide | AI tool that `koi init`, `koi project add` and `koi project new` propose, and take when they do not ask; empty = the one found on this machine, claude first. Existing projects keep their `tool` |
+| `new_project_tool` | enum | `""` |  \| claude \| codex \| local-ai | yes | machine-wide | AI tool that `koi init`, `koi project add`, `koi project new` and the dashboard's forms propose, and take when they do not ask; empty = the one found on this machine, claude first. Existing projects keep their `tool` |
 | `dashboard` | bool | `true` |  | yes | machine-wide | start the dashboard container with `koi up` |
 | `dashboard_port` | int | `7777` | 1–65535 | yes | machine-wide | port of the web dashboard |
 | `dashboard_image` | str | `koi-dash:latest` |  | yes | machine-wide | Docker image of the dashboard |
