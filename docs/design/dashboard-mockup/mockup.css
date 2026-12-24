@@ -14,7 +14,12 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;min-height:100vh;display:flex;flex-direction:column;background:var(--page) fixed var(--bg);color:var(--text);
-  font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  font:15px/1.5 var(--sans)}
+/* Named sans fonts, no system-ui: on some Linux desktops it resolves to a monospace font.
+   Monospace is only for code, commands and logs. */
+:root{--sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Ubuntu,Cantarell,"Helvetica Neue",Arial,"Liberation Sans","DejaVu Sans",sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono","DejaVu Sans Mono",monospace}
+code,pre,kbd,samp{font-family:var(--mono)}
 h1,h2,h3,h4,p{margin:0}
 h1{font-size:26px;line-height:1.25} h2{font-size:18px} h3{font-size:15px} h4{font-size:14px;margin-top:12px}
 ul,ol{list-style:none;margin:0;padding:0}
@@ -88,7 +93,7 @@ code{background:var(--card2);border-radius:6px;padding:1px 6px;overflow-wrap:any
 
 /* Board */
 .pagehead{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
-.pagehead span{flex:1 1 200px}
+.pagehead h1{flex:1 1 200px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
 .tabs a{padding:8px 14px;text-decoration:none;color:var(--muted);border-bottom:3px solid transparent}
 .tabs a[aria-current]{color:var(--text);border-color:var(--koi);font-weight:600}

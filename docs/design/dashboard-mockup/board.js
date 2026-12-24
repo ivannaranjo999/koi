@@ -62,8 +62,7 @@ function queue(){
 }
 function boardView(tab){
   const tabs = [["board","Board"],["deps","Dependencies"],["queue","Queue"]];
-  return `<div class="pagehead"><h1 tabindex="-1">Board</h1><span class="muted">Habit tracker · subscription · docker runner · you merge · costs are API list prices</span>
-      <button type="button" data-act="pauseproj">Pause project</button><button type="button" data-act="stopruns" class="danger">Stop runs</button></div>
+  return `<div class="pagehead"><h1 tabindex="-1">Board</h1><button type="button" data-act="pauseproj">Pause project</button><button type="button" data-act="stopruns" class="danger">Stop runs</button></div>
     <nav class="tabs" aria-label="Board views">${tabs.map(([id,n])=>`<a href="#/board/${id}" ${id===tab?'aria-current="page"':""}>${n}</a>`).join("")}</nav>
     ${tab==="deps"?deps():tab==="queue"?queue():columns()}`;
 }
