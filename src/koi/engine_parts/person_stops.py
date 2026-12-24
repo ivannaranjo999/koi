@@ -94,5 +94,6 @@ class PersonStopsMixin:
         self._record_human_actions(t, role, result)
         self._record_data_paths(run["id"], tid, role, result)
         self._file_followups(run["id"], result)
+        self._record_rule_proposals(tid, role, result)
         if ok:
             self.stage_brain(tid, Path(run["workdir"]) / "out" / "brain", role)

@@ -154,7 +154,9 @@ def _build_parser() -> argparse.ArgumentParser:
                    "Rows of ticket DATA are data paths for agents: koi todo show DATA A1 | koi todo apply DATA A1 --only 1,3 "
                    "| koi todo done DATA R2 (skip, never asked again). "
                    "A failed deploy is a row of ticket DEPLOY: koi todo show DEPLOY dev | koi todo done DEPLOY dev (dismiss) | "
-                   "koi job run deploy-dev (again). A failed fetch of data.remote is DATA F-NAME (show, done; again: koi job run data-NAME). "
+                   "koi job run deploy-dev (again). A house rule an agent proposes is a row of ticket RULES: koi todo apply RULES NAME "
+                   "(accept: adds the rule) | koi todo done RULES NAME (dismiss, never asked again). "
+                   "A failed fetch of data.remote is DATA F-NAME (show, done; again: koi job run data-NAME). "
                    "Planner questions: koi todo answer T-12 Q1 \"keep it\" | koi todo answer T-12 Q1 (asks, Enter takes "
                    "the default) | koi todo answer T-12 --defaults. A question that `waits` holds its ticket until you "
                    "answer; one that `goes on` does not. Approval gates: koi todo show T-12 G1 | koi todo done T-12 G1 "
@@ -396,5 +398,3 @@ def _build_parser() -> argparse.ArgumentParser:
 
     cli._SUBS.update({k: v for k, v in sub.choices.items() if k not in cli._SUBS})
     return p
-
-

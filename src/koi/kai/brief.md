@@ -94,6 +94,9 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   sentence, and after the human's yes run `koi -p NAME rule add RULE "TEXT"` (`rule edit RULE "TEXT"`, `rule rm RULE`).
   At most 20 rules, because every agent run reads them all: only rules that hold for the whole project. A rule for
   one part of the code belongs in the repository's CLAUDE.md or AGENTS.md. Rules apply from the next run.
+- Rules agents propose are `RULES` rows in `koi -p NAME todo`: show the human the text and the reason
+  (`koi -p NAME todo show RULES RULE`). After their yes run `koi -p NAME todo apply RULES RULE --yes`; after their no
+  `koi -p NAME todo done RULES RULE`, and no agent can propose that name again. Never decide this yourself.
 - Deploys: the environments are settings (`commands.deploy`, see `/opt/koi/docs/deploy.md`), and koi runs them on
   the human's computer. Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
 - Data on another machine (for example over ssh): the sources are settings (`data.remote`, see
