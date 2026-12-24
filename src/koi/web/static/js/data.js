@@ -5,7 +5,28 @@ const dataUrl = (project, verb) => `/api/data/${encodeURIComponent(project)}/${v
 
 // Needs you. Ticks and the open list of a proposal survive the 4 s refresh in DATA_OPEN.
 const DATA_OPEN = new Map();
+const FETCH_OPEN = new Set();
+// A failed fetch of data.remote (T-498). Fetch again queues a request; the running koi fetches.
+function fetchNeedRow(a){
+  const key = a.project+" "+a.id, name = `${a.source} of ${a.project}`, busy = a.fetching ? "fetching" : a.queued ? "queued" : "";
+  const post = async verb => {
+    again.disabled = dismiss.disabled = true;
+    const ok = await act(dataUrl(a.project, verb), {id:a.id});
+    if (!ok){ again.disabled = !!busy; dismiss.disabled = false; }
+  };
+  const again = el("button",{type:"button",class:"primary","aria-label":busy ? `Fetch of ${name} is ${busy==="queued"?"queued":"running"}` : `Fetch ${name} again`,
+    onclick:()=>post("fetch")}, busy || "Fetch again");
+  again.disabled = !!busy;
+  const dismiss = el("button",{type:"button",class:"ghost","aria-label":`Dismiss the failed fetch of ${name}`,onclick:()=>post("dismiss")}, "Dismiss");
+  const log = a.output ? el("details",{open:FETCH_OPEN.has(key),ontoggle:e=>{ if (e.currentTarget.open) FETCH_OPEN.add(key); else FETCH_OPEN.delete(key); }},
+    el("summary",{}, "End of the log"), el("pre",{class:"how",tabindex:0,"aria-label":`Log of the fetch of ${name}`}, a.output)) : null;
+  return el("div",{class:"na deploy"},
+    el("div",{class:"head"}, el("span",{class:"tag blk"}, "fetch failed"), el("span",{class:"muted small"}, a.project),
+      el("span",{class:"what"}, a.what), a.finished ? el("span",{class:"muted small"}, relEl(a.finished)) : null),
+    el("p",{class:"why"}, ...timeNodes(a.why)), log, el("div",{class:"howrow"}, dismiss, again));
+}
 function dataNeedRow(a){
+  if (a.item==="fetch") return fetchNeedRow(a);
   const key = a.project+" "+a.id, proposal = a.item==="proposal";
   if (!DATA_OPEN.has(key)) DATA_OPEN.set(key, {open:false, off:new Set()});
   const ui = DATA_OPEN.get(key);
@@ -100,3 +121,9 @@ function dataParts(){
 }
 function dataSection(){ return fill(el("div",{class:"setf",id:"dataSec"}), dataParts()); }
 function redrawData(){ const s = $("#dataSec"); if (s) fill(s, dataParts()); }
+// Under the read-only lines of data.remote: when each source was last fetched.
+function dataFetched(){
+  const rows = DAT.view && DAT.view.remote || [];
+  return rows.map(r=>el("div",{class:"muted small"}, r.name+": ", r.fetched ? ["last fetched ", relEl(r.fetched)] : "not fetched yet",
+    r.fetching ? " · fetching now" : r.failed ? " · the last fetch failed" : ""));
+}

@@ -1,12 +1,14 @@
 """What koi knows about each `data.remote` source, when a fetch is due, and its folders (T-497). No Engine, no AI.
 
 Store keys (JSON): `remote_data:<name>` = its state, `remote_data_request:<name>` = the last request of a person,
-`remote_data_sources` = the sources seen at the last tick. Only the running koi writes the first and the last; other
-processes (CLI, dashboard) read them and call `request`.
+`remote_data_sources` = the sources seen at the last tick, `remote_data_dismissed:<name>` = the failure a person
+dismissed. Only the running koi writes the state and the sources; other processes (CLI, dashboard) read them and call
+`request` and `dismiss`.
 
 State: `state` (running | ok | failed), `started`, `finished`, `duration_s`, `result`, `output` (redacted end of the
 log), `timeout_min`, `request` (the last one handled), `fetched` (start of the last good fetch), `swapping` (the new
-copy is good and is being put in place), `open` (a failure nobody handled yet).
+copy is good and is being put in place), `open` (no good fetch since the last failure), `failure` (`result`, `output` and `finished` of that failure; it stays
+while a retry runs).
 
 Folders under `paths.remote_data_dir(project)/<name>/`: `current/` (last good copy), `new/` (being fetched), `old/`
 (only during a swap), `run/` (script, log and exit code of the last fetch).
@@ -21,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from koi import config, mount_copy, paths
+from koi import config, mount_copy, paths, times
 from koi.deploys import _json, now, seconds_since
 from koi.remote_data_config import RemoteData
 from koi.store import Store
@@ -73,6 +75,37 @@ def forget(store: Store, name: str, folder: Path) -> None:
     mount_copy.discard([folder])
     store.set(f"remote_data:{name}", None)
     store.set(f"remote_data_request:{name}", None)
+    store.set(_dismissed_key(name), None)
+
+
+def _dismissed_key(name: str) -> str:
+    return f"remote_data_dismissed:{name}"
+
+
+def failure(state: dict) -> dict | None:
+    """The last failure when no good fetch came after it: `result`, `output`, `finished`."""
+    if not state.get("open"):
+        return None
+    if state.get("failure"):
+        return state["failure"]
+    # saved by v0.11.0, which kept no `failure`
+    return {k: state.get(k) for k in ("result", "output", "finished")} if state.get("state") == "failed" else None
+
+
+def open_failure(store: Store, name: str, state: dict) -> dict | None:
+    """The `failure` that nobody dismissed."""
+    found = failure(state)
+    return found if found and store.get(_dismissed_key(name)) != found.get("finished") else None
+
+
+def dismiss(store: Store, name: str, found: dict) -> None:
+    store.set(_dismissed_key(name), found.get("finished"))
+
+
+def kept_text(state: dict) -> str:
+    """What agents have after a failure, with a time token (`koi.times`)."""
+    when = times.token(state.get("fetched"))
+    return f"agents keep using the copy from {when}" if when else "agents have no copy yet"
 
 
 def due(source: RemoteData, state: dict, requested: bool = False) -> bool:

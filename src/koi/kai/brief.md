@@ -96,6 +96,9 @@ check command", "add a rule". Settings change the next runs, not a run that is a
   `/opt/koi/docs/data.md`). Propose the text; the human adds it with `koi -p NAME config edit` on their computer.
   koi runs the command on the human's computer and gives each agent run its own copy; agents never get the keys. The
   copy may hold personal data: propose a command that exports only what agents need.
+  Each source is the job `data-SOURCE` (`koi -p NAME job show data-SOURCE`). A failed fetch is `DATA F-SOURCE` in
+  `koi -p NAME todo`: `todo show` gives the end of the log, `todo done` dismisses it. The human fetches again with
+  `koi -p NAME job run data-SOURCE` on their computer, or with Fetch again in the dashboard.
 
 ## Logins
 

@@ -12,7 +12,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import data_requests, deploy_jobs, gates, human_actions, questions, times, tool_update
+from koi import data_requests, deploy_jobs, gates, human_actions, questions, remote_data_jobs, times, tool_update
 from koi.workflow import NEEDS_HUMAN
 
 ASK_NOTHING = ("done", "dropped", "paused")  # closed, or stopped by the person: their questions wait for nobody
@@ -27,7 +27,7 @@ _DECISION = re.compile(r"[\w-]+ needs a decision\b")
 
 @dataclass(frozen=True)
 class Need:
-    kind: str  # gate | hold | question | action | deploy | tools | data
+    kind: str  # gate | hold | question | action | deploy | tools | data | fetch
     ticket: str  # ticket id, or DEPLOY, TOOLS, DATA
     id: str  # G1, Q1, A1, ...; "" for a hold, which is the ticket itself
     text: str  # one line; may carry a time token (`times.localize`)
@@ -170,4 +170,6 @@ def items(cfg, store, tickets) -> list[Need]:
     out += [_system("tools", "Agent tools", tool_update.TICKET, f) for f in tool_update.failures(cfg)]
     out += [_system("data", "Data for agents", i["ticket"], i)
             for i in data_requests.items(cfg, data_requests.load(store))]
+    out += [_system("fetch", "Failed data fetch", remote_data_jobs.TICKET, f)
+            for f in remote_data_jobs.failures(cfg, store)]
     return sorted(out, key=lambda n: not n.waits)

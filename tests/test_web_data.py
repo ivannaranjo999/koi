@@ -164,3 +164,33 @@ def test_agent_text_only_as_text_nodes_and_module_is_small():
     assert assets.JS_PARTS.index("data.js") < assets.JS_PARTS.index("main.js")
     src = Path(api_data.__file__).read_text()
     assert len(src.splitlines()) <= 400 and "web.server" not in src
+
+
+def test_failed_fetch_row_fetch_again_and_dismiss(seeded, monkeypatch):
+    import subprocess
+
+    from koi import remote_data, remote_data_config
+    from koi.web import common
+
+    sources = remote_data_config.parse({"stats": {"run": "exit 3"}, "db": {"run": "true"}})
+    load = common.load_project
+    monkeypatch.setattr(common, "load_project", lambda name: (cfg := load(name), setattr(cfg, "remote_data", sources))[0])
+    monkeypatch.setattr(subprocess, "Popen", lambda *a, **kw: pytest.fail("a process was started"))
+    failure = {"result": "exit code 3", "output": EVIL, "finished": "2026-12-23T10:00:00+00:00"}
+    remote_data.save(seeded.store, "stats", {"state": "failed", "open": True, "started": "2026-12-23T09:59:00+00:00",
+                                             "fetched": "2026-12-20T09:00:00+00:00", "failure": failure, **failure})
+    rows = needs(seeded)
+    assert [r["id"] for r in rows] == ["F-stats", "A1", "R1", "R2"]
+    row = rows[0]
+    assert (row["kind"], row["item"], row["ticket"], row["queued"]) == ("data", "fetch", "DATA", False)
+    assert row["why"] == "agents keep using the copy from 2026-12-20T09:00+00:00" and row["output"] == EVIL
+    remote = get(seeded, "/api/data?project=webby")["remote"]
+    assert [(r["name"], bool(r["fetched"]), r["failed"]) for r in remote] == [("stats", True, True), ("db", False, False)]
+    assert post(seeded, "fetch", {"id": "F-stats"}, token="bad")[0] == 403
+    status, body = post(seeded, "fetch", {"id": "F-stats"})
+    assert status == 200 and "queued" in body["message"] and needs(seeded)[0]["queued"]
+    assert remote_data.pending_request(seeded.store, "stats", {})["by"] == "you (dashboard)"
+    assert post(seeded, "fetch", {"id": "F-stats"})[0] == 400  # already queued
+    assert post(seeded, "dismiss", {"id": "F-stats"})[0] == 200
+    assert [r["id"] for r in needs(seeded)] == ["A1", "R1", "R2"]
+    assert post(seeded, "dismiss", {"id": "F-stats"})[0] == 404
