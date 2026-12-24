@@ -24,6 +24,7 @@ class World:
     def __init__(self):
         self.calls, self.asked, self.answers, self.fail = [], [], [], {}
         self.version = 0
+        self.tool, self.tool_asked = "", []  # the first question of every setup: Enter = the default
 
     def docker(self, *args, env=None):
         self.calls.append(args)
@@ -34,6 +35,9 @@ class World:
         return subprocess.CompletedProcess(args, 0, "true\n", "")
 
     def input(self, shown=""):
+        if shown.startswith("AI tool"):
+            self.tool_asked.append(shown)
+            return self.tool
         self.asked.append(shown)
         return self.answers.pop(0)
 
@@ -128,6 +132,35 @@ def test_no_ai_and_no_questions(world, repo, monkeypatch, capsys, argv, tty):
     assert world.asked == [] and world.calls == []
     out = capsys.readouterr().out
     assert "NEXT STEPS" in out and "kAI" not in out
+
+
+# ------------------------------------------------------------------ the AI tool
+def test_the_tool_is_asked_before_kai_opens(world, repo):
+    assert cli.main(["init", str(repo)]) == 0
+    assert len(world.tool_asked) == 1 and world.tool_asked[0].endswith("[claude]: ")
+    assert config_mod.load("repo").tool == "claude" and world.window
+
+
+@pytest.mark.parametrize("mode", ["subscription", "api"])
+def test_without_a_claude_credential_codex_never_meets_kai(world, repo, monkeypatch, capsys, mode):
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN")
+    paths.global_config().parent.mkdir(parents=True, exist_ok=True)
+    paths.global_config().write_text(f"defaults:\n  billing: {{mode: {mode}}}\n")
+    world.tool, world.answers = "codex", ["p", "n", "", "", ""]
+    assert cli.main(["init", str(repo)]) == 0
+    assert "Setting up without kAI: it runs on Claude, and this project uses codex\n" in capsys.readouterr().out
+    assert world.calls == [] and len(world.tool_asked) == 1 and config_mod.load("p").tool == "codex"
+
+
+def test_with_a_claude_credential_kai_sets_up_a_codex_project(world, repo):
+    assert cli.main(["init", str(repo), "--tool", "codex"]) == 0
+    assert world.tool_asked == [] and world.window and config_mod.load("repo").tool == "codex"
+
+
+def test_claude_without_a_token_still_opens_kai(world, repo, monkeypatch):
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN")
+    assert cli.main(["init", str(repo)]) == 0
+    assert world.window  # kAI asks for the login itself, as before
 
 
 def test_project_add_never_opens_kai(world, repo):

@@ -78,7 +78,7 @@ def test_init_yes(repo, capsys):
 
 def test_init_interactive(repo, monkeypatch, capsys):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
-    answers = iter(["", "y", "make test", "local"])
+    answers = iter(["", "", "y", "make test", "local"])  # the first one: the AI tool
     prompts = []
 
     def fake(p):
@@ -87,7 +87,7 @@ def test_init_interactive(repo, monkeypatch, capsys):
 
     monkeypatch.setattr(builtins, "input", fake)
     assert cli.main(["init", str(repo), "--branch", "main"]) == 0
-    assert len(prompts) == 4
+    assert len(prompts) == 5
     text = paths.project_config(config_mod.projects()[0]).read_text()
     assert "auto_merge: true" in text and "make test" in text and "kind: local" in text
 
@@ -102,7 +102,7 @@ def test_init_flags_not_asked_and_cancel(repo, monkeypatch):
 
     monkeypatch.setattr(builtins, "input", eof)
     with pytest.raises(SystemExit):
-        cli.main(["init", str(repo), "--name", "a", "--auto-merge", "--verify", "x", "--runner", "local"])
+        cli.main(["init", str(repo), "--name", "a", "--auto-merge", "--verify", "x", "--runner", "local", "--tool", "claude"])
     assert len(asked) == 1 and "branch" in asked[0].lower()
     assert config_mod.projects() == []
 

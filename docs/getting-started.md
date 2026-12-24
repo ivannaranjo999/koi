@@ -7,7 +7,7 @@ The agent image includes headless Chromium and `koi-shot`, so agents can check a
 
 ### `koi init`
 
-`koi init` in a terminal registers the project with what koi detects and then opens [kAI](kai.md#setup-mode-koi-init) in a new chat about that repository. kAI reads the repository, asks only what koi could not detect, shows the changes it proposes and makes them after your yes. Nothing merges by itself unless you pass `--auto-merge` or say so in the chat. It asks for a project name only when the folder's name cannot be used or is taken.
+`koi init` in a terminal asks which [AI tool](executors.md) the project uses, registers the project with what koi detects and then opens [kAI](kai.md#setup-mode-koi-init) in a new chat about that repository. kAI reads the repository, asks only what koi could not detect, shows the changes it proposes and makes them after your yes. Nothing merges by itself unless you pass `--auto-merge` or say so in the chat. It asks for a project name only when the folder's name cannot be used or is taken.
 
 | Situation | What `koi init` does |
 |---|---|
@@ -15,19 +15,23 @@ The agent image includes headless Chromium and `koi-shot`, so agents can check a
 | empty folder without git | offers to run `git init` |
 | folder with files but without git | stops and prints the `git init` command |
 | `--yes`, `--no-input` or no terminal | detected defaults and your flags, no questions, no AI |
-| kAI cannot start (no Docker, no Claude login) | says why and asks the short questions below |
+| kAI cannot start (no Docker, or API mode without a key) | says why and asks the short questions below |
+| the project uses another tool than claude | kAI runs on Claude, so koi opens it only when a Claude token or API key is already set; otherwise it asks the short questions below and never asks for a Claude login |
 | kAI fails after the project was registered | the project stays; prints NEXT STEPS, and `koi chat` opens kAI later |
 | the repository is already a project | points to `koi chat` |
 
 The short questions, with the default in brackets (Enter accepts it):
 
 ```
+AI tool for this project: claude, codex, local-ai (found here: codex) [codex]:
 Project name [your-project]:
 Merge by itself after review and tests? (y/N):
 Test command to verify merges (empty = none) [python3 -m pytest -q]:
 Release branch [main]:
 Runner: docker (isolated) or local [docker]:
 ```
+
+**The AI tool.** The default is the setting `new_project_tool` when you set it (`koi config set new_project_tool codex`), else `claude` when its CLI is on PATH, else the first other tool found (`codex` on PATH, or `local-ai` when a server answers at its address), else `claude`. `--tool NAME` skips the question; with `--yes` or without a terminal koi takes the default. `local-ai` also needs a model: koi suggests the ones your server lists, or pass `--local-model` (and `--local-url` for another address, see [local AI](local-ai.md)). Without a terminal a missing model is an error and nothing is created. The answer is saved as `tool:` (and `local:`) in the project's yaml; change it later with `koi config set tool NAME`. `new_project_tool` never changes existing projects.
 
 If the project seems to use a database or data folder, koi then lists them and asks which ones agents may use (saved as `runner.mounts`; `--yes` accepts all, see [data](data.md)). With kAI you choose them in the chat or later with `koi todo show DATA A1`.
 

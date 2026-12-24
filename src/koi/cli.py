@@ -47,7 +47,7 @@ from koi.commands.cli_help import (  # noqa: E402,F401
 from koi.commands.argsets import (  # noqa: E402,F401
     _args_init, _args_service, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions, _args_todo,
     _args_move, _args_brain, _args_jobs, _args_rule, _args_issues, _args_ci_check, _args_skills, _args_image,
-    _args_uninstall,
+    _args_uninstall, _args_tool,
 )
 from koi.commands.parser import (  # noqa: E402,F401
     _hint_for, _build_parser,
@@ -94,7 +94,7 @@ def _pid_alive(cfg=None) -> int | None:
 def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     """Shared by `koi init` and `koi project add`: ask (in a terminal), create, check, print NEXT STEPS.
     `kai`: kAI does the setup afterwards, so ask nothing and leave the check and NEXT STEPS out."""
-    from koi import projects, wizard
+    from koi import first_tool, projects, wizard
 
     if repo_arg is None and args.cmd == "project" and prompt.interactive(args) and not args.yes:
         # Without a terminal (or with --yes) the current directory is used, as before.
@@ -118,6 +118,11 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
     print("\n".join("  " + ln for ln in detect.summary_lines(found)))
     if not found.docker:
         print(detect.LOCAL_NOTE)
+    try:
+        tool, local = first_tool.resolve(args, interactive)
+    except ValueError as e:
+        print(f"koi: {e}", file=sys.stderr)
+        return None
     if branch is None:
         branch = found.base_branch
     if verify is None and not interactive:
@@ -147,6 +152,7 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
                 print("  please answer docker or local")
     try:
         pdir = projects.init_project(repo, name, args.billing, runner or found.runner, auto_merge, verify, branch,
+                                     tool=tool, local=local,
                                      **({"work_branch": found.work_branch} if found.work_branch else {}))
     except projects.ProjectError as e:
         print(f"koi: {e}", file=sys.stderr)
@@ -155,7 +161,7 @@ def _add_project(args, repo_arg: str | None, kai: bool = False) -> Path | None:
         return None
     print(f"\nCreated koi project {pdir.name!r}\n  config: {paths.project_config(pdir.name)}\n"
           f"  secrets: {paths.secrets_env()} (shared), {paths.project_env(pdir.name)} (this project)\n"
-          f"  board: {pdir / 'board'}")
+          f"  board: {pdir / 'board'}\n  AI tool: {tool}")
     if not kai:
         wizard.report(pdir, bool(_pid_alive()))
     return pdir

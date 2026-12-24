@@ -194,7 +194,7 @@ def _interactive(monkeypatch, answers):
 
 def test_add_project_interactive_defaults_from_detection(tmp_path, no_docker, monkeypatch, capsys):
     r = mk(tmp_path, {"Cargo.toml": ""})
-    asked = _interactive(monkeypatch, ["p4", "n", "", "", ""])  # Enter accepts every detected default
+    asked = _interactive(monkeypatch, ["", "p4", "n", "", "", ""])  # Enter accepts every detected default
     assert cli.main(["init", str(r)]) == 0
     test_q = next(p for p in asked if p.startswith("Test command"))
     runner_q = next(p for p in asked if p.startswith("Runner"))
@@ -210,13 +210,13 @@ def test_add_project_interactive_docker_default_and_override(tmp_path, monkeypat
     real = detect.detect
     monkeypatch.setattr(detect, "detect", lambda repo: real(repo, fake_which("docker"), ok_run(0)))
     r = mk(tmp_path)
-    asked = _interactive(monkeypatch, ["p5", "n", "", "", ""])
+    asked = _interactive(monkeypatch, ["", "p5", "n", "", "", ""])
     assert cli.main(["init", str(r)]) == 0
     assert "[docker]" in next(p for p in asked if p.startswith("Runner"))
     assert "kind: docker" in _cfg_text("p5")
     # Docker missing: local is suggested, but the user may still choose docker.
     monkeypatch.setattr(detect, "detect", lambda repo: real(repo, fake_which(), ok_run(1)))
     r = mk(tmp_path)
-    _interactive(monkeypatch, ["p6", "n", "", "", "docker"])
+    _interactive(monkeypatch, ["", "p6", "n", "", "", "docker"])
     assert cli.main(["init", str(r)]) == 0
     assert "kind: docker" in _cfg_text("p6")
