@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dashboard: new top bar (project, status sentence, usage, pause/resume, stop, Phone, Board, kAI, theme) instead of the side navigation; Home and Board are the places and use the full width; phone pairing moved to a Phone dialog; Activity, Insights and Settings are under "Old pages" (T-477).
 - Internal: a scan without AI that lists often changed files, files growing past the size limit and functions that look built twice (`koi.archscan`), as a starting point for a coming weekly architecture review; nothing runs it yet (T-473).
 - `koi init`, `koi project add` and `koi project new` ask which AI tool the project uses (claude, codex or local-ai; the one found on this machine is the default) and save it. New flags `--tool`, `--local-model` and `--local-url`, and a machine-wide setting `new_project_tool`. A project on another tool is set up without kAI unless a Claude credential is already set. Existing projects keep their tool (T-500).
 - House rules per project: `koi rule add NAME "TEXT"` (also `ls`, `edit`, `rm`) keeps a short list of rules every change must follow. Every agent reads them, and the reviewer sends a change that breaks one back with the rule's name in the ticket log (docs/roles.md#house-rules) (T-471).

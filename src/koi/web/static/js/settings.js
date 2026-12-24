@@ -6,7 +6,6 @@ async function loadSettings(keepErrors){
   if (scope!=="global") await loadData(scope);
   if (!keepErrors){ SET.errors = {}; SET.saved = null; }
   renderSettings();
-  if (LOCAL_PAGE) loadDevices();
 }
 // a list whose entries may be mappings is shown and saved as a YAML list (JSON is YAML)
 function setText(v, type){ return type==="list" && Array.isArray(v) ? JSON.stringify(v) : v===null||v===undefined ? "" : Array.isArray(v) ? v.join(", ") : String(v); }
@@ -144,7 +143,6 @@ function renderSettings(){
     kids.push(mg);
   }
   kids.push(el("div",{class:"setfoot"}, el("button",{type:"button",class:"primary",onclick:()=>saveSettings()},"Save changes")));  // second Save at the end of the form
-  if (LOCAL_PAGE) kids.push(phoneCard());  // last section; the LAN page never shows it (a phone cannot manage devices)
   pane.replaceChildren(...kids);
 }
 async function saveSettings(extraChanges, reset, okMsg){
@@ -233,120 +231,6 @@ async function writeSkillRoles(items, okMsg){
   }catch(e){ toast(e.message, true); }
   finally{ SKL.data = await api(skillsUrl(scope)).catch(e=>({error:e.message})); renderSettings(); }
 }
-
-// ---- Phone access (T-163). Header badge from GET /api/lan on every refresh. The card sits in Settings and is
-// shown only on the local page: a phone opens the LAN address, so the switch, pairing and device list stay here.
-// Markup: el() for text; the QR is drawn with innerHTML from digits only (never user text).
-const LOCAL_PAGE = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-const LAN = {status:null, devices:null};
-const PHONE = {el:null, code:"", until:0, timer:null, timerEl:null, err:"", ticks:0};
-function lanHost(s){ return s && s.url ? s.url.replace(/^https?:\/\//,"") : ""; }
-function isoOf(sec){ return sec ? new Date(sec*1000).toISOString() : ""; }  // devices carry epoch seconds
-async function loadLan(){
-  try{ LAN.status = await api("/api/lan"); }catch(e){ LAN.status = null; }
-  renderLanBadge();
-}
-function renderLanBadge(){
-  const b = $("#lan"), s = LAN.status, on = !!(s && s.on);
-  b.hidden = !on;
-  if (!on) return;
-  const pending = SET.restart.has("dashboard_lan");
-  b.replaceChildren(el("span",{}, `LAN: ${pending?"on after a restart":"on"} · ${lanHost(s) || "no private address found"}`),
-    LOCAL_PAGE ? el("button",{type:"button",class:"ghost linkbtn",onclick:()=>setLan(false)},"turn off") : "");
-}
-async function setLan(on){
-  try{
-    const r = await api("/api/settings", {changes:{dashboard_lan:on}, reset:[]});
-    for (const k of r.restart_needed||[]) SET.restart.add(k);
-    if (r.restart_command) SET.cmd = r.restart_command;
-    toast(on ? "Phone access is on after a restart." : "Phone access is off after a restart.");
-    await loadLan();
-    if (SET.scope==="global" && SET.data){ SET.data = r.settings; renderSettings(); } else redrawPhone();
-  }catch(e){ toast(e.message, true); await loadLan(); redrawPhone(); }
-}
-function timerText(){
-  const left = Math.max(0, Math.ceil((PHONE.until-Date.now())/1000));
-  return `Expires in ${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
-}
-async function makeCode(){
-  PHONE.err = "";
-  try{
-    const r = await api("/api/devices/pair-code", {});
-    PHONE.code = r.code; PHONE.until = Date.now() + r.expires_in*1000; PHONE.ticks = 0;
-    clearInterval(PHONE.timer); PHONE.timer = setInterval(tickPhone, 1000);
-  }catch(e){ PHONE.err = e.message; }
-  redrawPhone();
-}
-function tickPhone(){
-  if (!PHONE.code){ clearInterval(PHONE.timer); return; }
-  if (Date.now() >= PHONE.until){
-    PHONE.code = ""; clearInterval(PHONE.timer); PHONE.err = "The code expired. Make a new one.";
-    redrawPhone(); return;
-  }
-  if (PHONE.timerEl && PHONE.timerEl.isConnected) PHONE.timerEl.textContent = timerText();
-  if (++PHONE.ticks % 5 === 0) loadDevices();  // show a phone as soon as it has paired
-}
-async function loadDevices(){
-  if (!LOCAL_PAGE) return;
-  try{ LAN.devices = (await api("/api/devices")).devices || []; }
-  catch(e){ LAN.devices = LAN.devices || []; PHONE.err = "Could not load paired phones: " + e.message; }
-  redrawPhone();
-}
-async function revokeOne(d){ if (!confirm(`Sign out ${d.label||"this phone"}?`)) return; await act(`/api/devices/${encodeURIComponent(d.id)}/revoke`, {}, "Phone signed out"); await loadDevices(); }
-async function revokeAll(){
-  if (!confirm("Sign out every paired phone?")) return;
-  await act("/api/devices/revoke-all", {}, "All phones signed out"); await loadDevices();
-}
-function qrWrap(text){
-  const q = KoiQR.encode(text), n = q.size, pad = 4;
-  let d = "";
-  for (let y=0; y<n; y++) for (let x=0; x<n; x++) if (q.modules[y][x]) d += `M${x+pad} ${y+pad}h1v1h-1z`;
-  const box = el("div",{class:"qr",role:"img","aria-label":"QR code: scan it with the phone camera to open the pairing page"});
-  box.innerHTML = `<svg viewBox="0 0 ${n+2*pad} ${n+2*pad}" focusable="false" aria-hidden="true" shape-rendering="crispEdges"><path d="${d}" fill="#000"/></svg>`;
-  return box;
-}
-function deviceTable(list){
-  return el("table",{class:"devtab"},
-    el("thead",{}, el("tr",{}, ["Name","Last seen","Expires",""].map(t=>el("th",{scope:"col"},t)))),
-    el("tbody",{}, list.map(d=>el("tr",{},
-      el("td",{}, d.label || "(no name)"),
-      el("td",{}, d.last_seen ? relEl(isoOf(d.last_seen)) : ""),
-      el("td",{}, fmtTime(isoOf(d.expires))),
-      el("td",{}, el("button",{type:"button",class:"danger","aria-label":`Revoke ${d.label||"phone"}`,onclick:()=>revokeOne(d)},"Revoke"))))));
-}
-function phoneParts(){
-  const s = LAN.status, on = !!(s && s.on), url = lanHost(s) ? `${s.url}/pair` : "";
-  const parts = [
-    el("h3",{id:"phone-h"},"Phone access"),
-    el("label",{class:"phonetoggle"}, el("input",{type:"checkbox",id:"phoneToggle",checked:on,onchange:e=>setLan(e.target.checked)}),
-      "Serve the dashboard on this computer's private network"),
-    el("p",{class:"muted small",style:"margin:6px 0 0"}, "Phones on the same Wi-Fi can open the dashboard after pairing. This applies after a restart: the dashboard container is recreated. Paired phones stay paired while it is off."),
-  ];
-  if (!on) parts.push(el("p",{class:"muted small"}, "Turn it on, then restart koi, to pair a phone."));
-  else if (!url) parts.push(el("p",{class:"muted small"}, "No private network address was found. Set dashboard_lan_bind to your 192.168.x.x address."));
-  else {
-    if (PHONE.code){
-      PHONE.timerEl = el("div",{class:"muted small",id:"phoneTimer","aria-live":"off"}, timerText());
-      parts.push(el("div",{class:"pcode",id:"phoneCode","aria-label":`Pairing code ${PHONE.code.split("").join(" ")}`}, PHONE.code), PHONE.timerEl,
-        el("div",{class:"pairrow"}, qrWrap(url),
-          el("div",{}, el("div",{class:"small"}, "Scan the code, or open this address on the phone:"), el("p",{style:"margin:6px 0"}, el("code",{},url)),
-            el("div",{class:"small muted"}, "Then type the pairing code. It works once."))));
-    }
-    parts.push(el("button",{type:"button",class:"primary",id:"phonePair",onclick:makeCode}, PHONE.code ? "Make a new code" : "Pair a phone"));
-    if (PHONE.err) parts.push(el("div",{class:"err",role:"alert",style:"margin-top:8px"}, PHONE.err));
-  }
-  parts.push(el("h4",{class:"phonesub"},"Paired phones"));
-  if (LAN.devices === null) parts.push(el("div",{class:"muted small"},"Loading…"));
-  else if (!LAN.devices.length) parts.push(el("div",{class:"muted small"},"No phones are paired."));
-  else parts.push(deviceTable(LAN.devices), el("button",{type:"button",class:"danger",style:"margin-top:10px",onclick:revokeAll},"Revoke all"));
-  return parts;
-}
-function phoneCard(){
-  if (!PHONE.el) PHONE.el = el("section",{class:"card phone",id:"phoneCard","aria-labelledby":"phone-h"});
-  PHONE.el.replaceChildren(...phoneParts());
-  return PHONE.el;
-}
-function redrawPhone(){ if (PHONE.el) PHONE.el.replaceChildren(...phoneParts()); }
 
 // ---- Workflow tab (T-092): stages of the selected project + role prompt editor. Writes go through the token (api()).
 const WF = {project:null, data:null, stages:[], orig:[], errors:[], moveTo:"", role:null, roles:[], roleData:null, roleText:"", diff:null};

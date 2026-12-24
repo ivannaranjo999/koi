@@ -1,28 +1,3 @@
-function renderHeader(o){
-  $("#ver").textContent = "v"+o.version;
-  const on = o.supervisor && o.supervisor.running;
-  $("#supdot").className = "dot "+(on?"on":"off");
-  const act = on && (o.supervisor.activity || o.supervisor.busy) ? ` · busy: ${o.supervisor.activity || "working"}` : "";
-  const sup = $("#sup");
-  sup.className = on ? "muted small" : "supWarn";
-  fill(sup, ...timeNodes(on ? `running${act}` : "koi is not running: start it with koi up -d"));
-  renderSpeed(o);
-  const m = $("#meters"); m.replaceChildren();
-  if (o.usage && o.usage.windows){
-    const stop = (1-(o.usage.reserve_for_me||0))*100;
-    for (const w of o.usage.windows){
-      const bar = el("div",{class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage"});
-      bar.append(el("i",{style:`width:${Math.min(w.pct,100)}%`}), el("b",{style:`left:${stop}%`,title:"koi stops here (your reserve)"}));
-      m.append(el("div",{class:"meter"}, el("div",{class:"lbl"}, el("span",{}, w.name), el("span",{}, `${Math.round(w.pct)}%`+(w.resets?` · resets ${fmtTime(w.resets)}`:" · reset time unknown"))), bar));
-    }
-  } else m.append(el("span",{class:"muted small"}, ...timeNodes(o.gate || "usage: n/a")));
-  if (o.image && o.image.warning) m.append(el("span",{class:"tag warn small"}, "⚠ "+o.image.warning));
-  if (o.gate) m.title = timeStr(o.gate);
-  const d = $("#disk");
-  d.hidden = !o.disk;
-  if (o.disk) d.textContent = ".koi " + bytes(o.disk.bytes);
-}
-
 function renderIdeaSelect(o){
   const sel = $("#ideaProject"); const cur = sel.value || state.selected;
   sel.replaceChildren(...o.projects.map(p=>el("option",{value:p.name}, p.name)), el("option",{value:"__new__"},"＋ New project…"));
@@ -75,7 +50,7 @@ function digestCard(d){
 }
 
 // Speed (T-299): one sentence on why koi runs fewer agents than it may (cause, numbers, effect, way back).
-// Shown in the top-bar pill, the Home card and the board header; each opens the #speedPanel details dialog.
+// Shown as the top-bar status sentence (shell.js), the Home card and the board header; each opens the #speedPanel details dialog.
 const SPEED_WARN = new Set(["week_pace","session_pace","usage_line","unknown_usage","api_cap","paused","usage_pause","same_file_cap"]);
 const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slow":"how far ahead of the week koi still runs 1 agent",
   "billing.pace_week_full":"how far ahead of the week koi runs at full speed","billing.reserve_for_me":"usage koi keeps for you",
@@ -84,7 +59,8 @@ const SET_WHY = {"billing.pace":"which windows koi paces","billing.pace_week_slo
 function speedOf(o){ return o && o.supervisor && o.supervisor.running ? o.speed : null; }
 function renderSpeed(o){
   const sp = speedOf(o), warn = sp && SPEED_WARN.has(sp.cause);
-  for (const [id, txt] of [["#speedPill", sp && sp.short], ["#gateLine", sp && sp.text], ["#boardSpeed", sp && sp.text]]){
+  renderStatus(o);
+  for (const [id, txt] of [["#gateLine", sp && sp.text], ["#boardSpeed", sp && sp.text]]){
     const b = $(id); if (!b) continue;
     b.hidden = !sp; fill(b, el("span",{}, ...timeNodes(txt || "")));  // one child: the pill is a flex box
     b.classList.toggle("warn", !!warn);
