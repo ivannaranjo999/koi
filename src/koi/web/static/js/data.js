@@ -23,7 +23,7 @@ function fetchNeedRow(a){
   return el("div",{class:"na deploy"},
     el("div",{class:"head"}, el("span",{class:"kind"}, "Fetch failed"), el("span",{class:"muted small"}, a.project),
       el("span",{class:"what"}, a.what), a.finished ? el("span",{class:"muted small"}, relEl(a.finished)) : null),
-    el("p",{class:"why"}, ...timeNodes(a.why)), log, el("div",{class:"howrow"}, dismiss, again));
+    el("p",{class:"why"}, ...timeNodes(a.why)), blocksLine(a), log, el("div",{class:"howrow"}, dismiss, again));
 }
 function dataNeedRow(a){
   if (a.item==="fetch") return fetchNeedRow(a);
@@ -52,10 +52,10 @@ function dataNeedRow(a){
   const buttons = el("div",{class:"howrow"}, skip, allow);
   if (!proposal){
     item.append(el("p",{class:"why"}, a.asked_by ? ["Asked while working on ", el("a",{href:"#",title:a.asked_by,onclick:e=>{ e.preventDefault(); openTicket(a.project, a.asked_by); }}, "this ticket"), ": "] : "",
-      a.reason || "no reason given"), buttons);
+      a.reason || "no reason given"), blocksLine(a), buttons);
     return item;
   }
-  item.append(el("p",{class:"why"}, a.why),
+  item.append(el("p",{class:"why"}, a.why), blocksLine(a),
     el("details",{class:"datapick",open:ui.open,ontoggle:e=>{ ui.open = e.currentTarget.open; }}, el("summary",{}, "Choose paths"),
       a.paths.map(p=>{
         const box = el("input",{type:"checkbox",onchange:e=>{ if (e.target.checked) ui.off.delete(p.path); else ui.off.add(p.path); label(); }});

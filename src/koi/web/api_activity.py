@@ -14,6 +14,7 @@ from koi.web import common
 from koi.web.common import _text, ApiError, _iso_local, read_state
 from koi.web.api_board import run_row
 from koi.web.api_data import data_rows
+from koi.web.api_needs import Marks
 
 
 def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
@@ -32,16 +33,19 @@ def decisions_view(project: str | None, ticket: str | None, limit: int) -> dict:
 
 
 def actions_view() -> dict:
-    """Open human actions across all projects, blocking first (stable: projects, then ticket order), then a
+    """Open human actions across all projects, what blocks most first (stable: projects, then ticket order), then a
     failed tool update (`kind: tools`), proposed house rules (`kind: rule`) and the DATA rows (`kind: data`), which never block."""
     out, data = [], []
     for name in config_mod.projects():
         try:
             cfg = common.load_project(name)
-            for t in Board.for_config(cfg).tickets():
+            tickets = Board.for_config(cfg).tickets()
+            marks = Marks(cfg, Store(cfg.db_path), tickets)
+            for t in tickets:
                 for a in needs.open_actions(t):
-                    out.append({"project": name, "ticket": t.id, "title": t.title, **a,
-                                **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})})
+                    row = {"project": name, "ticket": t.id, "title": t.title, **a,
+                           **({"can_apply": human_actions.can_apply(a)} if a.get("setting") else {})}
+                    out.append(marks.add(row, "action", t.id, str(a["id"])))
             data += [{**f, "project": name, "ticket": tool_update.TICKET, "title": "Agent tools", "kind": "tools"}
                      for f in tool_update.failures(cfg)]
             data += [{**p, "project": name, "ticket": rule_proposals.TICKET, "kind": "rule"}
@@ -52,8 +56,8 @@ def actions_view() -> dict:
             data += data_rows(name)
         except Exception:
             continue
-    out.sort(key=lambda a: not a.get("blocking"))
-    return {"actions": out + data}
+    out.sort(key=lambda a: (a["rank"], not a.get("blocking")))
+    return {"actions": out + [Marks().add(d, "fetch" if d.get("item") == "fetch" else d["kind"]) for d in data]}
 
 
 def resolve_action(ticket: str, action: str, body: dict, apply: bool = False) -> dict:

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Needs you says for each item what it blocks: other tickets, a split parent, the next release, only its own ticket or nothing. What blocks most comes first, with one line on what to do, in the dashboard, `koi todo`, `koi status` and Telegram. The BLOCKING column of `koi todo` is now BLOCKS (T-188).
+
 ## v0.12.4 (2026-12-24)
 
 - Dashboard: "What do you want to build?" creates the project, files the idea and opens kAI in setup mode for it. Without Docker or a Claude login the project is still created and the page says what happened; a taken name keeps your text (T-479).

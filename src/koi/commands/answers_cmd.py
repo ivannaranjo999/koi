@@ -41,17 +41,18 @@ def _kind(q: dict) -> str:
 
 def show_open(items, verbose: bool) -> None:
     """The questions part of `koi todo`: the `question` items of `koi.needs`, those that wait first."""
-    rows = sorted(((n.obj, n.raw) for n in items), key=lambda r: r[1].get("kind") != "wait")
+    rows = sorted(((n.obj, n.raw, n.impact) for n in items), key=lambda r: (r[2].rank, r[1].get("kind") != "wait"))
     if verbose:
-        for t, q in rows:
+        for t, q, impact in rows:
             print(textfmt.kv([("Ticket", t.id), ("Question", f"{q['id']} ({_kind(q)})"), ("Text", q.get("text") or "-"),
                               ("Default", q.get("default") or "-"),
+                              ("Blocks", impact.text.removeprefix("blocks ")),
                               ("Status", (q.get("kind") == "wait" and wait_note(t)) or f"asked {q.get('asked') or '-'}")])
                   + "\n")
     else:
-        print(textfmt.table(["TICKET", "Q", "KIND", "QUESTION", "DEFAULT"],
-                            [(t.id, q["id"], _kind(q), q.get("text", ""), textfmt.clip(q.get("default") or "-", 40))
-                             for t, q in rows], flex=3, right=[]))
+        print(textfmt.table(["TICKET", "Q", "KIND", "BLOCKS", "QUESTION", "DEFAULT"],
+                            [(t.id, q["id"], _kind(q), impact.short, q.get("text", ""), textfmt.clip(q.get("default") or "-", 40))
+                             for t, q, impact in rows], flex=4, right=[]))
     print('\nAnswer: koi todo answer TICKET Q1 "text", or koi todo answer TICKET --defaults.', file=sys.stderr)
 
 

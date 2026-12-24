@@ -128,8 +128,8 @@ def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, g
         ("Warnings", warnings(cfg, store) or None),
     ])
     parts = [head]
-    parts.append(section("Needs you", table(["TICKET", "ITEM", "WHAT", "COMMAND"],
-                 [(n.ticket, n.id or "-", plain(n.text), n.command) for n in mine], flex=2)) if mine else "")
+    parts.append(section("Needs you", table(["TICKET", "ITEM", "BLOCKS", "WHAT", "COMMAND"],
+                 [(n.ticket, n.id or "-", n.impact.short, plain(n.text), n.command) for n in mine], flex=3)) if mine else "")
     flight = in_flight(cfg, store, board, all_open)
     parts.append(section("Open tickets" if all_open else "In flight", flight) or
                  ("No tickets in flight (koi ls lists every open ticket)." if not all_open else "No open tickets."))

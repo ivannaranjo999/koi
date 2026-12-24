@@ -7,7 +7,7 @@ The local web UI and using koi from your phone.
 Home answers "what do I need to do?".
 
 - **Idea box**: write and press Send (Ctrl+Enter). "Options" holds priority and bug.
-- **Needs you**: questions, approvals, stuck tickets, failed deploys and fetches, steps for you, data requests and koi health alerts, each answered in its card. Hidden when empty.
+- **Needs you**: questions, approvals, stuck tickets, failed deploys and fetches, steps for you, data requests and koi health alerts, each answered in its card. Each card says what it blocks (tickets, a split parent, the next release, or nothing) and what to do, and cards that block something come first ([what it means](cli.md#what-koi-todo-lists)). Hidden when empty.
 - **Now, Next, Done today**: titles open the ticket; the id is a tooltip. Done work shows its first proof picture.
 - **New project**: choose "+ New project…" in the picker. koi asks what to build and proposes a name. For code you already have, run `koi init` in its folder or `koi project add PATH`.
 

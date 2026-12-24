@@ -44,9 +44,9 @@ def test_list_shows_questions_under_actions(board, capsys):
     capsys.readouterr()
     assert koi("todo") == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0].split() == ["TICKET", "Q", "KIND", "QUESTION", "DEFAULT"]
-    assert lines[1].split() == [tid, "Q1", "waits", "Delete", "the", "old", "table?", "no"]
-    assert lines[2].split() == [tid, "Q2", "goes", "on", "Which", "colour?", "blue"]
+    assert lines[0].split() == ["TICKET", "Q", "KIND", "BLOCKS", "QUESTION", "DEFAULT"]
+    assert lines[1].split() == [tid, "Q1", "waits", "this", "ticket", "Delete", "the", "old", "table?", "no"]
+    assert lines[2].split() == [tid, "Q2", "goes", "on", "nothing", "Which", "colour?", "blue"]
     board.update(tid, human_actions=[{"id": "A1", "what": "Buy a domain", "status": "open"}])
     assert koi("todo") == 0
     out = capsys.readouterr().out

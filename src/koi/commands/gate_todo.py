@@ -45,14 +45,13 @@ def details(cfg, t: Ticket, g: dict) -> str:
 
 def show_open(cfg, items, verbose: bool) -> None:
     """The gates part of `koi todo`: the `gate` items of `koi.needs`."""
-    rows = [(n.obj, n.raw) for n in items]
     if verbose:
-        for t, g in rows:
-            print(details(cfg, t, g) + "\n")
+        for n in items:
+            print(details(cfg, n.obj, n.raw) + "\n" + textfmt.kv([("Blocks", n.impact.text.removeprefix("blocks "))]) + "\n")
     else:
-        print(textfmt.table(["TICKET", "GATE", "WAITS", "BRANCH", "TITLE"],
-                            [(t.id, g["id"], times.local(g.get("asked_at")) or "-", t.meta.get("branch") or "-", t.title)
-                             for t, g in rows], flex=4))
+        print(textfmt.table(["TICKET", "GATE", "BLOCKS", "WAITS", "BRANCH", "TITLE"],
+                            [(t.id, g["id"], n.impact.short, times.local(g.get("asked_at")) or "-", t.meta.get("branch") or "-", t.title)
+                             for n in items for t, g in [(n.obj, n.raw)]], flex=5))
     print('\nOK: koi todo done TICKET G1. Change: koi todo answer TICKET G1 "text". '
           "Look: koi todo show TICKET G1.", file=sys.stderr)
 

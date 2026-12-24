@@ -117,8 +117,9 @@ class AutoReleaseMixin:
                            + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
                                          g.release_ask_model, idle, blocked_long, settled], sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
-        if key == self.store.get("release_decision_key") and last:
-            d = release_mod.Decision(last["action"], last["reason"], bool(last.get("blocked")))
+        if key == self.store.get("release_decision_key") and last and "waits_for" in last:  # without: stored by an older koi
+            d = release_mod.Decision(last["action"], last["reason"], bool(last.get("blocked")),
+                                     tuple(last["waits_for"]))
             return self._apply_max_wait(d), False
         d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
                                idle, blocked_long, settled, g.release_debounce_minutes)
@@ -137,7 +138,7 @@ class AutoReleaseMixin:
                 d = release_mod.Decision("wait", d.reason + " (not asking the model)", True)
         self.store.set("release_decision_key", key)
         self.store.set("release_last_decision", json.dumps({"at": _now(), "action": d.action, "reason": d.reason,
-                                                            "blocked": d.blocked}))
+                                                            "blocked": d.blocked, "waits_for": list(d.waits_for)}))
         self.store.event("release_check", f"{d.action}: {d.reason}")
         self._decide("release", d.action, d.reason, data=data)
         return self._apply_max_wait(d), True
