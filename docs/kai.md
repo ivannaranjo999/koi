@@ -3,7 +3,7 @@
 kAI is the assistant for using koi: Claude Code in a terminal that knows what koi is. koi does not build
 its own chat: history, `/resume`, `/model` and the permission questions come from Claude Code.
 
-Open it with `koi chat`; `koi init` opens it for a new project. The dashboard server can already start it and connect to its
+Open it with `koi chat`; `koi init` and a new project in the dashboard open it in setup mode. The dashboard server can already start it and connect to its
 terminal ([below](#from-the-dashboard)); in the dashboard it is the **kAI** button, see [dashboard.md](dashboard.md#the-kai-panel).
 
 ## Open it: `koi chat`
@@ -48,6 +48,20 @@ Rules are the project's [house rules](roles.md#house-rules): say "add a rule" an
 your yes. It can also show you the rules agents propose (`koi todo`) and accept or dismiss them as you say. Approval gates have no settings yet; [deploys](deploy.md) have them.
 
 If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
+
+### A new project from the dashboard
+
+"What do you want to build?" on Home creates the project, files your idea as a ticket and then opens the same kind of chat
+in the kAI panel. kAI knows your idea and its ticket, so it files none: it talks about the stack, the commands and who
+merges, while the agents can already work. The first time, its image is built, which takes minutes; koi goes on meanwhile.
+
+| When | What happens |
+|---|---|
+| Docker is missing or kAI cannot start | the project and the idea are there, and the page says why. Fix it and press **Try again** (or open kAI): the setup chat opens then. koi forgets it when it restarts: say "set up NAME" in kAI |
+| subscription without a Claude token | kAI opens with Claude Code's login screen |
+| the project uses another tool and no Claude credential is set | kAI is not opened, and Home says so |
+| the name is taken | nothing is created; the page says so and keeps your text |
+| the dashboard cannot show the terminal (`koi dash --local`) | the setup chat is in `koi chat` |
 
 ## koi commands inside the container
 
@@ -154,7 +168,9 @@ For developers: `src/koi/web/api_kai.py`. Who may connect: [the dashboard](dashb
 | `unavailable` | this dashboard has no access to the volume (`koi dash --local`): use `koi chat` |
 
 The dashboard has no Docker access, so `open` queues a `kai_start` request. The running koi handles it in the
-background (`src/koi/kai/requests.py`) and writes its progress to `~/.koi/state/kai.json`. A refresh recreates
+background (`src/koi/kai/requests.py`) and writes its progress to `~/.koi/state/kai.json`. A `new_project` request with
+`setup: true` starts kAI the same way and then opens the setup chat; a failure is one more result in `state/requests/done/`
+(with `setup`: the project). A refresh recreates
 the container and ends open terminals: when the connection is lost, connect again once the state is `ready`.
 
 Before the upgrade the dashboard answers `401` (device not paired), `403` (wrong host, origin or token), `400` or

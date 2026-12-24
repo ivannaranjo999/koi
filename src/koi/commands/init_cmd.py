@@ -7,9 +7,9 @@ import sys
 from pathlib import Path
 
 from koi import config as config_mod
-from koi import data_requests, datadetect, executors, first_tool, paths, projects, prompt, wizard
+from koi import data_requests, datadetect, first_tool, paths, projects, prompt, wizard
 from koi.commands import chat_cmd, data_init
-from koi.kai import container, mounts, setup
+from koi.kai import container, mounts, opening, setup
 
 CHANGE_IT = "To change its settings by talking, run `koi chat`."
 
@@ -66,20 +66,12 @@ def _choose_name(folder: str) -> str:
     return name
 
 
-def _claude_credential() -> bool:
-    try:
-        return container.credential(config_mod.load_global()) is not None
-    except (RuntimeError, ValueError, OSError):
-        return False
-
-
 def _why_no_kai(tool: str) -> str | None:
-    """kAI runs on Claude: somebody whose project uses another tool gets it only with a Claude credential already set,
-    never as a Claude login."""
     if not chat_cmd.in_terminal():
         return "the output is not a terminal"
-    if tool != executors.DEFAULT and not _claude_credential():
-        return f"it runs on Claude, and this project uses {tool}"
+    why = opening.needs_claude(tool)
+    if why:
+        return why
     try:
         container.check_docker()
         container.credential(config_mod.load_global())

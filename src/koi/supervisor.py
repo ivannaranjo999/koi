@@ -417,8 +417,8 @@ class Supervisor:
         for path in sorted(d.glob("*.json")):
             try:
                 req = json.loads(path.read_text())
-                message = self.handle_request(req)
-                result = {"ok": True, "message": message}
+                reply = self.handle_request(req)
+                result = {"ok": True, **(reply if isinstance(reply, dict) else {"message": reply})}
             except Exception as e:
                 result = {"ok": False, "message": str(e)}
             done.mkdir(exist_ok=True)
@@ -426,13 +426,18 @@ class Supervisor:
             path.unlink(missing_ok=True)
             print(f"[koi] request {path.name}: {result['message']}", file=sys.stderr, flush=True)
 
-    def handle_request(self, req: dict) -> str:
+    def handle_request(self, req: dict) -> str | dict:
+        """The sentence for the page, or a dict with it as `message` and more for the page."""
         kind = req.get("type")
         if kind == "new_project":
             chosen = self.tools.for_request(req)
             pdir = projects_mod.new_project(req["name"], req.get("idea"), auto_merge=req.get("auto_merge", True),
                                            kind=req.get("ticket_kind") or "feature", **chosen)
-            return tool_offer.done_text("created", pdir.name, chosen["tool"])
+            text = tool_offer.done_text("created", pdir.name, chosen["tool"])
+            if not (req.get("setup") and req.get("idea")):
+                return text
+            why = kai_requests.start_setup(pdir.name, chosen["tool"], req["idea"])
+            return {"message": text, "project": pdir.name, "no_kai": why}
         if kind == "add_project":
             extra = {k: req[k] for k in ("verify", "base_branch", "work_branch", "runner") if req.get(k)}
             chosen = self.tools.for_request(req)
