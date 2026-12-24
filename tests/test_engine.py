@@ -154,3 +154,20 @@ def test_stop_runs_interrupts_and_pauses(cfg):
     assert e.store.runs(t.id)[0]["status"] == "interrupted"
     assert e.store.get("paused") == "1"
     assert e.stop_runs() == 0
+
+
+def test_missing_codex_login_names_codex_not_claude(cfg):
+    def no_login(role, spec):
+        (spec.workdir / "out").mkdir(parents=True, exist_ok=True)
+        (spec.workdir / "out" / "stream.jsonl").write_text(
+            '{"type": "item.completed", "item": {"type": "agent_message", "text": "Not logged in"}}\n'
+            '{"type": "turn.failed", "error": {"message": "401"}}\n')
+
+    cfg.tool = "codex"
+    e = make_engine(cfg, no_login)
+    t = e.board.create("Needs login")
+    e.tick()
+    e.tick()
+    assert e.store.runs(t.id)[0]["outcome"] == "no_credential"
+    notice = [ev for ev in e.store.events() if "log in" in str(dict(ev))]
+    assert notice and "codex" in str(dict(notice[0])) and "Claude" not in str(dict(notice[0]))

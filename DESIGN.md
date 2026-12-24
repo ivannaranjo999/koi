@@ -1,7 +1,7 @@
 # koi — Design
 
 > Status: v0 implemented · 2026-12-08 (see §17 for where the code differs from this plan)
-> An open-source, self-hosted software team made of Claude Code agents, run by a coordinator that acts as the team's project manager.
+> An open-source, self-hosted software team made of AI coding agents (Claude Code, Codex, …), run by a coordinator that acts as the team's project manager.
 >
 > **Why "koi":** koi live together in a pond. In the legend, a koi that climbs the waterfall becomes a dragon — a tool that improves itself. The command is `koi`, like `git`.
 
@@ -24,7 +24,7 @@ The first project koi works on is **koi itself**.
 
 1. **Easy to use**: try it in 5 minutes with Docker. One config file, one command to start and one to stop.
 2. **Smart inside**: a real coordinator that plans, assigns, catches loops and escalates.
-3. **Token-efficient**: cost per ticket close to what a careful human using Claude Code by hand would spend.
+3. **Token-efficient**: cost per ticket close to what a careful human using the same AI tool by hand would spend.
 4. **Safe by default**: limited permissions, and a human approves merges and risky actions.
 5. **Visible**: you always know what each agent is doing, what it costs and what is waiting for you.
 6. **Two billing modes**: API budgets and subscription pause/resume are both built in from the start.
@@ -33,7 +33,7 @@ The first project koi works on is **koi itself**.
 ### Not goals (for now)
 
 - Replacing human judgement on product direction, security or money.
-- Supporting model providers other than Claude.
+- Supporting model providers other than Claude (a v0 limit: other tools came later, see `docs/executors.md`).
 - Multi-tenant SaaS hosting. koi is self-hosted.
 
 ---
@@ -473,7 +473,7 @@ Merging stays on GitHub. Telegram links to the PR but does not merge.
 | Risk | Protection |
 |---|---|
 | Agent breaks `main` | Agents push only to `koi/*` branches. Branch protection on `main`. **A human merges.** |
-| Agent leaks or misuses secrets | Containers get only the Claude auth and a **fine-grained GitHub token for one repo** (contents and PRs). No host mounts except the run volume. |
+| Agent leaks or misuses secrets | Containers get only the login of their AI tool and a **fine-grained GitHub token for one repo** (contents and PRs). No host mounts except the run volume. |
 | Prompt injection through ticket, issue or web text | Role prompts state that ticket text is data. Tool allowlists per role are enforced by the CLI, not by the prompt. Risky actions are not available to agents at all. |
 | Risky actions (deploy, delete, spend, contact people) | Not in any role's allowed tools. If a plan needs one, the agent sets `needs_human`. |
 | Runaway cost or loops | Max turns, timeouts, per-ticket, day and month caps, same-failure rule, `/stop` kill switch. |

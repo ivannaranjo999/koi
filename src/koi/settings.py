@@ -45,7 +45,7 @@ GROUPS = {
     "commands": "how to check, run and deploy the project",
     "data": "how to fetch data from other machines",
     "git": "branches, push, pull requests, merging, releases",
-    "models": "which Claude model each tier and role uses",
+    "models": "which model each tier and role uses, per tool",
     "notifications": "Telegram",
     "runner": "Docker or local, image, CPU and memory",
     "brain": "the project brain (notes agents read first)",
