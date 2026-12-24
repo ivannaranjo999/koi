@@ -27,7 +27,7 @@ import traceback
 from pathlib import Path
 
 from koi import gitops, __version__, budget as budget_mod, config as config_mod, lifecycle, paths, projects as projects_mod
-from koi import gone, limit_reasons, parity, pause_check, reserve, shared_budget, unstarted
+from koi import gone, limit_reasons, parity, pause_check, reserve, shared_budget, tool_offer, unstarted
 from koi import pause as pause_mod
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
@@ -102,6 +102,7 @@ class Supervisor:
         self._known_projects: set[str] = set()
         self.restart_requested = False
         self.code_hash = parity.safe_code_hash()  # once: hashing the package per heartbeat would be wasteful
+        self.tools = tool_offer.ToolScan()  # AI tools of this machine, for the dashboard's forms
         self.strict = False  # tests (Supervisor.solo): re-raise coordinator errors after notifying; koi up never does
         self._state_lock = threading.Lock()  # state.json: the heartbeat thread and write_state must not interleave
 
@@ -197,6 +198,7 @@ class Supervisor:
         return self.activity
 
     def tick(self) -> None:
+        self.tools.refresh()
         self.process_requests()  # first, so a project created from the dashboard joins this tick
         self.refresh_projects()
         self.tick_engines()
@@ -427,14 +429,16 @@ class Supervisor:
     def handle_request(self, req: dict) -> str:
         kind = req.get("type")
         if kind == "new_project":
+            chosen = self.tools.for_request(req)
             pdir = projects_mod.new_project(req["name"], req.get("idea"), auto_merge=req.get("auto_merge", True),
-                                           kind=req.get("ticket_kind") or "feature")
-            return f"created project {pdir.name}"
+                                           kind=req.get("ticket_kind") or "feature", **chosen)
+            return tool_offer.done_text("created", pdir.name, chosen["tool"])
         if kind == "add_project":
             extra = {k: req[k] for k in ("verify", "base_branch", "work_branch", "runner") if req.get(k)}
+            chosen = self.tools.for_request(req)
             pdir = projects_mod.init_project(Path(req["repo"]), req.get("name"),
-                                             auto_merge=bool(req.get("auto_merge", False)), **extra)
-            return f"added project {pdir.name}"
+                                             auto_merge=bool(req.get("auto_merge", False)), **extra, **chosen)
+            return tool_offer.done_text("added", pdir.name, chosen["tool"])
         if kind == "stop_runs":
             names = [req["project"]] if req.get("project") else list(self.engines)
             n = sum(self.engines[name].stop_runs(pause=True) for name in names if name in self.engines)
@@ -579,6 +583,7 @@ class Supervisor:
             "projects": {name: {**dict(zip(("state", "detail"), e.project_state())),
                                 **({"background": bg} if (bg := getattr(e, "background_state", list)()) else {})}
                          for name, e in self.engines.items()},
+            **self.tools.state(),
         }
         path = state_path()
         path.parent.mkdir(parents=True, exist_ok=True)

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Dashboard: *Add an existing repository* and *New project* ask which AI tool the project uses, with the one found on the machine koi runs on chosen, also when the dashboard runs in Docker; local-ai asks for its model and server address (T-503).
 - Dashboard: new top bar (project, status sentence, usage, pause/resume, stop, Phone, Board, kAI, theme) instead of the side navigation; Home and Board are the places and use the full width; phone pairing moved to a Phone dialog; Activity, Insights and Settings are under "Old pages" (T-477).
 - Internal: a scan without AI that lists often changed files, files growing past the size limit and functions that look built twice (`koi.archscan`), as a starting point for a coming weekly architecture review; nothing runs it yet (T-473).
 - `koi init`, `koi project add` and `koi project new` ask which AI tool the project uses (claude, codex or local-ai; the one found on this machine is the default) and save it. New flags `--tool`, `--local-model` and `--local-url`, and a machine-wide setting `new_project_tool`. A project on another tool is set up without kAI unless a Claude credential is already set. Existing projects keep their tool (T-500).

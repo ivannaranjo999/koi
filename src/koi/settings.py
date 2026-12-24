@@ -183,7 +183,7 @@ _GLOBAL = {
     "max_agents_total": ("int", "limits", "optional cap on agents at once across ALL projects; unset = no cap",
                          {"min": 1, "nullable": True}),
     "projects_root": ("path", "general", "where `koi project new` creates repositories", {}),
-    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi project add` and `koi project new` propose, and take when they "
+    "new_project_tool": ("enum", "general", "AI tool that `koi init`, `koi project add`, `koi project new` and the dashboard's forms propose, and take when they "
                          "do not ask; empty = the one found on this machine, claude first. Existing projects keep their `tool`",
                          {"choices": ("", *executors.project_names())}),
     "dashboard": ("bool", "general", "start the dashboard container with `koi up`", {}),

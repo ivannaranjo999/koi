@@ -4,6 +4,7 @@ async function refresh(){
     if (!state.selected && o.projects.length) state.selected = o.projects[0].name;
     renderBar(o); renderShellSelect(o); renderProjects(o); renderAgents(o);
     if (document.activeElement!==$("#ideaProject")) renderIdeaSelect(o);
+    renderToolPicks(o);
     for (const r of o.requests||[]) if (!seen.has(r.request)){ seen.add(r.request); if (booted) toast(r.message, !r.ok); }
     booted = true;
     await loadLan();
@@ -121,8 +122,9 @@ $("#ideaSend").addEventListener("click", async ()=>{
   if (proj==="__new__"){
     const name = $("#newName").value.trim();
     if (!name) return toast("Name the new project.", true);
-    r = await act("/api/projects",{mode:"new", name, idea:text, auto_merge:true, kind});
-    if (r) state.selected = name.toLowerCase().replace(/\s+/g,"-");
+    const tool = toolChoice("newTool"); if (!tool) return;
+    r = await act("/api/projects",{mode:"new", name, idea:text, auto_merge:true, kind, ...tool});
+    if (r){ state.selected = name.toLowerCase().replace(/\s+/g,"-"); resetToolPick("newTool"); }
   } else r = await act(`/api/projects/${proj}/ideas`,{text, priority, kind});
   if (r){ $("#ideaText").value=""; $("#newName").value=""; $("#ideaPriority").value="3"; $("#ideaBug").checked=false; }
 });
@@ -145,13 +147,14 @@ async function detectRepo(){
     row("addBase","Release branch",d.base_branch,"detected"), row("addWork","Work branch",d.work_branch||"","dev/develop if present"),
     row("addVerify","Test command",d.verify_command,src),
     el("label",{class:"small"},"Runner ",sel,el("span",{class:"muted"},d.docker?" Docker found":" Docker not found")),
-    el("div",{},`Host: ${d.git_host}. Rules files: ${d.rules_files.join(", ")||"none"}. AI CLIs: ${d.ai_clis.join(", ")||"none"}.`));
+    el("div",{},`Host: ${d.git_host}. Rules files: ${d.rules_files.join(", ")||"none"}. AI tools: ${hostTools(d.ai_clis).join(", ")||"none"}.`));
 }
 $("#addRepo").addEventListener("change", detectRepo);
 $("#addBtn").addEventListener("click", ()=>{ const repo=$("#addRepo").value.trim(); if(!repo) return toast("Path to a git repository, please.", true);
-  const body={mode:"add", repo, auto_merge:$("#addMerge").checked};
+  const tool=toolChoice("addTool"); if(!tool) return;
+  const body={mode:"add", repo, auto_merge:$("#addMerge").checked, ...tool};
   if(addDet){ const v={name:addVal("addName"),base_branch:addVal("addBase"),work_branch:addVal("addWork"),verify:addVal("addVerify"),runner:addVal("addRunner")}; for(const k in v) if(v[k]) body[k]=v[k]; }
-  act("/api/projects",body).then(r=>{ if(r){ $("#addRepo").value=""; $("#addDetect").replaceChildren(); addDet=null; } }); });
+  act("/api/projects",body).then(r=>{ if(r){ $("#addRepo").value=""; $("#addDetect").replaceChildren(); addDet=null; resetToolPick("addTool"); } }); });
 $("#projPause").addEventListener("click", ()=>{ const p = state.overview.projects.find(x=>x.name===state.selected); act(`/api/projects/${state.selected}/${p.paused?"resume":"pause"}`, p.paused?{force:true}:{}); });
 $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running agents of ${state.selected} and pause it?`)) act(`/api/projects/${state.selected}/stop`); });
 $("#dClose").addEventListener("click", closeDrawer);

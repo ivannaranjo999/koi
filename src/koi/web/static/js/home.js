@@ -7,6 +7,7 @@ function renderIdeaSelect(o){
 function syncIdeaMode(){
   const isNew = $("#ideaProject").value==="__new__";
   $("#newName").style.display = isNew? "" : "none";
+  $("#newTool").hidden = !isNew;
   $("#ideaHint").textContent = isNew? "koi creates a new git repository and starts planning." : "";
 }
 

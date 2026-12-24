@@ -6,7 +6,7 @@ import re
 from http import HTTPStatus
 from pathlib import Path
 from urllib.parse import unquote
-from koi import coauthor, devices, detect as detect_mod, ops, person_stop
+from koi import coauthor, devices, detect as detect_mod, ops, person_stop, tool_offer
 from koi.board import Board, normalize_id, normalize_kind
 from koi.store import Store
 from koi.supervisor import submit_request
@@ -43,6 +43,15 @@ def _priority(body: dict, required: bool = False) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 1 <= value <= 5:
         raise ApiError(HTTPStatus.BAD_REQUEST, "priority must be 1-5")
     return value
+
+
+def _tool_choice(body: dict) -> dict[str, str]:
+    """`tool`, `local_model`, `local_url` of a new or added project; empty when the body names none."""
+    try:
+        return tool_offer.check_choice(_text(body, "tool", 64, False), _text(body, "local_model", 200, False),
+                                       _text(body, "local_url", 500, False))
+    except ValueError as e:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(e)) from None
 
 
 def post_action(path: str, body: dict, method: str = "POST") -> dict:
@@ -160,7 +169,7 @@ def post_action(path: str, body: dict, method: str = "POST") -> dict:
         if mode == "new":
             name = _text(body, "name", 64)
             submit_request("new_project", name=name, idea=_text(body, "idea", required=False),
-                           auto_merge=bool(body.get("auto_merge", True)), ticket_kind=_kind(body))
+                           auto_merge=bool(body.get("auto_merge", True)), ticket_kind=_kind(body), **_tool_choice(body))
             return {"ok": True, "message": f"creating {name}… it appears here in a few seconds"}
         if mode == "add":
             extra = {k: _text(body, k, n, False) for k, n in
@@ -173,7 +182,7 @@ def post_action(path: str, body: dict, method: str = "POST") -> dict:
                     raise ApiError(HTTPStatus.BAD_REQUEST, f"{k} is not a valid git branch name")
             submit_request("add_project", repo=_text(body, "repo", 500), name=_text(body, "name", 64, False),
                            auto_merge=bool(body.get("auto_merge", False)),
-                           **{k: v for k, v in extra.items() if v})
+                           **{k: v for k, v in extra.items() if v}, **_tool_choice(body))
             return {"ok": True, "message": "adding the project…"}
         raise ApiError(HTTPStatus.BAD_REQUEST, "mode must be 'new' or 'add'")
     raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")

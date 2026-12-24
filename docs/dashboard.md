@@ -50,6 +50,23 @@ Times use the browser's language and clock, so one format everywhere (a Spanish 
 
 It listens on localhost only (unless you opt in, see below) and needs the page's token for every action.
 
+## AI tool of a new project
+
+*Add an existing repository* and *New project* (in the idea box) have an **AI tool** list: `claude`, `codex` or
+`local-ai`. The setting `new_project_tool` is chosen when you set it, else the tool found on the machine koi runs on,
+`claude` first. The running koi looks for the tools at start and every 5 minutes and writes them to `state.json`
+(`ai_tools`), so this also works from the Docker container. When koi is not running or is an older version that does not
+report them, the list shows every tool with `claude` chosen; restart an older koi before you choose another tool, because
+it ignores the choice.
+
+`local-ai` also asks for the model (required) and the server address as seen from the machine koi runs on; both start
+with your machine-wide `local.model` and `local.base_url`. The dashboard never asks for a key or a login: when the
+project is there, run `koi doctor` to check its tool.
+
+**API:** `GET /api/overview` has `ai_tools` (`detected`, null when unknown; `choices`; `default`; `local`).
+`POST /api/projects` takes `tool`, `local_model` and `local_url`; a wrong value is a 400 and nothing is created. Without
+`tool` koi takes the default of its machine.
+
 ## Use koi from your phone
 
 The dashboard listens on `127.0.0.1` only unless you opt in:
