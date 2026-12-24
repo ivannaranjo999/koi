@@ -24,7 +24,7 @@ details.why[open]>summary::before{transform:rotate(90deg)}
 details.why p{margin:6px 0;overflow-wrap:anywhere}
 .wword{font-weight:600;white-space:nowrap}
 .wword.you{color:var(--warn)}
-.hrow{margin:0;padding:0 8px}
+details.hrow{margin:0;padding:0 8px}
 .health .hrow>summary{gap:4px 6px;flex-wrap:wrap;padding:6px 0;color:var(--text);font-weight:400}
 .health ul+p{margin-top:8px}
 #projPanel .speedline{max-width:64ch}

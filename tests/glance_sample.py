@@ -169,7 +169,9 @@ def main(argv: list[str]) -> int:
             while True:
                 data = json.loads(state_path().read_text())
                 data["supervisor"]["updated"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-                state_path().write_text(json.dumps(data))
+                tmp = state_path().with_suffix(".tmp")  # replaced in one step: a page never reads half a file
+                tmp.write_text(json.dumps(data))
+                tmp.replace(state_path())
                 time.sleep(20)
 
         threading.Thread(target=heartbeat, daemon=True).start()
