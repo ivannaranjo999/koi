@@ -98,6 +98,11 @@ def _args_queue(s) -> None:
     s.set_defaults(fn=cli.cmd_queue)
 
 
+def _args_doctor(s) -> None:
+    s.add_argument("-a", "--all", action="store_true", help="list the passed checks too, one line each")
+    s.set_defaults(fn=cli.cmd_doctor)
+
+
 def _args_actions(s) -> None:
     s.add_argument("action", choices=["list", "resolve", "apply"], nargs="?", default="list")
     s.add_argument("id", nargs="?", help="ticket id (resolve, apply)")

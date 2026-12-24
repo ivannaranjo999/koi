@@ -259,6 +259,6 @@ def test_script_with_a_stopped_server(server):
 def test_doctor_prompts_but_the_health_scan_does_not(cfg, server):
     autoideas.health_alerts(cfg)
     assert server.paths() == ["/v1/models"]
-    text, _ = doctor.doctor(cfg)
+    text, _ = doctor.doctor(cfg, show_all=True)
     assert server.paths()[1:] == ["/v1/models", "/v1/responses"]
     assert all(n in text for n in (local_probe.ENDPOINT, local_probe.MODEL, local_probe.PROMPT))

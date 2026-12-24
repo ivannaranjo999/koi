@@ -44,15 +44,11 @@ class Check:
         return text + (f"\n      fix: {self.fix}" if self.fix and not self.ok else "")
 
 
-def table(checks: list[Check]) -> str:
-    """STATUS CHECK DETAIL, then a `To fix:` list for every check that is not ok (T-383)."""
-    from koi.textfmt import plain, table as tbl
+def table(checks: list[Check], show_all: bool = False) -> str:
+    """Problems first with their fix, passed checks on one line (`views/doctor.py`)."""
+    from koi.views import doctor as view
 
-    out = [tbl(["STATUS", "CHECK", "DETAIL"], [(c.status, c.name, plain(c.detail) or "-") for c in checks], flex=2)]
-    fixes = [c for c in checks if not c.ok and c.fix]
-    if fixes:
-        out += ["", "To fix:"] + [f"  {c.name}: {plain(c.fix)}" for c in fixes]
-    return "\n".join(out)
+    return view.render(checks, show_all)
 
 
 def _run(cmd: list[str], timeout: int = 20) -> subprocess.CompletedProcess | None:
@@ -468,15 +464,14 @@ def check_issues(cfg: Config) -> list[Check]:
     return [Check("issues", True, f"{where}: token set, {msg}")]
 
 
-def doctor(cfg: Config) -> tuple[str, int]:
+def doctor(cfg: Config, show_all: bool = False) -> tuple[str, int]:
     from koi import local_probe
     checks = run_checks(cfg)
     checks += local_probe.prompt_checks(cfg, checks)  # not in run_checks: the hourly health scan must not load a model
     bad = [c for c in checks if c.required and not c.ok]
     warn = sum(1 for c in checks if not c.ok and not c.required)
-    lines = [table(checks), "",
-             f"{cfg.name}: {len(checks)} checks, {len(bad)} failed, {warn} warning(s)"
-             + ("" if not bad else "; see To fix")]
+    lines = [table(checks, show_all), "",
+             f"{cfg.name}: {len(checks)} checks, {len(bad)} failed, {warn} warning(s)"]
     lines += _idea_lines(cfg, checks)
     return "\n".join(lines), (1 if bad else 0)
 

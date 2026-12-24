@@ -6,7 +6,6 @@ See docs/queue.md."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -321,72 +320,8 @@ def global_reason(snap: dict[str, Any] | None) -> dict[str, Any] | None:
     return {**limit, "text": _g(limit, "detail") or _g(limit, "text") or ""}
 
 
-def _line_row(e: Any) -> tuple:
-    """One MERGE QUEUE row; tickets it waits for lead when its text does not name them."""
-    import re
-
-    from koi.textfmt import plain
-
-    text = plain(str(_g(e, "text") or "-"))
-    ids = [str(i) for i in _g(e, "blocked_by", []) or [] if not re.search(rf"{re.escape(str(i))}\b", text)]
-    return (_g(e, "pos", "-"), _g(e, "id"), str(_g(e, "stage") or "-").replace("_", " "),
-            f"{', '.join(ids)}; {text}" if ids else text)
-
-
 def render_text(snap: dict[str, Any]) -> str:
-    """The snapshot for `koi ls --queue`: an Agents/Stages header, then RUNNING, MERGE QUEUE, NEXT and WAITING
-    tables (T-383, T-446)."""
-    from koi.textfmt import kv, plain, section, table, when
+    """The snapshot for `koi ls --queue` (`views/queue.py`)."""
+    from koi.views import queue as view
 
-    now = _g(snap, "now", {}) or {}
-    used, mx = _g(now, "agents_used", 0), _g(now, "agents_max")
-    agents = f"{used} of {mx}" if mx is not None else f"{used}"
-    limit = _g(now, "limit")
-    changes = when(now["changes_at"]) if _g(now, "changes_at") else None
-    if limit:  # T-377: the short headline, as in koi status; it names the agents itself when it is no pause
-        why = plain(str(_g(limit, "text") or _g(limit, "code") or "a limit"))
-        if re.match(r"\d+ of \d+ agents", why):
-            agents = why
-        elif why.endswith("."):
-            agents += f". {why}"
-        else:  # no headline (e.g. a snapshot saved by an older koi): the cause without its numbers
-            why = why.split(" (")[0].split(":")[0]
-            agents += f", {why[0].lower()}{why[1:]}"
-            if changes:  # a time ("until 2026-12-22 19:00") or a sentence ("when T-1 finishes")
-                agents += f", until {changes}" if changes[:1].isdigit() else f", {changes}"
-        changes = None
-    if others := activities.work_text(_g(now, "work")):  # right after the count: "2 of 2 agents, 1 check: ..."
-        agents = re.sub(r"^\d+( of \d+)?( agents)?", lambda m: f"{m[0]}, {others}", agents)
-    stages = ", ".join(f"{str(_g(s, 'status', '')).replace('_', ' ')} {_g(s, 'count', 0)}"
-                       for s in _g(snap, "stages", []) or [])
-    out = [kv([("Agents", agents), ("Stages", stages or None),
-               ("Changes", changes)])]
-
-    run = _g(snap, "running", []) or []
-    out.append(section("Running", table(["ID", "KIND", "MODEL", "SINCE"],
-                                        [(_g(r, "id"), _g(r, "role") or "-", _g(r, "model") or "no AI",
-                                          when(_g(r, "since"))) for r in run])) if run else "RUNNING\nnone")
-    line = _g(snap, "merge_queue")
-    if isinstance(line, list):  # a snapshot of an older koi has no merge queue: no section
-        out.append(section("Merge queue", table(["#", "ID", "STAGE", "WAITS FOR"],
-                                                [_line_row(e) for e in line], flex=3)) if line else "MERGE QUEUE\nnone")
-    nxt = _g(snap, "next", []) or []
-    out.append(section("Next", table(["RANK", "ID", "WHY"],
-                                     [(_g(e, "rank", "-"), _g(e, "id"),
-                                       ", ".join(str(x) for x in _g(e, "tags", []) or [])) for e in nxt], flex=2))
-               if nxt else "NEXT\nnone")
-    rows = []
-    for grp in _g(snap, "waiting", []) or []:
-        code = str(_g(grp, "code", ""))
-        entries = _g(grp, "entries", []) or []
-        first = next((r for e in entries for r in _g(e, "reasons", []) or [] if _g(r, "code") == code), {})
-        title = _g(grp, "summary") or (CODES[code].title if code in CODES else _g(first, "text") or code)
-        ids = [str(_g(e, "id")) for e in entries]
-        clears = _g(first, "clears_when")
-        if _g(grp, "summary"):  # one group may hold several roles: say when each starts
-            clears = " / ".join(dict.fromkeys(str(_g(r, "clears_when")) for e in entries
-                                              for r in _g(e, "reasons", []) or [] if _g(r, "code") == code))
-        rows.append((plain(str(title)), len(ids), " ".join(ids), plain(str(clears)) if clears else "-"))
-    out.append(section("Waiting", table(["REASON", "COUNT", "TICKETS", "STARTS WHEN"], rows, flex=2))
-               if rows else "WAITING\nnone")
-    return "\n\n".join(out)
+    return view.render_text(snap)

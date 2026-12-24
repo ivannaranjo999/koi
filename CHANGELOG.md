@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `koi ls --queue`, `koi doctor` and `koi job ls` show short words: one row per wait reason with every ticket id, doctor problems first with each fix whole on its own line (`koi doctor -a` lists passed checks), and jobs as name, state, last and next run (details in `koi job show NAME`) (T-490).
 ## v0.12.12 (2026-12-24)
 
 - `koi config ls` and `koi models` show only what matters: changed or detected settings, and the picks in short; `-a` shows everything (T-489).

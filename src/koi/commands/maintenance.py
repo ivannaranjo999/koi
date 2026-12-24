@@ -34,9 +34,9 @@ def cmd_doctor(args) -> int:
     if inside.inside():
         from koi.kai import doctor as kai_doctor
 
-        text, code = kai_doctor.report(cfg)
+        text, code = kai_doctor.report(cfg, args.all)
     else:
-        text, code = doctor.doctor(cfg)
+        text, code = doctor.doctor(cfg, args.all)
     print(text)
     return code
 
