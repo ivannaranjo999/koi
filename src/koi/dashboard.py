@@ -131,6 +131,7 @@ def run_args(gcfg, code: str, home: str, addrs: list[str] | None, uid: int | Non
         hosts = ",".join(sorted(lan.allowed_hosts(gcfg, addrs, gcfg.dashboard_port)))
         args += ["-e", f"KOI_LAN_PORT={LAN_INNER_PORT}", "-e", f"KOI_LAN_HOSTS={hosts}",
                  "-e", f"KOI_DEVICE_DAYS={gcfg.dashboard_device_days}"]
+    args += ["-e", f"{lan.PUBLISHED_ENV}={','.join(addrs or [])}"]  # the address phones use, in order of preference
     if tz:
         args += ["-e", f"TZ={tz}"]
     if host_home:

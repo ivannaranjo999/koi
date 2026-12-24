@@ -20,7 +20,7 @@ def test_phone_board_shows_one_stage_with_snap_and_selector():
     assert ".stagebar{display:flex}" in block
     assert ".board{grid-auto-columns:100%;gap:0}" in block
     assert ".col{scroll-snap-stop:always}" in block
-    assert ".tk{min-height:56px;padding:12px}" in block
+    assert ".tk{position:relative;min-height:56px;padding:10px 12px;display:flex;flex-wrap:wrap" in block
     # the snap strip exists on phones (rule from the phone block above), and the selector is the page's control
     assert re.search(r"\.board\{scroll-snap-type:x mandatory", CSS)
     assert re.search(r"\.col\{scroll-snap-align:start", CSS)

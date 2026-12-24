@@ -41,7 +41,7 @@ def test_scroll_animations_are_guarded_and_reduced_motion_is_honoured():
     assert "@media (prefers-reduced-motion:no-preference)" in CSS
     assert re.search(r"@media \(prefers-reduced-motion:reduce\)\{[^}]*animation:none!important", CSS)
     # scroll-linked keyframes only move transform/opacity
-    for name in ("koi-reveal", "koi-progress", "koi-frost"):
+    for name in ("koi-reveal", "koi-progress", "koi-frost", "koi-condense", "koi-recentre"):
         body = re.search(r"@keyframes " + name + r"\{(.*?)\}\s*(?=@|\Z)", CSS, re.S).group(1)
         props = set(re.findall(r"([a-z-]+):", body)) - {"from", "to"}
         assert props <= {"opacity", "transform"}, (name, props)
