@@ -143,7 +143,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
     all_t = tickets
     if mine := needs.items(cfg, store, all_t):
         lines.append(f"Needs you ({len(mine)}):")  # above the tickets: Telegram cuts a long reply
-        lines += [f"  {n.ticket} {n.id + ' ' if n.id else ''}{'[blocking] ' if n.kind == 'action' and n.waits else ''}"
+        lines += [f"  {n.ticket} {n.id + ' ' if n.id else ''}[{n.impact.text}] "
                   f"{textfmt.clip(n.text, 200)}  ({n.chat or n.command})" for n in mine]
     if not all_tickets:
         tickets = [t for t in tickets if t.status != "done"]

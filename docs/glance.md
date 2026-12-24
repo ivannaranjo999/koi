@@ -110,10 +110,10 @@ koi shop  ● running   agents ■□ 1/2   needs you 3
 session  ███|████░░░░░░░░░░░░░  36%  +23  slow   resets 02:59
 week     █░░|░░░░░░░░░░░░░░░░░   3%  -11  ok     resets Tue
 
-NOW    T-034  Knowledge sources: agents read an Ob...  review   ▸ running
-YOU    T-054  Weekly job that updates the agent CL...  -        ! answer
-NEXT   T-035  Keep the dashboard usable on a phon...   review   · usage
-       T-023  Keep the dashboard usable on a phon...   planned  · T-034
+NOW    T-034  Knowledge sources: agents read...  review         ▸ running
+YOU    T-054  Weekly job that updates the ag...  blocks T-023   ! answer
+NEXT   T-035  Keep the dashboard usable on a...  review         · usage
+       T-023  Keep the dashboard usable on a...  planned        · T-034
 
 open 60: backlog 14 · planned 16 · building 3 · review 9
          testing 5 · merging 6 · you 3 · paused 4
@@ -128,18 +128,20 @@ koi shop  ● running   agents ■□ 1/2   needs you 3
 session  ███|████░░░░░░░░░░░░░  36%  +23  slow   resets 02:59
 week     █░░|░░░░░░░░░░░░░░░░░   3%  -11  ok     resets Tue
 
-        ID     TITLE                                                                  STAGE     NOW
-NOW     T-034  Knowledge sources: agents read an Obsidian vault first                 review    ▸ running reviewer
-YOU     T-054  Weekly job that updates the agent CLIs in the image                    -         ! answer
-        T-055  Count MCP server usage per role and show it in the dashboard           -         ! add deploy key
-        T-056  Explain why koi runs fewer agents than it may                          -         ! answer
-NEXT    T-035  Keep the dashboard usable on a phone screen at 390 pixels              review    · usage
-        T-023  Keep the dashboard usable on a phone screen at 390 pixels              planned   · T-034
+        ID     TITLE                                                            STAGE           NOW
+NOW     T-034  Knowledge sources: agents read an Obsidian vault first           review          ▸ running reviewer
+YOU     T-054  Weekly job that updates the agent CLIs in the image              blocks T-023    ! answer
+        T-056  Explain why koi runs fewer agents than it may                    blocks itself   ! answer
+        T-055  Count MCP server usage per role and show it in the dashboard     blocks nothing  ! add deploy key
+NEXT    T-035  Keep the dashboard usable on a phone screen at 390 pixels        review          · usage
+        T-023  Keep the dashboard usable on a phone screen at 390 pixels        planned         · T-034
 
 open 60: backlog 14 · planned 16 · building 3 · review 9 · testing 5 · merging 6 · you 3 · paused 4
 ```
 
-`YOU` shows at most 3 rows, then `+N more: koi todo`. A line without items is left out.
+`YOU` shows at most 3 rows, then `+N more: koi todo`. What blocks most comes first; in place of a stage each row says
+what it blocks: `blocks T-023 +2` (other tickets or split parents), `blocks release +1` (the next release and one
+more), `blocks itself` or `blocks nothing` (T-188). A line without items is left out.
 
 ### koi ls
 

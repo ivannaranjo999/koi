@@ -8,7 +8,6 @@ from test_engine import make_engine
 UTC = dt.timezone.utc
 
 
-
 def make(cfg):
     e = make_engine(cfg, lambda *a, **k: None)
     sent = []
@@ -65,18 +64,3 @@ def test_telegram_digest_command_does_not_mark(cfg):
     out = bot.handle("/digest")
     assert out.startswith("Digest for") and e.store.get("digest_last") is None
     assert "/digest" in bot.handle("/help")
-
-
-def test_dashboard_digest_only_while_paused(cfg):
-    from koi.store import Store
-    from koi.web import server
-    store = Store(cfg.db_path)
-    board = Board(cfg.dir / "board")
-    assert server._paused_digest(cfg, store, board) is None
-    store.set("paused", "1")
-    assert server._paused_digest(cfg, store, board)["project"] == cfg.name
-    store.set("paused", None)
-    store.set("paused_until", (dt.datetime.now(UTC) + dt.timedelta(hours=1)).isoformat())
-    assert server._paused_digest(cfg, store, board) is not None
-    store.set("paused_until", (dt.datetime.now(UTC) - dt.timedelta(hours=1)).isoformat())
-    assert server._paused_digest(cfg, store, board) is None

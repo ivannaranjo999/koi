@@ -9,7 +9,7 @@ import threading
 from types import SimpleNamespace
 
 from koi import config as config_mod, supervisor
-from koi.web import server
+from koi.web import common
 
 
 def _write(sup_data: dict) -> None:
@@ -24,20 +24,20 @@ def _ago(s: int) -> str:
 
 def test_read_state_fresh_stale_alive_dead():
     _write({"running": True, "pid": 999999999, "updated": _ago(1)})
-    assert server.read_state()["supervisor"]["running"] is True
+    assert common.read_state()["supervisor"]["running"] is True
     _write({"running": True, "pid": os.getpid(), "updated": _ago(300), "activity": "running merge tests for T-1"})
-    s = server.read_state()["supervisor"]
+    s = common.read_state()["supervisor"]
     assert s["running"] and s["busy"] and s["activity"].startswith("running merge")
     _write({"running": True, "pid": 999999999, "updated": _ago(300)})
-    assert server.read_state()["supervisor"]["running"] is False
+    assert common.read_state()["supervisor"]["running"] is False
     _write({"running": True, "updated": _ago(300)})  # old file without pid
-    assert server.read_state()["supervisor"]["running"] is False
+    assert common.read_state()["supervisor"]["running"] is False
     _write({"running": False, "pid": os.getpid(), "updated": _ago(300)})
-    assert server.read_state()["supervisor"]["running"] is False
+    assert common.read_state()["supervisor"]["running"] is False
 
 
 def test_read_state_missing_file():
-    assert server.read_state()["supervisor"]["running"] is False
+    assert common.read_state()["supervisor"]["running"] is False
 
 
 def test_heartbeat_advances_while_tick_blocks():

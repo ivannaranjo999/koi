@@ -92,9 +92,9 @@ def test_doctor_alert_wording_and_filed_ideas(cfg, monkeypatch):
 
 
 def test_dashboard_summary_has_health(cfg):
-    from koi.web import server
+    from koi.web import api_board
     _alert(Store(cfg.db_path))
-    assert server.project_summary(cfg, {})["health"][0]["text"] == "claude CLI missing"
+    assert api_board.project_summary(cfg, {})["health"][0]["text"] == "claude CLI missing"
 
 
 def test_ts_after_tolerates_naive_since_and_bad_ts():

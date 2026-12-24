@@ -2,7 +2,6 @@ import pytest
 import yaml
 
 from koi import config as config_mod, paths, places, projects, settings, settings_aliases
-from koi.web import api_settings
 
 
 @pytest.fixture
@@ -89,11 +88,3 @@ def test_place(demo):
     for key in ("commands.check", "commands.verify"):
         assert settings.find(key).group == "commands"
         assert places.place_of(key, settings.find(key).group) == "commands"
-
-
-@pytest.mark.parametrize("key", ["git.verify_command", "commands.verify"])
-def test_web_save_and_reset_with_either_name(demo, key):
-    api_settings.save_settings(demo, {"changes": {key: "make web"}})
-    assert data(demo)["commands"]["verify"] == "make web"
-    api_settings.save_settings(demo, {"reset": [key]})
-    assert "commands" not in data(demo)

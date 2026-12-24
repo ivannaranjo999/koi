@@ -1,8 +1,8 @@
-"""Dashboard views and actions for the data agents may use (T-422): DATA rows of Needs you and the settings checklist.
+"""The data agents may use (T-422) in the dashboard: the DATA rows of Needs you and their actions.
 Failed fetches of `data.remote` are DATA rows too (T-498); Fetch again only queues a request for the running koi.
 
-Reads only the project Store and config. In the dashboard container host paths do not exist, so sizes and the detected
-list are the ones the engine stored (`koi.data_requests`), and the engine checks every path again before a run.
+Reads only the project Store and config. In the dashboard container host paths do not exist, so sizes are the
+ones the engine stored (`koi.data_requests`), and the engine checks every path again before a run.
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from http import HTTPStatus
 
-from koi import data_requests, remote_data, remote_data_jobs, settings, textfmt
+from koi import data_requests, remote_data, remote_data_jobs, textfmt
 from koi.store import Store
 from koi.web import common
 from koi.web.common import ApiError, _iso_local, _text
@@ -32,16 +32,6 @@ def _fetch_rows(cfg, store: Store) -> list[dict]:
     return out
 
 
-def _remote_view(cfg, store: Store) -> list[dict]:
-    """When each source of `data.remote` was last fetched (null = never)."""
-    out = []
-    for name in cfg.remote_data:
-        state = remote_data.load(store, name)
-        out.append({"name": name, "fetched": _iso_local(state.get("fetched")),
-                    "fetching": state.get("state") == "running", "failed": bool(remote_data.failure(state))})
-    return out
-
-
 def data_rows(name: str) -> list[dict]:
     """The project's open DATA items as Needs you rows; `item` is `fetch`, `proposal` or `request`."""
     cfg = common.load_project(name)
@@ -57,35 +47,15 @@ def data_rows(name: str) -> list[dict]:
     return out
 
 
-def data_view(name: str) -> dict:
-    """What agents of one project may use and what koi or agents asked for. `mounts` null = never chosen."""
-    cfg = common.load_project(name)
-    store = Store(cfg.db_path)
-    state = data_requests.load(store)
-    return {"project": name, "remote": _remote_view(cfg, store), "mounts": cfg.runner.mounts, "rw_allowed": bool(cfg.runner.mounts_rw),
-            "set_in_project": settings.resolve(name, "runner.mounts")["set_in_project"],
-            "decided": state["decided"], "dismissed": state["dismissed"],
-            "proposal": _sized(state["proposal"]),
-            "requests": _sized([r for r in state["requests"] if r["status"] == "open"]),
-            "checklist": _sized(data_requests.checklist(cfg, state))}
-
-
-def data_action(method: str, path: str, body: dict) -> dict:
-    """POST /api/data/<project>/allow {id, paths?}, /skip {id}, /mounts {mounts: [path or {path, mode}], was?},
-    and for a failed fetch /fetch {id}, /dismiss {id}.
-    `was` is the list the person started from: a save on top of another change is refused (409), not merged."""
-    m = re.fullmatch(r"/api/data/([^/]+)/(allow|skip|mounts|fetch|dismiss)", path)
-    if not m or method != "POST":
+def data_action(path: str, body: dict) -> dict:
+    """POST /api/data/<project>/allow {id, paths?}, /skip {id}, and for a failed fetch /fetch {id}, /dismiss {id}."""
+    m = re.fullmatch(r"/api/data/([^/]+)/(allow|skip|fetch|dismiss)", path)
+    if not m:
         raise ApiError(HTTPStatus.NOT_FOUND, "unknown action")
     name, verb = m.groups()
     cfg = common.load_project(name)
     store = Store(cfg.db_path)
     try:
-        if verb == "mounts":
-            if "was" in body and body["was"] != cfg.runner.mounts:
-                raise ApiError(HTTPStatus.CONFLICT, "the list was changed somewhere else; reload the page and try again")
-            value = data_requests.choose(cfg, store, body.get("mounts"))
-            return {"ok": True, "message": f"Saved: {_count(len(value))} from the next run", "data": data_view(name)}
         if verb in ("fetch", "dismiss"):
             return _fetch_action(cfg, store, _text(body, "id", 40), verb)
         item = _text(body, "id", 20)

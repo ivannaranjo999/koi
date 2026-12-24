@@ -31,12 +31,13 @@ function questionRow(q, {inTicket=false, onAnswered=null}={}){
       send({answer:input.value}); }},
       input, el("button",{class:"primary","aria-label":`Answer ${name}`}, "Answer"), useDefault);
   }
-  const row = el("div",{class:"na question","data-q":key},
+  const row = el("div",{class:"na question","data-row":key},
     el("div",{class:"head"},
       inTicket ? el("b",{}, q.id) : [el("span",{class:"kind"}, "Question"), el("span",{class:"muted small"}, q.project)],
       q.waiting_since ? el("span",{class:"tag warn"}, ...sinceNodes("waits for you since ", q.waiting_since))
         : q.kind==="go" ? el("span",{class:"tag",title:"Work does not wait: koi uses the default until you answer"}, "goes on with the default") : null),
     inTicket ? null : titleLink(q.project, q.ticket, q.title),
+    blocksLine(q),
     el("p",{class:"qtext"}, q.text),
     q.yes_no && q.default && def!=="yes" && def!=="no" ? el("p",{class:"why"}, `Default: ${q.default}`) : null,
     controls);
@@ -61,14 +62,7 @@ function renderQuestions(list){
   renderQuestions.last = key;
   const live = new Set(list.map(qKey));
   for (const k of Q_DRAFTS.keys()) if (!live.has(k)) Q_DRAFTS.delete(k);
-  // a redraw keeps the keyboard where it was: same question, same control (and the cursor in a text box)
-  const box = $("#questionsList"), on = document.activeElement, controls = row => [...row.querySelectorAll("a,input,button")];
-  const held = on && box.contains(on) ? on.closest(".question") : null;
-  const at = held ? {q:held.dataset.q, i:controls(held).indexOf(on), from:on.selectionStart, to:on.selectionEnd} : null;
-  box.replaceChildren(...list.map(q=>questionRow(q)));
-  const row = at && [...box.children].find(r=>r.dataset.q===at.q);
-  const again = row && controls(row)[at.i];
-  if (again){ again.focus({preventScroll:true}); if (at.from!=null) again.setSelectionRange(at.from, at.to); }
+  redrawSplit("#questionsList", "#questionsLaterList", list, q=>questionRow(q));  // keeps the focus and the cursor
 }
 
 // Ticket view: the same rows; an answered one turns into a line of text (the sheet is not redrawn by the refresh).

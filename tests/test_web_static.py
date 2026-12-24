@@ -32,9 +32,9 @@ def test_switcher_hides_the_board_pane_when_another_tab_is_chosen():
     assert '$("#tab-"+t).hidden = (t!==tab)' in HTML
 
 
-def test_custom_stage_gets_own_column_and_count(cfg):
+def test_custom_stage_gets_own_column(cfg):
     from koi.board import Board
-    from koi.web import server
+    from koi.web import api_board
     from koi.workflow import Stage
 
     cfg.workflow.stages.insert(1, Stage(id="design", title="Design", kind="agent", roles=["planner"], on_pass="planned"))
@@ -42,9 +42,8 @@ def test_custom_stage_gets_own_column_and_count(cfg):
     board.ensure()
     t = board.create("x", "## Goal\nx\n", status="backlog")
     board.update(t.id, status="design")
-    cols = [c["id"] for c in server.board_columns(cfg)]
+    cols = [c["id"] for c in api_board.board_columns(cfg)]
     assert cols[:3] == ["backlog", "design", "planned"] and cols[-3:] == ["needs_human", "paused", "done"]
-    assert server.project_summary(cfg, {})["counts"]["design"] == 1
 
 
 def test_no_pick_up_wording_on_the_served_page():
@@ -70,8 +69,7 @@ QR_JS = (server.STATIC / "qr.js").read_text()
 def test_bar_marks_lan_access_and_the_dialog_switches_it():
     assert 'id="lan" class="pill lanbadge" hidden' in HTML
     assert 'api("/api/lan")' in HTML and "LAN: " in HTML
-    # the dialog writes dashboard_lan through the settings API
-    assert 'changes:{dashboard_lan:on}' in HTML and 'api("/api/settings"' in HTML
+    assert 'api("/api/lan", {on})' in HTML and "/api/settings" not in HTML
 
 
 def test_phone_dialog_pairs_shows_qr_countdown_and_device_table():

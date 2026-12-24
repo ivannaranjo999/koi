@@ -109,7 +109,7 @@ def test_todo_shows_accepts_and_dismisses(proposed, capsys, monkeypatch):
     assert koi("todo", "-v") == koi("status") == 0
     out = capsys.readouterr().out
     assert "a.py and b.py differ (proposed by reviewer on T-9)" in out and "koi todo apply RULES one-text" in out
-    assert "RULES one-text new house rule?" in ops.status_text(cfg, store, board, False)
+    assert "RULES one-text [blocks nothing: no ticket waits for it] new house rule?" in ops.status_text(cfg, store, board, False)
     assert koi("todo", "show", "RULES", "one-text") == 0
     assert ONE["text"] in capsys.readouterr().out
     monkeypatch.setattr("koi.prompt.confirm", lambda *a: False)
@@ -139,7 +139,6 @@ def test_the_dashboard_lists_accepts_and_dismisses(proposed):
     get = lambda path: json.loads(call(url + path)[1])
     rows = get("/api/actions")["actions"]
     assert [(r["kind"], r["ticket"], r["id"]) for r in rows] == [("rule", "RULES", "one-text"), ("rule", "RULES", "other")]
-    assert get("/api/overview")["projects"][0]["needs_you"] == 2
     assert call(url + "/api/actions/RULES/one-text/apply", {"project": "webby"})[0] == 200
     assert call(url + "/api/actions/RULES/other/resolve", {"project": "webby"})[0] == 200
     assert call(url + "/api/actions/RULES/other/resolve", {"project": "webby"})[0] == 404

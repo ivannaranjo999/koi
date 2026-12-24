@@ -19,6 +19,8 @@
 #needs .na{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0;overflow-wrap:anywhere}
 #needs .na:first-child{border-top:1px solid var(--line);padding-top:14px}
 #needs .howrow{justify-content:flex-start;flex-wrap:wrap}
+#needs .blocks{margin:0;font-size:13px;color:var(--muted)}
+#needs .blocks.others{color:var(--bad)}
 #needs button{min-height:var(--tap)}
 .kind{font-size:12px;font-weight:700;color:var(--warn);text-transform:uppercase;letter-spacing:.06em}
 .ntitle{color:var(--text);font-weight:600;overflow-wrap:anywhere;margin:0}

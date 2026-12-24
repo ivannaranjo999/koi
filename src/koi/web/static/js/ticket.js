@@ -111,7 +111,7 @@ function ticketDetails(t, project){
       ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
       ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w))),
     sec("Decisions",
-      (t.decisions||[]).length ? decisionList(t.decisions, false) : el("p",{class:"muted small"},"No decisions recorded for this ticket yet.")),
+      (t.decisions||[]).length ? decisionList(t.decisions) : el("p",{class:"muted small"},"No decisions recorded for this ticket yet.")),
     sec("Runs", t.runs.length ? el("div",{class:"scrollx"}, runs) : el("p",{class:"muted small"},"No runs yet.")),
     sec(`Handoffs (${t.handoffs.length})`,
       ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text)))),
@@ -145,7 +145,7 @@ async function openTicket(project, id, {details=false}={}){
     el("p",{class:"why"}, ...whereSentence(t, snap)),
     el("p",{class:"about"}, shortAbout(body) || "No description yet."),
     requestedBy(t.requested_by),
-    t.run ? el("button",{type:"button",class:"watchlive",onclick:()=>openRun(project, t.run)}, "Watch live") : null,
+    watchButton(project, t.run),
     need.length ? sec("What it needs from you", ...need) : null,
     sec("Proof", proofBox),
     sec("Actions", ...ticketActions(t, project, base)),
@@ -181,11 +181,9 @@ async function loadProof(project, id, box){
   if (!none && !runs.length) box.append(el("p",{class:"muted small"},"No proof yet."));
 }
 // Decisions of a ticket (T-235): plain sentences. Text nodes only, never innerHTML.
-function decisionList(list, withTicket){
+function decisionList(list){
   return el("ul",{class:"decfeed"}, ...list.map(d=>el("li",{},
     relEl(d.ts), " ",
-    withTicket && d.ticket_id ? el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(d.project, d.ticket_id); }}, d.ticket_id) : null,
-    withTicket && d.ticket_id ? " " : "",
     el("span",{class:"tag"}, d.kind), " ", ...timeNodes([d.choice, d.reason].filter(Boolean).join(" - ")),
     d.timing ? el("div",{class:"muted small"}, d.timing) : null)));
 }

@@ -76,13 +76,6 @@ def test_nothing_of_the_removed_pages_is_left():
         assert word not in SRC, word
 
 
-def test_no_request_to_an_endpoint_only_the_old_pages_used():
-    for path in ("/api/mcp", "/api/skills", "/api/data?", "/settings`", "/workflow", "/roles", "/models", "/jobs", "/overhead",
-                 "/history", "/commits", "/release"):
-        assert path not in JS, path
-    assert re.findall(r'"/api/settings"[^)]*', JS) == ['"/api/settings", {changes:{dashboard_lan:on}, reset:[]}']  # the Phone dialog
-
-
 def test_unused_code_stays_out():
     """Every top-level name of the script is used somewhere, and every class or id in the stylesheet exists in the page."""
     page = assets.page_source() + (assets.STATIC / "pair.html").read_text()

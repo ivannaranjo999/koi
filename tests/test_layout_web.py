@@ -68,52 +68,10 @@ def test_js_bundle_passes_node_check(tmp_path):
     assert r.returncode == 0, r.stderr
 
 
-def test_view_modules_exist_and_are_small():
-    """T-351: the read views live in area modules, each within the line guide."""
-    from koi.web import api_activity, api_board, common
-    for mod in (common, api_board, api_activity):
-        assert len(Path(mod.__file__).read_text().splitlines()) <= LINE_GUIDE, mod.__name__
-
-
-def test_moved_names_stay_reachable_from_server():
-    from koi.web import api_activity, api_board, common, server
-    moved = {
-        common: ["ApiError", "STATIC", "_now", "_pid_alive", "read_state", "load_project", "_iso_local", "_part", "_text"],
-        api_board: ["disk_usage", "_tree_bytes", "_disk_cache", "run_row", "role_tag", "merge_stage", "ticket_row", "board_columns",
-                    "project_summary", "overview", "release_info", "broken_row", "project_detail", "blocked_reason",
-                    "blocked_info", "ticket_detail"],
-        api_activity: ["decisions_view", "actions_view", "resolve_action", "jobs_view", "run_job", "sweeps_view", "models_view",
-                       "overhead_view", "transcript", "shots", "shot_file", "history", "commit_detail"],
-    }
-    for mod, names in moved.items():
-        for n in names:
-            assert getattr(server, n) is getattr(mod, n), n
-
-
-def test_new_modules_do_not_import_server():
-    from koi.web import api_activity, api_board, common
-    for mod in (common, api_board, api_activity):
-        assert "web.server" not in Path(mod.__file__).read_text() and "import server" not in Path(mod.__file__).read_text(), mod.__name__
-
-
-def test_t352_modules_are_small_and_server_is_routing_only():
-    """T-352: POST actions, settings, MCP and workflow handlers live in api_* modules; server.py keeps routing."""
-    from koi.web import api_actions, api_mcp, api_settings, api_workflow, server
-    for mod in (api_actions, api_settings, api_mcp, api_workflow):
-        text = Path(mod.__file__).read_text()
-        assert len(text.splitlines()) <= LINE_GUIDE, mod.__name__
-        assert "web.server" not in text and "import server" not in text, mod.__name__
-    assert len(Path(server.__file__).read_text().splitlines()) <= LINE_GUIDE
-
-
-def test_t352_moved_names_stay_reachable_from_server():
-    from koi.web import api_actions, api_mcp, api_settings, api_workflow, server
-    moved = {
-        api_actions: ["_kind", "_priority", "post_action", "detect_repo", "device_action"],
-        api_settings: ["SettingsError", "settings_view", "save_settings", "save_skill_role", "skills_view"],
-        api_mcp: ["mcp_view", "mcp_action", "_mcp_action"],
-        api_workflow: ["workflow_view", "save_workflow", "roles_view", "role_view", "save_role", "reset_role", "role_diff"],
-    }
-    for mod, names in moved.items():
-        for n in names:
-            assert getattr(server, n) is getattr(mod, n), n
+def test_server_modules_are_small_and_never_import_server():
+    """server.py keeps routing only; each area has its own api_* module (T-351, T-352)."""
+    from koi import web
+    for f in Path(web.__path__[0]).glob("*.py"):
+        text = f.read_text()
+        assert len(text.splitlines()) <= LINE_GUIDE, f.name
+        assert f.name == "server.py" or ("web.server" not in text and "import server" not in text), f.name

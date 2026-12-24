@@ -34,6 +34,9 @@ function drawFeed(list, items){
   for (const r of rows) if (r.feedFocus){ r.querySelector(r.feedFocus).focus({preventScroll:true}); delete r.feedFocus; }
 }
 
+function watchButton(project, run){
+  return run ? el("button",{type:"button",class:"watchlive",onclick:()=>openRun(project, run)}, "Watch live") : null;
+}
 function openRun(project, r){
   const from = state.drawer;  // opened from a ticket: offer the way back
   const base = `/api/projects/${encodeURIComponent(project)}/runs/${r.id}`;
@@ -41,25 +44,20 @@ function openRun(project, r){
   const phase = el("p",{class:"phase",role:"status"}, "Loading…"), facts = el("div",{class:"tags"});
   const list = el("ol",{class:"feed"}), pre = el("pre",{class:"rawfeed",tabindex:0,"aria-label":"raw output"});
   const note = el("p",{class:"muted small"}), shots = el("div",{});
-  let raw = false, follow = r.status==="running", timer = 0, asked = 0;
+  let raw = false, first = true, timer = 0, asked = 0;
   const rawBtn = el("button",{type:"button",class:"ghost","aria-pressed":"false",onclick:()=>{
     raw = !raw; rawBtn.setAttribute("aria-pressed", String(raw)); list.hidden = raw; pre.hidden = !raw;
     if (raw && !pre.textContent) pre.textContent = "loading…";
     look();
   }}, "Raw");
-  const newest = el("button",{type:"button",class:"newest",hidden:true,onclick:()=>{ follow = true; toEnd(); }}, "↓ Newest");
+  const newest = el("button",{type:"button",class:"newest",hidden:true,onclick:()=>toEnd()}, "↓ Newest");
   const box = el("div",{class:"runfeed"},
     from ? el("button",{type:"button",class:"ghost",onclick:()=>openTicket(from.project, from.id, {details:true})}, "← Back to the ticket") : null,
     el("div",{class:"runhead"}, phase, rawBtn, facts), shots, note, list, pre, newest);
   pre.hidden = true;
   const shown = ()=>document.contains(box) && $("#drawer").classList.contains("open");
   const toEnd = ()=>{ scroller.scrollTop = scroller.scrollHeight; newest.hidden = true; };
-  // Scrolling up stops the feed from moving; back at the end it follows again.
-  const onScroll = ()=>{
-    if (!document.contains(box)) return scroller.removeEventListener("scroll", onScroll);
-    follow = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
-    if (follow) newest.hidden = true;
-  };
+  const atEnd = ()=>scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < 40;
   async function look(){
     clearTimeout(timer);
     if (!shown()) return;
@@ -68,7 +66,9 @@ function openRun(project, r){
       const [d, t] = await Promise.all([api(`${base}/feed`), raw ? api(`${base}/transcript`) : null]);
       if (mine!==asked || !shown()) return;  // a newer look or another view took over
       running = d.running;
-      const stick = follow && running, height = scroller.scrollHeight;
+      // Whoever scrolled up stays where they read; at the end the feed follows the newest line.
+      const stick = running && (first || atEnd()), height = scroller.scrollHeight;
+      first = false;
       if (phase.textContent!==d.phase) phase.textContent = d.phase;  // read out only when it changes
       phase.classList.toggle("live", running);
       fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)));
@@ -77,13 +77,13 @@ function openRun(project, r){
       if (t && pre.textContent!==t.text) pre.textContent = t.text;
       if (stick) toEnd();
       else if (running && scroller.scrollHeight>height) newest.hidden = false;
+      else if (atEnd()) newest.hidden = true;
     }catch(e){ if (mine!==asked) return; phase.textContent = `Could not load the run: ${e.message}`; }
     if (running && shown()) timer = setTimeout(look, FEED_EVERY);
   }
   fill($("#dBody"), box);
   openSheet(`Run ${r.id} · ${r.role} on ${r.ticket}`);
   state.drawer = null;
-  scroller.addEventListener("scroll", onScroll, {passive:true});
   look();
   loadShots(base, shots);
 }
