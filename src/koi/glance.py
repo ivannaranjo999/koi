@@ -36,6 +36,11 @@ _ALWAYS_IDS = ("depends_on", "ships_with")
 STATES = ("ok", "slow", "stop")
 
 
+def symbol(name: str, unicode: bool = True) -> str:
+    """The symbol of a meaning in `SYMBOLS`."""
+    return SYMBOLS[name][0 if unicode else 1]
+
+
 def _blockers(code: str, reason: Any) -> list[str]:
     data = reason.get("data") if isinstance(reason, dict) else getattr(reason, "data", None)
     ids = data.get(_IDS_OF.get(code, "")) if isinstance(data, dict) else None
@@ -55,10 +60,6 @@ def word(code: str, reason: Any = None) -> str:
         return "you"
     from koi.queue import info  # lazy: queue imports this module
     return info(code).title
-
-
-def symbol(name: str, unicode: bool = True) -> str:
-    return SYMBOLS[name][0 if unicode else 1]
 
 
 def cause_word(cause: str) -> str:

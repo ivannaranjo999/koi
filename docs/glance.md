@@ -1,6 +1,6 @@
 # At a glance: how koi looks
 
-The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486); `koi show` and `koi why` look like this (T-488), later tickets build the rest from this page.
+The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486). `koi show` and `koi why` (T-488) and `koi status`, `koi ls` and `koi usage` (T-487) look like this; later tickets build the rest from this page.
 A person must see in 5 seconds: what runs, what waits for what, how much usage is left, whether koi needs them.
 
 ## Rules

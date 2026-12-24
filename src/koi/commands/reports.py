@@ -309,6 +309,15 @@ def cmd_logs(args) -> int:
     cfg = cli._cfg(args)
     store = Store(cfg.db_path)
     target = args.target
+    if args.events:
+        from koi import textfmt
+        from koi.views import events
+
+        text = events.full(store, max(1, args.limit), normalize_id(target) if target else None)
+        if not text:
+            return textfmt.empty("No events yet.")
+        print(text)
+        return 0
     if args.list:
         return _run_list(store, target, args.limit)
     if not target:

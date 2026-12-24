@@ -160,19 +160,19 @@ def _state(paths_mod, gate):
 
 
 def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
-    """T-221: `koi status` prints the gate line only while the supervisor lives; `koi digest` does not crash."""
+    """T-221: `koi status` names the limit only while the supervisor lives; `koi digest` does not crash."""
     from koi import paths
     gate = {"kind": "slow_band", "allowed": 1, "max": 3, "setting": "billing.slow_band",
             "message": "Slowed to 1 of 3 agents: usage is close to your limit"}
     _state(paths, gate)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 123)
     assert cli.main(["status"]) == 0
-    assert "usage limit near" in capsys.readouterr().out
+    assert "agents --- 0/3 usage line" in capsys.readouterr().out
     _state(paths, {**gate, "allowed": 3})  # full capacity: no line
     cli.main(["status"])
-    assert "Slowed" not in capsys.readouterr().out
+    assert "usage line" not in capsys.readouterr().out
     _state(paths, gate)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)  # supervisor died without clearing the flag
     cli.main(["status"])
-    assert "Slowed" not in capsys.readouterr().out
+    assert "usage line" not in capsys.readouterr().out
     assert cli.main(["digest"]) == 0

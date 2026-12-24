@@ -1,137 +1,287 @@
-"""`koi status`: a summary like `docker info` (Key: value), the tickets in flight and the latest events."""
+"""`koi status`: the look of docs/glance.md. In this order: state and counts, problems, usage, what runs, what needs
+you, what comes next, the open tickets by stage and the latest events. What slows koi stands once at the top."""
 from __future__ import annotations
 
 import datetime as dt
+import textwrap
 
-from koi import pause as pause_mod
-from koi.textfmt import kv, plain, section, table, when
+from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, textfmt, times
+from koi.textfmt import plain
+from koi.views import events, notes as notes_view, usage as usage_view
 
-# statuses `koi status` lists by default (the rest are counted only; `koi ls` lists everything)
-QUIET = ("backlog", "done", "split", "paused")
+QUIET = ("backlog", "done", "split", "paused", "dropped")  # listed only while they run or are next, or with -a
+PROBLEMS = ("deploy", "tools", "fetch")  # kinds of `needs` that are something broken, not a question
+USAGE_CAUSES = ("week_pace", "session_pace", "usage_line")  # the usage bars show these
+MAX_YOU, MAX_NEXT, MAX_RANKED = 3, 6, 2
+_OPEN = {"in_progress": "building", "ready_to_merge": "merging", "needs_human": "you"}
+_HOLD_WORD = {"question": "answer", "gate": "OK", "data": "data", "rule": "new rule?"}
 
 
 def _int(v):
     return v if isinstance(v, int) and not isinstance(v, bool) else None
 
 
-def usage_line(usage, cfg, now: dt.datetime | None = None) -> str | None:
-    """`session 31%, week 93% (85% of the week elapsed, +8, limit +10)`; None without a reading."""
-    if not usage or not usage.windows:
-        return None
-    from koi.budget import WEEK_SECONDS
-
-    now = now or dt.datetime.now(dt.timezone.utc)
-    parts = []
-    if usage.session:
-        parts.append(f"session {usage.session.pct:.0f}%" + ("" if usage.session.resets else " (reset time unknown)"))
-    for w in usage.weeks:
-        txt = f"week {w.pct:.0f}%"
-        if w.resets is not None and 0 < (left := (w.resets - now).total_seconds()) <= WEEK_SECONDS:
-            elapsed = (1 - left / WEEK_SECONDS) * 100
-            txt += (f" ({elapsed:.0f}% of the week elapsed, {w.pct - elapsed:+.0f}, "
-                    f"limit +{cfg.billing.pace_week_slow * 100:.0f})")
-        elif w.resets is None:
-            txt += " (reset time unknown)"
-        parts.append(txt)
-    return ", ".join(parts)
+def _flow(parts: list[str], sep: str, indent: str = "") -> str:
+    """`parts` on one line, or on more where the terminal is too narrow for them."""
+    lines, limit = [""], textfmt.width()
+    for p in parts:
+        if lines[-1].strip() and len(lines[-1] + sep + p) > limit:
+            lines.append(indent + p)
+        else:
+            lines[-1] += (sep if lines[-1] else "") + p
+    return "\n".join(lines)
 
 
-def agents_line(cfg, store, alive: bool, gate_info, speed) -> str:
-    """How many agents run and, when fewer than allowed, the one reason."""
-    from koi import ops
+def _bare(rows: list[tuple], **kw) -> str:
+    """A table without its header line."""
+    return textfmt.table([""] * len(rows[0]), rows, **kw).split("\n", 1)[1] if rows else ""
 
-    sp = speed if isinstance(speed, dict) else {}
+
+# ---------------------------------------------------------------- the top
+def speed_of(cfg, snaps: list, gate_info, facts, paused: dict | None) -> dict:
+    """`ops.speed_info` for the header. The agents that run come only from the queue snapshots (`snaps`, one per
+    project), like the NOW rows. The supervisor's facts count used slots, which a command stage without AI takes too:
+    they only choose the word that says why fewer agents run."""
+    sp = facts if isinstance(facts, dict) else {}
     gi = gate_info if isinstance(gate_info, dict) else {}
-    running = _int(sp.get("running"))
-    if running is None:
-        running = _int(gi.get("running"))
-    if running is None:
-        running = len(store.active_runs())
-    mx = _int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel
-    p = pause_mod.pause_state(store)
-    if p:
-        return plain(pause_mod.pause_text(p))
+    n = queue_places.agents(snaps)
+    slots = next((v for v in (_int(sp.get("running")), _int(gi.get("running"))) if v is not None), n)
+    info = ops.speed_info(gate_info, running=slots, mx=_int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel,
+                          pause=paused, same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
+                          ready=_int(sp.get("ready")), held=sp.get("held"))
+    word = info["word"]
+    if n >= info["max"]:
+        word = ""
+    elif info["cause"] == "full":  # every slot is used, some by work without AI: name that work
+        word = queue_places.work_text(snaps)
+    return {"cause": info["cause"], "word": word, "running": n, "max": info["max"]}
+
+
+def _pause_word(p: dict | None, until: bool = True) -> str:
+    if not p:
+        return ""
+    if p["by"] == "you":
+        return "paused by you"
+    tool = f"{pause_mod.tool_name(p['tool'])} " if p.get("tool") else ""
+    at = times.localize(times.token(p.get("until"))) if until else ""
+    return f"paused: {tool}{glance.cause_word(p['by'])}" + (f" until {at}" if at else "")
+
+
+def header(name: str, alive: bool, paused: dict | None, info: dict, bars: list[dict], count: int) -> str:
+    """`koi shop  ● running   agents ■□ 1/2   needs you 3`, and under it how to start or resume. The word after the
+    agents says why fewer run, unless a usage bar says so."""
+    uni = textfmt.symbols()
+    state = ", ".join(x for x in ("" if alive else "stopped", _pause_word(paused)) if x) or "running"
+    agents = f"agents {glance.slots(info['running'] if alive else 0, info['max'], uni)}"
+    shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
+    if alive and not paused and info["word"] and not shown:
+        agents += f" {info['word']}"
+    symbol = glance.symbol("on" if state == "running" else "off", uni)
+    out = _flow([f"koi {name}".strip() + f"  {symbol} {state}", agents, f"needs you {count}"], "   ")
     if not alive:
-        return f"0 of {mx} (koi is stopped; start it with koi up -d)"
-    info = ops.speed_info(gate_info, running=running, mx=mx, paused=False, same_file=_int(sp.get("same_file")) or 0,
-                          uncapped=sp.get("uncapped"), ready=_int(sp.get("ready")), held=sp.get("held"))
-    if info["cause"] == "full":
-        return f"{running} of {mx}"
-    return plain(info["text"])
+        out += "\nstart it: koi up -d"
+    if paused:
+        out += "\ngo on: koi resume" + ("" if paused["by"] == "you" else " --force")
+    return out
 
 
-def counts_line(board) -> str:
-    n: dict[str, int] = {}
-    for t in board.tickets():
-        if t.status != "done":
-            n[t.status] = n.get(t.status, 0) + 1
-    order = [s for s in board.statuses if s in n] + sorted(s for s in n if s not in board.statuses)
-    return ", ".join(f"{n[s]} {s.replace('_', ' ')}" for s in order) or "none open"
-
-
-def warnings(cfg, store) -> list[str]:
+# ---------------------------------------------------------------- problems
+def alerts(cfg, store) -> list[tuple[str, str, str]]:
+    """(symbol, what is wrong, how to fix it) of the agent image and the last health scan."""
     out = []
     if cfg.runner.kind == "docker":
         from koi import lifecycle
 
         st = lifecycle.image_state(cfg.runner.image)
         if st["exists"] and (st["stale"] or st.get("label_missing")):
-            out.append(plain(lifecycle.STALE_IMAGE_TEXT if st["stale"] else lifecycle.STALE_LABEL_TEXT))
+            out.append(("you", plain(lifecycle.STALE_IMAGE_TEXT if st["stale"] else lifecycle.STALE_LABEL_TEXT), ""))
     from koi import autoideas
 
     for a in autoideas.cached_alerts(store)[:5]:
-        out.append(plain(str(a["text"]).split(" (fix:")[0]))
-    from koi.textfmt import clip, width
+        text, _, fix = plain(str(a["text"])).partition(" (fix: ")
+        out.append(("failed" if a.get("severity") in ("error", "doctor") else "you",
+                    textfmt.clip(text, max(40, textfmt.width() - 2)), fix.removesuffix(")")))
+    return out
 
-    return [clip(w, max(40, width() - 12)) for w in out]
+
+def problems(broken, mine: list, warned: list[tuple[str, str, str]]) -> str:
+    """One line each, with its command; the command gets its own line where both do not fit."""
+    rows = [("failed", plain(b.describe()), f"fix: {plain(b.hint)}") for b in broken]
+    rows += [("failed", plain(n.text), n.command) for n in mine if n.kind in PROBLEMS]
+    rows += [(s, text, f"fix: {fix}" if fix else "") for s, text, fix in warned]
+    limit, uni, out = textfmt.width(), textfmt.symbols(), []
+    for symbol, text, fix in rows:
+        lines = [f"{text}   {fix}"] if fix and len(text) + len(fix) + 5 <= limit else [text] + ([fix] if fix else [])
+        wrapped = [x for ln in lines for x in textwrap.wrap(ln, limit - 2, break_long_words=False,
+                                                            break_on_hyphens=False, replace_whitespace=False)]
+        out += [f"{glance.symbol(symbol, uni) if i == 0 else ' '} {ln}" for i, ln in enumerate(wrapped)]
+    return "\n".join(out)
 
 
-def in_flight(cfg, store, board, all_open: bool = False) -> str:
-    from koi import queue as queue_mod
-    from koi.commands.answers_cmd import with_waits
-    from koi.commands.tickets import _ls_rank, _queue_notes
+# ---------------------------------------------------------------- usage
+def _uses_claude(cfg) -> bool:
+    from koi.image_tools import config_tools
+    return cfg.billing.mode != "api" and "claude" in config_tools(cfg)
 
-    notes = _queue_notes(queue_mod.load(store))
-    for r in store.active_runs():
-        if r["role"] == "command":  # a command stage: the snapshot names it by its stage, as koi ls does
-            continue
-        notes[r["ticket_id"]] = f"running: {r['role']} (run {r['id']})"
-    rows = [t for t in board.tickets() if t.status != "done" and (all_open or t.status not in QUIET)]
-    notes = with_waits(notes, rows)
+
+def bars_of(cfg, reading, facts) -> list[dict]:
+    """The usage windows: as the running koi judged them, else from its last reading."""
+    sp = facts if isinstance(facts, dict) else {}
+    return list(sp.get("windows") or []) or usage_view.windows(reading, cfg)
+
+
+def usage_bars(bars: list[dict]) -> str:
+    if not bars:
+        return "usage ?  koi has no reading yet: koi usage"
+    return _bare(usage_view.status_rows(bars, dt.datetime.now(dt.timezone.utc), textfmt.symbols()), right=[2])
+
+
+def spend(cfg, store) -> str:
+    """API billing: the money of today and this month against its caps."""
+    from koi.budget import ApiBudget
+
+    b, uni, rows = cfg.billing, textfmt.symbols(), []
+    for name, used, cap in zip(("today", "month"), ApiBudget(cfg, store).spent(), (b.per_day_usd, b.per_month_usd)):
+        rows.append((name, usage_view.bar(used / cap * 100 if cap else 100, None, uni), "stop" if used >= cap else "ok",
+                     f"${used:.2f} of ${cap:.2f}"))
+    return _bare(rows, right=[])
+
+
+# ---------------------------------------------------------------- tickets
+def _you(mine: list, titles: dict, wide: bool, uni: bool) -> list[tuple]:
+    def word(n) -> str:
+        if n.kind == "action":
+            return textfmt.clip(plain(n.text), 26) if wide else f"do {n.id}"
+        if n.kind == "hold":
+            return "answer" if needs.wants_answer(n.raw["reason"]) else "decide"
+        return _HOLD_WORD.get(n.kind, n.kind)
+
+    asks = [n for n in mine if n.kind not in PROBLEMS]
+    rows = [(n.ticket, titles.get(n.ticket) or plain(n.text), "-", f"{glance.symbol('you', uni)} {word(n)}")
+            for n in asks[:MAX_YOU]]
+    return rows + ([("", f"+{len(asks) - MAX_YOU} more: koi todo", "", "")] if len(asks) > MAX_YOU else [])
+
+
+def _next(rows: list, notes: dict, all_open: bool, held: str) -> tuple[list, int]:
+    """The tickets of NEXT and how many are left out: the first in the queue, then one per reason to wait."""
+    ranked = sorted((t for t in rows if notes.get(t.id) and notes[t.id].rank), key=lambda t: notes[t.id].rank)
+    rest = [t for t in rows if t not in ranked]
+    if all_open:
+        return ranked + rest, 0
+    seen, first, again = {held}, [], []
+    for t in rest:
+        word = notes[t.id].word if t.id in notes else ""
+        (again if word in seen or not word else first).append(t)
+        seen.add(word)
+    picked = (ranked[:MAX_RANKED] + first + ranked[MAX_RANKED:] + again)[:MAX_NEXT]
+    return picked, len(rows) - len(picked)
+
+
+def work(store, board, mine: list, alive: bool, all_open: bool = False, held: str = "") -> str:
+    """The NOW, YOU and NEXT rows. `held`: the short word of the usage limit that keeps the next tickets waiting."""
+    from koi.commands.tickets import _ls_rank
+
+    snap, wide, uni = queue.load(store), textfmt.width() >= notes_view.WIDE, textfmt.symbols()
+    tickets = board.tickets()
+    notes = notes_view.of(snap, tickets, alive)
     rank = _ls_rank(board.statuses)
-    rows.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.id))
-    return table(["ID", "STATUS", "P", "KIND", "COST", "TITLE", "NOTE"],
-                 [(t.id, t.status, t.priority, t.kind, f"${c:.2f}" if (c := store.cost_for_ticket(t.id)) else "-",
-                   t.title, notes.get(t.id, "")) for t in rows], flex=5, right=[2, 4]) if rows else ""
+    tickets.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.id))
+    now = [t for t in tickets if t.id in notes and notes[t.id].symbol == "now"]
+    asked = {n.ticket for n in mine}
+
+    def waits(t) -> bool:
+        if t in now or t.status in ("done", "dropped") or t.id in asked and t.status == "needs_human":
+            return False
+        return all_open or t.status not in QUIET or bool(t.id in notes and notes[t.id].rank)
+
+    coming, more = _next([t for t in tickets if waits(t)], notes, all_open, held)
+
+    def row(t) -> tuple:
+        n = notes.get(t.id)
+        text = f"{glance.symbol('waits', uni)} {held}" if n and n.rank and held else n.text(uni, wide) if n else "-"
+        return t.id, t.title, notes_view.stage(t.status), text
+
+    running = [row(t) for t in now]
+    if alive:
+        running += [("-", name, "-", notes_view.Note("now", "running").text(uni))
+                    for name in queue_places.other_work(snap)]
+    groups = [("NOW", running), ("YOU", _you(mine, {t.id: t.title for t in tickets}, wide, uni)),
+              ("NEXT", [row(t) for t in coming] + ([("", f"+{more} more: koi ls", "", "")] if more else []))]
+    rows = [(label if i == 0 else "", *r) for label, group in groups for i, r in enumerate(group)]
+    if not rows:
+        return ""
+    out = textfmt.table(["", "ID", "TITLE", "STAGE", "NOW"], rows, flex=2, shrink=[4], right=[])
+    return out if wide else out.split("\n", 1)[1]
+
+
+def counts(board) -> str:
+    """`open 60: backlog 14 · planned 16 · ...`"""
+    n: dict[str, int] = {}
+    for t in board.tickets():
+        if t.status not in ("done", "dropped"):
+            n[t.status] = n.get(t.status, 0) + 1
+    last = ("needs_human", "paused", "split")
+    order = [s for s in board.statuses if s in n and s not in last] + sorted(
+        s for s in n if s not in board.statuses and s not in last) + [s for s in last if s in n]
+    if not order:
+        return "no open tickets: koi idea \"...\""
+    lead = f"open {sum(n.values())}: "
+    parts = [f"{_OPEN.get(s, s.replace('_', ' '))} {n[s]}" for s in order]
+    return _flow([lead + parts[0], *parts[1:]], " · " if textfmt.symbols() else ", ", " " * len(lead))
 
 
 def recent(store, n: int = 5) -> str:
-    events = list(reversed(store.events(n)))
-    return table(["TIME", "TICKET", "KIND", "EVENT"],
-                 [(when(e["ts"]), e["ticket_id"] or "-", e["kind"],
-                   plain(e["message"].splitlines()[0]) if e["message"] else "") for e in events], flex=3) if events else ""
+    rows = events.recent(store, n)
+    return _bare([("RECENT" if i == 0 else "", *r) for i, r in enumerate(rows)], flex=3, right=[])
+
+
+# ---------------------------------------------------------------- the screen
+def _screen(parts: list[str]) -> str:
+    return "\n\n".join(p for p in parts if p)
+
+
+def _held(info: dict, alive: bool, paused: dict | None) -> str:
+    """The word the next tickets wait for while a usage or spending limit is what slows koi."""
+    if not alive or paused:
+        return ""
+    return {"api_cap": "spend cap", "unknown_usage": "usage"}.get(
+        info["cause"], "usage" if info["cause"] in USAGE_CAUSES else "")
 
 
 def render(cfg, store, board, alive: bool, all_open: bool = False, usage=None, gate_info=None, speed=None) -> str:
-    from koi import needs
+    """One project. `usage`: the last reading; `gate_info`, `speed`: the facts of the running koi."""
+    return render_all([(cfg, store, board)], alive, all_open, usage, gate_info, speed)
 
-    mine = needs.items(cfg, store, board.tickets())
-    broken = board.broken()
-    head = kv([
-        ("Project", f"{cfg.name} ({cfg.billing.mode}, {cfg.runner.kind} runner)"),
-        ("State", "running" if alive else "stopped"),
-        ("Agents", agents_line(cfg, store, alive, gate_info, speed)),
-        ("Usage", usage_line(usage, cfg)),
-        ("Tickets", counts_line(board)),
-        ("Needs you", f"{len(mine)} (koi todo)" if mine else "none"),
-        ("Broken", [plain(b.describe_fix()) for b in broken] or None),
-        ("Warnings", warnings(cfg, store) or None),
-    ])
-    parts = [head]
-    parts.append(section("Needs you", table(["TICKET", "ITEM", "WHAT", "COMMAND"],
-                 [(n.ticket, n.id or "-", plain(n.text), n.command) for n in mine], flex=2)) if mine else "")
-    flight = in_flight(cfg, store, board, all_open)
-    parts.append(section("Open tickets" if all_open else "In flight", flight) or
-                 ("No tickets in flight (koi ls lists every open ticket)." if not all_open else "No open tickets."))
-    parts.append(section("Recent", recent(store)))
-    return "\n\n".join(p for p in parts if p)
+
+def render_all(projects: list[tuple], alive: bool, all_open: bool = False, reading=None, gate_info=None,
+               facts=None, others: list | tuple = ()) -> str:
+    """One or more projects (config, store, board). State, usage and what slows koi are shared: they stand once.
+    `others`: the queue snapshots of the projects that are not shown; the header counts the agents of all."""
+    many = len(projects) > 1
+    mine = [needs.items(cfg, store, board.tickets()) for cfg, store, board in projects]
+    pauses = [pause_mod.pause_state(store) for _, store, _ in projects]
+    warned = [alerts(cfg, store) for cfg, store, _ in projects]
+    paused = pause_mod.earliest(pauses)
+    claude = next((cfg for cfg, _, _ in projects if _uses_claude(cfg)), None)
+    bars = bars_of(claude, reading, facts) if claude else []
+    info = speed_of(projects[0][0], [*(queue.load(s) for _, s, _ in projects), *others], gate_info, facts, paused)
+    held = _held(info, alive, paused)
+    # the same alert in several projects is about this machine: once, at the top
+    common = [a for a in dict.fromkeys(a for w in warned for a in w) if many and sum(a in w for w in warned) > 1]
+    top = [header("" if many else projects[0][0].name, alive, paused, info, bars, sum(map(len, mine)))]
+    if many:
+        top += [problems([], [], common), usage_bars(bars) if claude else ""]
+    blocks = []
+    for (cfg, store, board), own, p, w in zip(projects, mine, pauses, warned):
+        block = [problems(board.broken(), own, [a for a in w if a not in common])]
+        if many:
+            state = f"  {glance.symbol('off', textfmt.symbols())} {_pause_word(p, until=False)}" if p and not paused else ""
+            top_line = f"PROJECT {cfg.name}{state}   needs you {len(own)}"
+            block[0] = f"{top_line}\n{block[0]}".rstrip()
+        elif claude:
+            block.append(usage_bars(bars))
+        if cfg.billing.mode == "api":
+            block.append(spend(cfg, store))
+        blocks += [*block, work(store, board, own, alive, all_open, "" if p else held), counts(board),
+                   recent(store, 3 if many else 5)]
+    return _screen(top + blocks)

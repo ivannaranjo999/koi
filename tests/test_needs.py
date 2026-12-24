@@ -60,9 +60,9 @@ def surfaces(ctx, capsys):
         assert koi(*argv) == 0
         text = capsys.readouterr().out
         if name == "status":
-            n = re.search(r"Needs you:\s+(\d+|none)", text).group(1)
-            assert int(n if n != "none" else 0) == len(rows)
-            text = text.partition("NEEDS YOU\n")[2].partition("\n\n")[0]
+            assert int(re.search(r"needs you (\d+)", text).group(1)) == len(rows)
+            you = re.search(r"^YOU( .*\n(?: .*\n)*)", text, re.M)  # the YOU rows, up to NEXT or a blank line
+            text = re.sub(r"^ +", "", you[1], flags=re.M) if you else ""
         out[name] = re.findall(r"^(?:Ticket:\s+)?(T-\d+)\b", text, re.M), text
     text = ops.status_text(cfg, store, board, running=True)
     assert (f"Needs you ({len(rows)}):" in text) == bool(rows)
@@ -88,7 +88,7 @@ def test_every_reason_shows_everywhere_with_a_command_that_works(cfg7, capsys, m
     command = command.format(t=t.id)
     for place, (ids, text) in surfaces(cfg7, capsys).items():
         assert ids == [t.id], place
-        if place in ("json", "status", "digest"):
+        if place in ("json", "digest"):  # koi status counts and names them, koi todo has the commands
             assert command in text.replace('\\"', '"'), place
     [n] = needs.items(cfg, store, board.tickets())
     assert (n.id, n.command, n.waits) == (item, command, True)

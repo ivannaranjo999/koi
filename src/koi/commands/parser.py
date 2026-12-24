@@ -30,7 +30,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_role, _args_rule,
     _args_service, _args_show,
     _args_skills,
-    _args_status, _args_system_tool,
+    _args_logs, _args_status, _args_system_tool,
     _args_todo,
     _args_uninstall,
     _args_why, _args_workflow,
@@ -118,11 +118,8 @@ def _build_parser() -> argparse.ArgumentParser:
                   epilog="`koi why usage` explains how many agents koi runs now and the settings that change it, "
                          "`koi why release` the release decisions. " + cli.HINT))
 
-    s = add("logs", "readable transcript of a run (run number or ticket id)", epilog=cli.HINT)
-    s.add_argument("target", nargs="?", help="run number or ticket id (a list of recent runs is shown when missing)")
-    s.add_argument("--list", action="store_true", help="only list recent runs (of TARGET when it is a ticket id), without asking")
-    s.add_argument("-n", "--limit", type=int, default=15, metavar="N", help="--list: how many runs (default 15)")
-    s.set_defaults(fn=cli.cmd_logs)
+    _args_logs(add("logs", "readable transcript of a run (run number or ticket id), or koi's events",
+                   epilog="Examples: koi logs T-12 | koi logs --list | koi logs --events -n 50. " + cli.HINT))
 
     s = add("edit", "change a ticket's priority, kind, title or status",
             epilog="Examples: koi edit T-12 -P 1 | koi edit 12 --kind bug | koi edit T-12 --status done | "

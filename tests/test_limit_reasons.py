@@ -7,7 +7,6 @@ from engine_helpers import FixedBudget, happy_agent, make_engine
 from koi import limit_reasons, ops, queue, speed, textfmt
 from koi.budget import Gate
 from koi.supervisor import Supervisor
-from koi.views import status as status_view
 
 
 def _engine(cfg, slots=5, budget=None, **roles):
@@ -33,6 +32,11 @@ def _facts(e):
     return e._solo_supervisor().speed_facts()
 
 
+def _sentence(e):
+    f = _facts(e)
+    return ops.speed_sentence(None, f["running"], f["max"], ready=f["ready"], held=f["held"])
+
+
 def _role_limited(cfg):
     cfg.limits.plan_ahead = 50
     e = _engine(cfg, planner=1, programmer=2)
@@ -47,7 +51,7 @@ def _role_limited(cfg):
 
 def test_status_names_the_role_limits(cfg):
     e = _role_limited(cfg)
-    line = status_view.agents_line(cfg, e.store, True, None, _facts(e))
+    line = _sentence(e)
     assert line == "3 of 5 agents: role limits, 5 tickets wait."
     info = ops.speed_info(None, 3, 5, held=_facts(e)["held"])
     assert info["cause"] == "role_limit"
@@ -84,7 +88,7 @@ def test_check_waits_for_the_check_slot_not_an_agent(cfg, request):
     g = _group(snap, "check_slot")
     assert [x["id"] for x in g["entries"]] == [b.id]
     assert g["entries"][0]["reasons"][0]["text"] == f"no free check slot, 1/1 in use: {a.id} (limits.max_checks)"
-    line = status_view.agents_line(cfg, e.store, True, None, _facts(e))
+    line = _sentence(e)
     assert line == "0 of 5 agents: check slot, 1 ticket waits."
     e.store.set("paused", "1")  # checks run while koi is paused, so the slot stays the reason
     e.tick()
@@ -131,7 +135,7 @@ def test_failed_start_is_not_called_a_busy_slot(cfg, monkeypatch):
     snap = _snap(e)
     assert _code_of(snap, a.id) == "start_retry"
     assert snap["now"]["limit"] is None  # a retry is no limit
-    line = status_view.agents_line(cfg, e.store, True, None, _facts(e))
+    line = _sentence(e)
     assert line == "0 of 5 agents: 1 ready ticket waits. See koi ls."
     assert "start_retry" not in [h["code"] for h in _facts(e)["held"]]
 

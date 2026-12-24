@@ -1,5 +1,6 @@
 """One agent per file (T-389): who holds a file, who waits for it, and what `koi ls` says about it."""
 
+import json
 from types import SimpleNamespace as N
 
 import pytest
@@ -161,4 +162,7 @@ def test_ls_names_the_file_even_when_the_role_is_full(repo, monkeypatch, capsys)
     capsys.readouterr()
     assert cli.main(["-p", "demo", "--no-input", "ls"]) == 0
     row = next(ln for ln in capsys.readouterr().out.splitlines() if ln.startswith(b.id))
-    assert row.rstrip().endswith(f"waits: src/a.py ({a.id} has it first)")
+    assert a.id in row and "src/a.py" not in row  # the table: only who holds it, in one short word
+    assert cli.main(["-p", "demo", "--no-input", "ls", "--json"]) == 0
+    note = next(t["note"] for t in json.loads(capsys.readouterr().out) if t["id"] == b.id)
+    assert note == f"waits: src/a.py ({a.id} has it first)"
