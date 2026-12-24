@@ -262,7 +262,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "max_replans": ("int", "limits", "times the planner re-plans a stuck ticket before a human is asked",
                         {"min": 0}),
         "plan_ahead": ("int", "limits", "planned-but-not-started tickets per project", {"min": 1}),
-        "max_same_file": ("int", "limits", "most in-flight tickets that may touch the same file", {"min": 1}),
+        "max_same_file": ("int", "limits", "most in-flight tickets that may touch the same file; new projects get 1", {"min": 1}),
         "tick_seconds": ("int", "limits", "seconds between engine ticks", {"min": 1}),
         "remote_sync_minutes": ("int", "limits", "minutes between fetches of the remote", {"min": 0}),
     }),

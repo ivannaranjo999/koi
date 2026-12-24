@@ -28,6 +28,7 @@ def test_overlapping_touches_run_in_parallel(cfg):
 def test_max_same_file_caps_in_flight_tickets(cfg):
     _parallel_cfg(cfg)
     cfg.limits.max_same_file = 2
+    cfg.git.auto_merge = True  # Merging holds the file too (T-389): off, the third waits until a person merges
     e = make_engine(cfg, happy_agent, FixedBudget(4))
     ts = [e.board.create(n, status="planned", role="programmer", touches=["src/a.py"]) for n in "ABC"]
     e.tick()

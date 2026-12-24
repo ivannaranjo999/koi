@@ -129,7 +129,8 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
 
 
 def _waiting_ids(cfg, tickets, active) -> set:
-    return {t.id for t in ops.plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow)[1]}
+    return {t.id for t in ops.plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow,
+                                         ops.planning_credit(cfg, tickets))[1]}
 
 
 COLUMN_LABELS = {k: v[0] for k, v in workflow_mod.LANES.items()}  # single source: workflow.LANES

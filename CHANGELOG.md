@@ -2,13 +2,19 @@
 
 ## Unreleased
 
+## v0.12.1 (2026-12-24)
+- One agent per file in new projects: `limits.max_same_file` now starts at 1, so tickets run in parallel only when they touch different files, and `koi ls` says which file a ticket waits for and who has it (`waits: src/a.py (T-003 has it first)`). In every project a ticket in Merging now keeps its files until it has merged (with `git.auto_merge: false`: until you merge it), and tickets linked with `ships_with` never wait for each other. Existing projects keep their limit (3 unless set); opt in with `koi config set limits.max_same_file 1` (T-389).
+
+## v0.12.0 (2026-12-24)
+
 - Approved design of an at-a-glance look (symbols, bars, short words) in docs/glance.md; no output changes yet (T-485).
 - Stronger models where code is written and reviewed: builder, programmer and reviewer now run medium and large tickets on the large tier (opus), and learning no longer moves them to a cheaper model. This costs more; `koi models` shows the expected change per week. New setting `models.quality_bias`: `quality` (default), `balanced` (only large tickets) or `cost` (as before). A tier you set in `models.routing` still wins (T-388).
 - New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). koi checks and shows it but does not fetch yet. Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
+- Data from other machines (`data.remote`): `koi job ls|show|run data-<source>` shows when each source was fetched and fetches it now. A failed fetch sends one message and is a `DATA F-<source>` row in `koi todo`, `koi status` and the dashboard (Fetch again, Dismiss), and `koi doctor` warns about failed or old fetches, copies that are too large, and `ssh` without `BatchMode=yes` (docs/data.md) (T-498).
+
 ## v0.11.1 (2026-12-24)
 - Every ticket in Needs you now shows in `koi todo` (also `-v` and the new `--json`), `koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you, with the reason (an agent's question, too many failures, a conflict, a used-up budget) and the command that lets it go on, mostly `koi retry T-3 --note "your answer"`. Before, `koi todo` and `koi status` could say that nothing needs you while a ticket waited. All places use one list, so their counts are the same; the count now also includes questions that go on with their default, and DATA rows (T-499).
 
-- Data from other machines (`data.remote`): `koi job ls|show|run data-<source>` shows when each source was fetched and fetches it now. A failed fetch sends one message and is a `DATA F-<source>` row in `koi todo`, `koi status` and the dashboard (Fetch again, Dismiss), and `koi doctor` warns about failed or old fetches, copies that are too large, and `ssh` without `BatchMode=yes` (docs/data.md) (T-498).
 
 ## v0.11.0 (2026-12-24)
 

@@ -7,12 +7,12 @@ import random
 from typing import Any
 
 from koi import gates, limit_reasons, times
-from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health
+from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health, same_files
 from koi import pause as pause_mod
 from koi import queue as queue_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.workflow import END, NEEDS_HUMAN
-from koi.engine_parts.common import BUILD_ROLES, holding_statuses, touches_overlap
+from koi.engine_parts.common import BUILD_ROLES, touches_overlap
 
 
 class ScheduleMixin:
@@ -63,28 +63,24 @@ class ScheduleMixin:
         per_role: dict[str, int] = {}
         for r in active:
             per_role[r["role"]] = per_role.get(r["role"], 0) + 1
-        # tickets whose branches are in flight; a fresh ticket waits only when max_same_file of them share a file
-        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead, self.cfg.workflow)
+        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead, self.cfg.workflow,
+                                    same_files.planning_credit(self.cfg, tickets))
         waiting_ids = {t.id for t in waiting}
+        # tickets that hold their files; a fresh ticket waits when max_same_file of them share a file with it
         cap = max(1, int(self.cfg.limits.max_same_file))
-        holders = [(t.id, ops.effective_touches(self.cfg.repo, t)) for t in tickets
-                   if t.status in holding_statuses(self.cfg.workflow) and t.meta.get("branch") and t.touches]
-        holders = [(hid, ht) for hid, ht in holders if ht]
+        holders = same_files.holders(self.cfg, tickets)
+        files_of: dict[str, list[str]] = {}  # effective touches, read once per tick (each may ask git)
+
+        def files(t: Ticket) -> list[str]:
+            if t.id not in files_of:
+                files_of[t.id] = same_files.effective_touches(self.cfg.repo, t)
+            return files_of[t.id]
 
         def is_fresh(t: Ticket) -> bool:
             return self.role_for(t) in BUILD_ROLES and not t.meta.get("branch") and bool(t.touches)
 
-        def overlap_count(t: Ticket) -> int:
-            if not is_fresh(t):
-                return 0
-            mine = ops.effective_touches(self.cfg.repo, t)
-            return sum(1 for hid, ht in holders if hid != t.id and touches_overlap(mine, ht))
-
-        def at_cap(t: Ticket) -> bool:
-            for pat in ops.effective_touches(self.cfg.repo, t):
-                if sum(1 for hid, ht in holders if hid != t.id and touches_overlap([pat], ht)) >= cap:
-                    return True
-            return False
+        def overlaps(t: Ticket) -> bool:
+            return is_fresh(t) and any(hid != t.id and touches_overlap(files(t), ht) for hid, ht in holders)
 
         pairs = self._pingpong_pairs()
 
@@ -93,7 +89,7 @@ class ScheduleMixin:
             if not pairs or not t.touches or t.meta.get("branch"):
                 return ""
             for a, b, fl in pairs:
-                if t.id not in (a, b) and touches_overlap(ops.effective_touches(self.cfg.repo, t), fl):
+                if t.id not in (a, b) and touches_overlap(files(t), fl):
                     return f"{a}+{b}"
             return ""
 
@@ -124,7 +120,7 @@ class ScheduleMixin:
             # order: bug fixes first, then priority (1 before 5), then closer to done (later workflow
             # stage), then fewer overlapping files (touches), then ticket number (T-232)
             keys = {x.id: {"bug": x.kind == "bug", "priority": x.priority,
-                           "depth": self.cfg.workflow.depth(x.status), "overlap": overlap_count(x) > 0,
+                           "depth": self.cfg.workflow.depth(x.status), "overlap": overlaps(x),
                            "number": x.number} for x in remaining}
             t = min(remaining, key=lambda x: queue_mod.sort_tuple(keys[x.id]))
             remaining.remove(t)
@@ -132,6 +128,15 @@ class ScheduleMixin:
             self.ranked.append({"id": t.id, "rank": len(self.ranked) + 1, "key": keys[t.id], "role": role})
             if role is None:
                 self._hold("no_role", "no agent is set for this stage", t.id)
+                continue
+            fresh = is_fresh(t)
+            # before the role limit: the file is what the ticket still waits for when a slot is free again
+            if fresh and (blocked := same_files.blockers(t.id, files(t), holders, cap, tickets)):
+                why = same_files.wait_text(blocked, cap)
+                self._hold("same_files", why, t.id, clears_when=same_files.clears_when(blocked, cap),
+                           data={"holders": same_files.holder_ids(blocked), "cap": cap, "files": list(blocked)})
+                self.file_capped += 1
+                self._decide("start", "wait", f"{role} waits (max_same_file={cap}): {why}", t.id, once=True)
                 continue
             if per_role.get(role, 0) >= self._role_cfg(role).max_parallel:
                 self._hold("role_limit", tid=t.id, **limit_reasons.reason(
@@ -170,19 +175,8 @@ class ScheduleMixin:
                 self._hold("ticket_budget", "the ticket budget is used up", t.id)
                 self._needs_human(t, f"ticket budget of ${self.cfg.billing.per_ticket_usd:.2f} used up")
                 continue
-            fresh = is_fresh(t)
-            if fresh and at_cap(t):
-                held = sorted({hid for hid, ht in holders if hid != t.id
-                               and touches_overlap(ops.effective_touches(self.cfg.repo, t), ht)})
-                self._hold("same_files", f"{cap} tickets in flight already touch the same files "
-                           f"(limits.max_same_file): " + ", ".join(held), t.id, clears_when="when one of them merges",
-                           data={"holders": held, "cap": cap})
-                self.file_capped += 1
-                self._decide("start", "wait", f"{role} waits: max_same_file={cap} tickets in flight already "
-                             "touch the same files", t.id, once=True)
-                continue
             if fresh:
-                holders.append((t.id, ops.effective_touches(self.cfg.repo, t)))
+                holders.append((t.id, files(t)))
             per_role[role] = per_role.get(role, 0) + 1
             out.append((t, role))
         return out

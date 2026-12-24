@@ -132,7 +132,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `wip_full` | more than `limits.max_merging` tickets in Merging |
 | `depends_on` | open `depends_on` tickets |
 | `plan_ahead` | enough tickets planned ahead |
-| `same_files` | `limits.max_same_file` tickets already touch the same files |
+| `same_files` | `limits.max_same_file` tickets already hold a file it touches; `text` names the file and the ticket, e.g. `src/a.py (T-003 has it first)` (`data`: `files`, `holders`, `cap`) |
 | `pingpong` | files of a pair that conflicted twice |
 | `image_rebuild` | the agent image is being rebuilt |
 | `ticket_budget` | the per-ticket budget is used up |
