@@ -95,7 +95,7 @@ def test_every_command_is_classified():
 @pytest.mark.parametrize("argv", [
     ["up"], ["up", "-d"], ["down"], ["dash"], ["dash", "devices"], ["chat"], ["init"], ["update"], ["release"],
     ["project", "new", "x", "--idea", "a b"], ["project", "add", "/x"], ["mcp", "test"], ["job", "run", "selfcheck"],
-    ["system", "service", "status"], ["service", "status"], ["system", "image", "build"], ["system", "uninstall"],
+    ["system", "service", "status"], ["service", "status"], ["system", "image", "build"], ["system", "uninstall"], ["system", "tool", "codex"],
     ["system", "issues", "sync"], ["-p", "demo", "system", "brain", "maintain"], ["ci-check"],
     ["config", "edit"], ["config", "edit", "secrets"], ["role", "edit", "tester"], ["workflow", "edit"]])
 def test_host_commands_refuse(proj, capsys, argv):

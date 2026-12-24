@@ -11,8 +11,10 @@ dashboard's Workflow page for one stage. The dropdowns list `executors.project_n
 The Docker agent image installs only the CLIs in the build arg `KOI_TOOLS` (default `claude`):
 `koi system image build --tools claude,codex`. The image gets a `koi.tools` label so `koi update` rebuilds with the same
 list. The tools come from config: every enabled project's `tool`, `fallback_tool` and stage `tool` (`src/koi/image_tools.py`),
-always joined with the tools the image already has, so a rebuild never drops one. Without `--tools`, `image build` uses
-that list and prints `tools: claude,codex (from config)`. When config needs a tool the image lacks, the `image_rebuild`
+always joined with the tools the image already has, so a rebuild never drops one. The first build has no image to join
+with: it installs only the chosen tools and what the projects need, and claude when that names nothing. kAI needs claude
+in the image. Without `--tools`, `image build` uses that list plus the setting `new_project_tool` and the tools in the
+variable `KOI_TOOLS` (`install.sh` sets it), and prints `tools: claude,codex (from config)`. When config needs a tool the image lacks, the `image_rebuild`
 idle job rebuilds it ("rebuilt; added codex") and the dashboard banner says `koi system image build --tools claude,codex`. A new tool that needs a binary in the image adds a `case ",$KOI_TOOLS," in *,<tool>,*)` step to
 `src/koi/agent_image/Dockerfile` and its name to `IMAGE_TOOLS` in `runners/docker.py`; one that runs on another
 tool's CLI (`local-ai` on codex) goes in `CLI_OF` in `image_tools.py`. A user image set in

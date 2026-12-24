@@ -26,6 +26,12 @@ silently drops the start of the prompt. Raise it with `OLLAMA_CONTEXT_LENGTH=327
 environment of the Ollama server.
 
 ## 2. Tell koi
+For a new project, in its repository (the [first run](getting-started.md#first-run-claude-codex-or-your-own-model) next to
+Claude and Codex):
+```sh
+koi init --tool local-ai --local-model qwen2.5-coder:14b    # --local-url for a server at another address
+```
+For an existing project:
 ```sh
 koi config set local.model qwen2.5-coder:14b
 ```

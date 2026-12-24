@@ -52,6 +52,18 @@ def needed_tools(cfgs, label: str | None) -> list[str]:
     return _ordered(names)
 
 
+def build_tools(label: str | None, chosen: list[str]) -> list[str]:
+    """Tools for a `koi system image build` without `--tools`: `chosen` (executor names) plus what the enabled projects
+    need. `label` is None only when there is NO image: then nothing else is added, and claude only when nothing is
+    named. An existing image ("" = one without the label) keeps every tool it has."""
+    cfgs = load_configs()
+    names = {CLI_OF.get(n, n) for n in chosen}
+    if label is None:
+        needed = [t for c in cfgs if getattr(c, "enabled", True) for t in tools_for(c)]
+        return _ordered(names.union(needed)) or ["claude"]
+    return _ordered(names.union(needed_tools(cfgs, label)))
+
+
 def load_configs() -> list:
     """Every project config on this machine (one that fails to load is skipped)."""
     cfgs = []

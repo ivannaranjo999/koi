@@ -1,6 +1,7 @@
 """Command handlers: koi smoke/doctor/ci-check/image/update/uninstall."""
 from __future__ import annotations
 
+import os
 import sys
 
 from koi import config as config_mod
@@ -60,16 +61,19 @@ def cmd_image(args) -> int:
         raise SystemExit(f"koi: --tools: {e}")
     cfg = cli._cfg(args) if config_mod.projects() else None
     tag = args.tag or (cfg.runner.image if cfg else "koi-agent:latest")
-    from koi import agent_images
+    from koi import agent_images, first_tool, image_tools
 
-    if not tools:  # no --tools: what the config needs plus what the existing image has
-        from koi import image_tools, lifecycle
-
+    if not tools:  # no --tools: the tools chosen for this machine, what the config needs, what the existing image has
         try:
-            label = lifecycle.image_label(tag, key="koi.tools") or None
+            chosen = first_tool.parse_names(os.environ.get("KOI_TOOLS", ""))
+        except ValueError as e:
+            raise SystemExit(f"koi: KOI_TOOLS: {e}")
+        chosen += [t for t in [config_mod.load_global().new_project_tool] if t]
+        try:
+            label = agent_images.image_label(tag, key="koi.tools")  # None: no image yet
         except OSError:  # no docker here: the build fails with its own message
             label = None
-        tools = image_tools.configured_tools(label)
+        tools = image_tools.build_tools(label, chosen)
         print(f"tools: {','.join(tools)} (from config)")
     kw = {"tools": tools} if tools != ["claude"] else {}
     try:

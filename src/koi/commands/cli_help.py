@@ -46,7 +46,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("release", "Release the work branch now"),
         ("doctor", "Check the setup and say what to fix"),
         ("update", "Update koi"),
-        ("system", "service, image, brain, issues, ci-check, uninstall"),
+        ("system", "service, image, tool, brain, issues, ci-check, uninstall"),
     ]),
 ]
 

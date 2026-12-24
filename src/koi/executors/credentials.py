@@ -37,9 +37,11 @@ def login_help(tool: str, billing_mode: str, env_files: str) -> tuple[str, str]:
     return who, f"Add {need} to {env_files}"
 
 
-def login_steps(tool: str, billing_mode: str, env_file: str, local=None) -> str:
+def login_steps(tool: str, billing_mode: str, env_file: str, local=None,
+                machine_wide: bool = False) -> str:
     """The one step that gives `tool` its login, for NEXT STEPS. `local` is the project's `local:` config: `local-ai`
-    has a server and a model instead of a login. Names variables, never values."""
+    has a server and a model instead of a login; `machine_wide` changes them for every project (there may be none yet).
+    Names variables, never values."""
     if tool == "claude":
         (var,) = secret_env(tool, billing_mode)
         how = "Get an API key from console.anthropic.com" if billing_mode == "api" else f"Run `{LOGIN_COMMAND[tool]}`"
@@ -49,8 +51,9 @@ def login_steps(tool: str, billing_mode: str, env_file: str, local=None) -> str:
         return f"Log in to Codex: run `{LOGIN_COMMAND[tool]}` on this machine, or add {var}=... to {env_file}"
     if tool == "local-ai":
         url, model = (f" ({v})" if v else "" for v in (getattr(local, "base_url", ""), getattr(local, "model", "")))
+        level = " --global" if machine_wide else ""
         return (f"Start your model server (Ollama: `ollama serve`) and check its address{url} and model{model}; change "
-                "them with `koi config set local.base_url URL` and `koi config set local.model NAME`")
+                f"them with `koi config set local.base_url URL{level}` and `koi config set local.model NAME{level}`")
     from koi import executors
     try:
         env = executors.get(tool).needs.env

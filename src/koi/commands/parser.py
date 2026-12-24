@@ -31,14 +31,13 @@ from koi.commands.argsets import (  # noqa: F401
     _args_rule,
     _args_service,
     _args_skills,
-    _args_status,
+    _args_status, _args_system_tool,
     _args_todo,
     _args_uninstall,
     _args_why,
     _BRAIN_DESC,
     _CI_DESC,
-    _SERVICE_DESC,
-    _UNINSTALL_DESC,
+    _SERVICE_DESC, _TOOL_DESC, _UNINSTALL_DESC,
 )
 
 
@@ -357,11 +356,12 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="install this version (tag vX.Y.Z)")
     s.set_defaults(fn=cli.cmd_update)
 
-    s = add("system", "machine-level commands: service, image, brain, issues, ci-check, uninstall")
+    s = add("system", "machine-level commands: service, image, tool, brain, issues, ci-check, uninstall")
     sys_sub = s.add_subparsers(dest="system_cmd", metavar="COMMAND", required=True, parser_class=cli._KoiParser)
     _args_service(sys_sub.add_parser("service", help="start koi at login (Linux systemd user service)",
                                      description=_SERVICE_DESC))
     _args_image(sys_sub.add_parser("image", help="build the agent image", description="Build the agent image."))
+    _args_system_tool(sys_sub.add_parser("tool", help="the AI tool of new projects and its login step", description=_TOOL_DESC))
     _args_brain(sys_sub.add_parser("brain", help="brain upkeep without AI: `koi system brain maintain`",
                                    description=_BRAIN_DESC))
     _args_issues(sys_sub.add_parser("issues", help="issue mirror: `sync` pushes every ticket to the git host's issues now",
