@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `koi logs` and the dashboard's run view show what an agent thought before it acted, as short `Thinking: ...` lines. `koi logs RUN --full` and **details** in the dashboard show the whole thought. koi now asks Claude for its thinking summaries, so this works for runs started from this version on (T-394).
+
 ## v0.12.10 (2026-12-24)
 
 - Dashboard: the board's Done column shows every closed ticket, the last closed first, and loads more as you scroll or use the keyboard. Dropped tickets are in it too, with the tag `dropped` and the reason; the Dropped column, **Show dropped tickets** and "Show latest 12" are gone (T-180).

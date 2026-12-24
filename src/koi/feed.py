@@ -1,4 +1,4 @@
-"""A run's stream.jsonl as a feed people can read: what the agent says, what it did in plain sentences, and the phase.
+"""A run's stream.jsonl as a feed people can read: what the agent says, thinks and did in plain sentences, and the phase.
 
 No AI. One source for the live view of the dashboard and `koi logs`; `koi.transcript` keeps the raw view. Reads the
 events of Claude Code and of Codex. The file may still grow, and unknown events are skipped.
@@ -17,6 +17,7 @@ from koi import feed_words, textfmt
 from koi.feed_words import Action, as_dict
 
 SAY_MAX = 4000
+THINK_MAX = 160  # the one line of a thought; the rest is in its details and `koi logs RUN --full`
 RECENT = 6  # actions that decide the phase
 PHASES = {"ticket": "Reading the ticket", "explore": "Exploring the code", "edit": "Editing", "test": "Running tests",
           "fix": "Fixing failures", "commit": "Committing", "handoff": "Writing the handoff"}
@@ -25,7 +26,7 @@ PHASES = {"ticket": "Reading the ticket", "explore": "Exploring the code", "edit
 @dataclass
 class Item:
     id: int  # line of the event in the file: stays the same while the file grows
-    kind: str  # say | act | end
+    kind: str  # say | think | act | end
     text: str = ""
     error: bool = False
     why: str = ""
@@ -33,6 +34,10 @@ class Item:
 
     def row(self) -> dict:
         a = self.action
+        if self.kind == "think":
+            line = feed_words.clip(self.text, THINK_MAX)
+            return {"id": self.id, "kind": "think", "text": f"Thinking: {line}", "error": False, "why": "",
+                    "pending": False, "details": [_capped(self.text)] if line != self.text else []}
         if not a:
             return {"id": self.id, "kind": self.kind, "text": self.text, "error": self.error, "why": self.why,
                     "pending": False, "details": []}
@@ -47,6 +52,10 @@ class Feed:
     tokens: int = 0  # what Claude read and wrote so far, as far as the stream says
 
 
+def _capped(text: str) -> str:
+    return text if len(text) <= SAY_MAX else text[:SAY_MAX] + "..."
+
+
 class _Reader:
     def __init__(self) -> None:
         self.items: list[Item] = []
@@ -56,7 +65,13 @@ class _Reader:
     def say(self, at: int, text: object) -> None:
         text = str(text or "").strip()
         if text:
-            self.items.append(Item(at, "say", text if len(text) <= SAY_MAX else text[:SAY_MAX] + "..."))
+            self.items.append(Item(at, "say", _capped(text)))
+
+    def think(self, at: int, text: object) -> None:
+        """What the agent thought before it acted; the tool may leave the text out, then there is nothing to show."""
+        text = str(text or "").strip()
+        if text:
+            self.items.append(Item(at, "think", text))
 
     def call(self, at: int, key: object, name: str, args: object) -> None:
         action = feed_words.start(name, args)
@@ -85,6 +100,8 @@ class _Reader:
             for b in blocks:
                 if b.get("type") == "text":
                     self.say(at, b.get("text"))
+                elif b.get("type") == "thinking":
+                    self.think(at, b.get("thinking"))
                 elif b.get("type") == "tool_use":
                     self.call(at, b.get("id"), str(b.get("name") or ""), b.get("input"))
         elif kind == "user":
@@ -109,6 +126,8 @@ class _Reader:
         what, key, done = item.get("type"), item.get("id") or at, kind == "item.completed"
         if what == "agent_message":
             return self.say(at, item.get("text")) if done else None
+        if what == "reasoning":
+            return self.think(at, item.get("text")) if done else None
         failed = item.get("status") == "failed" or bool(item.get("error"))
         if str(key) not in self.calls:
             if what == "command_execution":
@@ -232,8 +251,9 @@ def note(feed: Feed, run_id: int, earlier: int = 0) -> str:
     return f"{lines} not shown here; koi logs {run_id} prints all."
 
 
-def render(feed: Feed, run_id: int) -> str:
-    """The feed for a terminal: the agent's words from the margin, its steps below them, `!` before what went wrong."""
+def render(feed: Feed, run_id: int, full: bool = False) -> str:
+    """The feed for a terminal: the agent's words from the margin, its steps and thoughts below them, `!` before what went
+    wrong. `full` prints whole thoughts instead of one shortened line each."""
     if not feed.items:
         return note(feed, run_id)
     width, out = max(40, textfmt.width()), []
@@ -243,6 +263,10 @@ def render(feed: Feed, run_id: int) -> str:
         if item.kind == "say":
             out += ["", *(w for line in text.splitlines() for w in textwrap.wrap(line, width) or [""])]
             out.append("")
+            continue
+        if item.kind == "think" and full:
+            out += ["  Thinking:", *(w for line in textfmt.plain(item.text).splitlines()
+                                     for w in textwrap.wrap(line, width, initial_indent="    ", subsequent_indent="    ") or [""])]
             continue
         if item.kind == "end":
             out.append("")

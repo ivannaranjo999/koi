@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from koi import cli, config as config_mod, feed, feed_shell, feed_words, projects
+from koi import cli, config as config_mod, feed, feed_shell, feed_words, projects, transcript
 from koi.store import Store
 from koi.web import assets
 
@@ -187,3 +187,57 @@ def test_the_note_is_the_same_text_for_the_page_and_the_terminal(run):
     assert got["items"] == [] and got["note"] == feed.render(feed.Feed(), rid) == "Nothing to show yet."
     script = (assets.JS_DIR / "runfeed.js").read_text()
     assert "note.textContent = d.note;" in script and "earlier line" not in script and "Nothing to show" not in script
+
+
+THOUGHT = "**Where is the bug?**\n\nThe check compares the wrong branch. " + "It should use the base branch. " * 10 + "So I edit the engine."
+
+
+def thinking(*blocks):
+    return {"type": "assistant", "message": {"id": "t", "content": list(blocks)}}
+
+
+def test_thinking_is_one_short_line_with_the_whole_thought_in_its_details(tmp_path):
+    path = write(tmp_path, thinking({"type": "thinking", "thinking": THOUGHT, "signature": "s"}),
+                 thinking({"type": "thinking", "thinking": "Short one."}, {"type": "text", "text": "I edit it."}))
+    long, short, say = rows(path)
+    assert (long["kind"], long["details"]) == ("think", [THOUGHT])
+    assert long["text"].startswith("Thinking: **Where is the bug?** The check") and long["text"].endswith("...")
+    assert "\n" not in long["text"] and len(long["text"]) <= len("Thinking: ") + feed.THINK_MAX
+    assert (short["text"], short["details"], say["kind"]) == ("Thinking: Short one.", [], "say")
+
+
+def test_thoughts_without_text_show_nothing_and_do_not_split_a_group(tmp_path):
+    def look(key):
+        return {"type": "tool_use", "id": key, "name": "Read", "input": {"file_path": f"{key}.py"}}
+    path = write(tmp_path, thinking(look("a")), thinking({"type": "thinking", "thinking": "", "signature": "s"}),
+                 thinking({"type": "redacted_thinking", "data": "x"}, {"type": "thinking", "thinking": None}), thinking(look("b")))
+    assert [r["text"] for r in rows(path, False)] == ["Read a.py and b.py"]
+    assert "think" not in transcript.render(path)
+
+
+def test_codex_reasoning_is_a_thought(tmp_path):
+    item = {"id": "i1", "type": "reasoning", "text": "I check the tests."}
+    path = write(tmp_path, {"type": "item.started", "item": item}, {"type": "item.completed", "item": item})
+    assert [(r["kind"], r["text"]) for r in rows(path)] == [("think", "Thinking: I check the tests.")]
+
+
+def test_koi_logs_shortens_thoughts_and_full_prints_them(run, capsys):
+    rid, _, out = run
+    long = THOUGHT + " word" * 1200 + " the very end"  # longer than any cut
+    with (out / "stream.jsonl").open("a") as f:
+        f.write(json.dumps(thinking({"type": "thinking", "thinking": long})) + "\n")
+
+    def logs(*flags):
+        assert cli.main(["-p", "demo", "logs", str(rid), *flags]) == 0
+        return capsys.readouterr().out
+    assert "  Thinking: **Where is the bug?**" in logs() and "the very end" not in logs()
+    assert "  Thinking:\n    **Where is the bug?**\n\n    The check" in logs("--full") and "the very end" in logs("--full")
+    assert "think   **Where is the bug?** The check" in logs("--raw") and "the very end" not in logs("--raw")
+    assert "the very end" in logs("--raw", "--full")
+    assert "think   " not in transcript.render(out / "stream.jsonl", thoughts=False)
+
+
+def test_the_page_reads_thoughts_as_markdown_and_keeps_them_closed():
+    script = (assets.JS_DIR / "runfeed.js").read_text()
+    assert "think ? mdInline(i.text)" in script and "think ? mdView(i.details[0])" in script
+    assert 'el("details",{}, el("summary"' in script  # no `open`
