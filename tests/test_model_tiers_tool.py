@@ -123,7 +123,7 @@ def test_codex_routing_escalation_and_floor(cfg, cost_bias, specs):
     assert start(e, ticket(e))["model"] == "a"
     assert start(e, ticket(e, complexity="medium"))["model"] == "b"
     last = start(e, ticket(e, attempts=1))  # the last allowed attempt runs one tier up
-    assert last["model"] == "b" and last["escalated"] and last["model_reason"].startswith("escalated to b: 1 failure of a")
+    assert last["model"] == "b" and last["escalated"] and last["model_reason"].startswith("escalated: a → b after 1 failed attempt")
     assert start(e, ticket(e, min_tiers={"programmer": "large"}))["model"] == "c"
     assert [s.model for s in specs] == ["a", "b", "b", "c"]
     assert e.choose_model(ticket(e), "programmer")[0] == "a"  # the stage's tool is the default

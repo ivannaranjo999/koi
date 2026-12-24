@@ -12,7 +12,8 @@ def _more(n: int, shown: int, flag: str = "-a") -> str:
 
 
 def data(cfg, store, board, period: str) -> dict:
-    from koi import damage_report, mcp_report, ops
+    from koi import damage_report, escalation, mcp_report, ops
+    from koi import overhead as overhead_mod  # `overhead` is a view here
 
     since = ops.period_start(period)
     iso = since.isoformat()
@@ -26,10 +27,22 @@ def data(cfg, store, board, period: str) -> dict:
     per = [store.cost_for_ticket(t.id) for t in done]
     return {"period": period, "since": iso, "total": sum(r["cost"] or 0 for r in roles), "roles": roles,
             "brain": brain, "tickets": by_ticket,
+            "opus_causes": escalation.opus_causes(overhead_mod._runs(store, iso)),
             "runs": [dict(r) for r in store.top_runs(iso, 5)],
             "avg_done": (sum(per) / len(per)) if per else None, "done": len(done),
             "merges": ops.conflict_totals(store, iso), "mcp": mcp_report.report(store, iso),
             "damage": damage_report.report(cfg, store, tickets, {r["ticket_id"] for r in by_ticket})}
+
+
+def opus_causes(causes: dict, period: str = "") -> str:
+    """Why runs used opus: escalation, default routing, learning or a fixed model (koi.escalation)."""
+    if not causes:
+        return ""
+    total = sum(c["cost"] for c in causes.values())
+    return section(f"Opus runs by cause{f' ({period})' if period else ''}", table(
+        ["CAUSE", "RUNS", "COST", "SHARE"],
+        [(k, c["runs"], usd(c["cost"]), f"{c['cost'] / total * 100:.0f}%" if total else "-") for k, c in causes.items()],
+        right=[1, 2, 3]))
 
 
 def render(d: dict, all_rows: bool = False) -> str:
@@ -51,6 +64,7 @@ def render(d: dict, all_rows: bool = False) -> str:
         shown = t if all_rows else t[:TOP]
         parts.append(section(f"Tickets, most expensive first {_more(len(t), len(shown))}".strip(),
                              table(["TICKET", "RUNS", "COST"], [(r["ticket_id"], r["runs"], usd(r["cost"])) for r in shown])))
+    parts.append(opus_causes(d["opus_causes"]))
     parts += damage_view.sections(d["damage"], all_rows)
     if d["runs"]:
         parts.append(section("Most expensive runs", table(
@@ -115,4 +129,5 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
         parts.append(section("By model", table(["MODEL", "RUNS", "COST", "ESCALATED", "ESCALATED COST"],
                                                [(k, m["runs"], usd(m["cost"]), m["escalated_runs"], usd(m["escalated_cost"]))
                                                 for k, m in sorted(mo["per_model"].items())])))
+        parts.append(opus_causes(mo["opus_causes"]))
     return "\n\n".join(p for p in parts if p)

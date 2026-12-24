@@ -53,6 +53,13 @@ def _quality_bias(rep: dict) -> str:
     return section(title, "\n".join([body, *notes]))
 
 
+def escalated(rows: list[dict], period: str) -> str:
+    """The newest escalated run per role with its stored reason (koi.escalation.latest)."""
+    return section(f"Newest escalated run per role ({period})", table(
+        ["ROLE", "TICKET", "RUN", "WHY"], [(r["role"], r["ticket"], r["run"], plain(r["reason"])) for r in rows],
+        right=[2], wrap=[3])) if rows else ""
+
+
 def render(rep: dict, all_rows: bool = False) -> str:
     rows, picks = rep["rows"], rep["picks"]
     damage = damage_view.sections(rep["damage"], all_rows, tickets=False) if rep.get("damage") else []

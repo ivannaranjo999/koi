@@ -3,6 +3,9 @@
 ## Unreleased
 
 - Work without AI has one plain label on board cards, in the ticket view, the Queue tab, `koi status`, `koi ls` and `koi show`: `full tests · no AI · 4 min`, `merge tests`, `resolving conflicts (rules)`, `refreshing branch`, `command stage: lint`. A card that waits says for what: `waiting · paced`, `waiting for a free slot` (T-272).
+## v0.12.8 (2026-12-24)
+
+- The model reason of a run says what escalated it: `escalated: sonnet → opus after 2 rejections (last: reviewer haiku, run 727)`. One rejection, a rebase or a continued run no longer moves a learned or explored cheaper model up to the default one: `models.escalate_after` counts for it too. `koi cost` and `koi models` count opus runs by cause, and `koi models` shows the reason of the newest escalated run per role (T-205).
 
 ## v0.12.7 (2026-12-24)
 - Drop a ticket you will not do: `koi drop T-x --reason "…"` or **Drop this ticket** in the ticket view. Its agent stops, it leaves the board and counts nowhere as done; its log and runs stay, its branch becomes the git tag `dropped/T-x`, and `koi undrop T-x` puts it back in Ideas. A split ticket can take its open parts along. Tickets that depend on a dropped one show in Needs you; `koi edit T-y --without T-x` lets them go on (T-201).

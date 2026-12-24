@@ -9,7 +9,7 @@ import fnmatch
 import json
 from pathlib import Path
 
-from koi import pipeline_compare, question_stats
+from koi import escalation, pipeline_compare, question_stats
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
@@ -184,7 +184,7 @@ def models(rows) -> dict:
     total = sum(m["cost"] for m in per.values())
     opus = sum(m["cost"] for k, m in per.items() if "opus" in k)
     esc_cost = sum(m["escalated_cost"] for m in per.values())
-    return {"per_model": per, "cost": total, "opus_cost": opus,
+    return {"per_model": per, "opus_causes": escalation.opus_causes(rows), "cost": total, "opus_cost": opus,
             "opus_share": round(opus / total, 3) if total else None,
             "escalated_runs": sum(m["escalated_runs"] for m in per.values()), "escalated_cost": esc_cost,
             "escalated_opus_cost": sum(m["escalated_cost"] for k, m in per.items() if "opus" in k)}
