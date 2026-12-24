@@ -9,7 +9,7 @@ the dashboard; the default turns them into this process's local time, for the CL
 
 from __future__ import annotations
 
-from koi import limit_reasons
+from koi import glance, limit_reasons
 from koi import pause as pause_mod
 from koi import reason
 from koi import times
@@ -101,7 +101,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
                same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
                ready: int | None = None, held: list | None = None, windows: list | None = None, raw: bool = False) -> dict:
     """Why koi runs fewer agents than it may, as data (T-299): `cause`, `label`, `text` (the short headline, never empty),
-    `detail` (the long sentence with numbers, way back and setting), `short` (top-bar pill), the agent numbers, the windows and the settings that change it.
+    `detail` (the long sentence with numbers, way back and setting), `short` (top-bar pill), `word` (`glance.cause_word`), the agent numbers, the windows and the settings that change it.
 
     T-365: `pause` (`pause.pause_state`) names a pause (by you, week/session pacing, usage limit...) and wins over
     the gate; `ready` > 0 never ends as "No ready work" (that is `held`: ready tickets wait for something else).
@@ -207,7 +207,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     also = gi.get("also") or ""
     if not raw:
         text, detail, also = times.localize(text), times.localize(detail), times.localize(also)
-    return {"cause": cause, "label": label, "text": text, "detail": detail, "short": short, "running": running, "max": mx,
+    return {"cause": cause, "label": label, "text": text, "detail": detail, "short": short, "word": glance.cause_word(cause), "running": running, "max": mx,
             "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or windows or []),
             "also": also, "resume_at": (pause.get("until") if pause else gi.get("resume_at") if limited else None), "settings": settings}
 
