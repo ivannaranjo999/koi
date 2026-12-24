@@ -22,11 +22,23 @@ ROLE_SEPARATOR = "\n\n---\n\n"
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
+MAX_ROLE_CHARS = 200_000
+
+
 def check_role_name(name: str) -> str:
     """A role name is a plain file stem: no `/`, `..` or leading `_` (that is reserved for `_common`)."""
     if not isinstance(name, str) or not _NAME.fullmatch(name):
         raise ValueError(f"bad role name {name!r}: use letters, digits, '-' or '_' (no '/', '.' or '..')")
     return name
+
+
+def check_role_text(text) -> str:
+    """The text of a role file as it is saved (`koi role set`, the dashboard); ValueError when it cannot be one."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("text must be a non-empty string")
+    if len(text) > MAX_ROLE_CHARS:
+        raise ValueError(f"text is too long ({len(text):,} characters, at most {MAX_ROLE_CHARS:,})")
+    return text if text.endswith("\n") else text + "\n"
 
 
 def builtin_roles() -> list[str]:

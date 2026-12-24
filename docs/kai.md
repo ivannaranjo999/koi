@@ -206,8 +206,8 @@ Chat history and everything else in the folder is never touched.
 
 ## What runs without a question
 
-Only koi commands that read: `status`, `ls`, `show`, `logs`, `todo ls`, `todo show`, `project ls`,
-`workflow show`, `config ls`, `config get`, `config path`, `usage`, `cost`, `models`, `digest` (without
+Only koi commands that read: `status`, `ls`, `show` (also `show summary`), `logs` (also `logs --list`), `todo ls`, `todo show`, `project ls`,
+`workflow show`, `role show`, `config ls`, `config get`, `config path`, `usage`, `cost`, `models`, `digest` (without
 flags) and `-h`. Each also exists as `koi -p NAME ...` for every project. Everything that changes
 something gets Claude Code's permission question, which is your confirmation. `koi doctor` asks too,
 because it calls Claude to check your usage.

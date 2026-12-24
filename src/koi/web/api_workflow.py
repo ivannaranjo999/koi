@@ -179,13 +179,12 @@ def role_view(project: str, role: str) -> dict:
 
 def save_role(project: str, role: str, body: dict) -> dict:
     f = _role_file(project, role)
-    text = body.get("text")
-    if not isinstance(text, str) or not text.strip():
-        raise ApiError(HTTPStatus.BAD_REQUEST, "text must be a non-empty string")
-    if len(text) > 200_000:
-        raise ApiError(HTTPStatus.BAD_REQUEST, "text is too long")
+    try:
+        text = prompts.check_role_text(body.get("text"))
+    except ValueError as e:
+        raise ApiError(HTTPStatus.BAD_REQUEST, str(e))
     f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_text(text if text.endswith("\n") else text + "\n")
+    f.write_text(text)
     return {"ok": True, "role": role_view(project, role), "roles": roles_view(project)["roles"]}
 
 
