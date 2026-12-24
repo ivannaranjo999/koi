@@ -351,6 +351,5 @@ def test_koi_up_loop_starts_waiting_checks(cfg):
     sup = supervisor.Supervisor(gcfg=config_mod.GlobalConfig(), smoke_fn=lambda *a, **k: {"ok": True})
     sup.engines = {cfg.name: e}
     sup.process_requests = sup.refresh_projects = sup.write_state = lambda *a, **k: None
-    sup.write_history = lambda e: None
     sup.tick(); settle(e)
     assert e.runner.verified.count("make test") == 2 and e.board.get(t.id).status == "ready_to_merge"
