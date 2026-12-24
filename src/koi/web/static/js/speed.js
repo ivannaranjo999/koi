@@ -47,7 +47,7 @@ function fillSpeedSettings(keys){
   if (box.dataset.shown===shown) return;
   box.dataset.shown = shown; $("#speedSay").textContent = "";
   fill(box, keys.length ? [el("h3",{}, "Settings that change this"),
-    el("p",{class:"muted small"}, "Run the command in a terminal with your value in place of VALUE. It applies the next time koi starts."),
+    el("p",{class:"muted small"}, "Run the command in a terminal with your value in place of VALUE. A running koi applies a project's setting to new runs without a restart; a machine-wide setting needs koi down, then koi up."),
     el("ul",{class:"speedsets"}, ...keys.map((k,i)=>el("li",{},
       SET_WHY[k] ? el("div",{}, SET_WHY[k]) : null,
       el("div",{class:"cmdline"}, el("code",{}, cmds[i]),

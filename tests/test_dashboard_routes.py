@@ -102,3 +102,4 @@ def test_speed_panel_gives_the_command_of_each_setting():
     script = 'const state = {selected:"demo"};' + fn + 'console.log(setCommand("billing.pace")); console.log(setCommand("max_parallel"));'
     r = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
     assert r.stdout.splitlines() == ["koi config set billing.pace VALUE --project demo", "koi config set max_parallel VALUE"]
+    assert "applies a project's setting to new runs without a restart" in JS and "next time koi starts" not in JS  # docs/settings.md
