@@ -195,16 +195,10 @@ def cmd_jobs(args) -> int:
 
     if not rows:
         return textfmt.empty("No jobs.")
-    out = []
-    for r in rows:
-        nxt = "-" if not r["enabled"] else ("running" if r["running"] else textfmt.when(r["next_run"]))
-        res = r["reason"] if not r["enabled"] else (r["last_result"] or "-")
-        if r["last_ok"] is False:
-            res = "FAILED: " + res
-        out.append((r["name"], r["chip"], textfmt.when(r["last_run"]) if r["last_run"] else "never", nxt,
-                    textfmt.plain(res)))
-    print(textfmt.table(["NAME", "STATUS", "LAST RUN", "NEXT RUN", "RESULT"], out, flex=4))
-    print("\nSchedules and history: koi job show NAME", file=sys.stderr)
+    from koi.views import jobs as view
+
+    print(view.render(rows))
+    print("\nDetails, schedules and history: koi job show NAME", file=sys.stderr)
     return 0
 
 

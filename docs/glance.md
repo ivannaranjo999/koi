@@ -188,7 +188,7 @@ MERGING   T-049 ▸ verifying, then T-050 T-051 T-052 T-053 T-048
 NEXT      1 T-035   2 T-036   3 T-037   4 T-038   5 T-039
 
 WAITS FOR      N  TICKETS
-usage          8  T-015 T-016 T-017 T-018 T-019 T-020 +2
+usage          8  T-015 T-016 T-017 T-018 T-019 T-020 T-021 T-022
 role limit     3  T-043 T-044 T-045
 you            3  T-054 T-055 T-056
 T-034          2  T-023 T-024
@@ -200,7 +200,7 @@ agents ■□ 1/2  slow: session pace
 
         ID     ROLE      MODEL  FOR  TITLE
 RUNNING T-034  reviewer  opus    4m  Knowledge sources: agents read an Obsidian vault first
-MERGING T-049 ▸ verifying, then T-050 T-051 T-052 T-053 T-048
+MERGING  T-049 ▸ verifying, then T-050 T-051 T-052 T-053 T-048
 NEXT    1 T-035   2 T-036   3 T-037   4 T-038   5 T-039
 
 WAITS FOR      N  TICKETS                                             STARTS WHEN
@@ -210,6 +210,10 @@ you            3  T-054 T-055 T-056                                   you answer
 T-034          2  T-023 T-024                                         T-034 is done
 same files     2  T-025 T-026                                         those tickets merge
 ```
+
+The global reason stands once, in the first line (`slow: session pace`, `paused: by you`, `paused: week pace, until
+19:00`); the tickets it holds are then the row `held`. Sections without rows are left out. Every ticket id is shown:
+long lists wrap inside their column. `STARTS WHEN` is only in the wide layout.
 
 ### koi show
 
@@ -307,35 +311,34 @@ A score bar has no mark. Reason per pick: `koi models -a`.
 
 ### koi doctor
 
-Problems first, each with its fix. Passing checks collapse to one line.
+Problems first (failures, then warnings), each with its fix on a line of its own, never wrapped or cut, so a command
+can be copied. Passing checks collapse to one line; `koi doctor -a` (`--all`) lists them. A summary line follows.
 
 ```text w80
-✗ docker     not reachable     fix: start Docker
-! telegram   off (optional)    fix: set TELEGRAM_BOT_TOKEN
-✓ 12 ok: repo, config, git, claude ... (-a lists them)
-```
-
-```text w120
-     CHECK       FOUND               FIX
-✗    docker      not reachable       start Docker
-!    telegram    off (optional)      set TELEGRAM_BOT_TOKEN
-✓    12 ok: repo, config, git, claude, image, usage, disk ... (koi doctor -a lists them)
+✗ fail  docker    not reachable
+        fix: install/start Docker and make sure your user can run `docker info`
+! warn  telegram  half configured
+        fix: set TELEGRAM_BOT_TOKEN
+✓ ok    12 ok: repo, base branch ... (koi doctor -a lists them)
 ```
 
 ### koi job ls
 
+The long text (reason, setting, result, error) is in `koi job show NAME`. `WHAT` is the job, or the start of the error
+of a failed one.
+
 ```text w80
-JOB          NOW        LAST     NEXT
-deploy       ✗ failed   2m ago   by hand
-selfcheck    ✓ ok       1h ago   in 5h
-tool_update  ✓ ok       3d ago   in 4d
+JOB          NOW       LAST    NEXT
+deploy-prod  ✗ failed  2m ago  by hand
+selfcheck    ✓ ok      1h ago  in 5h
+tool_update  ✓ ok      3d ago  in 4d
 ```
 
 ```text w120
-JOB          NOW        LAST     NEXT      TOOK   WHAT
-deploy       ✗ failed   2m ago   by hand    40s   health check 502
-selfcheck    ✓ ok       1h ago   in 5h      12s   checks the setup
-tool_update  ✓ ok       3d ago   in 4d       6m   newest agent CLIs
+JOB          NOW       LAST    NEXT     TOOK  WHAT
+deploy-prod  ✗ failed  2m ago  by hand   40s  health check 502
+selfcheck    ✓ ok      1h ago  in 5h     12s  checks the setup
+tool_update  ✓ ok      3d ago  in 4d      6m  newest agent CLIs
 ```
 
 ## Dashboard

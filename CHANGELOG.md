@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `koi ls --queue`, `koi doctor` and `koi job ls` show short words: one row per wait reason with every ticket id, doctor problems first with each fix whole on its own line (`koi doctor -a` lists passed checks), and jobs as name, state, last and next run (details in `koi job show NAME`) (T-490).
 - `koi config ls` and `koi models` show only what matters: changed or detected settings, and the picks in short; `-a` shows everything (T-489).
 - Run folders no longer grow forever: the new daily job `run_cleanup` (`koi job ls`) deletes the prompt folder of runs of closed tickets after 3 days, compresses their transcripts after 7 days (`koi logs` and the dashboard read them as before) and deletes the folder of every ended run after `runs.keep_days` days. The default is 90, and the first cleanup runs right after the update: set `koi config set runs.keep_days 0` before it to keep old folders. Costs and statistics stay. `koi doctor` shows the size of the runs folder (T-400).
 - Internal: `gitops.py` is split into `gitcore.py`, `gitworkspace.py`, `gitremote.py` and `gitmerge.py`; `gitops` stays the one module callers import. No change in behaviour (T-511).

@@ -49,7 +49,7 @@ def steps(cfg):
 
 
 def everything(cfg):
-    return doctor.doctor(cfg)[0] + "\n" + steps(cfg)
+    return doctor.doctor(cfg, show_all=True)[0] + "\n" + steps(cfg)
 
 
 def test_codex_local_runner_never_names_claude(cfg):

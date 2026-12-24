@@ -19,6 +19,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_actions,
     _args_brain,
     _args_ci_check, _args_config,
+    _args_doctor,
     _args_drop,
     _args_goal,
     _args_image,
@@ -327,7 +328,7 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--version", dest="version", metavar="X.Y.Z", help="release this version instead of the computed one")
     s.set_defaults(fn=cli.cmd_release)
 
-    add("doctor", "check the project's setup and say what to fix").set_defaults(fn=cli.cmd_doctor)
+    _args_doctor(add("doctor", "check the project's setup and say what to fix"))
 
     s = add("update", "update koi (installed by install.sh) to the latest release or --version")
     s.description = ("Install the latest release tag (or --version X, or main when there are no "

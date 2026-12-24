@@ -198,7 +198,7 @@ def test_exit_code_and_no_secrets(cfg, monkeypatch):
     assert code == 0 and "SECRET" not in text and "reset time unknown" in text
     cfg.repo = cfg.repo / "missing"
     text, code = doctor.doctor(cfg)
-    assert code == 1 and "SECRET" not in text and "\nfail " in text
+    assert code == 1 and "SECRET" not in text and text.startswith("x fail  ")
 
 
 def test_cli_doctor(cfg, monkeypatch, capsys):
@@ -208,7 +208,7 @@ def test_cli_doctor(cfg, monkeypatch, capsys):
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
     assert main(["doctor"]) == 1
     out = capsys.readouterr().out
-    assert out.startswith("STATUS  CHECK") and "failed" in out
+    assert out.startswith("x fail  ") and "failed" in out and "fix: " in out
 
 
 def test_ticket_files_check(cfg):
@@ -336,3 +336,43 @@ def test_ci_runtimes_are_checked_in_the_agent_image(cfg):
     bad = doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\n"))
     assert not bad[0].ok and "3.13" in bad[0].detail and not bad[0].required
     assert doctor._ci_runtimes_in_image(cfg, "python", ["3.13"], _FakeRunner("", code=125)) == []
+
+
+_LONG = "run `docker run --rm --entrypoint true registry.example.invalid/koi/agent:latest` and read /very/long/path/to.log"
+
+
+def _checks(*more):
+    return [doctor.Check("repo", True, "/r"), doctor.Check("remote", True, "origin"), *more]
+
+
+@pytest.mark.parametrize("columns", [80, 120])
+def test_table_puts_problems_first_with_whole_fixes(monkeypatch, columns):
+    from koi import textfmt
+    monkeypatch.setattr(textfmt, "width", lambda: columns)
+    fine = doctor.table(_checks())
+    assert fine == "+ ok    2 ok: repo, remote (koi doctor -a lists them)"
+    warn = doctor.Check("telegram", False, "half configured", "set TELEGRAM_BOT_TOKEN", required=False)
+    only = doctor.table(_checks(warn)).splitlines()
+    assert only[0].split()[:3] == ["!", "warn", "telegram"] and only[1].strip() == "fix: set TELEGRAM_BOT_TOKEN"
+    failed = doctor.table(_checks(warn, doctor.Check("docker", False, "not reachable", _LONG))).splitlines()
+    assert failed[0].split()[:3] == ["x", "fail", "docker"] and failed[1].strip() == f"fix: {_LONG}"
+    assert [ln.split()[2] for ln in failed if ln[:1] in "x!"] == ["docker", "telegram"]
+    assert failed[-1].startswith("+ ok    2 ok")
+    everything = doctor.table(_checks(warn), show_all=True)
+    assert "+ ok    repo" in everything and "+ ok    remote" in everything and "lists them" not in everything
+
+
+def test_table_of_the_old_layout(cfg, monkeypatch):
+    from koi import migrate
+    monkeypatch.setattr(migrate, "leftovers", lambda: ["demo"])
+    monkeypatch.setattr(migrate, "unknown_leftovers", lambda: [])
+    out = doctor.table(doctor.check_layout(None))
+    assert out.startswith("! warn  old ~/.koi layout") and "fix: start koi (`koi up`) to migrate" in out
+
+
+def test_cli_doctor_all(cfg, monkeypatch, capsys):
+    monkeypatch.setattr("koi.cli._cfg", lambda args: cfg)
+    monkeypatch.setattr(doctor, "run_checks", lambda c: _checks())
+    for flag in ("-a", "--all"):
+        assert main(["doctor", flag]) == 0
+        assert "+ ok    repo" in capsys.readouterr().out
