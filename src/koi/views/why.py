@@ -1,0 +1,115 @@
+"""`koi why`: the one place for the whole sentence, the numbers and the setting (docs/glance.md, T-488).
+
+`ticket`: why a ticket waits, then its decisions. `usage`: how many agents koi runs now and what changes that."""
+from __future__ import annotations
+
+import re
+import textwrap
+
+from koi import glance, limit_reasons, queue, settings, speed, times
+from koi.textfmt import plain, section, symbols, table, when, width
+from koi.views import ticket_card
+from koi.views.ticket import decisions_table
+
+USAGE_CODES = ("usage_slow", "usage_gate")
+_CONTROL = re.compile(r"[\x00-\x09\x0b-\x1f\x7f-\x9f]")  # agent-written text must not drive the terminal
+
+
+def _wrap(text: str) -> str:
+    lines = _CONTROL.sub(" ", times.localize(str(text))).strip().splitlines()
+    return "\n".join(textwrap.fill(plain(ln), width(), break_long_words=False, break_on_hyphens=False) for ln in lines)
+
+
+def _sentence(text: str) -> str:
+    text = str(text).strip()
+    return text[:1].upper() + text[1:] + ("" if text.endswith((".", "?", "!")) else ".") if text else ""
+
+
+def window_table(windows) -> str:
+    """The usage windows as bars with their pace and state; "" without a reading."""
+    rows, unicode = [], symbols()
+    for w in windows if isinstance(windows, list) else []:
+        pct, ahead = w.get("pct"), w.get("ahead")
+        rows.append((w.get("name"), glance.bar(pct, w.get("passed"), unicode=unicode),
+                     "?" if pct is None else f"{pct:.0f}%", "?" if ahead is None else f"{ahead:+.0f}" if ahead else "0",
+                     glance.window_state(w), when(w.get("resets"))))
+    return table(["", "used", "", "pace", "now", "resets"], rows, right=[2, 3]) + "\n| = time passed" if rows else ""
+
+
+def setting_lines(project: str | None, keys: list[str]) -> str:
+    """`setting  billing.pace (even)` per key and how to change it."""
+    out = []
+    for key in keys:
+        try:
+            value = f" ({settings.show(settings.resolve(project, key)['value'])})"
+        except (ValueError, OSError):  # unknown to this version, or no project to ask
+            value = ""
+        out.append(f"{'' if out else 'setting':<9}{key}{value}")
+    if not out:
+        return "setting  none changes this"
+    return "\n".join([*out, f"change   koi config set {keys[0] if len(keys) == 1 else 'KEY'} VALUE"])
+
+
+def _reasons(cfg, st, gate_info) -> list[str]:
+    """The main reason in full, then the other ones in a line each."""
+    main, gate = st.reasons[0], gate_info if isinstance(gate_info, dict) else {}
+    parts = [window_table(gate.get("windows"))] if main.get("code") in USAGE_CODES else []
+    text = main.get("text") or queue.info(str(main.get("code") or "")).title
+    clears = ticket_card.when_clears(main)
+    parts.append(_wrap(_sentence(text)) + (f"\n{_wrap(f'Ends {clears}.')}" if clears else ""))
+    key = limit_reasons.setting_of(main, gate.get("setting"))
+    parts.append(setting_lines(cfg.name, [key] if key else []))
+    if also := [_wrap(f"also: {r.get('text') or r.get('code')}") for r in st.reasons[1:]]:
+        parts.append("\n".join(also))
+    return parts
+
+
+def _needs(cfg, st) -> list[str]:
+    parts = []
+    for n in [n for n in st.needs if n.waits] or st.needs[:1]:
+        parts.append(f"{_wrap(_sentence(n.raw.get('reason') or n.text))}\ndo       {n.command}")
+    key = next((k for k in re.findall(r"koi config set (\S+)", parts[-1]) if k), "")
+    return [*parts, setting_lines(cfg.name, [key] if key else [])]
+
+
+_PLAIN = {"done": "It is done.", "dropped": "It was dropped: koi does not work on it.",
+          "split": "It was split: it is done when its parts are.",
+          "paused": "A person paused it: koi does not start it until it is resumed.",
+          "next": "Nothing holds it back: it starts as soon as an agent is free.",
+          "new": "koi has not looked at it since it changed, or there is no saved queue: see again after its next tick.",
+          "running": "It is being worked on now."}
+
+
+def ticket(cfg, board, store, tid: str, alive: bool, gate_info=None, decisions: int = 10,
+           resolver: str | None = None) -> str:
+    t, snap = board.get(tid), queue.load(store)
+    st = ticket_card.state(cfg, store, board, t, snap, alive)
+    parts = [f"{t.id}  {glance.symbol(st.symbol, symbols())} {st.word}"]
+    if st.kind == "running" and not alive:
+        parts.append("koi is stopped; this run goes on when koi starts again (koi up -d).")
+    elif st.kind == "stopped":
+        seen = f" This is what koi saw last, {when(snap.get('ts'))}:" if st.reasons and snap else ""
+        parts.append(_wrap(f"koi is stopped, so nothing starts (start it: koi up -d).{seen}"))
+    if st.kind == "you":
+        parts += _needs(cfg, st)
+    elif st.kind in ("waits", "stopped") and st.reasons:
+        parts += _reasons(cfg, st, gate_info)
+    elif st.kind in _PLAIN and (alive or st.kind != "running"):
+        parts.append(_wrap(_PLAIN[st.kind]) + (f"\ndo       koi resume {t.id}" if st.kind == "paused" else ""))
+    decs = store.decisions(t.id, decisions)
+    parts.append(section("Decisions (newest first)", decisions_table(decs)) if decs
+                 else f"No decisions recorded for {t.id} yet.")
+    if resolver:
+        parts.append(_wrap(resolver))
+    return "\n\n".join(p for p in parts if p)
+
+
+def usage(project: str | None, alive: bool, gate_info, facts) -> str:
+    """The whole koi: agents, windows, the long sentence and every setting that changes it."""
+    if not alive or not (gate_info or facts):
+        return ("koi is stopped, so no agent starts (start it: koi up -d; usage now: koi usage)." if not alive
+                else "koi has not saved its speed yet: try again in a moment (usage now: koi usage).")
+    info = speed.all_projects_info(gate_info, facts)
+    head = f"agents {glance.slots(info['running'], info['max'], symbols())}  {info['word']}"
+    return "\n\n".join(p for p in (head, window_table(info["windows"]), _wrap(_sentence(info["detail"])),
+                                   setting_lines(project, info["settings"])) if p)

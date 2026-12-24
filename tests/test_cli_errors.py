@@ -104,8 +104,8 @@ def test_help_groups_the_commands_and_hides_old_names(capsys):
     out = capsys.readouterr().out
     for head in ("Common commands:", "Management commands:", "Reports:", "System:"):
         assert head in out
-    assert "\n  todo " in out and "\n  ls " in out and "\n  edit " in out
-    for old in ("goal", "new", "why", "queue", "done", "move", "actions", "jobs", "skills", "smoke"):
+    assert "\n  todo " in out and "\n  ls " in out and "\n  edit " in out and "\n  why " in out
+    for old in ("goal", "new", "queue", "done", "move", "actions", "jobs", "skills", "smoke"):
         assert f"\n  {old} " not in out, old
 
 

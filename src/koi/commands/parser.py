@@ -28,7 +28,7 @@ from koi.commands.argsets import (  # noqa: F401
     _args_new,
     _args_queue,
     _args_role, _args_rule,
-    _args_service,
+    _args_service, _args_show,
     _args_skills,
     _args_status, _args_system_tool,
     _args_todo,
@@ -111,13 +111,12 @@ def _build_parser() -> argparse.ArgumentParser:
     s.add_argument("--queue", action="store_true", help="the queue view: running now, next up, and waiting by reason")
     s.set_defaults(fn=cli.cmd_ls)
 
-    s = add("show", "show a ticket, its latest decisions, handoff and runs",
-            epilog="`koi show release` shows what waits for a release and the latest release decisions, "
-                   "`koi show summary` the project summary agents read. " + cli.HINT)
-    s.add_argument("id", nargs="?", help="ticket id, release or summary")
-    s.add_argument("-n", "--decisions", dest="limit", type=int, default=5, metavar="N",
-                   help="how many decisions (default 5)")
-    s.set_defaults(fn=cli.cmd_show)
+    _args_show(add("show", "where a ticket is, why it waits and what to do (--full: everything about it)",
+                   epilog="`koi show release` shows what waits for a release and the latest release decisions, "
+                          "`koi show summary` the project summary agents read. " + cli.HINT))
+    _args_why(add("why", "why a ticket waits, in full, and its decisions",
+                  epilog="`koi why usage` explains how many agents koi runs now and the settings that change it, "
+                         "`koi why release` the release decisions. " + cli.HINT))
 
     s = add("logs", "readable transcript of a run (run number or ticket id)", epilog=cli.HINT)
     s.add_argument("target", nargs="?", help="run number or ticket id (a list of recent runs is shown when missing)")
@@ -366,7 +365,6 @@ def _build_parser() -> argparse.ArgumentParser:
     # ---------------------------------------------------------------- hidden aliases (older names)
     _args_goal(add("goal"))
     _args_new(add("new"))
-    _args_why(add("why"))
     _args_queue(add("queue"))
     s = add("done")
     s.add_argument("id", nargs="?")

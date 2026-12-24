@@ -302,6 +302,25 @@ def _g(d: Any, key: str, default: Any = None) -> Any:
     return d.get(key, default) if isinstance(d, dict) else default
 
 
+def entry(snap: dict[str, Any] | None, tid: str) -> tuple[str, dict[str, Any]]:
+    """Where the snapshot has a ticket: ("running" | "next" | "waiting", its entry); ("", {}) when nowhere."""
+    waiting = [e for g in _g(snap, "waiting") or [] for e in _g(g, "entries") or []]
+    for place, rows in (("running", _g(snap, "running") or []), ("next", _g(snap, "next") or []), ("waiting", waiting)):
+        for e in rows:
+            if _g(e, "id") == tid:
+                return place, e
+    return "", {}
+
+
+def global_reason(snap: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The reason that holds every ticket now (a pause, no Docker), with its full sentence; None without one."""
+    limit = _g(_g(snap, "now"), "limit")
+    code = str(_g(limit, "code") or "")
+    if info(code).group not in ("pause", "gate") or _g(limit, "tickets"):
+        return None
+    return {**limit, "text": _g(limit, "detail") or _g(limit, "text") or ""}
+
+
 def _line_row(e: Any) -> tuple:
     """One MERGE QUEUE row; tickets it waits for lead when its text does not name them."""
     import re

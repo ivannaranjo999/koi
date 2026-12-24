@@ -16,7 +16,8 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("chat", "Talk to kAI, the assistant for using koi"),
         ("idea", "Give the team an idea or a bug (--bug)"),
         ("ls", "List tickets and what each one waits for"),
-        ("show", "A ticket: plan, latest decisions, runs and handoff"),
+        ("show", "A ticket: where it is and what it needs (--full: everything)"),
+        ("why", "Why a ticket waits, or why koi runs fewer agents (why usage)"),
         ("logs", "An agent run's transcript (--list: recent runs)"),
         ("edit", "Change a ticket: priority, kind, title or status"),
         ("retry", "Send a ticket back to work"),
@@ -52,7 +53,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
 
 # Older command names that still work (hidden from help) -> the current way to say it.
 COMMAND_ALIASES = {
-    "goal": "idea", "new": "idea --ready", "why": "show", "queue": "ls", "done": "edit ID --status done",
+    "goal": "idea", "new": "idea --ready", "queue": "ls", "done": "edit ID --status done",
     "move": "edit ID --status S", "actions": "todo", "jobs": "job", "skills": "skill",
     "service": "system service", "image": "system image", "brain": "system brain", "issues": "system issues",
     "uninstall": "system uninstall", "ci-check": "system ci-check",

@@ -64,8 +64,16 @@ def _args_new(s) -> None:
     s.set_defaults(fn=cli.cmd_new)
 
 
+def _args_show(s) -> None:
+    s.add_argument("id", nargs="?", help="ticket id, release or summary")
+    s.add_argument("--full", action="store_true", help="everything: the ticket's text, decisions, runs, handoff and proof")
+    s.add_argument("-n", "--decisions", dest="limit", type=int, metavar="N",
+                   help="how many decisions (default 5); prints everything, like --full")
+    s.set_defaults(fn=cli.cmd_show)
+
+
 def _args_why(s) -> None:
-    s.add_argument("id", nargs="?")
+    s.add_argument("id", nargs="?", help="ticket id, usage or release")
     s.add_argument("--limit", type=int, default=10, help="how many decisions (default 10)")
     s.set_defaults(fn=cli.cmd_why)
 
