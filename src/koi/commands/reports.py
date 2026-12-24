@@ -127,7 +127,7 @@ def _jobs_engine(cfg):
 def cmd_jobs(args) -> int:
     import json as _json
 
-    from koi import deploy_jobs, routines
+    from koi import deploy_jobs, remote_data_jobs, routines
 
     e = _jobs_engine(cli._cfg(args))
     if args.action == "run":
@@ -155,9 +155,10 @@ def cmd_jobs(args) -> int:
     if args.action == "show":
         row = next((r for r in rows if r["name"] == args.name), None)
         if row is None:
-            if deploy_jobs.is_deploy(args.name):
+            if deploy_jobs.is_deploy(args.name) or remote_data_jobs.is_fetch(args.name):
+                known = deploy_jobs.environment if deploy_jobs.is_deploy(args.name) else remote_data_jobs.source
                 try:
-                    deploy_jobs.environment(e.cfg, args.name)
+                    known(e.cfg, args.name)
                 except ValueError as ex:
                     print(f"koi job show: {ex}", file=sys.stderr)
                     return 1

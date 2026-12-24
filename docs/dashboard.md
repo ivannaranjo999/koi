@@ -110,6 +110,11 @@ card is tagged "waits for your OK".
 A failed deploy is in the same list with the environment, project, commit or tag, result and the end of the log.
 **Try again** asks for confirmation and queues one deploy (the row shows "queued" until koi starts it). **Dismiss**
 removes the row without deploying. Both work when the dashboard runs in Docker without your repositories. The count
-next to "Needs you" and in the browser tab includes these rows. `GET /api/gates` returns `gates`, `holds` (tickets handed to
+next to "Needs you" and in the browser tab includes these rows.
+
+A failed fetch of [data on another machine](data.md#seeing-and-repeating-a-fetch) is a **fetch failed** row with the
+source, the reason, which copy agents keep using and the end of the log. **Fetch again** queues one fetch for the running
+koi (nothing runs in the dashboard's container); **Dismiss** removes the row until a later fetch fails. The project's
+Settings tab shows under **Data** when each source was last fetched. `GET /api/gates` returns `gates`, `holds` (tickets handed to
 you, see Blocked tickets) and `deploys`; `needs_you` in `GET /api/overview` is the count per project. A failed update of
 the agent tools is a row too (**Mark done** dismisses it).

@@ -26,7 +26,7 @@ function readonlyField(s){
   return el("div",{class:"setf"},
     el("div",{class:"sethd"}, el("div",{class:"name"}, s.label||s.key), s.origin ? originBadge(s, id) : ""),
     s.lines.length ? s.lines.map(l=>el("div",{class:"ro"},l)) : el("div",{class:"ro"},"none"),
-    el("div",{class:"help"}, s.help), el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key), " · read-only here"));
+    s.key==="data.remote" ? dataFetched() : "", el("div",{class:"help"}, s.help), el("div",{class:"hint details"}, "Details: ", el("code",{class:"key"},s.key), " · read-only here"));
 }
 function originBadge(s, id){
   const why = s.origin==="detected" ? "koi worked this out from the repo" : "";
