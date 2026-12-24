@@ -268,7 +268,7 @@ def test_a_passing_stage_resets_continuations_and_stalled(cfg):
     assert int(t.meta.get("attempts") or 0) == 0
 
 
-def test_failure_escalation_reason_and_retry_decision(cfg):
+def test_failure_escalation_reason_and_retry_decision(cfg, cost_bias):
     def script(role, spec):
         if role == "programmer":
             write_result(spec, {"status": "failed", "summary": "boom"})

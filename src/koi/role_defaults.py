@@ -31,8 +31,8 @@ DEFAULT_ROLES: dict[str, RoleConfig] = {
 
 
 def _default_routing() -> dict[str, dict[str, str]]:
-    # role -> ticket complexity -> model tier. Cheap by default: coding roles use medium even for large tickets;
-    # failures step up (see ModelsConfig.escalate_after).
+    # role -> ticket complexity -> model tier. The cheap table: coding roles use medium even for large tickets;
+    # failures step up (see ModelsConfig.escalate_after). `models.quality_bias` lifts cells on top (quality_bias.py).
     return {
         "planner": {"small": "medium", "medium": "medium", "large": "large"},
         "builder": {"small": "medium", "medium": "large", "large": "large"},

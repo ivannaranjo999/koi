@@ -8,6 +8,7 @@
 | `effort.py`, `effortstats.py` | thinking effort per role and ticket size: levels, defaults, choice; how each level did and suggestions |
 | `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing (re-exported by `config.py`) |
 | `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation (re-exported by `config.py`); building one config dataclass; the generated `models.*` settings |
+| `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi models` |
 | `plan_queue.py` | `plan_queue`: which fresh backlog tickets may be planned now and which wait (re-exported by `ops.py`) |
 | `agent_output.py` | checks of files an agent wrote (planner ticket files) before koi acts on them; no engine import |
 | `broken_tickets.py` | ticket files koi cannot use: `BrokenTicket` (file, line, error, its fix), `BrokenTicketError`, the header/id/file name check; `Board` calls it when it reads a file |
@@ -37,6 +38,7 @@
 | `engine_parts/approvals.py`, `gates.py` | `ApprovalMixin`: asks for an OK in approve stages, passes the ticket on or sends the answer back; the question and the decision in the ticket's `gate` (no engine import) |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
 | `engine_parts/deploying.py`, `deploys.py`, `deploy_process.py` | `DeployMixin.deploy_tick`: starts, follows and reports deploys; state, requests and targets (what is due); the detached command on the host, its files and its end |
+| `remote_data_jobs.py`, `remote_data_doctor.py` | the fetches of `data.remote` as jobs and Needs you rows (reads state, queues requests); their `koi doctor` warnings |
 | `engine_parts/remote_fetch.py`, `remote_data.py`, `remote_data_config.py` | `RemoteFetchMixin.remote_data_tick`: starts and follows the fetches of `data.remote` (with `deploy_process.py`); state, requests, what is due and the swap of the copies; the setting |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
 | `tool_update.py`, `tool_smoke.py`, `tool_versions.py` | the weekly job that updates the agent CLIs in the image: build, swap and last result; the check of the new image; packages, pins and the npm registry |

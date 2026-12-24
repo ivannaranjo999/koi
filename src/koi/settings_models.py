@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from koi import effort as effort_mod, executors
+from koi import effort as effort_mod, executors, quality_bias
 from koi.config_models import TIERS, LearningConfig
 from koi.role_defaults import ROLES, _default_routing
 
@@ -21,6 +21,14 @@ _LEARNING: dict[str, tuple] = {
 }
 
 
+def default_of(s, bias: str):
+    """The built-in default of a setting when `models.quality_bias` is `bias` (it moves some routing defaults)."""
+    if s.family != "models.routing.<role>.<complexity>" or bias not in quality_bias.BIASES:
+        return s.default
+    _, _, role, size = s.key.split(".")
+    return quality_bias.apply_routing(_default_routing(), bias)[role][size]
+
+
 def build(setting) -> list:
     """The settings, made with `setting` (the Setting dataclass), in the order `koi config list` shows them."""
     out = []
@@ -35,11 +43,12 @@ def build(setting) -> list:
                                "model this agent tool uses for the tier; empty = the tool's own default model "
                                "(codex: its own choice; local-ai: `local.model`)", "models",
                                family="models.tools.<tool>.<tier>"))
-    routing = _default_routing()
+    routing = quality_bias.apply_routing(_default_routing(), quality_bias.DEFAULT)
     for role in ROLES:
         for complexity in TIERS:
             out.append(setting(f"models.routing.{role}.{complexity}", "project", "enum", routing[role][complexity],
-                               "model tier this role uses for tickets of this complexity", "models",
+                               "model tier this role uses for tickets of this complexity; unset, builder, programmer "
+                               "and reviewer follow `models.quality_bias`", "models",
                                choices=TIERS, family="models.routing.<role>.<complexity>"))
     for role, row in effort_mod.default_table().items():
         for size, level in row.items():

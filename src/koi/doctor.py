@@ -219,12 +219,13 @@ def check_tickets(cfg: Config) -> list[Check]:
 def check_routing(cfg: Config) -> list[Check]:
     """Informational: a `models.routing` override that only repeats the built-in default."""
     import yaml
+    from koi import quality_bias
     from koi.config import _default_routing
     try:
         raw = (yaml.safe_load(cfg.config_path.read_text()) or {}).get("models") or {}
     except (OSError, yaml.YAMLError):
         return []
-    defaults = _default_routing()
+    defaults = quality_bias.apply_routing(_default_routing(), cfg.models.quality_bias)
     same = [f"{role}.{cx}" for role, table in (raw.get("routing") or {}).items() if isinstance(table, dict)
             for cx, tier in table.items() if defaults.get(role, {}).get(cx) == tier]
     if not same:
@@ -435,8 +436,8 @@ def run_checks(cfg: Config) -> list[Check]:
     checks: list[Check] = []
     for fn in (check_repo, check_runner, check_mcp, check_credentials, check_env_perms, check_usage, check_tools, check_telegram, check_layout, check_tickets, check_routing, check_dashboard_lan, check_brain_pending, check_skills, check_sweep_lane, check_ci, check_routines, check_issues, codesize.doctor_check):
         checks.extend(fn(cfg))
-    from koi import deploy_doctor, friction_doctor, gate_doctor, knowledge_doctor, local_probe, mounts_doctor, parity
-    checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + knowledge_doctor.check_knowledge(cfg) + friction_doctor.check_friction(cfg) + deploy_doctor.check_deploy(cfg) + gate_doctor.check_gates(cfg))
+    from koi import deploy_doctor, friction_doctor, gate_doctor, knowledge_doctor, local_probe, mounts_doctor, parity, remote_data_doctor
+    checks.extend(local_probe.checks(cfg) + parity.runtime_checks(cfg) + mounts_doctor.check_mounts(cfg) + knowledge_doctor.check_knowledge(cfg) + remote_data_doctor.check_remote_data(cfg) + friction_doctor.check_friction(cfg) + deploy_doctor.check_deploy(cfg) + gate_doctor.check_gates(cfg))
     return checks
 
 

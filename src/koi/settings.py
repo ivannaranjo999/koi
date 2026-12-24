@@ -34,7 +34,7 @@ from typing import Any
 
 import yaml
 
-from koi import coauthor, config as config_mod, deploy_config, effort as effort_mod, executors, knowledge, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, remote_data_config, settings_aliases, settings_models, skills as skills_mod, yamledit
+from koi import coauthor, config as config_mod, deploy_config, effort as effort_mod, executors, knowledge, local_ai, mcp as mcp_mod, mounts as mounts_mod, paths, quality_bias, remote_data_config, settings_aliases, settings_models, skills as skills_mod, yamledit
 
 SCOPES = ("global", "project", "global_default", "secret_shared", "secret_project")
 SECRET_SCOPES = ("secret_shared", "secret_project")
@@ -69,6 +69,7 @@ GROUPS = {
 NOT_SETTINGS = {
     ("RoleConfig", "tools"): "tool allow-lists: edit with `koi config edit`",
     ("ModelsConfig", "routing"): "generated keys models.routing.<role>.<complexity>",
+    ("ModelsConfig", "cost_routing"): "derived: the routing without models.quality_bias",
     ("ModelsConfig", "effort"): "generated keys models.effort.<role>.<complexity>",
     ("ModelsConfig", "learning"): "generated keys models.learning.<name> (see settings_models.py)",
     ("ModelsConfig", "tools"): "generated keys models.tools.<tool>.<tier>",
@@ -311,6 +312,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                                {"choices": config_mod.TIERS}),
         "escalate": ("bool", "models", "failed attempts or rejections move the next run up a tier", {}),
         "escalate_after": ("int", "models", "failures per tier step (1: one tier up per failure); the last allowed attempt always runs one tier up, and a stall (out of turns, no progress) moves the next run one tier up", {"min": 1}),
+        "quality_bias": ("enum", "models", "where code is written and reviewed (builder, programmer, reviewer), cost: cheapest "
+                         "good-enough model; balanced: the large tier on large tickets; quality: also on medium tickets. "
+                         "`koi models` shows the expected cost", {"choices": quality_bias.BIASES}),
     }),
     "brain": (config_mod.BrainConfig, {
         "enabled": ("bool", "brain", "give agents the project brain and update it after merges", {}),
@@ -739,6 +743,16 @@ def _lookup_named(data: Any, path: list[str]) -> tuple[bool, Any]:
     return False, None
 
 
+def _default_for(s: Setting, scope: str, name: str | None) -> Any:
+    """The built-in default; that of `models.routing.*` depends on the `models.quality_bias` in force."""
+    if not s.key.startswith("models.routing."):
+        return s.default
+    bias = get("project", name, "models.quality_bias") if scope == "project" else {"set": False}
+    if not bias["set"]:
+        bias = get("global_default", None, "models.quality_bias")
+    return settings_models.default_of(s, bias["value"])
+
+
 def get(scope: str, name: str | None, key: str) -> dict:
     """{key, value, default, is_default, set, restart}. For secrets only {key, secret, set, is_default}: the
     value is never returned. `set` means the key is in the file; `value` falls back to the default."""
@@ -753,9 +767,10 @@ def get(scope: str, name: str | None, key: str) -> dict:
     except yaml.YAMLError as e:
         raise ValueError(f"{file_for(scope, name)} is not valid YAML: {e}") from None
     present, value = _lookup_named(data, _path_for(s, scope))
+    default = _default_for(s, scope, name)
     if not present:
-        value = s.default
-    return {"key": s.key, "value": value, "default": s.default, "is_default": value == s.default,
+        value = default
+    return {"key": s.key, "value": value, "default": default, "is_default": value == default,
             "set": present, "restart": s.restart or scope == "global_default"}
 
 
@@ -874,10 +889,10 @@ def resolve(name: str | None, key: str) -> dict:
     proj = get("project", name, key)
     in_machine = bool(mach and mach["set"])
     origin = "project" if proj["set"] else "machine-wide" if in_machine else "built-in default"
-    value = proj["value"] if proj["set"] else mach["value"] if in_machine else s.default
+    value = proj["value"] if proj["set"] else mach["value"] if in_machine else proj["default"]
     return {"key": s.key, "value": value, "origin": origin,
             "project_value": proj["value"] if proj["set"] else None,
-            "machine_value": mach["value"] if in_machine else None, "default": s.default,
+            "machine_value": mach["value"] if in_machine else None, "default": proj["default"],
             "set_in_project": proj["set"], "set_in_machine": in_machine}
 
 

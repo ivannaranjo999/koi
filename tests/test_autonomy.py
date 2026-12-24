@@ -9,7 +9,7 @@ pytestmark = pytest.mark.usefixtures("manual_release")
 
 
 # ------------------------------------------------------------------ routing
-def test_routing_by_complexity_and_escalation(cfg):
+def test_routing_by_complexity_and_escalation(cfg, cost_bias):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Small fix", complexity="small")
     assert e.model_for(t, "programmer") == "haiku"
@@ -200,7 +200,7 @@ def _tiers(e, t, role, n=5):
     return out
 
 
-def test_escalate_after_defaults_and_overrides(cfg):
+def test_escalate_after_defaults_and_overrides(cfg, cost_bias):
     assert cfg.models.escalate_after == 2
     e = make_engine(cfg, happy_agent)
     big = e.board.create("Big", complexity="large")

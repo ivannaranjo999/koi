@@ -224,11 +224,13 @@ def test_ticket_files_check(cfg):
 
 def test_redundant_routing_override_is_informational(cfg):
     cfg.config_path.parent.mkdir(parents=True, exist_ok=True)
-    text = "models:\n  routing:\n    programmer: {large: medium, small: medium}\n"
+    text = "models:\n  routing:\n    programmer: {large: medium, small: medium}\n    uiux: {large: medium}\n"
     cfg.config_path.write_text(text)
     out = doctor.check_routing(cfg)
-    assert len(out) == 1 and not out[0].required and "programmer.large" in out[0].detail
-    assert "programmer.small" not in out[0].detail
+    assert len(out) == 1 and not out[0].required and "uiux.large" in out[0].detail
+    assert "programmer" not in out[0].detail  # programmer.large: medium turns the quality bias off for that cell
+    cfg.models.quality_bias = "cost"
+    assert "programmer.large" in (detail := doctor.check_routing(cfg)[0].detail) and "programmer.small" not in detail
 
 
 def _mcp_cfg(cfg, servers, kind="docker"):

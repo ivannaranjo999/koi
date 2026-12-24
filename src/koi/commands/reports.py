@@ -127,7 +127,7 @@ def _jobs_engine(cfg):
 def cmd_jobs(args) -> int:
     import json as _json
 
-    from koi import deploy_jobs, routines
+    from koi import deploy_jobs, remote_data_jobs, routines
 
     e = _jobs_engine(cli._cfg(args))
     if args.action == "run":
@@ -155,9 +155,10 @@ def cmd_jobs(args) -> int:
     if args.action == "show":
         row = next((r for r in rows if r["name"] == args.name), None)
         if row is None:
-            if deploy_jobs.is_deploy(args.name):
+            if deploy_jobs.is_deploy(args.name) or remote_data_jobs.is_fetch(args.name):
+                known = deploy_jobs.environment if deploy_jobs.is_deploy(args.name) else remote_data_jobs.source
                 try:
-                    deploy_jobs.environment(e.cfg, args.name)
+                    known(e.cfg, args.name)
                 except ValueError as ex:
                     print(f"koi job show: {ex}", file=sys.stderr)
                     return 1
@@ -210,14 +211,16 @@ def cmd_jobs(args) -> int:
 def cmd_models(args) -> int:
     import json as _json
 
-    from koi import damage_report, modelstats
+    from koi import damage_report, modelstats, quality_cost
 
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
     tickets = board.tickets()
-    rep = modelstats.report(store, cfg, harm=damage_report.harm(cfg, store, tickets),
+    harm = damage_report.harm(cfg, store, tickets)
+    rep = modelstats.report(store, cfg, harm=harm,
                             bug_ids={t.id for t in tickets if t.kind == "bug"})
     rep["damage"] = damage_report.report(cfg, store, tickets)
+    rep["quality_bias"] = quality_cost.estimate(store, cfg, harm, role=args.role)
     if args.role:
         rep = {**rep, "rows": [r for r in rep["rows"] if r["role"] == args.role],
                "picks": [p for p in rep["picks"] if p["role"] == args.role],

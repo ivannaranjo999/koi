@@ -98,7 +98,9 @@ class ModelsMixin:
         default = self._tier_index(t, role)
         failures = self._failures(t, role)
         lc = m.learning
-        pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {label[plain]}"
+        lift = m.lifted(role, complexity)  # models.quality_bias: learning never goes below the routed tier
+        note = f" (quality_bias {m.quality_bias})" if lift else ""
+        pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {label[plain]}{note}"
         choice = None
         if lc.enabled and not m.can_learn(tool):
             pick_reason += f" (learning off: {tool} tiers share one model)"
@@ -108,8 +110,10 @@ class ModelsMixin:
                                           harm=self._harm(), damage_weight=lc.damage_weight)
                 roll = self._explore_roll()
                 stuck = modelstats.out_of_turns(self.store)
-                choice = modelstats.choose(table, tool, role, complexity, risk, names, default, lc, roll, failures, stuck=stuck)
-                base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck)
+                choice = modelstats.choose(table, tool, role, complexity, risk, names, default, lc, roll, failures, stuck=stuck,
+                                           no_lower=lift)
+                base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck,
+                                                no_lower=lift)
             except Exception as e:  # learning must never stop a run from starting
                 self.store.event("learning_error", f"model learning failed: {e}", t.id)
                 choice = base_choice = None
@@ -142,7 +146,7 @@ class ModelsMixin:
             return names[tier], choice.reason, False
         if tier == pick or not names[tier]:
             return names[tier], pick_reason, False
-        return names[tier], f"default routing: {role} {complexity}/{risk} → {label[tier]}", False
+        return names[tier], f"default routing: {role} {complexity}/{risk} → {label[tier]}{note}", False
 
     def model_for(self, t: Ticket, role: str) -> str:
         """Pick the lightest model that fits (see _tier_index, choose_model)."""
