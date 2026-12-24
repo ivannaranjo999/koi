@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 
 from koi import cli, drop_ops, dropped, prompt
-from koi.board import normalize_id
+from koi.board import CLOSED, normalize_id
 
 
 def _fail(why) -> int:
@@ -15,7 +15,7 @@ def _fail(why) -> int:
 def cmd_drop(args) -> int:
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    tid = cli._pick_ticket(args, board, "drop", skip=("done", dropped.DROPPED))
+    tid = cli._pick_ticket(args, board, "drop", skip=CLOSED)
     if tid is None:
         return 1
     t = board.get(tid)

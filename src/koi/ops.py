@@ -26,8 +26,7 @@ from koi.store import Store
 
 STATUS_ICON = {
     "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
-    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖",
-    "dropped": "×",
+    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖", "dropped": "×",
 }
 
 CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
@@ -249,8 +248,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
     return f"{t.id} moved to {target}"
 
 
-def set_status(board: Board, tid: str, status: str, note: str, **extra) -> str:
-    """A person moves a ticket; `extra`: other fields to change with it."""
+def set_status(board: Board, tid: str, status: str, note: str, **extra) -> str:  # extra: other fields to change with it
     t = board.get(tid)
     extra = {"return_to": t.origin, **extra} if status == "paused" else extra
     board.update(t.id, status=status, log=f"human: {note}", **extra, **{HUMAN_STATUS: status})
