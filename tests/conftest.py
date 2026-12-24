@@ -224,3 +224,12 @@ def no_real_dashboard_container(monkeypatch):
     from koi import dashboard
 
     monkeypatch.setattr(dashboard, "container_info", lambda: None)
+
+
+@pytest.fixture
+def cost_bias(cfg):
+    """`models.quality_bias: cost`: the cheap routing and learning, for tests about escalation and learning."""
+    from koi.config import _build_models
+
+    cfg.models = _build_models({"quality_bias": "cost"})
+    return cfg

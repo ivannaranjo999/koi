@@ -126,21 +126,22 @@ def _rate(s: Score) -> str:
 
 
 def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, risk: str, models: list[str],
-           default_tier: int, cfg, explore_roll: float = 1.0, failures: int = 0, stuck: dict | None = None) -> Choice | None:
+           default_tier: int, cfg, explore_roll: float = 1.0, failures: int = 0, stuck: dict | None = None,
+           no_lower: bool = False) -> Choice | None:
     """Pick a tier index for the ticket, or None to keep the default routing.
 
-    `models` lists the model of each tier (small, medium, large). Sensitive tickets never go below the
-    default tier and never explore. `explore_roll` in [0, 1): below `cfg.explore_rate` tries the tier under
-    the default, but only once the default is well known and the lower one is not."""
+    `models` lists the model of each tier (small, medium, large). Sensitive tickets and `no_lower`
+    (work `models.quality_bias` lifts) never go below the default tier and never explore. `explore_roll` in
+    [0, 1): below `cfg.explore_rate` tries the tier under the default, but only once the default is well known and the lower one is not."""
     def get(i: int) -> Score | None:
         return table.get((tool, role, complexity, risk, models[i]))
 
-    sensitive = risk == "sensitive"
+    no_lower = no_lower or risk == "sensitive"
     # a model that keeps running out of turns for this stage is never routed down to
     skipped = [i for i in range(default_tier) if is_stuck((stuck or {}).get((tool, role, complexity, models[i])))]
     skip_note = "; ".join(f"skipped {models[i]}: ran out of turns" for i in skipped)
     cands = [i for i in range(len(models)) if (s := get(i)) and s.samples >= cfg.min_samples
-             and not (sensitive and i < default_tier) and i not in skipped]
+             and not (no_lower and i < default_tier) and i not in skipped]
     if len(cands) >= 2:
         best = max(cands, key=lambda i: get(i).value)
         ok = [i for i in cands if get(i).value >= get(best).value - cfg.max_worse - 1e-9]
@@ -153,7 +154,7 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
             reason = (f"learned: {models[pick]} {_rate(sp)} vs {models[best]} {_rate(sb)}, "
                       f"${sp.avg_cost:.2f} vs ${sb.avg_cost:.2f}, n={n}")
         return Choice(pick, "learned", reason + (f"; {skip_note}" if skip_note else ""))
-    if not sensitive and failures == 0 and default_tier > 0 and explore_roll < cfg.explore_rate \
+    if not no_lower and failures == 0 and default_tier > 0 and explore_roll < cfg.explore_rate \
             and (default_tier - 1) not in skipped:
         d, low = get(default_tier), get(default_tier - 1)
         if d and d.samples >= cfg.min_samples and (low is None or low.samples < cfg.min_samples):
@@ -165,14 +166,49 @@ def choose(table: dict[tuple, Score], tool: str, role: str, complexity: str, ris
     return None
 
 
+def can_pick(cfg, tool: str, role: str) -> bool:
+    """False for a command stage or an unknown role or tool: there is no model to pick."""
+    from koi import executors
+    return role in cfg.roles and tool in executors.project_names()
+
+
+def pick_now(table: dict[tuple, Score], stuck: dict, cfg, tool: str, role: str, complexity: str, risk: str,
+             bias: bool = True) -> tuple[str, str]:
+    """(model, reason) a first run of this kind of work gets now, without an explore roll. `bias=False`: what it
+    would get with `models.quality_bias: cost`."""
+    from koi.config_models import TIERS, shown
+
+    m = cfg.models
+    lc = m.learning
+    own = getattr(cfg, "local", None) if tool == "local-ai" else None  # its default is a named model
+    models = [x or (own.model if own else "") or shown(x, tool) for x in m.names(tool)]
+    cx = complexity if complexity in TIERS else m.default_complexity
+    routing = m.routing if bias else m.cost_routing
+    default = TIERS.index(routing.get(role, {}).get(cx, "medium"))
+    if risk == "sensitive":
+        default = max(default, TIERS.index("medium"))
+    if cfg.roles[role].model != "auto":
+        return shown(m.fixed(cfg.roles[role].model, tool), tool), f"fixed by {role} config"
+    if bias and m.lifted(role, cx):
+        return models[default], f"default routing: quality_bias {m.quality_bias} → {models[default]}"
+    if not lc.enabled:
+        return models[default], f"default routing: learning is off → {models[default]}"
+    if not m.can_learn(tool):
+        return models[default], f"default routing (learning off: {tool} tiers share one model) → {models[default]}"
+    c = choose(table, tool, role, complexity, risk, models, default, lc, stuck=stuck)
+    if c is not None:
+        return models[max(c.tier, default) if risk == "sensitive" else c.tier], c.reason
+    return models[default], f"default routing: too few samples (needs {lc.min_samples} judged runs) → {models[default]}"
+
+
 def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | None = None,
            bug_ids: set[str] = frozenset()) -> dict:
     """What has been learned, for `koi models` and the dashboard: `rows` (one per tool/role/complexity/risk/model
     with judged/total runs), `picks` (what `choose` would pick now per role/complexity/risk, no explore roll) and
     `effort` (koi.effortstats).
     `bug_ids`: tickets of kind bug, they have their own effort level."""
-    from koi import effort, effortstats, executors
-    from koi.config_models import TIERS, shown
+    from koi import effort, effortstats
+    from koi.config_models import TIERS
 
     m = cfg.models
     lc = m.learning
@@ -195,30 +231,13 @@ def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | 
                      "damage": round(s.damage, 4) if s else None,
                      "avg_cost": round(s.avg_cost, 4) if s else None,
                      "avg_tokens": round(s.avg_tokens) if s else None})
-    agent_tools = executors.project_names()
     picks = []
     for tool, role, complexity, risk in sorted({k[:4] for k in table}):
-        if role not in cfg.roles or tool not in agent_tools:  # a command stage has no model to pick
+        if not can_pick(cfg, tool, role):
             continue
-        own = getattr(cfg, "local", None) if tool == "local-ai" else None  # its default is a named model
-        models = [x or (own.model if own else "") or shown(x, tool) for x in m.names(tool)]
+        model, reason = pick_now(table, stuck, cfg, tool, role, complexity, risk)
         cx = complexity if complexity in TIERS else m.default_complexity
-        rk = risk or "normal"
-        base = TIERS.index(m.routing.get(role, {}).get(cx, "medium"))
-        default = max(base, TIERS.index("medium")) if rk == "sensitive" else base
-        if cfg.roles[role].model != "auto":
-            model, reason = shown(m.fixed(cfg.roles[role].model, tool), tool), f"fixed by {role} config"
-        else:
-            model, reason = models[default], f"default routing: too few samples (needs {lc.min_samples} judged runs) → {models[default]}"
-            if not lc.enabled:
-                reason = f"default routing: learning is off → {models[default]}"
-            elif not m.can_learn(tool):
-                reason = f"default routing (learning off: {tool} tiers share one model) → {models[default]}"
-            else:
-                c = choose(table, tool, role, complexity, rk if risk else risk, models, default, lc, stuck=stuck)
-                if c is not None:
-                    model, reason = models[max(c.tier, default) if rk == "sensitive" else c.tier], c.reason
-        level = effort.pick(m.effort, role, cx, sensitive=rk == "sensitive") if tool == "claude" else None
+        level = effort.pick(m.effort, role, cx, sensitive=risk == "sensitive") if tool == "claude" else None
         picks.append({"tool": tool, "role": role, "complexity": complexity, "risk": risk,
                       "model": model, "effort": level, "reason": reason})
     return {"rows": rows, "picks": picks, "learning": lc.enabled, "min_samples": lc.min_samples,

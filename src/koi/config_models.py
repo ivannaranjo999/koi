@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
-from koi import effort as effort_mod, executors
+from koi import effort as effort_mod, executors, quality_bias as bias_mod
 from koi.config_build import build
 from koi.executors.codex import is_claude_name
 from koi.role_defaults import _default_routing
@@ -41,7 +41,11 @@ class ModelsConfig:
     default_complexity: str = "medium"  # for tickets the planner has not rated
     escalate: bool = True  # failed attempts or rejections move the next run up a tier
     escalate_after: int = 2  # failures per tier step (1 = one tier up per failure)
-    routing: dict[str, dict[str, str]] = field(default_factory=_default_routing)
+    quality_bias: str = bias_mod.DEFAULT  # cost | balanced | quality, see koi.quality_bias
+    # role -> size -> tier, with the bias applied; `cost_routing` is the same table without it (quality_bias: cost)
+    routing: dict[str, dict[str, str]] = field(
+        default_factory=lambda: bias_mod.apply_routing(_default_routing(), bias_mod.DEFAULT))
+    cost_routing: dict[str, dict[str, str]] = field(default_factory=_default_routing, init=False, repr=False)
     learning: LearningConfig = field(default_factory=LearningConfig)
     effort: dict[str, dict[str, str]] = field(default_factory=effort_mod.default_table)  # thinking effort, see koi.effort
     tools: dict[str, dict[str, str]] = field(default_factory=dict)  # names per agent tool: {codex: {small: ..}}
@@ -58,6 +62,12 @@ class ModelsConfig:
         if tool == executors.DEFAULT:
             return name
         return "" if own or is_claude_name(name) else name
+
+    def lifted(self, role: str, complexity: str) -> bool:
+        """The bias keeps this kind of work on the strongest tier, so learning never goes below it. A cell the user
+        routed to another tier is not lifted: `models.routing` wins over the bias."""
+        return (bias_mod.lifted(self.quality_bias, role, complexity)
+                and self.routing.get(role, {}).get(complexity) == bias_mod.STRONGEST)
 
     def names(self, tool: str = executors.DEFAULT) -> list[str]:
         """The tool's model of each tier, in TIERS order."""
@@ -101,9 +111,14 @@ def build_tools(raw: Any) -> dict[str, dict[str, str]]:
 
 def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
     data = dict(data or {})
-    routing = _default_routing()
+    bias = data.get("quality_bias", bias_mod.DEFAULT)
+    if bias not in bias_mod.BIASES:
+        raise ValueError(f"models.quality_bias must be one of {', '.join(bias_mod.BIASES)} (got {bias!r})")
+    cost_routing = _default_routing()
+    routing = bias_mod.apply_routing(cost_routing, bias)
     for role, table in (data.pop("routing", None) or {}).items():
-        routing.setdefault(role, {}).update(table or {})
+        for t in (cost_routing, routing):  # the user's own cells win over the bias
+            t.setdefault(role, {}).update(table or {})
     learning = build(LearningConfig, dict(data.pop("learning", None) or {}))
     tools = build_tools(data.pop("tools", None))
     effort = effort_mod.build(data.pop("effort", None))
@@ -111,6 +126,7 @@ def _build_models(data: dict[str, Any] | None) -> ModelsConfig:
     m.effort = effort
     m.tools = tools
     m.routing = routing
+    m.cost_routing = cost_routing
     m.learning = learning
     for name in ("max_worse", "explore_rate", "damage_weight"):
         v = getattr(learning, name)
