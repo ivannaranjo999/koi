@@ -53,7 +53,7 @@ def test_every_request_of_the_page_has_a_route_and_every_view_a_reader():
     known = {"/api/queue", "/api/devices/pair-code", "/api/kai/open"}
     assert {p for p in asked if not any(r.fullmatch(p) for r in served)} <= known and len(asked) >= 9
     readers = {"/api/projects/x/tickets/x/proof": "/proof`", "/api/projects/x/tickets/x": "/tickets/${id}`",
-               "/api/kai": '"/api/kai"'}
+               "/api/kai": '"/api/kai"', **{f"/api/projects/x/runs/1/{v}": f"${{base}}/{v}`" for v in ("feed", "transcript", "shots")}}
     for r in served:  # built from a variable in the script, so found by their own words
         by_words = [words for path, words in readers.items() if r.fullmatch(path)]
         assert any(r.fullmatch(p) for p in asked) or (by_words and by_words[0] in js), r.pattern
