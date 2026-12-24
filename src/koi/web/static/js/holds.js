@@ -29,7 +29,7 @@ function holdRow(h){
   }
   const row = el("div",{class:"na hold","data-row":key},
     el("div",{class:"head"},
-      el("span",{class:"kind"}, "Stuck"), el("span",{class:"muted small"}, h.project),
+      el("span",{class:"kind"}, h.answer ? "Question" : "Stuck"), el("span",{class:"muted small"}, h.project),
       el("span",{class:"tag warn"}, ...(h.since ? sinceNodes("waits for you since ", h.since) : ["waits for you"]))),
     titleLink(h.project, h.ticket, h.title),
     blocksLine(h),

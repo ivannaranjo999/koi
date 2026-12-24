@@ -111,9 +111,9 @@ The commands run on your machine, as you, with your own SSH keys and logins.
 Only you set the commands:
 
 - An agent cannot: a setting it proposes for `commands.deploy` is never applied with one click or with `koi todo apply`.
-- The dashboard shows the environments read-only and refuses to write them.
+- The dashboard cannot change the environments.
 - [kAI](kai.md) proposes the text and you add it. Claude Code asks you before kAI could change a settings file.
 - They are read from the project's own file only. `commands.deploy` under `defaults:` in `config/koi.yaml` is ignored.
-- Never write a password or token into a command: the settings are shown in the dashboard and in `koi config ls`. Keep it on the server or in your SSH setup.
+- Never write a password or token into a command: `koi config ls` shows the settings. Keep it on the server or in your SSH setup.
 
 In the dashboard a failed deploy is listed under **Needs you** with **Try again** and **Dismiss** ([dashboard](dashboard.md)).

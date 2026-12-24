@@ -148,3 +148,9 @@ def test_board_place_styles_live_in_board_css():
     assert ".dg{display:grid;grid-template-columns:repeat(auto-fit," in board
     assert ".qsecs{display:grid;grid-template-columns:repeat(auto-fit," in board
     assert "#tab-deps,#tab-queue{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden" in board
+
+
+def test_a_closed_done_column_keeps_its_button_at_the_top():
+    # an empty card area that grows would push "Show latest 12" below the fold on a long board
+    assert 'col.classList.add("collapsed")' in assets.js_bundle().decode()
+    assert ".col.collapsed .cards{display:none}" in CSS

@@ -18,6 +18,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 /* input */
 input,textarea,select{background:var(--inset);border:1px solid var(--line);border-radius:var(--r-sm);padding:9px 11px;width:100%}
 textarea{resize:vertical;min-height:84px}
+::placeholder{color:var(--muted);opacity:1}  /* the browser's own grey is too faint on the dark theme */
 /* T-427: a native select popup paints its options on the UA's own background; give options the token colours so the text stays readable in both themes */
 option,optgroup{background:var(--inset);color:var(--text)}
 /* T-427: every dialog (speed panel and any future one) follows the theme; .speedpanel keeps its own rules */
