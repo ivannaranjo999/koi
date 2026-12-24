@@ -488,11 +488,6 @@ def test_gitops_log_show(tmp_path):
     assert gitops.show(repo, c[0]["sha"])["message"] == "init"
 
 
-def test_page_has_history_tab(web):
-    html = call(web + "/")[1] + call(web + "/app.js")[1]
-    assert 'data-tab="history"' in html and 'id="tab-history"' in html
-
-
 # ------------------------------------------------------------ disk usage (top bar)
 @pytest.fixture
 def disk(monkeypatch):

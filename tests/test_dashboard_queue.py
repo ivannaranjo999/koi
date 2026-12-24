@@ -16,10 +16,9 @@ def _queue_js() -> str:
 
 
 def test_queue_tab_sits_after_dependencies_in_board_place():
-    assert HTML.index('data-tab="deps"') < HTML.index('data-tab="queue"') < HTML.index('data-tab="runs"')
+    assert HTML.index('data-tab="deps"') < HTML.index('data-tab="queue"')
     assert 'id="tab-queue"' in HTML
     assert 'tabs:["board","deps","queue"]' in HTML
-    assert re.search(r'ALL_TABS = \["board","deps","queue"', HTML)
     assert "#tab-queue" in CSS
 
 

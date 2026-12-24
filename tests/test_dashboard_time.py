@@ -26,8 +26,7 @@ def test_feeds_use_relative_time_with_absolute_on_hover():
     assert "function relEl(" in HTML
     rel = HTML[HTML.index("function relEl("):HTML.index("function relEl(") + 200]
     assert "title:fmtTime(ts)" in rel and 'el("time"' in rel and "datetime:ts" in rel
-    assert "relEl(c.ts)" in HTML  # history feed
-    assert "relEl(r.started)" in HTML  # runs
+    assert "relEl(d.ts)" in HTML  # decisions of a ticket
 
 
 def test_formats_use_the_browser_locale_not_a_fixed_one():

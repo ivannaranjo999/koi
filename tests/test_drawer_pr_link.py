@@ -31,7 +31,7 @@ def test_drawer_never_uses_the_pr_value_as_a_raw_href():
 ])
 def test_pr_link_checks_the_scheme(url, linked):
     start = SRC.index("function prLink(")
-    fn = SRC[start:SRC.index("function ticketSummary(", start)]
+    fn = SRC[start:SRC.index("// One ticket sheet", start)]
     script = f"""const el = (tag, attrs, ...kids) => ({{tag, attrs, kids}});
 {fn}
 console.log(JSON.stringify(prLink({json.dumps(url)}, "pull request")));"""

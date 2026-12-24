@@ -27,23 +27,14 @@ dialog::backdrop{background:var(--edge)}
 .tabs{display:flex;gap:6px;margin-bottom:12px}
 .tabs button.on{border-color:var(--koi);color:var(--koi-ink)}
 .themebtn{min-height:var(--tap);min-width:var(--tap);padding:6px 10px;border-radius:var(--r-pill)}
-/* koi mark and lily-pad / ripple shapes for empty states */
-.pad{display:inline-block;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 35%,var(--ok),var(--run));clip-path:polygon(50% 50%,100% 38%,100% 100%,0 100%,0 0,100% 0,100% 38%);opacity:.8}
-.ripples{display:inline-block;width:56px;height:56px;border-radius:50%;border:2px solid var(--run);box-shadow:0 0 0 8px transparent,0 0 0 9px var(--line);opacity:.7}
 /* ---------- motion presets (pure CSS; static fallback = no rule applies) ---------- */
 @keyframes koi-reveal{from{transform:translateY(14px)}to{transform:none}}
-@keyframes koi-fill{from{transform:scaleX(.05)}to{transform:scaleX(1)}}
 @keyframes koi-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes koi-frost{from{opacity:0}to{opacity:1}}
-@keyframes koi-drift{0%,100%{transform:translate(0,0)}50%{transform:translate(10px,-6px)}}
 @media (prefers-reduced-motion:no-preference){
-  .drift{animation:koi-drift var(--dur-drift) var(--ease) infinite}
-  .pulse{animation:pulse 1.6s infinite}
   @supports (animation-timeline:view()){
     /* reveal-on-view: rise only (content is never hidden), stagger with style="--i:2" */
     .reveal{animation:koi-reveal var(--dur-3) var(--ease-soft) both;animation-timeline:view();animation-range:entry calc(var(--i,0)*4%) entry calc(60% + var(--i,0)*4%)}
-    /* meters fill as they scroll in (transform only) */
-    .fillview>i{transform-origin:left;animation:koi-fill linear both;animation-timeline:view();animation-range:entry 0% entry 100%}
     /* sticky header: frosted layer fades in and a thin coral line tracks page scroll */
     header::before{content:"";position:absolute;inset:0;z-index:-1;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0;animation:koi-frost linear both;animation-timeline:scroll(root);animation-range:0 90px;pointer-events:none}
     header::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);animation:koi-progress linear both;animation-timeline:scroll(root);pointer-events:none}

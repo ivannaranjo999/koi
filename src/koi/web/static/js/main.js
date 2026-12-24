@@ -21,4 +21,4 @@ $("#projStop").addEventListener("click", ()=>{ if (confirm(`Stop the running age
 $("#dClose").addEventListener("click", closeDrawer);
 document.addEventListener("keydown", e=>{ if (e.key==="Escape") closeDrawer(); });
 
-applyRoute(false); refresh().then(()=>{ routed = true; const r = parseRoute(); if (r.place!=="home") showTab(r.tab); }); setInterval(refresh, 4000);
+applyRoute(false); refresh(); setInterval(refresh, 4000);

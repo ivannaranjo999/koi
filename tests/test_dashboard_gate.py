@@ -51,9 +51,9 @@ def test_gate_line_resume_time():
     assert ops.gate_line(None) == "" and ops.gate_line({"allowed": 3, "max": 3, "message": "x"}) == ""
 
 
-def test_html_has_speed_line_and_settings_link(web):
+def test_html_has_speed_line_and_setting_commands(web):
     html = page_source()
-    assert 'id="boardSpeed"' in html and "openSettingsFor" in html
+    assert 'id="boardSpeed"' in html and "function setCommand(key)" in html
 
 
 def _g(allowed, **kw):
@@ -186,7 +186,7 @@ def test_dashboard_speed_markup():
     html = page_source()
     assert "no total agent cap" not in html
     for hook in ('id="speedPill"', 'id="boardSpeed"', '<dialog id="speedPanel"', "showModal()",
-                 "openSettingsFor(k)"):
+                 "copyText(cmds[i]", 'id="speedSay"'):
         assert hook in html
     assert html.count('aria-controls="speedPanel"') == 2
 

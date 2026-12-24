@@ -1,4 +1,4 @@
-"""Dashboard shell (T-256, T-477): top bar, Home and Board, old pages behind one link, hash routes."""
+"""Dashboard shell (T-256, T-477): top bar, Home and Board, hash routes."""
 from koi.web import assets
 from koi.web.assets import page_source
 import re
@@ -7,7 +7,7 @@ from koi.web import server
 
 HTML = page_source()
 CSS = assets.css_bundle().decode()
-PLACES = ["home", "board", "activity", "insights", "settings"]
+PLACES = ["home", "board"]
 
 
 def _places_js():
@@ -15,13 +15,11 @@ def _places_js():
     return {m.group(1): re.findall(r'"(\w+)"', m.group(2)) for m in re.finditer(r"(\w+):\{title:\"\w+\", tabs:\[([^\]]*)\]", block)}
 
 
-def test_home_and_board_in_the_bar_and_old_pages_behind_one_link():
+def test_only_home_and_board_are_places():
     header = re.search(r"<header>.*?</header>", HTML, re.S).group(0)
     assert re.findall(r'href="#/(\w+)"', header) == ["home", "board"]
-    old = re.search(r'<nav id="oldNav".*?</nav>', HTML, re.S).group(0)
-    assert re.findall(r'href="#/(\w+)"', old) == PLACES[2:]
-    assert re.findall(r'<footer.*?</footer>', HTML, re.S)[0].count("Old pages") == 1
-    assert 'const OLD_PLACES = ["activity","insights","settings"]' in HTML
+    assert set(re.findall(r'href="#/([\w/]+)"', HTML)) == {"home", "board", "board/queue"}
+    assert "Old pages" not in HTML and "oldNav" not in HTML
 
 
 def test_bar_has_every_control_and_works_without_ai():
@@ -55,10 +53,9 @@ def test_routing_and_a11y_hooks():
 
 def test_js_ids_and_panels_still_exist():
     for i in ("needs", "ideaText", "nowList", "newProj", "stopall",
-              "meters", "speedPill", "projPanel", "overheadPanel", "runsTable"):
+              "meters", "speedPill", "projPanel"):
         assert f'id="{i}"' in HTML, i
-    for t in ("board", "deps", "runs", "models", "maintenance", "release", "history", "summary", "settings", "workflow", "mcp"):
-        assert f'id="tab-{t}"' in HTML
+    assert re.findall(r'id="tab-(\w+)"', HTML) == ["board", "deps", "queue"]
 
 
 def test_shell_css_layouts():
