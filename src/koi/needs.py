@@ -157,14 +157,15 @@ def _gate(t, g: dict) -> Need:
 
 
 def dropped_deps(cfg, tickets) -> list[Need]:
-    """Open tickets that depend on, or merge with, a dropped one: they would wait forever."""
-    status = {t.id: t.status for t in tickets}
-    out = []
+    """Open tickets that depend on, or name in `ships_with`, a dropped one: they would wait forever.
+
+    Only the ticket that names the dropped one waits (`Engine.ship_state`); its partners go on."""
+    board, status, out = Board.for_config(cfg), {t.id: t.status for t in tickets}, []
     for t in tickets:
         for dep in map(normalize_id, [*t.depends_on, *t.ships_with]):
             if dep not in status:  # the caller asked about some tickets only
                 try:
-                    status[dep] = Board.for_config(cfg).get(dep).status
+                    status[dep] = board.get(dep).status
                 except (KeyError, BrokenTicketError):
                     status[dep] = ""
         for dep in dropped.blockers(t, status):

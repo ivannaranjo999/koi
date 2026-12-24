@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from koi import coauthor
+from koi import coauthor, dropped
 from koi import ops
 from koi import person_stop
 from koi import prompt
@@ -150,9 +150,9 @@ def cmd_queue(args) -> int:
     return 0
 
 
-def _skips_gate(board: Board, tid: str, status: str) -> bool:
-    """True (and says why) when marking `tid` done by hand would skip its open approval gate."""
-    why = gates.skip_refusal(board.get(tid)) if status == "done" else ""
+def _refused(board: Board, tid: str, status: str) -> bool:
+    """True (and says why) when `tid` is dropped, or marking it done by hand would skip its open approval gate."""
+    why = dropped.leave_refusal(t := board.get(tid)) or (gates.skip_refusal(t) if status == "done" else "")
     if why:
         print(f"koi: {why}", file=sys.stderr)
     return bool(why)
@@ -167,7 +167,7 @@ def cmd_set_status(args, status: str, note: str) -> int:
     cfg = cli._cfg(args)
     board = Board.for_config(cfg)
     tid = cli._pick_ticket(args, board, args.cmd, skip=CLOSED)
-    if tid is None or _skips_gate(board, tid, status):
+    if tid is None or _refused(board, tid, status):
         return 1
     if status == "done":
         store, board = cli._stores(cfg)
@@ -210,7 +210,7 @@ def cmd_move(args) -> int:
     if status == "dropped":
         args.id = tid
         return drop_cmd.cmd_drop(args)
-    if _skips_gate(board, tid, status):
+    if _refused(board, tid, status):
         return 1
     print(ops.set_status(board, tid, status, f"moved to {status}") + _stops(cfg, board, tid))
     return 0
@@ -375,7 +375,7 @@ def cmd_edit(args) -> int:
         legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
         cli._SUBS["edit"].error(f"invalid status: {args.status!r}\nstatus is one of:\n{legend}")
-    if args.status is not None and _skips_gate(board, t.id, args.status):
+    if args.status is not None and _refused(board, t.id, args.status):
         return 1  # before any other change: a refused command changes nothing
     if args.title is not None:
         title = " ".join(args.title.split())

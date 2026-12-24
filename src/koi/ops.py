@@ -10,7 +10,7 @@ import datetime as dt
 import json
 
 from koi import brain as brain_mod
-from koi import gitops, human_actions, mcp_report, needs
+from koi import dropped, gitops, human_actions, mcp_report, needs
 from koi import pause as pause_mod
 from koi import pause_check
 from koi import textfmt, times
@@ -237,7 +237,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
 
     active = active_statuses(workflow) if workflow is not None else ACTIVE_STATUSES
 
-    t = board.get(tid)
+    t = dropped.movable(board.get(tid))
     target = to or t.meta.get("return_to") or "planned"
     if target not in active:
         target = "in_progress" if t.meta.get("branch") else "planned"
@@ -248,8 +248,8 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
     return f"{t.id} moved to {target}"
 
 
-def set_status(board: Board, tid: str, status: str, note: str, **extra) -> str:  # extra: other fields to change with it
-    t = board.get(tid)
+def set_status(board: Board, tid: str, status: str, note: str, undrop: bool = False, **extra) -> str:  # extra: more fields
+    t = board.get(tid) if undrop else dropped.movable(board.get(tid))
     extra = {"return_to": t.origin, **extra} if status == "paused" else extra
     board.update(t.id, status=status, log=f"human: {note}", **extra, **{HUMAN_STATUS: status})
     return f"{t.id} moved to {status}"
@@ -337,7 +337,7 @@ def settled_pending(cfg, board: Board) -> list:
 
 def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
     """A human says the ticket is done (merged by hand): set the status and update the brain."""
-    t = board.get(tid)
+    t = dropped.movable(board.get(tid))
     if t.status != "done":
         # Brain first: the coordinator's settle only looks at done/dropped tickets, so it cannot
         # reach this folder (and apply it stale-safe) between the two steps.
@@ -369,7 +369,7 @@ def pause(store: Store, board: Board, tid: str | None = None) -> str:
 
 def resume(store: Store, board: Board, tid: str | None = None, force: bool = False) -> str:
     if tid:
-        t = board.get(tid)
+        t = dropped.movable(board.get(tid))
         board.update(t.id, status=t.meta.get("return_to") or "planned", return_to=None, log="human: resumed")
         return f"{t.id} resumed"
     store.set("paused", None)

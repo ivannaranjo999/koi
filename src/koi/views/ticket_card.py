@@ -212,7 +212,7 @@ def render(cfg, board, store, tid: str, alive: bool = True) -> str:
     bad = proof_word(cfg, store, t)
     runs = len(store.runs(t.id, 1000))
     rows = [("now" if st.kind in ("running", "done", "dropped") else "waits", word),
-            ("why", " ".join(str(t.meta.get(dropped.REASON) or "").split()) if st.kind == "dropped" else ""),
+            ("why", dropped.reason(t) if st.kind == "dropped" else ""),
             ("cost", f"{usd(store.cost_for_ticket(t.id))}{GAP}{runs} run{'' if runs == 1 else 's'}"),
             ("proof", f"{glance.symbol('failed', unicode)} {bad}" if bad else ""),
             ("next", todo + (more if len(todo) + len(more) <= room else ""))]

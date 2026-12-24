@@ -23,7 +23,7 @@ def _suppress_idea(store: Store, t: Ticket, on: bool) -> None:
 
 def drop(store: Store, board: Board, tid: str, reason: str, parts: bool = False) -> tuple[str, list[str]]:
     """Drop a ticket, with `parts` also its open parts. Returns (answer, the ids that were dropped)."""
-    t, reason = board.get(tid), " ".join((reason or "").split())
+    t, reason = board.get(tid), dropped.one_line(reason)
     if why := dropped.refusal(t):
         raise ValueError(why)
     if not reason:
@@ -54,13 +54,13 @@ def undrop(store: Store, board: Board, tid: str) -> str:
     tickets = board.tickets()
     kids = board.children(t.id, tickets)
     target = "split" if any(k.status != dropped.DROPPED for k in kids) else "backlog"
-    ops.set_status(board, t.id, target, "undropped", attempts=0, bounces=0, docs_bounces=0, conflicts=0,
+    ops.set_status(board, t.id, target, "undropped", undrop=True, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
                    infra_failures=0, return_to=None, **{dropped.REASON: None})
     _suppress_idea(store, t, False)
     msg = f"{t.id} is back in {'Split' if target == 'split' else 'Ideas'}"
     parent = next((p for p in tickets if p.id == normalize_id(str(t.meta.get("parent") or ""))), None)
     if parent and parent.status == dropped.DROPPED and parent.meta.get(dropped.REASON) == dropped.ALL_PARTS:
-        ops.set_status(board, parent.id, "split", f"undropped with its part {t.id}", **{dropped.REASON: None})
+        ops.set_status(board, parent.id, "split", f"undropped with its part {t.id}", undrop=True, **{dropped.REASON: None})
         msg += f", and its parent {parent.id} in Split"
     if t.meta.get(dropped.TAG):
         msg += f"; its earlier work is kept in the git tag {t.meta[dropped.TAG]}"

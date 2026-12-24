@@ -29,9 +29,34 @@ def depends_text(ids: list[str]) -> str:
     return "depends on dropped " + ", ".join(ids)
 
 
+def one_line(text) -> str:
+    return " ".join(str(text or "").split())
+
+
+def reason(t: Ticket) -> str:
+    """Why a person dropped it, on one line; "" when the ticket does not say."""
+    return one_line(t.meta.get(REASON))
+
+
+class StillDropped(ValueError):
+    """A command would move a dropped ticket on; only undrop does that."""
+
+
+def leave_refusal(t: Ticket) -> str:
+    """Why this ticket cannot get another status now; "" when it can."""
+    return f"{t.id} is dropped: put it back first with `koi undrop {t.id}`" if t.status == DROPPED else ""
+
+
+def movable(t: Ticket) -> Ticket:
+    """`t` itself, for commands that change its status; raises StillDropped for a dropped one."""
+    if why := leave_refusal(t):
+        raise StillDropped(why)
+    return t
+
+
 def sentence(t: Ticket) -> str:
     """Why koi does nothing with a dropped ticket."""
-    why = " ".join(str(t.meta.get(REASON) or "").split())
+    why = reason(t)
     return f"It was dropped: {why.rstrip('.')}." if why else "It was dropped: koi does not work on it."
 
 

@@ -11,6 +11,7 @@ from pathlib import Path
 from koi import config as config_mod, paths, prompt
 from koi.board import STATUSES, Board  # noqa: F401  (tests use cli.STATUSES)
 from koi.broken_tickets import BrokenTicketError
+from koi.dropped import StillDropped
 from koi.commands.daemon import (  # noqa: E402,F401
     cmd_init, cmd_up, cmd_service, _start_dashboard, _stop_dashboard, _stop_kai, cmd_down, _dash_lan_info,
     cmd_dash, _dash_pair, cmd_project, _gate_info, _other_queues, _speed_facts, cmd_status,
@@ -19,7 +20,7 @@ from koi.commands import init_cmd
 from koi.commands.chat_cmd import cmd_chat  # noqa: E402,F401
 from koi.commands.first_tool_cmd import cmd_tool  # noqa: F401
 from koi.commands.tickets import (  # noqa: E402,F401
-    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, _skips_gate, _stops, cmd_set_status, cmd_retry,
+    _idea_flow, cmd_goal, cmd_new, cmd_show, cmd_why, cmd_queue, _refused, _stops, cmd_set_status, cmd_retry,
     cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, _ls_table, cmd_edit,
 )
 from koi.commands.todo_cmd import cmd_actions  # noqa: F401
@@ -383,6 +384,9 @@ def main(argv: list[str] | None = None) -> int:
         return int(args.fn(args) or 0)
     except BrokenTicketError as e:
         print(f"koi: {e}\nfix: {e.hint}", file=sys.stderr)
+        return 1
+    except StillDropped as e:
+        print(f"koi: {e}", file=sys.stderr)
         return 1
     except KeyError as e:
         msg = str(e.args[0])

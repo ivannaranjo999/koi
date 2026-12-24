@@ -157,7 +157,11 @@ def test_dependents_are_flagged_until_a_person_decides(cfg, e, link):
     assert n.command == f"koi edit {y.id} --without {x.id}"
     # the ticket card asks about one ticket only: same answer
     assert [i.kind for i in needs.ticket_items(cfg, e.store, [e.board.get(y.id)])] == ["dropped"]
+    # "work waits" is true for both links: the ticket cannot start, or cannot merge
+    assert not e.ready(e.board.get(y.id), e.board.tickets()) if link == "depends_on" else (
+        e.ship_state(e.board.get(y.id))[1] == [x.id])
     drop_ops.without(e.board, y.id, x.id)
+    assert e.ship_state(e.board.get(y.id))[1] == []
     assert e.board.get(y.id).meta[link] == []
     assert not needs.items(cfg, e.store, e.board.tickets()) and e.ready(e.board.get(y.id), e.board.tickets())
     with pytest.raises(ValueError):
@@ -172,10 +176,11 @@ def test_queue_says_it_depends_on_a_dropped_ticket(e):
     assert f"depends on dropped {x.id}" in snap and y.id in snap
 
 
-def test_a_dropped_partner_does_not_hold_the_others(e):
+def test_a_dropped_partner_does_not_hold_the_ticket_it_names(cfg, e):
     a = e.board.create("A", status="ready_to_merge", branch="a")
     e.board.create("B", status="dropped", ships_with=[a.id])
     assert e.ship_state(e.board.get(a.id))[1] == []
+    assert not needs.items(cfg, e.store, e.board.tickets())  # nothing waits, so nobody is asked
 
 
 def test_undrop_puts_it_back_in_ideas(e):
@@ -200,9 +205,13 @@ def test_a_dropped_idea_of_koi_is_not_filed_again(e):
 
 def test_not_counted_as_done_and_no_open_work(cfg, e):
     t = e.board.create("Gone", status="planned")
+    built = e.board.create("Built", status="done")
+    for tid, usd in ((t.id, 8.0), (built.id, 2.0)):
+        e.store.update_run(e.store.add_run(tid, "builder", "opus"), status="finished", cost_usd=usd)
     drop(e, t.id)
     assert e.project_state()[0] == "idle"
-    assert cost.data(cfg, e.store, e.board, "month")["done"] == 0
+    d = cost.data(cfg, e.store, e.board, "month")
+    assert (d["done"], d["avg_done"]) == (1, 2.0)
     assert "(no open tickets" in ops.status_text(cfg, e.store, e.board, running=False)
     assert "It was dropped: nobody needs it." in why.ticket(cfg, e.board, e.store, t.id, True)
 
@@ -227,6 +236,17 @@ def test_cli_drop_ls_and_undrop(cli, capsys):
     assert "not needed" in capsys.readouterr().out
     assert main(["undrop", t.id]) == 0 and cli.get(t.id).status == "backlog"
     assert main(["undrop", t.id]) == 1
+
+
+@pytest.mark.parametrize("args", [["retry"], ["retry", "--to", "planned"], ["resume"], ["pause"], ["done"],
+                                  ["move", "backlog"], ["edit", "--title", "New", "--status", "backlog"]])
+def test_cli_only_undrop_takes_a_ticket_out_of_dropped(cli, capsys, args):
+    t = cli.create("X")
+    main(["drop", t.id, "-r", "no"])
+    before = cli.get(t.id).path.read_text()
+    assert main([args[0], t.id, *args[1:]]) == 1
+    assert f"koi undrop {t.id}" in capsys.readouterr().err and cli.get(t.id).path.read_text() == before
+    assert main(["undrop", t.id]) == 0 and cli.get(t.id).status == "backlog"
 
 
 def test_cli_needs_a_reason_and_a_word_about_parts(cli, capsys):
@@ -276,6 +296,10 @@ def test_dashboard_drop_needs_you_and_undrop(cfg, cli, monkeypatch):
     assert ticket_detail(cfg.name, x.id)["dropped"] == "It was dropped: no."
     d = project_detail(cfg.name)
     assert d["columns"][-1] == {"id": "dropped", "title": "Dropped"} and x.id not in d["deps"]["critical_path"]
+    for action in ("retry", "resume", "pause", "done"):
+        with pytest.raises(ApiError, match="koi undrop"):
+            post_action(f"{url}/{x.id}/{action}", {})
+    assert cli.get(x.id).status == "dropped"
     row = next(a for a in actions_view()["actions"] if a["kind"] == "dropped")
     assert (row["ticket"], row["id"]) == (y.id, x.id) and row["blocks_line"].startswith("Blocks only this ticket")
     post_action(f"{url}/{y.id}/without", {"ticket": x.id})

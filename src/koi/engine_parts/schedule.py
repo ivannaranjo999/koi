@@ -339,6 +339,7 @@ class ScheduleMixin:
             if any(c.status not in CLOSED for c in kids):
                 continue
             if kids and all(c.status == dropped.DROPPED for c in kids):
+                # not ops.set_status: koi closes it, so it must not look like a person's change (`human_status`)
                 t = self.board.update(t.id, status=dropped.DROPPED, log=dropped.ALL_PARTS,
                                       **{dropped.REASON: dropped.ALL_PARTS})
                 ops.settle_brain(self.cfg, self.store, t)

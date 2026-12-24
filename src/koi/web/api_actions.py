@@ -7,6 +7,7 @@ from http import HTTPStatus
 from urllib.parse import unquote
 from koi import coauthor, devices, ops, person_stop, settings, tool_offer
 from koi.board import Board, normalize_id, normalize_kind
+from koi.dropped import StillDropped
 from koi.store import Store
 from koi.supervisor import submit_request
 from koi.web import common
@@ -120,6 +121,8 @@ def post_action(path: str, body: dict) -> dict:
                 msg += person_stop.notice(cfg, store, board, tid, koi_runs)
         except KeyError:
             raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
+        except StillDropped as e:
+            raise ApiError(HTTPStatus.BAD_REQUEST, str(e)) from None
         return {"ok": True, "message": msg}
     if m := DROP_PATH.fullmatch(path):
         return drop_action(m.group(1), m.group(2), m.group(3), body)

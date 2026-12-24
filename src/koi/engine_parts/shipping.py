@@ -6,6 +6,7 @@ import json
 
 from koi import coauthor, conflicts, gitops
 from koi.board import CLOSED, Ticket
+from koi.dropped import DROPPED
 from koi.engine_parts.common import _pr_body
 
 
@@ -58,7 +59,7 @@ class ShippingMixin:
                 implicit.setdefault(b, set()).add(a)
         while todo:
             cur = todo.pop()
-            links = (set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with and x.status != "dropped"}
+            links = (set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with and x.status != DROPPED}
                      | implicit.get(cur, set()))
             for pid in links - seen:
                 seen.add(pid)
