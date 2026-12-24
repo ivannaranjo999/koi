@@ -184,7 +184,7 @@ The settings table below is generated from `src/koi/settings.py` (`python3 -m ko
 | `limits.max_resolver_runs` | int | `3` | ≥ 0 | no | project and machine-wide | conflict resolver runs per ticket, successful ones included, never reset; at the limit the ticket merges first without a resolver and a remaining conflict goes to a human (0 = unlimited) |
 | `limits.max_replans` | int | `1` | ≥ 0 | no | project and machine-wide | times the planner re-plans a stuck ticket before a human is asked |
 | `limits.plan_ahead` | int | `1` | ≥ 1 | no | project and machine-wide | planned-but-not-started tickets per project |
-| `limits.max_same_file` | int | `3` | ≥ 1 | no | project and machine-wide | most in-flight tickets that may touch the same file |
+| `limits.max_same_file` | int | `3` | ≥ 1 | no | project and machine-wide | most in-flight tickets that may touch the same file; new projects get 1 |
 | `limits.tick_seconds` | int | `5` | ≥ 1 | no | project and machine-wide | seconds between engine ticks |
 | `limits.remote_sync_minutes` | int | `5` | ≥ 0 | no | project and machine-wide | minutes between fetches of the remote |
 | `git.remote` | str | `origin` |  | no | project and machine-wide | git remote koi pushes to |

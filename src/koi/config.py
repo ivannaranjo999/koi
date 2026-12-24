@@ -71,7 +71,7 @@ class LimitsConfig:
     max_resolver_runs: int = 3  # resolver runs per ticket (any outcome, never reset); then it merges without one (0 = unlimited)
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
-    max_same_file: int = 3  # most in-flight tickets that may touch the same file (touches is a preference, not a lock)
+    max_same_file: int = 3  # in-flight tickets that may touch the same file: 3 for projects from before T-389, new ones get 1
     learn_turns: bool = True  # size each run's turn cap from past turns of this role and complexity (role max_turns is the floor)
     max_turns_cap: int = 0  # highest learned turn cap (0 = 3x the role's max_turns)
     tick_seconds: int = 5
@@ -740,7 +740,7 @@ limits:
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
   max_resolver_runs: 3      # resolver runs per ticket (successes count too); then a conflict needs a human (0 = unlimited)
   plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
-  max_same_file: 3          # most in-flight tickets that may touch the same file; they merge later (CHANGELOG.md never counts)
+  max_same_file: 1          # tickets that may work on the same file at once; the others wait until it merged (CHANGELOG.md never counts)
   learn_turns: true         # size each run's turn cap from past runs (role max_turns is the floor; false = fixed cap)
   max_turns_cap: 0          # highest learned turn cap (0 = 3x the role's max_turns)
 
