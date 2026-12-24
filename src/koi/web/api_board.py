@@ -13,7 +13,7 @@ from koi import __version__, activities, autoideas, config as config_mod, depgra
 from koi.board import CLOSED, Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
-from koi.web import api_home, common
+from koi.web import api_closed, api_home, common
 from koi.web.api_gates import gate_row
 from koi.web.api_questions import question_rows, waiting_since
 from koi.web.common import ApiError, _iso_local, _part, read_state
@@ -134,6 +134,7 @@ def ticket_row(t, store: Store, active: dict, waiting: frozenset | set = frozens
         "waiting_since": waiting_since(t),
         "waits_ok": bool(gates.open_gate(t)),
         "split_summary": split_summary,
+        "dropped_reason": dropped.reason(t) if t.status == dropped.DROPPED else "",
         "proof": int(t.meta.get("proof") or 0),
         "no_proof": "" if t.meta.get("proof") else proof.shown_reason(t.meta, store.decisions(t.id, 200)),
     }
@@ -145,10 +146,10 @@ def _waiting_ids(cfg, tickets, active) -> set:
 
 
 def board_columns(cfg) -> list[dict]:
-    """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done and dropped
-    (the page shows dropped only when asked)."""
+    """The dashboard's board columns: the workflow's stages, then needs_human and paused, then done, which also
+    holds the dropped tickets (`api_closed`)."""
     ids = [s for s in cfg.workflow.ids if s != "done"]
-    ids += [s for s in ("split", "needs_human", "paused", "done", "dropped") if s not in ids]
+    ids += [s for s in ("split", "needs_human", "paused", "done") if s not in ids]
     return [{"id": i, "title": workflow_mod.lane_label(i, cfg.workflow)} for i in ids]
 
 
@@ -228,10 +229,21 @@ def project_detail(name: str) -> dict:
     background = ((state.get("projects") or {}).get(name) or {}).get("background") or []
     work, waits = _now(store, state)
     rows = [ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow,
-                       merge_stage(t, store, background), cfg.limits.max_resolver_runs, work.get(t.id), waits.get(t.id)) for t in tickets]
+                       merge_stage(t, store, background), cfg.limits.max_resolver_runs, work.get(t.id), waits.get(t.id))
+            for t in tickets if t.status not in CLOSED]
     return {"name": name, "broken": [broken_row(b) for b in board.broken()],
-            "columns": board_columns(cfg), "tickets": rows, "deps": depgraph.analyze(rows),
+            "columns": board_columns(cfg), "tickets": rows, "closed": api_closed.summary(tickets),
+            "deps": depgraph.analyze([api_closed.graph_row(t) for t in tickets]),
             "done_today": api_home.done_today(name, tickets)}
+
+
+def closed_page(name: str, query: dict) -> dict:
+    """One page of the board's Done column as cards; `query` holds the raw offset, limit and auto of the address."""
+    cfg = common.load_project(name)
+    store = Store(cfg.db_path)
+    out = api_closed.page(Board.for_config(cfg).tickets(), **api_closed.arguments(query))
+    return {**out, "tickets": [ticket_row(t, store, {}, wf=cfg.workflow, max_resolver=cfg.limits.max_resolver_runs)
+                               for t in out["tickets"]]}
 
 
 def blocked_reason(text: str) -> str | None:

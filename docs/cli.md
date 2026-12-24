@@ -97,7 +97,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 `koi drop T-3 --reason "nobody needs it"` says that a ticket will not be done. Use it instead of `done`, which looks as if it was built, and instead of `pause`, which keeps it on the board. In a terminal koi asks for a missing reason; without one it fails.
 
 - What works on the ticket stops first, as [above](#closing-or-pausing-a-ticket).
-- The ticket leaves `koi ls`, `koi status` and the board, and is not in release notes, done counts or the cost per ticket. Its file, log, runs and cost stay. Find it with `koi ls -s dropped`.
+- The ticket leaves `koi ls` and `koi status`, moves to the Done column of the board with the tag `dropped` and its reason, and is not in release notes, done counts or the cost per ticket. Its file, log, runs and cost stay. Find it with `koi ls -s dropped`.
 - Its branch becomes the tag `dropped/T-3` in your local repository, then koi deletes the branch, also on the remote when `git.push` is on. The tag is not pushed. `git branch NAME dropped/T-3` brings the work back.
 - A split ticket: koi asks whether to drop its open parts too. Without a terminal say `--parts` or `--no-parts`. When every part was dropped, the parent is dropped as well; when some were done, it is done.
 - Tickets that name it in `depends_on` or `ships_with` would wait forever, so they show in Needs you as `depends on dropped T-3`. Go on without it (`koi edit T-5 --without T-3`), undrop it, or drop that ticket too.

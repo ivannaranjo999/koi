@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dashboard: the board's Done column shows every closed ticket, the last closed first, and loads more as you scroll or use the keyboard. Dropped tickets are in it too, with the tag `dropped` and the reason; the Dropped column, **Show dropped tickets** and "Show latest 12" are gone (T-180).
+
 ## v0.12.9 (2026-12-24)
 
 - Work without AI has one plain label on board cards, in the ticket view, the Queue tab, `koi status`, `koi ls` and `koi show`: `full tests · no AI · 4 min`, `merge tests`, `resolving conflicts (rules)`, `refreshing branch`, `command stage: lint`. A card that waits says for what: `waiting · paced`, `waiting for a free slot` (T-272).

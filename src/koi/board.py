@@ -27,12 +27,12 @@ STATUSES = (
     "done",
     "needs_human",
     "paused",
-    "dropped",  # will not be done (`koi drop`): hidden, nothing was built (`koi.dropped`)
+    "dropped",  # will not be done (`koi drop`): nothing was built (`koi.dropped`)
 )
 CLOSED = ("done", "dropped")  # statuses of a ticket nobody works on any more
 KINDS = ("feature", "bug", "chore")  # `kind:` in front matter; missing or unknown reads as feature
 OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated",
-         "started_from", "integrated", "conflict_with_base", "human_status")
+         "started_from", "integrated", "conflict_with_base", "human_status", "closed_at")
 HUMAN_STATUS = "human_status"  # the status a person set last (`koi.person_stop`); any other status change drops it
 
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
@@ -107,6 +107,12 @@ class Ticket:
         """The stage whose rules apply: `backlog` for a ticket shown in Building because a coding role started on
         it from Ideas (`started_from`, set by `start_run`), else its status (also after a hand edit of the status)."""
         return str(self.meta.get("started_from") or self.status) if self.status == "in_progress" else self.status
+
+    @property
+    def closed_at(self) -> str:
+        """When it became done or dropped (host time, like `updated`). Tickets closed before koi kept the date, or by
+        a hand edit, only have the last change."""
+        return str(self.meta.get("closed_at") or self.meta.get("updated") or "")
 
     @property
     def kind(self) -> str:
@@ -336,6 +342,7 @@ class Board:
         if "status" in changes:  # both are only true until the ticket is moved again
             t.meta.pop("started_from", None)
             t.meta.pop(HUMAN_STATUS, None)
+        was_closed = t.status in CLOSED
         for key, value in changes.items():
             if key == "status" and value not in self.statuses:
                 raise ValueError(f"unknown status {value!r}")
@@ -343,6 +350,10 @@ class Board:
                 value = _kind_arg(value)
             t.meta[key] = value
         t.meta["updated"] = now_str()
+        if t.status not in CLOSED:
+            t.meta.pop("closed_at", None)
+        elif not was_closed:  # later edits of a closed ticket keep the date
+            t.meta["closed_at"] = t.meta["updated"]
         if log:
             t.body = append_log(t.body, log)
         self._write(t)

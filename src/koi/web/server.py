@@ -25,7 +25,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 
 from koi.web import assets
 from koi.web.common import ApiError, STATIC, load_project
-from koi.web.api_board import overview, project_detail, ticket_detail
+from koi.web.api_board import closed_page, overview, project_detail, ticket_detail
 from koi.web.api_activity import actions_view, run_feed, shot_file, shots, transcript
 from koi.web.api_gates import gates_view
 from koi.web.api_questions import questions_view
@@ -67,6 +67,9 @@ GETS = [
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/feed"), lambda m: run_feed(m.group(1), int(m.group(2)))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots"), lambda m: shots(m.group(1), int(m.group(2)))),
 ]
+
+
+CLOSED_PAGE = re.compile(r"/api/projects/([^/]+)/closed")
 
 
 SHOT_FILE = re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots/([^/]+)")
@@ -234,6 +237,10 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 if path == "/api/queue":
                     q = parse_qs(urlparse(self.path).query)
                     return self._json(200, queue_view((q.get("project") or [None])[0]))
+                m = CLOSED_PAGE.fullmatch(path)
+                if m:
+                    q = parse_qs(urlparse(self.path).query)
+                    return self._json(200, closed_page(m.group(1), {k: v[0] for k, v in q.items()}))
                 for pattern, fn in GETS:
                     m = pattern.fullmatch(path)
                     if m:

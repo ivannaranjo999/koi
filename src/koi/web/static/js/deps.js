@@ -13,7 +13,7 @@ function renderDeps(name, d){
   if (miss.length) box.append(el("p",{class:"tag warn"}, "Unknown dependencies: " + miss.map(n=>`${n.id} → ${n.missing.join(", ")}`).join("; ")));
   if (!g.nodes.some(n=>n.depends_on.length || n.missing.length)) box.append(el("p",{class:"muted small"},"No ticket depends on another one."));
   const cols = new Map();
-  for (const n of g.nodes){ if (n.status==="done" && !state.depsShowDone || n.status==="dropped" && !state.showDropped) continue; const k = n.level===null ? "cycle" : n.level; if (!cols.has(k)) cols.set(k, []); cols.get(k).push(n); }
+  for (const n of g.nodes){ if (n.status==="done" && !state.depsShowDone || n.status==="dropped") continue; const k = n.level===null ? "cycle" : n.level; if (!cols.has(k)) cols.set(k, []); cols.get(k).push(n); }
   const keys = [...cols.keys()].sort((a,b)=> a==="cycle" ? 1 : b==="cycle" ? -1 : a-b);
   const grid = el("div",{class:"dg"});
   for (const k of keys){

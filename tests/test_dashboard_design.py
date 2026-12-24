@@ -23,6 +23,8 @@ def test_pages_link_koi_css_and_have_no_inline_style_in_index():
 
 def test_dashboard_js_has_no_scroll_listeners_raf_observers_or_animation_libs():
     js = scripts(INDEX) + "\n" + assets.js_bundle().decode() + "\n" + scripts(PAIR) + "\n" + QR
+    # one exception, not an animation: the Done column loads its next page when its end comes into view (T-180)
+    js = js.replace((assets.JS_DIR / "donecol.js").read_text(), "", 1)
     for bad in (r"addEventListener\(\s*[\"']scroll", r"\bonscroll\b", r"requestAnimationFrame", r"IntersectionObserver",
                 r"\bgsap\b", r"anime\(", r"framer-motion", r"\.animate\(", r"ScrollTrigger", r"lottie"):
         assert not re.search(bad, js, re.I), bad
