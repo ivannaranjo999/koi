@@ -38,7 +38,7 @@ def test_places_on_items_and_detected_origin_t426(web, tmp_path):
     assert [x["id"] for x in p["places"]] == ["commands", "gates", "rules", "data", "knowledge", "tools", "koi"]
     assert [x["title"] for x in p["places"]][-1] == "How koi runs"
     empty = {x["id"]: x["empty"] for x in p["places"]}
-    assert empty["rules"].startswith("none yet") and empty["commands"] is None
+    assert "koi rule add NAME TEXT" in empty["rules"] and empty["commands"] is None
     by = {s["key"]: s for s in p["settings"]}
     assert all(s["place"] in empty for s in p["settings"])
     assert by["commands.check"]["place"] == "commands" and by["git.auto_merge"]["place"] == "gates"

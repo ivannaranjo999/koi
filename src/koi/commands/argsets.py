@@ -103,6 +103,13 @@ def _args_jobs(s) -> None:
     s.set_defaults(fn=_with_verbs(cli.cmd_jobs, {"ls": "list"}))
 
 
+def _args_rule(s) -> None:
+    s.add_argument("action", choices=_verbs(["ls", "add", "edit", "rm"], {"ls": "list", "rm": "remove"}))
+    s.add_argument("name", nargs="?", metavar="NAME", help="rule name: lower case letters, digits and -")
+    s.add_argument("text", nargs="*", default=[], metavar="TEXT", help="add, edit: the rule, one line of at most 300 characters")
+    s.set_defaults(fn=_with_verbs(cli.cmd_rule, {"ls": "list", "rm": "remove"}))
+
+
 def _args_issues(s) -> None:
     s.add_argument("action", choices=["sync"])
     s.set_defaults(fn=cli.cmd_issues, cmd="issues")
