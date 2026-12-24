@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.12.11 (2026-12-24)
+
 - Phone: a paired phone whose browser dropped the login signs in again with a 6-digit code from the computer (the Phone button, `koi status`) or Telegram, no new pairing. A link from another site no longer ends on the pairing page, the page says which browsers forget the login, koi can be added to the Home Screen, and Docker addresses are no longer offered (T-296).
 - `koi logs` and the dashboard's run view show what an agent thought before it acted, as short `Thinking: ...` lines. `koi logs RUN --full` and **details** in the dashboard show the whole thought. koi now asks Claude for its thinking summaries, so this works for runs started from this version on (T-394).
 
