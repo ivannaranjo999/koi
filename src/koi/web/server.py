@@ -26,7 +26,7 @@ from urllib.parse import parse_qs, unquote, urlparse
 from koi.web import assets
 from koi.web.common import ApiError, STATIC, load_project
 from koi.web.api_board import overview, project_detail, ticket_detail
-from koi.web.api_activity import actions_view, shot_file, shots, transcript
+from koi.web.api_activity import actions_view, run_feed, shot_file, shots, transcript
 from koi.web.api_gates import gates_view
 from koi.web.api_questions import questions_view
 from koi.web import api_kai
@@ -64,6 +64,7 @@ GETS = [
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)"), lambda m: ticket_detail(m.group(1), m.group(2))),
     (re.compile(r"/api/projects/([^/]+)/tickets/([^/]+)/proof"), lambda m: proof_view(m.group(1), unquote(m.group(2)))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/transcript"), lambda m: transcript(m.group(1), int(m.group(2)))),
+    (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/feed"), lambda m: run_feed(m.group(1), int(m.group(2)))),
     (re.compile(r"/api/projects/([^/]+)/runs/(\d+)/shots"), lambda m: shots(m.group(1), int(m.group(2)))),
 ]
 

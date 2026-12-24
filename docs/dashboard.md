@@ -57,6 +57,8 @@ Click a title anywhere. You see one sentence on where the ticket is and why it w
 (pictures and output the agents left) and the actions, such as Retry, Pause and Mark done. **Details** holds the rest:
 the full text, runs, transcripts, handoffs, cost, branch. Escape closes it.
 
+A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
+
 The full text, handoffs and `.md` proof files are shown formatted (headings, lists, checkboxes, tables, code, links); HTML in agent text stays plain text.
 
 ## The kAI panel

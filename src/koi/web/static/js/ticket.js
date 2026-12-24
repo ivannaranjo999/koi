@@ -107,7 +107,7 @@ function ticketActions(t, project, base){
 // Details: the rest of what koi knows about the ticket.
 function ticketDetails(t, project){
   const [front, body] = splitFront(t.text);
-  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{type:"button",class:"ghost","aria-label":`transcript of run ${r.id}`,onclick:()=>openRun(project,r)},"transcript"))))));
+  const runs = el("table",{}, el("tbody",{}, ...t.runs.map(r=>el("tr",{}, el("td",{}, r.role), el("td",{}, r.model+(r.effort&&r.effort!=="default"?`, ${r.effort} effort`:""), r.model_reason?el("div",{class:"muted small"},r.model_reason):null), el("td",{}, r.outcome||r.status), el("td",{}, money(r.cost)), el("td",{}, el("button",{type:"button",class:"ghost","aria-label":`what run ${r.id} did`,onclick:()=>openRun(project,r)}, r.status==="running" ? "watch live" : "what it did"))))));
   const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Status key",t.status],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
     .flatMap(([k,v])=>[el("dt",{},k), el("dd",{}, v)]));
   return [
@@ -151,6 +151,7 @@ async function openTicket(project, id, {details=false}={}){
     el("p",{class:"why"}, ...whereSentence(t, snap)),
     el("p",{class:"about"}, ...mdInline(shortAbout(body) || "No description yet.")),
     requestedBy(t.requested_by),
+    watchButton(project, t.run),
     need.length ? sec("What it needs from you", ...need) : null,
     sec("Proof", proofBox),
     sec("Actions", ...ticketActions(t, project, base)),
@@ -190,33 +191,10 @@ async function loadProof(project, id, box){
   box.replaceChildren(...[none, ...runs].filter(Boolean));
   if (!none && !runs.length) box.append(el("p",{class:"muted small"},"No proof yet."));
 }
-async function openRun(project, r){
-  const pre = el("pre",{style:"max-height:none"},"loading…");
-  const from = state.drawer;  // opened from a ticket: offer the way back
-  const back = from ? el("button",{type:"button",class:"ghost",onclick:()=>openTicket(from.project, from.id, {details:true})}, "← Back to the ticket") : null;
-  fill($("#dBody"), back, el("div",{class:"tags"}, el("span",{class:"tag"}, r.outcome||r.status), el("span",{class:"tag"}, money(r.cost)), el("span",{class:"tag"}, `${r.turns||0} turns`), el("span",{class:"tag"}, `${r.input_tokens||0} in / ${r.output_tokens||0} out tokens`)), pre);
-  openSheet(`Run ${r.id} · ${r.role} on ${r.ticket} · ${r.model}`);
-  state.drawer = null;
-  loadTranscript(project, r.id, pre, false);
-  loadShots(project, r.id);
-}
-async function loadShots(project, id){
-  let d; try{ d = await api(`/api/projects/${project}/runs/${id}/shots`); }catch(e){ return; }
-  if (!d.files || !d.files.length || $("#dTitle").textContent.indexOf(`Run ${id} `)!==0) return;
-  const url = f=>`/api/projects/${encodeURIComponent(project)}/runs/${id}/shots/${encodeURIComponent(f)}`;
-  $("#dBody").append(el("h2",{style:"margin-top:14px"},"Screenshots"),
-    el("div",{class:"shots"}, ...d.files.map(f=>el("a",{href:url(f),target:"_blank",rel:"noopener",title:f},
-      el("img",{src:url(f),alt:f,loading:"lazy"})))));
-}
-
 // Decisions of a ticket (T-235): plain sentences. Text nodes only, never innerHTML.
 function decisionList(list){
   return el("ul",{class:"decfeed"}, ...list.map(d=>el("li",{},
     relEl(d.ts), " ",
     el("span",{class:"tag"}, d.kind), " ", ...timeNodes([d.choice, d.reason].filter(Boolean).join(" - ")),
     d.timing ? el("div",{class:"muted small"}, d.timing) : null)));
-}
-async function loadTranscript(project, id, pre, follow){
-  try{ const t = await api(`/api/projects/${project}/runs/${id}/transcript`); pre.textContent = t.text || "(nothing yet)"; if(follow) pre.scrollTop = pre.scrollHeight; }
-  catch(e){ pre.textContent = e.message; }
 }
