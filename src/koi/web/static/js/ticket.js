@@ -45,7 +45,7 @@ function whereSentence(t, snap){
     const n = /\((\d+ of \d+ done)\)/.exec(t.split_summary||"");
     return [`Split into smaller tickets${n?` (${n[1]})`:""}: it is done when they are.`];
   }
-  if (t.status==="dropped") return ["Dropped: nothing more will happen."];
+  if (t.status==="dropped") return [t.dropped];
   if (t.status==="done" || t.status==="paused" || t.status==="failed") return nextStepText(t);
   if (t.run) return [`The ${t.run.role} is working on it now.`];
   const q = queueEntry(snap, t.id);
@@ -90,7 +90,7 @@ function ticketActions(t, project, base){
   const retry = button("Retry", ()=>run("retry",{note:note.value}));
   const pause = t.status==="paused" ? button("Resume", ()=>run("resume")) : button("Pause", ()=>run("pause"));
   const done = button("Mark done", ()=>{ if (confirm("Mark this ticket done?")) run("done"); });
-  const list = t.status==="done" || t.status==="dropped" ? [retry]
+  const list = t.status==="done" ? [retry] : t.status==="dropped" ? [button("Undrop", ()=>run("undrop"))]
     : t.status==="paused" ? [pause, retry, done]
     : t.status==="needs_human" || t.status==="failed" ? [retry, done, pause]
     : [pause, retry, done];
@@ -101,7 +101,8 @@ function ticketActions(t, project, base){
     prio = el("div",{class:"row"}, sel, button("Set priority", ()=>run("priority",{priority:Number(sel.value)})));
   }
   const bug = (t.kind||"feature")!=="bug" ? button("Mark as bug", ()=>run("kind",{kind:"bug"})) : null;
-  return [note, el("div",{class:"row acts"}, ...list, bug), prio];
+  const drop = t.status==="done" || t.status==="dropped" ? null : dropForm(t, run);
+  return [t.status==="dropped" ? null : note, el("div",{class:"row acts"}, ...list, bug), prio, drop];
 }
 
 // Details: the rest of what koi knows about the ticket.

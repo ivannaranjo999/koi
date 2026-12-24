@@ -52,6 +52,8 @@ Change things, or not pre-approved (Claude Code asks the human first):
 - `koi edit`, `koi retry`, `koi pause`, `koi resume`, `koi todo done`: steer tickets and koi.
   Closing (`koi edit T-3 --status done`) or pausing (`koi pause T-3`) a ticket also stops its running agent within
   seconds; the work so far is kept. `koi pause` without a ticket lets running agents finish.
+- `koi drop T-3 --reason "..."`: the human does not want this ticket any more (not the same as done). `koi undrop T-3`
+  takes it back. Ask for the reason; a split ticket also needs `--parts` or `--no-parts`.
 
 - `koi doctor`: check the setup. Here it cannot check Docker, MCP servers or secrets; it says so.
 

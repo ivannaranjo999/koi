@@ -7,6 +7,7 @@ import json
 from typing import Any
 
 from koi import gitops, routines
+from koi.board import CLOSED
 from koi.engine_parts.common import _now
 
 
@@ -60,11 +61,11 @@ class AutoReleaseMixin:
         open_children: dict[str, list[str]] = {}
         for t in everything:
             parent = t.meta.get("parent")
-            if parent and t.status != "done":
+            if parent and t.status not in CLOSED:
                 open_children.setdefault(str(parent), []).append(t.id)
         tickets = []
         for t in pending:
-            pend = [p for p in t.ships_with if p in by_id and by_id[p].status != "done"]
+            pend = [p for p in t.ships_with if p in by_id and by_id[p].status not in CLOSED]
             parent = t.meta.get("parent")
             tickets.append(release_mod.ReleaseTicket(t.id, t.title, str(parent) if parent else None, t.touches, pend, t.kind))
         ref = f"refs/heads/{g.work_branch}"

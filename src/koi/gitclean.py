@@ -94,3 +94,20 @@ def cleanup(repo: Path, remote: str, base: str, protect: set[str], runs_dir: Pat
             except (gitops.GitError, OSError) as e:
                 res["errors"].append(f"{name}: {e}")
     return res
+
+
+def retire_branch(repo: Path, branch: str, ticket_id: str, remote: str | None) -> str | None:
+    """Keep a branch as the local tag `dropped/<ticket>` (`-2`, `-3`, ... when that is taken by other work) and delete
+    it, also on `remote`. Returns the tag, None when the branch does not exist. Undo: `git branch NAME TAG`."""
+    refs = [f"refs/heads/{branch}"] + ([f"refs/remotes/{remote}/{branch}"] if remote else [])
+    ref = next((r for r in refs if gitops.ref_exists(repo, r)), None)
+    if ref is None:
+        return None
+    sha, n = gitops.git("rev-parse", ref, cwd=repo), 1
+    tag = f"dropped/{ticket_id}"
+    while gitops.ref_exists(repo, f"refs/tags/{tag}") and gitops.git("rev-parse", f"refs/tags/{tag}", cwd=repo) != sha:
+        n += 1
+        tag = f"dropped/{ticket_id}-{n}"
+    gitops.git("update-ref", f"refs/tags/{tag}", sha, cwd=repo)  # never signed, whatever the user's git config says
+    gitops.delete_branch(repo, branch, remote)
+    return tag

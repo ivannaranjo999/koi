@@ -16,6 +16,7 @@ from typing import Any, Protocol
 from koi import times
 from koi import coauthor, gates, limit_reasons, ops, person_stop
 from koi.board import normalize_id
+from koi.dropped import StillDropped
 
 BACKOFF_S = 60
 MAX_AGE_S = 600
@@ -110,6 +111,8 @@ class TelegramBot:
             reply = self.handle(text)
         except KeyError as e:
             reply = f"no such ticket: {str(e.args[0]).removeprefix('no ticket ')}" if e.args else "no such ticket"
+        except StillDropped as e:  # koi's own sentence: safe to send
+            reply = str(e)
         except Exception as e:
             reply = f"error: {type(e).__name__}"
         self.transport.call("sendMessage", {"chat_id": chat_id, "text": times.localize(reply)[:MAX_REPLY],

@@ -15,6 +15,8 @@ import threading
 import time
 from typing import Any, Callable
 
+from koi.board import CLOSED
+
 from .providers import ProviderError
 
 DEBOUNCE = 30.0
@@ -79,7 +81,7 @@ class Mirror:
         if links:
             out += ["", "## Links", *links]
         labels = [self.prefix, f"{self.prefix}:{status}"]
-        return f"{ticket.id}: {ticket.title}", "\n".join(out) + "\n", labels, status == "done"
+        return f"{ticket.id}: {ticket.title}", "\n".join(out) + "\n", labels, status in CLOSED
 
     @staticmethod
     def _hash(title, body, labels, closed) -> str:
