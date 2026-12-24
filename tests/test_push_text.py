@@ -225,7 +225,7 @@ def test_human_action_and_job_failure(cfg, pushed):
     e._record_human_actions(t, "programmer", {"human_actions": [{"what": "add deploy key", "how": "open the settings"}]})
     assert pushed == [f"! {t.id} needs you: add deploy key\n→ open the settings"]
     assert human_actions.open_actions(e.board.get(t.id))
-    job = jobs.Job("nightly", "idle", fn=lambda e: "")
+    job = jobs.Job(name="nightly", title="A job", when="idle", max_minutes=1, fn=lambda e: "")
     thread = type("Dead", (), {"is_alive": lambda self: False})()
     jobs._workers(e)["nightly"] = (job, dt.datetime.now(UTC), thread, {"ok": False, "result": "npm: no answer"})
     jobs._collect(e, dt.datetime.now(UTC))
