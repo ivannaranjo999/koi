@@ -16,7 +16,7 @@ from dataclasses import fields as dc_fields
 
 from koi import budget as budget_mod
 from koi.background import BackgroundPool
-from koi import gitops, ops, routines, runner_health, times
+from koi import gitops, ops, push_text, routines, runner_health, times
 from koi import queue as queue_mod, runners as runners_mod
 from koi.board import CLOSED, Board, Ticket
 from koi import config as config_mod
@@ -84,7 +84,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.runner = runner or runners_mod.make(cfg)
         self.set_budget(budget or budget_mod.make(cfg, self.store))
         self._tool_gate_reason: dict[str, str] = {}
-        self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids)
+        self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids, project=cfg.name)
         self.stop_event = threading.Event()
         self.background = BackgroundPool(cfg.limits.max_background)
         self._sweep_jobs: dict[str, tuple[str, str, str]] = {}  # sweep:<branch> -> (sha, command, branch)
@@ -322,9 +322,9 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
             self.store.set("project_state", state)
             if state == "idle" and previous is not None:
                 self.notify(f"{self.cfg.name}: all work is done. Send me an idea (dashboard, Telegram or "
-                            f"`koi idea \"...\"`).", kind="idle")
+                            f"`koi idea \"...\"`).", kind="idle", short=push_text.idle())
             elif state == "blocked":
-                self.notify(f"{self.cfg.name}: nothing koi can do on its own; {detail}.", kind="blocked")
+                self.notify(f"{self.cfg.name}: nothing koi can do on its own; {detail}.", kind="blocked", short=push_text.blocked(detail))
 
     def shutdown(self) -> None:
         """Stop active runs; their work is kept and the stage restarts later without counting as an attempt."""

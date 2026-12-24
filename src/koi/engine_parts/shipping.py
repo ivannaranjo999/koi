@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from koi import coauthor, conflicts, gitops
+from koi import coauthor, conflicts, gitops, push_text
 from koi.board import CLOSED, Ticket
 from koi.dropped import DROPPED
 from koi.engine_parts.common import _pr_body
@@ -116,7 +116,8 @@ class ShippingMixin:
             except gitops.GitError as e:
                 self.notify(f"{t.id}: push failed: {e}", t.id, kind="error")
         together = f" (merge together with {', '.join(partners)}: they ship together)" if partners else ""
-        self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge")
+        self.notify(f"{t.id} “{t.title}” is ready to merge: {link}{together}", t.id, kind="ready_to_merge",
+                    short=push_text.ready_to_merge(t.id, t.title, link, partners))
 
     def _hotfix_lane(self, t: Ticket) -> bool:
         """True when `t` takes the hotfix lane: `hotfix: true` and a separate work branch (with one branch there is

@@ -10,7 +10,7 @@ import shutil
 from pathlib import Path
 
 from koi import deploy_process as process
-from koi import deploys, gitops, paths
+from koi import deploys, gitops, paths, push_text
 from koi.deploy_config import DeployEnv
 from koi.release import ReleaseLock
 
@@ -205,5 +205,6 @@ class DeployMixin:
             lines.append(state["output"])
         if state["log"]:
             lines.append(f"Log: {state['log']}")
-        lines.append(f"koi does not try this commit again by itself. Again: koi -p {self.cfg.name} job run deploy-{name}")
-        self.notify("\n".join(lines), kind="deploy_failed")
+        again = f"koi -p {self.cfg.name} job run deploy-{name}"
+        lines.append(f"koi does not try this commit again by itself. Again: {again}")
+        self.notify("\n".join(lines), kind="deploy_failed", short=push_text.deploy_failed(name, result, again))

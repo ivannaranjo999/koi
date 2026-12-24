@@ -16,7 +16,7 @@ CHANGELOG = "# Changelog\n\n## Unreleased\n\n- Fix a typo\n\n## v0.0.1 (2026-01-
 def make_engine(cfg, script):
     """Like test_engine.make_engine, but notifications keep their kind (release, release_failed)."""
     e = _make_engine(cfg, script)
-    e.notify = lambda msg, tid=None, kind="notice", push=True: e.store.event(kind, msg, tid)
+    e.notify = lambda msg, tid=None, kind="notice", push=True, short="": e.store.event(kind, msg, tid)
     return e
 
 

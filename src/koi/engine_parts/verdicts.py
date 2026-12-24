@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
-from koi import needs
+from koi import needs, push_text
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
@@ -221,13 +221,24 @@ class VerdictsMixin:
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 
+    def _held_text(self, t: Ticket, why: str, command: str) -> str:
+        """The short push of a held ticket: its question, its failed attempts, or the reason."""
+        todo = needs.chat_command(t.id, command) or command
+        if question := needs.question_text(why):
+            return push_text.asks(t.id, question, todo)
+        attempts = int(t.meta.get("attempts") or 0)
+        if attempts >= self.cfg.limits.max_attempts and " failed " in why:
+            return push_text.failed(t.id, attempts, str(t.meta.get("last_failure") or ""), todo)
+        return push_text.held(t.id, why, todo)
+
     def _needs_human(self, t: Ticket, why: str, return_to: str | None = None, push: bool = True,
                      how: str | None = None) -> None:
         """`how`: what the notification says to do, when the command of `koi todo` (`needs.hold_command`) is not enough."""
         if return_to in (None, t.status):
             return_to = t.origin  # started from Ideas: back to Ideas, where it may still be split
         self.board.update(t.id, status="needs_human", return_to=return_to, log=f"needs human: {why}")
-        how = how or needs.hold_command(self.board.get(t.id), why, self.cfg, self.store)
+        command = needs.hold_command(self.board.get(t.id), why, self.cfg, self.store)
+        how = how or command
         self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ {how} | koi show {t.id}", t.id,
-                    kind="needs_human", push=push)
+                    kind="needs_human", push=push, short=self._held_text(t, why, command))
         self._decide("needs_human", "human", why, t.id, {"return_to": return_to})
