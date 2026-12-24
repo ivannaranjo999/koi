@@ -240,3 +240,16 @@ function setScopeNow(){
   if (!SET.scope || (SET.scope!=="global" && !projects.includes(SET.scope))) SET.scope = projects.includes(state.selected)?state.selected:"global";
   return SET.scope;
 }
+// Decisions of a ticket (T-235): plain sentences. Text nodes only, never innerHTML.
+function decisionList(list, withTicket){
+  return el("ul",{class:"decfeed"}, ...list.map(d=>el("li",{},
+    relEl(d.ts), " ",
+    withTicket && d.ticket_id ? el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(d.project, d.ticket_id); }}, d.ticket_id) : null,
+    withTicket && d.ticket_id ? " " : "",
+    el("span",{class:"tag"}, d.kind), " ", ...timeNodes([d.choice, d.reason].filter(Boolean).join(" - ")),
+    d.timing ? el("div",{class:"muted small"}, d.timing) : null)));
+}
+async function loadTranscript(project, id, pre, follow){
+  try{ const t = await api(`/api/projects/${project}/runs/${id}/transcript`); pre.textContent = t.text || "(nothing yet)"; if(follow) pre.scrollTop = pre.scrollHeight; }
+  catch(e){ pre.textContent = e.message; }
+}

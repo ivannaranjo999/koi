@@ -1,0 +1,82 @@
+// ---- Needs you (T-478): one list of everything that waits for the person, answered in place on Home.
+// Sources: gates, held tickets and failed deploys (gates.js, holds.js), planner questions (questions.js),
+// human steps and data (GET /api/actions) and koi's health alerts. Agent text only goes in through el().
+async function loadNeeds(){
+  const ng = await loadGates(), asked = await loadQuestions();  // null: unknown
+  const nq = ng===null && asked===null ? null : (ng||0) + (asked||0);  // rows drawn outside #needsList
+  let list;
+  try{ list = (await api("/api/actions")).actions || []; }
+  catch(e){ renderNeeds(null, nq, e.message); return; }
+  renderNeeds(list.slice().sort((a,b)=>(b.blocking?1:0)-(a.blocking?1:0)), nq);
+}
+// The count sits next to "Needs you" and in the browser tab's title; a change is announced once.
+function showNeedsCount(n){
+  $("#needsN").textContent = n ? String(n) : "";
+  if (n !== showNeedsCount.n) $("#needsSay").textContent = n ? `${n} thing${n===1?" needs":"s need"} you.` : showNeedsCount.n ? "Nothing needs you now." : "";
+  showNeedsCount.n = n || 0; setTitle();
+}
+// The section is hidden while there is nothing to do, to read or to report.
+function showNeedsSection(){
+  $("#needs").hidden = !(showNeedsCount.n || $("#healthList").childElementCount || renderNeeds.error
+    || $("#gatesErr").textContent || $("#questionsErr").textContent);
+}
+function renderNeeds(list, nq, error){
+  const body = $("#needsList");
+  renderNeeds.error = !!error;
+  if (error){ renderNeeds.last = null; showNeedsCount(nq); body.replaceChildren(el("p",{class:"muted small"}, "Can't load your open steps: "+error)); showNeedsSection(); return; }
+  const key = JSON.stringify(list);
+  showNeedsCount(list.length + (nq||0));
+  if (key!==renderNeeds.last){  // the page refreshes every 4 s: keep the buttons (and focus) when nothing changed
+    renderNeeds.last = key;
+    redrawKeeping(body, list.map(a=>{
+      const row = a.kind==="data" ? dataNeedRow(a) : actionRow(a);
+      row.dataset.row = [a.project, a.ticket, a.id].join(" ");
+      return row;
+    }));
+  }
+  showNeedsSection();
+}
+// A step only a person can take: Done, or Apply when koi can write the setting itself.
+function actionRow(a){
+  const name = a.title || a.ticket, url = `/api/actions/${encodeURIComponent(a.ticket)}/${encodeURIComponent(a.id)}`;
+  const post = async (button, verb, msg) => {
+    button.disabled = true;
+    if (!await act(`${url}/${verb}`, {project:a.project}, msg)) button.disabled = false;
+  };
+  const done = el("button",{type:"button",class:"primary","aria-label":`Done: ${a.what}`,onclick:e=>post(e.currentTarget, "resolve", "Marked done")}, "Done");
+  const st = a.setting;
+  const apply = st && a.can_apply ? el("button",{type:"button",class:"primary","aria-label":`Apply ${st.key} = ${st.value}: ${a.what}`,
+    title:`Writes ${st.key} (${st.scope}${st.name?" "+st.name:""}) and marks this done`,onclick:e=>post(e.currentTarget, "apply", "Applied")}, `Apply ${st.key} = ${st.value}`) : null;
+  const item = el("div",{class:"na step"},
+    kindLine(a.kind==="tools" ? "Agent tools" : "Step for you", a.project, a.blocking ? el("span",{class:"tag blk", title:"the work cannot finish until this is done"}, "work waits") : null),
+    el("p",{class:"ntitle"}, a.what||""),
+    a.kind==="tools" ? null : titleLink(a.project, a.ticket, name),
+    a.why ? el("p",{class:"why"}, a.why) : null);
+  if (a.how) item.append(el("pre",{class:"how", tabindex:0, "aria-label":`How to do it: ${a.what}`}, a.how),
+    el("div",{class:"howrow"}, el("button",{type:"button",class:"ghost small", onclick:()=>copyText(a.how)}, "Copy")));
+  item.append(el("div",{class:"howrow"}, apply, done));
+  return item;
+}
+// The first line of every card: what kind of thing it is, in which project, and any mark.
+function kindLine(kind, project, ...marks){
+  return el("div",{class:"head"}, el("span",{class:"kind"}, kind), el("span",{class:"muted small"}, project), ...marks);
+}
+// A ticket is named by its title; the id is only a tooltip. It opens the ticket view.
+function titleLink(project, ticket, title){
+  return el("a",{class:"ntitle",href:"#",title:ticket,onclick:e=>{ e.preventDefault(); openTicket(project, ticket); }}, title || "Open the ticket");
+}
+// koi health alerts (the last scan) stay visible next to what needs you.
+function renderHealth(o){
+  const seen = new Map();
+  for (const p of o.projects) for (const a of p.health||[]) if (!seen.has(a.text)) seen.set(a.text, p.name);
+  const box = $("#healthList"), key = JSON.stringify([...seen]);
+  if (box.dataset.shown!==key){
+    box.dataset.shown = key;
+    box.replaceChildren(...[...seen].map(([text, project])=>el("div",{class:"na health"}, kindLine("koi health", project), el("p",{class:"why"}, ...timeNodes(text)))));
+  }
+  showNeedsSection();
+}
+function copyText(text){
+  if (!navigator.clipboard) return toast("Copy is not available here: select the text and copy it.", true);
+  navigator.clipboard.writeText(text).then(()=>toast("Copied."), ()=>toast("Copy failed: select the text and copy it.", true));
+}

@@ -54,7 +54,7 @@ def test_routing_and_a11y_hooks():
 
 
 def test_js_ids_and_panels_still_exist():
-    for i in ("needs", "sweeps", "decisions", "ideaText", "projects", "agents", "events", "stopall",
+    for i in ("needs", "ideaText", "nowList", "newProj", "stopall",
               "meters", "speedPill", "projPanel", "overheadPanel", "runsTable"):
         assert f'id="{i}"' in HTML, i
     for t in ("board", "deps", "runs", "models", "maintenance", "release", "history", "summary", "settings", "workflow", "mcp"):

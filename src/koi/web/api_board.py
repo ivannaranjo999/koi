@@ -14,7 +14,7 @@ from koi import __version__, activities, autoideas, config as config_mod, depgra
 from koi.board import Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
-from koi.web import common
+from koi.web import api_home, common
 from koi.web.api_gates import gate_row, waiting_counts
 from koi.web.api_questions import question_rows, waiting_since
 from koi.web.common import _now, ApiError, _iso_local, _part, read_state
@@ -295,7 +295,7 @@ def project_detail(name: str) -> dict:
     return {"name": name, "release": release_info(cfg, store, board),
             "broken": [broken_row(b) for b in board.broken()],
             "columns": board_columns(cfg), "tickets": rows, "deps": depgraph.analyze(rows),
-            "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
+            "done_today": api_home.done_today(name, tickets), "events": events, "runs": [run_row(r) for r in store.runs(limit=30)],
             "summary": board.summary_path.read_text() if board.summary_path.exists() else None}
 
 

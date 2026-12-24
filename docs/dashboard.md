@@ -2,6 +2,17 @@
 
 The local web UI and using koi from your phone.
 
+## Home
+
+Home answers "what do I need to do?".
+
+- **Idea box**: write and press Send (Ctrl+Enter). "Options" holds priority and bug.
+- **Needs you**: questions, approvals, stuck tickets, failed deploys and fetches, steps for you, data requests and koi health alerts, each answered in its card. Hidden when empty.
+- **Now, Next, Done today**: titles open the ticket; the id is a tooltip. Done work shows its first proof picture.
+- **New project**: choose "+ New project…" in the picker. koi asks what to build and proposes a name. For code you already have, run `koi init` in its folder or `koi project add PATH`.
+
+Elsewhere now: the paused digest is `koi digest`, running agents `koi show` / `koi job show`, projects `koi project ls`.
+
 ## The dashboard
 
 The dashboard has a light and a dark look in pastel koi carp colours: a soft navy pond with coral, gold, cream and jade in dark; off-white paper with a frosted cream top bar in light. Every colour pair meets WCAG AA. It follows your system setting; the round button in the top bar switches it and remembers the choice in the browser. Popups, dialogs, the ticket drawer and the options of every dropdown follow the theme too, so their text stays readable in both looks. The styles live in `src/koi/web/static/css/` (tokens, base, components, views) and are served as one stylesheet at `/koi.css`; motion is pure CSS and switches off when your system asks for reduced motion.

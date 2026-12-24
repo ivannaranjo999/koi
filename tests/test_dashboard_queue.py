@@ -47,7 +47,7 @@ def test_queue_never_uses_innerhtml_and_missing_snapshot_is_calm():
     js = _queue_js()
     assert "innerHTML" not in js
     assert "No queue yet" in js
-    assert 'id="homeQueue"' in HTML and "slice(0,3)" in js
+    assert 'id="nextList"' in HTML and "slice(0,3)" in HTML
 
 
 def test_queue_css_uses_tokens_and_no_motion():

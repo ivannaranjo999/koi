@@ -1,49 +1,87 @@
-"""T-257: Home overview (status, agents in the pond, needs you, secondary cards) is plain markup + CSS."""
+"""T-478: Home answers "what do I need to do?": idea box, Needs you, Now, Next, Done today, new project."""
 
-from koi.web import assets
-from koi.web.assets import page_source
+import datetime as dt
+import json
 import re
 
-from koi.web import server
+from koi import config as config_mod, paths
+from koi.board import Board
+from koi.web import api_home, assets
+from koi.web.assets import page_source
+from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
 
 HTML = page_source()
+MARKUP = (assets.STATIC / "index.html").read_text()
 CSS = assets.css_bundle().decode()
+NEEDS = (assets.JS_DIR / "needs.js").read_text()
 
 
-def test_home_keeps_every_panel():
-    for i in ("homeStatus", "homeState", "homeNext", "homeRel", "gateLine", "needs", "needsList", "agents", "pond",
-              "sweeps", "decisions", "ideaText", "ideaSend", "events", "addRepo", "addBtn", "projects"):
-        assert f'id="{i}"' in HTML, i
+def test_home_has_the_idea_box_needs_you_now_next_and_done():
+    main = MARKUP[MARKUP.index("<main"):MARKUP.index("</main>")]
+    order = [main.index(f'id="{i}"') for i in ("ideaText", "needs", "nowList", "nextList", "doneList")]
+    assert order == sorted(order)
+    assert 'aria-keyshortcuts="Control+Enter"' in main and "e.ctrlKey||e.metaKey" in HTML
+    assert "/ideas`" in HTML and 'id="ideaPriority"' in main and 'id="ideaBug"' in main
 
 
-def test_status_and_pond_come_first_and_secondary_cards_are_in_the_aside():
-    main = HTML[HTML.index("<main"):HTML.index("</main>")]
-    section, aside = main.split("<aside", 1)
-    assert section.index('id="homeStatus"') < section.index('id="needs"') < section.index('id="pond"')
-    for i in ("ideaText", "sweeps", "events", "addRepo"):
-        assert f'id="{i}"' in aside, i
+def test_removed_parts_and_their_code_are_gone():
+    for gone in ('id="agents"', 'id="decisions"', 'id="projects"', 'id="sweeps"', 'id="events"', 'id="addRepo"',
+                 "digestCard", "renderAgents", "loadSweeps", "loadDecisions", "detectRepo", "pondFish"):
+        assert gone not in HTML, gone
 
 
-def test_pond_fish_are_css_only_transform_motion_and_still_when_reduced():
-    assert "@keyframes koi-swim{" in CSS
-    body = re.search(r"@keyframes koi-swim\{(.*?)\}\s*(?=@)", CSS, re.S).group(1)
-    assert set(re.findall(r"([a-z-]+):", body)) - {"transform"} == set()
-    m = re.search(r"@media \(prefers-reduced-motion:no-preference\)\{(.*?)@supports", CSS, re.S)
-    assert ".pondfish{animation:koi-swim" in m.group(1)
-    assert re.search(r"@media \(prefers-reduced-motion:reduce\)\{\.pondfish,\.pulse\{animation:none!important", CSS)
+def test_needs_you_covers_every_source_and_is_hidden_when_empty():
+    assert re.search(r'<section id="needs"[^>]*hidden', MARKUP)
+    for i in ("gatesList", "holdsList", "questionsList", "deploysList", "needsList", "healthList"):
+        assert f'id="{i}"' in MARKUP, i
+    for part in ("loadGates", "loadQuestions", "/api/actions", "dataNeedRow", "actionRow", "p.health", '"Done"'):
+        assert part in NEEDS, part
+    holds = (assets.JS_DIR / "holds.js").read_text()
+    assert 'send("retry", {note:' in holds  # a ticket held for another reason gets an answer field
 
 
-def test_status_words_and_empty_states():
-    for words in ("koi is not running", "Paused by you", "Idle: no more work", "Nothing is ready to start",
-                  "No release yet", "Nothing needs you", "The pond is calm"):
+def test_ids_stay_out_of_the_foreground():
+    for name in ("needs.js", "home.js", "gates.js", "holds.js", "questions.js"):
+        js = (assets.JS_DIR / name).read_text()
+        assert not re.search(r'el\("a",\{[^}]*\}[^)]*\}, \w\.ticket\)', js), name
+    assert "title:ticket" in NEEDS  # the id is a tooltip on the title
+
+
+def test_one_status_message_and_the_lists_are_not_live():
+    assert 'id="needsSay" class="sr" role="status"' in MARKUP
+    assert "if (n !== showNeedsCount.n)" in NEEDS
+    cols = MARKUP[MARKUP.index('id="homeCols"'):MARKUP.index('<section id="places"')]
+    assert "aria-live" not in cols
+
+
+def test_empty_states_and_new_project():
+    for words in ("This project has nothing yet", "Nothing is running.", "Nothing is waiting to start.",
+                  "Nothing finished yet today.", "koi is not running", "Lost the connection",
+                  "What do you want to build?", "koi init", "koi project add PATH"):
         assert words in HTML, words
+    assert 'mode:"new"' in HTML and "proposeName" in HTML and "NEW_PROJECT" in HTML
 
 
-def test_home_cards_reveal_in_css_only():
-    assert HTML.count("reveal") >= 3
-    assert "IntersectionObserver" not in HTML
+def test_cards_share_the_row_and_wrap_without_script():
+    for grid in (".needgrid", ".homecols"):
+        assert re.search(re.escape(grid) + r"\{grid-template-columns:repeat\(auto-fit,minmax\(min\(\d+px,100%\),1fr\)\)", CSS)
+    assert "overflow-wrap:anywhere" in CSS
 
 
-def test_last_release_append_spreads_its_kids():
-    assert "rl.append(r.last_tag, ...(" in HTML
-    assert "rl.append(r.last_tag, r.last_date ? [" not in HTML
+def test_done_today_has_the_first_picture_and_skips_older_work(web, tmp_path):
+    cfg = config_mod.load("webby")
+    board = Board.for_config(cfg)
+    board.ensure()
+    new = board.create("Shown", "## Goal\nx\n", status="done")
+    old = board.create("Old", "## Goal\nx\n", status="done")
+    path = old.path
+    path.write_text(re.sub(r"updated: .*", f"updated: '{dt.date(2020, 1, 1)} 10:00'", path.read_text()))
+    dest = paths.proofs_dir("webby") / new.id
+    dest.mkdir(parents=True)
+    (dest / "proof.json").write_text(json.dumps({"runs": [{"run": 3, "files": [
+        {"name": "cli.txt", "kind": "text"}, {"name": "home.png", "kind": "image"}]}]}))
+    done = api_home.done_today("webby", board.tickets())
+    assert [d["title"] for d in done] == ["Shown"]
+    assert done[0]["shot"] == f"/api/projects/webby/tickets/{new.id}/proof/r3-home.png"
+    status, text = call(f"{web}/api/projects/webby")
+    assert status == 200 and json.loads(text)["done_today"] == done

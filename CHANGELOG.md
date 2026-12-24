@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Dashboard: Home is now an idea box, "Needs you" (answered in place), Now, Next and Done today with proof pictures, and a "New project" question. The digest, agent, decision, project, test sweep and "What happened" cards and "Add an existing repository" left Home: use `koi digest`, `koi show`, `koi job show`, `koi project ls` and `koi project add`.
+
 - Dashboard: *Add an existing repository* and *New project* ask which AI tool the project uses, with the one found on the machine koi runs on chosen, also when the dashboard runs in Docker; local-ai asks for its model and server address (T-503).
 - Dashboard: new top bar (project, status sentence, usage, pause/resume, stop, Phone, Board, kAI, theme) instead of the side navigation; Home and Board are the places and use the full width; phone pairing moved to a Phone dialog; Activity, Insights and Settings are under "Old pages" (T-477).
 - Internal: a scan without AI that lists often changed files, files growing past the size limit and functions that look built twice (`koi.archscan`), as a starting point for a coming weekly architecture review; nothing runs it yet (T-473).

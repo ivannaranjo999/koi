@@ -40,8 +40,7 @@ def resolve(web, ticket, action, body=None, token="tok"):
 
 def test_empty_when_no_open_actions(web):
     assert get_actions(web) == []
-    assert not re.search(r'id="needs"[^>]*\shidden', HTML), "Home always shows the panel (lily-pad empty state)"
-    assert "Nothing needs you" in HTML and "lilyPad()" in HTML
+    assert re.search(r'id="needs"[^>]*\shidden', HTML), "hidden until something waits"
 
 
 def test_blocking_first_and_resolved_ones_are_left_out(web):
@@ -87,9 +86,9 @@ def test_resolve_unknown_ticket_or_action_is_404(web):
 def test_panel_markup_and_agent_text_only_as_text_nodes():
     assert 'id="needs"' in HTML and 'aria-labelledby="needs-h"' in HTML
     start = HTML.index("function renderNeeds(")
-    block = HTML[start:HTML.index("function copyText(")]
+    block = HTML[start:HTML.index("function kindLine(")]
     assert "innerHTML" not in block and "insertAdjacentHTML" not in block
-    assert '"Mark done"' in block and "/resolve`" in block
+    assert '"Done"' in block and '"resolve"' in block
     # the copy helper and the ticket link get the same treatment
     assert "innerHTML" not in HTML[HTML.index("function copyText("):HTML.index("function copyText(") + 300]
 

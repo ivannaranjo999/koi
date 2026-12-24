@@ -6,7 +6,7 @@ const gateKey = g => [g.project, g.ticket, g.id].join(" ");
 
 // A redraw keeps the keyboard where it was: same row, same control (and the cursor in a text box).
 function redrawKeeping(box, rows){
-  const controls = row => [...row.querySelectorAll("a,textarea,button,summary")];
+  const controls = row => [...row.querySelectorAll("a,textarea,input,button,summary")];
   const on = document.activeElement, held = on && box.contains(on) ? on.closest("[data-row]") : null;
   const at = held ? {row:held.dataset.row, i:controls(held).indexOf(on), from:on.selectionStart, to:on.selectionEnd} : null;
   box.replaceChildren(...rows);
@@ -23,7 +23,7 @@ function gateShots(g){
 
 // One gate. onDone(message) runs after koi stored the decision; inTicket leaves out the ticket link.
 function gateRow(g, {inTicket=false, onDone=null}={}){
-  const key = gateKey(g), name = `${g.ticket} ${g.id}`;
+  const key = gateKey(g), name = g.title || g.ticket;
   const base = `/api/gates/${encodeURIComponent(g.ticket)}/${encodeURIComponent(g.id)}`;
   const send = async (verb, body) => {
     const off = [...row.querySelectorAll("button,textarea")]; off.forEach(x=>{ x.disabled = true; });
@@ -32,7 +32,7 @@ function gateRow(g, {inTicket=false, onDone=null}={}){
     GATE_DRAFTS.delete(key);
     if (onDone) onDone(r.message);
   };
-  const input = el("textarea",{rows:2,maxlength:4000,"data-gate":key,"aria-label":`What to change on ${g.ticket}`,
+  const input = el("textarea",{rows:2,maxlength:4000,"data-gate":key,"aria-label":`What to change: ${name}`,
     placeholder:"What should change?", oninput:e=>{
       GATE_DRAFTS.set(key, e.target.value);
       for (const other of document.querySelectorAll("textarea[data-gate]")) if (other!==input && other.dataset.gate===key) other.value = e.target.value;
@@ -46,10 +46,9 @@ function gateRow(g, {inTicket=false, onDone=null}={}){
   input.addEventListener("keydown", e=>{ if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) answer(e); });
   const row = el("div",{class:"na gate","data-row":key},
     el("div",{class:"head"},
-      inTicket ? el("b",{}, g.id) : [el("a",{href:"#",onclick:e=>{ e.preventDefault(); openTicket(g.project, g.ticket); }}, g.ticket),
-        el("span",{class:"muted small"}, g.project)],
-      el("span",{class:"what"}, inTicket ? "" : g.title),
+      inTicket ? el("b",{}, g.id) : [el("span",{class:"kind"}, "Your OK"), el("span",{class:"muted small"}, g.project)],
       el("span",{class:"tag warn"}, ...(g.since ? sinceNodes("waits for your OK since ", g.since) : ["waits for your OK"]))),
+    inTicket ? null : titleLink(g.project, g.ticket, g.title),
     gateShots(g),
     g.checklist.length ? el("ul",{class:"checklist","aria-label":"What to check"}, ...g.checklist.map(c=>el("li",{}, c))) : null,
     el("form",{class:"gateform",onsubmit:answer},
@@ -73,10 +72,10 @@ function deployRow(d){
     el("summary",{}, "End of the log"), el("pre",{class:"how",tabindex:0,"aria-label":`Log of the deploy to ${name}`}, d.output)) : null;
   return el("div",{class:"na deploy","data-row":key},
     el("div",{class:"head"},
-      el("span",{class:"tag blk"}, "deploy failed"),
+      el("span",{class:"kind"}, "Deploy failed"),
       el("span",{class:"muted small"}, d.project),
-      el("span",{class:"what"}, `${d.env} · ${d.what || "unknown commit"}`),
       d.finished ? el("span",{class:"muted small"}, relEl(d.finished)) : null),
+    el("p",{class:"ntitle"}, `${d.env} · ${d.what || "unknown commit"}`),
     el("p",{class:"why"}, d.result),
     log,
     el("div",{class:"howrow"},

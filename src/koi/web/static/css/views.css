@@ -20,26 +20,8 @@ body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
   .setf input[type=checkbox],.phonetoggle input{width:24px;height:24px}
 }
 
-/* Home: status card, pond lanes, calm needs state, secondary column */
-section>.card{margin-bottom:20px}
-section>.projects{margin-top:0;margin-bottom:20px}
-aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:20px;align-content:start;align-items:start;min-width:0}
-aside>.card{margin:0}
-.statline{font-size:var(--fs-lg);font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
-.statline::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--ok)}
-.statline.warn::before{background:var(--warn)}.statline.bad::before{background:var(--bad)}
-.statline.warn{color:var(--warn)}.statline.bad{color:var(--bad)}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0 0}
-.facts dt{color:var(--muted);font-size:var(--fs-sm)}.facts dd{margin:2px 0 0;overflow-wrap:anywhere}
-.facts a{display:inline-block;min-height:24px}
-.lane{position:relative;height:30px;margin-bottom:6px;border-radius:var(--r-sm);background:var(--inset);border:1px solid var(--line-soft);overflow:hidden;container-type:inline-size}
-.pondfish{position:absolute;left:4px;top:4px;display:block;width:40px;height:20px;will-change:transform}
-.pondfish svg{display:block;width:40px;height:20px}
-.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
-.needsyou.calm{border-color:var(--line)}
 .lily .lilypad svg{width:64px;height:40px;display:block;margin:0 auto 6px}
 .lily p{margin:0}
-@media (prefers-reduced-motion:reduce){.pondfish,.pulse{animation:none!important}}
 .pill:empty{display:none}
 /* Settings: skills section (T-245) */
 .sklist{list-style:none;margin:4px 0 10px;padding:0;display:grid;gap:6px}
@@ -192,9 +174,6 @@ table.rows td.act{text-align:right;white-space:nowrap}
 .qdet{padding:0 10px 8px}
 .qdet p{margin:4px 0}
 .qicon{display:inline-block;min-width:1.4em;text-align:center}
-.homeq{margin-top:10px}
-.qhome{margin:0;padding-left:1.4em}
-.qhome li{margin:4px 0;overflow-wrap:anywhere}
 @media (max-width:700px){.qrow .qt{flex-basis:100%}}
 .qrow>summary::before{content:"▸";color:var(--muted);flex:none}
 .qrow[open]>summary::before{content:"▾"}

@@ -215,8 +215,8 @@ function roleEditor(){
 function renderShellSelect(o){
   const sel = $("#projSel"); if (document.activeElement===sel) return;
   const names = o.projects.map(p=>p.name); sel.hidden = sel.parentElement.hidden = !names.length;
-  if (sel.dataset.names!==names.join("\n")){ sel.dataset.names = names.join("\n"); sel.replaceChildren(...names.map(n=>el("option",{value:n},n))); }
-  sel.value = state.selected||"";
+  if (sel.dataset.names!==names.join("\n")){ sel.dataset.names = names.join("\n"); sel.replaceChildren(...names.map(n=>el("option",{value:n},n)), el("option",{value:NEW_PROJECT},"+ New project\u2026")); }
+  sel.value = state.newProject ? NEW_PROJECT : state.selected||"";
 }
 $("#projSel").addEventListener("change", e=>selectProject(e.target.value));
 function closeDrawer(){
@@ -226,11 +226,11 @@ function closeDrawer(){
 }
 
 function selectProject(name){
-  state.selected=name; localStorage.setItem("koi.project",name);
-  // Bring the board into view under the sticky header (instant, so reduced-motion users get the same).
-  if (parseRoute().place==="home") go("board");
-  refresh().then(()=>{ const p=$("#projPanel"); if (!p.hidden && p.offsetParent) p.scrollIntoView({block:"start", behavior:"auto"}); });
+  state.newProject = name===NEW_PROJECT;
+  if (state.newProject){ go("home"); if (state.overview) renderHome(state.overview); return; }
+  state.selected=name; localStorage.setItem("koi.project",name); refresh();
 }
+const NEW_PROJECT = "__new__";
 
 // ---- MCP tab (T-195): servers + per-stage assignment via /api/mcp*. Secret values are write-only: never rendered, never pre-filled.
 const MCP = {project:"", data:null, form:null, error:""};

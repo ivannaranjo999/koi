@@ -35,11 +35,9 @@ dialog::backdrop{background:var(--edge)}
 @keyframes koi-fill{from{transform:scaleX(.05)}to{transform:scaleX(1)}}
 @keyframes koi-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 @keyframes koi-frost{from{opacity:0}to{opacity:1}}
-@keyframes koi-swim{0%,100%{transform:translateX(0)}50%{transform:translateX(calc(100cqw - 52px))}}
 @keyframes koi-drift{0%,100%{transform:translate(0,0)}50%{transform:translate(10px,-6px)}}
 @media (prefers-reduced-motion:no-preference){
   .drift{animation:koi-drift var(--dur-drift) var(--ease) infinite}
-  .pondfish{animation:koi-swim calc(16s + var(--i,0)*3s) var(--ease) infinite;animation-delay:calc(var(--i,0)*-5s)}
   .pulse{animation:pulse 1.6s infinite}
   @supports (animation-timeline:view()){
     /* reveal-on-view: rise only (content is never hidden), stagger with style="--i:2" */

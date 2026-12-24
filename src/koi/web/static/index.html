@@ -53,41 +53,57 @@
     <a href="#/insights" data-place="insights">Insights</a>
     <a href="#/settings" data-place="settings">Settings</a>
   </nav>
-  <section>
-    <div class="card statuscard home-only reveal" id="homeStatus" aria-labelledby="status-h">
-      <h2 id="status-h">Is koi OK?</h2>
-      <p class="statline" id="homeState">Checking…</p>
-      <button id="gateLine" class="speedline small" type="button" hidden aria-haspopup="dialog" aria-controls="speedPanel"></button>
-      <div id="homeQueue" class="homeq" aria-live="polite"><p class="muted small">No queue yet.</p></div>
-      <dl class="facts">
-        <div><dt>Next up</dt><dd id="homeNext">…</dd></div>
-        <div><dt>Last release</dt><dd id="homeRel">…</dd></div>
-      </dl>
+  <div id="home" class="home home-only">
+    <div id="newProj" class="newproj" hidden>
+      <form id="newForm">
+        <h2><label for="newIdea">What do you want to build?</label></h2>
+        <textarea id="newIdea" rows="3" placeholder="For example: a small app to track habits"></textarea>
+        <label for="newName">Project name</label>
+        <input id="newName" autocomplete="off" placeholder="habit-tracker">
+        <div id="newTool" class="toolpick"></div>
+        <button class="primary" id="newSend">Create project</button>
+      </form>
+      <p class="muted small">Already have code? Run <code>koi init</code> in its folder, or <code>koi project add PATH</code>.</p>
     </div>
 
-    <div class="card needsyou home-only reveal" id="needs" aria-labelledby="needs-h">
-      <h2 id="needs-h">Needs you <span id="needsN" class="pill"></span></h2>
-      <p id="questionsErr" class="muted small" role="status"></p>
-      <p id="gatesErr" class="muted small" role="status"></p>
-      <div id="gatesList"></div>
-      <div id="holdsList"></div>
-      <div id="questionsList"></div>
-      <div id="deploysList"></div>
-      <div id="needsList"></div>
+    <div id="homeMain" class="homemain">
+      <form class="card idea" id="ideaForm">
+        <h2><label for="ideaText">What should the team do next?</label></h2>
+        <div class="idealine">
+          <textarea id="ideaText" rows="1" placeholder="For example: add a dark mode" aria-keyshortcuts="Control+Enter"></textarea>
+          <button class="primary" id="ideaSend">Send</button>
+        </div>
+        <details class="ideaopts"><summary>Options</summary>
+          <label>Priority <select id="ideaPriority"></select></label>
+          <label class="check"><input type="checkbox" id="ideaBug"> It is a bug</label>
+        </details>
+      </form>
+
+      <section id="needs" aria-labelledby="needs-h" hidden>
+        <h2 id="needs-h">Needs you <span id="needsN" class="pill"></span></h2>
+        <p id="questionsErr" class="muted small" role="status"></p>
+        <p id="gatesErr" class="muted small" role="status"></p>
+        <div class="needgrid">
+          <div id="gatesList"></div>
+          <div id="holdsList"></div>
+          <div id="questionsList"></div>
+          <div id="deploysList"></div>
+          <div id="needsList"></div>
+          <div id="healthList"></div>
+        </div>
+      </section>
+      <p id="needsSay" class="sr" role="status"></p>
+
+      <p id="homeEmpty" class="card homeempty" hidden></p>
+      <div id="homeCols" class="homecols">
+        <section class="card" aria-labelledby="now-h"><h2 id="now-h">Now</h2><ul id="nowList" class="homelist"></ul></section>
+        <section class="card" aria-labelledby="next-h"><h2 id="next-h">Next</h2><ol id="nextList" class="homelist"></ol><a class="more" href="#/board/queue">See the whole queue</a></section>
+        <section class="card" aria-labelledby="done-h"><h2 id="done-h">Done today</h2><ul id="doneList" class="homelist"></ul></section>
+      </div>
     </div>
+  </div>
 
-    <div class="card pondcard home-only reveal" id="pond" aria-labelledby="pond-h">
-      <h2 id="pond-h">Agents in the pond</h2>
-      <div id="agents"></div>
-    </div>
-
-    <div class="card home-only" id="decisions" aria-labelledby="decisions-h">
-      <h2 id="decisions-h">Decisions</h2>
-      <div id="decisionsList"><p class="muted small">No decisions recorded yet.</p></div>
-    </div>
-
-    <div class="projects home-only" id="projects" aria-label="Projects"></div>
-
+  <section id="places">
     <div class="card" style="margin-top:20px" id="projPanel" hidden>
       <div class="row" style="margin-bottom:12px">
         <h2 style="margin:0" id="projTitle"></h2>
@@ -127,42 +143,6 @@
     </div>
   </section>
 
-  <aside class="home-only" aria-label="Secondary">
-    <div class="card idea" aria-labelledby="idea-h">
-      <h2 id="idea-h">Give the team an idea</h2>
-      <div class="row">
-        <select id="ideaProject" aria-label="Project"></select>
-        <input id="newName" placeholder="new project name (lowercase, e.g. habit-tracker)" aria-label="New project name" style="display:none">
-      </div>
-      <div id="newTool" class="toolpick" hidden></div>
-      <textarea id="ideaText" placeholder="Describe what you want. One line is fine: “Add dark mode”. The planner decides the details and splits big ideas into tickets."></textarea>
-      <div class="row">
-        <select id="ideaPriority" class="fit" aria-label="Priority"></select>
-        <label class="small"><input type="checkbox" id="ideaBug"> bug / hotfix</label>
-        <span class="muted small" id="ideaHint"></span>
-        <button class="primary" id="ideaSend">Send idea</button>
-      </div>
-    </div>
-
-    <div class="card" id="sweeps" aria-labelledby="sweeps-h" hidden>
-      <h2 id="sweeps-h">Test sweeps</h2>
-      <div id="sweepsList"></div>
-    </div>
-
-    <div class="card">
-      <h2>What happened</h2>
-      <div class="events" id="events"></div>
-    </div>
-    <div class="card">
-      <h2>Add an existing repository</h2>
-      <div class="idea">
-        <input id="addRepo" placeholder="/home/you/Code/github.com/you/project" aria-label="Repository path">
-        <div id="addDetect" class="small muted" style="margin:6px 0"></div>
-        <div id="addTool" class="toolpick"></div>
-        <div class="row"><label class="fit small muted"><input type="checkbox" id="addMerge" style="width:auto" checked> koi merges by itself</label><button id="addBtn">Add</button></div>
-      </div>
-    </div>
-  </aside>
 </main>
 <footer class="foot"><a href="#/activity">Old pages</a><span id="ver"></span><span id="disk" hidden title="Size of ~/.koi (all of koi's files), updated every 10 minutes"></span></footer>
 

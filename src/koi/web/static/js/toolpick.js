@@ -20,7 +20,7 @@ function syncToolPick(p){ p.local.hidden = p.tool.value !== LOCAL_TOOL; }
 function renderToolPicks(o){
   const t = o.ai_tools; if (!t) return;
   const key = JSON.stringify(t);
-  for (const id of ["addTool","newTool"]){
+  for (const id of ["newTool"]){
     const p = toolPick(id);
     if (p.key===key || document.activeElement===p.tool) continue;  // an open list must not change under the pointer
     p.key = key;
@@ -45,9 +45,4 @@ function toolChoice(id){
 function resetToolPick(id){
   const p = toolPick(id); p.touched = false; p.key = ""; p.model.value = p.url.value = "";
   if (state.overview) renderToolPicks(state.overview);
-}
-// The tools of the host for the "detected" line; the dashboard's own container has none of them.
-function hostTools(own){
-  const t = state.overview && state.overview.ai_tools;
-  return t && t.detected ? t.detected : own;
 }

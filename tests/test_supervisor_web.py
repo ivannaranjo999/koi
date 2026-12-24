@@ -205,7 +205,6 @@ def test_page_uses_inline_svg_koi_not_fish_emoji(web):
     assert "\U0001F41F" not in html  # the fish emoji renders differently per OS
     brand = html[html.index('class="brand"'):html.index("</div>", html.index('class="brand"'))]
     assert "<svg" in brand and 'aria-hidden="true"' in brand
-    assert "FISH_SVG" in html and "pondFish(" in html  # agents in the pond are inline SVG koi
     assert "http://" not in html.replace("http://www.w3.org/2000/svg", "") and "https://" not in html
 
 

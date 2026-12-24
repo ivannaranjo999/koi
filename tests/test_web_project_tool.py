@@ -168,6 +168,6 @@ def test_scan_never_blocks_a_tick_and_runs_every_few_minutes(home, monkeypatch):
 
 def test_both_forms_have_the_picker():
     page = assets.page_source()
-    assert 'id="addTool"' in page and 'id="newTool"' in page
-    assert 'toolChoice("addTool")' in page and 'toolChoice("newTool")' in page
+    assert 'id="newTool"' in page
+    assert 'toolChoice("newTool")' in page
     assert assets.JS_PARTS.index("toolpick.js") < assets.JS_PARTS.index("main.js")
