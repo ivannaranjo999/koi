@@ -101,3 +101,12 @@ def test_api_billing_names_the_api_key(capsys):
     settings.set_value("global_default", None, "billing.mode", "api")
     assert tool("claude") == 0
     assert "ANTHROPIC_API_KEY" in capsys.readouterr().out
+
+
+def test_an_unwritable_config_is_an_error_line_not_a_traceback(capsys, monkeypatch):
+    def fail(*a, **k):
+        raise PermissionError(13, "Permission denied", "koi.yaml")
+
+    monkeypatch.setattr(settings, "set_value", fail)
+    assert tool("codex") == 1
+    assert "Permission denied" in capsys.readouterr().err

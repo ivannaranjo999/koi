@@ -112,7 +112,7 @@ esac
 ANSWERS=/dev/null
 if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then ANSWERS=/dev/tty; fi
 if ! "$KOI_BIN" system tool ${KOI_TOOLS:+"$KOI_TOOLS"} <"$ANSWERS"; then
-  warn "no AI tool was chosen (this koi may be too old for it); run '$KOI system tool' later."
+  warn "no AI tool was chosen (unknown name, see above, or this koi is too old for it); run '$KOI system tool' later."
   KOI_TOOLS=""
 fi
 

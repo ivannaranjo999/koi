@@ -27,7 +27,7 @@ def _image_hint(names: list[str]) -> str:
 def cmd_tool(args) -> int:
     try:
         return _tool(args)
-    except ValueError as e:
+    except (ValueError, OSError) as e:  # OSError: koi.yaml cannot be written
         print(f"koi: {e}", file=sys.stderr)
         return 1
 
