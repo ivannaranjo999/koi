@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import textwrap
 
-from koi import glance, needs, ops, pause as pause_mod, queue, textfmt, times
+from koi import activities, glance, needs, ops, pause as pause_mod, queue, queue_places, textfmt, times
 from koi.textfmt import plain
 from koi.views import events, notes as notes_view, usage as usage_view
 
@@ -46,6 +46,11 @@ def speed_of(cfg, running: int, gate_info, facts, paused: dict | None) -> dict:
     return ops.speed_info(gate_info, running=n, mx=_int(sp.get("max")) or _int(gi.get("max")) or cfg.billing.max_parallel,
                           pause=paused, same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
                           ready=_int(sp.get("ready")), held=sp.get("held"))
+
+
+def _agents(store) -> int:
+    """How many agents run, from the same list as the NOW rows."""
+    return activities.agents((queue.load(store) or {}).get("running") or [])
 
 
 def _pause_word(p: dict | None, until: bool = True) -> str:
@@ -174,7 +179,7 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
 
     snap, wide, uni = queue.load(store), textfmt.width() >= notes_view.WIDE, textfmt.symbols()
     tickets = board.tickets()
-    notes = notes_view.of(snap, tickets, store.active_runs(), alive)
+    notes = notes_view.of(snap, tickets, alive)
     rank = _ls_rank(board.statuses)
     tickets.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.id))
     now = [t for t in tickets if t.id in notes and notes[t.id].symbol == "now"]
@@ -193,9 +198,9 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
         return t.id, t.title, notes_view.stage(t.status), text
 
     running = [row(t) for t in now]
-    for r in queue._g(snap, "running", []) or [] if alive else []:  # work without a ticket, e.g. a deploy
-        if "ticket" in r and not r["ticket"]:
-            running.append(("-", str(r.get("id") or ""), "-", f"{glance.symbol('now', uni)} running"))
+    if alive:
+        running += [("-", name, "-", notes_view.Note("now", "running").text(uni))
+                    for name in queue_places.other_work(snap)]
     groups = [("NOW", running), ("YOU", _you(mine, {t.id: t.title for t in tickets}, wide, uni)),
               ("NEXT", [row(t) for t in coming] + ([("", f"+{more} more: koi ls", "", "")] if more else []))]
     rows = [(label if i == 0 else "", *r) for label, group in groups for i, r in enumerate(group)]
@@ -254,7 +259,7 @@ def render_all(projects: list[tuple], alive: bool, all_open: bool = False, readi
     paused = pause_mod.earliest(pauses)
     claude = next((cfg for cfg, _, _ in projects if _uses_claude(cfg)), None)
     bars = bars_of(claude, reading, facts) if claude else []
-    info = speed_of(projects[0][0], sum(len(s.active_runs()) for _, s, _ in projects), gate_info, facts, paused)
+    info = speed_of(projects[0][0], sum(_agents(s) for _, s, _ in projects), gate_info, facts, paused)
     held = _held(info, alive, paused)
     # the same alert in several projects is about this machine: once, at the top
     common = [a for a in dict.fromkeys(a for w in warned for a in w) if many and sum(a in w for w in warned) > 1]

@@ -93,7 +93,7 @@ def test_running_names_a_limit_the_bars_do_not_show(one):
 
 def test_stopped_runs_nothing(one):
     cfg, store, board = one
-    store.add_run("T-001", "programmer", "opus")
+    store.set("queue", json.dumps({"running": [{"id": "T-001", "ticket": "T-001", "role": "builder", "ai": True}]}))
     lines = status.render(*one, False).splitlines()
     assert lines[:2] == ["koi test  = stopped   agents -- 0/2   needs you 0", "start it: koi up -d"]
     assert any("T-001" in ln and "= stopped" in ln for ln in lines) and "running" not in "\n".join(lines)
@@ -170,6 +170,21 @@ def test_no_tickets(cfg):
 def test_a_deploy_without_a_ticket_runs_now(one):
     one[1].set("queue", json.dumps({"running": [{"id": "deploy-dev", "ticket": None, "role": "deploy"}]}))
     assert re.search(r"NOW +- +deploy-dev +- +> running", status.render(*one, True))
+
+
+def test_the_tables_and_json_agree_on_what_runs(one, monkeypatch, capsys):
+    cfg, store, board = one
+    board.create("Second", status="planned")
+    monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 1)
+    monkeypatch.setattr(cli, "_cfg", lambda args: cfg)
+    store.add_run("T-002", "tester", "opus")  # not in the snapshot: the queue is the one source for what runs
+    store.set("queue", json.dumps({"running": [{"id": "T-001", "ticket": "T-001", "role": "builder", "ai": True}]}))
+    assert cli.main(["ls", "--json"]) == 0
+    noted = {t["id"] for t in json.loads(capsys.readouterr().out) if t["note"].startswith("running")}
+    assert cli.main(["ls"]) == 0
+    shown = {ln.split()[0] for ln in capsys.readouterr().out.splitlines() if "> running" in ln}
+    assert noted == shown == {"T-001"}
+    assert "agents #- 1/2" in status.render(cfg, store, board, True)
 
 
 @pytest.mark.parametrize("kind, message, want", [

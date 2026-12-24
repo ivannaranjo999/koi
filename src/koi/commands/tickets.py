@@ -251,32 +251,20 @@ def _ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
 def _queue_notes(snap: dict | None) -> dict[str, str]:
     """Ticket id -> the `note` of `koi ls --json` (its text is an interface): running, next up, or why it waits.
     The tables show the short words of `views.notes` instead."""
-    from koi import queue as queue_mod
+    from koi import queue as queue_mod, queue_places
 
-    notes: dict[str, str] = {}
-    if not snap:
-        return notes
-    g = queue_mod._g
-    for r in g(snap, "running", []) or []:
-        if g(r, "ticket", g(r, "id")):  # agents come first; work without a ticket (a deploy) has no row here
-            notes.setdefault(str(g(r, "id")), f"running: {g(r, 'role') or '-'}" + (f" ({g(r, 'model')})" if g(r, "model") else ""))
-    for e in g(snap, "next", []) or []:
-        notes.setdefault(str(g(e, "id")), f"next #{g(e, 'rank', '-')}")
-    for grp in g(snap, "waiting", []) or []:
-        code = str(g(grp, "code", ""))
-        for e in g(grp, "entries", []) or []:
-            tid = str(g(e, "id"))
-            if tid in notes:
-                continue
-            reason = next((r for r in g(e, "reasons", []) or [] if g(r, "code") == code), None)
-            info = queue_mod.CODES.get(code)
-            # a gate holds every ticket: its long sentence is printed once above the table, here the short title
-            text = info.title if info and info.group in ("gate", "pause") else (g(reason, "text") if reason else None)
-            if not text and info:
-                text = info.title
-            # a gate holds every ticket: its short title alone ("paused for usage"); else what it waits for
-            notes[tid] = (text or code).lower() if info and info.group in ("gate", "pause") else f"waits: {text or code}"
-    return notes
+    def text(p) -> str:
+        if p.kind == "running":
+            return f"running: {p.role or '-'}" + (f" ({p.model})" if p.model else "")
+        if p.kind == "next":
+            return f"next #{p.rank}"
+        info = queue_mod.CODES.get(p.code)
+        if info and info.group in ("gate", "pause"):  # a gate holds every ticket: its short title alone
+            return (info.title or p.code).lower()
+        own = queue_mod._g(p.reason, "text") if p.reason else None
+        return f"waits: {own or (info.title if info else '') or p.code}"
+
+    return {i: text(p) for i, p in queue_places.places(snap).items() if p.kind != "line"}
 
 
 def _csv(values) -> list[str]:
@@ -330,7 +318,7 @@ def cmd_ls(args) -> int:
         return 0
     if not rows:
         return textfmt.empty("No tickets" + (" match." if statuses or prios or args.bug or parent else "."))
-    print(_ls_table(rows, notes_view.of(snap, rows, store.active_runs(), bool(cli._pid_alive(cfg))), store))
+    print(_ls_table(rows, notes_view.of(snap, rows, bool(cli._pid_alive(cfg))), store))
     return 0
 
 

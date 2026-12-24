@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from koi import gates, glance, queue
+from koi import gates, glance, queue_places
 
 WIDE = 100  # from this many columns on, the tables of docs/glance.md have their wide layout
 _STAGE = {"in_progress": "building", "ready_to_merge": "merge", "needs_human": "-", "paused": "-", "done": "-"}
@@ -37,32 +37,21 @@ def _wait(code: str, reason=None) -> Note:
     return Note("you" if word.startswith("you") else "failed" if word.endswith("failed") else "wait", word)
 
 
-def _of_snapshot(snap: dict | None) -> dict[str, Note]:
-    g, notes = queue._g, {}
-    for r in g(snap, "running", []) or []:
-        if g(r, "ticket", g(r, "id")):
-            notes.setdefault(str(g(r, "id")), Note("now", "running", str(g(r, "role") or "").replace("_", " ")))
-    for e in g(snap, "next", []) or []:
-        rank = g(e, "rank")
-        notes.setdefault(str(g(e, "id")), Note("wait", f"next {rank or '-'}", rank=rank if isinstance(rank, int) else 0))
-    for grp in g(snap, "waiting", []) or []:
-        code = str(g(grp, "code", ""))
-        for e in g(grp, "entries", []) or []:
-            reason = next((r for r in g(e, "reasons", []) or [] if g(r, "code") == code), None)
-            notes.setdefault(str(g(e, "id")), _wait(code, reason))
-    for e in g(snap, "merge_queue", []) or []:  # a ticket of the merge line without a reason of its own
-        now = _NOW_STAGES.get(str(g(e, "stage")))
-        notes.setdefault(str(g(e, "id")), Note("now", now) if now else _wait("merge_lane"))
-    return notes
+def _of_place(p: queue_places.Place) -> Note:
+    if p.kind == "running":
+        return Note("now", "running", p.role.replace("_", " "))
+    if p.kind == "next":
+        return Note("wait", f"next {p.rank or '-'}", rank=p.rank if isinstance(p.rank, int) else 0)
+    if p.kind == "waiting":
+        return _wait(p.code, p.reason)
+    now = _NOW_STAGES.get(p.stage)
+    return Note("now", now) if now else _wait("merge_lane")
 
 
-def of(snap: dict | None, tickets, runs=(), alive: bool = True) -> dict[str, Note]:
-    """Ticket id -> `Note`, from the saved queue snapshot. `runs`: the active runs of the store. A stopped koi
-    (`alive` False) runs nothing, whatever its last snapshot says."""
-    notes = _of_snapshot(snap)
-    for r in runs:
-        if r["role"] != "command":  # a command stage: the snapshot names it by its stage
-            notes[r["ticket_id"]] = Note("now", "running", r["role"])
+def of(snap: dict | None, tickets, alive: bool = True) -> dict[str, Note]:
+    """Ticket id -> `Note`, from the saved queue snapshot, the one source for what runs. A stopped koi (`alive`
+    False) runs nothing, whatever its last snapshot says."""
+    notes = {i: _of_place(p) for i, p in queue_places.places(snap).items()}
     if not alive:
         notes = {i: Note("stop", "stopped") if n.symbol == "now" else n for i, n in notes.items()}
     for t in tickets:
