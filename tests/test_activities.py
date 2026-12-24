@@ -45,7 +45,7 @@ def test_agents_and_command_work_share_one_list_and_are_counted_apart(engine):
     assert any(ln.split()[:4] == [b.id, "check", "no", "AI"] for ln in text.splitlines())
     assert "ID" in text and "KIND" in text
     assert cli._queue_notes(snap)[b.id] == "running: check (no AI)"
-    assert "running: check (no AI)" in status_view.in_flight(e.cfg, e.store, e.board)
+    assert "> running check" in status_view.work(e.store, e.board, [], True)
 
 
 def test_a_command_stage_of_any_name_is_its_own_kind(engine):
@@ -61,8 +61,8 @@ def test_a_command_stage_of_any_name_is_its_own_kind(engine):
     snap = _snap(e)
     assert snap["now"]["agents_used"] == 0 and snap["now"]["work"] == {"smoke_test": 1}
     assert activities.badges(snap["running"])[t.id]["label"] == "smoke test"
-    note = status_view.in_flight(e.cfg, e.store, e.board)
-    assert "running: smoke_test (no AI)" in note and "running: command" not in note
+    note = status_view.work(e.store, e.board, [], True)
+    assert "> running smoke test" in note and "running command" not in note
 
 
 def test_every_background_job_is_listed_even_an_unknown_one(engine):
