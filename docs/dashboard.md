@@ -44,8 +44,9 @@ project is there. While koi is not running the page cannot know the tools and pr
 
 **Board** shows what koi is doing and why, in three tabs:
 
-- **Board**: one column per stage, sorted by priority. A card says why it waits; a green badge is a running agent, a
-  blue one work without AI. Dropped tickets are hidden; **Show dropped tickets** adds their column. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
+- **Board**: one column per stage, sorted by priority. A green badge is a running agent, a blue one
+  work without AI and its time (`full tests · no AI · 4 min`); a card that waits says for what (`waiting · paced`,
+  `waiting for a free slot`), with the full reason in the ticket view. Dropped tickets are hidden; **Show dropped tickets** adds their column. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
 - **Dependencies**: what must be done first. The longest chain of open work is marked *critical*.
 - **Queue**: what runs, the merge queue, what is next, and what waits, grouped by reason ([the queue](queue.md)).
 

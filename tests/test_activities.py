@@ -1,5 +1,6 @@
 """One list of what runs now, AI agents and work without AI, for the queue, the cards and koi status (T-441)."""
 
+import datetime as dt
 import json
 import threading
 
@@ -45,7 +46,8 @@ def test_agents_and_command_work_share_one_list_and_are_counted_apart(engine):
     assert any(ln.split()[:4] == [b.id, "check", "no", "AI"] for ln in text.splitlines())
     assert "ID" in text and "KIND" in text
     assert cli._queue_notes(snap)[b.id] == "running: check (no AI)"
-    assert "> running check" in status_view.work(e.store, e.board, [], True)
+    assert "> full tests" in status_view.work(e.store, e.board, [], True)
+    assert snap["running"][1]["label"] == "full tests · no AI" and snap["running"][0]["label"] is None
 
 
 def test_a_command_stage_of_any_name_is_its_own_kind(engine):
@@ -60,9 +62,9 @@ def test_a_command_stage_of_any_name_is_its_own_kind(engine):
     _run(e, t.id, "command", None)
     snap = _snap(e)
     assert snap["now"]["agents_used"] == 0 and snap["now"]["work"] == {"smoke_test": 1}
-    assert activities.badges(snap["running"])[t.id]["label"] == "smoke test"
+    assert activities.badges(snap["running"])[t.id]["label"] == "command stage: smoke test · no AI"
     note = status_view.work(e.store, e.board, [], True)
-    assert "> running smoke test" in note and "running command" not in note
+    assert "> command stage: smoke test, no AI, " in note and "running command" not in note
 
 
 def test_every_background_job_is_listed_even_an_unknown_one(engine):
@@ -74,8 +76,8 @@ def test_every_background_job_is_listed_even_an_unknown_one(engine):
     e.block(f"rules:{ids[2]}", ids[2])
     e.block("mcp:figma", ids[2])  # a server check is no work on the ticket
     kinds = {(r["ticket_id"], r["role"], r["doing"]) for r in e.activities()}
-    assert kinds == {(ids[0], "refresh", "updating branch"), (ids[1], "brand_new", "brand new"),
-                     (ids[2], "merge", "merging"), (None, "mcp check", "mcp check")}
+    assert kinds == {(ids[0], "refresh", "refreshing branch"), (ids[1], "brand_new", "brand new"),
+                     (ids[2], "merge", "resolving conflicts (rules)"), (None, "mcp check", "mcp check")}
 
 
 def test_a_job_that_waits_for_a_worker_does_not_run(engine):
@@ -93,6 +95,7 @@ def test_tickets_that_ship_together_are_one_merge(engine):
     e._merges[a] = {"kind": "merge", "ticket": a, "members": [a, b], "ws": e.cfg.runs_dir / "merge-x"}
     e.block(f"merge:{a}", a)
     rows = e.activities()
+    assert {r["doing"] for r in rows} == {"merge tests"}
     assert [r["ticket_id"] for r in rows] == [a, b] and activities.work(rows) == {"merge": 1}
 
 
@@ -154,7 +157,7 @@ def test_the_count_stands_before_the_limit_and_plurals():
 
 def test_a_snapshot_of_an_older_koi_still_reads():
     old = [{"id": "T-1", "role": "check", "model": "no AI"}, {"id": "T-2", "role": "tester", "model": "opus"}]
-    assert activities.badges(old) == {"T-1": {"kind": "check", "label": "check", "since": None}}
+    assert activities.badges(old) == {"T-1": {"kind": "check", "label": "full tests · no AI", "since": None}}
     assert activities.badges(None) == {}
     assert cli._queue_notes({"running": old}) == {"T-1": "running: check (no AI)", "T-2": "running: tester (opus)"}
 
@@ -168,8 +171,37 @@ def test_cards_get_the_badge_only_while_koi_runs(engine, monkeypatch, alive):
     monkeypatch.setattr(api_board.common, "load_project", lambda name: e.cfg)
     monkeypatch.setattr(api_board, "read_state", lambda: {"supervisor": {"running": alive}})
     row = next(r for r in api_board.project_detail(e.cfg.name)["tickets"] if r["id"] == t.id)
-    assert (row["work"] or {}).get("label") == ("check" if alive else None)
-    assert row["run"] is None
+    assert (row["work"] or {}).get("label") == ("full tests · no AI" if alive else None)
+    assert row["run"] is None and row["wait"] is None
+    monkeypatch.setattr(api_board, "_part", lambda warnings, what, fn, empty: empty)
+    assert api_board.ticket_detail(e.cfg.name, t.id)["work"] == row["work"]  # the ticket view says the same
+
+
+def test_a_card_that_waits_says_for_what(engine, monkeypatch):
+    e = engine
+    ids = [e.board.create(n, status=s).id for n, s in (("A", "planned"), ("B", "planned"), ("C", "needs_human"))]
+    e.store.set("queue", json.dumps({"next": [{"id": ids[0]}], "waiting": [
+        {"code": "usage_slow", "entries": [{"id": ids[1], "reasons": [{"code": "usage_slow", "text": "Session pacing"}]}]},
+        {"code": "status:needs_human", "entries": [{"id": ids[2]}]}]}))
+    monkeypatch.setattr(api_board.common, "load_project", lambda name: e.cfg)
+
+    def waits(alive):
+        monkeypatch.setattr(api_board, "read_state", lambda: {"supervisor": {"running": alive}})
+        return {r["id"]: r["wait"] for r in api_board.project_detail(e.cfg.name)["tickets"]}
+
+    assert waits(True) == {ids[0]: {"label": "waiting for a free slot", "why": ""},
+                           ids[1]: {"label": "waiting · paced", "why": "Session pacing"}, ids[2]: None}
+    assert set(waits(False).values()) == {None}
+    _run(e, ids[1], "programmer")  # started since the snapshot was written
+    assert waits(True)[ids[1]] is None
+
+
+def test_the_terminal_label_has_the_time_and_plain_ascii():
+    since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=4, seconds=5)).isoformat()
+    row = activities.row("check:T-1", "check", "T-1", since=since)
+    assert activities.label_for(row) == "full tests · no AI · 4 min"
+    assert activities.label_for(row, unicode=False) == "full tests, no AI, 4 min"
+    assert activities.label_for({**row, "since": None}) == "full tests · no AI"
 
 
 def test_a_command_run_has_no_role_and_model_tag():

@@ -43,7 +43,7 @@ def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
     reasons = [r for r in entry.get("reasons") or [] if isinstance(r, dict) and _still_true(r, t)]
     agent = place == "running" and activities.is_ai(entry)
     if place == "running" and (alive or agent):  # without koi only an agent's run goes on; other work ended with it
-        word = f"running {entry.get('role') or ''}".strip() if agent else str(entry.get("doing") or "running")
+        word = f"running {entry.get('role') or ''}".strip() if agent else activities.label_for(entry, symbols())
         return State("running", "now", word, reasons, mine)
     if t.status == "paused":
         return State("paused", "off", "paused", needs=mine)

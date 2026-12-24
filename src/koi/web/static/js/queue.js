@@ -32,12 +32,6 @@ function qRow(name, e, lead, ...after){
       ...(e.tags||[]).map(t=>el("span",{class:"tag"}, t)), ...after),
     el("div",{class:"qdet"}, ...qDetail(e)));
 }
-// Ticket id -> the text of the first reason it waits, for the one line on its board card.
-function queueWhys(snap){
-  const out = new Map();
-  for (const g of (snap && snap.waiting) || []) for (const e of g.entries||[]){ const r = (e.reasons||[])[0]; if (r) out.set(e.id, qText(r)); }
-  return out;
-}
 const qWaits = (ids)=> ids.length ? "Waits for "+ids.join(", ") : "";
 // One ticket in line for the full check or the merge (T-446). Its own data-id: the ticket also has a row in another section.
 function qMergeRow(name, e){
@@ -79,7 +73,8 @@ function renderQueue(name, snap){
   const run = snap.running||[], nxt = snap.next||[], wait = snap.waiting||[];
   const sec1 = el("section",{class:"qsec"}, el("h3",{}, "Running now"));
   if (!run.length) sec1.append(el("p",{class:"muted small"}, "none"));
-  for (const e of run) sec1.append(qRow(name, e, null, el("span",{class:"tag"+(e.ai===false?" work":"")}, e.model||"no AI"), e.since ? relEl(e.since) : null));
+  for (const e of run) sec1.append(e.label ? qRow(name, {...e, role:null}, null, workTag(e))
+    : qRow(name, e, null, el("span",{class:"tag"}, e.model||"no AI"), e.since ? relEl(e.since) : null));
   secs.append(sec1);
   if (Array.isArray(snap.merge_queue)){  // missing in a snapshot of an older koi
     const secM = el("section",{class:"qsec qmerge"}, el("h3",{}, "Merge queue"));

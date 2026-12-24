@@ -109,7 +109,7 @@ def test_a_command_stage_is_no_agent(one):
     facts = {"running": 2, "max": 2, "windows": windows("ok")}
     out = status.render(*one, True, speed=facts)
     assert out.splitlines()[0] == "koi test  * running   agents #- 1/2 1 check   needs you 0"
-    assert out.count("> running") == 2
+    assert out.count("> running") == 1 and "> full tests, no AI" in out
     runs(store, CHECK)
     assert "agents -- 0/2 1 check" in status.render(*one, True, speed=facts)
     runs(store, AGENT, {**AGENT, "id": "T-002", "ticket": "T-002"})  # newer than the facts: no word beside 2/2

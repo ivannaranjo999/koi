@@ -203,7 +203,7 @@ def _running_rows(by_id: dict, rows: list[dict], reasons_of) -> list[dict[str, A
         kind = r.get("role")
         out.append({"id": tid or r.get("name"), "ticket": tid, "title": t.title if t else "",
                     "status": t.status if t else "", "role": kind, "doing": r.get("doing") or activities.doing(str(kind)),
-                    "ai": ai, "activity": r.get("key"), "model": r.get("model") or "no AI", "since": r.get("since"),
+                    "label": None if ai else activities.label(r), "ai": ai, "activity": r.get("key"), "model": r.get("model") or "no AI", "since": r.get("since"),
                     "rank": None, "tags": [], "key": {}, "lost_to": None, "reasons": reasons_of(tid) if tid else []})
     return out
 
