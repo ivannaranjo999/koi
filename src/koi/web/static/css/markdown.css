@@ -1,0 +1,31 @@
+/* ---------- markdown reader (T-189): .md holds what mdView() builds; code marks also show in questions ---------- */
+.md{line-height:1.55;overflow-wrap:anywhere;min-width:0;max-width:80ch}
+.md>:first-child{margin-top:0}
+.md>:last-child{margin-bottom:0}
+.md p,.md ul,.md ol,.md blockquote,.md .mdtable,.md pre{margin:0 0 var(--sp-3)}
+.md h3,.md h4,.md h5,.md h6,.sheet .sec .md h3{margin:var(--sp-5) 0 var(--sp-2);line-height:1.3;font-weight:650;color:var(--text)}
+.sheet .sec .md>:first-child{margin-top:0}
+.sheet .sec .md .mdh1{font-size:19px}
+.md .mdh2{font-size:var(--fs-lg);padding-bottom:var(--sp-1);border-bottom:1px solid var(--line-soft)}
+.md .mdh3{font-size:15px}
+.md .mdh4,.md .mdh5,.md .mdh6{font-size:var(--fs-md);color:var(--muted)}
+.md ul,.md ol{padding-left:22px}
+.md li{margin:var(--sp-1) 0}
+.md li p,.md li ul,.md li ol{margin:0 0 var(--sp-1)}
+.md li::marker{color:var(--koi-ink)}
+.md li.task{list-style:none;display:flex;gap:var(--sp-2);margin-left:-22px}
+.md li.task>div{min-width:0;flex:1}
+.mdbox{flex:none;width:16px;height:16px;margin-top:3px;border:1px solid var(--muted);border-radius:4px;font-size:12px;line-height:14px;text-align:center;font-weight:700}
+.mdbox.on{color:var(--ok);border-color:var(--ok);background:var(--ok-bg)}
+.md code,.about code,.qtext code,.why code,.blocked code,.checklist code{font:.9em/1.45 var(--mono);background:var(--code);border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.md pre code{font:inherit;background:none;border:0;padding:0}
+.md blockquote{border-left:3px solid var(--koi);padding:2px 0 2px var(--sp-3);color:var(--muted)}
+.md blockquote>:last-child{margin-bottom:0}
+.md hr{border:0;border-top:1px solid var(--line);margin:var(--sp-4) 0}
+.md .mdtable{overflow-x:auto;max-width:100%}
+.md .mdtable table{width:auto;min-width:50%;font-size:13px}
+.md .mdtable td,.md .mdtable th{padding:6px 10px;border:1px solid var(--line-soft);vertical-align:top;overflow-wrap:normal}
+.md .mdtable code{overflow-wrap:normal}
+.md .mdtable th{background:var(--panel);color:var(--text);font-weight:600}
+.md pre:focus-visible,.md .mdtable:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.prooffile .md{border:1px solid var(--line);border-radius:var(--r-sm);padding:var(--sp-3);max-height:480px;overflow:auto;max-width:none}

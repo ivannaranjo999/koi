@@ -222,10 +222,20 @@ def summary(run, feed: Feed, now: dt.datetime | None = None) -> dict:
     return {"phase": phase, "facts": facts}
 
 
-def render(feed: Feed) -> str:
-    """The feed for a terminal: the agent's words from the margin, its steps below them, `!` before what went wrong."""
+def note(feed: Feed, run_id: int, earlier: int = 0) -> str:
+    """What to say about the lines that are not shown: there are none yet, or `earlier` ones were left out."""
     if not feed.items:
         return "Nothing to show yet."
+    if not earlier:
+        return ""
+    lines = "1 earlier line is" if earlier == 1 else f"{earlier} earlier lines are"
+    return f"{lines} not shown here; koi logs {run_id} prints all."
+
+
+def render(feed: Feed, run_id: int) -> str:
+    """The feed for a terminal: the agent's words from the margin, its steps below them, `!` before what went wrong."""
+    if not feed.items:
+        return note(feed, run_id)
     width, out = max(40, textfmt.width()), []
     for item in feed.items:
         row = item.row()

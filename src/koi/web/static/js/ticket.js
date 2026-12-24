@@ -1,9 +1,15 @@
 // ---- Ticket view (T-480): title, a short description, one sentence on where it is and why it waits,
 // what it needs from you, proof and actions. Everything else is built only when "Details" is opened.
 // Ticket text, reasons and questions come from agents: they only go in through el() as text nodes.
-const clip = (text, max)=> text.length<=max ? text : text.slice(0, max).replace(/\s+\S*$/,"")+"…";
+// Shortened text keeps no half of a bold or code mark, so mdInline does not show it as raw text.
+function clip(text, max){
+  if (text.length<=max) return text;
+  let s = text.slice(0, max).replace(/\s+\S*$/,"");
+  for (const mark of ["`","**"]) if (s.split(mark).length%2===0){ const at = s.lastIndexOf(mark); s = s.slice(0, at)+s.slice(at+mark.length); }
+  return s+"…";
+}
 
-// The first paragraph under "## Goal", or else the first paragraph of the text, without markdown marks.
+// The first paragraph under "## Goal", or else the first paragraph of the text (markdown, for mdInline).
 function shortAbout(body){
   const lines = String(body||"").split("\n");
   const goal = lines.findIndex(l=>/^#+\s*goal\b/i.test(l));
@@ -13,7 +19,7 @@ function shortAbout(body){
     if (!l || l.startsWith("#") || l.startsWith("```")){ if (out.length) break; continue; }
     out.push(l.replace(/^([-*]|\d+\.)\s+/,""));
   }
-  return clip(out.join(" ").replace(/\*\*|`/g,""), 280);
+  return clip(out.join(" "), 280);
 }
 
 // The queue's row for this ticket: {list, entry}, or null when the queue says nothing about it.
@@ -33,7 +39,7 @@ function whereSentence(t, snap){
   if (t.waiting_since) return nextStepText(t);
   if (t.status==="needs_human"){
     const why = t.blocked && t.blocked.reason;
-    return why ? timeNodes("It stopped and waits for you: "+clip(why, 200)) : ["It stopped and waits for you."];
+    return why ? mdInline("It stopped and waits for you: "+clip(why, 200)) : ["It stopped and waits for you."];
   }
   if (t.status==="split"){
     const n = /\((\d+ of \d+ done)\)/.exec(t.split_summary||"");
@@ -69,8 +75,8 @@ function ticketNeed(t, base){
   };
   ans.addEventListener("keydown", e=>{ if (e.key==="Enter" && (e.ctrlKey||e.metaKey)) send(); });
   return [el("div",{class:"blocked"}, el("h3",{},"Needs your decision"),
-    b.reason && b.reason.length>200 ? el("p",{}, b.reason) : null,
-    b.questions.length ? el("ul",{}, ...b.questions.map(q=>el("li",{}, q))) : null,
+    b.reason && b.reason.length>200 ? el("p",{}, ...mdInline(b.reason)) : null,
+    b.questions.length ? el("ul",{}, ...b.questions.map(q=>el("li",{}, ...mdInline(q)))) : null,
     el("p",{class:"muted small"}, `Your answer goes to the agents as a note and the ticket continues from ${b.return_to||"planned"}.`),
     el("label",{for:"blockedAnswer"},"Your answer"), ans,
     el("div",{class:"row"}, el("button",{type:"button",class:"fit primary",onclick:send},"Send answer & continue"))), asked];
@@ -105,7 +111,7 @@ function ticketDetails(t, project){
   const dl = el("dl",{class:"muted small"}, ...[["Ticket id",t.id],["Project",project],["Status key",t.status],...ticketSummaryItems(t).filter(i=>i[2]!=="status").map(i=>[i[0],i[1]])]
     .flatMap(([k,v])=>[el("dt",{},k), el("dd",{}, v)]));
   return [
-    sec("Full text", body ? el("pre",{}, body) : el("p",{class:"muted"},"No description yet."), t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null),
+    sec("Full text", body ? mdView(body) : el("p",{class:"muted"},"No description yet."), t.split_summary ? el("p",{class:"muted"}, t.split_summary) : null),
     sec("Status",
       el("div",{class:"tags"}, el("span",{class:"pill "+t.status}, t.status), el("span",{class:"tag"}, t.kind||"feature"), t.complexity?el("span",{class:"tag"},t.complexity):null, t.risk==="sensitive"?el("span",{class:"tag warn"},"sensitive"):null, prioTag(t)),
       ...Object.entries(t.shares_with||{}).map(([o,f])=>el("p",{class:"muted"}, `shares ${f.join(", ")} with ${o} (will merge)`)),
@@ -114,7 +120,7 @@ function ticketDetails(t, project){
       (t.decisions||[]).length ? decisionList(t.decisions) : el("p",{class:"muted small"},"No decisions recorded for this ticket yet.")),
     sec("Runs", t.runs.length ? el("div",{class:"scrollx"}, runs) : el("p",{class:"muted small"},"No runs yet.")),
     sec(`Handoffs (${t.handoffs.length})`,
-      ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), el("pre",{}, h.text)))),
+      ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), mdView(h.text)))),
     sec("Cost", el("div",{class:"tags"}, el("span",{class:"tag"}, money(t.cost)))),
     sec("Code",
       el("div",{class:"tags"}, t.branch?el("span",{class:"tag"}, t.branch):el("span",{class:"muted small"},"No branch yet."), t.pr?prLink(t.pr,"pull request"):null),
@@ -143,7 +149,7 @@ async function openTicket(project, id, {details=false}={}){
     el("summary",{},"Details"), more);
   fill($("#dBody"),
     el("p",{class:"why"}, ...whereSentence(t, snap)),
-    el("p",{class:"about"}, shortAbout(body) || "No description yet."),
+    el("p",{class:"about"}, ...mdInline(shortAbout(body) || "No description yet.")),
     requestedBy(t.requested_by),
     watchButton(project, t.run),
     need.length ? sec("What it needs from you", ...need) : null,
@@ -169,7 +175,12 @@ async function loadProof(project, id, box){
         fetch(url(f)).then(async res=>{
           if (!res.ok) throw new Error(res.statusText);
           const lines = (await res.text()).replace(/\n$/,"").split("\n");
-          pre.textContent = lines.slice(0,PROOF_LINES).join("\n") + (lines.length>PROOF_LINES ? `\n[… ${lines.length-PROOF_LINES} more lines]` : "");
+          const shown = lines.slice(0,PROOF_LINES).join("\n"), rest = lines.length>PROOF_LINES ? `[… ${lines.length-PROOF_LINES} more lines]` : "";
+          if (!/\.md$/i.test(f.name)){ pre.textContent = shown + (rest && "\n"+rest); return; }
+          const doc = mdView(shown);
+          if (rest) doc.append(el("p",{class:"muted small"}, rest));
+          doc.tabIndex = 0; doc.setAttribute("role","group"); doc.setAttribute("aria-label", f.name);
+          pre.replaceWith(doc);
         }).catch(()=>{ pre.textContent = "Could not load this file."; });
         return el("div",{class:"prooffile"}, el("div",{class:"proofname"}, el("span",{}, f.name), link(f, "open")), pre);
       })];

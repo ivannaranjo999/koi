@@ -3,7 +3,7 @@
 const FEED_EVERY = 3000;  // ms between two looks at a running agent
 
 function feedRow(i){
-  if (i.kind==="say") return el("li",{class:"say"}, i.text);
+  if (i.kind==="say") return el("li",{class:"say"}, ...mdInline(i.text));
   const line = [el("span",{class:"what"}, i.text, i.pending ? "…" : null), i.why ? el("span",{class:"errwhy"}, i.why) : null];
   const cls = `${i.kind}${i.error?" err":""}${i.pending?" now":""}`;
   if (!i.details.length) return el("li",{class:cls}, ...line);
@@ -72,7 +72,7 @@ function openRun(project, r){
       if (phase.textContent!==d.phase) phase.textContent = d.phase;  // read out only when it changes
       phase.classList.toggle("live", running);
       fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)));
-      note.textContent = !d.items.length ? "Nothing to show yet." : d.earlier ? `${d.earlier} earlier lines are not shown here; koi logs ${r.id} prints all.` : "";
+      note.textContent = d.note;
       drawFeed(list, d.items);
       if (t && pre.textContent!==t.text) pre.textContent = t.text;
       if (stick) toEnd();

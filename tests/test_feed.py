@@ -8,6 +8,7 @@ import pytest
 
 from koi import cli, config as config_mod, feed, feed_shell, feed_words, projects
 from koi.store import Store
+from koi.web import assets
 
 STREAMS = Path(__file__).parent / "fixtures" / "streams"
 LINES = (STREAMS / "claude.jsonl").read_text().splitlines()
@@ -84,7 +85,7 @@ def test_odd_events_and_a_missing_file_do_not_raise(tmp_path):
            {"type": "error", "message": "boom"}]
     assert rows(write(tmp_path, *odd))[-1]["why"] == "boom"
     empty = feed.read(tmp_path / "none.jsonl")
-    assert (empty.phase, feed.render(empty)) == ("Starting", "Nothing to show yet.")
+    assert (empty.phase, feed.render(empty, 7)) == ("Starting", "Nothing to show yet.")
 
 
 def test_steps_of_a_helper_agent_stay_behind_its_own_line(tmp_path):
@@ -156,7 +157,7 @@ def test_dashboard_feed(run):
 
     rid, store, out = run
     got = server.run_feed("demo", rid)
-    assert got["running"] and got["phase"] == "Writing the handoff" and got["earlier"] == 0
+    assert got["running"] and got["phase"] == "Writing the handoff" and got["note"] == ""
     assert dict(got["facts"])["Ticket"] == "T-012"
     store.update_run(rid, status="finished", cost_usd=0.42)
     done = server.run_feed("demo", rid)
@@ -172,4 +173,17 @@ def test_dashboard_feed_keeps_the_newest_lines(run, monkeypatch):
 
     monkeypatch.setattr(api_activity, "FEED_ITEMS", 2)
     got = api_activity.run_feed("demo", run[0])
-    assert [i["text"] for i in got["items"]][-1] == "Edited handoff.md (+2 -0)" and got["earlier"] == 11
+    assert [i["text"] for i in got["items"]][-1] == "Edited handoff.md (+2 -0)"
+    assert got["note"] == f"11 earlier lines are not shown here; koi logs {run[0]} prints all."
+
+
+def test_the_note_is_the_same_text_for_the_page_and_the_terminal(run):
+    from koi.web import api_activity
+
+    rid, _, out = run
+    assert feed.note(feed.read(out / "stream.jsonl"), rid, 1).startswith("1 earlier line is not shown here;")
+    (out / "stream.jsonl").unlink()
+    got = api_activity.run_feed("demo", rid)
+    assert got["items"] == [] and got["note"] == feed.render(feed.Feed(), rid) == "Nothing to show yet."
+    script = (assets.JS_DIR / "runfeed.js").read_text()
+    assert "note.textContent = d.note;" in script and "earlier line" not in script and "Nothing to show" not in script

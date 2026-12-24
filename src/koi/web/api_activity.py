@@ -87,8 +87,9 @@ def run_feed(name: str, run_id: int) -> dict:
     r, path = _run_stream(name, run_id)
     running = r["status"] == "running"
     shown = feed.read(path, running)
+    earlier = max(0, len(shown.items) - FEED_ITEMS)
     return {**feed.summary(r, shown), "running": running, "items": [i.row() for i in shown.items[-FEED_ITEMS:]],
-            "earlier": max(0, len(shown.items) - FEED_ITEMS)}
+            "note": feed.note(shown, run_id, earlier)}
 
 
 def transcript(name: str, run_id: int) -> dict:
