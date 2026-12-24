@@ -3,9 +3,13 @@
 ## Unreleased
 
 - Draft design of an at-a-glance look (symbols, bars, short words) in docs/glance.md, waiting for the owner's OK; no output changes yet (T-485).
+## v0.11.1 (2026-12-24)
+- Every ticket in Needs you now shows in `koi todo` (also `-v` and the new `--json`), `koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you, with the reason (an agent's question, too many failures, a conflict, a used-up budget) and the command that lets it go on, mostly `koi retry T-3 --note "your answer"`. Before, `koi todo` and `koi status` could say that nothing needs you while a ticket waited. All places use one list, so their counts are the same; the count now also includes questions that go on with their default, and DATA rows (T-499).
+
+- Data from other machines (`data.remote`): `koi job ls|show|run data-<source>` shows when each source was fetched and fetches it now. A failed fetch sends one message and is a `DATA F-<source>` row in `koi todo`, `koi status` and the dashboard (Fetch again, Dismiss), and `koi doctor` warns about failed or old fetches, copies that are too large, and `ssh` without `BatchMode=yes` (docs/data.md) (T-498).
+
 ## v0.11.0 (2026-12-24)
 
-- Every ticket in Needs you now shows in `koi todo` (also `-v` and the new `--json`), `koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you, with the reason (an agent's question, too many failures, a conflict, a used-up budget) and the command that lets it go on, mostly `koi retry T-3 --note "your answer"`. Before, `koi todo` and `koi status` could say that nothing needs you while a ticket waited. All places use one list, so their counts are the same; the count now also includes questions that go on with their default, and DATA rows (T-499).
 
 - Pictures in the kAI panel: click (or tap) the path of an agent's screenshot and it opens over the page, with the other pictures of that run one arrow key away.
 

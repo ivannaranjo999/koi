@@ -10,7 +10,7 @@ import sys
 
 import pytest
 
-from koi import cli, config as config_mod, doctor, projects, textfmt, usage
+from koi import cli, config as config_mod, doctor, projects, remote_data, remote_data_config, textfmt, usage
 from koi.board import Board
 from koi.store import Store
 
@@ -55,6 +55,12 @@ def proj(repo, monkeypatch, tmp_path):
     st.decision("model", "sonnet", "learned: sonnet 80% best", ticket_id="T-002")
     st.decision("release", "wait", "nothing to release")
     st.event("merged", "T-003 merged into koi/dev", "T-003")
+    sources = remote_data_config.parse({"stats": {"run": "true"}})
+    load = config_mod.load
+    monkeypatch.setattr(config_mod, "load", lambda *a, **k: (c := load(*a, **k), setattr(c, "remote_data", sources))[0])
+    failure = {"result": "exit code 3", "output": "no such host \u2026", "finished": "2026-12-23T10:00:00+00:00"}
+    remote_data.save(st, "stats", {"state": "failed", "open": True, "started": failure["finished"], "failure": failure,
+                                   "fetched": "2026-12-20T10:00:00+00:00", **failure})
     return cfg
 
 
@@ -62,7 +68,7 @@ COMMANDS = [
     [], ["status"], ["status", "-a"], ["ls"], ["ls", "-a"], ["ls", "--queue"], ["queue"],
     ["show", "T-002"], ["show", "release"], ["why", "T-002"], ["logs", "1"], ["logs", "T-002"],
     ["cost"], ["cost", "-a"], ["cost", "--overhead"], ["models"], ["models", "-a"], ["usage"], ["usage", "--full"],
-    ["digest"], ["doctor"], ["job", "ls"], ["job", "show", "selfcheck"], ["skill", "ls"], ["mcp", "ls"],
+    ["digest"], ["doctor"], ["job", "ls"], ["job", "show", "selfcheck"], ["job", "show", "data-stats"], ["todo", "show", "DATA", "F-stats"], ["skill", "ls"], ["mcp", "ls"],
     ["mcp", "status"], ["mcp", "usage"], ["project", "ls"], ["todo"], ["todo", "-v"], ["config", "ls"],
     ["role", "ls"], ["workflow", "show"], ["dash", "devices"], ["-h"], ["ls", "-h"], ["show", "-h"], ["chat"], ["chat", "-h"],
 ]
