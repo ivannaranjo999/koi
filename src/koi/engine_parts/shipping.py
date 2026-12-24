@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from koi import coauthor, conflicts, gitops
-from koi.board import Ticket
+from koi.board import CLOSED, Ticket
 from koi.engine_parts.common import _pr_body
 
 
@@ -37,7 +37,7 @@ class ShippingMixin:
         state = self._pairs_state()
         if not state:
             return []
-        open_ids = {t.id for t in self.board.tickets() if t.status != "done"}
+        open_ids = {t.id for t in self.board.tickets() if t.status not in CLOSED}
         kept = conflicts.prune_pairs(state, open_ids)
         if kept != state:
             self.store.set("conflict_pairs", json.dumps(kept) if kept else None)
@@ -58,7 +58,7 @@ class ShippingMixin:
                 implicit.setdefault(b, set()).add(a)
         while todo:
             cur = todo.pop()
-            links = (set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with}
+            links = (set(tickets[cur].ships_with) | {x.id for x in tickets.values() if cur in x.ships_with and x.status != "dropped"}
                      | implicit.get(cur, set()))
             for pid in links - seen:
                 seen.add(pid)

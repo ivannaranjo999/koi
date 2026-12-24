@@ -13,7 +13,7 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parent / "static"
 CSS_DIR = STATIC / "css"
 JS_DIR = STATIC / "js"
-JS_PARTS = ["core.js", "markdown.js", "glance.js", "speed.js", "lists.js", "home.js", "needs.js", "ruleneed.js", "deps.js", "queue.js", "board.js", "ticket.js", "data.js", "questions.js", "gates.js", "holds.js", "pictures.js", "kai.js", "phone.js", "shell.js", "toolpick.js", "main.js"]
+JS_PARTS = ["core.js", "markdown.js", "glance.js", "speed.js", "lists.js", "home.js", "needs.js", "ruleneed.js", "deps.js", "queue.js", "board.js", "ticket.js", "drop.js", "data.js", "questions.js", "gates.js", "holds.js", "pictures.js", "kai.js", "phone.js", "shell.js", "toolpick.js", "main.js"]
 CSS_PARTS = ["tokens.css", "base.css", "components.css", "glance.css", "views.css", "board.css", "ticket.css", "markdown.css", "home.css", "shell.css", "kai.css"]
 
 VENDOR_DIR = STATIC / "vendor"

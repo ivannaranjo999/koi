@@ -13,6 +13,7 @@ from koi.web import common
 from koi.web.common import ApiError, _text
 from koi.web.api_activity import resolve_action
 from koi.web.api_data import data_action
+from koi.web.api_drop import PATH as DROP_PATH, drop_action
 from koi.web.api_gates import gate_action
 from koi.web.api_kai import open_kai
 from koi.web.api_questions import answer_action
@@ -120,6 +121,8 @@ def post_action(path: str, body: dict) -> dict:
         except KeyError:
             raise ApiError(HTTPStatus.NOT_FOUND, "no such ticket")
         return {"ok": True, "message": msg}
+    if m := DROP_PATH.fullmatch(path):
+        return drop_action(m.group(1), m.group(2), m.group(3), body)
     m = re.fullmatch(r"/api/projects/([^/]+)/stop", path)
     if m:
         common.load_project(m.group(1))

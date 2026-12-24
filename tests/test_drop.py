@@ -1,0 +1,257 @@
+"""Drop a ticket: "we will not do this" (T-201). Hidden, recoverable, and nothing waits for it forever."""
+
+import json
+
+import pytest
+
+from koi import autoideas, drop_ops, dropped, gitclean, needs, ops
+from koi.board import HUMAN_STATUS
+from koi.cli import main
+from koi.store import Store
+from koi.views import cost, why
+from koi.web import common
+from koi.web.api_actions import post_action
+from koi.web.api_activity import actions_view
+from koi.web.api_board import project_detail, ticket_detail
+from koi.web.common import ApiError
+
+from conftest import git
+from engine_helpers import _planned, make_engine
+from test_person_stop import engine as running_engine
+
+
+def drop(e, tid, reason="nobody needs it", parts=False):
+    return drop_ops.drop(e.store, e.board, tid, reason, parts)
+
+
+@pytest.fixture
+def e(cfg):
+    return make_engine(cfg, lambda role, spec: None)
+
+
+def split(e, n=2):
+    p = e.board.create("Parent", status="split")
+    return p, [e.board.create(f"Part {i}", status="planned", parent=p.id) for i in range(n)]
+
+
+def test_drop_stops_the_agent_and_keeps_its_work_as_a_tag(cfg):
+    e = running_engine(cfg)
+    t = _planned(e)
+    e.tick()
+    run = e.store.active_runs()[0]
+    branch = e.board.get(t.id).meta["branch"]
+    msg, ids = drop(e, t.id)
+    assert ids == [t.id] and msg == f"{t.id} dropped"
+    e.tick(); e.tick()
+    t = e.board.get(t.id)
+    assert e.runner.stopped == [run["handle"]] and e.store.run(run["id"])["status"] == "interrupted"
+    assert (t.status, t.meta["branch"], t.meta[dropped.TAG]) == ("dropped", None, f"dropped/{t.id}")
+    assert t.meta[dropped.REASON] == "nobody needs it" and "dropped: nobody needs it" in t.body
+    assert not git("branch", "--list", branch, cwd=cfg.repo)
+    assert f"wip{run['id']}.py" in git("ls-tree", "--name-only", f"dropped/{t.id}", cwd=cfg.repo)
+    assert not e.store.active_runs() and len(e.runner.started) == 1
+
+
+def test_a_branch_in_use_waits(cfg):
+    e = running_engine(cfg)
+    git("branch", "koi/T-001-x", cwd=cfg.repo)
+    t = e.board.create("X", status="dropped", branch="koi/T-001-x")
+    e._refreshing[t.id] = {}
+    e.settle_dropped()
+    assert e.board.get(t.id).meta["branch"]
+    e._refreshing.clear()
+    e.settle_dropped()
+    assert e.board.get(t.id).meta["branch"] is None
+
+
+def test_retire_branch_never_overwrites_another_tag(repo):
+    git("branch", "b1", cwd=repo)
+    assert gitclean.retire_branch(repo, "b1", "T-001", None) == "dropped/T-001"
+    git("commit", "-q", "--allow-empty", "-m", "more", cwd=repo)
+    git("branch", "b2", cwd=repo)
+    assert gitclean.retire_branch(repo, "b2", "T-001", None) == "dropped/T-001-2"
+    assert gitclean.retire_branch(repo, "gone", "T-001", None) is None
+    assert git("branch", "--list", "b*", cwd=repo) == ""
+
+
+def test_refusals_change_nothing(e):
+    done = e.board.create("Done", status="done")
+    merged = e.board.create("Merged", status="needs_human", return_to="done")
+    idea = e.board.create("Idea")
+    for tid, reason in ((done.id, "x"), (merged.id, "x"), (idea.id, "  ")):
+        with pytest.raises(ValueError):
+            drop(e, tid, reason)
+    assert [t.status for t in e.board.tickets()] == ["done", "needs_human", "backlog"]
+    drop(e, idea.id)
+    with pytest.raises(ValueError, match="already"):
+        drop(e, idea.id)
+
+
+def test_parent_with_its_parts(e):
+    p, (a, b) = split(e)
+    assert f"{a.id}, {b.id} stay open" in drop(e, p.id)[0]
+    assert e.board.get(a.id).status == "planned"
+    drop_ops.undrop(e.store, e.board, p.id)
+    assert e.board.get(p.id).status == "split"  # it still has parts
+    assert drop(e, p.id, parts=True)[1] == [p.id, a.id, b.id]
+    assert {t.status for t in e.board.tickets()} == {"dropped"}
+
+
+def test_dropping_all_parts_closes_the_parent_as_dropped(e):
+    p, (a, b) = split(e)
+    drop(e, a.id)
+    e.prepare_schedule()
+    assert e.board.get(p.id).status == "split"
+    drop(e, b.id)
+    e.prepare_schedule()
+    assert e.board.get(p.id).status == "dropped" and e.board.get(p.id).meta[dropped.REASON] == dropped.ALL_PARTS
+    assert "Split" in drop_ops.undrop(e.store, e.board, a.id)
+    e.prepare_schedule()
+    assert (e.board.get(p.id).status, e.board.get(a.id).status) == ("split", "backlog")
+
+
+def test_parent_with_a_done_part_is_done(e):
+    p, (a, b) = split(e)
+    drop(e, a.id)
+    e.board.update(b.id, status="done")
+    e.prepare_schedule()
+    assert e.board.get(p.id).status == "done"
+
+
+@pytest.mark.parametrize("link", ["depends_on", "ships_with"])
+def test_dependents_are_flagged_until_a_person_decides(cfg, e, link):
+    x = e.board.create("X", status="planned")
+    y = e.board.create("Y", status="planned", **{link: [x.id]})
+    assert y.id in drop(e, x.id)[0]
+    n = next(n for n in needs.items(cfg, e.store, e.board.tickets()) if n.kind == "dropped")
+    assert (n.ticket, n.id, n.text, n.waits) == (y.id, x.id, f"depends on dropped {x.id}", True)
+    assert n.command == f"koi edit {y.id} --without {x.id}"
+    # the ticket card asks about one ticket only: same answer
+    assert [i.kind for i in needs.ticket_items(cfg, e.store, [e.board.get(y.id)])] == ["dropped"]
+    drop_ops.without(e.board, y.id, x.id)
+    assert e.board.get(y.id).meta[link] == []
+    assert not needs.items(cfg, e.store, e.board.tickets()) and e.ready(e.board.get(y.id), e.board.tickets())
+    with pytest.raises(ValueError):
+        drop_ops.without(e.board, y.id, x.id)
+
+
+def test_queue_says_it_depends_on_a_dropped_ticket(e):
+    x = e.board.create("X", status="dropped")
+    y = e.board.create("Y", status="planned", depends_on=[x.id])
+    e.tick()
+    snap = json.dumps(json.loads(e.store.get("queue") or "{}")) if e.store.get("queue") else json.dumps(e.reasons.all(), default=str)
+    assert f"depends on dropped {x.id}" in snap and y.id in snap
+
+
+def test_a_dropped_partner_does_not_hold_the_others(e):
+    a = e.board.create("A", status="ready_to_merge", branch="a")
+    e.board.create("B", status="dropped", ships_with=[a.id])
+    assert e.ship_state(e.board.get(a.id))[1] == []
+
+
+def test_undrop_puts_it_back_in_ideas(e):
+    t = e.board.create("T", status="review", attempts=2, dropped_tag="dropped/T-001")
+    drop(e, t.id)
+    msg = drop_ops.undrop(e.store, e.board, t.id)
+    t = e.board.get(t.id)
+    assert (t.status, t.meta["attempts"], t.meta[dropped.REASON], t.meta[HUMAN_STATUS]) == ("backlog", 0, None, "backlog")
+    assert "Ideas" in msg and "dropped/T-001" in msg
+    with pytest.raises(ValueError):
+        drop_ops.undrop(e.store, e.board, t.id)
+
+
+def test_a_dropped_idea_of_koi_is_not_filed_again(e):
+    f = autoideas.Finding("doctor", "k:1", "Fix it", "why", "x.py", "chore", "quality")
+    t = e.file_idea(f)
+    drop(e, t.id)
+    assert e.file_idea(f) is None and len(e.board.tickets()) == 1
+    drop_ops.undrop(e.store, e.board, t.id)
+    assert not e.suppressed("k:1")
+
+
+def test_not_counted_as_done_and_no_open_work(cfg, e):
+    t = e.board.create("Gone", status="planned")
+    drop(e, t.id)
+    assert e.project_state()[0] == "idle"
+    assert cost.data(cfg, e.store, e.board, "month")["done"] == 0
+    assert "(no open tickets" in ops.status_text(cfg, e.store, e.board, running=False)
+    assert "It was dropped: nobody needs it." in why.ticket(cfg, e.board, e.store, t.id, True)
+
+
+# ---------------------------------------------------------------- the commands
+@pytest.fixture
+def cli(cfg, monkeypatch):
+    monkeypatch.setattr("koi.config.find_project", lambda name=None: cfg)
+    from koi.board import Board
+    return Board.for_config(cfg)
+
+
+def test_cli_drop_ls_and_undrop(cli, capsys):
+    t, other = cli.create("Kubernetes runner"), cli.create("Other")
+    assert main(["drop", t.id, "--reason", "not needed"]) == 0
+    assert main(["ls", "-q"]) == 0
+    assert capsys.readouterr().out.split("\n")[1:] == [other.id, ""]
+    main(["ls", "-q", "-s", "dropped"])
+    main(["ls", "-q", "-a"])
+    assert capsys.readouterr().out.split() == [t.id, other.id, t.id]
+    main(["show", t.id])
+    assert "not needed" in capsys.readouterr().out
+    assert main(["undrop", t.id]) == 0 and cli.get(t.id).status == "backlog"
+    assert main(["undrop", t.id]) == 1
+
+
+def test_cli_needs_a_reason_and_a_word_about_parts(cli, capsys):
+    p = cli.create("Parent", status="split")
+    k = cli.create("Part", status="planned", parent=p.id)
+    for args in (["drop", p.id], ["edit", p.id, "--status", "dropped"]):
+        with pytest.raises(SystemExit):
+            main(args)
+        assert "--reason" in capsys.readouterr().err
+    assert main(["drop", p.id, "-r", "no"]) == 1
+    assert "--parts" in capsys.readouterr().err and cli.get(p.id).status == "split"
+    assert main(["drop", p.id, "-r", "no", "--parts"]) == 0
+    assert cli.get(k.id).status == "dropped"
+
+
+def test_cli_asks_in_a_terminal(cli, monkeypatch):
+    p = cli.create("Parent", status="split")
+    k = cli.create("Part", status="planned", parent=p.id)
+    monkeypatch.setattr("koi.prompt.interactive", lambda args=None: True)
+    monkeypatch.setattr("koi.prompt.ask", lambda *a, **k: "too much work")
+    monkeypatch.setattr("koi.prompt.confirm", lambda *a, **k: False)
+    assert main(["drop", p.id]) == 0
+    assert (cli.get(p.id).status, cli.get(k.id).status) == ("dropped", "planned")
+    assert cli.get(p.id).meta[dropped.REASON] == "too much work"
+
+
+def test_cli_edit_without(cli, capsys):
+    x = cli.create("X", status="dropped")
+    y = cli.create("Y", status="planned", depends_on=[x.id])
+    main(["todo"])
+    assert f"koi edit {y.id} --without {x.id}" in capsys.readouterr().out
+    assert main(["edit", y.id, "--without", x.id]) == 0 and cli.get(y.id).depends_on == []
+    assert main(["edit", y.id, "--without", x.id]) == 1
+
+
+# ---------------------------------------------------------------- the dashboard
+def test_dashboard_drop_needs_you_and_undrop(cfg, cli, monkeypatch):
+    monkeypatch.setattr(common, "load_project", lambda name: cfg)
+    monkeypatch.setattr("koi.config.projects", lambda *a, **k: [cfg.name])
+    x = cli.create("X", status="planned")
+    y = cli.create("Y", status="planned", depends_on=[x.id])
+    url = f"/api/projects/{cfg.name}/tickets"
+    with pytest.raises(ApiError):
+        post_action(f"{url}/{x.id}/drop", {})
+    assert cli.get(x.id).status == "planned"
+    assert "dropped" in post_action(f"{url}/{x.id}/drop", {"reason": "no"})["message"]
+    assert ticket_detail(cfg.name, x.id)["dropped"] == "It was dropped: no."
+    d = project_detail(cfg.name)
+    assert d["columns"][-1] == {"id": "dropped", "title": "Dropped"} and x.id not in d["deps"]["critical_path"]
+    row = next(a for a in actions_view()["actions"] if a["kind"] == "dropped")
+    assert (row["ticket"], row["id"]) == (y.id, x.id) and row["blocks_line"].startswith("Blocks only this ticket")
+    post_action(f"{url}/{y.id}/without", {"ticket": x.id})
+    assert not actions_view()["actions"]
+    post_action(f"{url}/{x.id}/undrop", {})
+    assert cli.get(x.id).status == "backlog"
+    with pytest.raises(ApiError):
+        post_action(f"{url}/T-999/drop", {"reason": "no"})

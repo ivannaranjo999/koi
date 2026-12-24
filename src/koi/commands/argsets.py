@@ -103,6 +103,19 @@ def _args_actions(s) -> None:
     s.set_defaults(fn=cli.cmd_actions)
 
 
+def _args_drop(s) -> None:
+    s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
+    s.add_argument("-r", "--reason", help="why it will not be done (asked for in a terminal)")
+    s.add_argument("--parts", action=argparse.BooleanOptionalAction, default=None,
+                   help="a split ticket: also drop its open parts, or keep them (asked for in a terminal)")
+    s.set_defaults(fn=cli.cmd_drop)
+
+
+def _args_undrop(s) -> None:
+    s.add_argument("id", nargs="?", help="ticket (a list to pick from is shown when missing)")
+    s.set_defaults(fn=cli.cmd_undrop)
+
+
 def _args_todo(s) -> None:
     s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
     s.add_argument("id", nargs="?", help="ticket id, DATA or RULES (show, done, apply), DEPLOY or TOOLS (show, done)")

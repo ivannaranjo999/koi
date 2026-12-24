@@ -23,6 +23,7 @@ from koi.commands.tickets import (  # noqa: E402,F401
     cmd_move, cmd_pause, cmd_resume, cmd_idea, _ls_rank, _queue_notes, _csv, cmd_ls, _ls_table, cmd_edit,
 )
 from koi.commands.todo_cmd import cmd_actions  # noqa: F401
+from koi.commands.drop_cmd import cmd_drop, cmd_undrop  # noqa: F401
 from koi.commands.reports import (  # noqa: E402,F401
     cmd_usage, cmd_cost, _digest_usage, cmd_digest, cmd_issues, _jobs_engine, cmd_jobs, cmd_models,
     cmd_release, cmd_brain, _run_list, cmd_logs,
@@ -48,7 +49,7 @@ from koi.commands.cli_help import (  # noqa: E402,F401
 from koi.commands.argsets import (  # noqa: E402,F401
     _args_init, _args_service, _args_show, _args_status, _args_goal, _args_new, _args_why, _args_queue, _args_actions, _args_todo,
     _args_move, _args_brain, _args_jobs, _args_rule, _args_issues, _args_ci_check, _args_skills, _args_image,
-    _args_uninstall, _args_tool, _args_system_tool, _args_workflow, _args_role, _args_logs,
+    _args_uninstall, _args_tool, _args_drop, _args_undrop, _args_system_tool, _args_workflow, _args_role, _args_logs,
 )
 from koi.commands.parser import (  # noqa: E402,F401
     _hint_for, _build_parser,
@@ -295,6 +296,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "done": "finished",
         "needs_human": 'an agent needs your answer (`koi why T-3`, then `koi retry T-3 --note "your answer"`)',
         "paused": "set aside until `koi resume T-3` puts it back",
+        "dropped": "will not be done; `koi undrop T-3` puts it back (asks for the reason, like `koi drop`)",
     }},
     "cost": {"period": {
         "today": "since midnight (UTC)",

@@ -19,7 +19,7 @@ from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.plan_queue import plan_queue
 from koi.same_files import effective_touches, planning_credit, shares_lines, shares_with  # noqa: F401 (re-exports)
-from koi.board import HUMAN_STATUS, Board, Ticket
+from koi.board import CLOSED, HUMAN_STATUS, Board, Ticket
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
                        gate_line, gate_text, speed_info, speed_sentence)
 from koi.store import Store
@@ -27,6 +27,7 @@ from koi.store import Store
 STATUS_ICON = {
     "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
     "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖",
+    "dropped": "×",
 }
 
 CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
@@ -146,7 +147,7 @@ def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: boo
         lines += [f"  {n.ticket} {n.id + ' ' if n.id else ''}[{n.impact.text}] "
                   f"{textfmt.clip(n.text, 200)}  ({n.chat or n.command})" for n in mine]
     if not all_tickets:
-        tickets = [t for t in tickets if t.status != "done"]
+        tickets = [t for t in tickets if t.status not in CLOSED]
     if not tickets:
         lines.append("  (no open tickets — add one with `koi idea \"...\"`)")
     for t in tickets:
@@ -248,9 +249,10 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
     return f"{t.id} moved to {target}"
 
 
-def set_status(board: Board, tid: str, status: str, note: str) -> str:
+def set_status(board: Board, tid: str, status: str, note: str, **extra) -> str:
+    """A person moves a ticket; `extra`: other fields to change with it."""
     t = board.get(tid)
-    extra = {"return_to": t.origin} if status == "paused" else {}
+    extra = {"return_to": t.origin, **extra} if status == "paused" else extra
     board.update(t.id, status=status, log=f"human: {note}", **extra, **{HUMAN_STATUS: status})
     return f"{t.id} moved to {status}"
 
@@ -330,7 +332,7 @@ def settled_pending(cfg, board: Board) -> list:
             t = board.get(name)
         except Exception:
             continue  # unknown or broken ticket: leave the folder alone
-        if t.status in ("done", "dropped"):
+        if t.status in CLOSED:
             out.append(t)
     return out
 
