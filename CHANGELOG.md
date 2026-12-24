@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Internal: `gitops.py` is split into `gitcore.py`, `gitworkspace.py`, `gitremote.py` and `gitmerge.py`; `gitops` stays the one module callers import. No change in behaviour (T-511).
+
 ## v0.12.11 (2026-12-24)
 
 - Phone: a paired phone whose browser dropped the login signs in again with a 6-digit code from the computer (the Phone button, `koi status`) or Telegram, no new pairing. A link from another site no longer ends on the pairing page, the page says which browsers forget the login, koi can be added to the Home Screen, and Docker addresses are no longer offered (T-296).
