@@ -94,7 +94,7 @@ Settings and reports are `koi` commands; kAI proposes the same ones when you ask
 | The workflow | `koi workflow show`, `set --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
 | Role prompts | `koi role ls`, `show`, `set`, `edit`, `diff`, `reset` |
 | MCP servers | `koi mcp ls`, `add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test`, `status` |
-| How models do | `koi models` (`-a` for rows without judged runs) |
+| How models do | `koi models` (`-a` for every table) |
 | Runs and their logs | `koi logs --list`, `koi logs RUN`, `koi cost --overhead`; the runs of one ticket are under its Details |
 | History | `git log --all` in the project's repository |
 | Releases | `koi show release`, `koi release` |

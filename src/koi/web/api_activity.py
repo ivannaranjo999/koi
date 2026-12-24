@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from pathlib import Path
-from koi import human_actions, config as config_mod, feed, needs, ops, rule_proposals, tool_update
+from koi import human_actions, config as config_mod, feed, needs, ops, rule_proposals, streamfile, tool_update
 from koi.board import Board, normalize_id
 from koi.store import Store
 from koi.transcript import render
@@ -78,7 +78,7 @@ def _run_stream(name: str, run_id: int) -> tuple:
     if not r:
         raise ApiError(HTTPStatus.NOT_FOUND, "no such run")
     path = Path(r["workdir"] or "") / "out" / "stream.jsonl"
-    if cfg.runs_dir.resolve() not in path.resolve().parents:
+    if any(cfg.runs_dir.resolve() not in p.resolve().parents for p in (path, streamfile.packed(path))):
         raise ApiError(HTTPStatus.FORBIDDEN, "run outside the project")
     return r, path
 

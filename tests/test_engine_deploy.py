@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from koi import deploy_config, deploy_process, deploys, gitops, paths
+from koi import deploy_config, deploy_process, deploys, gitcore, gitops, paths
 from koi.engine import Engine
 from koi.release import ReleaseLock
 
@@ -209,7 +209,8 @@ def test_pauses_do_not_hold_deploys_as_they_do_not_hold_merges(cfg, out, key, va
 
 def test_no_environments_no_git_call(cfg, monkeypatch):
     e = engine(cfg)
-    monkeypatch.setattr(gitops, "git", lambda *a, **k: pytest.fail("git was called"))
+    for module in (gitops, gitcore):  # gitops has its own binding, the other git modules call gitcore.git
+        monkeypatch.setattr(module, "git", lambda *a, **k: pytest.fail("git was called"))
     e.deploy_tick()
     assert e._deploy_error is None
 

@@ -201,6 +201,20 @@ def pick_now(table: dict[tuple, Score], stuck: dict, cfg, tool: str, role: str, 
     return models[default], f"default routing: too few samples (needs {lc.min_samples} judged runs) → {models[default]}"
 
 
+def default_model(cfg, tool: str, role: str, complexity: str, risk: str) -> str:
+    """The configured model for this kind of work, before anything learned."""
+    from koi.config_models import TIERS, shown
+
+    m = cfg.models
+    if cfg.roles[role].model != "auto":
+        return shown(m.fixed(cfg.roles[role].model, tool), tool)
+    own = getattr(cfg, "local", None) if tool == "local-ai" else None
+    tier = TIERS.index(m.routing.get(role, {}).get(complexity, "medium"))
+    if risk == "sensitive":
+        tier = max(tier, TIERS.index("medium"))
+    return m.names(tool)[tier] or (own.model if own else "") or shown("", tool)
+
+
 def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | None = None,
            bug_ids: set[str] = frozenset()) -> dict:
     """What has been learned, for `koi models` and the dashboard: `rows` (one per tool/role/complexity/risk/model
@@ -239,7 +253,8 @@ def report(store, cfg, now: dt.datetime | None = None, harm: dict[int, float] | 
         cx = complexity if complexity in TIERS else m.default_complexity
         level = effort.pick(m.effort, role, cx, sensitive=risk == "sensitive") if tool == "claude" else None
         picks.append({"tool": tool, "role": role, "complexity": complexity, "risk": risk,
-                      "model": model, "effort": level, "reason": reason})
+                      "model": model, "effort": level, "reason": reason,
+                      "default": default_model(cfg, tool, role, cx, risk)})
     return {"rows": rows, "picks": picks, "learning": lc.enabled, "min_samples": lc.min_samples,
             "effort": effortstats.report(store, cfg, bug_ids, now)}
 

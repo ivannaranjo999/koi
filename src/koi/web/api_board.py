@@ -3,13 +3,13 @@
 from __future__ import annotations
 
 import json
-import os
 import threading
 import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
 from koi import __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, queue_places, tool_offer, workflow as workflow_mod
+from koi.disksize import tree_bytes
 from koi.board import CLOSED, Board, BrokenTicketError
 from koi.store import Store
 from koi.supervisor import requests_dir
@@ -31,34 +31,13 @@ _disk_cache: dict = {"home": None, "at": 0.0, "bytes": 0}
 _clock = time.monotonic  # indirection so tests can move time
 
 
-def _tree_bytes(root: Path) -> int:
-    """Apparent size of all regular files under `root`. Symlinks are not followed; unreadable entries are skipped."""
-    total = 0
-    stack = [str(root)]
-    while stack:
-        current = stack.pop()
-        try:
-            with os.scandir(current) as it:
-                for entry in it:
-                    try:
-                        if entry.is_dir(follow_symlinks=False):
-                            stack.append(entry.path)
-                        elif entry.is_file(follow_symlinks=False):
-                            total += entry.stat(follow_symlinks=False).st_size
-                    except OSError:
-                        continue
-        except OSError:
-            continue
-    return total
-
-
 def disk_usage() -> dict:
     """{"bytes"} for the whole koi home. Walked at most once per DISK_TTL (cached per home)."""
     home = str(paths.home())
     with _disk_lock:  # concurrent requests wait for one walk instead of starting their own
         now = _clock()
         if _disk_cache["home"] != home or now - _disk_cache["at"] >= DISK_TTL:
-            _disk_cache.update(home=home, at=now, bytes=_tree_bytes(Path(home)))
+            _disk_cache.update(home=home, at=now, bytes=tree_bytes(Path(home)))
         return {"bytes": _disk_cache["bytes"]}
 
 

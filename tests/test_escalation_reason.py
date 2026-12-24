@@ -154,12 +154,12 @@ def test_opus_causes_shown(repo, monkeypatch, capsys):
     want = {"escalation": (1, 3.0), "default": (1, 1.0), "learned": (2, 4.0), "fixed": (1, 1.0), "other": (1, 1.0)}
     assert cli.main(["cost", "--json"]) == 0
     assert {k: (c["runs"], c["cost"]) for k, c in json.loads(capsys.readouterr().out)["opus_causes"].items()} == want
-    for args in (["cost"], ["cost", "--overhead"], ["models"]):
+    for args in (["cost"], ["cost", "--overhead"], ["models", "-a"]):
         assert cli.main(args) == 0
         out = capsys.readouterr().out
         assert "OPUS RUNS BY CAUSE" in out.upper()
         assert next(ln.split() for ln in out.splitlines() if ln.startswith("escalation ")) == ["escalation", "1", "$3.00", "30%"]
-    assert cli.main(["models", "--role", "tester"]) == 0
+    assert cli.main(["models", "-a", "--role", "tester"]) == 0
     assert "BY CAUSE" not in capsys.readouterr().out.upper()
     assert escalation.opus_causes([]) == {}
 
@@ -175,7 +175,7 @@ def test_models_shows_the_newest_escalated_run_per_role(repo, monkeypatch, capsy
         s.update_run(rid, status="finished", cost_usd=1.0)
         return rid
 
-    assert cli.main(["models"]) == 0
+    assert cli.main(["models", "-a"]) == 0
     assert "ESCALATED RUN" not in capsys.readouterr().out
     run("T-1", "programmer", "escalated: sonnet → opus after 2 rejections (last: old one)")
     prog = run("T-2", "programmer", "escalated: sonnet → opus after 2 rejections (last: reviewer haiku, run 727)")
@@ -185,7 +185,7 @@ def test_models_shows_the_newest_escalated_run_per_role(repo, monkeypatch, capsy
     assert cli.main(["models", "--json"]) == 0
     assert [(r["role"], r["ticket"], r["run"]) for r in json.loads(capsys.readouterr().out)["escalated"]] == [
         ("tester", "T-3", tester), ("programmer", "T-2", prog)]
-    assert cli.main(["models", "--role", "programmer"]) == 0
+    assert cli.main(["models", "-a", "--role", "programmer"]) == 0
     out = capsys.readouterr().out
     section = " ".join(out[out.index("NEWEST ESCALATED RUN PER ROLE"):out.index("OPUS RUNS BY CAUSE")].split())
     assert f"T-2 {prog} escalated: sonnet -> opus after 2 rejections (last: reviewer haiku, run 727)" in section

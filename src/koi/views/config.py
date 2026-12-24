@@ -1,0 +1,137 @@
+"""`koi config ls`: the settings that differ from their default; every one with `--all` (docs/glance.md)."""
+from __future__ import annotations
+
+import textwrap
+from typing import NamedTuple
+
+from koi import config as config_mod
+from koi import places, settings, textfmt
+from koi.kai import inside
+
+WIDE = 100  # from this width the short view also says where a value is set and what it is
+WHAT_WORDS = 8
+
+
+class Row(NamedTuple):
+    place: str
+    key: str
+    value: str
+    default: str
+    applies: str
+    origin: str
+    what: str
+    changed: bool  # part of the short view
+
+
+def _init_keys() -> set[str]:
+    """Keys `koi init` writes into every project file: there, a value equal to its default is nobody's choice."""
+    import yaml
+
+    class Blank(dict):
+        def __missing__(self, name):
+            return "x"
+
+    def walk(node, prefix=""):
+        for k, v in node.items():
+            yield prefix + str(k)
+            if isinstance(v, dict):
+                yield from walk(v, f"{prefix}{k}.")
+
+    return set(walk(yaml.safe_load(config_mod.TEMPLATE.format_map(Blank()))))
+
+
+def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, object]:
+    """(rows in registry order, whether project settings were left out, the project's config or None)."""
+    repo, verify, cfg = None, "", None
+    if project is not None:
+        try:
+            cfg = config_mod.load(project, with_secrets=False)
+            repo, verify = cfg.repo, cfg.git.verify_command
+        except Exception:  # noqa: BLE001 - a broken file must not stop the listing
+            pass
+    out, skipped, written = [], False, _init_keys()
+    for s in settings.all_settings(group):
+        if project is None and s.scope not in ("global", "secret_shared"):
+            skipped = True
+            continue
+        info = settings.resolve(project, s.key)
+        origin, missing = info["origin"], False
+        if s.secret:
+            value, default = inside.secret_state(info["set"]), "-"
+            changed = bool(info["set"])
+        else:
+            raw, origin = places.detected(repo, s.key, info["value"], origin, verify)
+            value = settings.show(raw)
+            default = "(required)" if s.key == "project.repo" else settings.show(info["default"])
+            missing = s.key == "project.repo" and not info["value"]
+            from_init = origin == "project" and s.key in written and info["value"] == info["default"]
+            changed = missing or (origin != "built-in default" and not from_init)
+        # one row per deploy environment or remote data source, so each is readable
+        lines = settings.OWNER_ONLY[s.key].lines(info["value"]) if s.key in settings.OWNER_ONLY else []
+        out += [Row(places.place_of(s.key, s.group), s.key, v, default, "restart" if s.restart else "live",
+                    "missing" if missing else origin, s.help, changed) for v in lines or [value]]
+    return out, skipped, cfg
+
+
+def full_table(own: list[Row]) -> str:
+    # long values are cut to fit; `koi config get KEY` prints one whole
+    cut = [(r.key, textfmt.clip(r.value, 48), textfmt.clip(r.default, 24), r.applies, r.origin) for r in own]
+    return textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], cut, right=[], shrink=[1, 2])
+
+
+def _what(text: str) -> str:
+    words = text.split()
+    return " ".join(words[:WHAT_WORDS]) + ("..." if len(words) > WHAT_WORDS else "")
+
+
+def short_table(own: list[Row]) -> str:
+    heads = ["SETTING", "VALUE", "DEFAULT"]
+    body = [[r.key, textfmt.clip(r.value, 48), textfmt.clip(r.default, 24)] for r in own]
+    flex = None
+    if textfmt.width() >= WIDE:
+        heads += ["WHERE", "WHAT"]
+        flex = 4
+        for line, r in zip(body, own):
+            line += [r.origin, _what(r.what)]
+    return textfmt.table(heads, body, flex=flex, right=[], shrink=[1, 2])
+
+
+def _wrapped(line: str, indent: str) -> str:
+    return textwrap.fill(line, textfmt.width(), initial_indent=indent, subsequent_indent=indent + "  ",
+                         break_on_hyphens=False)
+
+
+def _block(place: str, own: list[Row], cfg, short: bool) -> str:
+    """One place under its heading; "" in the short view when there is nothing to show."""
+    table = short_table if short else full_table
+    body = table(own) if own else "" if short else places.EMPTY_NOTE.get(place, "none shown")
+    if place == "gates" and cfg is not None:
+        gates = places.gate_lines(cfg.workflow)
+        if gates or not short:
+            gates = gates or ["no approve stage in this workflow (docs/workflow.md)"]
+            body = "\n".join([x for x in (body, "Approval gates:") if x] + [_wrapped(g, "  ") for g in gates])
+    if place == "rules" and cfg is not None:
+        from koi.commands.rule_cmd import rules_table
+
+        body = rules_table(cfg) or body
+    return f"{_wrapped(places.heading(place), '')}\n{body}" if body else ""
+
+
+def render(project: str | None, group: str | None, place: str | None, all_rows: bool,
+           named: str | None = None) -> tuple[str, bool]:
+    """(the text, whether project settings were left out). A group or a place is a precise question: all its rows.
+    `named`: the project given with -p, repeated in the hint."""
+    every, skipped, cfg = rows(project, group)
+    if place:
+        every = [r for r in every if r.place == place]
+    if group:  # one group is a plain table, without place headings
+        return full_table(every), skipped
+    short = not (all_rows or place)
+    shown = [r for r in every if r.changed] if short else every
+    blocks = [_block(p, [r for r in shown if r.place == p], cfg, short)
+              for p in ([place] if place else places.PLACES)]
+    hidden = len(every) - len(shown)
+    if hidden:
+        flag = f"-p {named} " if named else ""
+        blocks.append(f"{hidden} more at default: koi {flag}config ls -a")
+    return "\n\n".join(b for b in blocks if b), skipped

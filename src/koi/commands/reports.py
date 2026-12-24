@@ -238,9 +238,13 @@ def cmd_models(args) -> int:
         from koi.views import cost as cost_view
         from koi.views import models as models_view
 
-        print("\n\n".join(x for x in (models_view.render(rep, args.all),
-                                      models_view.escalated(escalated, "last 7 days"),
-                                      cost_view.opus_causes(escalation.opus_causes(runs), "last 7 days")) if x))
+        hint = " ".join(["koi", *(["-p", args.project] if getattr(args, "project", None) else []), "models",
+                         *(["--role", args.role] if args.role else []), "-a"])
+        text = [models_view.render(rep, args.all, hint)]
+        if args.all:
+            text += [models_view.escalated(escalated, "last 7 days"),
+                     cost_view.opus_causes(escalation.opus_causes(runs), "last 7 days")]
+        print("\n\n".join(x for x in text if x))
     return 0
 
 

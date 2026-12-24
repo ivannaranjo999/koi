@@ -10,7 +10,6 @@ from koi import paths
 from koi import places
 from koi import prompt
 from koi import cli
-from koi.commands.rule_cmd import rules_table
 from koi.kai import inside
 
 
@@ -98,52 +97,9 @@ def _secret_input(args, s) -> str | None:
     return None
 
 
-def _config_rows(args, group: str | None):
-    """(rows, skipped, the project's config or None); a row is (place, key, value, default, applies, origin), in registry
-    order. Origin (project / machine-wide / built-in default / detected) is shown once a project is known."""
-    from koi import settings
-
-    try:
-        project = _project_name(args)
-    except SystemExit:
-        project = None
-    repo, verify, cfg = None, "", None
-    if project is not None:
-        try:
-            cfg = config_mod.load(project, with_secrets=False)
-            repo, verify = cfg.repo, cfg.git.verify_command
-        except Exception:  # noqa: BLE001 - a broken file must not stop the listing
-            pass
-    rows, skipped = [], False
-    for s in settings.all_settings(group):
-        if project is None and s.scope not in ("global", "secret_shared"):
-            skipped = True
-            continue
-        info = settings.resolve(project, s.key)
-        origin = info["origin"]
-        if s.secret:
-            value, default = inside.secret_state(info["set"]), "-"
-        else:
-            raw, origin = places.detected(repo, s.key, info["value"], origin, verify)
-            value = settings.show(raw)
-            default = "(required)" if s.key == "project.repo" else settings.show(info["default"])
-        # one row per deploy environment or remote data source, so each is readable
-        values = settings.OWNER_ONLY[s.key].lines(info["value"]) if s.key in settings.OWNER_ONLY else []
-        rows += [(places.place_of(s.key, s.group), s.key, v, default, "restart" if s.restart else "live", origin)
-                 for v in values or [value]]
-    return rows, skipped, cfg
-
-
-def _config_table(rows) -> str:
-    from koi import textfmt
-
-    # long values are cut to fit; `koi config get KEY` prints one whole
-    cut = [(k, textfmt.clip(v, 48), textfmt.clip(d, 24), a, o) for _, k, v, d, a, o in rows]
-    return textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], cut, right=[], shrink=[1, 2])
-
-
 def _config_list(args) -> int:
     from koi import settings
+    from koi.views import config as config_view
 
     if args.group and args.group not in settings.GROUPS:
         print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
@@ -151,23 +107,13 @@ def _config_list(args) -> int:
     if args.place and args.place not in places.PLACES:
         print(f"koi: unknown place {args.place!r} (one of {', '.join(places.PLACES)})", file=sys.stderr)
         return 2
-    rows, skipped, cfg = _config_rows(args, args.group)
-    if args.place:
-        rows = [r for r in rows if r[0] == args.place]
-    if args.group:  # one group is a plain table, without place headings
-        print(_config_table(rows))
-    else:
-        blocks = []
-        for place in [args.place] if args.place else places.PLACES:
-            own = [r for r in rows if r[0] == place]
-            body = _config_table(own) if own else places.EMPTY_NOTE.get(place, "none shown")
-            if place == "gates" and cfg is not None:
-                gate_rows = places.gate_lines(cfg.workflow) or ["no approve stage in this workflow (docs/workflow.md)"]
-                body += "\nApproval gates:\n" + "\n".join(f"  {line}" for line in gate_rows)
-            if place == "rules" and cfg is not None:
-                body = rules_table(cfg) or body
-            blocks.append(f"{places.heading(place)}\n{body}")
-        print("\n\n".join(blocks))
+    try:
+        project = _project_name(args)
+    except SystemExit:
+        project = None
+    out, skipped = config_view.render(project, args.group, args.place, args.all, getattr(args, "project", None))
+    if out:
+        print(out)
     if skipped:
         print("Project settings not shown: pass -p NAME or run inside a project's repo.", file=sys.stderr)
     return 0

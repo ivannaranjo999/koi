@@ -248,3 +248,27 @@ _CI_DESC = ("Replay the repo's CI locally: clean clone, scrubbed env, one run pe
             "(exit 0 ok, 1 failed, 3 install failed, 4 runtime missing).")
 
 
+def _args_config(s) -> None:
+    s.add_argument("action", nargs="?", choices=_verbs(["get", "set", "unset", "ls", "edit", "path"], {"ls": "list"}))
+    s.add_argument("key", nargs="?", metavar="KEY", help="setting key (edit: which FILE)")
+    s.add_argument("value", nargs="?", metavar="VALUE", help="set: the new value")
+    s.add_argument("--stdin", action="store_true", help="set: read the value from stdin (for secrets)")
+    s.add_argument("-a", "--all", action="store_true",
+                   help="ls: every setting, not only those that differ from their default")
+    s.add_argument("--group", help="ls: only this group")
+    s.add_argument("--place", help="ls: only this place (commands, gates, rules, data, knowledge, tools, koi)")
+    s.add_argument("--show-origin", action="store_true",
+                   help="get: print `value<TAB>origin` (project, machine-wide or built-in default; secrets: never the value)")
+    s.add_argument("--global", dest="glob", action="store_true",
+                   help="get/set/unset: the machine-wide level (koi.yaml `defaults:` for project keys, secrets.env for secrets)")
+    s.add_argument("--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
+                   help="get/set/unset: this project's level (same as -p NAME)")
+    s.set_defaults(fn=_with_verbs(cli.cmd_config, {"ls": "list"}))
+
+
+def _args_models(s) -> None:
+    s.add_argument("--role", help="only this role (planner, programmer, ...)")
+    s.add_argument("-a", "--all", action="store_true",
+                   help="every table (scores, effort, damage, escalations) with all rows")
+    s.add_argument("--json", action="store_true", help="machine-readable output")
+    s.set_defaults(fn=cli.cmd_models)
