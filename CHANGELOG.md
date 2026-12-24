@@ -4,6 +4,8 @@
 
 - Dashboard: a new person can send an idea, answer, approve and see the result with the keyboard alone, without AI. Fixed on the way: a kAI panel that cannot open closes itself, questions are no longer called "Stuck", the keyboard stays in Needs you after an answer, hints are readable in the dark look, "Show latest 12" stays at the top of the Done column, and times and stage names have one format. The page script is 28% smaller than in v0.10.50 (122,600 of 170,604 bytes) and docs/dashboard.md is short (T-484).
 
+- Watch live: the dashboard and `koi logs` show a run as plain sentences: the agent's own words first, its steps below (`Ran the tests: 812 passed, 2 failed`), errors with one line why, and a header with the phase, time, cost and model. **Raw** and `koi logs --raw` show the old output (T-199).
+
 ## v0.12.5 (2026-12-24)
 
 - Needs you says for each item what it blocks: other tickets, a split parent, the next release, only its own ticket or nothing. What blocks most comes first, with one line on what to do, in the dashboard, `koi todo`, `koi status` and Telegram. The BLOCKING column of `koi todo` is now BLOCKS (T-188).
