@@ -145,8 +145,8 @@ A wrong or missing argument prints the usage line, koi's error, then what can be
 
 Like docker or kubectl, and the same for every command (T-383):
 
-- Plain ASCII: no icons, emoji, arrows, middle dots, ellipsis or typographic dashes. Ticket titles and agent text are printed as written.
-- Lists are tables: UPPERCASE headers, columns two spaces apart, numbers right-aligned, no trailing spaces. On a terminal, long text (usually a title) is cut with `...` to fit the width; in a pipe lines fit 120 columns.
+- In a pipe, on a terminal that is not UTF-8 or with `TERM=dumb`: plain ASCII, no icons, emoji, arrows, middle dots, ellipsis or typographic dashes. A UTF-8 terminal may show the symbols and bars of [glance.md](glance.md), always next to their word or number. Ticket titles and agent text are printed as written.
+- Lists are tables: UPPERCASE headers, columns two spaces apart, numbers right-aligned, no trailing spaces. Lines fit the width of the terminal, or 120 columns in a pipe: a long title is cut with `...`, other long text continues on the next line. Ids and numbers are never cut.
 - Single objects (`koi status`, `koi show`, `koi logs`, `koi job show`) are `Key: value` lines, then tables.
 - Times are local `YYYY-MM-DD HH:MM`; token counts and sizes are short (`1.2M`, `3.3MB`).
 - Reports show the top 10 rows; `-a` shows all. Lists take `--json` for scripts.

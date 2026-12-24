@@ -17,7 +17,7 @@ the dashboard on top of it.
 | `stage` | workflow status it holds the flow before (pipeline gate icon), or null |
 | `data` | extra facts (holders, deps, ...) |
 
-`to_dict()` also adds `title`, `group` and `icon` from the `CODES` registry. An unknown code is fine: `queue.info`
+`to_dict()` also adds `title`, `group` and `icon` from the `CODES` registry and `short`, the short word of `glance.word` (missing in snapshots of an older koi). An unknown code is fine: `queue.info`
 returns a generic entry, never an error.
 
 ## Snapshot

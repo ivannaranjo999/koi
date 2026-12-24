@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Dashboard: only Home, the Board, the ticket view, kAI and the Phone dialog remain. The old pages (Runs, History, Release, Models, Settings, Workflow, MCP, Maintenance, Project summary) are gone; each action has a `koi` command (table in docs/dashboard.md), old bookmarks open Home or the Board, and the speed panel shows the command for each setting with a Copy button (T-482).
+- Tables in the terminal always fit its width: long text in any column wraps or is cut, ids and numbers stay whole. `--json` output has short words for why something waits (`short`, `word`) and an `ok`, `slow` or `stop` state per usage window; all old fields are unchanged (T-486).
 
 ## v0.12.4 (2026-12-24)
 
