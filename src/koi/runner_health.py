@@ -181,7 +181,8 @@ def _when(value) -> dt.datetime | None:
         return None
 
 
-def _delay(failures: int) -> dt.timedelta:
+def delay(failures: int) -> dt.timedelta:
+    """The wait after `failures` more failures in a row; the AI service gate (`koi.outage`) grows the same way."""
     return dt.timedelta(minutes=BACKOFF_MINUTES[min(max(failures, 0), len(BACKOFF_MINUTES) - 1)])
 
 
@@ -191,7 +192,7 @@ def close_gate(problem: InfraProblem, now: dt.datetime) -> bool:
     was_open = not old.get("closed")
     state = {"closed": True, "kind": problem.kind, "reason": problem.reason, "hint": hint_for(problem),
              "since": _iso(now) if was_open else old.get("since", _iso(now)),
-             "next_probe": _iso(now + _delay(0)) if was_open else old.get("next_probe", _iso(now + _delay(0))),
+             "next_probe": _iso(now + delay(0)) if was_open else old.get("next_probe", _iso(now + delay(0))),
              "failures": 0 if was_open else int(old.get("failures", 0))}
     _save(state)
     return was_open
@@ -216,5 +217,5 @@ def note_probe_failed(state: dict, now: dt.datetime) -> None:
     """A probe failed while closed: back off (1, 2, 4, 8, then every 15 minutes) and persist."""
     failures = int(state.get("failures", 0)) + 1
     state["failures"] = failures
-    state["next_probe"] = _iso(now + _delay(failures))
+    state["next_probe"] = _iso(now + delay(failures))
     _save(state)

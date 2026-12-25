@@ -72,6 +72,7 @@ line ends with the project's name, except for messages about the machine or the 
 | deploy failed | `✗ deploy production failed · exit code 1`, then the command to try again |
 | job failed | `✗ job tool_update failed · npm: no answer` |
 | paused | `‖ paused · session 90% · until 02:59` (a day away or more: `until Tue 19:00`) |
+| AI service down | `‖ Claude waits · AI service down · until 02:59` |
 | resumed | `● running · session 3%, week 40%` |
 | speed | `■□ 1/2 · session pace · 36%, +23` |
 | health | `! disk 91% full` |

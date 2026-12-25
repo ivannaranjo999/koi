@@ -28,6 +28,7 @@ SAMPLES = [
      f"‖ Claude paused · usage limit · until {AT}"),
     ("pause", push_text.paused({"cause": "api_cap"}, {}, SOON), f"‖ paused · spend cap · until {AT}"),
     ("pause", push_text.tool_paused("codex", SOON), f"‖ codex paused · usage limit · until {AT}"),
+    ("ai_outage", push_text.ai_outage("claude", SOON), f"‖ Claude waits · AI service down · until {AT}"),
     ("pause", push_text.stopped_agents(2, [("session", 90.4)], SOON), f"‖ stopped 2 agents · session 90% · until {AT}"),
     ("resume", push_text.running({"session": 3, "week": 40}), "● running · session 3%, week 40%"),
     ("resume", push_text.running(), "● running · pause over"),

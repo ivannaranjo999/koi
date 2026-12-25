@@ -15,6 +15,7 @@ from koi.board import Board
 from koi.engine import Engine
 from koi.store import Store
 from test_conflicts import LINES, _replace, _scenario, resolving_agent
+from test_outage import _down
 from test_run_recovery import EXTRAS, Killed
 
 FLOOR = {"complexity": "small", "min_tiers": {"programmer": "large", "reviewer": "large", "builder": "large"}}
@@ -56,12 +57,14 @@ CASES = {
     "rejected, loops used up": ("reviewer", _agent(verdict="changes_requested"), LOOP),
     "tested, full check": ("tester", _agent(verdict="pass"), {"status": "testing"}),
     "closed by a person": ("programmer", _agent(), {}),
+    "AI service outage": ("programmer", _down, {}),
 }
 RESOLVERS = {
     "resolved": resolving_agent(extra=EXTRAS),
     "resolved with more changes": resolving_agent(
         "line 1\nbase and feature\n" + "".join(LINES[2:-1]) + "sneaky\n", extra=EXTRAS),
     "resolver failed": _agent(status="failed"),
+    "resolver hit by an outage": _down,
 }
 
 
@@ -83,8 +86,9 @@ def _state(e):
 
 
 def _killed_when_it_moves(monkeypatch, call):
-    """Run `call`; koi dies before it writes a new status or role, ends the resolver's state, or forgets the note."""
-    write, put = Board._write, Store.set
+    """Run `call`; koi dies before it writes a new status or role, ends the resolver's state, marks the run as
+    interrupted, or forgets the note."""
+    write, put, update = Board._write, Store.set, Store.update_run
     before = {}
 
     def moving(t):
@@ -98,11 +102,17 @@ def _killed_when_it_moves(monkeypatch, call):
             raise Killed
         put(self, key, value)
 
+    def ending(self, run_id, **fields):
+        if fields.get("status") == "interrupted":
+            raise Killed
+        update(self, run_id, **fields)
+
     def forgetting(store, run_id):
         raise Killed
     with monkeypatch.context() as m:
         m.setattr(Board, "_write", staticmethod(moving))
         m.setattr(Store, "set", setting)
+        m.setattr(Store, "update_run", ending)
         m.setattr(run_recovery, "forget", forgetting)
         with pytest.raises(Killed):
             call(before)

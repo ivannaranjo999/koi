@@ -50,6 +50,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
 | `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
 | `tool_hold.py` | the hold on one tool after its own usage limit |
+| `outage.py` | an outage of a tool's AI service: which run ended on one, and the growing wait of that tool; `engine_parts/gate.py` acts on it |
 | `unstarted.py` | after each scheduling round: why a candidate did not start |
 | `queue_places.py` | where the saved queue snapshot puts each ticket (running, next, waiting, merge line): the one reading behind `koi status`, `koi ls` and `koi ls --json` (pure) |
 | `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |

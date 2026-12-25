@@ -90,6 +90,9 @@ Only claude runs wait for the Claude subscription (`claude -p "/usage"`). Every 
 A cap holds only that tool's runs, and the reason starts with the tool's name (`codex: 20 runs today, limit 20 ...`).
 `koi resume --force` ends the 30 minute hold early.
 
+Every AI tool, claude too, also waits a few minutes after a run ended on an outage of its AI service (`koi.outage`, see
+[workflow.md](workflow.md)). An executor helps by setting `Usage.api_status` (the HTTP status) or keeping the error text.
+
 A project that uses claude nowhere (`tool`, `fallback_tool`, a stage's `tool`) never reads `/usage` and never pauses for
 it, also with `billing.mode: subscription`. Changing the tool while koi runs takes effect at the next tick.
 In a project that mixes tools, Claude's gate pauses only the claude stages, and the pause names Claude.
