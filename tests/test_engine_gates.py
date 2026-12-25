@@ -39,7 +39,7 @@ def design(cfg):
 def start(cfg, agent=script, **meta):
     e = make_engine(cfg, agent)
     e.asked = []
-    e.notify = lambda msg, tid=None, kind="notice", push=True: e.asked.append(msg) if "waits for your OK" in msg else None
+    e.notify = lambda msg, tid=None, kind="notice", push=True, short="": e.asked.append(msg) if "waits for your OK" in msg else None
     t = e.board.create("Card", **{"status": "planned", "role": "uiux", **meta})
     run_until_quiet(e, 8)
     return e, t.id

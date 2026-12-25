@@ -1,7 +1,8 @@
 """A run's stream.jsonl as a feed people can read: what the agent says, thinks and did in plain sentences, and the phase.
 
 No AI. One source for the live view of the dashboard and `koi logs`; `koi.transcript` keeps the raw view. Reads the
-events of Claude Code and of Codex. The file may still grow, and unknown events are skipped.
+events of Claude Code, of Codex, of the Copilot CLI (`koi.feed_copilot`) and of the Gemini CLI (`koi.feed_gemini`). The
+file may still grow, and unknown events are skipped.
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from koi import feed_words, streamfile, textfmt
+from koi import feed_copilot, feed_gemini, feed_words, streamfile, textfmt
 from koi.feed_words import Action, as_dict
 
 SAY_MAX = 4000
@@ -194,6 +195,7 @@ def _phase(actions: list[Action]) -> str:
 def read(path: Path, running: bool = True) -> Feed:
     """The feed of a stream.jsonl; empty when the file is not there yet. In a run that ended no call is still open."""
     reader = _Reader()
+    gemini: feed_gemini.GeminiFeed | None = None  # set by its first event: the rest of the file is Gemini's too
     try:
         lines = streamfile.lines(path)
     except OSError:
@@ -203,7 +205,15 @@ def read(path: Path, running: bool = True) -> Feed:
             ev = json.loads(raw)
         except ValueError:
             continue  # the last line may be half written
-        if isinstance(ev, dict):
+        if not isinstance(ev, dict):
+            continue
+        if gemini is None and feed_gemini.is_event(ev):
+            gemini = feed_gemini.GeminiFeed(reader)
+        if gemini:
+            gemini.read(at, ev)
+        elif feed_copilot.is_event(ev):
+            feed_copilot.read(reader, at, ev)
+        else:
             (reader.codex if "." in str(ev.get("type")) or ev.get("type") == "error" else reader.claude)(at, ev)
     actions = [i.action for i in reader.items if i.action]
     if not running:

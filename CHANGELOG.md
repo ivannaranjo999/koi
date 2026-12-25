@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## v0.13.0 (2026-12-25)
+
+- T-512: `doctor.py` is split into `runner_doctor.py`, `project_doctor.py` and `skills_doctor.py`; no behaviour change.
+- New agent tool `gemini`: Google's Gemini CLI runs a project, a stage (`koi workflow edit --stage ID --tool gemini`) or the fallback, logged in with `GEMINI_API_KEY` or your Google login. `koi system image build --tools claude,gemini` adds it to the image; `koi doctor`, `koi logs` and the dashboard know it. On a machine with only `gemini`, new projects now use it. Tokens are recorded, cost is 0; MCP stages are refused. Not yet tried with a real account (T-506).
+- `koi status`, `koi ls` and `koi show` stay within the terminal width when a title has wide characters (CJK, emoji). A new test guards the short output of `docs/glance.md`, and the designer agent's prompt asks for short statuses (T-494).
+- Internal: `config.py` is split into `config_sections.py`, `config_builders.py`, `config_secrets.py` and `config_template.py`; `config` stays the module callers import. No change in behaviour (T-508).
+- New agent tool `copilot`: the GitHub Copilot CLI runs a project, a stage (`koi workflow edit --stage ID --tool copilot`) or the fallback, with `COPILOT_GITHUB_TOKEN` as its only login. `koi system image build --tools claude,copilot` adds it to the image; `koi doctor`, `koi logs` and the dashboard know it. Runs use your plan's premium requests and are recorded at cost 0; MCP stages are refused. Not yet tried with a real account (T-505).
+
+- Internal: `brain.py` and `brainsplit.py` are split: the rules of a note are in `brain_rules.py`, the append-only notes in `brain_log.py`, reading a note for a split in `brainparse.py`; `brain` and `brainsplit` stay the modules callers import. No change in behaviour (T-513).
+
+- Telegram messages koi sends by itself are one short line, for example `✓ T-049 merged · $1.20` or `‖ paused · session 90% · until 22:40`, with what to do on a second line. Questions stay whole, and `koi logs --events` keeps every full sentence (T-493).
+- `koi ls --queue`, `koi doctor` and `koi job ls` show short words: one row per wait reason with every ticket id, doctor problems first with each fix whole on its own line (`koi doctor -a` lists passed checks), and jobs as name, state, last and next run (details in `koi job show NAME`) (T-490).
 ## v0.12.12 (2026-12-24)
 
 - `koi config ls` and `koi models` show only what matters: changed or detected settings, and the picks in short; `-a` shows everything (T-489).

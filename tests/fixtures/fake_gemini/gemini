@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""A fake `gemini --output-format stream-json` for koi's end-to-end tests: stdlib only, no account, never touches the network.
+
+It plays one successful stage run (or, with FAKE_GEMINI_FAIL=1, a failed one; FAKE_GEMINI_CUT=1, a stream that stops
+early) and records how it was called in `<out>/fake-gemini.json`: names of variables, never their values.
+"""
+
+import json
+import os
+import sys
+from pathlib import Path
+
+sys.path.append(str(Path(__file__).resolve().parent.parent))  # tests/fixtures; a copy has fake_agent.py beside it
+
+from fake_agent import claude_secrets, die, emit, option, play_role  # noqa: E402
+
+WHO = "fake gemini"
+WATCHED = ("GEMINI_API_KEY", "GOOGLE_GENAI_USE_GCA", "GITHUB_TOKEN", "OPENAI_API_KEY", "COPILOT_GITHUB_TOKEN",
+           "GOOGLE_API_KEY", "GOOGLE_GENAI_USE_VERTEXAI", "GEMINI_CLI_HOME", "GEMINI_SYSTEM_MD")
+
+
+def main(argv):
+    if argv == ["--version"]:
+        print("0.0.1")
+        return 0
+    if argv[:4] != ["--output-format", "stream-json", "--approval-mode", "yolo"] or "-p" in argv:
+        die(WHO, f"unexpected arguments: {argv}")
+    if os.environ.get("GEMINI_CLI_TRUST_WORKSPACE") != "true":
+        die(WHO, "this folder is not trusted")
+    out, _, ctx = (option(argv, "--include-directories") or "").partition(",")
+    if not out or not ctx:
+        die(WHO, "missing --include-directories")
+    out, ctx, repo = Path(out), Path(ctx), Path.cwd()
+    if sys.stdin.read() != (ctx / "system.md").read_text() + (ctx / "prompt.md").read_text():
+        die(WHO, "stdin is not ctx/system.md followed by ctx/prompt.md")
+    login = Path(os.environ["HOME"]) / ".gemini" / "oauth_creds.json"
+    if not os.environ.get("GEMINI_API_KEY") and not (os.environ.get("GOOGLE_GENAI_USE_GCA") == "true" and login.is_file()):
+        die(WHO, "no login")
+
+    (out / "fake-gemini.json").write_text(json.dumps({
+        "argv": argv, "cwd": str(repo), "model": option(argv, "--model"),
+        "env": [n for n in WATCHED if n in os.environ], "claude_secrets": claude_secrets(), "login_file": str(login.resolve()) if login.is_symlink() else None,
+        "gemini_home": sorted(p.name for p in login.parent.glob("*")),
+    }))
+
+    emit({"type": "init", "session_id": "fake-session", "model": option(argv, "--model") or "fake-model"})
+    emit({"type": "message", "role": "user", "content": "the prompt"})
+    if os.environ.get("FAKE_GEMINI_FAIL") == "1":
+        emit({"type": "result", "status": "error", "error": {"type": "Error", "message": "fake failure"}, "stats": {}})
+        return 1
+
+    play_role(WHO, out, repo)
+    emit({"type": "message", "role": "assistant", "content": "do", "delta": True})
+    emit({"type": "message", "role": "assistant", "content": "ne", "delta": True})
+    if os.environ.get("FAKE_GEMINI_CUT") != "1":
+        emit({"type": "result", "status": "success",
+              "stats": {"total_tokens": 120, "input_tokens": 100, "output_tokens": 20, "cached": 60}})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

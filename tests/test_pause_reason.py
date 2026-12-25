@@ -38,7 +38,7 @@ def _check(e):
         assert "Paused: week usage ahead of pace. Resuming " in text and "session" not in text
         assert "No ready work" not in text
     # the CLI queue says the cause and the end time only (T-383); `koi usage` has the numbers
-    assert q.splitlines()[0].startswith("Agents: 0 of ") and ". Paused: week usage ahead of pace. Resuming " in q.splitlines()[0]
+    assert q.splitlines()[0].startswith("agents -- 0/") and "  paused: week pace, until " in q.splitlines()[0]
     assert "No ready work" not in q
     assert "waiting for tokens" not in q.lower()
 
@@ -68,7 +68,7 @@ def test_manual_pause_says_paused_by_you(cfg):
     e.store.set("paused", "1")
     e.tick()
     assert "Paused by you" in ops.status_text(cfg, e.store, e.board, True)
-    assert "Paused by you." in queue.render_text(queue.load(e.store)).splitlines()[0]
+    assert "paused: by you" in queue.render_text(queue.load(e.store)).splitlines()[0]
     assert ops.speed_info(None, 0, 2, pause=pause.pause_state(e.store))["text"].startswith("Paused by you")
 
 
@@ -119,7 +119,7 @@ def test_cli_api_overview_and_queue_give_the_same_headline(cfg):
     cli = ops.speed_info(None, running=0, mx=2, pause=p)["text"]
     assert api == queued and times.localize(api) == cli  # the API keeps the UTC time token
     assert cli.startswith("Paused: week usage ahead of pace. Resuming ")
-    assert queue.render_text(queue.load(e.store)).splitlines()[0].endswith(f". {cli}")
+    assert queue.render_text(queue.load(e.store)).splitlines()[0].endswith(f"paused: week pace, until {cli.split('Resuming ')[1][:-1]}")
 
 
 def test_status_text_says_the_pause_once(cfg):

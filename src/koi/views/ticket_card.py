@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 
 from koi import activities, dropped, glance, needs, paths, pause, proof, queue, times, workflow
 from koi.board import CLOSED
-from koi.textfmt import clip, plain, symbols, usd, width
+from koi.textfmt import clip, columns, plain, symbols, usd, width
 from koi.workflow import NEEDS_HUMAN
 
 WIDE = 100  # from this width on the card also names priority, kind, risk and the title of the ticket it waits for
@@ -198,7 +198,7 @@ def proof_word(cfg, store, t) -> str:
 def _title(t, limit: int) -> str:
     facts = f"P{t.priority} {t.kind}, {t.meta.get('risk') or 'normal'} risk" if limit >= WIDE else ""
     left = f"{t.id}  {clip(t.title, limit - len(t.id) - 2 - (len(facts) + 2 if facts else 0))}"
-    return f"{left}{facts.rjust(limit - len(left))}" if facts else left
+    return f"{left}{facts.rjust(limit - columns(left))}" if facts else left
 
 
 def render(cfg, board, store, tid: str, alive: bool = True) -> str:

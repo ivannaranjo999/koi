@@ -133,7 +133,7 @@ def _check_binary(cfg: Config, tool: str, binary: str, used_by: str, required: b
 
 
 def _check_login(cfg: Config, tool: str, env: tuple[str, ...], used_by: str, required: bool) -> list[Check]:
-    """A tool with its own login (codex) gets one check: secret or login file. Others: one per variable."""
+    """A tool with its own login (codex, copilot, gemini) gets one check: secret or login file. Others: one per variable."""
     from koi import doctor
     where_to_add = f"{paths.secrets_env()} (or {cfg.env_path})"
     names = credentials.secret_env(tool, cfg.billing.mode)
@@ -152,7 +152,7 @@ def _check_login(cfg: Config, tool: str, env: tuple[str, ...], used_by: str, req
         detail = f"set ({source})"
     else:
         detail = f"missing; needed by {used_by}"
-    fix = f"run `{tool} login` on this machine or add " + " / ".join(f"{n}=..." for n in names) + f" to {where_to_add}"
+    fix = credentials.login_steps(tool, cfg.billing.mode, where_to_add)
     return [doctor.Check(f"{tool} credential", present, detail, fix, required=required, tool=tool, need="login")]
 
 
@@ -185,9 +185,11 @@ def check_tools(cfg: Config) -> list[Check]:
             out.append(_check_binary(cfg, tool, needs.binary, used_by, required))
         out.extend(_check_login(cfg, tool, needs.env, used_by, required))
         lim = (cfg.tool_limits.get(tool) or {}).get("runs_per_day")
-        if needs.billing == "api" and lim is None:
+        if needs.billing != "none" and lim is None:
             out.append(doctor.Check(f"{tool} run cap", False,
-                                    "no tool_limits runs_per_day: usage is only capped by the $ budget",
+                                    "no tool_limits runs_per_day: " + (
+                                        "usage is only capped by the $ budget" if needs.billing == "api"
+                                        else "nothing in koi caps how much of your plan its runs use"),
                                     f"optional: set `tool_limits: {{{tool}: {{runs_per_day: 20}}}}` in {cfg.config_path}",
                                     required=False))
     return out

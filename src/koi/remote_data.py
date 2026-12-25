@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from koi import config, mount_copy, paths, times
+from koi import config_secrets, mount_copy, paths, times
 from koi.deploys import _json, now, seconds_since
 from koi.remote_data_config import RemoteData
 from koi.store import Store
@@ -163,7 +163,7 @@ def env_file_names() -> set[str]:
     """Every variable name in koi's `.env` files: koi loads them all into its own environment, also ones it has no
     list of (tokens of MCP servers)."""
     files = [paths.secrets_env(), *paths.projects_config_dir().glob("*.env")]
-    return {name for f in files for name in config.read_dotenv(f)} | set(config._from_files)
+    return {name for f in files for name in config_secrets.read_dotenv(f)} | set(config_secrets._from_files)
 
 
 def copies(cfg: Any, store: Store) -> list[RemoteCopy]:

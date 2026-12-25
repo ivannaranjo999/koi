@@ -45,8 +45,7 @@ def test_one_running_two_waiting_and_the_next_start_is_the_first_unblocked(cfg):
     assert [r["id"] for r in snap["running"]] == [a]  # a check that only waits is not running
     assert snap["unexplained"] == []
     text = queue.render_text(snap)
-    rows = text.split("MERGE QUEUE\n")[1].split("\n\n")[0].splitlines()[1:]
-    assert [r.split()[:2] for r in rows] == [["1", a], ["2", b], ["3", c]]
+    assert f"MERGING  {a} > checking, then {b} {c}" in text
     e.cfg.limits.max_checks = 2
     e.resume_checks()
     _wait(e, gates, 2)

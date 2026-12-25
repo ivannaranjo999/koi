@@ -10,7 +10,7 @@ import shutil
 import uuid
 from pathlib import Path
 
-from koi import coauthor, gitops, runner_health
+from koi import coauthor, gitops, push_text, runner_health
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
 
@@ -91,7 +91,8 @@ class ReleaseMixin:
         self.store.set("release_blocked_since", None)
         where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
         self.notify(f"{self.cfg.name} released {tag} ({where})"
-                    + (f": {', '.join(ids)}" if ids else ""), kind="release")
+                    + (f": {', '.join(ids)}" if ids else ""), kind="release",
+                    short=push_text.released(tag, len(ids)))
         if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
             self._self_update_after_release(tag)
         self.schedule_health_scan()
@@ -248,7 +249,8 @@ class ReleaseMixin:
         else:
             rel = self.cfg.git.release_branch
             self.notify(f"{self.cfg.name}: released {tag}, but koi's checkout is not on {rel} at the release "
-                        f"(or has local changes), so koi did not restart; update it by hand.", kind="release_failed")
+                        f"(or has local changes), so koi did not restart; update it by hand.", kind="release_failed",
+                        short=push_text.not_restarted(tag, rel))
 
     def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str]) -> None:
         """Bring the release commit and tag into the host repo and move the branches; one atomic push."""

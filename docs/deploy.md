@@ -90,7 +90,7 @@ It disappears when a later deploy of that environment succeeds.
 
 ## When it fails
 
-You get one message (also on Telegram) with the environment, the commit or tag and the last lines of the output. koi never tries the same commit again by itself; the next merge or release deploys as usual.
+You get one message with the environment, the commit or tag and the last lines of the output (`koi logs --events`). Telegram gets it short: the environment, what failed and the command to try again, without the output. koi never tries the same commit again by itself; the next merge or release deploys as usual.
 
 | result | meaning |
 | --- | --- |

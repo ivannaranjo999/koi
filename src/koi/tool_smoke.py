@@ -100,10 +100,9 @@ def ask(cfg, image: str, tool: str, model: str, run=subprocess.run) -> str:
 
 
 def costs_money(cfg, tool: str) -> bool:
-    """Whether a prompt is billed per use: Claude in api billing mode, and tools billed by an API (codex)."""
-    if tool == executors.DEFAULT:
-        return cfg.billing.mode == "api"
-    return executors.get(tool).needs.billing == "api"
+    """Whether a prompt costs the person something: Claude in api billing mode, and every other tool (codex is billed
+    per use, copilot takes a premium request of the plan)."""
+    return cfg.billing.mode == "api" if tool == executors.DEFAULT else True
 
 
 def check(cfg, image: str, versions: dict[str, str], run=subprocess.run) -> str:
@@ -121,7 +120,7 @@ def check(cfg, image: str, versions: dict[str, str], run=subprocess.run) -> str:
         if tool not in used:
             continue
         if costs_money(cfg, tool) and not cfg.runner.tool_check_paid:
-            notes.append(f"{tool} prompts skipped (they cost money; runner.tool_check_paid is false)")
+            notes.append(f"{tool} prompts skipped (they cost money or quota; runner.tool_check_paid is false)")
             continue
         for model in dict.fromkeys(cfg.models.names(tool)):  # small, medium, large
             label = model or f"{tool} default model"

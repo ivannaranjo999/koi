@@ -73,7 +73,7 @@ Coding agents (programmer, uiux) run what they changed the way a user would and 
 | Git host | `origin` URL: github, gitlab, gitea, other, or none |
 | Branches | `main` or `master` as release branch; an existing `dev`/`develop` becomes the work branch |
 | Rules files | `CLAUDE.md`, `AGENTS.md`, `CONTRIBUTING.md`, `CHANGELOG.md`, `docs/`; agents are told to follow AGENTS.md/CONTRIBUTING.md/CLAUDE.md (names only) |
-| AI CLIs | `claude`, `codex`, `gemini` on PATH (claude is the default; logins are not checked) |
+| AI CLIs | `claude`, `codex`, `copilot`, `gemini` on PATH (claude is the default, else the first one found; logins are not checked) |
 | Docker | `docker info` answers within 5 s; otherwise the `local` runner is suggested (it runs agents on your machine without isolation; Docker isolates them). You can still choose `docker` |
 
 With nothing found, defaults apply: current branch, no test command, runner docker if available else local.

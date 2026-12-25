@@ -8,7 +8,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import check_reuse, gitops
+from koi import check_reuse, gitops, push_text
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -161,10 +161,11 @@ class MergeCompleteMixin:
                           **({"verify_reused": reused} if reused else {}), **extra_data})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
+        short = push_text.merged(ids, sum(self.store.cost_for_ticket(i) for i in ids))
         if grouped:
-            self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done")
+            self.notify(f"{', '.join(ids)} merged together into {g.work_branch} ✔", t.id, kind="done", short=short)
         else:
-            self.notify(f"{t.id} “{t.title}” merged into {g.work_branch} ✔", t.id, kind="done")
+            self.notify(f"{t.id} “{t.title}” merged into {g.work_branch} ✔", t.id, kind="done", short=short)
         for m in members:
             self._note_unreleased(m.id)
             self.apply_brain(self.board.get(m.id))

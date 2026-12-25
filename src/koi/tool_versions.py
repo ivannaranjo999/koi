@@ -28,6 +28,8 @@ class Package:
 PACKAGES = {
     "claude": Package("@anthropic-ai/claude-code", "CLAUDE_CODE_VERSION", "claude"),
     "codex": Package("@openai/codex", "CODEX_VERSION", "codex"),
+    "copilot": Package("@github/copilot", "COPILOT_VERSION", "copilot"),
+    "gemini": Package("@google/gemini-cli", "GEMINI_VERSION", "gemini"),
 }
 _VERSION = re.compile(r"\d+(?:\.\d+)+(?:-[0-9A-Za-z.]+)?")
 

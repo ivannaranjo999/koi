@@ -9,7 +9,7 @@ from typing import Any
 from koi import overhead
 from koi import brain as brain_mod
 from koi import brainmaint, data_requests, datadetect, skeleton
-from koi import gitops, routines
+from koi import gitops, push_text, routines
 from koi import config as config_mod
 from koi.background import BackgroundPool
 from koi.engine_parts.common import DIGEST_EVERY_H, DIGEST_HOUR
@@ -163,7 +163,7 @@ class HousekeepingMixin:
                     self._data_submit("proposal", lambda: datadetect.detect(repo))
             text = data_requests.take_notice(self.cfg, self.store, today)
             if text:
-                self.notify(f"{self.cfg.name}: {text}", kind="human_action")
+                self.notify(f"{self.cfg.name}: {text}", kind="human_action", short=push_text.data_items(text))
         except Exception as e:
             self.store.event("data_request_error", f"data paths: {type(e).__name__}")
 

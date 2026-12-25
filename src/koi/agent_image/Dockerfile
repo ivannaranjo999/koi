@@ -21,7 +21,7 @@ RUN if [ "$KOI_BROWSER" = "1" ]; then \
     fi \
  && rm -f /tmp/koi-shot
 
-# Agent CLIs: only the tools listed in KOI_TOOLS (comma-separated: claude, codex). Default: claude only.
+# Agent CLIs: only the tools listed in KOI_TOOLS (comma-separated: claude, codex, copilot, gemini). Default: claude only.
 # Pick with: koi system image build --tools claude,codex
 ARG KOI_TOOLS=claude
 # Official Claude Code CLI, unmodified, pinned so every install builds the same image.
@@ -33,6 +33,14 @@ RUN case ",$KOI_TOOLS," in *,claude,*) \
 ARG CODEX_VERSION=latest
 RUN case ",$KOI_TOOLS," in *,codex,*) \
       npm install -g @openai/codex@${CODEX_VERSION} && npm cache clean --force ;; esac
+# GitHub Copilot CLI (only with KOI_TOOLS containing copilot; needs Node 22+). Bump with --build-arg COPILOT_VERSION=<version>.
+ARG COPILOT_VERSION=latest
+RUN case ",$KOI_TOOLS," in *,copilot,*) \
+      npm install -g @github/copilot@${COPILOT_VERSION} && npm cache clean --force ;; esac
+# Google Gemini CLI (only with KOI_TOOLS containing gemini). Bump with --build-arg GEMINI_VERSION=<version>.
+ARG GEMINI_VERSION=latest
+RUN case ",$KOI_TOOLS," in *,gemini,*) \
+      npm install -g @google/gemini-cli@${GEMINI_VERSION} && npm cache clean --force ;; esac
 
 # NOTE: `koi ci-check` (default check when CI is found) runs here as `python3 -m koi.ci_parity`: koi mounts its own package read-only at /opt/koi-src (PYTHONPATH). CI Pythons the image lacks (e.g. 3.13) come from `uv python install` when the network allows; otherwise the check reports "parity not verified" and merge verifies. Extend this image for projects that need more runtimes.
 # Handy for Python projects (koi itself); `uv` provides `uvx` for stdio MCP servers (node/npx come with the base image). Projects can install more in their own steps.

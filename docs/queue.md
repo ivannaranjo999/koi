@@ -79,10 +79,11 @@ older koi has no `merge_queue`: readers then show no such section.
 
 ## Reading the snapshot (T-331)
 
-`koi ls --queue [-p project]` prints it as plain tables (T-383): an `Agents:` line with the work without AI after the
-count (`2 of 2, 1 check, 1 merge`; `0 of 3. Paused: week usage
-over 90%. Resuming Tue 19:00.` or `3 of 5 agents: role limits, 5 tickets wait.`) and a `Stages:` line with the count per status, then `RUNNING` (id, kind, model or
-`no AI`, since), `MERGE QUEUE` (`#`, id, stage, waits for; `none` when empty), `NEXT` (rank, id, why) and `WAITING` (one row per reason: count, tickets, starts when). `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
+`koi ls --queue [-p project]` prints it in short words ([glance.md](glance.md#koi-ls---queue)): one first line with the agent
+slots, the work without AI and the global reason (`agents ■□ 1/2  1 check  slow: session pace`), then `RUNNING`,
+`MERGING` (the merge queue in order: what runs now with its word, then the other ids), `NEXT` (place and id) and one row
+per wait word (`WAITS FOR`, count, tickets and, from 100 columns, `STARTS WHEN`). Empty sections are left out. Sentences,
+numbers and settings are in `koi why T-x`. `koi ls --queue --json` prints the stored snapshot unchanged. Before the first tick it says
 `No queue yet`. `GET /api/queue?project=<n>` returns `{"queue": <snapshot or null>}` (`project` may be left out
 when koi has one project). An unknown code shows its plain `text`.
 
@@ -102,12 +103,12 @@ and the reason's own text. All server text goes in as text nodes.
 `limit_reasons.summary` picks the main one. `koi status` shows its short word; `koi ls --queue`, Telegram `/status`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
 `src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: planner 1/1,
-programmer 2/2 (roles.<role>.max_parallel)`, are in the Waiting list, `now.limit.detail` and the dashboard's speed details.
+programmer 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else the main limit while agents are free.
   `now.limit.text` is the headline; `now.limit.detail` (limits only) keeps the long text.
 - The limit that holds the most tickets leads. `plan_ahead` and `check_slot` lead only when nothing else holds a ticket.
-- A failed start (`start_retry`) is no limit: it is listed under Waiting only, and `koi ls --queue` and Telegram say `0 of 5 agents: 1 ready ticket waits. See koi ls.` (`koi status`: `0/5 waiting`)
+- A failed start (`start_retry`) is no limit: it is listed under `WAITS FOR` only, and Telegram says `0 of 5 agents: 1 ready ticket waits. See koi ls.` (`koi status`: `0/5 waiting`)
 - Each `waiting` group has a `summary` with the numbers of its limit, or null when its code is no numbered limit.
 - `now.agents_used` counts agents only; `now.work` counts the rest.
 - `state.json` carries the same facts as `speed.held`; with several projects each number names its project.
@@ -125,7 +126,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `paused` | koi is paused (global) |
 | `docker_gate` | Docker is down (global) |
 | `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused: week usage ahead of pace. Resuming Sun 14:55.` (T-377: one short headline, the same text as `koi status` and the dashboard; the numbers are in `koi usage`). Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`). In a project that also uses other tools the sentence names the tool whose gate it is: `Paused: Claude week usage ahead of pace. ...`, long form `Paused by Claude week pacing (...)`; those other tools go on and never get this reason (T-432) |
-| `tool_gate` | a tool other than claude (codex, local-ai) reached its own cap; the text starts with its name, e.g. `codex: 20 runs today, limit 20 (tool_limits.codex.runs_per_day)` |
+| `tool_gate` | a tool other than claude (codex, copilot, gemini, local-ai) reached its own cap; the text starts with its name, e.g. `codex: 20 runs today, limit 20 (tool_limits.codex.runs_per_day)` |
 | `agents_total` | `max_agents_total` reached across projects |
 | `no_slot` | all `billing.max_parallel` agents in use (never used while a slot is free) |
 | `usage_slow` | the usage or API budget allows fewer agents than `billing.max_parallel` right now, and they are all in use |

@@ -50,10 +50,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "image": ("str", "runner", "agent image (build with `koi system image build`)", {}),
         "cpus": ("str", "runner", "CPU limit of an agent container (docker --cpus)", {}),
         "memory": ("str", "runner", "memory limit of an agent container (docker --memory)", {}),
-        "tool_versions": ("enum", "runner", "latest: once a week koi puts the newest agent CLIs (Claude Code, codex) into the image, "
+        "tool_versions": ("enum", "runner", "latest: once a week koi puts the newest agent CLIs (Claude Code, codex, copilot, gemini) into the image, "
                           "after a check; pinned: the versions koi ships", {"choices": ("latest", "pinned")}),
         "tool_check_paid": ("bool", "runner", "the check of a tool update may send its tiny prompts also where they cost "
-                            "money (api billing, codex); off: there it only checks that the tool starts", {}),
+                            "money (api billing, codex, gemini) or use your plan's premium requests (copilot); off: there it only checks that the tool starts", {}),
         "mounts": ("list", "runner", "real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode "
                    "snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; "
                    "`[]` = none. See docs/data.md", {}),
@@ -254,6 +254,9 @@ _SECRETS = {
     "ANTHROPIC_API_KEY": ("billing", "API key for billing.mode api"),
     "CLAUDE_CODE_OAUTH_TOKEN": ("billing", "subscription token from `claude setup-token`"),
     "OPENAI_API_KEY": ("billing", "OpenAI API key for codex runs (or log in with `codex login` on the host)"),
+    "COPILOT_GITHUB_TOKEN": ("billing", "GitHub token for copilot runs (fine-grained, permission \"Copilot Requests\"); "
+                             "GITHUB_TOKEN is never used for them"),
+    "GEMINI_API_KEY": ("billing", "Gemini API key for gemini runs (or run `gemini` once on the host and choose Login with Google)"),
     local_ai.KEY_ENV: ("local", "optional key of the local AI server (`local.base_url`); Ollama needs none"),
     "GITHUB_TOKEN": ("git", "opens pull requests and mirrors issues (fine-grained, this repo only: pull requests and issues write)"),
     "GITEA_TOKEN": ("issues", "issue mirror on Gitea/Forgejo (scope: write:issue on this repo only)"),

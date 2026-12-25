@@ -42,9 +42,9 @@ def test_agents_and_command_work_share_one_list_and_are_counted_apart(engine):
     assert snap["running"][1]["since"]  # koi knows when the check started
     assert snap["now"]["agents_used"] == 1 and snap["now"]["work"] == {"check": 1}
     text = queue.render_text(snap)
-    assert text.splitlines()[0].startswith(f"Agents: 1 of {snap['now']['agents_max']}, 1 check")
+    assert text.splitlines()[0].startswith(f"agents #- 1/{snap['now']['agents_max']}  1 check")
     assert any(ln.split()[:4] == [b.id, "check", "no", "AI"] for ln in text.splitlines())
-    assert "ID" in text and "KIND" in text
+    assert "ID" in text and "ROLE" in text
     assert cli._queue_notes(snap)[b.id] == "running: check (no AI)"
     assert "> full tests" in status_view.work(e.store, e.board, [], True)
     assert snap["running"][1]["label"] == "full tests · no AI" and snap["running"][0]["label"] is None
@@ -148,9 +148,9 @@ def test_stopping_koi_clears_the_command_work(cfg):
 def test_the_count_stands_before_the_limit_and_plurals():
     snap = {"now": {"agents_used": 2, "agents_max": 2, "work": {"check": 1, "merge": 2},
                     "limit": {"text": "2 of 2 agents: all slots are busy."}}}
-    assert queue.render_text(snap).splitlines()[0] == "Agents: 2 of 2 agents, 1 check, 2 merges: all slots are busy."
+    assert queue.render_text(snap).splitlines()[0] == "agents ## 2/2  1 check, 2 merges  2 of 2 agents: all slots are busy."
     snap["now"]["limit"] = {"text": "Paused: week usage over 90%."}
-    assert queue.render_text(snap).splitlines()[0] == "Agents: 2 of 2, 1 check, 2 merges. Paused: week usage over 90%."
+    assert queue.render_text(snap).splitlines()[0] == "agents ## 2/2  1 check, 2 merges  Paused: week usage over 90%."
     assert activities.work_text({"refresh": 2, "smoke_test": 1}) == "2 refreshes, 1 smoke test"
     assert activities.work_text(None) == ""
 

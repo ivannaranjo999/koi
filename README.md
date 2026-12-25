@@ -20,7 +20,7 @@ idea ──► builder ──► diff review ──► merge (checks run) ──
 curl -fsSL https://raw.githubusercontent.com/ivannaranjo999/koi/main/install.sh | sh
 ```
 
-Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents run in it). `install.sh` installs the latest release (the highest `vX.Y.Z` tag; `main` if there are none) with `uv tool`, else `pipx`, else a private venv, asks which AI tool you use (`claude`, `codex` or `local-ai`; Enter takes the one found on your machine) and shows its login step, builds the agent image with it if Docker works, and runs `koi doctor`. No sudo. Run it again to upgrade; it is safe to repeat. Overrides: `KOI_HOME` (default `~/.koi`), `KOI_REPO`, `KOI_VERSION` (e.g. `0.3.0`), `KOI_INSTALLER` (`uv`, `pipx` or `venv`), `KOI_TOOLS` (e.g. `codex` or `codex,claude`: no question, the first is for new projects, all go into the agent image). `curl ... | sh -s -- --tool codex` does the same as `KOI_TOOLS` and wins over it.
+Needs `python3` 3.11+ and `git`; Docker is optional but recommended (the agents run in it). `install.sh` installs the latest release (the highest `vX.Y.Z` tag; `main` if there are none) with `uv tool`, else `pipx`, else a private venv, asks which AI tool you use (`claude`, `codex`, `copilot`, `gemini` or `local-ai`; Enter takes the one found on your machine) and shows its login step, builds the agent image with it if Docker works, and runs `koi doctor`. No sudo. Run it again to upgrade; it is safe to repeat. Overrides: `KOI_HOME` (default `~/.koi`), `KOI_REPO`, `KOI_VERSION` (e.g. `0.3.0`), `KOI_INSTALLER` (`uv`, `pipx` or `venv`), `KOI_TOOLS` (e.g. `codex` or `codex,claude`: no question, the first is for new projects, all go into the agent image). `curl ... | sh -s -- --tool codex` does the same as `KOI_TOOLS` and wins over it.
 
 **What goes where:** the program lives in the tool environment (uv/pipx, or `~/.koi/venv` with `~/.local/bin/koi` linking to it); your data (projects, tickets, run history, `.env` tokens) lives in `~/.koi` (see [Where koi keeps things](docs/storage.md)); `~/.koi/state/install.json` records how koi was installed. The repository is not needed afterwards: delete the clone if you used one. If `~/.local/bin` is not on your `PATH`, the script says so and prints the line to add. See [Update](docs/getting-started.md#update) and [Uninstall](docs/getting-started.md#uninstall).
 
@@ -34,6 +34,8 @@ First give koi the AI you use; you need only one of them:
 |---|---|
 | **Claude** (subscription) | run `claude setup-token`, then paste the token after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env` |
 | **Codex** | run `codex login`, or add `OPENAI_API_KEY=...` to `~/.koi/config/secrets.env` |
+| **GitHub Copilot** | add `COPILOT_GITHUB_TOKEN=...` to `~/.koi/config/secrets.env`: a fine-grained GitHub token with the permission "Copilot Requests" ([details](docs/executors.md#copilot-specifics)) |
+| **Gemini** | add `GEMINI_API_KEY=...` to `~/.koi/config/secrets.env`, or run `gemini` once and choose Login with Google ([details](docs/executors.md#gemini-specifics)) |
 | **Your own model** | `ollama pull qwen2.5-coder:14b`, then `koi config set local.model qwen2.5-coder:14b --global` ([local AI](docs/local-ai.md)) |
 
 Then, whichever you chose:
@@ -69,6 +71,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Roles, brain, skills](docs/roles.md): override and custom roles, house rules, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
 - [At a glance](docs/glance.md): the approved short, visual look for the terminal, dashboard and Telegram
+- [At a glance: more](docs/glance-more.md): the same look for doctor, jobs, dashboard and Telegram
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
 - [Knowledge sources](docs/knowledge.md): `knowledge.sources`, notes from outside the repo (an Obsidian vault) that agents read first
 - [Deploys](docs/deploy.md): deploy after a merge or a release, health checks, failures, and who may set the commands

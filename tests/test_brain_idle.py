@@ -120,8 +120,9 @@ def test_housekeeping_splits_oversize_notes(cfg):
 def test_brain_maintain_prints_split(cfg, capsys, monkeypatch):
     e = _setup(cfg)
     _oversize_brain(cfg.dir / "brain")
+    from koi import cli  # first: koi.commands.reports cannot be imported before koi.cli
     from koi.commands import reports
-    monkeypatch.setattr(reports.cli, "_cfg", lambda args: cfg)
+    monkeypatch.setattr(cli, "_cfg", lambda args: cfg)
     assert reports.cmd_brain(None) == 0
     out = capsys.readouterr().out
     assert "split 2" in out or "split 3" in out

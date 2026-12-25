@@ -98,6 +98,11 @@ def _args_queue(s) -> None:
     s.set_defaults(fn=cli.cmd_queue)
 
 
+def _args_doctor(s) -> None:
+    s.add_argument("-a", "--all", action="store_true", help="list the passed checks too, one line each")
+    s.set_defaults(fn=cli.cmd_doctor)
+
+
 def _args_actions(s) -> None:
     s.add_argument("action", choices=["list", "resolve", "apply"], nargs="?", default="list")
     s.add_argument("id", nargs="?", help="ticket id (resolve, apply)")
@@ -166,7 +171,7 @@ def _args_workflow(s) -> None:
     s.add_argument("--move-to", metavar="STAGE", help="set/edit/preset: where tickets in a removed stage go")
     s.add_argument("--stage", metavar="ID", help="edit: change only this stage (with --tool), no editor")
     s.add_argument("--tool", metavar="NAME",
-                   help="edit --stage ID: the stage's agent tool (e.g. claude, codex); `default` = the project's tool")
+                   help="edit --stage ID: the stage's agent tool (e.g. claude, codex, copilot, gemini); `default` = the project's tool")
     s.set_defaults(fn=cli.cmd_workflow)
 
 
@@ -216,7 +221,7 @@ def _args_image(s) -> None:
     s.add_argument("--no-browser", action="store_true",
                    help="skip headless Chromium and the koi-shot helper (smaller image)")
     s.add_argument("--tools", metavar="LIST",
-                   help="agent CLIs to install, comma-separated: claude, codex (default: the variable KOI_TOOLS, the "
+                   help="agent CLIs to install, comma-separated: claude, codex, copilot, gemini (default: the variable KOI_TOOLS, the "
                         "setting new_project_tool, what the projects need and what the image already has)")
     s.set_defaults(fn=cli.cmd_image, cmd="image")
 

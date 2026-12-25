@@ -50,7 +50,7 @@ def test_invalid_choice_explains_choices(capsys):
 
 @pytest.mark.parametrize("argv, line", [
     (["project"], "  ls   list the projects koi knows"),
-    (["image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex` picks the agent CLIs)"),
+    (["image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"),
     (["cost", "year"], "  month  since the 1st of this month (default)"),
 ])
 def test_other_subcommands_explain_choices(argv, line, capsys):

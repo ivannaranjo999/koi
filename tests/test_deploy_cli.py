@@ -49,7 +49,9 @@ def test_ls_and_show(proj, capsys):
     assert rows["deploy-dev"]["kind"] == "deploy" and rows["deploy-dev"]["chip"] == "failing"
     assert rows["deploy-prod"]["schedule"] == "after a release" and rows["deploy-prod"]["last_ok"] is None
     assert set(rows["brain_upkeep"]) == set(rows["deploy-dev"])
-    assert koi("job", "ls") == 0 and "FAILED: exit code 3" in capsys.readouterr().out
+    assert koi("job", "ls") == 0
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("deploy-dev "))
+    assert "x failed" in line
     assert koi("job", "show", "deploy-dev") == 0
     out = capsys.readouterr().out
     assert "HISTORY" in out and "deploy-dev: failed: exit code 3" in out

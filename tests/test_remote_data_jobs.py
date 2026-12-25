@@ -58,7 +58,9 @@ def test_ls_and_show(proj, capsys):
     assert stats["next_run"] == "2026-12-24T10:00:00+00:00"
     assert (db["schedule"], db["last_run"], db["next_run"], db["last_ok"], db["chip"]) == ("every hour", None, None, None, "ok")
     assert set(rows["brain_upkeep"]) == set(stats)
-    assert koi("job", "ls") == 0 and "FAILED: exit code 3" in capsys.readouterr().out
+    assert koi("job", "ls") == 0
+    line = next(x for x in capsys.readouterr().out.splitlines() if x.startswith("data-stats "))
+    assert "x failed" in line
     assert koi("job", "show", "data-stats") == 0
     out = capsys.readouterr().out
     assert "HISTORY" in out and "stats: exit code 3" in out and "boom" not in out

@@ -9,8 +9,8 @@
 #   KOI_REPO       git url to install from (default https://github.com/ivannaranjo999/koi)
 #   KOI_VERSION    release to install, e.g. 0.3.0 (default: latest vX.Y.Z tag, else main)
 #   KOI_INSTALLER  uv | pipx | venv (default: the first one found, venv as the fallback)
-#   KOI_TOOLS      AI tools, e.g. codex or codex,claude: the first is for new projects, all go into the agent
-#                  image (default: asked once in a terminal, else the one found on this machine)
+#   KOI_TOOLS      AI tools (claude, codex, copilot, gemini, local-ai), e.g. codex or codex,claude: the first is for new
+#                  projects, all go into the agent image (default: asked once in a terminal, else the one found on this machine)
 # No sudo, no secrets.
 set -eu
 

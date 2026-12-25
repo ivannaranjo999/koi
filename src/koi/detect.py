@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 RULES_FILES = ("CLAUDE.md", "AGENTS.md", "CONTRIBUTING.md", "CHANGELOG.md")
-AI_CLIS = ("claude", "codex", "gemini")
+AI_CLIS = ("claude", "codex", "copilot", "gemini")
 
 
 @dataclass
