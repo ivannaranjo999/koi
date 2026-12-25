@@ -5,7 +5,7 @@
 - housekeeping.py: HousekeepingMixin (mirror, digests, weekly overhead, brain housekeeping).
 - idle.py: IdleMixin (idle work: scans, sweeps, idle jobs, broken-ticket reports).
 - integrate.py: IntegrateMixin (integrate early, refresh in-flight, sync remote, conflicts).
-- releasing.py: ReleaseMixin (release, unreleased tickets, publish, self-update).
+- releasing.py: ReleaseMixin (release, unreleased tickets, publish, settle a release that was cut off, self-update).
 - release_auto.py: AutoReleaseMixin (automatic release decision).
 - deploying.py: DeployMixin (deploys and health checks of `commands.deploy`, on the host).
 - remote_fetch.py: RemoteFetchMixin (fetches the copies of `data.remote`, on the host).

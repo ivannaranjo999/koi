@@ -55,6 +55,7 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/arch_review.py`: the weekly architecture review (pure: due, skips, its own stage, the one cleanup ticket); `engine_parts/architecture.py` files it and acts on the result. The ticket has `review: architecture` and runs the role `architect` while it is in the first stage.
 - `src/koi/remote_data.py`: state, folders and swap of the copies of `data.remote`; `remote_data_jobs.py` shows them as jobs and Needs you rows, `engine_parts/remote_fetch.py` runs the fetches on the host, `mounts.for_run` gives each run its own copy.
 - `src/koi/relogin.py`: a paired phone signs in again with a short code (requests, codes, the one sentence that shows them, `Teller` for Telegram); only the dashboard writes its file. `web/phone_login.py` = the LAN endpoints without a login and the cookie; `devices.py` = pairing codes and tokens.
+- `src/koi/release_recover.py`: the record of a release while it is published (`release_publishing`) and what git says became of it; every tag koi publishes goes through `Engine._publish_release` under the release lock, and code that reads tags to act on them calls `Engine.settle_release` first.
 - `src/koi/store.py`: SQLite (runs, costs, events, state).
 - `src/koi/escalation.py`: the words for why a run was escalated, the run a retry starts from and opus runs by cause; `engine_parts/models.py` decides the tier.
 - `src/koi/budget.py`, `src/koi/usage.py`: subscription (`claude -p "/usage"`) and API budgets.

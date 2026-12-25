@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fixed: when koi was killed while it published a release or a hotfix, the unpublished tag could be deployed and the finished work waited for the next merge. koi now checks at the next start whether the release got out: it finishes the bookkeeping once, or removes its tag and releases the same version again. With an unreachable remote it changes nothing and waits (T-518).
+
 ## v0.13.4 (2026-12-25)
 - Fix: when koi is killed (crash, reboot, `kill -9`) while it starts a run, the stage starts again after the restart instead of asking you about a `TypeError`; an agent container whose name was not saved yet is removed first. When koi is killed while it processes a finished run, it goes on with that result instead of paying for the stage again, and nothing is recorded twice (T-517).
 
