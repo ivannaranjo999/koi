@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.13.1 (2026-12-25)
+
 - Internal: a test keeps every file of koi within the default size limits, and `docs/architecture.md` and `CLAUDE.md` name the modules of the splits. No change in behaviour (T-515).
 - Internal: `ops.py` is split: the ticket and decision texts are in `ops_status.py`, the brain steps when a ticket ends in `ops_brain.py`, the cost texts in `ops_cost.py`; `ops` re-exports every name. No change in behaviour (T-510).
 - Internal: `yamledit.py` is split into `envedit.py` (.env text) and `filewrite.py` (atomic writes, backups), and the release rules of `release.py` moved to `release_decide.py`; the old modules re-export every name. No change in behaviour (T-514).
