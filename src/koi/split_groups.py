@@ -11,9 +11,13 @@ from koi import gates
 from koi.board import CLOSED, Ticket
 
 
+def _closed(parts: list[Ticket]) -> int:
+    return sum(p.status in CLOSED for p in parts)
+
+
 def done_text(parts: list[Ticket]) -> str:
     """`1 of 3 done`: the one wording of a split ticket's progress."""
-    return f"{sum(p.status in CLOSED for p in parts)} of {len(parts)} done"
+    return f"{_closed(parts)} of {len(parts)} done"
 
 
 def asks(t: Ticket) -> bool:
@@ -28,7 +32,7 @@ class Group:
 
     @property
     def done(self) -> int:
-        return sum(p.status in CLOSED for p in self.parts)
+        return _closed(self.parts)
 
     @property
     def text(self) -> str:
@@ -39,10 +43,18 @@ class Group:
         """The ids of the parts that wait for a person."""
         return [p.id for p in self.parts if asks(p)]
 
+    @property
+    def asking_text(self) -> str:
+        """`you: T-75 +1`: the first part that waits for a person and how many more do, empty without one. The views
+        put their warning mark in front."""
+        ids = self.asking
+        return f"you: {ids[0]}" + (f" +{len(ids) - 1}" if len(ids) > 1 else "") if ids else ""
+
     def row(self) -> dict:
         """The group for the dashboard."""
         return {"id": self.parent.id, "done": self.done, "total": len(self.parts), "text": self.text,
-                "asking": self.asking, "parts": [{"id": p.id, "title": p.title, "status": p.status} for p in self.parts]}
+                "asking": self.asking, "asking_text": self.asking_text,
+                "parts": [{"id": p.id, "title": p.title, "status": p.status} for p in self.parts]}
 
 
 def _order(g: Group) -> tuple:

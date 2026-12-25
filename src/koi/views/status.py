@@ -196,11 +196,8 @@ def _next(rows: list, notes: dict, all_open: bool, held: str) -> tuple[list, int
 
 def _split(groups: list, uni: bool) -> list[tuple]:
     """One row per split idea: how far its parts are and which of them waits for you."""
-    def asking(ids: list[str]) -> str:
-        more = f" +{len(ids) - 1}" if len(ids) > 1 else ""
-        return f"{glance.symbol('you', uni)} you: {ids[0]}{more}" if ids else "-"
-
-    return [(g.parent.id, g.parent.title, g.text, asking(g.asking)) for g in groups]
+    mark = glance.symbol("you", uni)
+    return [(g.parent.id, g.parent.title, g.text, f"{mark} {g.asking_text}" if g.asking else "-") for g in groups]
 
 
 def work(store, board, mine: list, alive: bool, all_open: bool = False, held: str = "") -> str:

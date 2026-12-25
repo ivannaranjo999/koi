@@ -183,7 +183,7 @@ The words, symbols and bars are those of [glance.md](glance.md). `koi status` sh
 - problems, each with its command: broken ticket files, failed deploys, tool updates and data fetches, health alerts;
 - usage bars, as in `koi usage`. With API billing: the money of today and this month against its caps. `usage ?` = koi has no reading yet;
 - `NOW` what runs (work without AI by name: `full tests · no AI · 4 min`, short under 100 columns), `YOU` the first 3 items of `koi todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait;
-- `SPLIT` one line per split idea with work left, closest to finished first: `2 of 3 done`, and `! you: T-75` when a part waits for you;
+- `SPLIT` one line per split idea with work left, closest to finished first: `2 of 3 done`, and `! you: T-75` when a part waits for you (`! you: T-75 +1`: one more does);
 - the open tickets by stage, and `RECENT`: runs that started, ended or failed, merges, releases, deploys, pauses and what needed you. Repeats are one line (`paused x3`).
 
 With several projects (outside a project's folder) state, usage and the reason stand once at the top, then one block per project.

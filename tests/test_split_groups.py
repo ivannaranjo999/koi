@@ -42,6 +42,11 @@ def test_a_part_that_waits_for_a_person_marks_its_group(board):
     board.update(kids[2].id, gate={"id": "G1", "stage": "approve", "state": "open"})
     row = split_groups.open_groups(board.tickets())[0].row()
     assert row["asking"] == [kids[0].id, kids[2].id]
+    assert row["asking_text"] == f"you: {kids[0].id} +1"
+    board.update(kids[2].id, status="done", gate=None)
+    assert split_groups.open_groups(board.tickets())[0].asking_text == f"you: {kids[0].id}"
+    board.update(kids[0].id, status="planned")
+    assert split_groups.open_groups(board.tickets())[0].asking_text == ""
     assert row["parts"][0] == {"id": kids[0].id, "title": "idea part 1", "status": "needs_human"}
 
 
@@ -104,9 +109,9 @@ def page():
         browser.close()
 
 
-GROUPS = [{"id": "T-1", "done": 1, "total": 2, "text": "1 of 2 done", "asking": ["T-3"],
+GROUPS = [{"id": "T-1", "done": 1, "total": 2, "text": "1 of 2 done", "asking": ["T-3"], "asking_text": "you: T-3",
            "parts": [{"id": "T-2", "title": "a", "status": "done"}, {"id": "T-3", "title": "b", "status": "needs_human"}]},
-          {"id": "T-4", "done": 0, "total": 0, "text": "no parts found", "asking": [], "parts": []}]
+          {"id": "T-4", "done": 0, "total": 0, "text": "no parts found", "asking": [], "asking_text": "", "parts": []}]
 
 
 def draw(page, *ids):
@@ -119,7 +124,7 @@ def test_the_column_counts_groups_and_chips_open_their_ticket(page):
     assert draw(page, "T-1", "T-4")
     assert page.locator("h3").text_content() == "Split · 2 groups waiting"
     assert page.locator(".gbar").count() == 1  # nothing to measure without parts
-    assert page.locator(".group").first.locator(".tag.warn").text_content() == "! needs you: T-3"
+    assert page.locator(".group").first.locator(".tag.warn").text_content() == "! you: T-3"
     assert page.locator(".group").nth(1).locator(".tag.warn").count() == 0
     page.locator(".chip", has_text="T-3").click()
     page.locator(".group button.t").first.click()

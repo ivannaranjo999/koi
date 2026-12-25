@@ -57,8 +57,9 @@ project is there. While koi is not running the page cannot know the tools and pr
   nothing was built. Open it to put it back. Cards there leave out the stage, and the tags share one row.
   **Split** (`Split · 4 groups waiting`, shown only when used) has one card per split idea: a progress bar with
   `2 of 3 done` and its parts as chips with their stage; a click on a chip opens that ticket. The idea closest to
-  finished comes first, `! needs you: T-75` names the parts that wait for you, and an idea leaves the column with its
-  last part. The parts carry the tag `part of T-73` in the colour of their group in every other column.
+  finished comes first, `! you: T-75 +1` names the first part that waits for you and counts the others (their chips are
+  marked too), and an idea leaves the column with its last part. The parts carry the tag `part of T-73` in the colour of
+  their group in every other column.
 - **Dependencies**: what must be done first (dropped tickets are left out). The longest chain of open work is marked *critical*.
 - **Queue**: what runs, the merge queue, what is next, and what waits, grouped by reason ([the queue](queue.md)).
 
