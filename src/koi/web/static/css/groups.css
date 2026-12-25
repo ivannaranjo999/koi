@@ -1,0 +1,23 @@
+/* ---------- Split column (T-198): group cards, chips of their parts, the "part of" tag. `--gc` = the group's colour (groups.js) ---------- */
+.tk.group{cursor:default;box-shadow:inset 4px 0 0 var(--gc);padding-left:13px}
+.tk.group:hover{border-color:var(--line)}
+.tk.group button.t{display:block;width:100%;padding:0;border:0;border-radius:4px;background:none;color:inherit;font:inherit;font-weight:600;text-align:left;cursor:pointer;overflow-wrap:anywhere}
+.tk.group button.t:hover{text-decoration:underline}
+.gbar{height:8px;margin-top:8px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--inset);overflow:hidden}
+.gbar i{display:block;height:100%;background:var(--gc)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
+.chip{--st:var(--muted);display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:1px 8px;border:1px solid var(--st);border-radius:var(--r-pill);background:var(--card);color:var(--st);font:inherit;font-size:11px;cursor:pointer}
+.chip:hover{background:var(--inset2)}
+.chip[data-stage=planned]{--st:var(--koi-ink)}
+.chip[data-stage=in_progress]{--st:var(--info)}
+.chip[data-stage=review]{--st:var(--idle)}
+.chip[data-stage=testing],.chip[data-stage=ready_to_merge]{--st:var(--run)}
+.chip[data-stage=done]{--st:var(--ok)}
+.chip[data-stage=needs_human],.chip.asks{--st:var(--warn)}
+.tag.partof{color:var(--text);border-color:var(--gc);box-shadow:inset 3px 0 0 var(--gc);padding-left:9px;white-space:nowrap}
+@media (max-width:700px){
+  .tk.group{padding-left:16px}
+  .tk.group .gbar,.tk.group .idline,.tk.group .chips{flex:1 0 100%;margin:0}
+  .tk.group button.t,.chip{min-height:var(--tap)}
+  .chip{padding:1px 12px;font-size:var(--fs-sm)}
+}

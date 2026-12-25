@@ -1,11 +1,11 @@
 """`koi status`: the look of docs/glance.md. In this order: state and counts, problems, usage, what runs, what needs
-you, what comes next, the open tickets by stage and the latest events. What slows koi stands once at the top."""
+you, what comes next, how far the split ideas are, the open tickets by stage and the latest events. What slows koi stands once at the top."""
 from __future__ import annotations
 
 import datetime as dt
 import textwrap
 
-from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, relogin, textfmt, times
+from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, relogin, split_groups, textfmt, times
 from koi.board import CLOSED
 from koi.textfmt import plain
 from koi.views import events, notes as notes_view, usage as usage_view
@@ -194,8 +194,14 @@ def _next(rows: list, notes: dict, all_open: bool, held: str) -> tuple[list, int
     return picked, len(rows) - len(picked)
 
 
+def _split(groups: list, uni: bool) -> list[tuple]:
+    """One row per split idea: how far its parts are and which of them waits for you."""
+    mark = glance.symbol("you", uni)
+    return [(g.parent.id, g.parent.title, g.text, f"{mark} {g.asking_text}" if g.asking else "-") for g in groups]
+
+
 def work(store, board, mine: list, alive: bool, all_open: bool = False, held: str = "") -> str:
-    """The NOW, YOU and NEXT rows. `held`: the short word of the usage limit that keeps the next tickets waiting."""
+    """The NOW, YOU, NEXT and SPLIT rows. `held`: the short word of the usage limit that keeps the next tickets waiting."""
     from koi.commands.tickets import _ls_rank
 
     snap, wide, uni = queue.load(store), textfmt.width() >= notes_view.WIDE, textfmt.symbols()
@@ -205,9 +211,11 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
     tickets.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.number))
     now = [t for t in tickets if t.id in notes and notes[t.id].symbol == "now"]
     asked = {n.ticket for n in mine}
+    split = split_groups.open_groups(tickets)
+    grouped = {g.parent.id for g in split}
 
     def waits(t) -> bool:
-        if t in now or t.status in CLOSED or t.id in asked and t.status == "needs_human":
+        if t in now or t.status in CLOSED or t.id in grouped or t.id in asked and t.status == "needs_human":
             return False
         return all_open or t.status not in QUIET or bool(t.id in notes and notes[t.id].rank)
 
@@ -223,7 +231,8 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
         running += [("-", name, "-", notes_view.Note("now", "running").text(uni))
                     for name in queue_places.other_work(snap)]
     groups = [("NOW", running), ("YOU", _you(mine, {t.id: t.title for t in tickets}, wide, uni)),
-              ("NEXT", [row(t) for t in coming] + ([("", f"+{more} more: koi ls", "", "")] if more else []))]
+              ("NEXT", [row(t) for t in coming] + ([("", f"+{more} more: koi ls", "", "")] if more else [])),
+              ("SPLIT", _split(split, uni))]
     rows = [(label if i == 0 else "", *r) for label, group in groups for i, r in enumerate(group)]
     if not rows:
         return ""

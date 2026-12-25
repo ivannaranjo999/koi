@@ -41,10 +41,7 @@ function whereSentence(t, snap){
     const why = t.blocked && t.blocked.reason;
     return why ? mdInline("It stopped and waits for you: "+clip(why, 200)) : ["It stopped and waits for you."];
   }
-  if (t.status==="split"){
-    const n = /\((\d+ of \d+ done)\)/.exec(t.split_summary||"");
-    return [`Split into smaller tickets${n?` (${n[1]})`:""}: it is done when they are.`];
-  }
+  if (t.status==="split") return [t.split_sentence];
   if (t.status==="dropped") return [t.dropped];
   if (t.status==="done" || t.status==="paused" || t.status==="failed") return nextStepText(t);
   if (t.run) return [`The ${t.run.role} is working on it now.`];
