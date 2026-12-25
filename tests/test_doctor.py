@@ -193,7 +193,7 @@ def test_exit_code_and_no_secrets(cfg, monkeypatch):
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "SECRET-TG")
     cfg.runner.kind = "local"
     monkeypatch.setattr(doctor.shutil, "which", lambda n: "/bin/claude")
-    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: "subscription\nCurrent session: 10% used")
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: "subscription\nCurrent session: 30% used")
     text, code = doctor.doctor(cfg)
     assert code == 0 and "SECRET" not in text and "reset time unknown" in text
     cfg.repo = cfg.repo / "missing"

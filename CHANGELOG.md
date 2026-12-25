@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: a session window that has not started yet (`0% used`, no reset time, as right after a session reset) no longer slows koi to 1 agent; up to 10% used without a reset time there is no session pacing, above it koi still plays safe. koi also reads `/usage` again 10 seconds after a window ends (T-301).
 
 ## v0.13.9 (2026-12-25)
 - The board's Split column shows each split idea as a group: a progress bar, its parts as chips with their stage (click to open), a warning when a part needs you, closest to finished first; the header counts the groups, and parts in other columns say `part of T-145` in the group's colour. `koi status` has a `SPLIT` line per idea with `n of m done` (T-198).
