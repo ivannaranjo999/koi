@@ -294,7 +294,6 @@ def test_set_kind_marks_bug_and_logs(env):
     assert got.kind == "bug" and "human: kind -> bug" in got.body
 
 
-
 def test_status_says_reset_unknown(env):
     from koi import usage as usage_mod
 
@@ -310,3 +309,19 @@ def test_status_says_why_fewer_agents_run(env):
     lines = ops.status_text(cfg, store, board, True, gate_info=gi).splitlines()
     assert lines[1] == "fewer agents: usage line"
     assert "fewer agents" not in ops.status_text(cfg, store, board, True)
+
+
+@pytest.mark.parametrize("states, said", [(("?", "ok"), True), (("slow", "ok"), False), (("stop", "?"), False)])
+def test_status_and_koi_status_agree_when_a_window_explains_fewer_agents(env, states, said):
+    from koi.views import status as status_view
+
+    cfg, store, board = env
+    gi = {"kind": "slow_band", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: usage high",
+          "setting": "billing.slow_band", "resume_at": None, "window": "week", "line": 90}
+    windows = [{"name": n, "pct": None if s == "?" else 50, "resets": None, "state": s}
+               for n, s in zip(("session", "week"), states)]
+    speed = {"windows": windows}
+    chat = ops.status_text(cfg, store, board, True, gate_info=gi, speed=speed)
+    info = status_view.speed_of(cfg, [], gi, speed, None)
+    top = status_view.header(cfg.name, True, None, info, status_view.bars_of(cfg, None, speed), 0)
+    assert ("fewer agents: usage line" in chat, "usage line" in top) == (said, said)

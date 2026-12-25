@@ -120,9 +120,9 @@ def status_text(cfg, store, board, running: bool, usage=None, gate_info=None, sp
     bars = status_view.bars_of(cfg, usage, speed) if claude else []
     info = status_view.speed_of(cfg, [snap], gate_info, speed, paused)
     out = header(cfg.name, running, paused, info["running"], info["max"], len(mine))
-    shown = info["cause"] in status_view.USAGE_CAUSES and any(glance.window_state(w) != "ok" for w in bars)
-    if running and not paused and info["word"] and not shown and info["cause"] != "no_work":
-        out.append(f"fewer agents: {info['word']}")
+    word = status_view.fewer_word(running, paused, info, bars)
+    if word and info["cause"] != "no_work":  # no agent is missing: the lists below are empty
+        out.append(f"fewer agents: {word}")
     if paused and paused["by"] == "you":
         out.append("→ /resume")
     out += _problems(cfg, store, board)

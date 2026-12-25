@@ -68,15 +68,21 @@ def pause_word(p: dict | None, until: bool = True) -> str:
     return f"paused: {tool}{glance.cause_word(p['by'])}" + (f" until {at}" if at else "")
 
 
+def fewer_word(alive: bool, paused: dict | None, info: dict, bars: list[dict]) -> str:
+    """Why fewer agents run, for `koi status` and Telegram: "" when stopped, paused or a usage window already says so.
+    A window with unknown usage (`?`) explains nothing."""
+    shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
+    return info["word"] if alive and not paused and not shown else ""
+
+
 def header(name: str, alive: bool, paused: dict | None, info: dict, bars: list[dict], count: int) -> str:
     """`koi shop  ● running   agents ■□ 1/2   needs you 3`, and under it how to start or resume. The word after the
     agents says why fewer run, unless a usage bar says so."""
     uni = textfmt.symbols()
     state = ", ".join(x for x in ("" if alive else "stopped", pause_word(paused)) if x) or "running"
     agents = f"agents {glance.slots(info['running'] if alive else 0, info['max'], uni)}"
-    shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
-    if alive and not paused and info["word"] and not shown:
-        agents += f" {info['word']}"
+    if word := fewer_word(alive, paused, info, bars):
+        agents += f" {word}"
     symbol = glance.symbol("on" if state == "running" else "off", uni)
     out = _flow([f"koi {name}".strip() + f"  {symbol} {state}", agents, f"needs you {count}"], "   ")
     if not alive:
