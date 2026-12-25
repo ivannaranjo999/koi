@@ -3,7 +3,7 @@
 import json
 import sys
 
-from koi import cli, human_actions, ops
+from koi import cli, human_actions, needs, ops
 from koi.board import Board
 from koi.engine import Engine
 from koi.store import Store
@@ -76,7 +76,7 @@ def test_stored_notified_once_and_blocks_done(cfg, monkeypatch):
     run_until_quiet(e)
     assert len([1 for a, k in sent if k.get("kind") == "human_action"]) == 2  # not notified again
     text = ops.status_text(cfg, e.store, e.board, False)
-    assert "Needs you:" in text and f"{t.id} A1 [blocking] Add the API key" in text and "A2 Check the logo" in text
+    assert "needs you 2" in text and f"! {t.id} A1 Add the API key" in text and "A2 Check the logo\n" in text and "blocks nothing: optional" in text
     monkeypatch.setattr(server.config_mod, "projects", lambda: [cfg.name])
     monkeypatch.setattr(common_mod, "load_project", lambda n: cfg)
     assert server.actions_view()["actions"][0]["ticket"] == t.id
@@ -85,7 +85,7 @@ def test_stored_notified_once_and_blocks_done(cfg, monkeypatch):
     assert e.board.get(t.id).status == "needs_human"
     ops.resolve_human_action(e.board, t.id, "A1")
     assert e.board.get(t.id).status == "done"
-    assert not ops.open_human_actions(e.board)
+    assert not needs.items(cfg, e.store, e.board.tickets())
 
 
 def test_non_blocking_action_does_not_hold_back_done(cfg):

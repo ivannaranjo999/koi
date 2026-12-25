@@ -13,24 +13,28 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("status", "What koi is doing, why, and what needs you (the default)"),
         ("up", "Start koi and the dashboard (-d: in the background)"),
         ("down", "Stop koi; running work is kept"),
+        ("chat", "Talk to kAI, the assistant for using koi"),
         ("idea", "Give the team an idea or a bug (--bug)"),
         ("ls", "List tickets and what each one waits for"),
-        ("show", "A ticket: plan, latest decisions, runs and handoff"),
-        ("logs", "An agent run's transcript"),
+        ("show", "A ticket: where it is and what it needs (--full: everything)"),
+        ("why", "Why a ticket waits, or why koi runs fewer agents (why usage)"),
+        ("logs", "What an agent did (--list: recent runs)"),
         ("edit", "Change a ticket: priority, kind, title or status"),
         ("retry", "Send a ticket back to work"),
         ("pause", "Pause koi, or one ticket"),
         ("resume", "Resume koi, or one ticket"),
-        ("todo", "What agents asked you to do, and marking it done"),
+        ("drop", "Say that a ticket will not be done (undrop: take it back)"),
+        ("todo", "What agents asked you: things to do (done) and questions (answer)"),
     ]),
     ("Management commands", [
         ("project", "Projects: ls, new, add"),
         ("config", "Settings: get, set, unset, ls, edit, path"),
-        ("workflow", "The pipeline stages: show, edit, preset"),
-        ("role", "Agent prompts: ls, edit, diff, reset"),
+        ("workflow", "The pipeline stages: show, set, edit, preset"),
+        ("role", "Agent prompts: ls, show, set, edit, diff, reset"),
+        ("rule", "House rules every change must follow: ls, add, edit, rm"),
         ("mcp", "MCP servers: ls, add, edit, rm, enable, disable, assign, import, test, status, usage"),
         ("skill", "Skills: ls, add, rm, assign"),
-        ("job", "Routines (free housekeeping): ls, show, run"),
+        ("job", "Routines (housekeeping, architecture review): ls, show, run"),
         ("dash", "The dashboard and phone access: pair, devices, revoke"),
     ]),
     ("Reports", [
@@ -44,13 +48,13 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("release", "Release the work branch now"),
         ("doctor", "Check the setup and say what to fix"),
         ("update", "Update koi"),
-        ("system", "service, image, brain, issues, ci-check, uninstall"),
+        ("system", "service, image, tool, brain, issues, ci-check, uninstall"),
     ]),
 ]
 
 # Older command names that still work (hidden from help) -> the current way to say it.
 COMMAND_ALIASES = {
-    "goal": "idea", "new": "idea --ready", "why": "show", "queue": "ls", "done": "edit ID --status done",
+    "goal": "idea", "new": "idea --ready", "queue": "ls", "done": "edit ID --status done",
     "move": "edit ID --status S", "actions": "todo", "jobs": "job", "skills": "skill",
     "service": "system service", "image": "system image", "brain": "system brain", "issues": "system issues",
     "uninstall": "system uninstall", "ci-check": "system ci-check",
@@ -90,7 +94,7 @@ def _with_verbs(fn, to_handler: dict[str, str], field: str = "action"):
 def top_help() -> str:
     """`koi -h`: the grouped command list, like docker's."""
     width = max(len(n) for _, rows in SECTIONS for n, _ in rows)
-    out = ["Usage:  koi [-p PROJECT] COMMAND [ARGS]", "", "A self-hosted software team of Claude Code agents.", ""]
+    out = ["Usage:  koi [-p PROJECT] COMMAND [ARGS]", "", "A self-hosted software team of AI coding agents (Claude Code, Codex, ...).", ""]
     for title, rows in SECTIONS:
         out.append(f"{title}:")
         out += [f"  {name:<{width}}  {text}" for name, text in rows]

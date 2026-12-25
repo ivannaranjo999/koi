@@ -10,6 +10,7 @@ from koi import paths
 from koi import places
 from koi import prompt
 from koi import cli
+from koi.kai import inside
 
 
 # ------------------------------------------------------------------ koi config
@@ -96,50 +97,9 @@ def _secret_input(args, s) -> str | None:
     return None
 
 
-def _config_rows(args, group: str | None):
-    """(rows, skipped, with_origin); a row is (place, key, value, default, applies, origin), in registry order.
-    Origin (project / machine-wide / built-in default / detected) is shown once a project is known."""
-    from koi import settings
-
-    try:
-        project = _project_name(args)
-    except SystemExit:
-        project = None
-    repo, verify = None, ""
-    if project is not None:
-        try:
-            cfg = config_mod.load(project, with_secrets=False)
-            repo, verify = cfg.repo, cfg.git.verify_command
-        except Exception:  # noqa: BLE001 - a broken file must not stop the listing
-            pass
-    rows, skipped = [], False
-    for s in settings.all_settings(group):
-        if project is None and s.scope not in ("global", "secret_shared"):
-            skipped = True
-            continue
-        info = settings.resolve(project, s.key)
-        origin = info["origin"]
-        if s.secret:
-            value, default = ("set" if info["set"] else "not set"), "-"
-        else:
-            raw, origin = places.detected(repo, s.key, info["value"], origin, verify)
-            value = settings.show(raw)
-            default = "(required)" if s.key == "project.repo" else settings.show(s.default)
-        rows.append((places.place_of(s.key, s.group), s.key, value, default,
-                     "restart" if s.restart else "live", origin))
-    return rows, skipped, project is not None
-
-
-def _config_table(rows) -> str:
-    from koi import textfmt
-
-    # long values are cut to fit; `koi config get KEY` prints one whole
-    cut = [(k, textfmt.clip(v, 48), textfmt.clip(d, 24), a, o) for _, k, v, d, a, o in rows]
-    return textfmt.table(["KEY", "VALUE", "DEFAULT", "APPLIES", "ORIGIN"], cut, right=[])
-
-
 def _config_list(args) -> int:
     from koi import settings
+    from koi.views import config as config_view
 
     if args.group and args.group not in settings.GROUPS:
         print(f"koi: unknown group {args.group!r} (one of {', '.join(settings.GROUPS)})", file=sys.stderr)
@@ -147,18 +107,13 @@ def _config_list(args) -> int:
     if args.place and args.place not in places.PLACES:
         print(f"koi: unknown place {args.place!r} (one of {', '.join(places.PLACES)})", file=sys.stderr)
         return 2
-    rows, skipped, _ = _config_rows(args, args.group)
-    if args.place:
-        rows = [r for r in rows if r[0] == args.place]
-    if args.group:  # one group is a plain table, without place headings
-        print(_config_table(rows))
-    else:
-        blocks = []
-        for place in [args.place] if args.place else places.PLACES:
-            own = [r for r in rows if r[0] == place]
-            body = _config_table(own) if own else places.EMPTY_NOTE.get(place, "none shown")
-            blocks.append(f"{places.heading(place)}\n{body}")
-        print("\n\n".join(blocks))
+    try:
+        project = _project_name(args)
+    except SystemExit:
+        project = None
+    out, skipped = config_view.render(project, args.group, args.place, args.all, getattr(args, "project", None))
+    if out:
+        print(out)
     if skipped:
         print("Project settings not shown: pass -p NAME or run inside a project's repo.", file=sys.stderr)
     return 0
@@ -225,21 +180,23 @@ def _config_menu(args) -> int:
             print("these are project settings: pass -p NAME or run inside a project's repo")
             return 1
         infos = [settings.get(*_setting_scope(args, s), s.key) for s in items]
-        labels = [f"{s.key} = {('set' if i['set'] else 'not set') if s.secret else settings.show(i['value'])}"
+        labels = [f"{s.key} = {inside.secret_state(i['set']) if s.secret else settings.show(i['value'])}"
                   for s, i in zip(items, infos)]
         k = prompt.choose("Which setting?", labels)
         s, info = items[k], infos[k]
         scope, name = _setting_scope(args, s)
         print(f"\n{s.key}: {s.help}")
         if s.secret:
-            print(f"  currently {'set' if info['set'] else 'not set'} in {settings.file_for(scope, name)}")
+            print(f"  currently {inside.secret_state(info['set'])} in {settings.file_for(scope, name)}")
         else:
-            print(f"  current: {settings.show(info['value'])}   default: {settings.show(s.default)}")
+            print(f"  current: {settings.show(info['value'])}   default: {settings.show(info['default'])}")
             allowed = settings._allowed(s).replace(" \\|", ",")
             if allowed:
                 print(f"  allowed: {allowed}")
         action = prompt.choose("What now?", ["set a new value", "reset to the default", "cancel"])
         try:
+            if s.secret and action != 2:
+                inside.check_secret(s.key, name)
             if action == 0:
                 if s.secret:
                     try:
@@ -303,9 +260,11 @@ def cmd_config(args) -> int:
             else:
                 info = settings.resolve(name if scope in ("project", "secret_project") else None, s.key)
                 origin = info["origin"]
-            text = ("set" if info["set"] else "not set") if s.secret else settings.show(info["value"])
+            text = inside.secret_state(info["set"]) if s.secret else settings.show(info["value"])
             print(f"{text}\t{origin}" if args.show_origin else text)
             return 0
+        if s.secret:
+            inside.check_secret(s.key, name)
         if action == "unset":
             _changed(settings.reset_to_default(scope, name, s.key), s)
             return 0

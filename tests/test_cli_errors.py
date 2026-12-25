@@ -50,7 +50,7 @@ def test_invalid_choice_explains_choices(capsys):
 
 @pytest.mark.parametrize("argv, line", [
     (["project"], "  ls   list the projects koi knows"),
-    (["image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex` picks the agent CLIs)"),
+    (["image"], "  build  build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"),
     (["cost", "year"], "  month  since the 1st of this month (default)"),
 ])
 def test_other_subcommands_explain_choices(argv, line, capsys):
@@ -104,8 +104,8 @@ def test_help_groups_the_commands_and_hides_old_names(capsys):
     out = capsys.readouterr().out
     for head in ("Common commands:", "Management commands:", "Reports:", "System:"):
         assert head in out
-    assert "\n  todo " in out and "\n  ls " in out and "\n  edit " in out
-    for old in ("goal", "new", "why", "queue", "done", "move", "actions", "jobs", "skills", "smoke"):
+    assert "\n  todo " in out and "\n  ls " in out and "\n  edit " in out and "\n  why " in out
+    for old in ("goal", "new", "queue", "done", "move", "actions", "jobs", "skills", "smoke"):
         assert f"\n  {old} " not in out, old
 
 
@@ -160,19 +160,19 @@ def _state(paths_mod, gate):
 
 
 def test_cli_status_gate_line_and_digest(proj, monkeypatch, capsys):
-    """T-221: `koi status` prints the gate line only while the supervisor lives; `koi digest` does not crash."""
+    """T-221: `koi status` names the limit only while the supervisor lives; `koi digest` does not crash."""
     from koi import paths
     gate = {"kind": "slow_band", "allowed": 1, "max": 3, "setting": "billing.slow_band",
             "message": "Slowed to 1 of 3 agents: usage is close to your limit"}
     _state(paths, gate)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 123)
     assert cli.main(["status"]) == 0
-    assert "Slowed to 1 of 3 agents" in capsys.readouterr().out
+    assert "agents --- 0/3 usage line" in capsys.readouterr().out
     _state(paths, {**gate, "allowed": 3})  # full capacity: no line
     cli.main(["status"])
-    assert "Slowed" not in capsys.readouterr().out
+    assert "usage line" not in capsys.readouterr().out
     _state(paths, gate)
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)  # supervisor died without clearing the flag
     cli.main(["status"])
-    assert "Slowed" not in capsys.readouterr().out
+    assert "usage line" not in capsys.readouterr().out
     assert cli.main(["digest"]) == 0

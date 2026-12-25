@@ -77,11 +77,16 @@ def free_port():
 
 
 def alive(pid):
+    """A killed orphan stays a zombie where nothing reaps it (some containers); that is not running."""
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    return True
+    try:
+        with open(f"/proc/{pid}/stat") as f:
+            return f.read().rsplit(")", 1)[1].split()[0] != "Z"
+    except FileNotFoundError:  # no /proc (macOS), or gone since the signal
+        return not os.path.isdir("/proc")
 
 
 def test_generated_script_serves_the_app_while_the_agent_runs(tmp_path, monkeypatch):

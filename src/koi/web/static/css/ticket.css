@@ -1,0 +1,40 @@
+/* ---------- ticket view and its sheet (T-286, T-480) ---------- */
+.sheet{timeline-scope:--sheet}
+.sheet .hd{position:relative}
+.sheet .bd{min-width:0;overflow-x:hidden;overflow-y:auto;scroll-timeline:--sheet block}
+.sheetprog{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);pointer-events:none}
+.sheet .sec{margin:0 0 20px;min-width:0}
+.sheet .sec h2{font-size:15px;margin:0 0 8px}
+.sheet .sec h3{font-size:13px;margin:14px 0 6px}
+.sheet .details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.sheet .details>summary::before{content:"+";width:1.1em}
+.sheet .details[open]>summary::before{content:"−"}
+.sheet .details dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px}
+.sheet .details dd{margin:0;overflow-wrap:anywhere}
+.sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
+.sheet .row{flex-wrap:wrap}
+.sheet .row input{flex:1 1 180px;min-width:0}
+.sheet .scrollx{overflow-x:auto;max-width:100%}
+@media (max-width:700px){
+  .drawer.sheet{width:100%;height:100dvh}
+  .sheet button,.sheet select,.sheet summary{min-height:44px}
+}
+.drawer .hd strong{font-size:var(--fs-xl);flex:1}
+.sheet .why{font-size:18px;font-weight:600;margin:0 0 var(--sp-2);overflow-wrap:anywhere}
+.sheet .about{margin:0 0 var(--sp-2);overflow-wrap:anywhere}
+.sheet .bd>p.muted{margin:0 0 var(--sp-2)}
+.sheet .bd>section.sec{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:var(--sp-4);margin:var(--sp-3) 0 0}
+.sheet .bd>section.sec>.row{margin-top:var(--sp-2)}
+.sheet .bd>section.sec>input{width:100%;box-sizing:border-box}
+.sheet .bd>.details{margin-top:var(--sp-3);border-top:1px solid var(--line)}
+.sheet .blocked{margin:0}
+.sheet .blocked h3{margin-top:0}
+.sheet summary:focus-visible,.sheet button:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+/* visible at once when opening: with a visibility transition the Close button cannot take focus yet */
+.drawer.open{transition:transform .2s}
+/* Drop this ticket (drop.js): a quiet second step under the actions. */
+#dropBox{margin-top:12px}
+#dropBox form{display:grid;gap:10px;margin-top:8px}
+#dropBox p{margin:0}
+#dropBox .chk{display:flex;align-items:center;gap:8px}
+#dropBox .chk input{width:20px;height:20px;min-height:0;flex:none;margin:0}

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from typing import Any
+from koi import needs, push_text
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
-from koi.engine_parts.common import BUILD_ROLES, build_role, MAX_INFRA_FAILURES
+from koi.engine_parts.common import BUILD_ROLES, build_role, MAX_INFRA_FAILURES, PLAN_ROLES
 
 
 class VerdictsMixin:
@@ -53,8 +54,8 @@ class VerdictsMixin:
         else:
             self.publish(self.board.get(t.id))
 
-    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code") -> None:
-        """A stage failed its check: follow `on_fail`. Back to a coding stage is a bounce (limit: limits.max_bounces,
+    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code", by_run: bool = True) -> None:
+        """A stage failed its check: follow `on_fail`. `by_run=False`: koi itself found it, not the last run of `role`. Back to a coding stage is a bounce (limit: limits.max_bounces,
         then re-plan); any other loop counts against the stage's `max_loops` (then needs_human)."""
         stage = self._stage(t, role)
         target = stage.on_fail
@@ -62,8 +63,8 @@ class VerdictsMixin:
             self._needs_human(t, why)
             return
         tstage = self.cfg.workflow.get(target)
-        if tstage is not None and tstage.kind == "agent" and tstage.roles and tstage.roles[0] in BUILD_ROLES:
-            self._bounce(t, why, kind=kind, target=target)
+        if tstage is not None and tstage.writes_code:
+            self._bounce(t, why, kind=kind, target=target, by=role if by_run else None)
             return
         loops = dict(t.meta.get("loops") or {})
         n = int(loops.get(stage.id) or 0) + 1
@@ -89,8 +90,9 @@ class VerdictsMixin:
         except Exception as e:
             self.store.event("learning_error", f"could not record run quality: {e}", tid)
 
-    def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress") -> None:
-        self._clear_merge_ctx(t.id)
+    def _bounce(self, t: Ticket, why: str, kind: str = "code", target: str = "in_progress",
+                by: str | None = None) -> None:
+        """`by`: the role whose run rejected the work; it is recorded so an escalation can name it."""
         self._judge(t.id, BUILD_ROLES, 0)
         bounces = int(t.meta.get("bounces") or 0) + 1
         extra: dict = {}
@@ -103,7 +105,11 @@ class VerdictsMixin:
                          floor_role=build_role(t, self.cfg.workflow))
         else:
             self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {build_role(t, self.cfg.workflow)}")
-            self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind})
+            self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind, "why": why, **self._run_data(t.id, by)})
+
+    def _run_data(self, tid: str, role: str | None) -> dict:
+        run = self.store.last_run(tid, role) if role else None
+        return {"by": role, "run": run["id"], "model": run["model"]} if run is not None else {}
 
     def _conflict(self, t: Ticket, why: str, base_sha: str | None = None) -> None:
         """A merge conflict is not the programmer's fault: count it apart from bounces.
@@ -154,15 +160,16 @@ class VerdictsMixin:
         self.board.update(t.id, last_failure=str(reason)[:200])
         if attempts >= self.cfg.limits.max_attempts:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed: {reason}")
-            if role == "planner":
+            if role in PLAN_ROLES:  # nobody plans for them
                 self._needs_human(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
             else:
                 self._replan(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
         else:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed ({reason}); retrying")
-            nxt = self.choose_model(self.board.get(t.id), role)[0]
+            t = self.board.get(t.id)
+            nxt, _, up = self._model_plan(t, role, self._tool(self._stage(t, role)))
             self._decide("retry", f"attempt {attempts + 1}", f"{role} failed: {reason}"
-                         + (f" -> escalated to {nxt}" if nxt != self.model_for(t, role) else ""), t.id, {"role": role})
+                         + (f" -> escalated to {nxt}" if up else ""), t.id, {"role": role, "run": self._run_data(t.id, role).get("run")})
 
     @staticmethod
     def _quality_failure(why: str) -> bool:
@@ -172,12 +179,14 @@ class VerdictsMixin:
                                         "conflict", "docs only", "no branch", "without any commits",
                                         "could not start:", "machine or container stopped"))
 
-    def _replan(self, t: Ticket, why: str, floor_role: str | None = None) -> None:
-        """Send a stuck ticket back to the planner (who decides as product owner) before involving a human."""
+    def _replan(self, t: Ticket, why: str, floor_role: str | None = None, judge: bool = True) -> None:
+        """Send a stuck ticket back to the planner (who decides as product owner) before involving a human.
+        `judge=False`: the last run did nothing wrong, so it does not count against its model."""
         ideas = self.cfg.workflow.get("backlog")
         lean = ideas is not None and ideas.roles[:1] == ["builder"]
         who = "builder" if lean else "planner"
-        self._judge(t.id, who, 0)
+        if judge:
+            self._judge(t.id, who, 0)
         replans = int(t.meta.get("replans") or 0)
         if replans >= self.cfg.limits.max_replans:
             self._needs_human(t, f"{why} (already re-planned {replans}x)", return_to=t.status)
@@ -212,8 +221,24 @@ class VerdictsMixin:
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 
-    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None) -> None:
-        self.board.update(t.id, status="needs_human", return_to=return_to or t.status, log=f"needs human: {why}")
-        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ koi retry {t.id} | koi show {t.id}", t.id,
-                    kind="needs_human")
-        self._decide("needs_human", "human", why, t.id, {"return_to": return_to or t.status})
+    def _held_text(self, t: Ticket, why: str, command: str) -> str:
+        """The short push of a held ticket: its question, its failed attempts, or the reason."""
+        todo = needs.chat_command(t.id, command) or command
+        if question := needs.question_text(why):
+            return push_text.asks(t.id, question, todo)
+        attempts = int(t.meta.get("attempts") or 0)
+        if needs.gave_up(t, why, self.cfg.limits.max_attempts):
+            return push_text.failed(t.id, attempts, str(t.meta.get("last_failure") or ""), todo)
+        return push_text.held(t.id, why, todo)
+
+    def _needs_human(self, t: Ticket, why: str, return_to: str | None = None, push: bool = True,
+                     how: str | None = None) -> None:
+        """`how`: what the notification says to do, when the command of `koi todo` (`needs.hold_command`) is not enough."""
+        if return_to in (None, t.status):
+            return_to = t.origin  # started from Ideas: back to Ideas, where it may still be split
+        self.board.update(t.id, status="needs_human", return_to=return_to, log=f"needs human: {why}")
+        command = needs.hold_command(self.board.get(t.id), why, self.cfg, self.store)
+        how = how or command
+        self.notify(f"{t.id} “{t.title}” needs you: {why}\n→ {how} | koi show {t.id}", t.id,
+                    kind="needs_human", push=push, short=self._held_text(t, why, command))
+        self._decide("needs_human", "human", why, t.id, {"return_to": return_to})

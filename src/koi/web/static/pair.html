@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="koi">
 <title>koi: pair this phone</title>
 <script>try{var t=localStorage.getItem("koi.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/koi.css">
@@ -16,52 +20,133 @@ form{display:grid;gap:14px;background:linear-gradient(180deg,var(--card),var(--c
 label{display:grid;gap:6px;font-weight:600}
 label span.hint{font-weight:400;color:var(--muted);font-size:14px}
 input{min-height:var(--tap);border-radius:12px}
-#code{font-family:var(--mono);font-size:24px;letter-spacing:.12em;text-transform:uppercase;text-align:center}
+#code,#again-code{font-family:var(--mono);font-size:24px;letter-spacing:.12em;text-transform:uppercase;text-align:center}
 button{font-weight:700;min-height:var(--tap);border-radius:12px;padding:10px 16px}
 button:disabled{cursor:wait}
-#msg{min-height:1.4em;margin:0;font-size:15px}
-#msg.bad{color:var(--bad)}
+.msg{min-height:1.4em;margin:0;font-size:15px}
+.msg.bad{color:var(--bad)}
+h2{font-size:18px;margin:0}
+[hidden]{display:none!important}
+.stay{color:var(--muted);line-height:1.45;font-size:15px}
+.stay summary{cursor:pointer;min-height:var(--tap);display:flex;align-items:center;font-weight:600;color:var(--text)}
+.stay ul{margin:0;padding-left:20px;display:grid;gap:8px}
 </style>
 </head>
 <body>
 <main>
   <h1>Pair this phone</h1>
-  <p>On the computer running koi, open the dashboard, go to <b>Settings</b> and press <b>Pair a phone</b>. Type the code it shows here.</p>
   <form id="f" novalidate>
+    <h2>New phone</h2>
+    <p>On the computer running koi, open the dashboard, press <b>Phone</b> and then <b>Pair a phone</b>. Type the code it shows here.</p>
     <label for="code">Pairing code <span class="hint">like ABCD-2345, valid 5 minutes</span>
       <input id="code" name="code" autocomplete="one-time-code" autocapitalize="characters" autocorrect="off" spellcheck="false"
-             inputmode="text" maxlength="12" autofocus required aria-describedby="msg">
+             inputmode="text" maxlength="12" required aria-describedby="msg">
     </label>
-    <label for="label">Name this phone <span class="hint">optional</span>
+    <label for="label">Name this phone <span class="hint">optional; signs it in again if the browser forgets it</span>
       <input id="label" name="label" maxlength="40" autocomplete="off" placeholder="e.g. Anna's phone">
     </label>
     <button id="go" class="primary" type="submit">Pair</button>
-    <p id="msg" role="status" aria-live="polite"></p>
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
   </form>
+  <form id="again" novalidate>
+    <h2>Paired before? Sign in again</h2>
+    <p>Browsers sometimes forget the login. koi shows a short code on the computer, no new pairing needed.</p>
+    <label for="again-name" id="again-ask">Name of this phone <span class="hint">the name you gave it when you paired it</span>
+      <input id="again-name" maxlength="60" autocomplete="off" aria-describedby="again-msg">
+    </label>
+    <label for="again-code" id="again-type" hidden>Sign-in code <span class="hint">6 digits, valid 5 minutes</span>
+      <input id="again-code" autocomplete="one-time-code" inputmode="numeric" maxlength="7" aria-describedby="again-msg">
+    </label>
+    <button id="again-go" type="submit">Show me a code</button>
+    <button id="again-new" class="ghost" type="button" hidden>Start over</button>
+    <p id="again-msg" class="msg" role="status" aria-live="polite"></p>
+  </form>
+  <details class="stay" id="stay">
+    <summary>How to stay signed in</summary>
+    <ul>
+      <li>Use a normal tab. A private tab forgets the login when you close it.</li>
+      <li>In Brave, turn off <b>Forget me when I close this site</b> (in Shields) for this address, or use Safari or Chrome.</li>
+      <li>Clearing the browser's history or website data signs this phone out.</li>
+      <li>On an iPhone, open koi in Safari and choose <b>Share</b>, then <b>Add to Home Screen</b>. The app keeps its own login: sign in once inside it.</li>
+    </ul>
+  </details>
 </main>
 <script>
 "use strict";
-const f = document.getElementById("f"), code = document.getElementById("code"), label = document.getElementById("label"),
-      go = document.getElementById("go"), msg = document.getElementById("msg");
-function say(text, bad){ msg.textContent = text; msg.className = bad ? "bad" : ""; }
-f.addEventListener("submit", async (e) => {
+const $ = (id) => document.getElementById(id);
+const KEY = "koi.device";  // this phone's id, not a secret: it only says which phone asks to sign in again
+let known = "", request = "";
+try { known = localStorage.getItem(KEY) || ""; } catch (e) {}
+function say(id, text, bad){ $(id).textContent = text; $(id).className = bad ? "msg bad" : "msg"; }
+function post(path, body){
+  return fetch(path, {method: "POST", credentials: "same-origin", cache: "no-store",
+    headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+}
+async function session(){ return (await fetch("/api/session", {credentials: "same-origin", cache: "no-store"})).json(); }
+function keep(id){ try { localStorage.setItem(KEY, id); } catch (e) {} }
+// After a login: open koi, but only when the browser really kept the cookie.
+async function enter(r, msg){
+  keep((await r.json()).device);
+  if ((await session()).signed_in){ location.replace("/"); return; }
+  say(msg, "This browser did not keep the login. See “How to stay signed in” below.", true);
+  $("stay").open = true;
+}
+function trouble(r, msg, wrong){
+  if (r.status === 429) say(msg, "Too many tries. Wait a few minutes, then try again.", true);
+  else if (r.status === 403) say(msg, wrong, true);
+  else say(msg, "That did not work (error " + r.status + "). Try again.", true);
+}
+async function guarded(button, msg, work){
+  button.disabled = true;
+  try { await work(); }
+  catch (err) { say(msg, "No connection to koi. Check that the phone is on the same Wi-Fi, then try again.", true); }
+  button.disabled = false;
+}
+$("f").addEventListener("submit", (e) => {
   e.preventDefault();
-  const value = code.value.trim().toUpperCase();
-  if (!value){ say("Type the code from the computer first.", true); code.focus(); return; }
-  go.disabled = true; say("Pairing…");
-  try {
-    const r = await fetch("/api/pair", {method: "POST", credentials: "same-origin", cache: "no-store",
-      headers: {"Content-Type": "application/json"}, body: JSON.stringify({code: value, label: label.value.trim()})});
-    if (r.ok){ location.replace("/"); return; }
-    if (r.status === 429) say("Too many tries. Wait a few minutes, then try again.", true);
-    else if (r.status === 403) say("That code did not work. Check it, or make a new one on the computer.", true);
-    else say("Could not pair (error " + r.status + "). Try again.", true);
-  } catch (err) {
-    say("No connection to koi. Check that the phone is on the same Wi-Fi, then try again.", true);
-  }
-  go.disabled = false;
-  code.select();
+  const value = $("code").value.trim().toUpperCase();
+  if (!value){ say("msg", "Type the code from the computer first.", true); $("code").focus(); return; }
+  say("msg", "Pairing…");
+  guarded($("go"), "msg", async () => {
+    const r = await post("/api/pair", {code: value, label: $("label").value.trim()});
+    if (r.ok) return enter(r, "msg");
+    trouble(r, "msg", "That code did not work. Check it, or make a new one on the computer.");
+    $("code").select();
+  });
 });
+function stage(){  // ask for a code, then type it
+  $("again-ask").hidden = !!(request || known);
+  $("again-type").hidden = $("again-new").hidden = !request;
+  $("again-go").textContent = request ? "Sign in" : "Show me a code";
+}
+$("again-new").addEventListener("click", () => {  // also the way out when the kept id is of a removed phone
+  request = known = ""; $("again-code").value = ""; say("again-msg", ""); stage(); $("again-name").focus();
+});
+$("again").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const name = $("again-name").value.trim(), code = $("again-code").value.trim();
+  if (!request && !known && !name){ say("again-msg", "Type the name of this phone first.", true); $("again-name").focus(); return; }
+  if (request && !code){ say("again-msg", "Type the 6 digits first.", true); $("again-code").focus(); return; }
+  guarded($("again-go"), "again-msg", async () => {
+    if (!request){
+      const r = await post("/api/relogin", {device: known, name});
+      if (!r.ok) return trouble(r, "again-msg", "");
+      request = (await r.json()).request;
+      stage();
+      say("again-msg", "If this phone is paired, its code is now on the computer (the Phone button, or koi status) and in Telegram if you use it. No code? Start over, or pair it as a new phone.");
+      $("again-code").focus();
+      return;
+    }
+    const r = await post("/api/relogin/code", {request, code});
+    if (r.ok) return enter(r, "again-msg");
+    trouble(r, "again-msg", "That code did not work. Check it, or start over for a new one.");
+    $("again-code").select();
+  });
+});
+stage();
+if (known) $("f").before($("again"));  // this phone was paired here: the likely step first
+// A link from another site or app opens koi without the login cookie (SameSite=Strict), so ask again from here first.
+session().then(s => { if (s.signed_in){ keep(s.device); location.replace("/"); } }).catch(() => {});
 </script>
 </body>
 </html>

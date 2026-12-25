@@ -19,6 +19,7 @@ SECTION_CLASSES = {
     "jobs": config_mod.JobsConfig,
     "code": config_mod.CodeConfig,
     "proof": config_mod.ProofConfig,
+    "planner": config_mod.PlannerConfig,
 }
 
 
@@ -48,7 +49,7 @@ def test_every_dataclass_field_has_a_setting():
     for f in dataclasses.fields(config_mod.GlobalConfig):
         if f.name in GLOBAL_FILE_ONLY:
             continue
-        if f.name not in settings.REGISTRY:
+        if f.name != "kai" and f.name not in settings.REGISTRY:
             missing.append(f.name)
     for f in dataclasses.fields(config_mod.RoleConfig):
         if ("RoleConfig", f.name) in settings.NOT_SETTINGS:
@@ -60,6 +61,8 @@ def test_every_dataclass_field_has_a_setting():
         for c in config_mod.TIERS:
             if f"models.routing.{role}.{c}" not in settings.REGISTRY:
                 missing.append(f"models.routing.{role}.{c}")
+            if f"models.effort.{role}.{c}" not in settings.REGISTRY:
+                missing.append(f"models.effort.{role}.{c}")
     assert "project.enabled" in settings.REGISTRY
     for name in config_mod.SECRET_NAMES:
         assert settings.REGISTRY[name].secret
@@ -77,7 +80,10 @@ def test_defaults_come_from_the_dataclasses():
     for f in dataclasses.fields(g):
         if f.name in GLOBAL_FILE_ONLY:
             continue
-        assert settings.REGISTRY[f.name].default == getattr(g, f.name)
+        if f.name == "kai":
+            assert settings.REGISTRY["kai.model"].default == g.kai.model
+        else:
+            assert settings.REGISTRY[f.name].default == getattr(g, f.name)
     assert settings.REGISTRY["roles.programmer.max_turns"].default == config_mod.DEFAULT_ROLES["programmer"].max_turns
     assert settings.REGISTRY["models.routing.tester.large"].default == config_mod._default_routing()["tester"]["large"]
     src = Path(settings.__file__).read_text()
@@ -277,7 +283,7 @@ def test_validation_does_not_touch_environ(demo):
 
 
 def test_tool_setting_is_validated_and_saved(demo):
-    assert settings.find("tool").choices == ("claude", "codex")
+    assert settings.find("tool").choices == ("claude", "codex", "copilot", "gemini", "local-ai")
     with pytest.raises(ValueError, match="tool: expected one of claude"):
         settings.validate(settings.find("tool"), "nope")
     settings.set_value("project", demo, "tool", "claude")

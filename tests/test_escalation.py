@@ -10,18 +10,18 @@ def _e(cfg):
     return e
 
 
-def test_escalated_programmer_does_not_escalate_tester(cfg):
+def test_escalated_programmer_does_not_escalate_tester(cfg, cost_bias):
     e = _e(cfg)
     t = e.board.create("X", complexity="medium")
     t = e.board.update(t.id, attempts=2, last_failure="boom")
     model, why, esc = e._model_plan(t, "programmer")
-    assert model == "opus" and esc and why.startswith("escalated to opus: 2 failures of sonnet")
+    assert model == "opus" and esc and why.startswith("escalated: sonnet → opus after 2 failed attempts (last: boom)")
     t = e.board.update(t.id, attempts=0)  # the stage advanced: failures are per stage
     model, why, esc = e._model_plan(t, "tester")
     assert model == "haiku" and not esc and why.startswith("default routing")
 
 
-def test_reason_for_routing_and_floor(cfg):
+def test_reason_for_routing_and_floor(cfg, cost_bias):
     e = _e(cfg)
     t = e.board.create("X", complexity="medium")
     assert e._model_plan(t, "programmer")[1].startswith("default routing") and not e._model_plan(t, "programmer")[2]
@@ -91,7 +91,7 @@ def _start_fails(e):
     e.runner.start = boom
 
 
-def test_could_not_start_twice_keeps_model(cfg):
+def test_could_not_start_twice_keeps_model(cfg, cost_bias):
     e = _e(cfg)
     _start_fails(e)
     t = e.board.create("X", complexity="medium")
@@ -104,7 +104,7 @@ def test_could_not_start_twice_keeps_model(cfg):
     assert "not counted as a failure" in ops.decisions_text(e.store, t.id)
 
 
-def test_mixed_infra_and_real_failure_does_not_escalate(cfg):
+def test_mixed_infra_and_real_failure_does_not_escalate(cfg, cost_bias):
     e = _e(cfg)
     _start_fails(e)
     t = e.board.create("X", complexity="medium")
@@ -194,7 +194,7 @@ def test_replan_keeps_floor_when_reason_mentions_docker(cfg):
 
 
 # ------------------------------------------------------------------ T-358: out of turns escalates
-def test_last_allowed_attempt_runs_one_tier_up(cfg):
+def test_last_allowed_attempt_runs_one_tier_up(cfg, cost_bias):
     e = _e(cfg)  # defaults: max_attempts 2, escalate_after 2
     t = e.board.create("X", complexity="medium")
     t = e.board.update(t.id, attempts=1)

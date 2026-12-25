@@ -6,7 +6,7 @@ import pytest
 
 from koi import agent_images, cli, config as config_mod, lifecycle, paths, projects, settings as settings_mod
 from koi.runners import docker as docker_runner
-from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
+from test_supervisor_web import home  # noqa: F401  (fixtures)
 
 
 # ------------------------------------------------------------------ image
@@ -28,8 +28,8 @@ def test_parse_tools():
     assert docker_runner.parse_tools(None) is None
     assert docker_runner.parse_tools("") is None
     assert docker_runner.parse_tools(" codex , claude,codex") == ["codex", "claude"]
-    with pytest.raises(ValueError, match="unknown image tool 'gemini'"):
-        docker_runner.parse_tools("claude,gemini")
+    with pytest.raises(ValueError, match="unknown image tool 'toolx'"):
+        docker_runner.parse_tools("claude,toolx")
 
 
 def test_dockerfile_installs_only_listed_tools():
@@ -127,33 +127,3 @@ def test_project_tool_setting_cli_round_trip(proj):
     assert config_mod.load("demo").tool == "codex"
     assert cli.main(["-p", "demo", "--no-input", "config", "set", "tool", "command"]) != 0  # stage-only
     assert config_mod.load("demo").tool == "codex"
-
-
-# -------------------------------------------------------------- dashboard
-def _post(web, path, body):
-    status, text = call(web + path, body)
-    return status, json.loads(text)
-
-
-def test_web_tool_setting_round_trip_and_choices(web):
-    S = "/api/projects/webby/settings"
-    item = next(s for s in json.loads(call(web + S)[1])["settings"] if s["key"] == "tool")
-    assert item["type"] == "enum" and "codex" in item["choices"] and "command" not in item["choices"]
-    status, body = _post(web, S, {"changes": {"tool": "codex"}})
-    assert status == 200, body
-    assert next(s for s in json.loads(call(web + S)[1])["settings"] if s["key"] == "tool")["value"] == "codex"
-    status, body = _post(web, S, {"changes": {"tool": "bogus"}})
-    assert status == 400 and "tool" in body["errors"]
-
-
-def test_web_workflow_offers_tools_and_rejects_unknown(web):
-    W = "/api/projects/webby/workflow"
-    d = json.loads(call(web + W)[1])
-    assert "claude" in d["tools"] and "codex" in d["tools"] and "command" not in d["tools"]
-    st = d["stages"]
-    st[2]["tool"] = "codex"
-    assert _post(web, W, {"stages": st})[0] == 200
-    assert "tool: codex" in settings_mod.file_for("project", "webby").read_text()
-    st[2]["tool"] = "bogus"
-    status, body = _post(web, W, {"stages": st})
-    assert status == 400 and "unknown tool" in json.dumps(body)

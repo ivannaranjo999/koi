@@ -284,7 +284,7 @@ def test_resolver_failure_steps_up_a_tier_then_hands_to_the_programmer(cfg, tmp_
     assert e.store.get(f"resolver:{t.id}") is None
 
 
-def test_resolution_that_fails_verify_is_never_pushed(cfg, tmp_path):
+def test_a_resolution_that_fails_the_tests_is_kept_in_the_branch_for_the_builder(cfg, tmp_path):
     cfg.git.verify_command = "make test"
     e, t, remote = _scenario(cfg, tmp_path, resolving_agent(), {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
@@ -294,15 +294,13 @@ def test_resolution_that_fails_verify_is_never_pushed(cfg, tmp_path):
     settle(e)
     e.check_runs()
     settle(e)
-    settle(e)
-    e.check_runs()
-    settle(e)
-    settle(e)
-    assert git("rev-parse", "main", cwd=remote) == before
-    assert e.runner.verified == ["make test", "make test"]
     t = e.board.get(t.id)
+    assert git("rev-parse", "main", cwd=remote) == before and e.runner.verified == ["make test"]
     assert t.status == "in_progress" and int(t.meta.get("bounces") or 0) == 0 and t.meta["conflicts"] == 1
-    assert [r["model"] for r in sorted(e.store.runs(t.id), key=lambda r: r["id"])] == ["haiku", "sonnet"]
+    assert _roles(e) == ["resolver"]  # nobody solves the same conflict twice
+    assert "base and feature" in git("show", f"{t.meta['branch']}:app.py", cwd=cfg.repo)
+    assert git("log", "-1", "--format=%s", t.meta["branch"], cwd=cfg.repo) == f"{t.id}: resolve conflicts with main"
+    assert "3 failed" in e.board.handoffs(t.id)[-1].read_text()
 
 
 def test_markers_left_count_as_a_failed_try(cfg, tmp_path):

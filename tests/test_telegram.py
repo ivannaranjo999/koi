@@ -2,6 +2,7 @@ import urllib.error
 
 import pytest
 
+from koi import budget, usage
 from koi.telegram import TelegramBot, parse
 from test_engine import make_engine
 
@@ -56,7 +57,7 @@ def test_parse():
 
 def test_status_goal_show(env):
     e = env[0]
-    assert "koi · test" in say(env, "/status")
+    assert say(env, "/status").startswith("koi test  ● running 0/2")
     assert "usage" in say(env, "/goal")
     assert "created" in say(env, "/goal build a thing")
     t = e.board.tickets()[0]
@@ -82,6 +83,14 @@ def test_retry_done_pause_resume(env):
     assert e.store.get("paused") is None
 
 
+@pytest.mark.parametrize("cmd", ["retry", "resume", "pause", "done"])
+def test_a_dropped_ticket_only_comes_back_with_undrop(env, cmd):
+    e = env[0]
+    t = e.board.create("x", status="dropped")
+    assert f"koi undrop {t.id}" in say(env, f"/{cmd} {t.id}")
+    assert e.board.get(t.id).status == "dropped"
+
+
 def test_cost_usage_stop_help(env):
     e = env[0]
     assert "Cost since" in say(env, "/cost week")
@@ -93,6 +102,20 @@ def test_cost_usage_stop_help(env):
     assert "/status" in say(env, "/help")
     assert "/status" in say(env, "/whatever")
     assert "/status" in say(env, "status")
+
+
+def test_usage_reads_claude_only_for_a_project_that_runs_it(env, monkeypatch):
+    e, reads = env[0], []
+    text = "subscription\nCurrent session: 63% used · resets Dec 8, 3:10pm (Europe/Madrid)"
+    fetch = lambda *a, **k: reads.append(1) or usage.parse(text)  # noqa: E731
+    monkeypatch.setattr(usage, "fetch", fetch)
+    monkeypatch.setattr(budget.SubscriptionBudget.__init__, "__defaults__", (fetch, 60, None, None))
+    e.cfg.tool = "codex"
+    e.set_budget(budget.make(e.cfg, e.store))
+    assert say(env, "/usage") == "no Claude runs: per-tool caps only" and reads == []
+    e.cfg.tool = "claude"
+    e.set_budget(budget.make(e.cfg, e.store))
+    assert say(env, "/usage").startswith("session 63% · ") and reads
 
 
 def test_unknown_ticket_and_error(env):
@@ -175,5 +198,4 @@ def test_status_slowing_down_counts_running_agents(env):
                                              numbers="session 52% used, 41% of the window passed")
     e.running_total = lambda: 2
     out = say(env, "/status")
-    assert ("Session pacing: session 52% used, 41% of the window passed. Slowing down: 2 of 3 agents running, "
-            "no new agent starts until 1 finishes (limit 1)") in out  # T-299: speed_sentence
+    assert "fewer agents: session pace" in out and out.count("session pace") == 1

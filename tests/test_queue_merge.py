@@ -48,7 +48,7 @@ def test_merge_in_flight_and_lane(cfg):
     s = _snap(e)
     assert s["unexplained"] == []
     assert _codes(s, a.id) == ["merge_check"]
-    assert _codes(s, b.id) == ["merge_slots"]
+    assert _codes(s, b.id) == ["merge_lane"]
     e._merges.clear()
     e._landing = a.id
     s = _snap(e)

@@ -7,16 +7,13 @@ import fnmatch
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
-from koi import brain as brain_mod
+from koi import arch_review, brain as brain_mod
 from koi.board import Board, Ticket
 from koi.executors import Usage, parse_stream_json
-from koi.workflow import END, Workflow, default_workflow
-
-
-CODING_ROLES = ("programmer", "uiux")  # the roles a ticket can have
-BUILD_ROLES = CODING_ROLES + ("builder",)  # the roles whose runs write code on the ticket's branch
+from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
+from koi.workflow import PLAN_ROLES  # noqa: F401  (used by the mixins)
 
 
 def active_statuses(wf: Workflow) -> tuple[str, ...]:
@@ -32,7 +29,7 @@ def holding_statuses(wf: Workflow) -> tuple[str, ...]:
 
 def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
     """Tickets whose branch koi brings up to date after each merge (integrate early); status never changes."""
-    return holding_statuses(wf) + tuple(s.id for s in wf.stages if s.kind == "human") + ("needs_human", "paused")
+    return holding_statuses(wf) + tuple(s.id for s in wf.stages if s.waits_for_person) + ("needs_human", "paused")
 
 
 # the default workflow's tuples (tests pin them to the historical values)
@@ -63,7 +60,8 @@ def touches_overlap(a: list[str], b: list[str]) -> bool:
                 return True
     return False
 IDLE_STATES = ("idle", "blocked")
-LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|out of (?:extra )?usage|credit", re.I)
+LIMIT_TEXT = re.compile(r"usage limit|rate.?limit|limit (?:reached|exceeded)|hit your .{0,40}limit"
+                        r"|out of (?:extra )?usage|credit", re.I)
 
 
 StreamStats = Usage  # kept for older callers
@@ -77,7 +75,7 @@ def parse_stream(path: Path) -> StreamStats:
 MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
 MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
 MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never the planner, never a bigger model)
-RUN_COPIES = ("data", "repo", "home")  # what a run's folder holds only while it runs; ctx/ and out/ stay
+RUN_COPIES = ("data", "knowledge", "repo", "home")  # what a run's folder holds only while it runs; ctx/ and out/ stay
 # Run outcomes that say nothing about the model: they never count for attempts, escalation or a kept floor.
 INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential"})
 
@@ -105,11 +103,33 @@ def build_role(t: Ticket, wf: Workflow) -> str:
     return t.role if t.role in CODING_ROLES else "programmer"
 
 
+def _builds(stage: Stage | None) -> bool:
+    return stage is not None and stage.writes_code
+
+
+def building_status(t: Ticket, role: str, wf: Workflow) -> str | None:
+    """Where a ticket goes when a run of `role` starts on it in Ideas: Building, when the role writes code and the
+    workflow has such a stage. None: it stays where it is (a planner, or any other stage)."""
+    if t.status == "backlog" and role in BUILD_ROLES and _builds(wf.get("in_progress")):
+        return "in_progress"
+    return None
+
+
+def stage_of(t: Ticket, wf: Workflow) -> Stage | None:
+    """The workflow stage whose settings and next steps apply to a ticket. A ticket that moved to Building when its
+    run started from Ideas (`Ticket.origin`) keeps the Ideas stage's, while that stage still writes code. The weekly
+    architecture review has a stage of its own while it waits in the first one."""
+    if review := arch_review.stage_for(t, wf):
+        return review
+    first = wf.get(t.origin)
+    return first if t.origin == t.status or _builds(first) else wf.get(t.status)
+
+
 def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
     """The role whose run a ticket needs next, from its stage: the stage's first role (a coding role is the
     ticket's own `role`); a roleless pick-up stage runs the ticket's coding role."""
-    stage = (wf or default_workflow()).get(t.status)
-    if stage is None or stage.id == END or stage.kind == "human":
+    stage = stage_of(t, wf or default_workflow())
+    if stage is None or stage.id == END or stage.waits_for_person:
         return None
     if stage.kind == "agent":
         first = stage.roles[0] if stage.roles else None
@@ -124,6 +144,14 @@ def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
     if nxt and nxt.roles[:1] == ["builder"]:
         return "uiux" if t.role == "uiux" else "builder"
     return t.role if t.role in CODING_ROLES else "programmer"
+
+
+def startable_roles(wf: Workflow, ticket_statuses: Iterable[str] = ()) -> set[str]:
+    """Every role `role_for` can still give a ticket: each coding role a ticket may have, in each stage one can
+    reach. New tickets start in the first stage, split parts in `planned`, open ones are where they are."""
+    stages = reachable(wf, [*wf.ids[:1], "planned", *ticket_statuses])
+    probes = (Ticket(Path(), {"status": s, "role": r}, "") for s in stages for r in CODING_ROLES)
+    return {role for t in probes if (role := role_for(t, wf))}
 
 
 def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
@@ -169,6 +197,12 @@ def _tail(path: Path, size: int = 4000) -> str:
         return path.read_text(errors="replace")[-size:]
     except OSError:
         return ""
+
+
+def limit_hit(stats: Usage, out: Path) -> bool:
+    """The run ended because of a usage limit: Claude's own signal first, else the wording (other tools)."""
+    return stats.is_error and bool(stats.limit_hit or LIMIT_TEXT.search(stats.text)
+                                   or LIMIT_TEXT.search(_tail(out / "stderr.log")))
 
 
 def _pr_body(t: Ticket, board: Board) -> str:

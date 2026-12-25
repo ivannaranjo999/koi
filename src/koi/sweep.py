@@ -20,6 +20,7 @@ class SweepResult:
     output_tail: str = ""
     duration_s: float = 0.0
     command: str = ""
+    timed_out: bool = False
 
 
 def parse_failures(output: str, code: int = 1) -> list[str]:
@@ -37,20 +38,41 @@ def rerun_command(command: str, ids: list[str]) -> str:
     return command + " " + " ".join(shlex.quote(i) for i in ids)
 
 
+_SUMMARY = re.compile(r"\b\d+ (?:passed|failed|errors?)\b.* in [\d.]+s")
+_STOPPED = re.compile(r"stopping after \d+ failures|Interrupted:")
+
+
+def confirm_command(command: str, output: str, related_first: bool, most: int = 5,
+                    full: str | None = None) -> tuple[str, list[str]] | None:
+    """(command, test ids) that runs only the failed tests of a verify again: passing means the whole verify is green.
+    When the full suite did not finish (the related tests failed before it, or pytest stopped early) it runs again
+    too, as `full` (default `command`; e.g. the parallel form). None when a rerun proves nothing: not one plain pytest command, no test names, or more than `most` failed."""
+    ids = parse_failures(output)
+    parts = command.split("&&")
+    plain = "pytest" in parts[-1] and not any("pytest" in p for p in parts[:-1]) and not re.search(r"[;|\n]", command)
+    if not plain or SUITE in ids or len(ids) > most:
+        return None
+    again = rerun_command(command, ids)
+    finished = not _STOPPED.search(output) and (not related_first or len(_SUMMARY.findall(output)) > 1)
+    return (again if finished else f"{again} && {full or command}"), ids
+
+
 def fingerprint(branch: str, test_id: str) -> str:
     return f"sweep:{branch}:{test_id}"
 
 
-def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3) -> SweepResult:
-    """Run `command`; rerun failing ids up to `reruns` times. All failed = failing, any pass = flaky."""
+def sweep(runner: Any, ws: Any, command: str, timeout_s: int, reruns: int = 3, full: str | None = None,
+          cpus: str | None = None) -> SweepResult:
+    """Run `command`; rerun failing ids up to `reruns` times. All failed = failing, any pass = flaky.
+    `full` is the form of the whole run (default `command`; e.g. the parallel one)."""
     t0 = time.monotonic()
-    code, out = runner.run_command(ws, command, timeout_s)
+    code, out = runner.run_command(ws, full or command, timeout_s, cpus=cpus)
     tail = out[-3000:]
     if code == 0:
         return SweepResult(True, [], [], tail, time.monotonic() - t0, command)
     failing = parse_failures(out, code)
     if code == 124:  # timeout: nothing to rerun
-        return SweepResult(False, failing, [], tail, time.monotonic() - t0, command)
+        return SweepResult(False, failing, [], tail, time.monotonic() - t0, command, timed_out=True)
     flaky: list[str] = []
     for _ in range(max(0, reruns)):
         if not failing:

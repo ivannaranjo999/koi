@@ -7,8 +7,9 @@ import json
 import re
 import sqlite3
 from pathlib import Path
-from typing import Any
+from typing import Any, Iterable
 
+from koi.store_damage import DAMAGE_SCHEMA, DamageStoreMixin
 from koi.store_mcp import MCP_SCHEMA, McpStoreMixin
 
 SCHEMA = """
@@ -35,7 +36,8 @@ CREATE TABLE IF NOT EXISTS runs (
     complexity TEXT,
     risk TEXT,
     tool TEXT DEFAULT 'claude',
-    model_reason TEXT         -- why this model was chosen
+    model_reason TEXT,        -- why this model was chosen
+    effort TEXT               -- thinking effort (koi.effort); NULL = before T-393 or a tool without levels
 );
 CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -88,13 +90,14 @@ def utcnow() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
-class Store(McpStoreMixin):
+class Store(McpStoreMixin, DamageStoreMixin):
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
         self.db.executescript(MCP_SCHEMA)
+        self.db.executescript(DAMAGE_SCHEMA)
         self._migrate()
         self.db.commit()
 
@@ -106,7 +109,7 @@ class Store(McpStoreMixin):
             self.db.execute("ALTER TABLE runs ADD COLUMN brain INTEGER DEFAULT 0")
         # Model learning (T-075). NULL = unknown: older runs are never judged.
         for name, decl in (("quality", "INTEGER"), ("complexity", "TEXT"), ("risk", "TEXT"),
-                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"),
+                           ("tool", "TEXT DEFAULT 'claude'"), ("model_reason", "TEXT"), ("effort", "TEXT"),
                            ("fallback", "INTEGER"),  # 1 = ran on the fallback tool (T-177)
                            ("escalated", "INTEGER")):  # 1 = tier lifted by failures or a kept floor (T-290)
             if name not in cols:
@@ -142,12 +145,12 @@ class Store(McpStoreMixin):
     # runs ---------------------------------------------------------------
     def add_run(self, ticket_id: str, role: str, model: str, *, complexity: str | None = None,
                 risk: str | None = None, tool: str = "claude", model_reason: str | None = None,
-                fallback: bool = False, escalated: bool = False) -> int:
+                fallback: bool = False, escalated: bool = False, effort: str | None = None) -> int:
         cur = self.db.execute(
-            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason, fallback, escalated)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO runs (ticket_id, role, model, started_at, complexity, risk, tool, model_reason, fallback, escalated, effort)"
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (ticket_id, role, model, utcnow(), complexity, risk, tool, model_reason, 1 if fallback else None,
-             1 if escalated else None),
+             1 if escalated else None, effort),
         )
         self.db.commit()
         return int(cur.lastrowid)
@@ -316,8 +319,18 @@ class Store(McpStoreMixin):
         )
         self.db.commit()
 
-    def events(self, limit: int = 20) -> list[sqlite3.Row]:
-        return self.db.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+    def events(self, limit: int = 20, kinds: Iterable[str] = (), ticket_id: str | None = None) -> list[sqlite3.Row]:
+        """The newest events first; only these `kinds` and this ticket when given."""
+        kinds = list(kinds)
+        where, args = [], []
+        if kinds:
+            where.append(f"kind IN ({', '.join('?' * len(kinds))})")
+            args += kinds
+        if ticket_id:
+            where.append("ticket_id = ?")
+            args.append(ticket_id)
+        sql = "SELECT * FROM events" + (f" WHERE {' AND '.join(where)}" if where else "")
+        return self.db.execute(f"{sql} ORDER BY id DESC LIMIT ?", (*args, limit)).fetchall()
 
     def events_of_kind(self, kind: str, limit: int = 500) -> list[sqlite3.Row]:
         """Newest `kind` events only, so busy projects do not push them out of a fixed window (T-267)."""
@@ -378,3 +391,8 @@ class Store(McpStoreMixin):
                 (key, value),
             )
         self.db.commit()
+
+    def state_prefix(self, prefix: str) -> dict[str, str]:
+        """Every key that starts with `prefix`, with its value. substr, not LIKE: "_" is a LIKE wildcard."""
+        return dict(self.db.execute("SELECT key, value FROM state WHERE substr(key, 1, ?) = ? ORDER BY key",
+                                    (len(prefix), prefix)).fetchall())

@@ -22,7 +22,7 @@ from typing import Callable
 from koi import paths
 
 SHARED_KEYS = ("CLAUDE_CODE_OAUTH_TOKEN", "ANTHROPIC_API_KEY", "OPENAI_API_KEY", "TELEGRAM_BOT_TOKEN")
-RESERVED = {"config", "projects", "state", "venv"}
+RESERVED = {"config", "projects", "state", "venv", "kai"}
 _BRAIN_DIRS = {"brain", "brain-pending"}
 _DB_SIDECARS = ("koi.db-wal", "koi.db-shm", "koi.db-journal")
 # Per-project items with a dedicated destination; anything else moves to projects/<n>/<same name>.
@@ -343,7 +343,7 @@ def migrate(log: Callable[[str], None] = print, home: Path | None = None) -> boo
 
 
 def unknown_leftovers(home: Path | None = None) -> list[tuple[str, str]]:
-    """(name, suggested fix) of items in ~/.koi outside config/ projects/ state/ README.md venv/ that the
+    """(name, suggested fix) of items in ~/.koi outside config/ projects/ state/ kai/ README.md venv/ that the
     old-layout message does not already cover (for `koi doctor`)."""
     home = home or paths.home()
     if not home.is_dir():

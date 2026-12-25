@@ -10,8 +10,9 @@ Layout (KOI_HOME, default ~/.koi):
     projects/<n>/board/           tickets, project-summary.md, handoffs/ (human-readable)
     projects/<n>/brain/           project brain (reserved)
     projects/<n>/roles/          role prompt overrides and custom roles (`koi role`)
-    state/koi.db, state.json, devices.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
-    state/projects/<n>/koi.db, runs/
+    state/koi.db, state.json, devices.json, logins.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
+    state/projects/<n>/koi.db, runs/, deploys/
+    kai/                          kAI's home (mode 700): brief, Claude Code settings and chats (`koi.kai`)
 
 Standard library only.
 """
@@ -61,6 +62,26 @@ def project_env(name: str) -> Path:
     return projects_config_dir() / f"{name}.env"
 
 
+def kai_home() -> Path:
+    """HOME of the kAI assistant: its brief, Claude Code settings and chat history."""
+    return home() / "kai"
+
+
+def kai_empty_file() -> Path:
+    """The empty file mounted over every secret file in kAI's container."""
+    return state_dir() / "kai-empty"
+
+
+def kai_status_json() -> Path:
+    """Progress of the last kAI start the dashboard asked for (`koi.kai.requests`)."""
+    return state_dir() / "kai.json"
+
+
+def backup_archives_glob() -> str:
+    """Name pattern, inside state_dir(), of the archives `koi.migrate` makes (old config and .env files)."""
+    return "backup-*.tar.gz"
+
+
 # ---------------------------------------------------------------- projects/
 def projects_dir() -> Path:
     return home() / "projects"
@@ -80,6 +101,11 @@ def project_roles_dir(name: str) -> Path:
     return project_dir(name) / "roles"
 
 
+def house_rules(name: str) -> Path:
+    """The project's house rules, one `- name: text` per line (`koi.house_rules`)."""
+    return project_dir(name) / "house-rules.md"
+
+
 # ------------------------------------------------------------------- state/
 def state_dir() -> Path:
     return home() / "state"
@@ -92,6 +118,11 @@ def global_db() -> Path:
 def devices_file() -> Path:
     """Paired web devices (hashed tokens, mode 600). Only devices.py reads or writes it."""
     return state_dir() / "devices.json"
+
+
+def logins_file() -> Path:
+    """Paired phones that ask to sign in again (mode 600). Only relogin.py reads or writes it."""
+    return state_dir() / "logins.json"
 
 
 def state_json() -> Path:
@@ -133,14 +164,14 @@ def proofs_dir(name: str) -> Path:
     return project_state_dir(name) / "proofs"
 
 
-def rerere_dir(name: str) -> Path:
-    """git rerere memory (tested conflict resolutions) of a project; survives merge workspaces."""
-    return project_state_dir(name) / "rr-cache"
+def deploys_dir(name: str) -> Path:
+    """Output and exit codes of the project's deploys: deploys/<env>/<time>/ (`koi.deploys`), mode 700."""
+    return project_state_dir(name) / "deploys"
 
 
-def history_json(name: str) -> Path:
-    """The supervisor's git snapshot for the dashboard (which cannot see the repo from Docker)."""
-    return project_state_dir(name) / "history.json"
+def remote_data_dir(name: str) -> Path:
+    """Fetched copies of `data.remote`: remote-data/<source>/{current,new,run}/ (`koi.remote_data`), mode 700."""
+    return project_state_dir(name) / "remote-data"
 
 
 def runs_dir(name: str) -> Path:
@@ -161,6 +192,11 @@ def ensure_secret_file(path: Path, text: str = "") -> Path:
             f.write(text)
     path.chmod(0o600)
     return path
+
+
+def tool_updates_json() -> Path:
+    """Last update of the agent CLIs per agent image (machine-wide: projects share images). Only tool_update.py uses it."""
+    return state_dir() / "tool-updates.json"
 
 
 def runner_gate_json() -> Path:

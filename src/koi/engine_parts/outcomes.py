@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, gitops
+from koi import codesize, executors, gitops, house_rules
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -27,6 +27,8 @@ class OutcomesMixin:
         status = self._after_plan_status(t)
         extra = self._plan_meta(t, result, role)
         complexity = extra.pop("complexity")
+        if "plan_touches" in t.meta and "touches" in extra:
+            extra["plan_touches"] = list(extra["touches"])  # a new plan replaces the one from before a builder's run
         if result.get("hotfix") is True and not self.board.get(t.id).meta.get("branch"):
             extra["hotfix"] = True  # a branch already cut from the work branch cannot switch lanes
         self._decide("split", "single", str(t.meta.get("split_reason") or "") or "single ticket", t.id)
@@ -146,7 +148,7 @@ class OutcomesMixin:
                 f"out of turns {n + 1} times (limit {MAX_CONTINUATIONS} continuations)"
         if not text:
             try:
-                tail = "\n".join(transcript.render(out / "stream.jsonl").splitlines()[-40:])
+                tail = "\n".join(transcript.render(out / "stream.jsonl", thoughts=False).splitlines()[-40:])
             except Exception:
                 tail = ""
             self.board.add_handoff(tid, "coordinator", (
@@ -174,7 +176,8 @@ class OutcomesMixin:
         if not m.escalate:
             return None
         used = str(run["model"] or "")
-        idx = next((i for i, x in enumerate(TIERS) if m.model(x) == used), None)
+        names = m.names(dict(run).get("tool") or executors.DEFAULT)
+        idx = names.index(used) if used in names else None
         if idx is None or idx >= len(TIERS) - 1:
             return None
         if str(t.meta.get("model") or "auto") != "auto" or self.cfg.roles[role].model != "auto":
@@ -183,7 +186,7 @@ class OutcomesMixin:
         floors[role] = TIERS[idx + 1]
         fw = dict(t.meta.get("floor_why") or {}) if isinstance(t.meta.get("floor_why"), dict) else {}
         fw[role] = "out of turns without progress"
-        return floors, fw, m.model(TIERS[idx + 1]), used
+        return floors, fw, names[idx + 1] or "the tool's default model", used
 
     def _after_coding(self, t: Ticket, result: dict, workdir: Path, run_id: int, role: str | None = None) -> None:
         role = role or t.role
@@ -199,11 +202,13 @@ class OutcomesMixin:
             self._fail(t, role, "finished without any commits")
             return
         self._collect_proof(t, role, run_id, workdir / "out", result)
+        if not self._damage_gate(t, role, run_id, base, branch, result):
+            return
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]
             self._decay_floor(t, t.role)
-            self.board.update(t.id, status=t.status, role=nxt, then_roles=rest[1:], attempts=0,
+            self.board.update(t.id, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{role}: {count} commit(s) on {branch}, {nxt} continues")
             return
         if not self._proof_gate(t, role):
@@ -249,7 +254,10 @@ class OutcomesMixin:
             self._pass(t, "reviewer", "reviewer: approved")
         else:
             kind = "docs" if result.get("blocking_kind") == "docs" else "code"  # absent/invalid = code
-            self._reject(t, "reviewer", "reviewer requested changes", kind=kind)
+            why = "reviewer requested changes"
+            if broken := house_rules.violated(result.get("house_rules"), house_rules.load(self.cfg)[0]):
+                kind, why = "code", f"{why} (house rule: {', '.join(broken)})"
+            self._reject(t, "reviewer", why, kind=kind)
 
     def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "pass":

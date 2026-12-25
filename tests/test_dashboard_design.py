@@ -23,6 +23,8 @@ def test_pages_link_koi_css_and_have_no_inline_style_in_index():
 
 def test_dashboard_js_has_no_scroll_listeners_raf_observers_or_animation_libs():
     js = scripts(INDEX) + "\n" + assets.js_bundle().decode() + "\n" + scripts(PAIR) + "\n" + QR
+    # one exception, not an animation: the Done column loads its next page when its end comes into view (T-180)
+    js = js.replace((assets.JS_DIR / "donecol.js").read_text(), "", 1)
     for bad in (r"addEventListener\(\s*[\"']scroll", r"\bonscroll\b", r"requestAnimationFrame", r"IntersectionObserver",
                 r"\bgsap\b", r"anime\(", r"framer-motion", r"\.animate\(", r"ScrollTrigger", r"lottie"):
         assert not re.search(bad, js, re.I), bad
@@ -39,7 +41,7 @@ def test_scroll_animations_are_guarded_and_reduced_motion_is_honoured():
     assert "@media (prefers-reduced-motion:no-preference)" in CSS
     assert re.search(r"@media \(prefers-reduced-motion:reduce\)\{[^}]*animation:none!important", CSS)
     # scroll-linked keyframes only move transform/opacity
-    for name in ("koi-reveal", "koi-fill", "koi-progress", "koi-frost", "koi-drift"):
+    for name in ("koi-reveal", "koi-progress", "koi-frost", "koi-condense", "koi-recentre"):
         body = re.search(r"@keyframes " + name + r"\{(.*?)\}\s*(?=@|\Z)", CSS, re.S).group(1)
         props = set(re.findall(r"([a-z-]+):", body)) - {"from", "to"}
         assert props <= {"opacity", "transform"}, (name, props)
@@ -81,7 +83,7 @@ def test_text_and_status_colours_meet_aa_on_their_surfaces():
 
 def test_koi_accent_is_not_used_as_text_colour():
     import re
-    for sel in ("#unreleased li b", ".tag.crit"):
+    for sel in (".tag.crit",):
         rule = re.search(re.escape(sel) + r"\{([^}]*)\}", CSS).group(1)
         assert "color:var(--koi-ink)" in rule.replace(" ", "").replace("border-color", "")
 
@@ -172,7 +174,7 @@ def test_favicon_uses_only_the_koi_palette():
 
 def test_header_inputs_sit_on_the_nav_layer():
     # light header text is cream; an input on --inset (paper) would hide it (T-276)
-    assert "--inset:var(--nav-btn)" in re.search(r"header,nav\.shell\{([^}]*)\}", CSS).group(1)
+    assert "--inset:var(--nav-btn)" in re.search(r"\nheader\{(--text[^}]*)\}", CSS).group(1)
 
 
 def test_light_header_and_nav_are_light_not_navy():

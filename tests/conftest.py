@@ -17,13 +17,13 @@ def hermetic_env(tmp_path_factory, monkeypatch):
     """Isolate tests from the developer machine: no global git config/identity, no ~/.koi."""
     import os
 
-    from koi import config as config_mod
+    from koi import config_secrets
 
     saved_env = dict(os.environ)  # .env loading writes into os.environ directly
     home = tmp_path_factory.mktemp("home")
-    for key in config_mod.SECRET_NAMES:
+    for key in config_secrets.SECRET_NAMES:
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setattr(config_mod, "_from_files", {})
+    monkeypatch.setattr(config_secrets, "_from_files", {})
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.delenv("KOI_HOME", raising=False)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
@@ -52,12 +52,30 @@ def no_real_release_model(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_real_tool_update(monkeypatch):
+    """The weekly tool update asks the npm registry and builds images; its own tests pass fakes to `update`."""
+    from koi import tool_update, tool_versions
+
+    monkeypatch.setattr(tool_update, "job", lambda engine, deadline: "no tool update in tests")
+    monkeypatch.setattr(tool_versions, "fetch", lambda tool, timeout=0: None)
+
+
+@pytest.fixture(autouse=True)
+def no_real_kai_container(monkeypatch):
+    """`koi down` removes the koi-kai container: tests must never reach the developer's own."""
+    from koi.kai import container
+
+    monkeypatch.setattr(container, "_docker",
+                        lambda *args, env=None: subprocess.CompletedProcess(args, 1, "", "no docker in tests"))
+
+
+@pytest.fixture(autouse=True)
 def machine_free_detection(monkeypatch):
-    """`koi init` detection must not depend on this machine: no AI CLIs, no Docker, never run `docker`.
+    """`koi init` detection must not depend on this machine: no AI CLIs, no Docker, no local AI server.
 
     Tests that want tools present pass their own `which`/`run` to `detect.detect`.
     """
-    from koi import detect
+    from koi import detect, first_tool
 
     real = detect.detect
 
@@ -70,6 +88,12 @@ def machine_free_detection(monkeypatch):
         return real(repo, which, run)
 
     monkeypatch.setattr(detect, "detect", fake)
+
+    def no_server(url):
+        raise OSError("no local AI server in tests")
+
+    monkeypatch.setattr(first_tool, "_which", lambda name: None)
+    monkeypatch.setattr(first_tool, "_probe", no_server)
 
 
 def git(*args, cwd):
@@ -96,8 +120,15 @@ def cfg(tmp_path, repo) -> Config:
     c.git.push = False
     c.sweep.enabled = False  # sweeps and the solo lane are on by default; tests opt in
     c.lane.solo = False
+    c.jobs.disabled = ["tool_update", "run_cleanup"]  # due on a first tick, on a thread: the running list would depend on timing
     c.workflow = preset("standard")  # the default is lean; tests of other presets set their own
     return c
+
+
+@pytest.fixture
+def manual_release(cfg):
+    """For tests about merging and checks: the default automatic release would release their repo and verify again."""
+    cfg.git.release = "manual"
 
 
 class FakeTool:
@@ -199,3 +230,12 @@ def no_real_dashboard_container(monkeypatch):
     from koi import dashboard
 
     monkeypatch.setattr(dashboard, "container_info", lambda: None)
+
+
+@pytest.fixture
+def cost_bias(cfg):
+    """`models.quality_bias: cost`: the cheap routing and learning, for tests about escalation and learning."""
+    from koi.config import _build_models
+
+    cfg.models = _build_models({"quality_bias": "cost"})
+    return cfg

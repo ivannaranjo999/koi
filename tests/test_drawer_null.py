@@ -9,8 +9,8 @@ import pytest
 
 HTML = page_source()
 START = HTML.index("function cleanTicketText")
-BLOCK = HTML[START:HTML.index("function ticketSummary(", START)]
-OPEN = HTML[HTML.index("async function openTicket"):HTML.index("async function renderHistory")]
+BLOCK = HTML[START:HTML.index("// Only http(s) becomes a link", START)]
+OPEN = HTML[HTML.index("// ---- Ticket view"):HTML.index("// --- questions.js ---")]
 
 TEXT = "---\nid: T-1\nbranch: null\npr: null\nreturn_to: ~\nlast_failure: ''\ndepends_on: []\nstatus: planned\nnote: 'a\n  null'\n---\n\n## Goal\nbranch: null stays in the body\n"
 
@@ -83,9 +83,8 @@ def test_no_replacechildren_call_can_receive_null():
     assert not bad, f"replaceChildren with a possible null child at app.js bundle lines {bad}"
 
 
-def test_drawer_and_release_tab_use_fill():
+def test_drawer_uses_fill():
     assert 'fill($("#dBody"),' in OPEN and '$("#dBody").replaceChildren(' not in OPEN
-    assert 'fill($("#tab-release"),' in HTML
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
@@ -100,3 +99,11 @@ console.log(JSON.stringify(node.kids));
     out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr[-500:]
     assert json.loads(out.stdout) == ["a", "b", 0]
+
+
+def test_opening_sheet_can_take_focus_at_once():
+    # a visibility transition keeps the sheet hidden in the first frame, so Close could not be focused (T-480)
+    from koi.web.assets import css_bundle
+
+    css = css_bundle().decode()
+    assert css.rindex(".drawer.open{transition:transform .2s}") > css.index("transition:transform .2s,visibility .2s")

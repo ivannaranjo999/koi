@@ -112,7 +112,7 @@ def test_list_and_group(proj, capsys):
 
 
 def test_list_without_project_shows_global(home_only, capsys):
-    _, out, err = run(capsys, "config", "list")
+    _, out, err = run(capsys, "config", "list", "--all")
     assert "max_agents_total" in out and "billing.mode" not in out and "pass -p NAME" in err
 
 
@@ -249,7 +249,7 @@ def test_global_errors_and_list_origin(proj, capsys):
     assert code == 1 and "cannot be used together" in err
     run(capsys, "-p", "demo", "config", "unset", "git.push")
     run(capsys, "config", "set", "git.push", "false", "--global")
-    out = run(capsys, "-p", "demo", "config", "list")[1]
+    out = run(capsys, "-p", "demo", "config", "list", "--all")[1]
     assert "ORIGIN" in out
     line = next(l for l in out.splitlines() if l.startswith("git.push "))
     assert line.rstrip().endswith("machine-wide")
@@ -265,7 +265,7 @@ def test_show_origin_secret_never_prints_value(proj, capsys, monkeypatch):
 
 
 def test_list_groups_by_place(proj, capsys):
-    out = run(capsys, "-p", "demo", "config", "ls")[1]
+    out = run(capsys, "-p", "demo", "config", "ls", "-a")[1]
     heads = [places.heading(p) for p in places.PLACES]
     assert [ln for ln in out.splitlines() if ln in heads] == heads
     assert f"{places.heading('rules')}\n{places.EMPTY_NOTE['rules']}\n" in out
@@ -275,7 +275,7 @@ def test_list_one_place(proj, capsys):
     out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
     lines = out.splitlines()
     assert lines[0] == places.heading("commands")
-    assert [ln.split()[0] for ln in lines[2:]] == ["commands.verify", "commands.check"]
+    assert [ln.split()[0] for ln in lines[2:]] == ["commands.verify", "commands.check", "commands.deploy"]
     code, _, err = run(capsys, "-p", "demo", "config", "ls", "--place", "bogus")
     assert code == 2 and all(p in err for p in places.PLACES)
 

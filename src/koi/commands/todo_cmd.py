@@ -1,0 +1,54 @@
+"""`koi todo`: what waits for a person. Routes approval gates, planner questions and DATA rows to their modules,
+and lists everything `koi.needs` finds (`todo_list`)."""
+from __future__ import annotations
+
+import sys
+
+from koi import cli, human_actions, needs, ops, prompt
+from koi.board import Board
+from koi.commands import answers_cmd, data_todo, deploy_todo, gate_todo, rules_todo, todo_list, tools_todo
+
+
+def cmd_actions(args) -> int:
+    is_answer = answers_cmd.handles(args)  # first: it rejects answer-only extras on other verbs
+    if gate_todo.handles(args):
+        return gate_todo.run(args)
+    if is_answer:
+        return answers_cmd.run(args)
+    if getattr(args, "json", False) and args.action != "list":
+        cli._SUBS[args.cmd].error("--json lists: use it with `koi todo` or `koi todo ls`")
+    if deploy_todo.handles(args):  # a failed deploy: the DEPLOY pseudo ticket
+        return deploy_todo.run(args)
+    if tools_todo.handles(args):  # a failed tool update: the TOOLS pseudo ticket
+        return tools_todo.run(args)
+    if rules_todo.handles(args):  # a house rule an agent proposed: the RULES pseudo ticket
+        return rules_todo.run(args)
+    if data_todo.handles(args):
+        return data_todo.run(args)
+    cfg = cli._cfg(args)
+    board = Board.for_config(cfg)
+    if args.action in ("resolve", "apply"):
+        apply = args.action == "apply"
+        if not args.id or not args.action_id:
+            cli._missing(args.cmd, "ticket, action id")
+        try:
+            if apply:
+                t = board.get(args.id)
+                a = next((x for x in human_actions.actions(t) if str(x["id"]).upper() == args.action_id.upper()), None)
+                if a is None:
+                    raise KeyError(f"no action {args.action_id!r} on {t.id}")
+                scope, value = human_actions.check_setting(a)
+                st = a["setting"]
+                where = scope + (f" {st['name']}" if st.get("name") else "")
+                if not args.yes and not prompt.confirm(f"Set {st['key']} = {value!r} ({where}) and resolve {a['id']}?", False):
+                    print("nothing changed")
+                    return 1
+            print(ops.resolve_human_action(board, args.id, args.action_id, apply=apply))
+        except KeyError as e:
+            print(f"koi: {e.args[0]}", file=sys.stderr)
+            return 1
+        except ValueError as e:
+            print(f"koi: {e}; nothing changed", file=sys.stderr)
+            return 1
+        return 0
+    return todo_list.show(cfg, needs.items(cfg, cli._stores(cfg)[0], board.tickets()), args)

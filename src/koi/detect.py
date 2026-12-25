@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 RULES_FILES = ("CLAUDE.md", "AGENTS.md", "CONTRIBUTING.md", "CHANGELOG.md")
-AI_CLIS = ("claude", "codex", "gemini")
+AI_CLIS = ("claude", "codex", "copilot", "gemini")
 
 
 @dataclass
@@ -140,7 +140,8 @@ def detect(repo: Path, which=shutil.which, run=subprocess.run) -> Detected:
     d.work_branch = detect_work_branch(repo, run=run)
     d.rules_files = [n for n in RULES_FILES if (repo / n).is_file()] + (["docs/"] if (repo / "docs").is_dir() else [])
     d.ai_clis = [c for c in AI_CLIS if which(c)]
-    d.default_tool = "claude" if "claude" in d.ai_clis else (d.ai_clis[0] if d.ai_clis else None)
+    from koi import first_tool
+    d.default_tool = first_tool.suggest(d.ai_clis)  # only a tool koi can run; the others are just listed
     if which("docker"):
         try:
             d.docker = run(["docker", "info"], capture_output=True, text=True, timeout=5).returncode == 0
@@ -209,11 +210,18 @@ def related_tests(changed: list[str], test_files: list[str]) -> list[str]:
     return sorted(out)
 
 
-def related_first(cmd: str, related: list[str], full: str | None = None) -> str:
-    """`pytest -q <related>` before the full command `full` (default cmd); `&&`: a related failure stops at once."""
+RELATED_MAX = 10  # with more related test files the first step takes longer than it can save
+
+
+def related_first(cmd: str, related: list[str], full: str | None = None, cpus: str | int = 1) -> str:
+    """`pytest -q <related>` (on `cpus` like the full run) before the full command `full` (default cmd); `&&`: a
+    related failure stops at once. Only the full command when many files are related: it runs them anyway."""
     full = full or cmd
-    if not related or not is_pytest(cmd):
+    if not related or len(related) > RELATED_MAX or not is_pytest(cmd):
         return full
     import shlex
     prefix = _PYTEST_START.match(cmd).group(1)
-    return f"{prefix} -q {' '.join(shlex.quote(r) for r in related)} && {full}"
+    first = f"{prefix} -q {' '.join(shlex.quote(r) for r in related)}"
+    if len(related) > 1 and str(cpus) != "1":
+        first = parallel_verify(first, cpus)
+    return f"{first} && {full}"

@@ -1,0 +1,45 @@
+/* ---------- glance look (T-491): usage bar, wait word, closed "why". Colour never carries meaning alone. ---------- */
+.gsym{letter-spacing:0}
+.gslots{white-space:nowrap}
+.ubar{display:grid;grid-template-columns:5em minmax(60px,1fr) 3em 3em 3em 15em;align-items:center;gap:4px 8px;font-variant-numeric:tabular-nums}
+.upct,.upace{text-align:right}
+.uword{font-weight:600}
+.ureset{color:var(--muted)}
+.ubar.ok .uword{color:var(--ok)}
+.ubar.slow .uword{color:var(--warn)}
+.ubar.stop .uword{color:var(--bad)}
+.utrack{position:relative;display:block;height:10px;background:var(--inset);border:1px solid var(--line);border-radius:var(--r-pill)}
+.utrack i{position:absolute;inset:0 auto 0 0;background:var(--muted);border-radius:var(--r-pill)}
+.ubar.ok .utrack i{background:var(--ok)}
+.ubar.slow .utrack i{background:var(--warn)}
+.ubar.stop .utrack i{background:var(--bad)}
+.utrack b{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;background:var(--text);box-shadow:0 0 0 1px var(--card)}
+.speedwinlist{display:grid;gap:10px;margin:12px 0}
+details.why{margin:8px 0;padding:0 10px}
+details.why[open]{padding-bottom:8px}
+details.why>summary{min-height:var(--tap);display:flex;align-items:center;gap:8px}
+/* drawn, not a character: some fonts lack the triangle */
+details.why>summary::before{content:"";flex:none;border:5px solid transparent;border-left:7px solid var(--muted);border-right:0}
+details.why[open]>summary::before{transform:rotate(90deg)}
+details.why p{margin:6px 0;overflow-wrap:anywhere}
+.wword{font-weight:600;white-space:nowrap}
+.wword.you{color:var(--warn)}
+details.hrow{margin:0;padding:0 8px}
+.health .hrow>summary{gap:4px 6px;flex-wrap:wrap;padding:6px 0;color:var(--text);font-weight:400}
+.health ul+p{margin-top:8px}
+#projPanel .speedline{max-width:64ch}
+#projPanel .speedline .ubar{display:flex;flex-wrap:wrap}
+#projPanel .speedline .utrack{width:100px}
+#projPanel .speedline .ureset{white-space:nowrap}
+@media (max-width:500px){
+  #projPanel .speedline{max-width:none}
+  #projPanel .speedline .ubar{display:grid;grid-template-columns:1fr auto auto auto}
+  #projPanel .speedline .utrack{width:auto}
+  .ubar{grid-template-columns:1fr auto auto auto}
+  .uname{grid-row:1;font-weight:600}
+  .upct{grid-row:1}
+  .upace{grid-row:1}
+  .uword{grid-row:1}
+  .utrack{grid-row:2;grid-column:1/-1}
+  .ureset{grid-row:3;grid-column:1/-1}
+}

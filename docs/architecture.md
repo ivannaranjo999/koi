@@ -5,29 +5,77 @@
 | path | purpose |
 | --- | --- |
 | `src/koi/engine.py` | hub: `Engine`, tick loop, state, shutdown, re-exports of `common.py` names |
+| `effort.py`, `effortstats.py` | thinking effort per role and ticket size: levels, defaults, choice; how each level did and suggestions |
 | `role_defaults.py` | `RoleConfig`, `ROLES`, default roles and model routing (re-exported by `config.py`) |
+| `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation (re-exported by `config.py`); building one config dataclass; the generated `models.*` settings |
+| `escalation.py` | why a run got a stronger model: the wording of the failures, the run a retry starts from, opus runs by cause; no AI |
+| `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi models` |
 | `plan_queue.py` | `plan_queue`: which fresh backlog tickets may be planned now and which wait (re-exported by `ops.py`) |
+| `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store (partly re-exported by `ops.py`) |
 | `agent_output.py` | checks of files an agent wrote (planner ticket files) before koi acts on them; no engine import |
 | `broken_tickets.py` | ticket files koi cannot use: `BrokenTicket` (file, line, error, its fix), `BrokenTicketError`, the header/id/file name check; `Board` calls it when it reads a file |
+| `archscan.py`, `archtwins.py` | starting points for an architecture review, no AI: changed and growing files at a git revision and the capped markdown report; pairs of functions that look built twice (Python by syntax tree, JS/TS by name; pure). Hints only, nothing calls it yet |
+| `arch_review.py`, `engine_parts/architecture.py` | the weekly architecture review: when it is due or skipped, its stage, the one cleanup ticket (pure); `ArchitectureMixin` files the ticket, gives the run the scan and acts on the result |
 | `check_reuse.py` | when a passed full check still counts after branches moved, and the one file-overlap rule (git only, no engine import) |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
 | `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |
 | `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool` |
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
 | `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `checks.py`, `verdicts.py` | run lifecycle, stage outcomes, full check, verdicts |
+| `engine_parts/drops.py` | `DropsMixin`: turns the branch of a dropped ticket into the tag `dropped/T-x`; the rules are in `dropped.py`, drop, undrop and `--without` in `drop_ops.py` |
+| `engine_parts/person_stops.py` | `PersonStopsMixin`: stops the work on a ticket a person closed, paused or moved away; the rules are in `person_stop.py` (field `human_status`) |
 | `engine_parts/builder.py` | `BuilderMixin`: what happens after a lean builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
+| `runners/containers.py` | container names, ownership labels and removal of leftover containers (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |
+| `engine_parts/activity.py`, `activities.py` | `ActivityMixin`: the one list of what runs now, with and without AI; its kinds, words and counts (pure) |
 | `engine_parts/queue_state.py` | merge and release holds, the queue snapshot |
-| `merge_queue.py` | order of waiting checks and ready merges (pure) |
+| `limit_reasons.py` | the wording of every limit a ticket waits for, and `summary`: the one status, queue and dashboard name (pure) |
+| `glance.py` | the short words, window states (ok, slow, stop) and bars of [glance.md](glance.md), one source for terminal, dashboard and Telegram (pure) |
+| `push_text.py` | the short Telegram messages koi sends by itself; `Notifier` pushes them (`short=`), the event log and console keep the sentence (pure) |
+| `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
+| `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
+| `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
+| `tool_hold.py` | the hold on one tool after its own usage limit |
+| `unstarted.py` | after each scheduling round: why a candidate did not start |
+| `queue_places.py` | where the saved queue snapshot puts each ticket (running, next, waiting, merge line): the one reading behind `koi status`, `koi ls` and `koi ls --json` (pure) |
+| `merge_queue.py` | order of waiting checks and ready merges, and the `merge_queue` list of the queue snapshot (pure) |
 | `engine_parts/proof_gate.py` | `ProofGate`: collects the proof of coding runs and holds back review without proof or a `no_proof` reason |
+| `engine_parts/damage_gate.py` | `DamageGate`: measures each coding run's diff and sends unrelated deletions back before review |
+| `damage.py`, `damage_report.py`, `store_damage.py` | the damage of one diff (git only); reverts, later bugs and totals per ticket and model, `harm` for the model choice; the `damage` table |
+| `engine_parts/questions.py`, `questions.py`, `answers.py` | `QuestionsMixin`: stores planner questions and acts on answers; the rules (pure); the board write of an answer |
+| `engine_parts/approvals.py`, `gates.py` | `ApprovalMixin`: asks for an OK in approve stages, passes the ticket on or sends the answer back; the question and the decision in the ticket's `gate` (no engine import) |
 | `engine_parts/resolver.py`, `shipping.py`, `hotfix.py` | conflict resolver, ship groups and publish, hotfix lane |
+| `engine_parts/deploying.py`, `deploys.py`, `deploy_process.py` | `DeployMixin.deploy_tick`: starts, follows and reports deploys; state, requests and targets (what is due); the detached command on the host, its files and its end |
+| `remote_data_jobs.py`, `remote_data_doctor.py` | the fetches of `data.remote` as jobs and Needs you rows (reads state, queues requests); their `koi doctor` warnings |
+| `engine_parts/remote_fetch.py`, `remote_data.py`, `remote_data_config.py` | `RemoteFetchMixin.remote_data_tick`: starts and follows the fetches of `data.remote` (with `deploy_process.py`); state, requests, what is due and the swap of the copies; the setting |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
+| `first_tool.py`, `tool_offer.py` | which AI tool a new project gets; the same choice through state.json and the request file for the dashboard |
+| `tool_update.py`, `tool_smoke.py`, `tool_versions.py` | the weekly job that updates the agent CLIs in the image: build, swap and last result; the check of the new image; packages, pins and the npm registry |
 | `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
+| `kai/` | the kAI assistant: its home `~/.koi/kai` (`home.py`, `permissions.py`), setup mode for `koi init` (`setup.py`, `setup_prompt.md`; the command's flow is `commands/init_cmd.py`), the `koi-kai` container (`container.py`), what it can see (`mounts.py`), the check from inside (`guard.py`) its start script (`session.sh`, `tmux.conf`), and the `koi` command inside it: what works there (`inside.py`) and its `koi doctor` (`doctor.py`) and the terminal server on a unix socket (`term.py`, WebSocket frames in `ws.py`), and starting it for the dashboard (`requests.py`; the endpoint is `web/api_kai.py`), see [kAI](kai.md) |
+| `web/` | the dashboard: `server.py` (host check, pairing gate, routing), one `api_*.py` per area (`api_board`, `api_closed`, `api_home`, `api_activity`, `api_proof`, `api_gates`, `api_questions`, `api_data`, `api_actions`, `api_kai`), `phone_login.py` (pairing, sign-in again and the cookie of the LAN port), `common.py`, `assets.py` and `static/`. It has only the endpoints the page uses; settings, workflow, MCP, models, jobs and releases are `koi` commands, see [dashboard](dashboard.md) |
+| `house_rules.py` | the project's house rules: read, add, edit, remove, the copy for one run (`ctx/house-rules.md`), the names a review may report (`koi rule` is `commands/rule_cmd.py`) |
+| `rule_proposals.py` | house rules agents propose (`house_rules_proposed` in result.json): check, store (one state key each), accept, dismiss; `commands/rules_todo.py` is their part of `koi todo` |
+| `knowledge.py`, `knowledge_doctor.py` | notes from outside the repo that agents read first (`knowledge.sources`): parse, choose and copy for one run; `koi doctor` warnings |
 | `brainmaint.py`, `brainpaths.py`, `mdcode.py` | brain checks and fixes without AI; new path of a moved file from git; markdown without its code (pure) |
 | `mcp_cli.py`, `mcp_assign_cli.py`, `mcp_import_cli.py` | `koi mcp`: shared helpers, dispatch and add/edit/remove; `assign`; `import` (the last two call the shared helpers as `mcp_cli._x`) |
 
 ## Times in sentences
 
 `src/koi/times.py` owns the weekday-and-time format of times inside sentences and the token rule (date formats such as `textfmt.when` are not covered). Stored or dashboard text carries its UTC token; text shown by the CLI or Telegram goes through `times.localize`. `pause_text`, `gate_text`, `speed_info`, `Usage.summary` and `ops.decision_text` take `raw=True` to keep the token. `src/koi/speed.py` holds the gate and speed sentences (re-exported by `ops.py`).
+
+## Dashboard API
+
+For developers; the routes are in `src/koi/web/server.py`. The page is the only client: everything else is a `koi` command,
+and a removed endpoint answers 404. Every POST needs the page's token.
+
+- **Times:** sentences in the API, `state.json` and `--json` output carry UTC tokens (`2026-12-22T20:23+00:00`); other times are ISO. The page formats them in the browser's language and timezone. `koi dash` and `koi up` pass the host's timezone (`TZ`) to the container for text the server formats itself.
+- **Without the repository:** in Docker only `~/.koi` is mounted. Shared-file hints then use plain string overlap, sizes of data come from koi, and what cannot be read is a line in `warnings` of `GET /api/projects/{p}/tickets/{id}`. Actions on the host (projects, fetches, kAI) are request files the running koi handles.
+- **Overview:** `GET /api/overview` has `speed` (`cause`, `text`, `detail`, `short`, `word`, `paused`, `windows`, `settings`; a `state.json` of an older koi without some of them still renders), `disk` (size of `~/.koi`, measured at most every 10 minutes, symlinks not followed), `requests` (results of request files) and `ai_tools` (`detected`, null when unknown; `choices`; `default`; `local`), which the running koi refreshes every 5 minutes.
+- **Projects:** `POST /api/projects` takes `name`, `idea`, `priority` 1-5 (else 400; the old `urgent: true` means 1), `tool`, `local_model`, `local_url` and `setup: true` (needs `idea`; opens kAI's setup chat). It returns `request`, the name of its later result in `requests`. A wrong value is a 400 and nothing is created; without `tool` koi takes the default of its machine.
+- **Needs you:** `GET /api/gates` (`gates`, `holds`, `deploys`), `GET /api/questions` and `GET /api/actions` (steps, data, rules). `POST /api/questions/<ticket>/<id>/answer` takes `{"project", "answer"}` or `{"project", "use_default": true}`; `POST /api/actions/<ticket>/<id>/resolve` or `/apply` takes `{"project"}`; `POST /api/data/<name>/allow` (`{"id", "paths"?}`), `/skip`, `/fetch`, `/dismiss`.
+- **Tickets:** `GET /api/projects/{p}` (board: `tickets` are the open ones, `closed` has `total`, `auto` and `rev` of the done and dropped ones; `deps` from `koi/depgraph.py`, `done_today`), `GET /api/projects/{p}/closed?offset=0&limit=20&auto=1` (done and dropped tickets, last closed first by `closed_at` in the ticket header; at most 100 a page; `auto=0` leaves out koi's own; load again when `rev` changed), `GET /api/queue`, `POST /api/projects/{p}/tickets/{id}/priority` and `/kind`.
+- **Files:** `GET /api/projects/{p}/runs/{id}/shots` and `/api/projects/{p}/tickets/{id}/proof` list names, `.../{file}` serves one: plain names of allowed types inside that folder, never symlinks. A pull request is a link only when its address is `http://` or `https://`.
+- **Assets:** `/koi.css` and `/app.js` are bundles of `static/css/` and `static/js/`. The kAI terminal (xterm.js) and its fonts come from `/vendor/`, loaded when the panel first opens; nothing comes from another host. Motion is pure CSS and off under reduced motion; every colour pair meets WCAG AA.

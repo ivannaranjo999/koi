@@ -18,7 +18,7 @@ def start(lan=True):
     srv = server.make_server("127.0.0.1", 0, lan=cfg)
     for s in (srv, srv.lan_server):
         if s:
-            threading.Thread(target=s.serve_forever, daemon=True).start()
+            threading.Thread(target=s.serve_forever, args=(0.02,), daemon=True).start()
     return srv
 
 
@@ -139,7 +139,7 @@ def test_lan_serves_the_pair_page_and_encoder_from_static_files(srv):
     assert st == 200 and "KoiQR" in body and "javascript" in h["Content-Type"]
     assert req(srv, "GET", "/app.js", HOST, cookie=None)[0] == 401  # the page script is behind the pairing gate too (T-350)
     st, body, h = req(srv, "GET", "/app.js", None, lan=False)
-    assert st == 200 and "function renderHeader" in body and "javascript" in h["Content-Type"]
+    assert st == 200 and "function renderBar" in body and "javascript" in h["Content-Type"]
 
 
 def test_localhost_port_needs_no_login(srv):

@@ -1,12 +1,17 @@
 """Why koi runs fewer agents than it may: the gate and speed sentences (T-298, T-299). Pure, no `ops` import.
 
+`speed_info` gives the short headline (`text`, worded in `koi.reason`, T-377) and the long sentence with the numbers and
+the setting (`detail`).
+
 Sentences are built with UTC time tokens (`times.token`). `raw=True` keeps them, for text that is stored or sent to
 the dashboard; the default turns them into this process's local time, for the CLI and Telegram (T-440).
 """
 
 from __future__ import annotations
 
+from koi import glance, limit_reasons
 from koi import pause as pause_mod
+from koi import reason
 from koi import times
 
 
@@ -68,7 +73,8 @@ def gate_info_of(gate, max_parallel: int, running: int) -> dict:
             "resume_at": gate.resume_at.isoformat() if gate.resume_at else None,
             "setting": getattr(gate, "setting", None), "running": running,
             "cause": getattr(gate, "cause", "") or _cause_of_kind(gate.kind),
-            "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", "")}
+            "windows": list(getattr(gate, "windows", []) or []), "also": getattr(gate, "also", ""),
+            "window": getattr(gate, "window", ""), "line": getattr(gate, "line", None)}
 
 
 def _cause_of_kind(kind) -> str:
@@ -93,14 +99,18 @@ def _int(v) -> int | None:
 
 def speed_info(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
                same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
-               ready: int | None = None, raw: bool = False) -> dict:
-    """Why koi runs fewer agents than it may, as data (T-299): `cause`, `label`, `text` (one sentence, never empty),
-    `short` (top-bar pill), the agent numbers, the windows and the settings that change it.
+               ready: int | None = None, held: list | None = None, windows: list | None = None, raw: bool = False) -> dict:
+    """Why koi runs fewer agents than it may, as data (T-299): `cause`, `label`, `text` (the short headline, never empty),
+    `detail` (the long sentence with numbers, way back and setting), `short` (top-bar pill), `word` (`glance.cause_word`),
+    the agent numbers, the windows and the settings that change it.
 
     T-365: `pause` (`pause.pause_state`) names a pause (by you, week/session pacing, usage limit...) and wins over
     the gate; `ready` > 0 never ends as "No ready work" (that is `held`: ready tickets wait for something else).
+    T-410: `held` (`limit_reasons.held`) names the limit that keeps tickets waiting while agents are free, also when a
+    gate slows koi but its allowed agents are not all used.
+    `windows`: the usage windows to show while no gate was asked.
     Causes: paused (by you) > a usage pause > the gate's (week_pace | session_pace | usage_line | unknown_usage | api_cap) >
-    same_file_cap > no_work > full. Old state.json without `cause`/`windows` falls back to the gate's kind.
+    the main limit in `held` (its queue code) > same_file_cap > held > no_work > full. Old state.json without `cause`/`windows` falls back to the gate's kind.
     """
     gi = gate_info if isinstance(gate_info, dict) else {}
     running = _int(running) if running is not None else _int(gi.get("running"))
@@ -116,6 +126,13 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
         allowed = max(0, mx - (gmax - allowed))
     limited = bool(gi.get("message")) and gi.get("kind") not in ("", "full", None) and allowed is not None \
         and mx is not None and allowed < mx
+    main = limit_reasons.summary(held) if running is not None and mx is not None and running < mx else None
+    if main and limited and running < allowed:  # the gate still has room: it is not what holds the tickets
+        limited = False
+    if main and main["code"] == "same_files":  # has its own sentence below
+        same_file, main = main["count"], None
+    elif main:
+        same_file = 0
     cause = "full"
     if pause is None and paused:
         pause = {"by": "you", "cause": "paused", "until": None, "numbers": ""}
@@ -124,29 +141,41 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     elif limited:
         cause = gi.get("cause") or _cause_of_kind(gi.get("kind")) or "usage_line"
     elif running is not None and mx is not None and running < mx:
-        cause = "same_file_cap" if same_file else "held" if _int(ready) else "no_work"
+        cause = main["code"] if main else "same_file_cap" if same_file else "held" if _int(ready) else "no_work"
     agents = (f"{running} of {mx} agents" if running is not None and mx is not None
               else f"up to {mx} agents" if mx is not None else "")
-    label = CAUSE_LABEL.get(cause, cause.replace("_", " ").capitalize())
+    main = main if main and cause == main["code"] else None
+    label = main["label"] if main else CAUSE_LABEL.get(cause, cause.replace("_", " ").capitalize())
     when = times.token(gi.get("resume_at")) if limited else ""
     if pause:
-        text = f"{pause_mod.pause_text(pause, raw=True)}. {agents or 'no new agents'}"
+        text = pause_mod.pause_text(pause, raw=True)
+    elif main:
+        text = reason.limit(main, running, mx)
+    else:
+        text = reason.short(cause, window=str(gi.get("window") or ""), line=gi.get("line"), until=when, running=running,
+                            mx=mx, stop=limited and allowed == 0, same_file=int(same_file or 0), ready=_int(ready) or 0)
+    if pause:
+        detail = f"{pause_mod.pause_detail(pause, raw=True)}. {agents or 'no new agents'}"
         when, limited = "", False
+    elif main:
+        n = main["count"]
+        detail = main["text"] + (f"; {n} ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''}" if n else "")
+        detail += (f"; also {', '.join(x.lower() for x in main['also'])}" if main["also"] else "") + f". {agents}"
     elif cause == "full":
-        text = f"Full speed: {agents}" if agents else "Full speed"
+        detail = f"Full speed: {agents}" if agents else "Full speed"
     elif cause == "same_file_cap":
         n = int(same_file)
-        text = (f"Same-file cap: {n} ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''} because in-flight "
+        detail = (f"Same-file cap: {n} ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''} because in-flight "
                 f"tickets touch the same files (limits.max_same_file). {agents}; full speed again when those merge")
     elif cause == "held":
         n = int(ready)
-        text = f"Held back: {n} ready ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''}; see koi ls for why. {agents}"
+        detail = f"Held back: {n} ready ticket{'s' if n != 1 else ''} wait{'s' if n == 1 else ''}; see koi ls for why. {agents}"
     elif cause == "no_work":
-        text = f"No ready work: {agents}; the rest waits for dependencies, reviews or you"
+        detail = f"No ready work: {agents}; the rest waits for dependencies, reviews or you"
     else:
-        detail = str(gi.get("numbers") or gi.get("message") or "").rstrip(".")
+        numbers = str(gi.get("numbers") or gi.get("message") or "").rstrip(".")
         if gi.get("also"):
-            detail += f"; also {gi['also']}"
+            numbers += f"; also {gi['also']}"
         eff = agents
         if allowed is not None and running is not None and mx is not None:  # the effect, worded as in T-298
             if allowed == 0 and running > 0:
@@ -161,9 +190,9 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
             else:
                 eff = f"{agents} (limit {allowed})"
         way = f"full speed again around {when}" if when else _WAY_BACK.get(cause, "full speed again later")
-        text = f"{label}: {detail}. {eff}; {way}" if detail else f"{label}. {eff}; {way}"
+        detail = f"{label}: {numbers}. {eff}; {way}" if numbers else f"{label}. {eff}; {way}"
         if gi.get("setting"):
-            text += f" (setting: {gi['setting']})"
+            detail += f" (setting: {gi['setting']})"
     short = label + (f" · {running}/{mx}" if running is not None and mx is not None else "")
     settings = []
     if cause in ("week_pace", "session_pace", "usage_line", "unknown_usage", "api_cap", "full", "no_work", "usage_pause", "held"):
@@ -174,27 +203,38 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
                 settings.append(k)
     elif cause == "same_file_cap":
         settings = ["limits.max_same_file", "billing.max_parallel"]
+    elif main:
+        settings = list(dict.fromkeys(main["settings"] + ["billing.max_parallel"]))
     also = gi.get("also") or ""
     if not raw:
-        text, also = times.localize(text), times.localize(also)
-    return {"cause": cause, "label": label, "text": text, "short": short, "running": running, "max": mx,
-            "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or []),
+        text, detail, also = times.localize(text), times.localize(detail), times.localize(also)
+    return {"cause": cause, "label": label, "text": text, "detail": detail, "short": short,
+            "word": glance.cause_word(cause),
+            "why": "by you" if cause == "paused" else glance.cause_word(cause), "running": running, "max": mx,
+            "allowed": 0 if pause else allowed if limited else mx, "paused": bool(pause), "windows": list(gi.get("windows") or windows or []),
             "also": also, "resume_at": (pause.get("until") if pause else gi.get("resume_at") if limited else None), "settings": settings}
 
 
 def speed_sentence(gate_info, running: int | None = None, mx: int | None = None, paused: bool = False,
                    same_file: int = 0, uncapped: int | None = None, *, pause: dict | None = None,
-                   ready: int | None = None) -> str:
-    """One plain sentence: root cause, numbers, effect, way back; `Full speed: 2 of 2 agents` when unrestricted."""
-    return speed_info(gate_info, running, mx, paused, same_file, uncapped, pause=pause, ready=ready)["text"]
+                   ready: int | None = None, held: list | None = None) -> str:
+    """The short headline: what stops or slows koi and when it ends; `Full speed: 2 of 2 agents.` when unrestricted."""
+    return speed_info(gate_info, running, mx, paused, same_file, uncapped, pause=pause, ready=ready,
+                      held=held)["text"]
+
+
+def all_projects_info(gate_info, speed) -> dict:
+    """`speed_info` of the whole koi from the supervisor's facts (`gate_info` and `speed` of state.json)."""
+    sp = speed if isinstance(speed, dict) else {}
+    gi = gate_info if isinstance(gate_info, dict) else {}
+    running = _int(sp.get("running"))
+    return speed_info(gate_info, running=running if running is not None else _int(gi.get("running")),
+                      mx=_int(sp.get("max")) or _int(gi.get("max")), paused=bool(sp.get("paused")),
+                      same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
+                      pause=sp.get("pause") if isinstance(sp.get("pause"), dict) else None, ready=_int(sp.get("ready")),
+                      held=sp.get("held"), windows=sp.get("windows"))
 
 
 def all_projects_speed(gate_info, speed) -> str:
     """The whole-koi speed sentence for `koi status` with several projects (T-299), from the supervisor's facts."""
-    sp = speed if isinstance(speed, dict) else {}
-    gi = gate_info if isinstance(gate_info, dict) else {}
-    running = _int(sp.get("running"))
-    return speed_sentence(gate_info, running=running if running is not None else _int(gi.get("running")),
-                          mx=_int(sp.get("max")) or _int(gi.get("max")), paused=bool(sp.get("paused")),
-                          same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
-                          pause=sp.get("pause") if isinstance(sp.get("pause"), dict) else None, ready=_int(sp.get("ready")))
+    return all_projects_info(gate_info, speed)["text"]

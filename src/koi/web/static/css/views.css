@@ -1,121 +1,27 @@
-/* ---------- shell (T-256): five places; sidebar >=1100px, rail 701-1099px, bottom bar <=700px ---------- */
+/* ---------- places (T-256, T-477) ---------- */
 .skip{position:absolute;left:12px;top:-60px;z-index:var(--z-toast);padding:10px 14px;border-radius:var(--r-sm);background:var(--koi);color:var(--on-koi);font-weight:600;text-decoration:none}
 .skip:focus{top:8px}
-.projsel{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-.projsel select{min-width:120px;max-width:200px}
 .placeh{grid-column:1/-1;margin:0;color:var(--navy);font-size:var(--fs-xl);font-weight:700;outline:none}
 main:focus{outline:none}
-nav.shell{position:fixed;z-index:4;display:flex;background:var(--hdr-bg);backdrop-filter:blur(6px);border:solid var(--line);border-width:0}
-nav.shell a{display:flex;align-items:center;gap:10px;min-height:var(--tap);padding:8px 12px;color:var(--muted);text-decoration:none;border-radius:var(--r-sm);font-weight:600;font-size:var(--fs-md)}
-nav.shell a:hover{color:var(--text);background:var(--panel2)}
-nav.shell a[aria-current=page]{color:var(--koi-ink);background:var(--panel);box-shadow:inset 3px 0 0 var(--koi)}
-nav.shell a:focus-visible{outline:2px solid var(--koi-ink);outline-offset:-2px}
-nav.shell svg{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@media (min-width:701px){
-  :root{--nav-w:72px}
-  nav.shell{left:0;top:var(--hdr,56px);bottom:0;width:var(--nav-w);flex-direction:column;gap:4px;padding:12px 8px;border-right-width:1px}
-  nav.shell a{flex-direction:column;justify-content:center;gap:2px;padding:6px 2px;font-size:var(--fs-xs);text-align:center}
-}
-@media (min-width:1100px){
-  :root{--nav-w:200px}
-  nav.shell a{flex-direction:row;justify-content:flex-start;gap:10px;padding:8px 12px;font-size:var(--fs-md);text-align:left}
-}
-/* Home keeps the overview panels; every other place shows the selected project's panel. */
 body:not([data-place=home]) .home-only{display:none}
 body[data-place=home] #projPanel{display:none}
 body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
-.tabs button[hidden]{display:none}
 .tabs{overflow-x:auto}
-@media (max-width:700px){
-  :root{--nav-w:0px}
-  nav.shell{left:0;right:0;bottom:0;top:auto;justify-content:space-around;padding:4px 4px calc(4px + env(safe-area-inset-bottom));border-top-width:1px}
-  nav.shell a{flex:1;flex-direction:column;justify-content:center;gap:2px;padding:4px 2px;font-size:var(--fs-xs);min-height:var(--tap)}
-  nav.shell a[aria-current=page]{box-shadow:inset 0 3px 0 var(--koi)}
-  body{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
-  .projsel select{max-width:150px}
-}
 @media (max-width: 700px){
-  header{padding:12px 14px;gap:12px}
   .row>#projMeta{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
-  .meters{margin-left:0}
   main{padding:14px}
   .board{scroll-snap-type:x mandatory;overscroll-behavior-x:contain}
   .col{scroll-snap-align:start}
   .drawer{width:100%;border-left:0}
   .tabs{flex-wrap:wrap}
   button,input:not([type=checkbox]),select,textarea,.tabs button{min-height:44px}
-  .linkbtn{min-height:44px;padding:8px 10px}
-  .setf input[type=checkbox],.phonetoggle input{width:24px;height:24px}
+  .phonetoggle input{width:24px;height:24px}
 }
 
-/* Home: status card, pond lanes, calm needs state, secondary column */
-section>.card{margin-bottom:20px}
-section>.projects{margin-top:0;margin-bottom:20px}
-aside{display:flex;flex-direction:column;gap:20px;align-content:start}
-aside>.card{margin:0}
-.statline{font-size:var(--fs-lg);font-weight:600;margin:0 0 8px;overflow-wrap:anywhere}
-.statline::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;background:var(--ok)}
-.statline.warn::before{background:var(--warn)}.statline.bad::before{background:var(--bad)}
-.statline.warn{color:var(--warn)}.statline.bad{color:var(--bad)}
-.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0 0}
-.facts dt{color:var(--muted);font-size:var(--fs-sm)}.facts dd{margin:2px 0 0;overflow-wrap:anywhere}
-.facts a{display:inline-block;min-height:24px}
-.lane{position:relative;height:30px;margin-bottom:6px;border-radius:var(--r-sm);background:var(--inset);border:1px solid var(--line-soft);overflow:hidden;container-type:inline-size}
-.pondfish{position:absolute;left:4px;top:4px;display:block;width:40px;height:20px;will-change:transform}
-.pondfish svg{display:block;width:40px;height:20px}
-.pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px}
-.needsyou.calm{border-color:var(--line)}
 .lily .lilypad svg{width:64px;height:40px;display:block;margin:0 auto 6px}
 .lily p{margin:0}
-@media (prefers-reduced-motion:reduce){.pondfish,.pulse{animation:none!important}}
 .pill:empty{display:none}
-/* Settings: skills section (T-245) */
-.sklist{list-style:none;margin:4px 0 10px;padding:0;display:grid;gap:6px}
-.sklist li{font-size:13px}
-.skrole{padding:10px 0;border-bottom:1px solid var(--line)}
-.skrole .name{font-weight:600;margin-bottom:6px;font-size:13.5px}
-.skopts{display:flex;flex-wrap:wrap;gap:4px 12px}
-.skopt{display:inline-flex;gap:6px;align-items:center;min-height:44px}
-.skopt input{width:20px;height:20px;accent-color:var(--koi)}
-/* Settings place (T-260): forms scroll with the page (no nested scroll box), 44px targets at every width,
-   label row = plain label + origin badge, raw key in a muted "Details" line, save bar stays in view. */
-body[data-place=settings] #projPanel{height:auto;min-height:0}
-body[data-place=settings] :is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance,#tab-summary){overflow:visible}
-:is(#tab-settings,#tab-workflow,#tab-mcp,#tab-maintenance) :is(button,select,input:not([type=checkbox]):not([type=radio])){min-height:var(--tap)}
-:is(#tab-settings,#tab-workflow,#tab-mcp) input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:var(--koi)}
-:is(#tab-settings,#tab-workflow,#tab-mcp) label:has(>input[type=checkbox]){min-height:var(--tap)}
-.sethd{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-.sethd label.name,.setf .sethd .name{margin:0}
-.setf .name{font-weight:600;font-size:var(--fs-md)}
-.setf .details code.key{font-family:var(--mono);font-size:var(--fs-xs);background:none;border:0;padding:0;color:var(--muted)}
-.setf .help{color:var(--text)}
-#tab-settings>.setbar{position:sticky;top:var(--hdr,76px);z-index:2;padding:10px 12px;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card);box-shadow:var(--shadow)}
-.setstate{flex:1 1 100%;font-size:var(--fs-sm);color:var(--ok);min-height:1em}
-.setstate:empty{display:none}
-.setstate.bad{color:var(--bad)}
-#tab-settings>.phone{margin-top:14px}
-.setfoot{display:flex;justify-content:flex-end;margin:0 0 14px}
-@media (max-width:700px){.setfoot button{flex:1 1 100%}}
-@media (max-width:700px){
-  #tab-settings>.setbar{position:static;box-shadow:none}
-  .setbar select,.setbar #setSave{flex:1 1 100%;width:100%}
-  .setbar .grow{flex:1 1 100%}
-  .setf .ctl input:not([type=checkbox]),.setf .ctl select{max-width:none;min-width:0;flex:1 1 100%}
-  fieldset.setg{padding:8px 10px 4px}
-  .devtab td:last-child{text-align:right}
-}
-.tag.auto{color:var(--koi-ink);border-color:var(--koi);font-weight:600;margin-right:2px;white-space:nowrap}
-.boardbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:0 0 8px}
-.boardbar .chk{display:inline-flex;gap:8px;align-items:center;min-height:44px;font-size:13px;cursor:pointer}
-.boardbar .chk input{width:20px;height:20px;margin:0;accent-color:var(--koi)}
-.health{border:1px solid var(--warn-line);border-left:4px solid var(--warn);border-radius:10px;padding:10px 12px;margin-bottom:12px;background:var(--card2)}
-.health h2{margin:0 0 2px;color:var(--warn);font-size:15px}
-.health p{margin:0 0 6px}
-.health ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
-.health li{line-height:1.4;overflow-wrap:anywhere}
-#boardTop{flex:none}
-
-/* ---------- shared list rows (T-259): Runs, History, Models, Maintenance ----------
+/* ---------- table rows (T-259): the usage windows of the speed panel ----------
    A dense table at >= 768px (scrolls inside its own box if it is wider than the pane); stacked labelled rows below. */
 .rowswrap{overflow-x:auto;max-width:100%;margin:0 0 12px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:var(--panel2)}
 table.rows{font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
@@ -124,9 +30,6 @@ table.rows td{padding:8px;vertical-align:top;overflow-wrap:anywhere}
 table.rows tbody tr{transition:background var(--dur-1)}
 table.rows tbody tr:hover{background:var(--panel)}
 table.rows tbody tr:last-child td{border-bottom:0}
-table.rows tr[role=button]{cursor:pointer}
-table.rows tr[role=button]:focus-visible{outline:2px solid var(--koi-ink);outline-offset:-2px}
-table.rows td.act{text-align:right;white-space:nowrap}
 @media (max-width:767.98px){
   .rowswrap{overflow:visible;border:0;background:none}
   table.rows,table.rows tbody,table.rows tr,table.rows td{display:block;width:100%}
@@ -135,98 +38,14 @@ table.rows td.act{text-align:right;white-space:nowrap}
   table.rows tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;background:linear-gradient(180deg,var(--card),var(--card-end));border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px}
   table.rows td{display:flex;flex-direction:column;gap:2px;padding:0;border-bottom:0;min-width:0}
   table.rows td::before{content:attr(data-label);color:var(--muted);font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em}
-  table.rows td.wide{grid-column:1/-1}
-  table.rows td.act{display:block;grid-column:1/-1;text-align:left}
-  table.rows td.act::before{content:none}
-  table.rows td.act button{width:100%}
 }
-/* mini meters (success rate, re-read share): number always visible, the fill grows on view */
-.mini{display:inline-flex;align-items:center;gap:8px;min-width:96px}
-.mbar{position:relative;display:inline-block;width:64px;height:8px;border-radius:6px;background:var(--inset2);border:1px solid var(--line);overflow:hidden;flex:none}
-.mbar>i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,var(--run),var(--ok))}
-.mval{font-variant-numeric:tabular-nums}
-.ohmeter{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
-#overheadPanel{margin-bottom:16px}
-#overheadPanel h2{margin-top:0}
-.empty.lily .ripples{display:block;margin:0 auto 10px;width:48px;height:48px}
-/* Maintenance tab: one card per routine (T-263) */
-.mlist{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,360px),1fr))}
-.mcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
-.mhead{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.mhead strong{flex:1 1 140px}
-.mrow{display:flex;gap:8px;justify-content:space-between}
-.mrow>span:first-child{flex:none}.mrow>span:last-child{text-align:right}
-.mfail{color:var(--bad)}
-.tag.bad{color:var(--bad);border-color:var(--bad-line)}
 .tag.ok{color:var(--ok);border-color:var(--ok-line)}
 
-/* board (T-258): the Stage selector shows only on phones; cards show the stage name and a blocked marker */
-.stagebar{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
-.stagebar[hidden]{display:none}
-.stagebar label{font-size:var(--fs-sm);color:var(--muted)}
-.stagebar select{max-width:100%}
-.tk .idline{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.tk .stage{font-size:11px;color:var(--muted);text-align:right;overflow-wrap:anywhere}
-.tk.blk{border-color:var(--bad-line);box-shadow:inset 3px 0 0 var(--bad)}
-@media (max-width:700px){
-  .stagebar{display:flex}
-  main{overflow-x:clip}
-  .col{min-width:0}
-  .board{grid-auto-columns:100%;gap:0}
-  .col{scroll-snap-stop:always}
-  .tk{min-height:56px;padding:12px}
-}
-
-/* ticket sheet (T-258) */
-.sheet{timeline-scope:--sheet}
-.sheet .hd{position:relative}
-.sheet .bd{min-width:0;overflow-x:hidden;overflow-y:auto;scroll-timeline:--sheet block}
-.sheetprog{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);pointer-events:none}
-.sheet .sec{margin:0 0 20px;min-width:0}
-.sheet .sec h2{font-size:15px;margin:0 0 8px}
-.sheet .sec h3{font-size:13px;margin:14px 0 6px}
-.sheet .details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
-.sheet .details dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px}
-.sheet .details dd{margin:0;overflow-wrap:anywhere}
-.sheet pre{white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}
-.sheet .row{flex-wrap:wrap}
-.sheet .row input{flex:1 1 180px;min-width:0}
-.sheet .scrollx{overflow-x:auto;max-width:100%}
-@media (max-width:700px){
-  .drawer.sheet{width:100%;height:100dvh}
-  .sheet button,.sheet select,.sheet summary{min-height:44px}
-}
-
-/* queue tab and Home card (T-332): palette tokens only; no motion */
-.qnow{margin:0 0 10px;font-weight:600}
-.qstrip{list-style:none;margin:0 0 14px;padding:0 0 4px;display:flex;gap:8px;overflow-x:auto}
-.qstage{flex:none;display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card2)}
-.qstage.gated{border-color:var(--warn-line);background:var(--warn-bg)}
-.qgate{display:inline-flex;align-items:center;color:var(--warn)}
-.qsec h3{margin:14px 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:1px}
-.qgrp h4{margin:10px 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.qgrp>p{margin:0 0 6px}
-.qrow{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card2);margin:0 0 6px}
-.qrow>summary{cursor:pointer;padding:8px 10px;min-height:var(--tap);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
-.qrow .id{color:var(--koi2);font-weight:600}
-.qrow .qt{flex:1 1 160px;min-width:0;overflow-wrap:anywhere}
-.qrank{font-weight:600;min-width:1.6em;color:var(--muted)}
-.qdet{padding:0 10px 8px}
-.qdet p{margin:4px 0}
-.qicon{display:inline-block;min-width:1.4em;text-align:center}
-.homeq{margin-top:10px}
-.qhome{margin:0;padding-left:1.4em}
-.qhome li{margin:4px 0;overflow-wrap:anywhere}
-@media (max-width:700px){.qrow .qt{flex-basis:100%}}
-.qrow>summary::before{content:"▸";color:var(--muted);flex:none}
-.qrow[open]>summary::before{content:"▾"}
-
 /* Speed (T-299): why koi runs fewer agents than it may. Pill in the top bar, line in Home and the board header, details dialog. */
-.speedpill{cursor:pointer;background:transparent;font:inherit;font-size:12px;min-height:28px}
-.speedpill.warn,.speedline.warn{color:var(--warn);border-color:var(--warn-line)}
+.speedline.warn{color:var(--warn);border-color:var(--warn-line)}
 .speedline{display:block;text-align:left;background:transparent;border:1px solid var(--line-soft);border-radius:8px;padding:6px 10px;color:var(--muted);font:inherit;font-size:13px;line-height:1.4;cursor:pointer;min-height:44px;width:100%;margin:6px 0}
 #projPanel .speedline{width:auto;max-width:48ch;margin:0}
-.speedpill:hover,.speedline:hover{border-color:var(--line)}
+.speedline:hover{border-color:var(--line)}
 .speedpanel{width:min(720px,calc(100% - 24px));max-height:calc(100% - 48px);overflow:auto;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:var(--r);padding:0;box-shadow:var(--shadow-drawer)}
 .speedpanel .speedbody{padding:16px}
 .speedpanel::backdrop{background:var(--edge)}
@@ -234,5 +53,8 @@ table.rows td.act{text-align:right;white-space:nowrap}
 .speedpanel .speedtext{font-size:15px;line-height:1.5;margin:10px 0}
 .speedpanel tr.lead th{color:var(--warn)}
 .speedpanel #speedClose{min-width:44px;min-height:44px}
-.speedsets{margin:0;padding-left:18px;line-height:1.9}
-@media (max-width:700px){.speedpill{max-width:60vw;overflow:hidden;text-overflow:ellipsis}#projPanel .speedline{max-width:none;width:100%}}
+.speedsets{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.cmdline{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.cmdline code{flex:0 1 auto;min-width:0;font:12.5px/1.45 var(--mono);background:var(--code);border:1px solid var(--line);border-radius:var(--r-sm);padding:6px 10px;overflow-wrap:anywhere}
+.cmdline button{flex:none;min-height:var(--tap)}
+@media (max-width:700px){#projPanel .speedline{max-width:none;width:100%}}

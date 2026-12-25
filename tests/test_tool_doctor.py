@@ -22,9 +22,16 @@ def cfg(repo, tmp_path, monkeypatch):
     return c
 
 
+def fake_docker(run_code):
+    """The image is there; `docker run` in it ends with `run_code`."""
+    def run(cmd, timeout=20):
+        return SimpleNamespace(returncode=run_code if cmd[:2] == ["docker", "run"] else 0, stdout="", stderr="")
+    return run
+
+
 @pytest.fixture
 def image_without_codex(monkeypatch):
-    monkeypatch.setattr(doctor, "_run", lambda *a, **k: SimpleNamespace(returncode=1, stdout="", stderr=""))
+    monkeypatch.setattr(doctor, "_run", fake_docker(1))
     monkeypatch.setattr(lifecycle, "image_label", lambda *a, **k: "claude")
 
 
@@ -63,10 +70,13 @@ def test_login_from_auth_file_or_missing(cfg, image_without_codex, monkeypatch, 
     assert c.ok and c.detail == "set (codex auth file)"
 
 
-def test_docker_absent_still_reports(cfg, monkeypatch, tmp_path):
-    monkeypatch.setenv("PATH", str(tmp_path / "empty"))  # no docker binary: image_label is not patched
-    c = named(cfg, "codex binary")
-    assert not c.ok and "koi system image build --tools claude,codex" in c.fix
+def names(cfg):
+    return [c.name for c in tool_doctor.check_tools(cfg)]
+
+
+def test_no_docker_or_image_leaves_the_binary_to_the_docker_check(cfg, monkeypatch, tmp_path):
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))  # no docker binary: nothing is patched
+    assert "codex binary `codex`" not in names(cfg) and "codex credential" in names(cfg)
 
 
 def test_docker_timeout_still_reports(cfg, monkeypatch):
@@ -74,4 +84,67 @@ def test_docker_timeout_still_reports(cfg, monkeypatch):
         raise subprocess.TimeoutExpired(cmd, k.get("timeout"))
 
     monkeypatch.setattr(subprocess, "run", hang)
-    assert "--tools claude,codex" in named(cfg, "codex binary").fix
+    assert "codex binary `codex`" not in names(cfg) and "codex credential" in names(cfg)
+
+
+def test_container_that_does_not_start_is_not_a_missing_binary(cfg, monkeypatch):
+    cfg.tool = "codex"
+    monkeypatch.setattr(doctor, "_run", fake_docker(125))
+    c = named(cfg, "codex binary")
+    assert not c.ok and not c.required and not c.need and "not checked" in c.detail
+
+
+def test_the_projects_own_tool_is_required(cfg, image_without_codex, monkeypatch, tmp_path):
+    monkeypatch.setenv("HOME", str(tmp_path / "home2"))
+    cfg.tool, cfg.fallback_tool = "codex", ""
+    for name in ("codex binary", "codex credential"):
+        c = named(cfg, name)
+        assert c.status == "fail" and c.tool == "codex" and "project" in c.detail
+
+
+def test_claude_checks_only_where_claude_is_used(cfg):
+    cfg.runner.kind = "local"
+    cfg.tool, cfg.fallback_tool = "codex", ""
+    assert doctor.check_runner(cfg) == [] and doctor.check_credentials(cfg) == []
+    cfg.fallback_tool = "claude"
+    assert [c.name for c in doctor.check_runner(cfg)] == ["claude CLI"] and doctor.check_credentials(cfg)
+    cfg.fallback_tool = ""
+    cfg.workflow.get("planned").tool = "claude"
+    assert doctor.check_runner(cfg) and doctor.check_credentials(cfg)
+
+
+@pytest.mark.parametrize("kind", ["docker", "local"])
+def test_copilot_missing_cli_and_token(cfg, image_without_codex, monkeypatch, tmp_path, kind):
+    monkeypatch.delenv("COPILOT_GITHUB_TOKEN", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    cfg.tool, cfg.fallback_tool, cfg.runner.kind = "copilot", "", kind
+    cli, login, cap = (named(cfg, f"copilot {what}") for what in ("binary", "credential", "run cap"))
+    assert cli.status == login.status == "fail"
+    assert ("npm install -g @github/copilot" if kind == "local" else "--tools claude,copilot") in cli.fix
+    assert "COPILOT_GITHUB_TOKEN=..." in login.fix and "Copilot Requests" in login.fix and "copilot login" not in login.fix
+    assert not cap.required and "your plan" in cap.detail
+    monkeypatch.setenv("COPILOT_GITHUB_TOKEN", "s3cr3t-value")
+    assert named(cfg, "copilot credential").ok
+    assert "s3cr3t-value" not in "\n".join(x.line() for x in tool_doctor.check_tools(cfg))
+    cfg.tool_limits = {"copilot": {"runs_per_day": 5}}
+    assert "copilot run cap" not in names(cfg)
+
+
+@pytest.mark.parametrize("kind", ["docker", "local"])
+def test_gemini_missing_cli_and_login(cfg, image_without_codex, monkeypatch, tmp_path, kind):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home2"))
+    cfg.tool, cfg.fallback_tool, cfg.runner.kind = "gemini", "", kind
+    cli, login = named(cfg, "gemini binary"), named(cfg, "gemini credential")
+    assert cli.status == login.status == "fail"
+    assert ("npm install -g @google/gemini-cli" if kind == "local" else "--tools claude,gemini") in cli.fix
+    assert "GEMINI_API_KEY=..." in login.fix and "run `gemini` once" in login.fix and "gemini login" not in login.fix
+    monkeypatch.setenv("GEMINI_API_KEY", "s3cr3t-value")
+    assert named(cfg, "gemini credential").ok
+    monkeypatch.delenv("GEMINI_API_KEY")
+    (tmp_path / "home2" / ".gemini").mkdir(parents=True)
+    (tmp_path / "home2" / ".gemini" / "oauth_creds.json").write_text("s3cr3t-value")
+    login = named(cfg, "gemini credential")
+    assert login.ok and login.detail == "set (gemini auth file)"
+    assert "s3cr3t-value" not in "\n".join(x.line() for x in tool_doctor.check_tools(cfg))

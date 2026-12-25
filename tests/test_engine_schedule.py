@@ -28,6 +28,7 @@ def test_overlapping_touches_run_in_parallel(cfg):
 def test_max_same_file_caps_in_flight_tickets(cfg):
     _parallel_cfg(cfg)
     cfg.limits.max_same_file = 2
+    cfg.git.auto_merge = True  # Merging holds the file too (T-389): off, the third waits until a person merges
     e = make_engine(cfg, happy_agent, FixedBudget(4))
     ts = [e.board.create(n, status="planned", role="programmer", touches=["src/a.py"]) for n in "ABC"]
     e.tick()
@@ -96,6 +97,14 @@ def test_plan_queue_priority_1_2_skips_plan_ahead():
     allowed, waiting = ops.plan_queue(ts, set(), 1)
     assert [t.id for t in allowed] == ["T-004", "T-003"]
     assert [t.id for t in waiting] == ["T-001", "T-002"]
+
+
+def test_plan_queue_never_holds_a_ticket_back_with_answers():
+    from types import SimpleNamespace as N
+    ts = [N(id=f"T-{i:03}", number=i, priority=3, status="backlog", meta=m, depends_on=[])
+          for i, m in ((1, {}), (2, {}), (3, {"questions": [{"id": "Q1"}]}))]
+    allowed, waiting = ops.plan_queue(ts, set(), 1)
+    assert [t.id for t in allowed + waiting] == ["T-001", "T-002"]  # T-003 is no fresh idea: not limited
 
 
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
@@ -175,14 +184,6 @@ def test_replans_are_not_limited(cfg):
     run_until_quiet(e, 3)
     assert "T-003" in _planners(e) and "T-002" not in _planners(e)
 
-
-def test_status_marks_tickets_waiting_to_be_planned(cfg):
-    from koi import ops
-    e = _plan_only(cfg, n=3)
-    run_until_quiet(e, 3)
-    text = ops.status_text(cfg, e.store, e.board, True)
-    assert text.count("waiting to be planned") == 2
-    assert "T-001" in text and "T-001 [Ready]" in text
 
 
 def test_priority_before_stage_for_non_bug_tickets(cfg):

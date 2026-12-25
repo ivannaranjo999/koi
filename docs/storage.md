@@ -24,19 +24,37 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   config/projects/<n>.env        per-project secrets (override secrets.env), mode 600
   projects/<n>/board/            tickets, project-summary.md, handoffs/ (human-readable)
   projects/<n>/brain/            the project brain (see above)
+  projects/<n>/house-rules.md    the project's house rules, one `- name: text` per line ([House rules](roles.md#house-rules))
+  kai/                           the kAI assistant's home, mode 700: brief, Claude Code settings, chats ([kAI](kai.md))
   state/koi.db                   machine-wide usage cache
   state/state.json, koi.pid      written by the running koi (read by the dashboard)
                                  (a heartbeat refreshes `updated` every 15 s during long steps; the dashboard shows `busy: <activity>` when it is older than 60 s but the pid is alive)
   state/install.json             how install.sh installed koi
   state/requests/                dashboard requests for the host
   state/config-backups/          copies of config files before `koi config` changed them (newest 20 per file)
+  state/kai.json                 progress of the last kAI start asked for in the dashboard ([kAI](kai.md))
+  state/kai-empty                empty file mounted over secret files in kAI's container ([kAI](kai.md))
   state/logs/koi.log             log of `koi up -d`
   state/projects/<n>/koi.db      run history, costs, events
   state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts (see below)
+  state/projects/<n>/deploys/    output and exit codes of deploys, newest 20 per environment, mode 700 ([Deploys](deploy.md))
+  state/projects/<n>/remote-data/ fetched copies of `data.remote`, one folder per source: current/, new/ while fetching, run/ (log), mode 700 ([Real data](data.md#data-on-another-machine))
   venv/                          only when install.sh fell back to a private venv
 ```
 
-**Run folders** (`runs/<id>-<ticket>-<role>/`): `ctx/` and `out/` (prompt, handoff, transcript, proof) stay; `repo/`, `home/` and `data/` (copies, often several MB) are removed when the run ends, however it ends. If koi itself fails while processing a finished run, it first copies the agent's commits into your repo, marks the run `finish_error` and moves the ticket to `needs_human` (a merge-conflict resolver run counts as a failed try and the merge is retried). When `koi up` starts, it also removes copies left by ended runs, for example after koi was killed (event `run_copies_removed`).
+**Run folders** (`runs/<id>-<ticket>-<role>/`): `ctx/` and `out/` (prompt, handoff, transcript, proof) stay for a while ([below](#how-long-run-folders-stay)); `repo/`, `home/`, `data/` and `knowledge/` (copies, often several MB) are removed when the run ends, however it ends. If koi itself fails while processing a finished run, it first copies the agent's commits into your repo, marks the run `finish_error` and moves the ticket to `needs_human` (a merge-conflict resolver run counts as a failed try and the merge is retried). When `koi up` starts, it also removes copies left by ended runs, for example after koi was killed (event `run_copies_removed`).
+
+#### How long run folders stay
+
+The daily job `run_cleanup` (no AI, also runs beside agents) keeps `runs/` small. Days count from the end of the run:
+
+| after | what happens | which runs |
+| --- | --- | --- |
+| 3 days | `ctx/` (prompt, brain copy, skills) and a leftover `home/` are deleted | ended runs of done and dropped tickets |
+| 7 days | `out/stream.jsonl` is compressed to `stream.jsonl.gz`; `koi logs` and the dashboard read it as before | the same |
+| `runs.keep_days` (90) | the whole folder is deleted | every ended run, also of an open ticket |
+
+`koi config set runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi cost --overhead` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi job show run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. Turn it off with `run_cleanup` in `jobs.disabled`.
 
 **Upgrading from the old flat layout** (`~/.koi/config.yaml`, `~/.koi/<project>/koi.yaml`, …): the first `koi` command of the new version (except `koi down` and `koi doctor`) moves everything to the layout above, once. It refuses (nothing moved) while the old koi is running or an agent run is still alive: `koi down` stops the old koi, then start again with `koi up`. Runs left marked running by a koi that crashed or a machine that rebooted do not block it: the new koi marks them interrupted and restarts them. It never overwrites an existing file, logs each `moved A -> B`, writes `state/backup-<time>.tar.gz` (mode 600) with your old config and `.env` files, rewrites run paths in the run history, and builds `config/secrets.env` from the first project's tokens. Per-project `brain/`, `brain-pending/` and any other folder move to `projects/<n>/`; a folder with only brain dirs (no `koi.yaml`) becomes `projects/<n>/brain`. `state.json`/`koi.pid` already written by the new koi are kept (the old ones are dropped) and the old `koi.log` is kept as `state/logs/koi.log.pre-migration`. `koi doctor` only reports leftovers and unknown items in `~/.koi` with a suggested fix (it never migrates). `~/.koi/README.md` explains the tree.
 

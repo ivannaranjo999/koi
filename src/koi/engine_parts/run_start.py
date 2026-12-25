@@ -8,19 +8,20 @@ from pathlib import Path
 from typing import Any
 from koi import mcp_health
 from koi import mcp as mcp_mod, skills as skills_mod
-from koi import modelstats, mount_copy, mounts
+from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts, remote_data
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
-from koi import executors, gitops, prompts
-from koi import paths, proof
+from koi import executors, gitops, house_rules, local_ai, prompts, role_shell
+from koi import pause as pause_mod, paths, proof
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
+from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
-from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now
+from koi.engine_parts.common import BUILD_ROLES, PLAN_ROLES, RUN_COPIES, _now, building_status
 
 
 class RunStartMixin:
@@ -88,23 +89,31 @@ class RunStartMixin:
                                                 "use claude or codex for it, or remove `mcp:` from the stage")
         self._mirror_notify(t.id, "started")
         self._label_pipeline(t)
-        model, why_model, escalated = self._model_plan(t, role)
+        plan_tool = executors.DEFAULT if tool == "command" else tool  # a command has no models: its row keeps the tier's name
+        model, why_model, escalated = self._model_plan(t, role, plan_tool)
         if stage.model != "auto" and stage.model in TIERS:
-            model, why_model, escalated = self.cfg.models.model(stage.model), f"fixed by stage {stage.id}", False
-        run_id = self.store.add_run(t.id, role, model, complexity=self._complexity(t),
+            model, why_model, escalated = self.cfg.models.model(stage.model, plan_tool), f"fixed by stage {stage.id}", False
+        local_model, local_env, local_secrets = local_ai.run_settings(self.cfg, tool)
+        if tool == local_ai.TOOL and model not in self.cfg.models.tools.get(tool, {}).values():
+            # the server has its own model names: Claude's mean nothing there
+            model, why_model, escalated = local_model, "local-ai: local.model", False
+        effort = self._effort(t, role, tool, escalated)
+        label = shown(model, tool)
+        run_id = self.store.add_run(t.id, role, label, complexity=self._complexity(t),
                                     risk=str(t.meta.get("risk") or "normal"), model_reason=why_model, tool=tool,
-                                    fallback=bool(tool_override), escalated=escalated)
+                                    fallback=bool(tool_override), escalated=escalated, effort=effort)
         self._decide("start", role, self._start_reason(t, role), t.id, {"run": run_id, "tool": tool})
-        self._decide("model", model, why_model, t.id, {"role": role, "run": run_id})
+        self._decide("model", label, why_model, t.id, {"role": role, "run": run_id, **({"effort": effort} if effort else {})})
         if tool_override:
-            self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: Claude paused)", t.id)
+            self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: "
+                             f"{pause_mod.tool_name(stage.tool or self.cfg.tool)} paused)", t.id)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
         try:
             for sub in ("ctx/handoffs", "out/tickets", "out/brain", "home"):
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
 
             branch = None
-            if role != "planner":
+            if role not in PLAN_ROLES:
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = self._base_ref(t)
             existing = t.meta.get("branch")
@@ -160,6 +169,7 @@ class RunStartMixin:
                     shutil.rmtree(ctx / "skeleton", ignore_errors=True)
                     self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
             has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
+            has_scan = self._write_architecture(t, role, ctx, workdir / "repo")
             if role in ("reviewer", "tester"):
                 try:
                     proof.copy_latest(paths.proofs_dir(self.cfg.name) / t.id, ctx / "proof")
@@ -176,7 +186,7 @@ class RunStartMixin:
                     shutil.rmtree(ctx / "skills", ignore_errors=True)
                     self.store.event("skills_error", f"could not copy skills: {e}", t.id)
             mcp_doc = mcp_rules = None
-            secrets = credentials.secret_env(tool, self.cfg.billing.mode)
+            secrets = credentials.secret_env(tool, self.cfg.billing.mode) + local_secrets
             if mcp_servers:  # exactly the stage's servers; names of their secrets only, never values
                 allowed = self.cfg.mcp.parsed()
                 mcp_doc = mcp_mod.build_config(allowed, stage)
@@ -188,28 +198,32 @@ class RunStartMixin:
             else:
                 try:
                     max_turns, cap_why = modelstats.turn_cap(self.store, role, self._complexity(t),
-                                                             self.cfg.roles[role].max_turns, self.cfg.limits)
+                                                             self.cfg.roles[role].max_turns, self.cfg.limits, tool=tool)
                 except Exception as e:  # learning must never stop a run from starting
                     max_turns, cap_why = self.cfg.roles[role].max_turns, f"role cap ({e})"
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
-                tools=stage.tools if stage.tools is not None else self.cfg.roles[role].tools,
-                max_turns=max_turns, tool=tool,
+                tools=role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command),
+                max_turns=max_turns, tool=tool, effort=effort_mod.flag(effort),
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
                 secret_env=secrets,
                 auth_files=[(str(h), r) for h, r in credentials.auth_files(tool)],
-                env=self._agent_env(t.id, role, author),
+                env={**self._agent_env(t.id, role, author), **local_env},
             )
             root = self.runner.agent_root(spec)
             if tool != "command":
                 (ctx / "system.md").write_text(prompts.system_prompt(
                     stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
-            has_data = False
+            has_data, notes, has_rules = False, [], False
             if tool != "command":
                 spec.mounts, has_data = mounts.for_run(self.cfg, workdir, root,
-                                                       lambda kind, msg: self.store.event(kind, msg, t.id))
+                                                       lambda kind, msg: self.store.event(kind, msg, t.id),
+                                                       remote_data.copies(self.cfg, self.store))
+                notes = knowledge.for_run(self.cfg, workdir, lambda kind, msg: self.store.event(kind, msg, t.id))
+                has_rules = house_rules.for_run(self.cfg, ctx, lambda kind, msg: self.store.event(kind, msg, t.id))
+                spec.read_dirs = [knowledge.FOLDER] if notes else []
             spec.app_command, spec.app_url = app_service.for_run(
                 self.cfg.runner, tool, lambda kind, msg: self.store.event(kind, msg, t.id))
             browser = self._image_browser() if tool != "command" else None
@@ -217,9 +231,10 @@ class RunStartMixin:
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
                                     brain_missing, has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
-                                    has_data=has_data, data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
+                                    knowledge=notes, house_rules=has_rules, has_data=has_data,
+                                    data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
                                     app_url=spec.app_url if spec.app_command else None,
-                                    has_stages=has_stages, has_code_skeleton=has_code_skeleton,
+                                    has_stages=has_stages, has_code_skeleton=has_code_skeleton, has_scan=has_scan,
                                     max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     skills=[(s.name, s.description) for s in run_skills], browser=browser,
@@ -227,6 +242,7 @@ class RunStartMixin:
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),
+                                    commands=role_shell.allowed_commands(spec.tools),
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
             handle = self.runner.start(spec)
@@ -248,8 +264,12 @@ class RunStartMixin:
         changes: dict[str, Any] = {}
         if stage.kind == "automatic" and stage.id != END:  # pick-up stage: the work starts, the ticket moves on
             changes["status"] = stage.on_pass
+        elif building := building_status(t, role, self.cfg.workflow):  # code is written in Building, not in Ideas
+            changes.update(status=building, started_from=t.status)
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
-        self.board.update(t.id, log=f"{role}: started run {run_id} ({model})", **changes)
-        self.store.event("run_started", f"{role} run {run_id} ({model}, {max_turns} turns: {cap_why})", t.id)
+        with self._holding_person():  # closed while the workspace was made: it stays closed, the next tick stops the run
+            self.board.update(t.id, log=f"{role}: started run {run_id} ({label})", **changes)
+        thinks = f", {effort} effort" if effort_mod.flag(effort) else ""
+        self.store.event("run_started", f"{role} run {run_id} ({label}{thinks}, {max_turns} turns: {cap_why})", t.id)
         return run_id

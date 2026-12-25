@@ -1,0 +1,205 @@
+"""The koi command inside kAI's container, `KOI_KAI=1` (T-452)."""
+import argparse
+import datetime as dt
+import json
+import os
+import sys
+
+import pytest
+
+from koi import cli, config as config_mod, doctor, gates, paths, projects, usage
+from koi.board import Board
+from koi.commands import cli_help
+from koi.kai import inside
+from koi.store import Store
+
+
+@pytest.fixture
+def proj(repo, monkeypatch):
+    """A project whose repo is read-only, seen from ~/.koi like kAI does."""
+    projects.init_project(repo, "demo")
+    cfg = config_mod.load("demo")
+    monkeypatch.setenv("KOI_KAI", "1")
+    paths.state_dir().mkdir(parents=True, exist_ok=True)
+    monkeypatch.delenv("VISUAL", raising=False)
+    monkeypatch.delenv("EDITOR", raising=False)
+    monkeypatch.chdir(paths.home())
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: False)
+    folders = [repo, *(p for p in repo.rglob("*") if p.is_dir())]
+    for f in folders:
+        f.chmod(0o555)
+    yield cfg
+    for f in folders:
+        f.chmod(0o755)
+
+
+def state(age_s: int = 0, running: bool = True, pid: int = 0) -> None:
+    at = dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=age_s)
+    paths.state_json().write_text(json.dumps(
+        {"supervisor": {"running": running, "pid": pid or os.getpid(), "updated": at.isoformat()}, "projects": {}}))
+
+
+# ------------------------------------------------------------------ running or stopped
+@pytest.mark.parametrize("write, runs", [
+    (lambda: state(), True), (lambda: state(age_s=300), False), (lambda: state(running=False), False),
+    (lambda: None, False), (lambda: paths.state_json().write_text("[]"), False)])
+def test_running_comes_from_a_fresh_state_file(proj, monkeypatch, write, runs):
+    write()
+    paths.pid_file().write_text(str(os.getppid()))  # alive here, but it is the host's number
+    monkeypatch.setattr(os, "kill", lambda *a: pytest.fail("looked at a pid of the host"))
+    assert bool(cli._pid_alive()) is runs
+
+
+def test_status_says_running_and_stopped(proj, capsys):
+    state()
+    assert cli.main(["status"]) == 0
+    fresh = capsys.readouterr().out
+    state(age_s=300)
+    assert cli.main(["status"]) == 0
+    stale = capsys.readouterr().out
+    assert "stopped" not in fresh and "stopped" in stale
+
+
+def test_the_pid_cannot_be_signalled(proj):
+    state()
+    with pytest.raises(ProcessLookupError):
+        os.kill(cli._pid_alive(), 0)
+
+
+def test_host_still_uses_the_pid(proj, monkeypatch):
+    monkeypatch.delenv("KOI_KAI")
+    state()
+    paths.pid_file().write_text(str(os.getppid()))
+    assert cli._pid_alive() == os.getppid()
+    paths.pid_file().unlink()
+    assert cli._pid_alive() is None
+
+
+# ------------------------------------------------------------------ what works here
+def _subparsers(parser):
+    return next((a.choices for a in parser._actions if isinstance(a, argparse._SubParsersAction)), {})
+
+
+def test_every_command_is_classified():
+    top = _subparsers(cli._build_parser())
+    names = set(top) | set(_subparsers(top["system"]))
+    groups = [inside.WORKS, inside.HOST, set(inside.MIXED)]
+    assert names == set().union(*groups), "classify the new command in koi/kai/inside.py"
+    assert sum(map(len, groups)) == len(names), "a command is in two groups"
+    for name, verbs in inside.MIXED.items():
+        choices = next(a.choices for a in top[name]._actions if a.dest == "action")
+        assert set(choices) == set(verbs), f"classify the verbs of koi {name}"
+    assert set(cli_help.COMMAND_ALIASES) <= names
+
+
+@pytest.mark.parametrize("argv", [
+    ["up"], ["up", "-d"], ["down"], ["dash"], ["dash", "devices"], ["chat"], ["init"], ["update"], ["release"],
+    ["project", "new", "x", "--idea", "a b"], ["project", "add", "/x"], ["mcp", "test"], ["job", "run", "selfcheck"],
+    ["system", "service", "status"], ["service", "status"], ["system", "image", "build"], ["system", "uninstall"], ["system", "tool", "codex"],
+    ["system", "issues", "sync"], ["-p", "demo", "system", "brain", "maintain"], ["ci-check"],
+    ["config", "edit"], ["config", "edit", "secrets"], ["role", "edit", "tester"], ["workflow", "edit"]])
+def test_host_commands_refuse(proj, capsys, argv):
+    assert cli.main(argv) == 1
+    out, err = capsys.readouterr()
+    shown = " ".join(argv).replace("a b", "'a b'")
+    assert err == ("koi: this does not work inside kAI's container; run this on your computer: "
+                   f"koi {shown}\n") and out == ""
+
+
+def test_an_editor_makes_edit_work_but_never_for_secrets(proj, monkeypatch, capsys):
+    monkeypatch.setenv("EDITOR", "true")
+    assert cli.main(["role", "edit", "tester"]) == 0
+    assert cli.main(["config", "edit"]) == 0
+    assert cli.main(["config", "edit", "project-secrets"]) == 1
+
+
+def test_tickets(proj, capsys):
+    assert cli.main(["-p", "demo", "idea", "Dark mode", "--details", "please"]) == 0
+    board = Board.for_config(proj)
+    assert board.get("T-001").title == "Dark mode"
+    for argv in (["edit", "T-1", "-P", "1"], ["pause", "T-1"], ["resume", "T-1"], ["retry", "T-1", "--to", "planned"],
+                 ["pause"], ["resume"], ["ls"], ["show", "T-1"], ["job", "ls"], ["project", "ls"], ["digest"]):
+        assert cli.main(argv) == 0, argv
+    assert board.get("T-001").priority == 1
+
+
+def test_todo(proj, capsys):
+    board = Board.for_config(proj)
+    t = board.create("Asks", "", status="needs_human")
+    board.update(t.id, human_actions=[{"id": "A1", "what": "Flip a switch", "status": "open"}])
+    assert cli.main(["todo"]) == 0
+    assert "Flip a switch" in capsys.readouterr().out
+    assert cli.main(["todo", "done", t.id, "A1"]) == 0
+    assert "resolved" in capsys.readouterr().out
+
+
+def test_gates(proj, capsys):
+    board = Board.for_config(proj)
+    assert cli.main(["-p", "demo", "workflow", "preset", "design"]) == 0
+    ids = [board.create("Card", "", status="approve").id for _ in range(2)]
+    for tid in ids:
+        board.update(tid, gate=gates.new_gate(None, "approve", [], None, "2026-12-23T10:00:00+00:00"))
+    for argv in (["todo"], ["todo", "show", ids[0], "G1"], ["todo", "done", ids[0], "G1"],
+                 ["todo", "answer", ids[1], "G1", "smaller"]):
+        assert cli.main(["-p", "demo", *argv]) == 0, argv
+    assert [board.get(i).meta["gate"]["state"] for i in ids] == ["approved", "answered"]
+
+
+def test_settings(proj):
+    assert cli.main(["config", "set", "kai.model", "sonnet"]) == 0
+    assert cli.main(["-p", "demo", "config", "set", "billing.max_parallel", "2"]) == 0
+    assert cli.main(["workflow", "preset", "standard"]) == 0 and cli.main(["workflow", "show"]) == 0
+    assert cli.main(["role", "ls"]) == 0 and cli.main(["skill", "ls"]) == 0
+    assert config_mod.load_global().kai.model == "sonnet"
+    cfg = config_mod.load("demo")
+    assert cfg.billing.max_parallel == 2 and "review" in cfg.workflow.ids
+
+
+# ------------------------------------------------------------------ secrets
+def test_secrets_are_not_written(proj, capsys):
+    before = paths.secrets_env().read_text()
+    assert cli.main(["config", "set", "TELEGRAM_BOT_TOKEN", "s3cret"]) == 1
+    err = capsys.readouterr().err
+    assert "run this on your computer: koi config set TELEGRAM_BOT_TOKEN\n" in err and "s3cret" not in err.split("koi: ")[-1]
+    assert cli.main(["-p", "demo", "config", "unset", "TELEGRAM_BOT_TOKEN"]) == 1
+    assert "koi -p demo config set" in capsys.readouterr().err
+    assert paths.secrets_env().read_text() == before
+
+
+def test_lists_say_hidden(proj, capsys):
+    assert cli.main(["config", "get", "TELEGRAM_BOT_TOKEN"]) == 0
+    assert capsys.readouterr().out == "hidden from kAI\n"
+
+
+def test_mcp_add_keeps_the_definition_only(proj, monkeypatch, capsys):
+    monkeypatch.setenv("VALUE", "s3cret")
+    argv = ["mcp", "add", "docs", "--url", "https://x.example/mcp", "--secret-header", "Authorization=DOCS_TOKEN",
+            "--secret-from-env", "VALUE", "-p", "demo"]
+    assert cli.main(argv) == 0
+    out, err = capsys.readouterr()
+    assert "values of DOCS_TOKEN are hidden from kAI" in err and "koi mcp test docs -p demo" in out
+    assert "s3cret" not in out + err + paths.project_env("demo").read_text()
+    assert cli.main(["mcp", "ls", "-p", "demo"]) == 0
+    assert "DOCS_TOKEN: hidden from kAI" in capsys.readouterr().out
+
+
+def test_mcp_import_does_not_copy_secrets(proj, tmp_path, capsys):
+    from koi import mcp_import_cli
+
+    before = paths.secrets_env().read_text()
+    mcp_import_cli._import_secrets(argparse.Namespace(store_secrets=True), "global_default", None, {"X_TOKEN": "s3cret"})
+    assert "X_TOKEN not copied" in capsys.readouterr().err and paths.secrets_env().read_text() == before
+
+
+# ------------------------------------------------------------------ doctor
+def test_doctor(proj, monkeypatch, capsys):
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: "Current session: 1% used")
+    for check in ("check_runner", "check_credentials", "check_mcp"):
+        monkeypatch.setattr(doctor, check, lambda cfg: pytest.fail("needs the host"))
+    store = Store(proj.db_path)
+    cli.main(["doctor"])
+    out = capsys.readouterr().out
+    assert "hidden from kAI" in out and "missing" not in out and "not reachable" not in out
+    assert "koi -p demo doctor" in out
+    from koi import autoideas
+    assert store.get(autoideas.HEALTH_KEY) is None  # `koi status` on the host keeps its own alerts

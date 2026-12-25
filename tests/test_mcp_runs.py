@@ -69,7 +69,7 @@ def _specs(e):
 def test_no_mcp_command_line_is_unchanged(tmp_path):
     text = write_script(_spec(tmp_path), "/work").read_text()
     assert "--mcp-config" not in text and "--disallowedTools" not in text
-    assert "--strict-mcp-config --setting-sources project" in text and "--allowedTools Read <" in text
+    assert "--strict-mcp-config --setting-sources project --add-dir /work/ctx /work/out" in text and "--allowedTools Read <" in text
 
 
 def test_claude_gets_config_rules_and_strict(tmp_path):

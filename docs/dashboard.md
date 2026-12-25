@@ -1,47 +1,106 @@
 # The dashboard and phone access
 
-The local web UI and using koi from your phone.
+A local web page to send ideas, answer koi and see the results.
 
-## The dashboard
+## Open it
 
-The dashboard has a light and a dark look in pastel koi carp colours: a soft navy pond with coral, gold, cream and jade in dark; off-white paper with a frosted cream top bar and side menu in light. Every colour pair meets WCAG AA. It follows your system setting; the round button in the top bar switches it and remembers the choice in the browser. Popups, dialogs, the ticket drawer and the options of every dropdown follow the theme too, so their text stays readable in both looks. The styles live in `src/koi/web/static/css/` (tokens, base, components, views) and are served as one stylesheet at `/koi.css`; motion is pure CSS and switches off when your system asks for reduced motion.
+`koi up` starts it in Docker on **http://localhost:7777**, and `koi down` stops it. `koi dash` starts it on its own,
+`koi dash --local` without Docker. It works without AI, except the kAI panel.
 
-**Home** answers "is koi OK, and what does it need from me?": a status line in plain words (running, paused, or waiting and why), the next ticket up and the last release; **Needs you** (blocking first, resolve inline, a lily pad when nothing is open); **Agents in the pond**, one small koi per running agent with its role, ticket and elapsed time; then decisions and projects. The idea box, test sweeps, recent events and *Add an existing repository* sit in a side column (below on a phone). The swimming koi, the live pulse and the cards' reveal are CSS only and stay still when your system asks for reduced motion.
+The **top bar** is on every page: the project, one short status (click it for the reason), your Claude usage,
+**Pause**, **Stop all** (asks first), **Phone**, **Board**, **kAI** and light or dark. The koi logo goes Home.
 
-Times use the browser's language and clock, so one format everywhere (a Spanish browser shows 24h, an English one 12h). Times inside sentences (why koi is paused or waiting, queue reasons, events, decisions) also follow the browser's timezone. `koi dash` and `koi up` give the dashboard container the host's timezone (`TZ`) as a fallback for text the server formats itself. Feeds (events, agents, runs, history) show a relative time such as "5 min. ago"; hover it for the absolute date and time.
+On a phone the bar is one slim row that stays on top and gets slimmer as you scroll: the logo, the project (tap to
+switch), a status mark with your session and week usage (tap for the reason), **Board** and **⋯**. The **⋯** button opens
+the rest: usage with short reset times, **Pause**, **Stop all**, **Phone**, **kAI** and light or dark.
 
-`koi up` starts it in Docker on **http://localhost:7777**. The dashboard follows koi: `koi down` stops the container too, and it never restarts by itself at boot (`--restart no`). `koi dash` starts it on its own for a session; `koi dash --local` runs it without Docker. With `koi service` enabled, koi and the dashboard both come back at login. A dashboard open while koi is not running says so in its header (`koi is not running: start it with koi up -d`). Containers from older versions are switched to `--restart no` on the next `koi up` or `koi dash`. It shows:
+## Home
 
-- **Five places** (sidebar on wide screens, icon rail on tablets, bottom tab bar on phones; the current one has `aria-current`): **Home** (Needs you, test sweeps, decisions, idea box, projects, agents, events, add a repository), **Board** (Board, Dependencies, Queue), **Activity** (Runs, History, Release), **Insights** (Models) and **Settings** (Settings, Workflow, MCP, Maintenance, Project summary; Phone access is in Settings). Views inside a place are a row of tabs (arrow keys move between them). Each place and view has a link you can bookmark or reload: `#/home`, `#/board/deps`, `#/board/queue`, `#/activity/runs`, `#/insights`, `#/settings/mcp`. The project selector and **Stop all** stay in the top bar; the first Tab press offers "Skip to content", and moving to a place puts keyboard focus on its heading.
+Home answers "what do I need to do?".
 
-- **Ideas:** send an idea to any project, or create a new project from an idea. A priority selector (1 urgent, 2 high, 3 normal (default), 4 low, 5 someday) matches the CLI. The API takes `priority` 1-5 (anything else is a 400); the old `urgent: true` flag still means priority 1.
-- **Projects:** each one's state. *working*, *waiting* (for usage or budget), *blocked* (something needs you), or *idle* ("no more work, send an idea").
-- **Agents in the pond:** who is working on what, with which model, and their live transcript.
-- **Board, runs and project summary** per project. The board fits the window: a column with many tickets scrolls inside itself, the page does not. Open any ticket for its plan, handoffs, runs and cost, and to retry, pause or mark it done. Board cards show each ticket's priority (`P1`–`P5`) and each column is sorted by priority, 1 first, then by ticket number (Done keeps newest first); the drawer shows the priority too and changes it for backlog and planned tickets (`POST /api/projects/{p}/tickets/{id}/priority`). The pull request is a link only when its address is `http://` or `https://`; any other value is shown as plain text.
-- **Queue tab:** why tickets run or wait: the Now sentence, a pipeline strip with gate icons, RUNNING NOW, NEXT UP and WAITING grouped by reason (click a row for the ordering rule and who it lost to). Home shows a "Now + next 3" card. Data: `GET /api/queue`; see [docs/queue.md](docs/queue.md).
-- **Dependencies tab:** the ticket dependency graph as columns (left = must be done first) with the **critical path** (longest chain of open work) marked *critical* and an effort total for estimates (small=1, medium=2, large=4, unknown=2, done=0). Cards show the open tickets they need; cycles and unknown dependency ids are flagged. The data is `deps` in `GET /api/projects/{p}` (`koi/depgraph.py`).
-- **Test sweeps:** the main page shows a **Test sweeps** panel (hidden when no sweep has run): per project and branch the latest sweep (ok or failing, short sha, age, duration), the failing and flaky test names and the duration of the last sweeps. Read-only `GET /api/sweeps` returns `{sweeps: [{project, branch, ts, sha, ok, failing, flaky, duration_s, trend}]}`; empty list when none.
-- **Human actions:** an agent can list things only a person can do in `result.json` as `human_actions: [{what, why, how, blocking, setting?}]` (`blocking` defaults to false; malformed items are ignored). koi stores them in the ticket's front matter (ids `A1`, `A2`, …), logs them and notifies once per new action. An action that matches an open one on the same ticket is merged into it instead of getting a new id: the texts are similar (lowercased, punctuation dropped, word-set Jaccard ≥ 0.6) and the `setting` is equal (or both absent). The action gets `roles` (every role that asked; `role` stays the first one), `blocking` is ORed, the log says `A1 also needed by tester` and nothing is notified again. A resolved action never matches. Tickets without `roles` load unchanged. They appear under "Needs you" in `koi status`, in the ticket JSON and in the read-only `GET /api/actions`. The dashboard's main page shows a **Needs you** panel at the top (hidden when nothing is open): blocking actions first, each with its ticket link, what, why, the how in monospace with a Copy button, and a **Mark done** button (`POST /api/actions/<ticket>/<id>/resolve` with `{"project": "<name>"}` and the page token). A blocking action open when the ticket would become `done` (a split parent closing, merge) puts it in `needs_human` instead (`return_to: done`; the work stays merged). An action with a `setting` {scope, name, key, value} (for example `git.work_branch = koi/dev` for a project) also gets an **Apply key = value** button (`POST /api/actions/<ticket>/<id>/apply`, same body) when the setting is valid; it writes only that key through the settings layer and resolves the action. `koi todo apply T-012 A1` does the same after a confirmation (`--yes` skips); invalid or secret settings are refused and the action stays open. Only these human paths apply, never agents or the coordinator. `koi todo` lists open actions; `koi todo done T-012 A1` resolves one, and resolving the last blocking one finishes the ticket. Every role's prompt asks for this, and the planner plans steps outside the repo (settings, accounts, publishing) as human actions instead of coding tickets; a settings change is a `setting` action.
-- **Followups:** the last AI stage of the workflow may add `followups: [{title, why, where, kind: bug|quality, severity: high|medium|low}]` to `result.json` for real problems in the project's code outside its ticket. koi drops malformed entries (max 5 per run, lengths clipped) and files each as a `koi-autogenerated: ` idea (source `followup`, linked to the run; deduped by title + where; priority: bug+high 2, other bug 3, quality 4 or 5, never 1) when `auto_ideas` is enabled. Errors are only logged; followups never change or bounce the current ticket.
-- **Blocked tickets:** a ticket waiting for you (`needs_human`) is tagged *waiting for you* on the board. Opening it shows a **Needs your decision** panel with the reason and the agent's questions, an answer box and **Send answer & continue**. The answer is logged on the ticket as `human note: …` and the ticket resumes from the status it was blocked in. **Mark done** closes it without an answer.
-- **Disk usage** of `~/.koi` (all of koi's files) is shown in the top bar next to the usage meters, refreshed every 10 minutes (the server walks the folder at most that often; symlinks are not followed; `overview` returns it as `disk`).
-- **Run screenshots:** images an agent leaves in `out/shots/` (png, jpg, webp; at most 20) show as small thumbnails under "Screenshots" in the run drawer and open full size in a new tab; the section is hidden when there are none (`GET /api/projects/{p}/runs/{id}/shots` lists names, `.../shots/{file}` serves one; plain file names only).
-- **List views** (Runs, History, Models, Maintenance): one shared row layout, a dense table on screens 768 px and wider and stacked, labelled rows (two fields per line) on phones, so the page never scrolls sideways; success rate and cache re-read share show the number next to a small meter that fills as it scrolls into view; empty lists show a lily pad or ripples and one plain sentence.
-- **Proof:** the ticket view has a "Proof" section with what the agents left after running the change: per run (newest first, older runs folded), image thumbnails that open full size, the first 60 lines of each text file with an **open** link, or the reason there is no proof. Board cards show a `proof` badge, or `no proof` with the reason as its tooltip (`GET /api/projects/{p}/tickets/{id}/proof` lists the runs, `.../proof/{file}` serves one; only plain file names of allowed types inside that ticket's proof folder, never symlinks).
-- **History tab** per project: the latest 100 commits across all branches (short id, message, author, age, branch/tag badges), refreshed every few seconds; new commits flash briefly. Click one for its message and changed files (`GET /api/projects/{p}/history`, `/commits/{sha}`, read-only). The supervisor (on the host) writes a snapshot to `state/projects/<p>/history.json` whenever refs change (at most every 5 s), so the Docker dashboard, which mounts only `~/.koi`, shows it too ("updated 5 sec. ago"; "start koi to see live history" when koi is not running). With `koi dash --local` it reads git directly.
-- **Works without the repo:** the dashboard never requires the project's git repository. In Docker (which mounts only `~/.koi`) ticket details still load; shared-file hints ("shares … with T-xxx") then use plain string overlap instead of the repo's `merge=union` attributes, and anything that cannot be read appears as a `warnings` line in the ticket drawer (`GET /api/projects/{p}/tickets/{id}` always has a `warnings` list).
-- **Why fewer agents** (gate wording): the reason part of the speed sentence (see **Speed sentence** below, which replaced the old muted line and phone-header text) follows what runs now (the gate only limits new starts, running agents are never killed): `Slowed to A of M agents: …` when the running agents fit, `Slowing down: R agents running, no new agent starts until N finish (limit now A of M: …)` when more run than allowed, `Pausing: the R running agents finish, then koi waits until <time>` at zero allowed, and `Paused: …` when nothing runs. R counts the agents running across all projects when they share the subscription budget (it limits them together); an API-budget project counts its own. Telegram `/status` and the pacing decision record use the same text. `/api/overview` carries `gate_info` and `gate_line` (empty at full capacity or when `state.json` has no `gate_info`).
-- **Speed sentence** (T-299): whenever koi runs fewer agents than `max_parallel`, one plain sentence names the root cause (`Week pacing`, `Session pacing`, `Usage line`, `Usage unknown`, `API budget`, `Paused by you`, `No ready work`, `Same-file cap`), the numbers, the effect and the way back, e.g. `Week pacing: week 38% used, 14% of the week passed, 24 ahead (limit +10). 1 of 2 agents; full speed again around Thu 09:00`; when both windows limit, the stricter leads and the other follows as `also …`. At full speed it reads `Full speed: 2 of 2 agents` (never empty). The agent counts cover the whole of koi: every project's `max_parallel` summed (projects on one subscription share its `max_parallel`), capped by `max_agents_total`. A limit on one project or one shared budget only takes that scope's slots away, so with two projects where one is paused by its API budget and the other runs 2 of 2, the sentence reads `2 of 4 agents (limit 2)`, not `Pausing`; `max_agents_total` caps only the whole-koi number, so with a total of 3 the same case reads `2 of 3 agents (limit 2)`. **Paused** (T-365): while koi is paused the sentence says by what, the numbers and when it ends, and is the same text in `koi status` (header and speed line), `koi ls --queue`, `/api/queue`, `/api/overview` `speed.text` (with `paused: true`), the Home card and the board banner: `Paused by week pacing (week 79% used, 69% of the week passed, 10 ahead): resuming at Sun 14:55. 0 of 2 agents`; also `Paused by session pacing`, `Paused by the usage limit`, `Paused by the API budget`, `Paused by you` (resume with `koi resume`) and `Paused for usage` (a pause made by an older koi, no cause stored). `No ready work` appears only when no ticket is ready; ready tickets held by something else read `Held back: N ready tickets wait; see koi ls for why`. It shows in the Home status card, the top-bar pill (`Week pacing · 1/2`) and the board header; a click or tap on any of them opens a details panel with both windows (used, time passed, points ahead, bands, reset) and links to the settings that change it (`billing.pace`, `billing.pace_week_full`/`_slow`, `billing.max_parallel`, …) in Settings. `koi status` and Telegram `/status` print the same sentence; `koi status` with several projects prints it once, after the projects, as `Speed (all projects): …`. `/api/overview` carries it as `speed` (`cause`, `text`, `short`, `windows`, `settings`); an old `state.json` without `windows`/`cause` still renders. The header no longer says "no total agent cap": `max_agents_total` is shown only in Settings.
-- **Settings tab**: every setting without editing YAML. A scope switcher picks machine-wide (`config/koi.yaml`) or one project; each field shows a human label with its config key in small text; on a project, fields for the other billing mode (API caps on subscription, pace/reserve on API) are hidden behind a **Show all** toggle; a collapsed read-only **Machine-wide** section lists the global values (never secrets) with a button to edit them; the API items carry `label`, `applies_to` (`subscription`/`api`/`both`), and project responses add `billing_mode` and `machine`; settings are grouped (billing, limits, git, models, notifications, runner, brain, general) with inline help, a toggle/number/select/text/list input per type, per-field validation errors, and **Reset to default** on changed machine-wide values. On a project page every value carries an origin badge (*project*, *machine-wide (inherited)*, *built-in default*); inherited fields are read-only until you click **override for this project** (prefilled with the inherited value), and **use machine-wide value** removes only that project's key. The machine-wide page also lists project settings (stored as `defaults:`) and names the projects that override each one (`origin`, `machine_value`, `set_in_project`, `overridden_by` in the API). Secrets (API key, tokens) are write-only password inputs showing *set* / *not set* with Replace and Clear; their values are never sent to the browser. Saving goes through the same validated, comment-preserving, backed-up writer as `koi config` (`GET`/`POST /api/settings` and `/api/projects/{p}/settings`, body `{changes, reset}`; a bad value returns 400 with `{errors: {key: message}}`; POST needs the page token and a localhost Host like every dashboard action). koi reloads a project's config live (see Configuration); machine-wide settings, secrets, repo and `runner.kind` need `koi down && koi up`; the dashboard never restarts koi itself.
-- **MCP API** (backs the dashboard's MCP page; same page token and Host/device checks as every action; add `?project=NAME` or `"project"` in the body for a project's servers, otherwise machine-wide): `GET /api/mcp` lists servers (secret variables only as `{name, set}`; never a value) and, for a project, its stages with their assignments (`{server, allow, deny}`); `POST /api/mcp` creates (`name` plus the `koi mcp` fields), `PUT /api/mcp/<name>` edits the given fields, `POST /api/mcp/<name>/enable|disable`, `DELETE /api/mcp/<name>` (409 while a stage uses it), `PUT /api/mcp/assign` with `{project, stage, servers: [name | {server, allow, deny}], approve}` sets a stage's servers. Secret values go in `"secrets": {VAR: value}` (only variables the server declares in `secret_env` / `secret_headers`), are written to the .env file (mode 600) and never returned or echoed in errors. Assigning a `writes_outside_repo` server to a stage not yet approved is refused with 403 unless the body has `"approve": true`; `approved_stages` cannot be set directly. Validation errors from the MCP registry return 400 with the message. `GET /api/mcp/health?project=NAME` returns `{servers: {name: {colour, status, latency_ms, tools, checked_at, error_kind, error, hint, requested}}}` (never env or header values); `POST /api/mcp/<name>/test` with `{project}` queues a probe for the engine (404 for an unknown name).
-- **Stage names** are one set everywhere (board, Workflow tab, `koi status`, `koi workflow show`): Ideas (`backlog`, waiting for the planner), Ready (`planned`, waiting for a free agent slot), Building, Review, Testing, Merging (`ready_to_merge`), Done (merged); side lanes Needs you and Paused. A ticket the planner splits is `split` (lane **Split**, shown only when used) and is never scheduled: `koi status`, the board card and the drawer show `split → T-122, T-123 (1 of 2 done)`, and koi moves it to `done`, once, when every child is `done` or `dropped` (a child in `needs_human` keeps it open). Parents already `done` from older splits stay as they are. Ids and existing `workflow:` configs and ticket files are unchanged. `GET /api/projects/{p}/workflow` also returns `label`/`description` per stage, shows Merging as automatic ("Merging into <work_branch>") when `git.auto_merge` is on and as human ("waiting for you to merge the PR") when off (display only, never saved), `side_lanes`, `legend`, and `release` (`enabled` when work and release branch differ, `unreleased` done ticket ids, `next_check`).
-- **Workflow tab** per project: edit the pipeline without YAML. Stages are cards with up/down, remove and add. A legend explains the kinds (agent = an AI works on it, automatic = koi does it without AI, human = waits for you). Each card shows the label and description the board uses; Model and roles appear only for agent stages, and Done has no routing fields. The merge stage's kind is read-only and set by `git.auto_merge` in Settings. Side lanes **Needs you** and **Paused** list their counts and how tickets get there. When work and release branches differ, a read-only **Released** step after Done lists unreleased done tickets and the next release check. Load a preset (unsaved until **Save workflow**); problems from `workflow.validate` or unknown roles show inline and nothing is written. Removing a stage that holds tickets asks where to move them (`move_to`). Below, the **role editor** edits a role prompt (`projects/<n>/roles/NAME.md`) with a live markdown preview, **Save role**, **Diff vs built-in** and **Reset to built-in** (a custom role is deleted; create one by name). API (POST or PUT, page token required): `GET`/`POST /api/projects/{p}/workflow` (body `{stages}` or `{preset}`, optional `move_to`; 400 with `{error, errors: [...]}`), `GET /api/projects/{p}/roles`, `GET`/`POST /api/projects/{p}/roles/NAME` (`{text}`), `POST .../roles/NAME/reset`, `GET .../roles/NAME/diff`. Role names with `/`, `.` or a leading `_` are rejected.
-- **MCP tab** (next to Workflow): manage MCP servers without the CLI. A scope selector picks machine-wide or a project (project view adds its own servers to the machine-wide ones; machine-wide servers can only be switched on or off per project). Each server card shows name, transport, description, an enabled switch, the stages that use it and a ⚠ badge when it writes outside the repository; **Add server** / **Edit** open a form with stdio fields (command, one argument per line, `KEY=value` env) or http/sse fields (URL, `Name: value` headers). Secret variables are password fields and write-only: the page only ever shows "set" / "not set", and a blank value keeps the stored one. **Remove** asks first and is refused while a stage uses the server. In a project, each workflow stage lists the enabled servers with a checkbox and optional space-separated allow / deny tool lists (**Save stage**); approving a writes-outside-repo server for a stage needs an explicit confirm dialog. In a project, every card also shows a health dot (green ok, amber slow, red down, grey never checked; the word is there for screen readers too), latency and tool count, a collapsed **Last error** with a hint, and **Test now**, which asks the running `koi up` to probe the server and polls every 3 s for up to 60 s (without `koi up` it says to use `koi mcp test NAME`, the button comes back at once and the card notes "test queued for koi up"; after 60 s without a result a message says so). Workflow stages that use servers show the same dots. Works in the phone layout. API: see `/api/mcp*`.
-- **Release tab** per project: the tickets merged since the last release, the last tag, and a **Release** button (`POST /api/projects/{p}/release`, optional `version`). The dashboard queues it and the supervisor runs `Engine.release()` (it needs the host's git); the result or error appears as a toast within seconds.
-- **Usage meters** for your Claude session and week, with the reserve line koi won't cross.
-- **Stop all** and per-project pause, resume and stop.
+- **Idea box**: write and press **Send** (Ctrl+Enter). *Options* holds the priority and "It is a bug".
+- **Needs you**: everything that waits for you, answered in its card; hidden when empty. Each card says what it blocks,
+  and the cards that block something come first ([what it means](cli.md#what-koi-todo-lists)).
+- **Now, Next, Done today**: click a title to open the ticket. Done work shows its first picture.
+- **New project**: Home asks "What do you want to build?" when there is no project; later choose **+ New project…** in the
+  project list. koi proposes a name and files your answer as the first idea, and [kAI](kai.md#a-new-project-from-the-dashboard)
+  opens to set it up with you. For code you already have, run `koi init` in its folder or `koi project add PATH`.
 
-It listens on localhost only (unless you opt in, see below) and needs the page's token for every action.
+| Card in Needs you | What you do |
+|---|---|
+| Question | Answer it, or **Use default**. A question that *goes on with the default* holds nothing up. An answer cannot be changed later |
+| Your OK | Look at the pictures, then **Approve**, or write what to change and press **Answer** |
+| Stuck | **Retry**, with a note if something should change. When a retry alone cannot help, the card shows the command to run |
+| Step for you | Do the step, then **Done**. **Apply** writes the setting for you |
+| Data | **Allow** or **Skip** a path agents ask for ([data](data.md)) |
+| New rule? | **Accept** or **Dismiss** a [house rule](roles.md#house-rules) an agent proposes |
+| Failed deploy or fetch | **Try again** or **Fetch again**, or **Dismiss** ([deploys](deploy.md), [fetches](data.md#seeing-and-repeating-a-fetch)) |
+| Agent tools | An update of the AI tools failed: follow the card, then **Done** |
+| koi health | A problem with koi itself, with its fix |
+
+### AI tool of a new project
+
+The form proposes the tool found on the machine koi runs on, or your setting `new_project_tool`. `local-ai` also asks
+for the model and the server address as seen from that machine. The page never asks for a key: run `koi doctor` when the
+project is there. While koi is not running the page cannot know the tools and proposes `claude`.
+
+## Board
+
+**Board** shows what koi is doing and why, in three tabs:
+
+- **Board**: one column per stage, sorted by priority. A green badge is a running agent, a blue one
+  work without AI and its time (`full tests · no AI · 4 min`); a card that waits says for what (`waiting · paced`,
+  `waiting for a free slot`), with the full reason in the ticket view. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
+  **Done** holds the finished and the dropped tickets, the last closed first; the number counts both. More load as you
+  scroll down, also with the arrow keys, Page Down, End or Tab. A dropped ticket has the tag `dropped` and its reason:
+  nothing was built. Open it to put it back. Cards there leave out the stage, and the tags share one row.
+- **Dependencies**: what must be done first (dropped tickets are left out). The longest chain of open work is marked *critical*.
+- **Queue**: what runs, the merge queue, what is next, and what waits, grouped by reason ([the queue](queue.md)).
+
+Bars and short words come first ([what they mean](glance.md)); the full sentence and the setting are behind **why**.
+
+## Ticket view
+
+Click a title anywhere. You see one sentence on where the ticket is and why it waits, what it needs from you, the proof
+(pictures and output the agents left) and the actions, such as Retry, Pause and Mark done. **Details** holds the rest:
+the full text, runs, transcripts, handoffs, cost, branch. Escape closes it.
+
+A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
+What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
+
+**Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
+**Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).
+
+The full text, handoffs and `.md` proof files are shown formatted (headings, lists, checkboxes, tables, code, links); HTML in agent text stays plain text.
+
+## The kAI panel
+
+**kAI** (or **Ctrl+Shift+K**) opens a terminal with [kAI](kai.md), the assistant for using koi, on the right; on a phone
+it covers the page. Drag its left edge, or use the arrow keys on it, to change the width. Closing it only disconnects:
+kAI keeps running. Click the path of an agent's screenshot in the chat to see the picture.
+
+The terminal takes every key while it has the focus; Ctrl+Shift+K leaves it. Firefox may keep that shortcut for itself:
+use the buttons there. If kAI cannot start, the panel says why and what to do.
+
+## Settings and reports
+
+Settings and reports are `koi` commands; kAI proposes the same ones when you ask it. Old bookmarks open Home or the Board.
+
+| You want | Command |
+|---|---|
+| Change a setting or secret | `koi config ls`, `get`, `set`, `unset`, `edit` (`--project NAME` or `--global`); secrets with `koi config set KEY --stdin` |
+| Skills per role | `koi skill ls`, `koi skill assign ROLE NAME…` (`--clear`) |
+| Data agents may use | `koi config set runner.mounts '[{path: /data/shop, mode: snapshot}]'` (the whole list); open requests stay in Needs you and `koi todo` |
+| The workflow | `koi workflow show`, `set --from FILE`, `edit`, `preset NAME` (`--move-to STAGE`) |
+| Role prompts | `koi role ls`, `show`, `set`, `edit`, `diff`, `reset` |
+| MCP servers | `koi mcp ls`, `add`, `edit`, `rm`, `enable`, `disable`, `assign`, `test`, `status` |
+| How models do | `koi models` (`-a` for every table) |
+| Runs and their logs | `koi logs --list`, `koi logs RUN`, `koi cost --overhead`; the runs of one ticket are under its Details |
+| History | `git log --all` in the project's repository |
+| Releases | `koi show release`, `koi release` |
+| Routine jobs | `koi job ls`, `show NAME`, `run NAME` |
+| Project summary | `koi show summary` |
+| Summary of what happened | `koi digest` |
 
 ## Use koi from your phone
 
@@ -51,14 +110,42 @@ The dashboard listens on `127.0.0.1` only unless you opt in:
 koi dash --lan        # sets dashboard_lan on, restarts the container, prints the URL and a pairing code
 ```
 
-Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi dash devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
+Open the printed `http://<your-ip>:7777/pair` on the phone (same Wi-Fi) and enter the code (valid 5 minutes, one use, wrong guesses are rate-limited). Give the phone a name: it can sign in again by that name. The phone gets a cookie and can then use the whole dashboard. `koi dash pair` prints a new code (the web UI also shows a QR), `koi dash devices` lists paired devices, `koi dash revoke ID` or `koi dash revoke --all` signs them out, `koi dash --no-lan` turns it off. A paired device stays signed in `dashboard_device_days` days (default 30). `dashboard_lan_bind` picks one private address instead of auto-detecting; `dashboard_lan_hostname` adds a name such as `mypc.local`.
 
-On the computer, the header shows `LAN: on · <address>` while the LAN is on. The Settings tab ends with a **Phone access** card: a switch, **Pair a phone** (a code that expires after 5 minutes, a QR code of the pairing address, the QR is drawn in the browser), and the paired phones with Revoke and Revoke all. In Settings each field shows its plain name first; the raw setting key (as used by `koi config`) is in the muted "Details" line under it, and after **Save changes** a line under the button says what was saved or why not. On a phone the board shows one stage at a time (swipe sideways, or pick a stage in the Stage selector), cards show the stage name and a blocked marker, the drawer is full screen, and buttons are at least 44 px.
+Or use the **Phone** button in the top bar of the computer: it has the LAN switch, **Pair a phone** (code and QR code), and the paired phones with Revoke and Revoke all. koi offers only addresses a phone can reach: Docker and virtual machine networks of the computer are left out.
 
-What is exposed: the same dashboard (board, runs, settings, actions) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request needs the paired-device cookie; the local port is unchanged.
+### When the phone is asked to pair again
+
+Some browsers drop the login although the phone is still paired. You do not need a new pairing: on the pairing page, under **Paired before? Sign in again**, press **Show me a code** (the phone's name is asked when the browser forgot that too). A 6-digit code appears on the computer (the **Phone** button, `koi status`) and in Telegram if koi uses it. Type it on the phone within 5 minutes.
+
+The code works only on the phone that asked, once, and dies after 5 wrong tries. The phone stays the same device with the same expiry, and its old login ends. A revoked or expired phone gets no code, and the page does not say so: pair it as a new phone. If a code appears and nobody asked for one, ignore it.
+
+To stay signed in:
+
+| Browser or mode | What happens to the login |
+| --- | --- |
+| Private tab, any browser | lost when the tab closes |
+| Brave with **Forget me when I close this site** (Shields) | lost when the site closes; turn it off for koi's address |
+| Clearing history or website data | lost |
+| Safari or Chrome, normal tab | kept until the pairing expires |
+| iPhone, **Share** → **Add to Home Screen** | koi opens as an app with its own storage: sign in once inside it |
+
+A link to koi on another website opens koi without the cookie (it is `SameSite=Strict`); the pairing page notices the valid login and goes on to the dashboard by itself.
+
+What is exposed: the same dashboard (Home, Board, tickets, actions, kAI) on a second port bound only to your private addresses (192.168.x.x, 10.x.x.x, fc00::/7), never `0.0.0.0` or a public IP. Every request for data needs the paired-device cookie (`HttpOnly`, so no script can read it); without it a phone gets only the pairing page, its styles and icons. The local port is unchanged.
 
 **Risk: plain HTTP on Wi-Fi.** The connection is not encrypted. Anyone on the same network who can watch the traffic can steal the cookie and act as you, including starting work that spends your budget. Use it only on a network you trust (not a café or office guest Wi-Fi), and revoke devices you no longer use. Tailscale or self-signed HTTPS are possible future options. `koi doctor` warns while `dashboard_lan` is on.
 
-## Times in API texts
+## Who can open kAI's terminal
 
-Sentences from the API, `state.json` and `--json` output carry UTC timestamps (`2026-12-22T20:23+00:00`). The page formats them in the viewer's timezone, so the queue and the banner agree even when the container runs in UTC. The CLI and Telegram show the host's local time.
+[kAI](kai.md)'s terminal can change koi's settings and tickets, so the dashboard server checks every connection:
+
+- **On this computer:** only the dashboard's own page. Another website open in your browser is refused, because the request must come from the page's own address (`Origin`) and carry the page's token.
+- **On the local network:** the same, and only from a paired device. While a terminal is open koi checks the device again every 3 seconds, and closes the terminal when the device was revoked or its pairing expired.
+- **Nobody else.** No setting opens it further: `dashboard_lan` is off by default and is the only switch. The Wi-Fi risk above applies to the terminal too: what you type and see is not encrypted.
+
+At most 8 terminals can be open at once. Tokens, cookies and terminal content are never logged. `koi dash --local` cannot reach kAI's terminal and says so; use `koi chat`.
+
+## Security
+
+The dashboard listens on this computer only unless you turn on phone access. It refuses requests under any other host name, and every action needs the token of the page.

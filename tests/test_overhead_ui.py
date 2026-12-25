@@ -1,38 +1,16 @@
-"""Overhead panel API and the weekly Log line (no AI, fake clock)."""
+"""The weekly overhead line of the Log (no AI, fake clock)."""
 
-from koi.web.assets import page_source
 import datetime as dt
-import json
 
 from koi import overhead
-from koi.store import Store
-from koi.web import server
 
 from test_brain_idle import _setup
-from test_supervisor_web import call, home, web, make_repo  # noqa: F401  (fixtures)
 
 
 def _run(store, ticket, cost, started):
     rid = store.add_run(ticket, "programmer", "sonnet")
     store.update_run(rid, cost_usd=cost, status="finished", started_at=started, ended_at=started,
                      input_tokens=100, cache_read_tokens=300, output_tokens=50, num_turns=3)
-
-
-def test_api_has_no_summary_without_runs(web, home):
-    status, body = call(web + "/api/projects/webby/overhead")
-    assert status == 200 and json.loads(body)["summary"] is None
-
-
-def test_api_summary_with_runs_and_panel_in_page(web, home):
-    store = Store(server.load_project("webby").db_path)
-    _run(store, "T-001", 1.5, dt.datetime.now(dt.timezone.utc).isoformat())
-    d = json.loads(call(web + "/api/projects/webby/overhead")[1])
-    s = d["summary"]
-    assert (s["tickets"], s["runs"], s["tokens"], s["cost"], s["reread_share"]) == (1, 1, 450, 1.5, 0.75)
-    assert "Weekly overhead" not in d["text"] and "Multi-agent overhead" in d["text"]
-    html = page_source()
-    assert 'id="overheadPanel"' in html and "/overhead`" in html
-    assert 'if (state.tab==="runs") loadOverhead(name)' in html  # fetched only on the Runs tab
 
 
 def test_weekly_line_written_once_per_week(cfg):

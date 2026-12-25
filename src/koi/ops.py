@@ -8,23 +8,25 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-from typing import Any
 
 from koi import brain as brain_mod
-from koi import gitops, human_actions
+from koi import dropped, gitops, human_actions, needs
 from koi import pause as pause_mod
-from koi import times
+from koi import pause_check
+from koi import textfmt, times
+from koi import tool_hold
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.plan_queue import plan_queue
-from koi.board import Board, Ticket
+from koi.same_files import effective_touches, planning_credit, shares_lines, shares_with  # noqa: F401 (re-exports)
+from koi.board import CLOSED, HUMAN_STATUS, Board, Ticket
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
                        gate_line, gate_text, speed_info, speed_sentence)
 from koi.store import Store
 
 STATUS_ICON = {
     "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
-    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖",
+    "ready_to_merge": "⇡", "split": "⑂", "done": "✔", "needs_human": "!", "paused": "‖", "dropped": "×",
 }
 
 CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
@@ -32,47 +34,6 @@ CUSTOM_ICON = "◇"  # a workflow stage the default pipeline does not have
 PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
 PERIODS = ("today", "week", "month")
-
-
-def _is_union(repo, path: str) -> bool:
-    """`is_union_file`, but False when the repo cannot be read (the dashboard container mounts only ~/.koi).
-    CHANGELOG.md is still recognised without git; other union files are then treated as ordinary files."""
-    try:
-        return gitops.is_union_file(repo, path)
-    except (OSError, gitops.GitError):
-        return path == "CHANGELOG.md"
-
-
-def effective_touches(repo, t) -> list[str]:
-    """A ticket's `touches` without literal union-merge files (CHANGELOG.md): those never conflict."""
-    out = []
-    for p in t.touches:
-        if any(c in p for c in "*?[") or not _is_union(repo, p.strip().lstrip("./") or p):
-            out.append(p)
-    return out
-
-
-def shares_with(repo, tickets: list, t, workflow=None) -> dict[str, list[str]]:
-    """In-flight tickets (branch, in progress/review/testing) whose touches overlap `t`'s: {id: [files]}."""
-    from koi.engine import HOLDING_STATUSES, _norm_path, holding_statuses, touches_overlap  # lazy: engine imports ops
-
-    holding = holding_statuses(workflow) if workflow is not None else HOLDING_STATUSES
-
-    mine = effective_touches(repo, t)
-    out: dict[str, list[str]] = {}
-    for o in tickets:
-        if o.id == t.id or o.status not in holding or not o.meta.get("branch"):
-            continue
-        theirs = effective_touches(repo, o)
-        files = [_norm_path(p) for p in mine if touches_overlap([p], theirs)]
-        if files:
-            out[o.id] = files
-    return out
-
-
-def shares_lines(repo, tickets: list, t, workflow=None) -> list[str]:
-    return [f"shares {', '.join(files)} with {oid} (will merge)"
-            for oid, files in shares_with(repo, tickets, t, workflow).items()]
 
 
 def decision_text(d: dict, ticket: bool = True, raw: bool = False) -> str:
@@ -140,96 +101,18 @@ def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: 
     return "\n".join(out)
 
 
-def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None,
-                gate_info=None, speed=None, show_speed: bool = True) -> str:
-    state = "running" if running else "stopped"
-    own_pause = pause_mod.pause_state(store)
-    if own_pause:
-        state += ", " + pause_mod.pause_text(own_pause)
-    lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
-    sp = speed if isinstance(speed, dict) else {}
-    gi_ = gate_info if isinstance(gate_info, dict) else {}
-    # the supervisor's whole-koi facts first (every project, max_agents_total), then the gate, then this project
-    gr = _int(sp.get("running"))
-    if gr is None:
-        gr = _int(gi_.get("running"))
-    if gr is None:  # old state.json or no supervisor: this project's runs
-        gr = len(store.active_runs())
-    mx = _int(sp.get("max")) or _int(gi_.get("max")) or cfg.billing.max_parallel
-    # T-299: always one sentence on speed (cause, numbers, effect, way back), "Full speed: 2 of 2 agents" too
-    if running and show_speed:  # a stopped koi runs nothing; the header already says so
-        lines.append("  " + speed_sentence(gate_info, running=gr, mx=mx, paused=store.get("paused") == "1",
-                                           same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
-                                           pause=own_pause, ready=_int(sp.get("ready"))))
-    if cfg.runner.kind == "docker":
-        from koi import lifecycle
-        st = lifecycle.image_state(cfg.runner.image)
-        if st["exists"] and (st["stale"] or st.get("label_missing")):
-            lines.append(f"  ⚠ {lifecycle.STALE_IMAGE_TEXT if st['stale'] else lifecycle.STALE_LABEL_TEXT}")
-    from koi import autoideas
-    for a in autoideas.cached_alerts(store)[:5]:  # koi's own problems: alerts, never tickets (T-267)
-        lines.append(f"  ⚠ koi health: {a['text']}")
-    if usage and usage_mod.any_reset_unknown(usage):  # the supervisor's last reading; only when a reset is missing
-        lines.append(f"  usage: {usage.summary()}")
-    if usage:
-        from koi import budget as budget_mod
-        for pl in budget_mod.pace_lines(usage, cfg):
-            lines.append(f"  {pl}")
-    active = {r["ticket_id"]: r for r in store.active_runs()}
-    tickets = board.tickets()
-    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow)
-    waiting_ids = {t.id for t in waiting}
-    all_t = tickets
-    if not all_tickets:
-        tickets = [t for t in tickets if t.status != "done"]
-    if not tickets:
-        lines.append("  (no open tickets — add one with `koi idea \"...\"`)")
-    for t in tickets:
-        run = active.get(t.id)
-        extra = f"  ← {run['role']} working (run {run['id']})" if run else ""
-        cost = store.cost_for_ticket(t.id)
-        cost_s = f" ${cost:.2f}" if cost else ""
-        if t.id in waiting_ids:
-            extra += "  ⏳ waiting to be planned"
-        rating = t.meta.get("complexity") or "?"
-        if t.meta.get("risk") == "sensitive":
-            rating += ", sensitive"
-        summary = board.split_summary(t, all_t)
-        if summary:
-            extra += f"  {summary}"
-        lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{workflow_mod.lane_label(t.status, cfg.workflow)}] {t.title} ({rating}){cost_s}{extra}")
-        if t.status == "ready_to_merge" and (parked := store.get(f"merge_parked:{t.id}")):
-            reserved = t.id in (store.get("resolver_reserved") or "").split(",")
-            lines.append(f"      waiting for the conflict resolver ({json.loads(parked).get('why', '')}); "
-                         "other ready tickets merge first" + ("; slot reserved for the resolver" if reserved else ""))
-        for r in store.resolutions(ticket_id=t.id):
-            if r["kind"] != "none":
-                lines.append(f"      conflict: {resolution_text(r)}")
-    tot = conflict_totals(store)
-    if any(tot[k]["count"] for k in CONFLICT_KINDS[1:]):
-        lines.append("merges: " + ", ".join(f"{k} {v['count']}" + (f" (${v['cost']:.2f})" if v["cost"] else "")
-                                            for k, v in tot.items()))
-    mine = open_human_actions(board)
-    if mine:
-        lines.append("Needs you:")
-        for t, a in mine:
-            lines.append(f"  {t.id} {a['id']}{' [blocking]' if a.get('blocking') else ''} {a.get('what', '')}"
-                         f"  (koi todo done {t.id} {a['id']})")
-    broken = board.broken()
-    if broken:
-        lines.append("broken tickets (koi skips them):")
-        lines += [f"  ✗ {b.describe_fix()}" for b in broken]
-    decs = store.decisions(None, 3)
-    if decs:
-        lines.append("last decisions (koi show <ticket> for more):")
-        lines += [f"  {decision_text(d)}"[:160] for d in decs]
-    events = store.events(5)
-    if events:
-        lines.append("recent:")
-        for e in reversed(events):
-            ts = dt.datetime.fromisoformat(e["ts"]).astimezone().strftime("%H:%M")
-            lines.append(f"  {ts} {e['ticket_id'] or '':6} {times.localize(e['message'].splitlines()[0])[:110]}")
-    return times.localize("\n".join(lines))  # health alerts, parked reasons and notes may carry tokens too
+def status_text(*args, **kwargs) -> str:
+    """Telegram's `/status`: `views.chat.status_text` (imported here: it uses the views, which use ops)."""
+    from koi.views import chat
+
+    return chat.status_text(*args, **kwargs)
+
+
+def usage_text(*args, **kwargs) -> str:
+    """Telegram's `/usage`: `views.chat.usage_text`."""
+    from koi.views import chat
+
+    return chat.usage_text(*args, **kwargs)
 
 
 def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3, kind: str = "feature",
@@ -278,7 +161,7 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
 
     active = active_statuses(workflow) if workflow is not None else ACTIVE_STATUSES
 
-    t = board.get(tid)
+    t = dropped.movable(board.get(tid))
     target = to or t.meta.get("return_to") or "planned"
     if target not in active:
         target = "in_progress" if t.meta.get("branch") else "planned"
@@ -289,10 +172,10 @@ def retry(board: Board, tid: str, note: str | None = None, to: str | None = None
     return f"{t.id} moved to {target}"
 
 
-def set_status(board: Board, tid: str, status: str, note: str) -> str:
-    t = board.get(tid)
-    extra = {"return_to": t.status} if status == "paused" else {}
-    board.update(t.id, status=status, log=f"human: {note}", **extra)
+def set_status(board: Board, tid: str, status: str, note: str, undrop: bool = False, **extra) -> str:  # extra: more fields
+    t = board.get(tid) if undrop else dropped.movable(board.get(tid))
+    extra = {"return_to": t.origin, **extra} if status == "paused" else extra
+    board.update(t.id, status=status, log=f"human: {note}", **extra, **{HUMAN_STATUS: status})
     return f"{t.id} moved to {status}"
 
 
@@ -371,24 +254,19 @@ def settled_pending(cfg, board: Board) -> list:
             t = board.get(name)
         except Exception:
             continue  # unknown or broken ticket: leave the folder alone
-        if t.status in ("done", "dropped"):
+        if t.status in CLOSED:
             out.append(t)
     return out
 
 
 def mark_done(cfg, store: Store, board: Board, tid: str, note: str) -> str:
     """A human says the ticket is done (merged by hand): set the status and update the brain."""
-    t = board.get(tid)
+    t = dropped.movable(board.get(tid))
     if t.status != "done":
         # Brain first: the coordinator's settle only looks at done/dropped tickets, so it cannot
         # reach this folder (and apply it stale-safe) between the two steps.
         apply_brain(cfg, store, t)
     return set_status(board, t.id, "done", note)
-
-
-def open_human_actions(board: Board) -> list[tuple[Any, dict]]:
-    """(ticket, action) for every open human action of every ticket that is not done-and-clean."""
-    return [(t, a) for t in board.tickets() for a in human_actions.open_actions(t)]
 
 
 def resolve_human_action(board: Board, tid: str, action_id: str, apply: bool = False) -> str:
@@ -415,13 +293,15 @@ def pause(store: Store, board: Board, tid: str | None = None) -> str:
 
 def resume(store: Store, board: Board, tid: str | None = None, force: bool = False) -> str:
     if tid:
-        t = board.get(tid)
+        t = dropped.movable(board.get(tid))
         board.update(t.id, status=t.meta.get("return_to") or "planned", return_to=None, log="human: resumed")
         return f"{t.id} resumed"
     store.set("paused", None)
     if force:
         store.set("paused_until", None)
         store.set("pause_info", None)
+        store.set(pause_check.ASK, "1")  # the numbers koi knows may be old: ask Claude for the real ones
+        tool_hold.clear(store)
     return "koi resumed"
 
 
@@ -452,21 +332,6 @@ def conflict_totals(store: Store, since_iso: str | None = None) -> dict[str, dic
         tot[r["kind"]]["count"] += 1
         tot[r["kind"]]["cost"] += r["cost"]
     return tot
-
-
-def usage_text(u: usage_mod.Usage | None, full: bool = False, cfg=None) -> str:
-    if not u:
-        return "Could not read subscription usage (API key login, or the /usage format changed)."
-    text = u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()
-    if usage_mod.any_reset_unknown(u):  # the raw /usage text has no reset time for that window: say so
-        text += f"\n{u.summary()}"
-    if cfg is not None:
-        from koi import budget as budget_mod
-
-        lines = budget_mod.pace_lines(u, cfg)
-        if lines:
-            text += "\n" + "\n".join(lines)
-    return text
 
 
 def smoke_probe() -> dict[str, str]:

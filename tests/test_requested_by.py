@@ -23,15 +23,15 @@ def proj(repo, monkeypatch):
 
 def test_show_prints_requested_by_line_when_set(proj, capsys):
     t = Board(proj.board_dir).create("Thing", requested_by="Ada <ada@example.com>")
-    assert cli.main(["show", t.id]) == 0
+    assert cli.main(["show", t.id, "--full"]) == 0
     out = capsys.readouterr().out
     assert "Requested by: Ada <ada@example.com>" in out.splitlines()
 
 
 def test_show_has_no_requested_by_line_when_absent(proj, capsys):
     t = Board(proj.board_dir).create("Old ticket")
-    assert cli.main(["show", t.id]) == 0
-    assert "requested by" not in capsys.readouterr().out
+    assert cli.main(["show", t.id, "--full"]) == 0
+    assert "requested by" not in capsys.readouterr().out.lower()
 
 
 def test_show_text_is_the_one_shared_by_cli_and_telegram(proj):

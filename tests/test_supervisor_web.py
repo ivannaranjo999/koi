@@ -11,7 +11,7 @@ import pytest
 
 from koi import config as config_mod
 from koi import paths
-from koi import projects, usage
+from koi import projects, streamfile, usage
 from koi.engine import Engine
 from koi.store import Store
 from koi.supervisor import Supervisor, submit_request
@@ -205,7 +205,6 @@ def test_page_uses_inline_svg_koi_not_fish_emoji(web):
     assert "\U0001F41F" not in html  # the fish emoji renders differently per OS
     brand = html[html.index('class="brand"'):html.index("</div>", html.index('class="brand"'))]
     assert "<svg" in brand and 'aria-hidden="true"' in brand
-    assert "FISH_SVG" in html and "pondFish(" in html  # agents in the pond are inline SVG koi
     assert "http://" not in html.replace("http://www.w3.org/2000/svg", "") and "https://" not in html
 
 
@@ -243,6 +242,16 @@ def test_new_project_request_is_queued(web, home):
     assert json.loads(queued[0].read_text())["type"] == "new_project"
 
 
+@pytest.mark.parametrize("kind, command", [("release", "koi release"), ("add_project", "koi project add PATH")])
+def test_a_waiting_request_of_an_older_dashboard_changes_nothing(home, tmp_path, kind, command):
+    submit_request(kind, project="webby", version="1.2.3", repo=str(make_repo(tmp_path, "old")))
+    supervisor()[0].process_requests()
+    assert list((home / "state" / "requests").glob("*.json")) == [] and config_mod.projects() == []
+    (done,) = (home / "state" / "requests" / "done").glob("*.json")
+    answer = json.loads(done.read_text())
+    assert answer["ok"] is False and f"`{command}`" in answer["message"]
+
+
 def test_transcript_endpoint(web, home):
     cfg = config_mod.load("webby")
     store = Store(cfg.db_path)
@@ -254,6 +263,15 @@ def test_transcript_endpoint(web, home):
     store.update_run(rid, workdir=str(wd))
     data = json.loads(call(web + f"/api/projects/webby/runs/{rid}/transcript")[1])
     assert "hello from the pond" in data["text"] and data["running"]
+
+    store.update_run(rid, status="finished")
+    assert streamfile.pack(wd / "out" / "stream.jsonl")  # koi compresses old transcripts (T-400)
+    assert "hello from the pond" in json.loads(call(web + f"/api/projects/webby/runs/{rid}/transcript")[1])["text"]
+    assert "hello from the pond" in call(web + f"/api/projects/webby/runs/{rid}/feed")[1]
+    packed = streamfile.packed(wd / "out" / "stream.jsonl")
+    packed.rename(home / "elsewhere.gz")
+    packed.symlink_to(home / "elsewhere.gz")  # a link out of the runs folder is refused
+    assert call(web + f"/api/projects/webby/runs/{rid}/transcript")[0] == 403
 
 
 def test_restart_does_not_see_itself_as_already_running(home, monkeypatch):
@@ -317,13 +335,12 @@ def test_board_sorts_by_priority_and_shows_it_on_cards_and_drawer(web):
     tickets = json.loads(call(web + "/api/projects/webby")[1])["tickets"]
     assert {t["title"]: t["priority"] for t in tickets} == {"low": 5, "urgent": 1, "normal": 3}
     html = call(web + "/")[1] + call(web + "/app.js")[1]
-    # column sort: priority ascending, then ticket number; done column keeps its newest-first order
-    assert "function byPriority(a,b)" in html and "[...ts].sort(byPriority)" in html
-    assert 'if (st==="done") ts = ts.slice(-12).reverse();' in html
+    # column sort: priority ascending, then ticket number; Done has its own order (test_done_column.py)
+    assert "function byPriority(a,b)" in html and "filter(t=>t.status===st).sort(byPriority)" in html
     assert "function prioOf(t){ return Number(t.priority)||3; }" in html
-    # card and drawer both show the P<n> tag; the sheet's status tags carry it, the cost section follows
+    # card and ticket view both show the P<n> tag; in the view it is in Details, before the cost
     assert 'prioTag(t),' in html
-    drawer = html[html.index('sec("Status and next step"'):]
+    drawer = html[html.index('sec("Status",'):]
     assert drawer.index("prioTag(t)") < drawer.index("money(t.cost)")
 
 
@@ -340,39 +357,6 @@ def test_board_fits_the_window_and_long_columns_scroll_inside(web):
     # each column's tickets live in its own scroll container; the header height feeds the layout
     assert 'el("div",{class:"cards", "data-st":st})' in html
     assert 'setProperty("--hdr"' in html and "ResizeObserver" in html
-
-
-def test_release_endpoint_and_info(web, home):
-    cfg = config_mod.load("webby")
-    from koi.board import Board
-    b = Board(cfg.board_dir)
-    t = b.create("Shipped thing")
-    b.update(t.id, status="done")
-    Store(cfg.db_path).set("unreleased_tickets", json.dumps([t.id, "T-999"]))
-    info = json.loads(call(web + "/api/projects/webby")[1])["release"]
-    assert info["unreleased"] == [{"id": t.id, "title": "Shipped thing"}]
-    assert info["last_tag"] is None and info["release_branch"] == cfg.git.release_branch
-    assert info["decision"] is None and info["rules"]["release_every"] == cfg.git.release_every
-    Store(cfg.db_path).set("release_last_decision", json.dumps({"at": "2026-12-10T10:00:00+00:00", "action": "wait",
-                                                                "reason": "only docs"}))
-    info = json.loads(call(web + "/api/projects/webby")[1])["release"]
-    assert info["decision"]["reason"] == "only docs" and info["rules"]["mode"] == cfg.git.release
-    assert call(web + "/api/projects/webby/release", {"version": "nope"})[0] == 400
-    assert call(web + "/api/projects/webby/release", {}, token="bad")[0] == 403
-    assert call(web + "/api/projects/nope/release", {})[0] == 404
-    assert call(web + "/api/projects/webby/release", {"version": "1.2.3"})[0] == 200
-    req = json.loads(next((home / "state" / "requests").glob("*.json")).read_text())
-    assert req["type"] == "release" and req["project"] == "webby" and req["version"] == "1.2.3"
-
-
-def test_supervisor_release_request_reports_errors(home, tmp_path):
-    projects.init_project(make_repo(tmp_path, "rel"), "rel")
-    sup, _ = supervisor()
-    sup.tick()
-    submit_request("release", project="rel")
-    sup.tick()
-    last = json.loads(sorted((home / "state" / "requests" / "done").glob("*.json"))[-1].read_text())
-    assert last["ok"] is False and "release failed" in last["message"]
 
 
 def _blocked_ticket(web, log_lines, status="needs_human", **meta):
@@ -453,55 +437,17 @@ def test_front_end_refetches_token_once_on_403():
     html = page_source()
     assert "let TOKEN" in html and "async function refreshToken" in html
     api_src = html[html.index("async function api("):html.index("function toast(")]
-    assert api_src.count("refreshToken()") == 1 and api_src.count("fetch(path, requestOpts(body, method))") == 2
-
-
-def test_history_and_commit_detail(web, tmp_path):
-    repo = tmp_path / "repos" / "webby"
-    st, body = call(web + "/api/projects/webby/history")
-    h = json.loads(body)
-    assert st == 200 and "init" in [c["subject"] for c in h["commits"]] and h["head"] == h["commits"][0]["sha"]
-    (repo / "b.txt").write_text("x")
-    git("add", ".", cwd=repo)
-    git("commit", "-q", "-m", "second", cwd=repo)
-    h2 = json.loads(call(web + "/api/projects/webby/history")[1])
-    assert h2["commits"][0]["subject"] == "second" and h2["head"] != h["head"]
-    st, body = call(web + f"/api/projects/webby/commits/{h2['head']}")
-    d = json.loads(body)
-    assert st == 200 and d["message"] == "second" and "b.txt" in d["stat"]
-    assert call(web + "/api/projects/webby/commits/abcdef1")[0] == 404
-    assert call(web + "/api/projects/nope/history")[0] == 404
-
-
-def test_gitops_log_show(tmp_path):
-    from koi import gitops
-    empty = tmp_path / "e"
-    empty.mkdir()
-    git("init", "-q", "-b", "main", cwd=empty)
-    assert gitops.log(empty) == []
-    repo = make_repo(tmp_path, "g")
-    git("branch", "feat", cwd=repo)
-    c = gitops.log(repo)
-    assert len(c) == 1 and any("feat" in r for r in c[0]["refs"])
-    for bad in ("--output=x", "zz", "abc"):
-        with pytest.raises(ValueError):
-            gitops.show(repo, bad)
-    assert gitops.show(repo, c[0]["sha"])["message"] == "init"
-
-
-def test_page_has_history_tab(web):
-    html = call(web + "/")[1] + call(web + "/app.js")[1]
-    assert 'data-tab="history"' in html and 'id="tab-history"' in html
+    assert api_src.count("refreshToken()") == 1 and api_src.count("fetch(path, requestOpts(body))") == 2
 
 
 # ------------------------------------------------------------ disk usage (top bar)
 @pytest.fixture
 def disk(monkeypatch):
-    from koi.web import api_board, server as srv
+    from koi.web import api_board as srv
 
     monkeypatch.setitem(srv._disk_cache, "home", None)  # no walk result carried over from another test
     clock = {"now": 1000.0}
-    monkeypatch.setattr(api_board, "_clock", lambda: clock["now"])  # disk_usage reads it in api_board (T-351)
+    monkeypatch.setattr(srv, "_clock", lambda: clock["now"])
     return srv, clock
 
 
@@ -518,7 +464,6 @@ def test_overview_reports_size_of_whole_koi_home(web, home, disk):
     data = json.loads(call(web + "/api/overview")[1])
     assert data["disk"]["bytes"] == _tree_sum(home)
     assert data["disk"]["bytes"] >= 4321
-    assert data["disk"]["checked"]
 
 
 def test_disk_walk_is_cached_for_ten_minutes(web, home, disk):
@@ -539,47 +484,19 @@ def test_disk_walk_does_not_follow_symlinks_and_survives_missing_paths(home, tmp
     (home / "link").symlink_to(outside, target_is_directory=True)
     (home / "file-link").symlink_to(outside / "huge.bin")
     (home / "a.txt").write_bytes(b"a" * 7)
-    assert srv._tree_bytes(home) == _tree_sum(home)  # regular files only, symlinks skipped
-    assert srv._tree_bytes(home) < 10000 and srv._tree_bytes(home) >= 7
-    assert srv._tree_bytes(tmp_path / "does-not-exist") == 0
+    assert srv.tree_bytes(home) == _tree_sum(home)  # regular files only, symlinks skipped
+    assert srv.tree_bytes(home) < 10000 and srv.tree_bytes(home) >= 7
+    assert srv.tree_bytes(tmp_path / "does-not-exist") == 0
 
 
-def test_header_shows_size_next_to_meters(web):
+def test_footer_shows_size(web):
     html = call(web + "/")[1] + call(web + "/app.js")[1]
     assert 'id="disk"' in html and 'title="Size of ~/.koi' in html
-    assert html.index('id="meters"') < html.index('id="disk"') < html.index('id="stopall"')
+    assert html.index('<footer class="foot">') < html.index('id="disk"') < html.index("</footer>")
     assert "function bytes(n)" in html
 
 
-# ------------------------------------------------------------ history snapshot (Docker dashboard)
-def test_supervisor_writes_history_only_when_refs_change(home, tmp_path, monkeypatch):
-    from koi import paths, supervisor as supmod
-
-    repo = make_repo(tmp_path, "snap")
-    projects.init_project(repo, "snap")
-    sup, _ = supervisor()
-    monkeypatch.setattr(supmod, "HISTORY_MIN_SECONDS", 0)
-    sup.refresh_projects()
-    e = sup.engines["snap"]
-    f = paths.history_json("snap")
-    assert not f.exists()
-    assert sup.write_history(e) and f.exists()
-    data = json.loads(f.read_text())
-    assert "init" in [c["subject"] for c in data["commits"]] and data["head"] in data["details"] and data["updated"]
-    assert not sup.write_history(e)  # refs unchanged: no rewrite
-    git("tag", "v1", cwd=repo)
-    (repo / "b.txt").write_text("x")
-    git("add", ".", cwd=repo)
-    git("commit", "-q", "-m", "second", cwd=repo)
-    assert sup.write_history(e)
-    data = json.loads(f.read_text())
-    assert data["commits"][0]["subject"] == "second" and [t["name"] for t in data["tags"]] == ["v1"]
-    monkeypatch.setattr(supmod, "HISTORY_MIN_SECONDS", 3600)  # throttled even when refs change
-    git("branch", "koi/T-001-x", cwd=repo)
-    assert not sup.write_history(e)
-
-
-def test_history_tick_survives_git_failure(home, tmp_path):
+def test_tick_survives_git_failure(home, tmp_path):
     repo = make_repo(tmp_path, "broken")
     projects.init_project(repo, "broken")
     sup, _ = supervisor()
@@ -587,37 +504,6 @@ def test_history_tick_survives_git_failure(home, tmp_path):
     import shutil
     shutil.rmtree(repo)
     sup.tick()  # must not raise
-
-
-def test_dashboard_serves_snapshot_without_repo(web, home, tmp_path, monkeypatch):
-    import shutil
-    from koi import paths, supervisor as supmod
-
-    sup, _ = supervisor()
-    monkeypatch.setattr(supmod, "HISTORY_MIN_SECONDS", 0)
-    sup.refresh_projects()
-    assert call(web + "/api/projects/webby/history")[0] == 200
-    sup.write_history(sup.engines["webby"])
-    sup.write_state()
-    shutil.rmtree(tmp_path / "repos" / "webby")  # the container cannot see the repo
-    h = json.loads(call(web + "/api/projects/webby/history")[1])
-    assert h["source"] == "snapshot" and not h["stale"] and "init" in [c["subject"] for c in h["commits"]] and h["updated"]
-    st, body = call(web + f"/api/projects/webby/commits/{h['head']}")
-    assert st == 200 and json.loads(body)["sha"] == h["head"]
-    assert call(web + f"/api/projects/webby/commits/{h['head'][:7]}")[0] == 200
-    assert call(web + "/api/projects/webby/commits/abcdef1")[0] == 404
-    sup.write_state(running=False)
-    h = json.loads(call(web + "/api/projects/webby/history")[1])
-    assert h["stale"] and "start koi" in h["note"] and "--local" not in h["note"]
-    paths.history_json("webby").unlink()
-    h = json.loads(call(web + "/api/projects/webby/history")[1])
-    assert h["commits"] == [] and "Start koi" in h["note"]
-
-
-def test_no_dash_local_history_message():
-    from pathlib import Path
-    root = Path(__file__).parents[1] / "src/koi/web"
-    assert "dash --local" not in (root / "server.py").read_text() + page_source()
 
 
 def test_broken_ticket_does_not_break_dashboard(web, home):
@@ -629,55 +515,6 @@ def test_broken_ticket_does_not_break_dashboard(web, home):
     assert status == 200 and data["broken"][0]["file"] == "T-061-bad.md" and data["broken"][0]["line"] == 3
     status, body = call(web + "/api/projects/webby/tickets/T-061")
     assert status == 422 and "T-061-bad.md" in json.loads(body)["error"]
-
-
-def test_broken_unreleased_ticket_does_not_break_project_detail(web, home):
-    cfg = config_mod.load("webby")
-    from koi.board import Board
-    b = Board(cfg.board_dir)
-    t = b.create("Shipped thing")
-    b.update(t.id, status="done")
-    Store(cfg.db_path).set("unreleased_tickets", json.dumps([t.id]))
-    t.path.write_text(f"---\nid: {t.id}\ntitle: [a\nstatus: done\n---\n")
-    status, body = call(web + "/api/projects/webby")
-    assert status == 200 and json.loads(body)["release"]["unreleased"] == []
-
-
-def test_api_detect_fixture_repo_and_non_repo(web, tmp_path):
-    repo = make_repo(tmp_path, "det")
-    (repo / "Makefile").write_text("test:\n\tpytest -q\n")
-    status, text = call(web + "/api/detect", {"repo": str(repo)})
-    d = json.loads(text)
-    assert status == 200 and "error" not in d and d["base_branch"] == "main" and "verify_command" in d
-    plain = tmp_path / "plain"
-    plain.mkdir()
-    assert "error" in json.loads(call(web + "/api/detect", {"repo": str(plain)})[1])
-    assert "error" in json.loads(call(web + "/api/detect", {"repo": str(tmp_path / "missing")})[1])
-    assert call(web + "/api/detect", {"repo": str(repo)}, token="bad")[0] == 403
-
-
-def test_add_request_carries_edited_values_and_rejects_bad_runner(web, home, tmp_path):
-    repo = make_repo(tmp_path, "edited")
-    body = {"mode": "add", "repo": str(repo), "verify": "make check", "base_branch": "main",
-            "work_branch": "dev", "runner": "local"}
-    assert call(web + "/api/projects", {**body, "runner": "podman"})[0] == 400
-    for bad in ("a: b", "x\nverify_command: rm", "dev # note", "-x", "a..b"):
-        assert call(web + "/api/projects", {**body, "work_branch": bad})[0] == 400
-        assert call(web + "/api/projects", {**body, "base_branch": bad})[0] == 400
-    assert call(web + "/api/projects", body)[0] == 200
-    req = json.loads(next((home / "state" / "requests").glob("*.json")).read_text())
-    assert (req["verify"], req["work_branch"], req["runner"]) == ("make check", "dev", "local")
-
-
-def test_handle_add_project_with_and_without_extra_keys(home, tmp_path):
-    sup, _ = supervisor()
-    a, b = make_repo(tmp_path, "plainadd"), make_repo(tmp_path, "richadd")
-    sup.handle_request({"type": "add_project", "repo": str(a)})
-    sup.handle_request({"type": "add_project", "repo": str(b), "verify": 'make "x"', "base_branch": "main",
-                        "work_branch": "dev", "runner": "local"})
-    plain, rich = config_mod.load("plainadd"), config_mod.load("richadd")
-    assert plain.git.work_branch == "koi/dev" and plain.runner.kind == "docker"
-    assert rich.git.work_branch == "dev" and rich.runner.kind == "local" and rich.git.verify_command == 'make "x"'
 
 
 def test_ticket_detail_has_split_summary(web):
@@ -819,7 +656,7 @@ def _fin_sup(home, tmp_path, names=("alpha",), total=1, max_parallel=1):
 
         def merge(t, e=e):
             merged.append((e.cfg.name, t.id))
-            busy.append({"role": "resolver", "ticket_id": t.id})
+            busy.append({"role": "resolver", "ticket_id": t.id, "tool": "claude", "workdir": "/none"})
             e._unpark_merge(t.id)
         e.merge = merge
     return sup, started, merged
@@ -895,7 +732,7 @@ def test_supervisor_resolver_waits_when_global_cap_full(home, tmp_path):
     sup, started, merged = _fin_sup(home, tmp_path, names=("alpha", "beta"), total=1)
     a, b = sup.engines["alpha"], sup.engines["beta"]
     _park(a)
-    b.store.active_runs = lambda: [{"role": "programmer", "ticket_id": "T-001"}]
+    b.store.active_runs = lambda: [{"role": "programmer", "ticket_id": "T-001", "tool": "claude", "workdir": "/none"}]
     sup.schedule()
     assert merged == [] and started == []  # max_agents_total already full: the resolver does not start
 

@@ -1,16 +1,21 @@
-"""Command handlers: koi idea/ls/show/edit/retry/pause/resume/todo, and the older goal/new/why/queue/done/move/actions."""
+"""Command handlers: koi idea/ls/show/edit/retry/pause/resume, and the older goal/new/why/queue/done/move."""
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-from koi import coauthor
-from koi import human_actions
+from koi import coauthor, dropped
 from koi import ops
+from koi import person_stop
 from koi import prompt
-from koi.board import Board
+from koi import textfmt
+from koi.board import CLOSED, Board
 from koi.board import normalize_id
+from koi.store import Store
 from koi import cli
+from koi import gates
+from koi.commands import answers_cmd, drop_cmd
+from koi.views import notes as notes_view
 
 
 def _idea_flow(args) -> tuple[str, str | None, int] | None:
@@ -71,43 +76,62 @@ def cmd_new(args) -> int:
 def cmd_show(args) -> int:
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    limit = max(1, getattr(args, "limit", 5) or 5)
+    asked = getattr(args, "limit", None)  # -n is about the decisions, so it asks for the full view
+    limit = max(1, asked or 5)
     if (args.id or "").lower() == "release":
-        from koi.views.ticket import release_text
+        from koi.views.ticket import release_text, release_waiting
 
+        print(release_waiting(cfg, store, board) + "\n")
         print(release_text(store, limit))
+        return 0
+    if (args.id or "").lower() == "summary":
+        if not board.summary_path.is_file():
+            return textfmt.empty(f"No project summary yet: an agent writes {board.summary_path} during its first runs.")
+        text = board.summary_path.read_text()
+        print(text, end="" if text.endswith("\n") else "\n")
         return 0
     tid = cli._pick_ticket(args, board, "show")
     if tid is None:
         return 1
-    from koi import overhead
+    if asked is None and not getattr(args, "full", False):
+        from koi.views import ticket_card
 
-    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+        print(ticket_card.render(cfg, board, store, tid, alive=bool(cli._pid_alive())))
+        return 0
+    from koi import overhead
     from koi.views import ticket as ticket_view
 
+    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
     print(ticket_view.render(cfg, board, store, tid, decisions=limit, resolver=res and res["text"]))
     return 0
 
 
 def cmd_why(args) -> int:
+    from koi.views import why
+
+    what = (args.id or "").lower()
+    if what == "usage":  # about the whole koi: no project needed
+        try:
+            name = cli._cfg(args).name
+        except SystemExit:
+            if args.project:
+                raise
+            name = None
+        print(why.usage(name, bool(cli._pid_alive()), cli._gate_info(), cli._speed_facts()))
+        return 0
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    if (args.id or "").lower() == "release":
+    if what == "release":
         print(ops.decisions_text(store, None, max(1, args.limit), kind="release"))
         return 0
     tid = cli._pick_ticket(args, board, "why")
     if tid is None:
         return 1
     from koi import overhead
-    tid = normalize_id(tid)
-    res = overhead.ticket_resolver(store, tid, cfg.limits.max_resolver_runs)
-    from koi.views.ticket import decisions_table
-    from koi.textfmt import plain
 
-    decs = store.decisions(tid, max(1, args.limit))
-    print(decisions_table(decs) if decs else f"No decisions recorded for {tid} yet.")
-    if res:
-        print(plain(res["text"]))
+    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+    print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), cli._gate_info(), decisions=max(1, args.limit),
+                     resolver=res and res["text"]))
     return 0
 
 
@@ -126,60 +150,30 @@ def cmd_queue(args) -> int:
     return 0
 
 
+def _refused(board: Board, tid: str, status: str) -> bool:
+    """True (and says why) when `tid` is dropped, or marking it done by hand would skip its open approval gate."""
+    why = dropped.leave_refusal(t := board.get(tid)) or (gates.skip_refusal(t) if status == "done" else "")
+    if why:
+        print(f"koi: {why}", file=sys.stderr)
+    return bool(why)
+
+
+def _stops(cfg, board: Board, tid: str) -> str:
+    """What the running koi will stop after this status change, to add to the answer."""
+    return person_stop.notice(cfg, Store(cfg.db_path), board, tid, bool(cli._pid_alive(cfg)))
+
+
 def cmd_set_status(args, status: str, note: str) -> int:
     cfg = cli._cfg(args)
     board = Board.for_config(cfg)
-    tid = cli._pick_ticket(args, board, args.cmd, skip=("done",))
-    if tid is None:
+    tid = cli._pick_ticket(args, board, args.cmd, skip=CLOSED)
+    if tid is None or _refused(board, tid, status):
         return 1
     if status == "done":
         store, board = cli._stores(cfg)
-        print(ops.mark_done(cfg, store, board, tid, note))
+        print(ops.mark_done(cfg, store, board, tid, note) + _stops(cfg, board, tid))
     else:
-        print(ops.set_status(board, tid, status, note))
-    return 0
-
-
-def cmd_actions(args) -> int:
-    board = Board.for_config(cli._cfg(args))
-    if args.action in ("resolve", "apply"):
-        apply = args.action == "apply"
-        if not args.id or not args.action_id:
-            cli._missing(args.cmd, "ticket, action id")
-        try:
-            if apply:
-                t = board.get(args.id)
-                a = next((x for x in human_actions.actions(t) if str(x["id"]).upper() == args.action_id.upper()), None)
-                if a is None:
-                    raise KeyError(f"no action {args.action_id!r} on {t.id}")
-                scope, value = human_actions.check_setting(a)
-                st = a["setting"]
-                where = scope + (f" {st['name']}" if st.get("name") else "")
-                if not args.yes and not prompt.confirm(f"Set {st['key']} = {value!r} ({where}) and resolve {a['id']}?", False):
-                    print("nothing changed")
-                    return 1
-            print(ops.resolve_human_action(board, args.id, args.action_id, apply=apply))
-        except KeyError as e:
-            print(f"koi: {e.args[0]}", file=sys.stderr)
-            return 1
-        except ValueError as e:
-            print(f"koi: {e}; nothing changed", file=sys.stderr)
-            return 1
-        return 0
-    from koi import textfmt
-
-    rows = ops.open_human_actions(board)
-    if not rows:
-        return textfmt.empty("Nothing to do: no open human actions.")
-    if getattr(args, "verbose", False):
-        for t, a in rows:
-            print(textfmt.kv([("Ticket", t.id), ("Action", a["id"]), ("Blocking", "yes" if a.get("blocking") else "no"),
-                              ("What", a.get("what") or "-"), ("Why", a.get("why")), ("How", a.get("how"))]) + "\n")
-    else:
-        print(textfmt.table(["TICKET", "ACTION", "BLOCKING", "WHAT"],
-                            [(t.id, a["id"], "yes" if a.get("blocking") else "no", a.get("what", ""))
-                             for t, a in rows], flex=3))
-    print("\nDetails: koi todo -v. Done: koi todo done TICKET ACTION.", file=sys.stderr)
+        print(ops.set_status(board, tid, status, note) + _stops(cfg, board, tid))
     return 0
 
 
@@ -213,13 +207,19 @@ def cmd_move(args) -> int:
         legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
         cli._SUBS["move"].error(f"invalid status: {status!r}\nstatus is one of:\n{legend}")
-    print(ops.set_status(board, tid, status, f"moved to {status}"))
+    if status == "dropped":
+        args.id = tid
+        return drop_cmd.cmd_drop(args)
+    if _refused(board, tid, status):
+        return 1
+    print(ops.set_status(board, tid, status, f"moved to {status}") + _stops(cfg, board, tid))
     return 0
 
 
 def cmd_pause(args) -> int:
-    store, board = cli._stores(cli._cfg(args))
-    print(ops.pause(store, board, args.id))
+    cfg = cli._cfg(args)
+    store, board = cli._stores(cfg)
+    print(ops.pause(store, board, args.id) + (_stops(cfg, board, args.id) if args.id else ""))
     return 0
 
 
@@ -251,9 +251,9 @@ def cmd_idea(args) -> int:
     return 0
 
 
-# `koi ls` order: what needs you first, then closest to done; split, paused and done last.
+# `koi ls` order: what needs you first, then closest to done; split, paused, done and dropped last.
 _LS_FIRST = ("needs_human", "ready_to_merge", "testing", "review", "in_progress", "planned", "backlog")
-_LS_LAST = ("split", "paused", "done")
+_LS_LAST = ("split", "paused", "done", "dropped")
 
 
 def _ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
@@ -264,32 +264,22 @@ def _ls_rank(statuses: tuple[str, ...]) -> dict[str, int]:
 
 
 def _queue_notes(snap: dict | None) -> dict[str, str]:
-    """Ticket id -> one short note from the saved queue snapshot: running, next up, or why it waits."""
-    from koi import queue as queue_mod
+    """Ticket id -> the `note` of `koi ls --json` (its text is an interface): running, next up, or why it waits.
+    The tables show the short words of `views.notes` instead."""
+    from koi import queue as queue_mod, queue_places
 
-    notes: dict[str, str] = {}
-    if not snap:
-        return notes
-    g = queue_mod._g
-    for r in g(snap, "running", []) or []:
-        notes[str(g(r, "id"))] = f"running: {g(r, 'role') or '-'}" + (f" ({g(r, 'model')})" if g(r, "model") else "")
-    for e in g(snap, "next", []) or []:
-        notes.setdefault(str(g(e, "id")), f"next #{g(e, 'rank', '-')}")
-    for grp in g(snap, "waiting", []) or []:
-        code = str(g(grp, "code", ""))
-        for e in g(grp, "entries", []) or []:
-            tid = str(g(e, "id"))
-            if tid in notes:
-                continue
-            reason = next((r for r in g(e, "reasons", []) or [] if g(r, "code") == code), None)
-            info = queue_mod.CODES.get(code)
-            # a gate holds every ticket: its long sentence is printed once above the table, here the short title
-            text = info.title if info and info.group in ("gate", "pause") else (g(reason, "text") if reason else None)
-            if not text and info:
-                text = info.title
-            # a gate holds every ticket: its short title alone ("paused for usage"); else what it waits for
-            notes[tid] = (text or code).lower() if info and info.group in ("gate", "pause") else f"waits: {text or code}"
-    return notes
+    def text(p) -> str:
+        if p.kind == "running":
+            return f"running: {p.role or '-'}" + (f" ({p.model})" if p.model else "")
+        if p.kind == "next":
+            return f"next #{p.rank}"
+        info = queue_mod.CODES.get(p.code)
+        if info and info.group in ("gate", "pause"):  # a gate holds every ticket: its short title alone
+            return (info.title or p.code).lower()
+        own = queue_mod._g(p.reason, "text") if p.reason else None
+        return f"waits: {own or (info.title if info else '') or p.code}"
+
+    return {i: text(p) for i, p in queue_places.places(snap).items() if p.kind != "line"}
 
 
 def _csv(values) -> list[str]:
@@ -320,7 +310,7 @@ def cmd_ls(args) -> int:
         if statuses:
             if t.status not in statuses:
                 continue
-        elif t.status == "done" and not args.all:
+        elif t.status in CLOSED and not args.all:
             continue
         if prios and t.priority not in prios:
             continue
@@ -335,29 +325,38 @@ def cmd_ls(args) -> int:
         print("\n".join(t.id for t in rows))
         return 0
     snap = queue_mod.load(store)
-    notes = _queue_notes(snap)
     if args.json:
+        notes = answers_cmd.with_waits(_queue_notes(snap), rows)
         print(json.dumps([{"id": t.id, "status": t.status, "priority": t.priority, "kind": t.kind,
                            "title": t.title, "parent": t.meta.get("parent"), "note": notes.get(t.id, "")}
                           for t in rows], indent=2))
         return 0
-    from koi import textfmt
-
     if not rows:
         return textfmt.empty("No tickets" + (" match." if statuses or prios or args.bug or parent else "."))
-    print(textfmt.table(["ID", "STATUS", "P", "KIND", "TITLE", "NOTE"],
-                        [(t.id, t.status, t.priority, t.kind, t.title, notes.get(t.id, "")) for t in rows],
-                        flex=4, right=[2]))
+    print(_ls_table(rows, notes_view.of(snap, rows, bool(cli._pid_alive(cfg))), store))
     return 0
+
+
+def _ls_table(rows: list, notes: dict, store: Store) -> str:
+    """The title last with all the room that is left; kind and cost only on a wide terminal (docs/glance.md)."""
+    uni, wide = textfmt.symbols(), textfmt.width() >= notes_view.WIDE
+    heads = ["ID", "P", *(["KIND"] if wide else []), "STAGE", "NOW", *(["COST"] if wide else []), "TITLE"]
+    body = []
+    for t in rows:
+        cost = store.cost_for_ticket(t.id) if wide else 0
+        note = notes[t.id].text(uni) if t.id in notes else "-"
+        body.append((t.id, t.priority, *([t.kind] if wide else []), notes_view.stage(t.status), note,
+                     *([textfmt.usd(cost) if cost else "-"] if wide else []), t.title))
+    return textfmt.table(heads, body, flex=len(heads) - 1, shrink=[heads.index("NOW")], right=[1, 5] if wide else [1])
 
 
 def cmd_edit(args) -> int:
     """`koi edit ID`: priority, kind, title and status in one command (the dashboard's ticket actions)."""
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
-    if args.priority is None and args.kind is None and args.title is None and args.status is None:
+    if args.priority is None and args.kind is None and args.title is None and args.status is None and args.without is None:
         if not prompt.interactive(args):
-            cli._SUBS["edit"].error("say what to change: --priority N, --kind K, --title T or --status S")
+            cli._SUBS["edit"].error("say what to change: --priority N, --kind K, --title T, --without T-3 or --status S")
         args.status = None
         return cmd_move(args)
     tid = cli._pick_ticket(args, board, "edit")
@@ -376,6 +375,8 @@ def cmd_edit(args) -> int:
         legend = "\n".join(f"  {s:<14} {titles.get(s) or cli.CHOICE_HELP['move']['status'].get(s, '')}".rstrip()
                            for s in board.statuses)
         cli._SUBS["edit"].error(f"invalid status: {args.status!r}\nstatus is one of:\n{legend}")
+    if args.status is not None and _refused(board, t.id, args.status):
+        return 1  # before any other change: a refused command changes nothing
     if args.title is not None:
         title = " ".join(args.title.split())
         if not title:
@@ -386,9 +387,14 @@ def cmd_edit(args) -> int:
         print(ops.set_priority(board, t.id, args.priority))
     if args.kind is not None:
         print(ops.set_kind(board, t.id, args.kind))
+    if args.without is not None and drop_cmd.without(board, t.id, args.without):
+        return 1
+    if args.status == "dropped":
+        args.id = t.id
+        return drop_cmd.cmd_drop(args)
     if args.status is not None:
         if args.status == "done":
-            print(ops.mark_done(cfg, store, board, t.id, "marked done"))
+            print(ops.mark_done(cfg, store, board, t.id, "marked done") + _stops(cfg, board, t.id))
         else:
-            print(ops.set_status(board, t.id, args.status, f"moved to {args.status}"))
+            print(ops.set_status(board, t.id, args.status, f"moved to {args.status}") + _stops(cfg, board, t.id))
     return 0

@@ -16,10 +16,9 @@ STATIC = Path(__file__).resolve().parent / "static"
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, message: str, errors: list[str] | None = None):
+    def __init__(self, status: int, message: str):
         super().__init__(message)
         self.status = status
-        self.errors = errors
 
 
 def _now() -> dt.datetime:
@@ -38,16 +37,21 @@ def _pid_alive(pid) -> bool:
     return True
 
 
+def is_fresh(sup: dict) -> bool:
+    """Whether the supervisor wrote its part of state.json in the last minute."""
+    try:
+        return _now() - dt.datetime.fromisoformat(sup.get("updated")) < dt.timedelta(seconds=60)
+    except (TypeError, ValueError):
+        return False
+
+
 def read_state() -> dict:
     try:
         data = json.loads(state_path().read_text())
     except (OSError, json.JSONDecodeError):
         return {"supervisor": {"running": False}, "projects": {}}
     sup = data.get("supervisor") or {}
-    try:
-        fresh = _now() - dt.datetime.fromisoformat(sup.get("updated")) < dt.timedelta(seconds=60)
-    except (TypeError, ValueError):
-        fresh = False
+    fresh = is_fresh(sup)
     running = bool(sup.get("running"))
     sup["running"] = running and fresh
     if running and not fresh and _pid_alive(sup.get("pid")):

@@ -3,6 +3,242 @@
 ## Unreleased
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
+- Internal: `yamledit.py` is split into `envedit.py` (.env text) and `filewrite.py` (atomic writes, backups), and the release rules of `release.py` moved to `release_decide.py`; the old modules re-export every name. No change in behaviour (T-514).
+- Internal: `supervisor.py` is split into `supervisor_parts/` (`scheduling.py`, `state_file.py`, `restart.py`); `supervisor` stays the module callers import. No change in behaviour (T-509).
+- Telegram's `/status`, `/usage`, `/digest` and `koi digest` answer in short lines, the fact first, then the number. `/status` shows state, agents, usage, what runs, how many wait for what and what needs you with its command; ticket lists, decisions, events and the full texts stay in `/show`, `/why` and `koi why` (T-492).
+
+## v0.13.0 (2026-12-25)
+
+- T-512: `doctor.py` is split into `runner_doctor.py`, `project_doctor.py` and `skills_doctor.py`; no behaviour change.
+- New agent tool `gemini`: Google's Gemini CLI runs a project, a stage (`koi workflow edit --stage ID --tool gemini`) or the fallback, logged in with `GEMINI_API_KEY` or your Google login. `koi system image build --tools claude,gemini` adds it to the image; `koi doctor`, `koi logs` and the dashboard know it. On a machine with only `gemini`, new projects now use it. Tokens are recorded, cost is 0; MCP stages are refused. Not yet tried with a real account (T-506).
+- `koi status`, `koi ls` and `koi show` stay within the terminal width when a title has wide characters (CJK, emoji). A new test guards the short output of `docs/glance.md`, and the designer agent's prompt asks for short statuses (T-494).
+- Internal: `config.py` is split into `config_sections.py`, `config_builders.py`, `config_secrets.py` and `config_template.py`; `config` stays the module callers import. No change in behaviour (T-508).
+- New agent tool `copilot`: the GitHub Copilot CLI runs a project, a stage (`koi workflow edit --stage ID --tool copilot`) or the fallback, with `COPILOT_GITHUB_TOKEN` as its only login. `koi system image build --tools claude,copilot` adds it to the image; `koi doctor`, `koi logs` and the dashboard know it. Runs use your plan's premium requests and are recorded at cost 0; MCP stages are refused. Not yet tried with a real account (T-505).
+
+- Internal: `brain.py` and `brainsplit.py` are split: the rules of a note are in `brain_rules.py`, the append-only notes in `brain_log.py`, reading a note for a split in `brainparse.py`; `brain` and `brainsplit` stay the modules callers import. No change in behaviour (T-513).
+
+- Telegram messages koi sends by itself are one short line, for example `✓ T-049 merged · $1.20` or `‖ paused · session 90% · until 22:40`, with what to do on a second line. Questions stay whole, and `koi logs --events` keeps every full sentence (T-493).
+- `koi ls --queue`, `koi doctor` and `koi job ls` show short words: one row per wait reason with every ticket id, doctor problems first with each fix whole on its own line (`koi doctor -a` lists passed checks), and jobs as name, state, last and next run (details in `koi job show NAME`) (T-490).
+## v0.12.12 (2026-12-24)
+
+- `koi config ls` and `koi models` show only what matters: changed or detected settings, and the picks in short; `-a` shows everything (T-489).
+- Run folders no longer grow forever: the new daily job `run_cleanup` (`koi job ls`) deletes the prompt folder of runs of closed tickets after 3 days, compresses their transcripts after 7 days (`koi logs` and the dashboard read them as before) and deletes the folder of every ended run after `runs.keep_days` days. The default is 90, and the first cleanup runs right after the update: set `koi config set runs.keep_days 0` before it to keep old folders. Costs and statistics stay. `koi doctor` shows the size of the runs folder (T-400).
+- Internal: `gitops.py` is split into `gitcore.py`, `gitworkspace.py`, `gitremote.py` and `gitmerge.py`; `gitops` stays the one module callers import. No change in behaviour (T-511).
+- Internal: `settings.py` is split into `settings_schema.py`, `settings_sections.py`, `settings_registry.py`, `settings_values.py` and `settings_text.py`; `settings` stays the one module callers import. No change in behaviour (T-507).
+
+## v0.12.11 (2026-12-24)
+
+- Phone: a paired phone whose browser dropped the login signs in again with a 6-digit code from the computer (the Phone button, `koi status`) or Telegram, no new pairing. A link from another site no longer ends on the pairing page, the page says which browsers forget the login, koi can be added to the Home Screen, and Docker addresses are no longer offered (T-296).
+- `koi logs` and the dashboard's run view show what an agent thought before it acted, as short `Thinking: ...` lines. `koi logs RUN --full` and **details** in the dashboard show the whole thought. koi now asks Claude for its thinking summaries, so this works for runs started from this version on (T-394).
+
+## v0.12.10 (2026-12-24)
+
+- Dashboard: the board's Done column shows every closed ticket, the last closed first, and loads more as you scroll or use the keyboard. Dropped tickets are in it too, with the tag `dropped` and the reason; the Dropped column, **Show dropped tickets** and "Show latest 12" are gone (T-180).
+
+- Dashboard on a phone: the top bar is one slim row that gets slimmer as you scroll, with the project, a status mark and your session and week usage. Pause, Stop all, Phone, kAI, the theme and the usage bars with short reset times (`resets 20:00`, `resets Tue`) are behind **⋯**. Board cards show their tags side by side. The Phone dialog shows the LAN address phones can open instead of the address inside Docker (T-295).
+
+## v0.12.9 (2026-12-24)
+
+- Work without AI has one plain label on board cards, in the ticket view, the Queue tab, `koi status`, `koi ls` and `koi show`: `full tests · no AI · 4 min`, `merge tests`, `resolving conflicts (rules)`, `refreshing branch`, `command stage: lint`. A card that waits says for what: `waiting · paced`, `waiting for a free slot` (T-272).
+## v0.12.8 (2026-12-24)
+
+- The model reason of a run says what escalated it: `escalated: sonnet → opus after 2 rejections (last: reviewer haiku, run 727)`. One rejection, a rebase or a continued run no longer moves a learned or explored cheaper model up to the default one: `models.escalate_after` counts for it too. `koi cost` and `koi models` count opus runs by cause, and `koi models` shows the reason of the newest escalated run per role (T-205).
+
+## v0.12.7 (2026-12-24)
+- Drop a ticket you will not do: `koi drop T-x --reason "…"` or **Drop this ticket** in the ticket view. Its agent stops, it leaves the board and counts nowhere as done; its log and runs stay, its branch becomes the git tag `dropped/T-x`, and `koi undrop T-x` puts it back in Ideas. A split ticket can take its open parts along. Tickets that depend on a dropped one show in Needs you; `koi edit T-y --without T-x` lets them go on (T-201).
+
+## v0.12.6 (2026-12-24)
+
+- Dashboard: a new person can send an idea, answer, approve and see the result with the keyboard alone, without AI. Fixed on the way: a kAI panel that cannot open closes itself, questions are no longer called "Stuck", the keyboard stays in Needs you after an answer, hints are readable in the dark look, "Show latest 12" stays at the top of the Done column, and times and stage names have one format. The page script is 28% smaller than in v0.10.50 (122,600 of 170,604 bytes) and docs/dashboard.md is short (T-484).
+
+- Watch live: the dashboard and `koi logs` show a run as plain sentences: the agent's own words first, its steps below (`Ran the tests: 812 passed, 2 failed`), errors with one line why, and a header with the phase, time, cost and model. **Raw** and `koi logs --raw` show the old output (T-199).
+- Dashboard: ticket text, handoffs, `.md` proof files and questions show markdown formatted (headings, lists, checkboxes, tables, code, links) instead of raw text (T-189).
+
+## v0.12.5 (2026-12-24)
+
+- Needs you says for each item what it blocks: other tickets, a split parent, the next release, only its own ticket or nothing. What blocks most comes first, with one line on what to do, in the dashboard, `koi todo`, `koi status` and Telegram. The BLOCKING column of `koi todo` is now BLOCKS (T-188).
+- Dashboard: the server answers only what Home, the Board, the ticket view, kAI and the Phone dialog use. The endpoints for settings, workflow, roles, skills, MCP, models, overhead, history, jobs, sweeps, decisions, release and repo detection are gone (404): use the `koi` commands. Adding an existing repository through `POST /api/projects` answers 400 and names `koi project add PATH`. The phone switch has its own `POST /api/lan`, on the computer koi runs on only. koi no longer writes `history.json` for the dashboard (T-483).
+- Dashboard: the Speed panel, pause line, health alerts and Queue show bars and short words; sentences and settings sit behind a closed "why" (T-491).
+- `koi show T-x` is now a short card: stage, why it waits, cost and the next step. `koi show T-x --full` (or `-n N`) prints everything as before. `koi why T-x` starts with the full reason and the setting that changes it, and `koi why usage` explains how many agents koi runs (T-488).
+- Dashboard: only Home, the Board, the ticket view, kAI and the Phone dialog remain. The old pages (Runs, History, Release, Models, Settings, Workflow, MCP, Maintenance, Project summary) are gone; each action has a `koi` command (table in docs/dashboard.md), old bookmarks open Home or the Board, and the speed panel shows the command for each setting with a Copy button (T-482).
+- `koi status`, `koi ls` and `koi usage` have a new look you can read in a few seconds: usage as bars, one short word on why a ticket waits, the reason koi is slowed only once, and every problem with its command. The new `koi logs --events` shows every event with its whole text; `koi status` keeps only those that matter to you. `koi ls --json` and `-q` are unchanged (T-487).
+- Tables in the terminal always fit its width: long text in any column wraps or is cut, ids and numbers stay whole. `--json` output has short words for why something waits (`short`, `word`) and an `ok`, `slow` or `stop` state per usage window; all old fields are unchanged (T-486).
+
+## v0.12.4 (2026-12-24)
+
+- Dashboard: "What do you want to build?" creates the project, files the idea and opens kAI in setup mode for it. Without Docker or a Claude login the project is still created and the page says what happened; a taken name keeps your text (T-479).
+- Dashboard: the Board, Dependencies and Queue tabs have the new, cleaner look; a board card leads with the title and one line on why it waits; the dependency graph and queue use the whole width and wrap long text.
+- Dashboard: the ticket view shows one sentence on where a ticket is and why it waits, what it needs from you, the proof and the actions; everything else is behind **Details**. Focus now moves into the view when it opens.
+
+- Weekly architecture review: once a week one strong-model run (new role `architect`) looks at the whole code for things built twice, rules applied in only one of two places and growing files, and files at most one cleanup ticket; it may also propose house rules. **It uses tokens.** The first one runs a week after this update; `koi job run architecture_review` starts one now, `koi config set architecture_review.enabled false` turns it off (docs/routines.md#weekly-architecture-review) (T-474).
+
+## v0.12.3 (2026-12-24)
+
+- Everything the old dashboard pages do now has a command that needs no editor: `koi workflow set --from FILE` and `koi workflow show --yaml`, `koi role show NAME` and `koi role set NAME --from FILE` (`-` = standard input), `koi logs --list`, `koi show summary`; `koi show release` also lists the tickets that wait for a release. kAI can use them all (T-476).
+- Dashboard: Home is now an idea box, "Needs you" (answered in place), Now, Next and Done today with proof pictures, and a "New project" question. The digest, agent, decision, project, test sweep and "What happened" cards and "Add an existing repository" left Home: use `koi digest`, `koi show`, `koi job show`, `koi project ls` and `koi project add`.
+
+- Agents can propose house rules (`house_rules_proposed` in `result.json`) when they see the same mistake in several places. A proposal is a `RULES` row in `koi todo`, `koi status` and the dashboard, with one notification; `koi todo apply RULES NAME` accepts it and `koi todo done RULES NAME` dismisses it for good. Nothing becomes a rule without your yes (docs/roles.md#house-rules) (T-472).
+- README quick start and docs/getting-started.md show the first run with Claude, Codex and your own model side by side, and say that only kAI needs Claude. A new end-to-end test plays a newcomer with only codex and one with only claude, from `install.sh` to a done ticket (T-504).
+- `koi system tool` (run by `install.sh`) creates `~/.koi/config/secrets.env` when it is missing, so the login step it prints names a file that exists before the first project (T-504).
+- Dashboard: *Add an existing repository* and *New project* ask which AI tool the project uses, with the one found on the machine koi runs on chosen, also when the dashboard runs in Docker; local-ai asks for its model and server address (T-503).
+- Dashboard: new top bar (project, status sentence, usage, pause/resume, stop, Phone, Board, kAI, theme) instead of the side navigation; Home and Board are the places and use the full width; phone pairing moved to a Phone dialog; Activity, Insights and Settings are under "Old pages" (T-477).
+- Internal: a scan without AI that lists often changed files, files growing past the size limit and functions that look built twice (`koi.archscan`), as a starting point for a coming weekly architecture review; nothing runs it yet (T-473).
+- `install.sh` asks which AI tool you use (claude, codex or local-ai; the one found on the machine is the default), builds the agent image with it and shows its login step. Without a question: `KOI_TOOLS=codex,claude` or `curl ... | sh -s -- --tool codex`. The new command `koi system tool` shows or changes the choice. Upgrades ask nothing on a machine with a saved choice or projects, and the image keeps its tools (T-502).
+- `koi init`, `koi project add` and `koi project new` ask which AI tool the project uses (claude, codex or local-ai; the one found on this machine is the default) and save it. New flags `--tool`, `--local-model` and `--local-url`, and a machine-wide setting `new_project_tool`. A project on another tool is set up without kAI unless a Claude credential is already set. Existing projects keep their tool (T-500).
+- House rules per project: `koi rule add NAME "TEXT"` (also `ls`, `edit`, `rm`) keeps a short list of rules every change must follow. Every agent reads them, and the reviewer sends a change that breaks one back with the rule's name in the ticket log (docs/roles.md#house-rules) (T-471).
+- `koi doctor` and the NEXT STEPS of `koi init` check and name only the AI tools the project uses: a codex or local-ai project gets no Claude warnings and is told how to log in to, install or start its own tool. A missing CLI or login of the project's own tool now fails the doctor (T-501).
+
+## v0.12.2 (2026-12-24)
+
+- Wording: help, settings help and docs say AI tool / agent / model where the text is not about Claude; a failed login of a run on another tool (codex, local-ai) names that tool (T-433).
+
+## v0.12.1 (2026-12-24)
+- One agent per file in new projects: `limits.max_same_file` now starts at 1, so tickets run in parallel only when they touch different files, and `koi ls` says which file a ticket waits for and who has it (`waits: src/a.py (T-003 has it first)`). In every project a ticket in Merging now keeps its files until it has merged (with `git.auto_merge: false`: until you merge it), and tickets linked with `ships_with` never wait for each other. Existing projects keep their limit (3 unless set); opt in with `koi config set limits.max_same_file 1` (T-389).
+
+## v0.12.0 (2026-12-24)
+
+- Approved design of an at-a-glance look (symbols, bars, short words) in docs/glance.md; no output changes yet (T-485).
+- Stronger models where code is written and reviewed: builder, programmer and reviewer now run medium and large tickets on the large tier (opus), and learning no longer moves them to a cheaper model. This costs more; `koi models` shows the expected change per week. New setting `models.quality_bias`: `quality` (default), `balanced` (only large tickets) or `cost` (as before). A tier you set in `models.routing` still wins (T-388).
+- New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). koi checks and shows it but does not fetch yet. Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
+- Data from other machines (`data.remote`): `koi job ls|show|run data-<source>` shows when each source was fetched and fetches it now. A failed fetch sends one message and is a `DATA F-<source>` row in `koi todo`, `koi status` and the dashboard (Fetch again, Dismiss), and `koi doctor` warns about failed or old fetches, copies that are too large, and `ssh` without `BatchMode=yes` (docs/data.md) (T-498).
+
+## v0.11.1 (2026-12-24)
+- Every ticket in Needs you now shows in `koi todo` (also `-v` and the new `--json`), `koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you, with the reason (an agent's question, too many failures, a conflict, a used-up budget) and the command that lets it go on, mostly `koi retry T-3 --note "your answer"`. Before, `koi todo` and `koi status` could say that nothing needs you while a ticket waited. All places use one list, so their counts are the same; the count now also includes questions that go on with their default, and DATA rows (T-499).
+
+
+## v0.11.0 (2026-12-24)
+
+
+- Pictures in the kAI panel: click (or tap) the path of an agent's screenshot and it opens over the page, with the other pictures of that run one arrow key away.
+
+- koi fetches the data of `data.remote` on your machine (first right after you add it, then every `every_hours`) and gives each agent run its own copy in `data/<name>`. Agents never get the command or your keys, and never wait for a fetch; a failed fetch keeps the last good copy (docs/data.md) (T-497).
+
+- New setting `data.remote`: how to fetch a copy of data from another machine, for example over ssh (docs/data.md). Only you can set it, with `koi config edit`; agents and the dashboard cannot. `koi config ls` and the dashboard now list the `runner.mount*` settings under Data (T-496).
+- Knowledge sources: agents can read notes from outside the repo first, e.g. the brief and decision log of an Obsidian vault (`knowledge.sources`, docs/knowledge.md). Each run gets its own copy of the text notes, so the originals never change; dotfiles, `.env` files, other file types and links are left out. `koi doctor` warns about missing or refused sources, and `koi config set` now writes lists inside a mapping (T-495).
+
+## v0.10.51 (2026-12-23)
+
+
+- Closing or pausing a ticket (also `koi edit --status needs_human` and the like, from the CLI, the dashboard, Telegram or kAI) now stops its running agent, command, full check or merge tests within a tick or two. The work so far is kept, no failed attempt counts, and the run says why, e.g. `stopped: the ticket was closed` (T-469).
+
+- Releases (manual, automatic and hotfix) work in projects without a CHANGELOG.md: the notes come from the ticket titles and no file is created. With the default `git.release: auto` such a project now releases by itself.
+
+## v0.10.50 (2026-12-23)
+
+- Checks, merges, branch updates, command stages, deploys and idle jobs now show as running: in `koi ls --queue` and the dashboard Queue (counted apart from the agents, e.g. `2 of 2, 1 check, 1 merge`), as a blue `no AI` badge on the board card, and in the notes of `koi status` and `koi ls` (T-441).
+
+## v0.10.49 (2026-12-23)
+
+- Dashboard: Approve or Answer a ticket that waits for your OK next to its screenshots, and Try again or Dismiss a failed deploy (T-466).
+- koi keeps the agent tools in the agent image up to date (Claude Code, codex): the weekly job `tool_update` builds an image with the newest versions, checks that every tool starts and every Claude model answers, and only then uses it. Running agents are not touched. A failed update keeps the old image and is a `TOOLS` item in `koi todo`. `koi doctor` shows the versions and whether newer ones exist. This is on by default; `runner.tool_versions: pinned` keeps the versions koi ships, and `runner.tool_check_paid` allows the test prompts where they cost money (docs/executors.md).
+- Deploys are jobs: `koi job ls|show|run deploy-<env>` lists and retries them, and a failed deploy is a `DEPLOY` item in `koi todo` and `koi status`.
+
+- Approval gates can be handled from the terminal: `koi todo` lists them, `koi todo show|done|answer T-12 G1` shows, approves or sends back; `koi status`, `ls`, `show`, Telegram `/status`, `koi doctor` and `koi config ls` show them, and `koi done` / `/done` refuse to skip an open gate (T-465).
+- T-461: koi runs the deploys in `commands.deploy` on your machine: after a merge, after a release, then the health check. It tells you when one fails and never tries the same commit again by itself. New settings never deploy what is already there. Environments you set before this version are live now, from the next merge or release on (docs/deploy.md).
+- T-464: a workflow stage of `kind: approve` holds a ticket until you say OK or answer what to change, with a checklist and `when: all | design`. The new preset `design` is `lean` plus that stop for design work. The commands that answer (`koi todo done` and `koi todo answer`) come with the next ticket (docs/workflow.md#approval-gates).
+
+## v0.10.48 (2026-12-23)
+- koi says that it is slowing down also while every agent slot is busy, not "Full speed".
+- The usage kept for you (`billing.reserve_for_me`) is now also kept from running agents: at that line koi stops them, saves their work and goes on after the reset. Before, it only started no new ones.
+
+## v0.10.47 (2026-12-23)
+- The dashboard's speed panel shows your usage windows also while every agent slot is busy.
+
+## v0.10.46 (2026-12-23)
+- `koi doctor` and `koi status` no longer warn about runs of roles your workflow no longer starts (for example `planner` on the lean workflow); such a warning could never clear.
+
+## v0.10.45 (2026-12-23)
+- After a Claude usage reset koi goes on by itself: while it waits for usage it looks again, and once an hour it asks Claude for the real numbers with one tiny request, because `/usage` can go on showing the old ones. `koi resume --force` does that at once, and `koi usage` shows the corrected numbers.
+- T-460: describe a project's deploy environments under `commands.deploy` (command, when, health check). koi checks and shows them (`koi config ls`, dashboard, `koi doctor`) but does not run deploys yet. Only you can set them: agents' proposals and the dashboard are refused (docs/deploy.md).
+
+## v0.10.44 (2026-12-23)
+- kAI in the dashboard: Ctrl+click (Cmd on a Mac) opens a link, also one that runs over several lines.
+
+## v0.10.43 (2026-12-23)
+- kAI opens without a Claude token: Claude Code asks you to log in. `/login` in kAI also replaces the token koi passes in. Agents still need the token.
+- kAI: Claude Code features that were switched off (`/feedback`, release notes, and `/buddy` after `/login`) are on; like Claude Code itself, kAI now sends Anthropic usage statistics and error reports. Agents still do not.
+- kAI in the dashboard: "c to copy" copies to your clipboard.
+
+## v0.10.42 (2026-12-23)
+- A project whose settings or repository are deleted while koi runs is left out; it no longer stops the other projects or koi's own restart.
+- `koi doctor` no longer reports kAI's own folder as unknown.
+
+## v0.10.41 (2026-12-23)
+- kAI: bigger text in the dashboard panel (17 px, 13 px on phones); the last line is no longer cut off; the bar at the bottom only shows with several chats; tmux keys that opened a plain shell or split the window are off.
+
+## v0.10.40 (2026-12-23)
+- kAI: `/exit` now really leaves: your terminal is back at its shell, or the dashboard panel closes, and opening kAI again continues the chat. Before, it only offered to press Enter to start kAI again.
+
+## v0.10.39 (2026-12-23)
+- Merges are tested faster: the tests related to a change now use all test cores (they ran on one, up to 6 minutes before a 2-minute full run), and are skipped as a separate step when more than 10 test files are related.
+- T-432: only claude runs wait for the Claude usage gate. Projects that use only codex or a local tool never read or pause on it; `tool_limits.<tool>.runs_per_day` caps every other tool, and a usage limit hit by codex holds codex only. In a project that mixes tools, pause sentences name Claude ("Paused: Claude week usage ahead of pace").
+
+## v0.10.38 (2026-12-23)
+- Fix local AI runs: `local.wire_api` is now `responses` by default, because current Codex CLI versions refuse `chat` and every local-ai run failed. Set `chat` only with an old `CODEX_VERSION`.
+
+- Dashboard: a **kAI** button (Ctrl+Shift+K) opens a terminal with kAI on the right of every page; the dashboard image is now rebuilt when only script, style, font or shell files change (T-455).
+
+## v0.10.37 (2026-12-23)
+- T-454: the dashboard server can start kAI, show its state and connect a browser to its terminal (`GET /api/kai`, `POST /api/kai/open`, WebSocket `/api/kai/ws`); the panel that uses it comes next. Only the dashboard's own page can open the terminal, on this computer or on a paired device, and revoking a device cuts its open terminals within seconds (docs/dashboard.md, "Who can open kAI's terminal").
+- Agents may read their ticket folder and write their result folder without being refused: Claude is now told about both (`--add-dir`). Before, reviewers and planners lost turns on it in most runs.
+- Dashboard: koi health alerts are one closed line above the board (open it to read them), so tickets keep the space. Telegram that was never set up is no longer an alert.
+- T-431: model tiers per agent tool: `models.tools.<tool>.small|medium|large` names the models of codex (and local-ai), so routing, escalation, stage models and fallback runs pick a model of the tool that runs. A tier without a name uses the tool's own default (shown as `codex default`). `models.small|medium|large` stay the Claude models. A stage, ticket or role `model: large` means the large tier of its tool, and model and turn-cap learning is kept per tool and is off for a tool whose three tiers are not different models (docs/settings.md).
+
+## v0.10.36 (2026-12-23)
+- Merging is much simpler and cannot lose work: one merge at a time, and a solved conflict is saved in the ticket's branch at once, so a restart, failed tests or another merge never causes the same conflict to be solved twice. When tests fail after a solved conflict, the builder continues from that branch.
+- T-409: answer the planner's questions in the dashboard: each open question is a row in Needs you and in the ticket view, with a text box that starts with the proposed answer (Answer, Use default) or Yes and No buttons. Held tickets say "waits for your answer since …" on the board. API: `GET /api/questions`, `POST /api/questions/<ticket>/<id>/answer` (docs/dashboard.md).
+- T-430: `koi doctor` checks your local AI server when a project uses `local-ai`: it answers, `local.model` is there, agent containers can reach it, and a tiny prompt gets a reply; each problem comes with its fix. New guide for Ollama, model choice and other servers (docs/local-ai.md).
+
+## v0.10.35 (2026-12-23)
+- Merging blames nobody without a reason: merge tests that time out run again (after 3 timeouts you are asked) instead of sending the ticket back to a builder, and tests that fail on any merge run once more, alone, before the ticket goes back.
+- koi waits up to 10 minutes for running merge tests before it restarts on a new version of itself, so they do not start over.
+- A ticket that becomes ready, or that is next after another merge landed, starts merging at the next tick instead of within 5 minutes.
+- Test sweeps run in parallel on `limits.verify_cpus`, wait while a merge is being tested, and a sweep that times out is no longer recorded as failing tests.
+
+## v0.10.34 (2026-12-23)
+- T-453: kAI's container runs a terminal server: a WebSocket on the unix socket `/run/koi-kai/term.sock` that attaches to the tmux session `kai`, for the dashboard panel that comes next. No network port is opened (docs/kai.md, "Terminal server").
+- Fixed: `koi release`, `koi brain`, `koi jobs` and the dashboard's jobs view could delete the checkout of a merge while koi was testing it, so its tests failed with "file not found" and the resolved conflict was thrown away.
+- When the whole test suite has to run again after an unreliable test, it runs in parallel like the first time.
+
+## v0.10.33 (2026-12-23)
+- Merge conflicts finish much sooner. Conflicts in documents (`.md`, `.rst`, `.adoc`) where both sides' changes fit together are merged by plain code, without an AI agent, even inside one long line. When tests fail after a conflict was resolved, koi runs the failed tests once more before it throws the resolution away. The conflict resolver no longer runs the whole test suite that koi runs again right after it, and a conflicted ticket gets the next free agent slot as soon as the merge before it landed.
+- T-429: new agent tool `local-ai`: runs agents on your own OpenAI-compatible server (Ollama, llama.cpp, LM Studio, vLLM) through the Codex CLI, as the main `tool`, the `fallback_tool` while Claude is paused, or the tool of chosen stages. Set `local.model` (and `local.base_url`, `local.wire_api`); runs cost 0, never wait for the Claude usage gate and stop at `tool_limits.local-ai.runs_per_day`. Agent containers now reach the host as `host.docker.internal` on Linux too. `tool_limits` now also counts and stops fallback runs, and the merge-conflict resolver of a project on codex or local-ai follows that tool's caps instead of Claude's usage (docs/executors.md).
+- T-408: answer planner questions in the terminal: `koi todo` lists them with their default, `koi todo answer T-3 Q1 "…"` stores an answer (without text it asks; Enter takes the default) and `--defaults` takes every default. `koi ls` and `koi status` show `waits for your answer since …`, and `koi cost --overhead` shows how often the planner asks, with re-plans and bounces before and after (docs/cli.md).
+
+## v0.10.32 (2026-12-23)
+- T-393: thinking effort per role and ticket size (`models.effort.<role>.<complexity>`, passed to Claude as `--effort`). By default small tickets and testers think at `low`, large ideas and bugs at `high` for planner and builder, everything else at Claude's own level. Runs record their effort; `koi models` and the dashboard's Models view compare success, sent-back runs, cost and tokens per level and suggest changes (docs/workflow.md).
+- T-407: the planner works alone by default: it interviews itself, writes its guesses as assumptions into the ticket and goes on. Only a question where a wrong guess is costly or permanent makes that one ticket wait for you, with one notification (it says how to answer: `koi retry T-3 --note "…"`) and no timeout. An answer that differs from the default sends the ticket back to the planner, or files a follow-up ticket when the work is already done (docs/workflow.md).
+- T-456: `koi init` in a terminal registers the repository with what koi detects and opens kAI, which sets up the rest with you in a chat; it also works for empty repositories (first "project skeleton" ticket), offers `git init` in an empty folder, and points to `koi chat` when the repository is already a project. Without Docker or a Claude login it says why and asks the questions as before; `koi init --yes` uses detection only, no AI (docs/getting-started.md, docs/kai.md). Also fixed: a folder name with `: `, ` #` or a line break no longer breaks the project's settings file.
+- T-458: fixed a false "Docker cannot start containers" alert after koi restarted itself during merge tests. koi now stops its own test containers (merge tests, full checks, sweeps) when it stops or restarts, removes a leftover one before the same job starts, and never treats a taken container name as a broken Docker. Container names now include the project and koi install, so two projects with the same ticket or run number no longer collide.
+- T-451: the `koi-kai` container for kAI (nothing opens it yet): Claude Code in tmux with `~/.koi` (writable) and every project's repository (read-only), `.env` files and their backups hidden, and a guard that stops the container when a hidden file under `~/.koi` can be read. `koi down` stops it; `koi system uninstall` also removes its image and volume. The dashboard container is recreated once: it now shares the docker volume `koi-kai-run` (docs/kai.md).
+- T-452: `koi chat` opens kAI, the assistant for using koi, in your terminal: it starts the `koi-kai` container when needed and connects to its session (Ctrl-b, then d leaves without stopping it). Inside the container the `koi` command shows whether koi really runs, refuses commands that need your computer and prints what to run there, and shows secrets as hidden instead of missing (docs/kai.md).
+- T-451: the `koi-kai` container for kAI: Claude Code in tmux with `~/.koi` (writable) and every project's repository (read-only), `.env` files and their backups hidden, and a guard that stops the container when a hidden file under `~/.koi` can be read. `koi down` stops it; `koi system uninstall` also removes its image and volume. The dashboard container is recreated once: it now shares the docker volume `koi-kai-run` (docs/kai.md).
+
+## v0.10.31 (2026-12-23)
+- T-457: a ticket moves to Building as soon as a role that writes code starts on it from Ideas (the `lean` workflow's builder, or a custom workflow), so the board, `koi ls`, `koi status`, the queue and Telegram agree; a planner's ticket stays in Ideas (docs/workflow.md).
+- T-450: first part of kAI, the assistant for using koi: its home folder `~/.koi/kai` (brief and Claude Code settings that pre-approve only read-only koi commands) and the machine-wide setting `kai.model` (default `opus`). koi's docs now ship in the installed package (docs/kai.md).
+
+## v0.10.30 (2026-12-23)
+- Fixed: a run that ends on Claude's usage limit ("You've hit your 5-hour limit") is no longer counted as a failed attempt. koi recognises Claude's own limit signal instead of only the wording, pauses until that limit resets, and the ticket continues by itself; before, tickets used up their attempts in seconds and landed in Needs you.
+- koi also reads the usage that running agents report. `/usage` can lag behind by many minutes, so koi could run past the part of the window kept for you (`billing.reserve_for_me`). When a window has just ended, koi waits a minute instead of pausing and resuming several times.
+
+## v0.10.29 (2026-12-23)
+- T-406: new setting `planner.questions` (`auto`, `never_wait`, `always_wait`) and the shared data model for planner questions, answers and assumptions; koi does not ask these questions yet (docs/settings.md).
+- T-390: koi measures damage, not only success: per ticket and per model it counts reverts, bugs filed after the merge that point to the ticket (`caused_by`, or the one merged ticket the bug names), lines changed outside the files the plan named, and deleted tests. `koi cost` and `koi models` show them, and the model choice lowers a model's success rate by them (`models.learning.damage_weight`, 0 = ignore). A diff that deletes or rewrites unrelated code goes back before review (`code.max_unrelated_lines`, default 40, 0 = off) unless the agent gives a `removal_reason`. The files a builder lists after its run are not a plan: on an unplanned ticket every deleted file needs that reason.
+- T-422: the dashboard shows data questions (`DATA` rows) in Needs you with Allow and Skip, and a project's Settings tab has a "Data for agents" checklist that saves `runner.mounts`. The dashboard container now gets the host's `HOME`, so `~` and secret folders such as `~/.ssh` are recognised there (docs/dashboard.md).
+- T-421: projects that never chose `runner.mounts` get one "Choose data for agents" item in `koi todo`, and agents can ask for a missing data path (`data_paths` in `result.json`). `koi todo show|apply|done DATA A1` lists, allows (`--only 1,3`) or skips; each path is asked once, new ones are told at most once a day, and no ticket waits (docs/data.md).
+- T-446: `koi ls --queue` (also `--json`), `/api/queue` and the dashboard's Queue tab show the merge queue: which tickets are in line for the full check and the merge, in which order, and what each one waits for.
+- T-377: short reason messages. One sentence names the one cause that stops or slows koi and when it ends (`Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`), the same in `koi status`, the dashboard, the Queue tab and Telegram. Limits read the same way (`3 of 5 agents: role limits, 5 tickets wait.`). The numbers and settings stay in `koi usage`, the queue's Waiting list, the speed panel and the new API fields `speed.detail` and `now.limit.detail`.
+
+## v0.10.28 (2026-12-23)
+- Dashboard: a project's Settings tab is now grouped by the places koi adapts to the project (Commands, Gates, Rules, Data, Knowledge, Tools, How koi runs) and marks values koi worked out from the repo as `detected`.
+
+## v0.10.27 (2026-12-23)
+- Reviews no longer run out of turns: the `lean` review stage uses the learned turn cap instead of a fixed 10, and the reviewer starts at 25 turns (was 15). The reviewer may run read-only commands (`cat`, `ls`, `grep`, `git status`, ...) and the project's own `commands.verify`; roles without the whole shell are told in their prompt which commands they may run. `koi doctor` warns when at least half of a role's last 10 runs ran out of turns or had 3 or more commands refused.
+
+## v0.10.26 (2026-12-23)
+- T-410: `koi status`, `koi ls --queue`, Telegram and the dashboard name the limit tickets really wait for, with its numbers and setting (`Role limits: planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`), instead of "No ready work" or "No free agent slot". A full check waiting for `limits.max_checks` is no longer shown as running or counted as an agent.
+
 ## v0.10.25 (2026-12-23)
 - T-399: a run's repo copy, data snapshots and home folder are now removed on every ending, also when koi hits an error while processing the run or the run fails to start; its commits are saved first. At startup koi removes copies left behind by earlier ended runs.
 

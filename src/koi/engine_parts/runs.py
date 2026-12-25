@@ -4,19 +4,18 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import re
 from pathlib import Path
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, push_text, rule_proposals, run_folders
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
+from koi.executors.credentials import login_help
 from koi.runners import RunSpec
-from koi.engine_parts.common import BUILD_ROLES, LIMIT_TEXT, MAX_HOST_RESTARTS, RUN_COPIES, _now, _tail, read_result
+from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, PLAN_ROLES, RUN_COPIES, _now, limit_hit, read_result
 
 
-RUN_DIR = re.compile(r"^(\d{5,})-")
 
 
 class RunsMixin:
@@ -66,7 +65,8 @@ class RunsMixin:
     def finish_run(self, run, interrupted: bool = False, timed_out: bool = False, lost: bool = False) -> None:
         """Process an ended run. Its repo copy and home are removed on every ending, also after an error (T-399)."""
         try:
-            self._process_run(run, interrupted, timed_out, lost)
+            with self._holding_person():  # a person may close the ticket while its run is processed
+                self._process_run(run, interrupted, timed_out, lost)
         except Exception as e:  # T-376: a finished run is never dropped
             self._finish_error(run, e)
         finally:
@@ -131,12 +131,17 @@ class RunsMixin:
         if stats.api_error in ("no_credential", "authentication_failed", "invalid_credential") or (
                 stats.is_error and "not logged in" in stats.text.lower()):
             self.store.update_run(run["id"], status="interrupted", outcome="no_credential")
-            self.board.update(tid, log=f"{role}: run {run['id']} could not log in to Claude")
+            who, fix = login_help(run["tool"] or "claude", self.cfg.billing.mode,
+                                  f"{paths.secrets_env()} (or {self.cfg.env_path} for this project only)")
+            self.board.update(tid, log=f"{role}: run {run['id']} could not log in to {who}")
             self.store.set("paused", "1")
-            need = "ANTHROPIC_API_KEY" if self.cfg.billing.mode == "api" else "CLAUDE_CODE_OAUTH_TOKEN (run `claude setup-token`)"
-            self.notify(f"Agents can't log in to Claude. koi is paused. Add {need} to {paths.secrets_env()} "
-                        f"(or {self.cfg.env_path} for this project only), "
-                        "restart koi and run `koi resume`.", kind="error")
+            self.notify(f"Agents can't log in to {who}. koi is paused. {fix}, restart koi and run `koi resume`.",
+                        kind="error", short=push_text.login_failed(who, fix))
+            return
+
+        hit = limit_hit(stats, out)
+        if (why := self._person_stop(tid)) and not hit:  # read again: saving the work took a moment
+            self._finish_held_run(run, t, stats, result, why, ended=not (interrupted or timed_out or lost))
             return
 
         if lost and not timed_out and not self._lost_too_often(tid, role):
@@ -152,17 +157,15 @@ class RunsMixin:
             self._infra_fail(t, role, f"run killed from outside {MAX_HOST_RESTARTS} times (machine or container stopped)")
             return
 
-        limit_hit = stats.is_error and (LIMIT_TEXT.search(stats.text) or LIMIT_TEXT.search(_tail(out / "stderr.log")))
-        if interrupted or limit_hit:
-            self.store.update_run(run["id"], status="interrupted", outcome="limit" if limit_hit else "stopped")
-            self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if limit_hit else 'stopped'})")
-            if limit_hit:
-                gate = self.budget.gate(fresh=True)
-                self._pause_for(f"usage limit hit ({gate.reason})", gate.resume_at, gate)
+        if interrupted or hit:
+            self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
+            self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if hit else 'stopped'})")
+            if hit:
+                self._pause_on_limit(stats, run["tool"])
             return
 
         ok = not stats.is_error and result.get("status") == "success"
-        bad_tickets = agent_output.check_tickets(out) if ok and (role == "planner" or (role == "builder" and t.status == "backlog")) else None
+        bad_tickets = agent_output.check_tickets(out) if ok and (role in PLAN_ROLES or (role == "builder" and t.origin == "backlog")) else None
         if bad_tickets:
             ok = False
         out_of_turns = False
@@ -187,11 +190,16 @@ class RunsMixin:
         if t.meta.get("infra_failures"):
             self.board.update(t.id, infra_failures=0)
         self._record_human_actions(t, role, result)
+        self._record_data_paths(run["id"], tid, role, result)
         self._file_followups(run["id"], result)
-        if result.get("status") == "needs_human":
+        self._record_rule_proposals(tid, role, result)
+        if (role == "planner" and (ok or result.get("status") == "needs_human")
+                and self._planner_questions(t, result)):
+            pass  # the ticket waits for an answer, or goes on with the planner's defaults
+        elif result.get("status") == "needs_human":
             qs = result.get("questions") or []
             why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
-            if role == "planner" or result.get("human_only"):
+            if role in PLAN_ROLES or result.get("human_only"):
                 self._needs_human(t, why)
             else:
                 self._replan(t, why)
@@ -208,6 +216,8 @@ class RunsMixin:
                 self._after_coding(t, result, workdir, run["id"])
             elif role == "planner":
                 self._after_planner(t, result, workdir)
+            elif role == "architect":
+                self._after_architect(t, result, workdir, run["id"])
             elif role == "reviewer":
                 self._after_reviewer(t, result, workdir)
             elif role == "tester":
@@ -245,6 +255,8 @@ class RunsMixin:
         try:
             if t and role == "resolver":  # the ticket stays ready to merge: a failed try, the merge is retried
                 self._resolver_failed(t, why, retry=False)
+            elif t and self._person_holds(t):  # closed or paused by a person: it stays there
+                self.notify(f"{tid}: {why}", tid, kind="error")
             elif t:
                 self._needs_human(t, why)
         except Exception as e2:  # never silent: `koi why` shows it
@@ -257,6 +269,15 @@ class RunsMixin:
                 self.file_idea(autoideas.followup_finding(e, run_id))
         except Exception:
             pass
+
+    def _record_rule_proposals(self, tid: str, role: str, result: dict) -> None:
+        """Store the house rules the run proposes and notify each new one. Never fails the run."""
+        try:
+            for p in rule_proposals.record(self.cfg, self.store, tid, role, result.get("house_rules_proposed")):
+                self.notify(rule_proposals.message(p), tid, kind="human_action", short=push_text.house_rule(
+                    p["ticket"], p["id"], p["text"], *rule_proposals.commands(p["id"])))
+        except Exception as e:
+            self.store.event("house_rules_error", f"could not record proposed house rules: {e}", tid)
 
     def _record_human_actions(self, t: Ticket, role: str, result: dict) -> None:
         """Store the run's `human_actions`, log and notify each new one. Never fails the run."""
@@ -278,7 +299,8 @@ class RunsMixin:
                 for label in ("why", "how"):
                     if a.get(label):
                         text += f"\n{label.capitalize()}: {a[label]}"
-                self.notify(text, t.id, kind="human_action")
+                self.notify(text, t.id, kind="human_action",
+                            short=push_text.human_action(t.id, a["what"], a.get("how") or ""))
         except Exception as e:
             self.store.event("human_action_error", f"could not record human_actions: {e}", t.id)
 
@@ -345,13 +367,8 @@ class RunsMixin:
         self._copies_swept = True
         try:
             removed = []
-            for d in sorted(self.cfg.runs_dir.iterdir()) if self.cfg.runs_dir.is_dir() else []:
-                m = RUN_DIR.match(d.name)
-                if not m or d.is_symlink() or not any((d / sub).exists() for sub in RUN_COPIES):
-                    continue
-                run = self.store.run(int(m.group(1)))
-                if (run is None or run["status"] == "running"
-                        or d.name != f"{run['id']:05d}-{run['ticket_id']}-{run['role']}"):
+            for d, run in run_folders.ended(self.cfg.runs_dir, self.store.run):
+                if not any((d / sub).exists() for sub in RUN_COPIES):
                     continue
                 mount_copy.remove_run_copies(d, RUN_COPIES)
                 removed.append(str(run["id"]))

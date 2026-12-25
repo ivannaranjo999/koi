@@ -9,29 +9,48 @@ from __future__ import annotations
 import datetime as dt
 import json
 
-from koi import times
+from koi import pause_check, reason, times
 
 LABEL = {"you": "Paused by you", "week_pace": "Paused by week pacing", "session_pace": "Paused by session pacing",
          "usage_line": "Paused by the usage limit", "unknown_usage": "Paused: koi cannot read your usage",
          "api_cap": "Paused by the API budget", "usage_pause": "Paused for usage"}
 YOU_HINT = "resume with koi resume or Resume on the board"
+TOOL_LABEL = {"week_pace": "Paused by {} week pacing", "session_pace": "Paused by {} session pacing",
+              "usage_line": "Paused by the {} usage limit", "unknown_usage": "Paused: koi cannot read your {} usage",
+              "usage_pause": "Paused for {} usage"}  # when the pause names the tool whose gate caused it (T-432)
 USAGE_CAUSES = tuple(k for k in LABEL if k != "you")
 
 
-def info_of_gate(gate, until: dt.datetime) -> dict:
-    """The record stored with `paused_until` from the budget gate that caused the pause (None gate: unknown cause)."""
+def tool_name(tool: str) -> str:
+    """A tool's name inside a sentence."""
+    return "Claude" if tool == "claude" else tool
+
+
+def claude_pause_tool(cfg) -> str | None:
+    """The tool a pause by Claude's gate names: "claude" when the project also uses other AI tools, which go on.
+    None in a claude-only project: there the pause stops everything and the name says nothing."""
+    from koi.image_tools import config_tools  # lazy: keeps this module light
+    return "claude" if set(config_tools(cfg)) - {"claude", "command", "human"} else None
+
+
+def info_of_gate(gate, until: dt.datetime, tool: str | None = None, hit: bool = False) -> dict:
+    """The record stored with `paused_until` from the budget gate that caused the pause (None gate: unknown cause).
+    `tool`: the tool whose gate it is, when the sentence should name it. `hit`: a run was refused, so the pause may
+    know more than the gate (see `pause_check`)."""
     from koi.budget import CAUSE_OF_KIND  # lazy: keeps this module light
     cause = getattr(gate, "cause", "") or CAUSE_OF_KIND.get(getattr(gate, "kind", "") or "", "") or "usage_pause"
     return {"cause": cause, "numbers": str(getattr(gate, "numbers", "") or ""),
-            "reason": str(getattr(gate, "reason", "") or ""),
-            "until": until.astimezone(dt.timezone.utc).isoformat()}
+            "reason": str(getattr(gate, "reason", "") or ""), "window": str(getattr(gate, "window", "") or ""),
+            "line": getattr(gate, "line", None),
+            "until": until.astimezone(dt.timezone.utc).isoformat(), **({"tool": tool} if tool else {}),
+            **({"hit": True, "used": pause_check.used(gate)} if hit else {})}
 
 
 def pause_state(store, now: dt.datetime | None = None) -> dict | None:
-    """`{"by", "cause", "until", "numbers"}` while koi is paused (manual first, then a usage pause), else None.
+    """`{"by", "cause", "until", "numbers", "window", "line"}` (and `"tool"` when stored) while koi is paused (manual first, then a usage pause), else None.
     A pause without `pause_info` (made before T-365) is cause `usage_pause`."""
     if store.get("paused") == "1":
-        return {"by": "you", "cause": "paused", "until": None, "numbers": ""}
+        return {"by": "you", "cause": "paused", "until": None, "numbers": "", "window": "", "line": None}
     raw = store.get("paused_until")
     if not raw:
         return None
@@ -50,18 +69,33 @@ def pause_state(store, now: dt.datetime | None = None) -> dict | None:
         info = {}
     info = info if isinstance(info, dict) else {}
     cause = info.get("cause") if info.get("cause") in USAGE_CAUSES else "usage_pause"
-    return {"by": cause, "cause": cause, "until": until.isoformat(), "numbers": str(info.get("numbers") or "")}
+    line = info.get("line") if isinstance(info.get("line"), int) else None
+    return {"by": cause, "cause": cause, "until": until.isoformat(), "numbers": str(info.get("numbers") or ""),
+            "window": str(info.get("window") or ""), "line": line,
+            **({"tool": str(info["tool"])} if info.get("tool") else {})}
 
 
 def pause_text(p: dict | None, raw: bool = False) -> str:
-    """`Paused by week pacing (week 79% used, 69% passed, +10): resuming at Sun 14:55`; "" when not paused.
-    `raw=True` keeps time tokens (stored or dashboard text); the default shows local time."""
+    """`Paused: week usage over 90%. Resuming Tue 19:00.` (T-377: what + when it ends); "" when not paused.
+    `raw=True` keeps the time token (stored or dashboard text); the default shows local time."""
     if not isinstance(p, dict):
         return ""
+    by = p.get("by") or "usage_pause"
+    text = reason.short("paused" if by == "you" else by, window=p.get("window") or "", line=p.get("line"),
+                        until=times.token(p.get("until")), stop=True,
+                        tool=tool_name(p["tool"]) if p.get("tool") else "")
+    return text if raw else times.localize(text)
+
+
+def pause_detail(p: dict, raw: bool = False) -> str:
+    """The long form with the numbers, for the tooltip and the details panel:
+    `Paused by week pacing (week 79% used, 69% passed, +10): resuming at Sun 14:55`."""
     by = p.get("by") or "usage_pause"
     if by == "you":
         return f"{LABEL['you']}: {YOU_HINT}"
     text = LABEL.get(by, LABEL["usage_pause"])
+    if p.get("tool") and by in TOOL_LABEL:
+        text = TOOL_LABEL[by].format(tool_name(p["tool"]))
     if p.get("numbers"):
         text += f" ({p['numbers']})"
     when = times.token(p.get("until"))

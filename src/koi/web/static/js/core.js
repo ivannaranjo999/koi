@@ -1,5 +1,5 @@
 "use strict";
-const COLS = [["backlog","Ideas"],["planned","Ready"],["in_progress","Building"],["review","Review"],["testing","Testing"],["ready_to_merge","Merging"],["split","Split"],["needs_human","Needs you"],["paused","Paused"],["done","Done"]]; // fallback only: same labels as workflow.LANES (test_web_static)
+const COLS = [["backlog","Ideas"],["planned","Ready"],["in_progress","Building"],["review","Review"],["testing","Testing"],["approve","Your OK"],["ready_to_merge","Merging"],["split","Split"],["needs_human","Needs you"],["paused","Paused"],["done","Done"],["dropped","Dropped"]]; // fallback only: same labels as workflow.LANES (test_web_static)
 const $ = s => document.querySelector(s);
 // light/dark: follows the system until the toggle is used; the choice is kept in localStorage
 function themeNow(){ return document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"); }
@@ -7,7 +7,7 @@ document.getElementById("themeBtn").addEventListener("click", () => {
   const next = themeNow() === "light" ? "dark" : "light";
   document.documentElement.dataset.theme = next; try { localStorage.setItem("koi.theme", next); } catch (e) {}
 });
-let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, tab:"board", openRun:null, drawer:null};
+let state = {overview:null, project:null, selected:localStorage.getItem("koi.project")||null, drawer:null};
 
 function el(tag, attrs={}, ...kids){
   const e = document.createElement(tag);
@@ -43,15 +43,8 @@ function prLink(url, label){
   const u = String(url);
   return /^https?:\/\//i.test(u) ? el("a",{href:u,target:"_blank",rel:"noopener"}, label) : el("span",{class:"tag"}, u);
 }
-function ticketSummary(t){
-  const items = ticketSummaryItems(t);
-  if (!items.length) return null;
-  return el("dl",{class:"muted small",style:"display:grid;grid-template-columns:max-content 1fr;gap:2px 12px;margin:0 0 8px"},
-    ...items.flatMap(([label,v,key])=>[el("dt",{},label),
-      el("dd",{style:"margin:0"}, key==="pr" ? prLink(v, v) : v)]));
-}
-// One ticket sheet (T-286): tickets, runs and commits all open through openSheet().
-let sheetOpener = null;
+// One ticket sheet (T-286): tickets and runs open through openSheet().
+let sheetOpener = null, sheetTicket = null;  // the ticket title that opened the sheet
 function splitFront(text){
   const lines = String(text==null?"":text).split("\n");
   if (lines[0]!=="---") return ["", lines.join("\n")];
@@ -59,26 +52,39 @@ function splitFront(text){
   if (end<0) return ["", lines.join("\n")];
   return [lines.slice(0,end+1).join("\n"), lines.slice(end+1).join("\n").trim()];
 }
-function openSheet(title){
-  sheetOpener = document.activeElement;
+function openSheet(title, opener){
+  const d = $("#drawer");
+  if (!d.classList.contains("open")){  // moving inside the sheet keeps the first opener
+    sheetOpener = document.activeElement;
+    if (opener) sheetOpener = opener;
+    const named = sheetOpener && sheetOpener.closest && sheetOpener.closest("[data-ticket]");
+    sheetTicket = named ? named.dataset.ticket : null;
+  }
   $("#dTitle").textContent = title;
-  const d = $("#drawer"); d.querySelector(".bd").scrollTop = 0;
+  d.querySelector(".bd").scrollTop = 0;
   d.classList.add("open"); $("#dClose").focus();
+}
+function closeDrawer(){
+  $("#drawer").classList.remove("open"); state.drawer=null;
+  // the page redraws every few seconds: when the title is gone, find the new one of the same ticket
+  if (sheetOpener && !document.contains(sheetOpener) && sheetTicket) sheetOpener = document.querySelector(`[data-ticket="${CSS.escape(sheetTicket)}"]`);
+  if (sheetOpener && document.contains(sheetOpener) && sheetOpener.focus) sheetOpener.focus();
+  sheetOpener = null;
 }
 function sec(title, ...kids){ return el("section",{class:"sec reveal"}, el("h2",{},title), ...kids.filter(k=>k!=null)); }
 const NEXT_STEP = {backlog:"Waiting in the backlog until it is planned.", planned:"Planned: it starts when an agent is free.", paused:"Paused: nothing happens until you resume it.",
   blocked:"Blocked: it needs your decision (see below).", done:"Done: nothing more to do.", failed:"Failed: retry it, or read the history for why."};
-function nextStepText(t){ return NEXT_STEP[t.status] || `Now: ${t.status}. koi moves it on by itself.`; }
-$("#drawer").addEventListener("keydown", e=>{
-  if (e.key!=="Tab") return;
-  const f = [...$("#drawer").querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled && x.offsetParent!==null);
+function nextStepText(t){ return t.waiting_since ? ["The work waits for your answer since ", whenEl(t.waiting_since), " (see below)."] : NEXT_STEP[t.status] || `Now: ${t.status}. koi moves it on by itself.`; }
+document.addEventListener("keydown", e=>{
+  if (e.key!=="Tab" || !$("#drawer").classList.contains("open") || document.querySelector("dialog[open]")) return;
+  const f = [...$("#drawer").querySelectorAll('button,a[href],input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>!x.disabled && (x.checkVisibility ? x.checkVisibility() : x.offsetParent!==null));
   if (!f.length) return;
   const first=f[0], last=f[f.length-1];
   if (e.shiftKey && (document.activeElement===first || !$("#drawer").contains(document.activeElement))){ e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
 });
-function requestOpts(body, method){
-  return body===undefined ? {} : {method:method||"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
+function requestOpts(body){
+  return body===undefined ? {} : {method:"POST", headers:{"Content-Type":"application/json","X-Koi-Token":TOKEN}, body:JSON.stringify(body)};
 }
 // The token changes each time the dashboard restarts, so an open tab can hold a stale one.
 // Re-read it from the page (same origin, not cached). Returns false if that fails.
@@ -92,15 +98,20 @@ async function refreshToken(){
     return true;
   }catch(e){ return false; }
 }
-async function api(path, body, method){
-  let r = await fetch(path, requestOpts(body, method));
-  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body, method));
+async function api(path, body){
+  let r = await fetch(path, requestOpts(body));
+  if(r.status===403 && body!==undefined && await refreshToken()) r = await fetch(path, requestOpts(body));
   const data = await r.json().catch(()=>({error:r.statusText}));
-  if (!r.ok){ const err = new Error(data.error||r.statusText); if (data.errors) err.errors = data.errors; throw err; }
+  if (!r.ok) throw new Error(data.error||r.statusText);
   return data;
 }
 function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
-async function act(path, body, okMsg){ try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }catch(e){ toast(e.message, true); } }
+async function act(path, body, okMsg){
+  const on = document.activeElement;
+  try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }
+  catch(e){ toast(e.message, true); }
+  finally{ if (on && on.closest("#needs")) setTimeout(()=>keepNeedsFocus(on)); }
+}
 // One time format for the whole dashboard: the browser locale and time zone (a Spanish browser shows 24h, an English one 12h).
 // fmtTime = absolute date and time; relTime = "5 min. ago" (Intl, so it follows the same locale).
 const DT_ABS = new Intl.DateTimeFormat(undefined, {dateStyle:"medium", timeStyle:"short"});
@@ -118,17 +129,33 @@ const TIME_TOKEN = /(?<!\w)\d{4}-\d\d-\d\dT\d\d:\d\d\+00:00(?!\w)/g;
 const DT_WHEN = new Intl.DateTimeFormat(undefined, {weekday:"short", hour:"2-digit", minute:"2-digit"});
 // A weekday alone is ambiguous more than 6 days away, so those get the date.
 function fmtWhen(ts){ const d=parseTs(ts); return !d ? "" : Math.abs(d.getTime()-Date.now()) > 6*86400000 ? DT_ABS.format(d) : DT_WHEN.format(d); }
+// A reset in the least room: the time within a day, else the weekday, else the date.
+const DT_TIME = new Intl.DateTimeFormat(undefined, {hour:"2-digit", minute:"2-digit"});
+const DT_DAY = new Intl.DateTimeFormat(undefined, {weekday:"short"}), DT_DATE = new Intl.DateTimeFormat(undefined, {day:"numeric", month:"short"});
+function fmtReset(ts){
+  const d=parseTs(ts); if (!d) return "";
+  const ahead = Math.abs(d.getTime()-Date.now());
+  return (ahead < 86400000 ? DT_TIME : ahead > 6*86400000 ? DT_DATE : DT_DAY).format(d);
+}
 function timeStr(text){ return String(text==null?"":text).replace(TIME_TOKEN, ts=>fmtWhen(ts)||ts); }
 // Feeds show the relative time; the absolute time is on hover (title) and in the <time> datetime attribute.
 function relEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, relTime(ts)) : ""; }
+// How long something runs so far: "4 min", "1 hr 5 min" (same locale as the other times); "" when unknown.
+function forTime(ts){
+  const d=parseTs(ts); if(!d) return "";
+  const s=Math.max(0, Math.trunc((Date.now()-d.getTime())/1000)), m=Math.trunc(s/60);
+  const unit=(n,u)=>new Intl.NumberFormat(undefined, {style:"unit",unit:u,unitDisplay:"short"}).format(n);
+  return m<1 ? unit(s,"second") : [m>=60 ? unit(Math.trunc(m/60),"hour") : "", m%60 ? unit(m%60,"minute") : ""].filter(Boolean).join(" ");
+}
+function whenEl(ts){ return ts ? el("time",{datetime:ts, title:fmtTime(ts)}, fmtWhen(ts)) : ""; }
 // timeStr as nodes: strings and <time> elements (absolute time on hover). Append as text nodes only.
 function timeNodes(text){
   if (text==null) return [];
   const s=String(text), out=[]; let at=0;
   for (const m of s.matchAll(TIME_TOKEN)){
-    const when=fmtWhen(m[0]); if (!when) continue;
+    if (!parseTs(m[0])) continue;
     if (m.index>at) out.push(s.slice(at, m.index));
-    out.push(el("time",{datetime:m[0], title:fmtTime(m[0])}, when)); at=m.index+m[0].length;
+    out.push(whenEl(m[0])); at=m.index+m[0].length;
   }
   if (at<s.length) out.push(s.slice(at));
   return out;
@@ -146,9 +173,9 @@ function requestedBy(v){
 function prioOf(t){ return Number(t.priority)||3; }
 function ticketNum(id){ return parseInt(String(id).replace(/\D/g,""),10)||0; }
 function byPriority(a,b){ return (prioOf(a)-prioOf(b)) || (ticketNum(a.id)-ticketNum(b.id)); }
-function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n} ${PRIORITIES[n]||""}`.trim()); }
+function prioTag(t, title){ const n=prioOf(t); return el("span",{class:"tag", title:title||"priority (1 = most urgent)"}, `P${n}`, PRIORITIES[n] ? el("span",{class:"pword"}, " "+PRIORITIES[n]) : null); }
 // Plain stage names for cards and the phone Stage selector (filled from the board's columns on each render).
-const STAGE_NAMES = {};
+const STAGE_NAMES = Object.fromEntries(COLS);  // until the project's own names are loaded
 function stageLabel(st){ return STAGE_NAMES[st] || st; }
 // The Stage selector lists the board's columns. Rebuild its options only when the list changes, so an open picker isn't reset every refresh.
 function fillStageSelect(board){

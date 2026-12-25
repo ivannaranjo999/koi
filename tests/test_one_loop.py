@@ -55,5 +55,6 @@ def test_tick_steps_cover_the_known_steps():
         if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "self":
             names.add(n.attr)
     for step in ("resume_checks", "reload_config", "_poll_bot", "_scan_outcomes", "maybe_daily_digest",
-                 "auto_release", "run_idle_jobs", "update_state", "runner_gate_tick", "check_runs"):
+                 "auto_release", "run_idle_jobs", "update_state", "runner_gate_tick", "check_runs",
+                 "deploy_tick", "remote_data_tick"):
         assert step in names, step

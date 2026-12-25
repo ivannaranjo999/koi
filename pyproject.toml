@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "koi-factory"
-version = "0.10.25"
-description = "A self-hosted software team of Claude Code agents, run by an AI project manager."
+version = "0.13.0"
+description = "A self-hosted software team of AI coding agents (Claude Code, Codex, ...), run by an AI project manager."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -22,7 +22,7 @@ koi = "koi.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-koi = ["roles/*.md", "agent_image/*", "web/static/*", "web/static/css/*", "web/static/js/*", "skills/*.md", "skills/**/*", "skills/*/*", "skills/*/*/*", "skills/*/*/*/*"]
+koi = ["roles/*.md", "kai/*.md", "kai/*.sh", "kai/*.conf", "docs/*.md", "agent_image/*", "web/static/*", "web/static/css/*", "web/static/js/*", "web/static/vendor/*", "skills/*.md", "skills/**/*", "skills/*/*", "skills/*/*/*", "skills/*/*/*/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

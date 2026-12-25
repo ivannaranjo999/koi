@@ -91,7 +91,11 @@ def after_change(args, name: str, pname: str | None) -> None:
     if getattr(args, "no_test", False):
         return
     from koi import cli, config as config_mod
+    from koi.kai import inside
 
+    if inside.inside():
+        print(f"(health check skipped; {inside.on_host(f'koi mcp test {name}' + (f' -p {pname}' if pname else ''))})")
+        return
     try:
         cfg = config_mod.load(pname) if pname else cli._cfg(args)
         if name not in cfg.mcp.parsed():

@@ -1,0 +1,381 @@
+# At a glance: how koi looks
+
+The look the owner approved on 2026-12-24 (T-485). The words and bars are in `src/koi/glance.py` (T-486). `koi show` and `koi why` (T-488) and `koi status`, `koi ls` and `koi usage` (T-487) look like this; later tickets build the rest from this page.
+`koi doctor`, `koi job ls`, the dashboard and Telegram: [glance-more.md](glance-more.md).
+A person must see in 5 seconds: what runs, what waits for what, how much usage is left, whether koi needs them.
+
+## Rules
+
+1. Status = symbol + word + number. Numbers, bars and short words first; sentences only where someone asks why.
+2. At most about 8 words per cell (ticket titles are cut with `...`).
+3. One reason in one place. Never the same sentence twice on a screen.
+4. A setting's name appears only in the detail (`koi why`, a closed "why").
+5. Meaning is never carried by colour or a symbol alone: the word is always there.
+6. A bar always has its number.
+7. Order on every screen (a screen leaves out what it lacks): the count of what needs you in the header, problems,
+   usage, running, the tickets that need you, waiting.
+8. Symbols only on a UTF-8 terminal. A pipe, a non-UTF-8 locale or `TERM=dumb` gets ASCII.
+   `--json` output and exit codes do not change.
+
+## Symbols
+
+| meaning | UTF-8 | ASCII | word |
+|---|---|---|---|
+| koi runs | `●` | `*` | running |
+| koi stopped or paused | `‖` | `=` | stopped, paused |
+| needs a person | `!` | `!` | you |
+| failed | `✗` | `x` | failed |
+| fine / done | `✓` | `+` | ok, done |
+| running now | `▸` | `>` | running |
+| waits | `·` | `.` | the reason word |
+| agent slot busy / free | `■` / `□` | `#` / `-` | after it: `1/2` |
+| cut title | `...` | `...` | |
+
+## The bar
+
+- 20 cells: full `█`, empty `░`. The mark `|` is inserted between two cells, so it hides no usage: 21 characters.
+- ASCII: full `#`, empty `-`, mark `|`, in brackets: `[###|####-------------]`.
+- Full cells = `floor(used / 5 + 0.5)`; at least 1 when used > 0, at most 19 when used < 100.
+- Mark after `floor(passed / 5 + 0.5)` cells (0 = before the first, 20 = after the last).
+- `used` and `passed` are clamped to 0..100. The number beside the bar is rounded to a whole percent.
+- Passed time unknown: no mark, one space after the bar (columns stay aligned), pace column `?`.
+- At 0%: all empty. At 100%: all full. The mark stays in both.
+- Pace = used minus passed, always signed: `+23`, `-11`, `0`.
+
+```text
+session  ███|████░░░░░░░░░░░░░   36%   used 36, passed 13
+week     █░░|░░░░░░░░░░░░░░░░░    3%   used 3, passed 14
+empty    |░░░░░░░░░░░░░░░░░░░░    0%   passed 0
+full     ██████████|██████████  100%   passed 50
+unknown  ███████░░░░░░░░░░░░░    36%   passed unknown
+```
+
+## Words
+
+Window words: `ok` (full speed), `slow` (fewer agents), `stop` (no new agent). Unreadable usage: `?`.
+
+Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ticket is the cause.
+
+| code | word | code | word |
+|---|---|---|---|
+| `paused` | paused | `check_running` | checking |
+| `docker_gate` | no docker | `check_slot` | check queue |
+| `usage_gate` | usage | `check_waiting` | check queue |
+| `tool_gate` | tool budget | `check_retry` | check retry |
+| `agents_total` | agents busy | `check_lane` | same files |
+| `no_slot` | agents busy | `no_role` | no agent |
+| `usage_slow` | usage | `merge_lane` | merge queue |
+| `mcp_wait` | MCP | `merge_check` | verifying |
+| `start_retry` | retry | `parked_resolver` | resolver |
+| `role_limit` | role limit | `ships_with` | `T-461` |
+| `resolver_reserved` | resolver | `approval` | you: OK |
+| `wip_full` | merge queue | `auto_merge_off` | you: merge |
+| `depends_on` | `T-461` | `merge_retry` | merge retry |
+| `plan_ahead` | planned enough | `no_branch` | no branch |
+| `same_files` | same files | `release_wait` | release |
+| `pingpong` | same files | `release_failed` | release failed |
+| `image_rebuild` | image build | `release_merge_in_flight` | merging |
+| `ticket_budget` | budget | `status:<status>` | you |
+
+Two merge queue stages have no queue code and have their own word:
+
+| merge queue stage | word |
+|---|---|
+| landing | landing |
+| merging | merging |
+
+Work without AI says what it is, `no AI` and how long it takes (T-272): `▸ full tests · no AI · 4 min`, under 100 columns
+`▸ full tests`. The words are in [queue.md](queue.md#what-runs-now-t-441).
+
+Tags of the board cards (T-272) put `waiting` before the word: `waiting · T-461`, `waiting for you: merge`. Three differ:
+`no_slot` and `agents_total` say `waiting for a free slot`, `usage_slow` says `waiting · paced`, and a check or merge that
+waits for a free worker (`check_running`, `merge_check`) says `waiting · check queue` or `waiting · merge queue`.
+
+Speed causes (`speed.py`); a held limit uses its code's word above.
+
+| cause | word | cause | word |
+|---|---|---|---|
+| `week_pace` | week pace | `same_file_cap` | same files |
+| `session_pace` | session pace | `no_work` | no work |
+| `usage_line` | usage line | `full` | full speed |
+| `unknown_usage` | usage ? | `held` | waiting |
+| `api_cap` | spend cap | `usage_pause` | usage |
+| `paused` | paused | | |
+
+## Terminal
+
+Under 100 columns a screen uses its narrow layout with fewer columns; a title that does not fit is cut with `...`.
+Widths are terminal columns: a wide character (CJK, most emoji) counts as two.
+
+### koi status
+
+```text w80
+koi shop  ● running   agents ■□ 1/2   needs you 4
+
+✗ Deploy to production failed: health check returned 502
+  fix: koi job run deploy
+! disk: 91% full   fix: koi cleanup
+
+session  ███|████░░░░░░░░░░░░░  36%  +23  slow  resets 04:09
+week     █░░|░░░░░░░░░░░░░░░░░   3%  -11  ok    resets Thu
+
+NOW   T-048  Retry a full check once when the m...  merge          ▸ verifying
+      T-034  Knowledge sources: agents read an ...  review         ▸ running
+YOU   T-054  Weekly job that updates the agent ...  blocks itself  ! answer
+      T-055  Count MCP server usage per role an...  blocks itself  ! answer
+      T-056  Explain why koi runs fewer agents ...  blocks itself  ! answer
+             +1 more: koi todo
+NEXT  T-035  Keep the dashboard usable on a pho...  review         · usage
+      T-036  Retry a full check once when the m...  review         · usage
+      T-049  Run deploys and health checks on t...  merge          · merge queue
+      T-043  Count MCP server usage per role an...  testing        · role limit
+      T-025  Run deploys and health checks on t...  planned        · same files
+      T-023  Keep the dashboard usable on a pho...  planned        · T-034
+             +31 more: koi ls
+
+open 60: backlog 14 · planned 16 · building 3 · review 9 · testing 5 · merging 6
+         you 3 · paused 4
+
+RECENT  2026-12-24 23:48  T-063  done x2
+        2026-12-24 23:48  T-067  started x2
+```
+
+```text w120
+koi shop  ● running   agents ■□ 1/2   needs you 4
+
+✗ Deploy to production failed: health check returned 502   fix: koi job run deploy
+! disk: 91% full   fix: koi cleanup
+
+session  ███|████░░░░░░░░░░░░░  36%  +23  slow  resets 04:09
+week     █░░|░░░░░░░░░░░░░░░░░   3%  -11  ok    resets Thu
+
+      ID     TITLE                                                          STAGE          NOW
+NOW   T-048  Retry a full check once when the machine was busy              merge          ▸ verifying
+      T-034  Knowledge sources: agents read an Obsidian vault first         review         ▸ running reviewer
+YOU   T-054  Weekly job that updates the agent CLIs in the image            blocks itself  ! answer
+      T-055  Count MCP server usage per role and show it in the dashboard   blocks itself  ! answer
+      T-056  Explain why koi runs fewer agents than it may                  blocks itself  ! answer
+             +1 more: koi todo
+NEXT  T-035  Keep the dashboard usable on a phone screen at 390 pixels      review         · usage
+      T-036  Retry a full check once when the machine was busy              review         · usage
+      T-049  Run deploys and health checks on the host after every release  merge          · merge queue
+      T-043  Count MCP server usage per role and show it in the dashboard   testing        · role limit
+      T-025  Run deploys and health checks on the host after every release  planned        · same files
+      T-023  Keep the dashboard usable on a phone screen at 390 pixels      planned        · T-034
+             +31 more: koi ls
+
+open 60: backlog 14 · planned 16 · building 3 · review 9 · testing 5 · merging 6 · you 3 · paused 4
+
+RECENT  2026-12-24 23:48  T-063  done x2
+        2026-12-24 23:48  T-067  started x2
+```
+
+`YOU` shows at most 3 rows, then `+N more: koi todo`. What blocks most comes first; in place of a stage each row says
+what it blocks: `blocks T-023 +2` (other tickets or split parents), `blocks release +1` (the next release and one
+more), `blocks itself` or `blocks nothing` (T-188). A line without items is left out.
+
+### koi ls
+
+```text w80
+ID     P  STAGE     NOW           TITLE
+T-055  1  -         ! you         Count MCP server usage per role and show it...
+T-049  1  merge     ▸ verifying   Run deploys and health checks on the host a...
+T-052  1  merge     · merge queue Show the merge queue with the reason each t...
+T-034  1  review    ▸ running     Knowledge sources: agents read an Obsidian ...
+T-037  1  review    · next 3      Run deploys and health checks on the host a...
+T-016  1  planned   · usage       Show the merge queue with the reason each t...
+T-025  1  planned   · same files  Run deploys and health checks on the host a...
+T-023  2  planned   · T-034       Keep the dashboard usable on a phone screen...
+T-043  1  testing   · role limit  Count MCP server usage per role and show it...
+```
+
+```text w120
+ID     P  KIND     STAGE     NOW            COST  TITLE
+T-055  1  feature  -         ! you             -  Count MCP server usage per role and show it in the dashboard
+T-049  1  feature  merge     ▸ verifying   $1.20  Run deploys and health checks on the host after every release
+T-052  1  feature  merge     · merge queue $0.90  Show the merge queue with the reason each ticket waits
+T-034  1  feature  review    ▸ running     $0.40  Knowledge sources: agents read an Obsidian vault first
+T-037  1  feature  review    · next 3      $0.40  Run deploys and health checks on the host after every release
+T-016  1  feature  planned   · usage           -  Show the merge queue with the reason each ticket waits
+T-025  1  bug      planned   · same files      -  Run deploys and health checks on the host after every release
+T-023  2  feature  planned   · T-034           -  Keep the dashboard usable on a phone screen at 390 pixels
+T-043  1  feature  testing   · role limit      -  Count MCP server usage per role and show it in the dashboard
+```
+
+### koi ls --queue
+
+```text w80
+agents ■□ 1/2  slow: session pace
+
+RUNNING   T-034  reviewer  opus   4m
+MERGING   T-049 ▸ verifying, then T-050 T-051 T-052 T-053 T-048
+NEXT      1 T-035   2 T-036   3 T-037   4 T-038   5 T-039
+
+WAITS FOR      N  TICKETS
+usage          8  T-015 T-016 T-017 T-018 T-019 T-020 T-021 T-022
+role limit     3  T-043 T-044 T-045
+you            3  T-054 T-055 T-056
+T-034          2  T-023 T-024
+same files     2  T-025 T-026
+```
+
+```text w120
+agents ■□ 1/2  slow: session pace
+
+        ID     ROLE      MODEL  FOR  TITLE
+RUNNING T-034  reviewer  opus    4m  Knowledge sources: agents read an Obsidian vault first
+MERGING  T-049 ▸ verifying, then T-050 T-051 T-052 T-053 T-048
+NEXT    1 T-035   2 T-036   3 T-037   4 T-038   5 T-039
+
+WAITS FOR      N  TICKETS                                             STARTS WHEN
+usage          8  T-015 T-016 T-017 T-018 T-019 T-020 T-021 T-022     session catches up
+role limit     3  T-043 T-044 T-045                                   a tester is free
+you            3  T-054 T-055 T-056                                   you answer
+T-034          2  T-023 T-024                                         T-034 is done
+same files     2  T-025 T-026                                         those tickets merge
+```
+
+The global reason stands once, in the first line (`slow: session pace`, `paused: by you`, `paused: week pace, until
+19:00`); the tickets it holds are then the row `held`. Sections without rows are left out. Every ticket id is shown:
+long lists wrap inside their column. `STARTS WHEN` is only in the wide layout.
+
+### koi show
+
+A card only: title, stage line (`✓` passed, `▸` now, plain = still ahead), why it waits, cost, next step, and where
+the rest is. The goal, runs and handoff follow with `--full`. Stage words: plan, build, review, test, your OK, merge; a
+custom stage uses its own title. Stages where nothing happens (`planned`) count as the one they lead to.
+
+```text w80
+T-023  Keep the dashboard usable on a phone screen at 390 pixels
+
+✓ plan   ▸ build   review   merge
+waits    T-034 (review ▸ running)
+cost     $0.00   0 runs
+next     starts by itself when T-034 is done
+
+all of it: koi show T-023 --full   reason: koi why T-023
+```
+
+```text w120
+T-023  Keep the dashboard usable on a phone screen at 390 pixels                                 P2 feature, normal risk
+
+✓ plan   ▸ build   review   merge
+waits    T-034  Knowledge sources: agents read an Obsidian vault first (review ▸ running)
+cost     $0.00   0 runs
+next     starts by itself when T-034 is done
+
+all of it: koi show T-023 --full   reason: koi why T-023
+```
+
+### koi why
+
+The one place for the sentence, the numbers and the setting. The model decisions of the ticket follow.
+
+```text w80
+T-016  · usage
+
+         USED                        PACE  NOW   RESETS
+session  ███|████░░░░░░░░░░░░░  36%   +23  slow  2026-12-25 04:09
+week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok    2026-12-31 00:17
+| = time passed
+
+Session pacing: 1 of 2 agents.
+Ends when session catches up.
+
+setting  billing.pace (even)
+change   koi config set billing.pace VALUE
+```
+
+```text w120
+T-016  · usage
+
+         USED                        PACE  NOW   RESETS
+session  ███|████░░░░░░░░░░░░░  36%   +23  slow  2026-12-25 04:09
+week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok    2026-12-31 00:17
+| = time passed
+
+Session pacing: 1 of 2 agents.
+Ends when session catches up.
+
+setting  billing.pace (even)
+change   koi config set billing.pace VALUE
+```
+
+### koi usage
+
+```text w80
+         USED                        PACE  NOW    RESETS
+session  ███|████░░░░░░░░░░░░░  36%   +23  slow   02:59
+week     █░░|░░░░░░░░░░░░░░░░░   3%   -11  ok     Tue
+| = time passed
+```
+
+```text w120
+         USED                        PASSED  PACE  NOW    AGENTS  RESETS
+session  ███|████░░░░░░░░░░░░░  36%     13%   +23  slow   1 of 2  today 02:59
+week     █░░|░░░░░░░░░░░░░░░░░   3%     14%   -11  ok     2 of 2  Tue 23:07
+| = time passed
+```
+
+### koi config ls
+
+Changed settings first; defaults are counted, `-a` lists them.
+
+```text w80
+How koi runs: billing, limits, models, runner, git branches, notifications
+SETTING               VALUE        DEFAULT
+project.repo          /srv/shop  (required)
+limits.max_bounces    5            3
+limits.max_same_file  1            3
+git.work_branch       koi/dev      null
+git.release_branch    main         null
+
+225 more at default: koi -p shop config ls -a
+```
+
+```text w120
+How koi runs: billing, limits, models, runner, git branches, notifications
+SETTING               VALUE        DEFAULT     WHERE    WHAT
+project.repo          /srv/shop  (required)  project  the project's git repository (required)
+limits.max_bounces    5            3           project  review/test rejections before re-planning
+limits.max_same_file  1            3           project  most in-flight tickets that may touch the same...
+git.work_branch       koi/dev      null        project  agents branch from here and auto-merge lands here...
+git.release_branch    main         null        project  where releases live (null: base_branch)
+
+225 more at default: koi -p shop config ls -a
+```
+
+### koi models
+
+```text w80
+PICKS NOW
+ROLE        SIZE    PICKS  EFFORT   WHY           OK    RUNS
+programmer  medium  opus   default  quality bias  100%     3
+reviewer    medium  opus   default  quality bias  100%     3
+tester      medium  haiku  low      too few runs  50%      2
+
+Scores, effort, damage and reasons: koi -p shop models -a
+```
+
+```text w120
+PICKS NOW
+ROLE        SIZE    PICKS  EFFORT   WHY           OK                         RUNS  AVG COST
+programmer  medium  opus   default  quality bias  ████████████████████ 100%     3     $0.36
+reviewer    medium  opus   default  quality bias  ████████████████████ 100%     3     $0.43
+tester      medium  haiku  low      too few runs  ██████████░░░░░░░░░░  50%     2     $0.40
+
+Scores, effort, damage and reasons: koi -p shop models -a
+```
+
+One row per model koi picks now. `OK` has a bar from 100 columns on; a score bar has no mark. `koi models -a` has the
+scores, effort, damage and reasons.
+
+## For contributors
+
+`tests/test_glance_output.py` guards these rules for `status`, `ls`, `ls --queue`, `show`, `why`, `usage`,
+`config ls`, `models`, `doctor` and `job ls`, at 80 and 120 columns and as a pipe: no line wider than the terminal
+(in columns), no reason or line of 4 or more words twice (table headings may), no setting name in `status`, `ls` and
+`show`, every bar with its percentage, and ASCII in a pipe apart from ticket titles. `--full` and `--all` output holds
+agent text and is not checked. A command that fails it gets shorter words; the checks do not get weaker. A new status
+command goes into the test's `COMMANDS`. Cut and pad text with `textfmt.clip`, `pad` and `table`, not
+with `len`.

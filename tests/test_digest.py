@@ -20,8 +20,8 @@ def setup(cfg):
 def test_empty_project(cfg):
     store, board = setup(cfg)
     out = digest.render(digest.build(cfg, store, board, now=NOW))
-    assert "Merged (0): nothing" in out and "not waiting" in out and "Usage: unknown" in out
-    assert "Cost: $0.00" in out
+    assert out.splitlines()[:3] == ["koi test  ● running 0/2   needs you 0", "done 0 · failed 0 · $0.00", "usage ?"]
+    assert not any(x in out for x in ("merged", "unreleased", "resumes", "runs first", "routines", "ideas"))
 
 
 def test_merged_since_and_truncation(cfg):
@@ -55,7 +55,7 @@ def test_cost_actions_resume_and_first(cfg):
     d = digest.build(cfg, store, board, now=NOW)
     assert [a["text"] for a in d.needs_you if a["id"] == t.id] == ["set the key"]
     assert any(a["text"] == "needs a decision" for a in d.needs_you)
-    assert d.resume_at and "koi resumes" in digest.render(d)
+    assert d.resume_at and "koi resumes" in digest.render(d) and f"! {t.id} A1 set the key" in digest.render(d)
     assert [f["title"] for f in d.first][0] == "urgent" and "blocked" not in [f["title"] for f in d.first]
     store.set("unreleased_tickets", json.dumps(["T-1", "T-2"]))
     assert digest.build(cfg, store, board, now=NOW).unreleased == 2
@@ -66,7 +66,7 @@ def test_forecast_math(cfg):
     u = Usage(weeks=[Window(40, NOW + dt.timedelta(days=5))], subscription=True)  # 2 of 7 days elapsed
     d = digest.build(cfg, store, board, now=NOW, usage=u)
     assert round(d.week_projected) == 140
-    assert "week 40% used, ~140% by reset" in digest.render(d)
+    assert "week 40% stop · week ~140% by reset, limit hits first" in digest.render(d)
     assert digest.forecast(0, NOW, NOW) is None
 
 
@@ -80,12 +80,25 @@ def test_render_worst_case_line_limit(cfg):
     d.usage_known, d.week_pct, d.week_projected = True, 40.0, 140.0
     out = digest.render(d)
     assert len(out.splitlines()) <= 25
-    assert "Usage: week" in out
+    assert "week 40%" in out and "+9 more: koi todo" in out
+    assert all(len(ln) <= 62 for ln in out.splitlines())
 
 
 def test_digest_routines_section_only_when_needed(monkeypatch):
     from koi import digest
     d = digest.Digest(project="p", since="2026-01-01T00:00:00+00:00", now="2026-01-02T00:00:00+00:00")
-    assert "Routines" not in digest.render(d)
+    assert "routines" not in digest.render(d)
     d.routines = [{"name": "sweep", "chip": "overdue"}]
-    assert "Routines needing attention (1):\n  sweep: overdue" in digest.render(d)
+    assert "routines to check 1:\n  sweep: overdue" in digest.render(d)
+
+
+def test_header_names_the_pause_and_failed_tickets(cfg):
+    store, board = setup(cfg)
+    t = board.create("broke", status="needs_human", attempts=9)
+    board.update(t.id, log="needs human: programmer failed 9 times; last: x")
+    store.set("paused", "1")
+    out = digest.render(digest.build(cfg, store, board, now=NOW))
+    assert out.splitlines()[0].startswith("koi test  ‖ paused by you 0/2") and "failed 1" in out
+    assert "‖ stopped" not in out
+    stopped = digest.render(digest.build(cfg, store, board, now=NOW, alive=False), False)
+    assert "= stopped, paused by you 0/2" in stopped and "·" not in stopped

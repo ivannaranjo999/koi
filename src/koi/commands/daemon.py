@@ -11,13 +11,13 @@ from koi import config as config_mod
 from koi import ops
 from koi import paths
 from koi import prompt
-from koi import cli
-from koi.commands import data_init
+from koi import cli, first_tool
+from koi.commands import data_init, init_cmd
 from koi.commands.reports import _digest_usage
 
 
 def cmd_init(args) -> int:
-    return data_init.add_project(args, args.repo)
+    return init_cmd.run(args)
 
 
 def cmd_up(args) -> int:
@@ -85,7 +85,19 @@ def _stop_dashboard() -> None:
         print(f"dashboard not stopped: {e}", file=sys.stderr)
 
 
+def _stop_kai() -> None:
+    """`koi down` ends the kAI container too. Without Docker there is none, so nothing is said."""
+    from koi.kai import container
+
+    try:
+        if container.stop():
+            print("kAI stopped (its chats are kept)")
+    except OSError:
+        pass
+
+
 def cmd_down(args) -> int:
+    _stop_kai()  # first, so every way out below has done it
     pid = cli._pid_alive()
     if not pid:
         print("koi is not running")
@@ -95,6 +107,7 @@ def cmd_down(args) -> int:
     for _ in range(120):
         if not cli._pid_alive():
             print("koi stopped")
+            _stop_kai()  # again: koi may have finished starting it for the dashboard while it was stopping
             _stop_dashboard()
             return 0
         time.sleep(0.5)
@@ -227,9 +240,14 @@ def cmd_project(args) -> int:
                         print(f"  {e}")
                 if args.idea is None:
                     args.idea = prompt.ask_multiline("First idea for the planner (empty = none)") or None
-            pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge)
+            projects.check_name(args.target)
+            try:
+                tool, local = first_tool.resolve(args, prompt.interactive(args) and not args.yes)
+            except ValueError as e:
+                raise projects.ProjectError(str(e)) from None
+            pdir = projects.new_project(args.target, args.idea, auto_merge=not args.no_auto_merge, tool=tool, local=local)
             print(f"created {pdir.name}: repo {config_mod.load(pdir.name).repo}"
-                  + ("; idea queued for the planner" if args.idea else ""))
+                  + f"; AI tool {tool}" + ("; idea queued for the planner" if args.idea else ""))
             from koi import wizard
 
             wizard.report(pdir, bool(cli._pid_alive()))
@@ -268,29 +286,31 @@ def _speed_facts():
     return sp if isinstance(sp, dict) and (data.get("supervisor") or {}).get("running") and cli._pid_alive() else None
 
 
+def _other_queues(shown: list[str]) -> list[dict]:
+    """The queue snapshots of the projects the running koi serves besides `shown`: they use the same agent slots."""
+    import json
+
+    from koi import queue
+    from koi.store import Store
+
+    try:
+        served = json.loads(paths.state_json().read_text())["projects"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return []
+    dbs = [paths.project_db(n) for n in served or [] if n not in shown]
+    return [snap for db in dbs if db.exists() and (snap := queue.load(Store(db)))]
+
+
 def cmd_status(args) -> int:
+    from koi.views import status as status_view
+
+    names = [None]
     if not args.project and len(config_mod.projects()) > 1:
         try:
             config_mod.find_project(None)  # inside a project's repo: show just that one
         except SystemExit:
-            from koi.textfmt import plain
-            from koi.views import status as status_view
-
-            gi, sp, alive = _gate_info(), _speed_facts(), bool(cli._pid_alive())
-            blocks = []
-            for name in config_mod.projects():
-                cfg = config_mod.load(name)
-                store, board = cli._stores(cfg)
-                blocks.append(status_view.render(cfg, store, board, alive, args.all, usage=_digest_usage(),
-                                                 gate_info=gi, speed=sp))
-            print("\n\n".join(blocks))
-            if alive:  # the sentence is about the whole koi: once, not under every project (T-299)
-                print("\nAll projects: " + plain(ops.all_projects_speed(gi, sp)))
-            return 0
-    from koi.views import status as status_view
-
-    cfg = cli._cfg(args)
-    store, board = cli._stores(cfg)
-    print(status_view.render(cfg, store, board, bool(cli._pid_alive()), args.all, usage=_digest_usage(),
-                             gate_info=_gate_info(), speed=_speed_facts()))
+            names = config_mod.projects()
+    cfgs = [config_mod.load(n) if n else cli._cfg(args) for n in names]
+    print(status_view.render_all([(cfg, *cli._stores(cfg)) for cfg in cfgs], bool(cli._pid_alive()), args.all,
+                                 _digest_usage(), _gate_info(), _speed_facts(), _other_queues([c.name for c in cfgs])))
     return 0

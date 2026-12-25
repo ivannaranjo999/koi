@@ -140,6 +140,18 @@ def test_usage(cfg, monkeypatch):
     assert doctor.check_usage(cfg) == []
 
 
+def test_usage_is_read_only_for_a_project_that_can_run_claude(cfg, monkeypatch):
+    reads = []
+    monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: reads.append(1) or (USAGE_FIX / "new.txt").read_text())
+    assert cfg.billing.mode == "subscription"
+    cfg.tool = "codex"
+    assert doctor.check_usage(cfg) == [] and reads == []
+    cfg.fallback_tool = "claude"  # claude may still run here, so its usage matters
+    assert doctor.check_usage(cfg)[0].ok and reads == [1]
+    cfg.tool, cfg.fallback_tool = "claude", ""
+    assert doctor.check_usage(cfg)[0].ok and reads == [1, 1]
+
+
 def test_usage_cli_failure_is_blocking(cfg, monkeypatch):
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
     [c] = doctor.check_usage(cfg)
@@ -168,9 +180,10 @@ def test_usage_ok_with_fixtures(cfg, monkeypatch):
 
 
 def test_telegram(cfg, monkeypatch):
-    c = doctor.check_telegram(cfg)[0]
-    assert not c.ok and not c.required
+    assert doctor.check_telegram(cfg)[0].ok  # optional: never set up is fine
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "tok")
+    c = doctor.check_telegram(cfg)[0]
+    assert not c.ok and not c.required and "chat_ids" in c.fix
     cfg.telegram.chat_ids = [1]
     assert doctor.check_telegram(cfg)[0].ok
 
@@ -185,7 +198,7 @@ def test_exit_code_and_no_secrets(cfg, monkeypatch):
     assert code == 0 and "SECRET" not in text and "reset time unknown" in text
     cfg.repo = cfg.repo / "missing"
     text, code = doctor.doctor(cfg)
-    assert code == 1 and "SECRET" not in text and "\nfail " in text
+    assert code == 1 and "SECRET" not in text and text.startswith("x fail  ")
 
 
 def test_cli_doctor(cfg, monkeypatch, capsys):
@@ -195,7 +208,7 @@ def test_cli_doctor(cfg, monkeypatch, capsys):
     monkeypatch.setattr(usage, "fetch_raw", lambda *a, **k: None)
     assert main(["doctor"]) == 1
     out = capsys.readouterr().out
-    assert out.startswith("STATUS  CHECK") and "failed" in out
+    assert out.startswith("x fail  ") and "failed" in out and "fix: " in out
 
 
 def test_ticket_files_check(cfg):
@@ -211,11 +224,13 @@ def test_ticket_files_check(cfg):
 
 def test_redundant_routing_override_is_informational(cfg):
     cfg.config_path.parent.mkdir(parents=True, exist_ok=True)
-    text = "models:\n  routing:\n    programmer: {large: medium, small: medium}\n"
+    text = "models:\n  routing:\n    programmer: {large: medium, small: medium}\n    uiux: {large: medium}\n"
     cfg.config_path.write_text(text)
     out = doctor.check_routing(cfg)
-    assert len(out) == 1 and not out[0].required and "programmer.large" in out[0].detail
-    assert "programmer.small" not in out[0].detail
+    assert len(out) == 1 and not out[0].required and "uiux.large" in out[0].detail
+    assert "programmer" not in out[0].detail  # programmer.large: medium turns the quality bias off for that cell
+    cfg.models.quality_bias = "cost"
+    assert "programmer.large" in (detail := doctor.check_routing(cfg)[0].detail) and "programmer.small" not in detail
 
 
 def _mcp_cfg(cfg, servers, kind="docker"):
@@ -321,3 +336,43 @@ def test_ci_runtimes_are_checked_in_the_agent_image(cfg):
     bad = doctor._ci_runtimes_in_image(cfg, "python", ["3.11", "3.13"], _FakeRunner("have:python3.11\n"))
     assert not bad[0].ok and "3.13" in bad[0].detail and not bad[0].required
     assert doctor._ci_runtimes_in_image(cfg, "python", ["3.13"], _FakeRunner("", code=125)) == []
+
+
+_LONG = "run `docker run --rm --entrypoint true registry.example.invalid/koi/agent:latest` and read /very/long/path/to.log"
+
+
+def _checks(*more):
+    return [doctor.Check("repo", True, "/r"), doctor.Check("remote", True, "origin"), *more]
+
+
+@pytest.mark.parametrize("columns", [80, 120])
+def test_table_puts_problems_first_with_whole_fixes(monkeypatch, columns):
+    from koi import textfmt
+    monkeypatch.setattr(textfmt, "width", lambda: columns)
+    fine = doctor.table(_checks())
+    assert fine == "+ ok    2 ok: repo, remote (koi doctor -a lists them)"
+    warn = doctor.Check("telegram", False, "half configured", "set TELEGRAM_BOT_TOKEN", required=False)
+    only = doctor.table(_checks(warn)).splitlines()
+    assert only[0].split()[:3] == ["!", "warn", "telegram"] and only[1].strip() == "fix: set TELEGRAM_BOT_TOKEN"
+    failed = doctor.table(_checks(warn, doctor.Check("docker", False, "not reachable", _LONG))).splitlines()
+    assert failed[0].split()[:3] == ["x", "fail", "docker"] and failed[1].strip() == f"fix: {_LONG}"
+    assert [ln.split()[2] for ln in failed if ln[:1] in "x!"] == ["docker", "telegram"]
+    assert failed[-1].startswith("+ ok    2 ok")
+    everything = doctor.table(_checks(warn), show_all=True)
+    assert "+ ok    repo" in everything and "+ ok    remote" in everything and "lists them" not in everything
+
+
+def test_table_of_the_old_layout(cfg, monkeypatch):
+    from koi import migrate
+    monkeypatch.setattr(migrate, "leftovers", lambda: ["demo"])
+    monkeypatch.setattr(migrate, "unknown_leftovers", lambda: [])
+    out = doctor.table(doctor.check_layout(None))
+    assert out.startswith("! warn  old ~/.koi layout") and "fix: start koi (`koi up`) to migrate" in out
+
+
+def test_cli_doctor_all(cfg, monkeypatch, capsys):
+    monkeypatch.setattr("koi.cli._cfg", lambda args: cfg)
+    monkeypatch.setattr(doctor, "run_checks", lambda c: _checks())
+    for flag in ("-a", "--all"):
+        assert main(["doctor", flag]) == 0
+        assert "+ ok    repo" in capsys.readouterr().out

@@ -27,10 +27,13 @@ STATUSES = (
     "done",
     "needs_human",
     "paused",
+    "dropped",  # will not be done (`koi drop`): nothing was built (`koi.dropped`)
 )
+CLOSED = ("done", "dropped")  # statuses of a ticket nobody works on any more
 KINDS = ("feature", "bug", "chore")  # `kind:` in front matter; missing or unknown reads as feature
 OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated",
-         "integrated", "conflict_with_base")
+         "started_from", "integrated", "conflict_with_base", "human_status", "closed_at")
+HUMAN_STATUS = "human_status"  # the status a person set last (`koi.person_stop`); any other status change drops it
 
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
 _ID = re.compile(r"^T-(\d+)")
@@ -98,6 +101,18 @@ class Ticket:
     @property
     def status(self) -> str:
         return str(self.meta.get("status", "backlog"))
+
+    @property
+    def origin(self) -> str:
+        """The stage whose rules apply: `backlog` for a ticket shown in Building because a coding role started on
+        it from Ideas (`started_from`, set by `start_run`), else its status (also after a hand edit of the status)."""
+        return str(self.meta.get("started_from") or self.status) if self.status == "in_progress" else self.status
+
+    @property
+    def closed_at(self) -> str:
+        """When it became done or dropped (host time, like `updated`). Tickets closed before koi kept the date, or by
+        a hand edit, only have the last change."""
+        return str(self.meta.get("closed_at") or self.meta.get("updated") or "")
 
     @property
     def kind(self) -> str:
@@ -223,7 +238,7 @@ class Board:
         kids = self.children(t.id, tickets)
         if not kids:
             return "split, no parts found"
-        done = sum(1 for c in kids if c.status in ("done", "dropped"))
+        done = sum(1 for c in kids if c.status in CLOSED)
         return f"split into {', '.join(c.id for c in kids)}, {done} of {len(kids)} done"
 
     def get(self, tid: str) -> Ticket:
@@ -302,6 +317,7 @@ class Board:
         self._observed("created", t, {})
         return t
 
+    keep_status = None  # optional callback(ticket) -> True: koi must not move it now (see `Engine._holding_person`)
     observer = None  # optional callback(kind, ticket, changes); never allowed to break a board write
 
     def _observed(self, kind: str, t: "Ticket", changes: dict) -> None:
@@ -321,6 +337,12 @@ class Board:
     def update(self, tid: str, log: str | None = None, **changes: Any) -> Ticket:
         """Re-read the ticket from disk (a human may have edited it), apply changes, save."""
         t = self.get(tid)
+        if changes.get("status", "done") != "done" and self.keep_status is not None and self.keep_status(t):
+            changes = {k: v for k, v in changes.items() if k not in ("status", "return_to", "started_from")}
+        if "status" in changes:  # both are only true until the ticket is moved again
+            t.meta.pop("started_from", None)
+            t.meta.pop(HUMAN_STATUS, None)
+        was_closed = t.status in CLOSED
         for key, value in changes.items():
             if key == "status" and value not in self.statuses:
                 raise ValueError(f"unknown status {value!r}")
@@ -328,6 +350,10 @@ class Board:
                 value = _kind_arg(value)
             t.meta[key] = value
         t.meta["updated"] = now_str()
+        if t.status not in CLOSED:
+            t.meta.pop("closed_at", None)
+        elif not was_closed:  # later edits of a closed ticket keep the date
+            t.meta["closed_at"] = t.meta["updated"]
         if log:
             t.body = append_log(t.body, log)
         self._write(t)

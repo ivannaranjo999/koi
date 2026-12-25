@@ -1,11 +1,16 @@
 #!/bin/sh
 # koi installer. Idempotent: running it again upgrades koi in place.
 #   curl -fsSL https://raw.githubusercontent.com/ivannaranjo999/koi/main/install.sh | sh
+#   curl ... | sh -s -- --tool codex     # choose the AI tool without a question
+# Options:
+#   --tool NAME    same as KOI_TOOLS, and wins over it
 # Environment overrides:
 #   KOI_HOME       data directory (default ~/.koi)
 #   KOI_REPO       git url to install from (default https://github.com/ivannaranjo999/koi)
 #   KOI_VERSION    release to install, e.g. 0.3.0 (default: latest vX.Y.Z tag, else main)
 #   KOI_INSTALLER  uv | pipx | venv (default: the first one found, venv as the fallback)
+#   KOI_TOOLS      AI tools (claude, codex, copilot, gemini, local-ai), e.g. codex or codex,claude: the first is for new
+#                  projects, all go into the agent image (default: asked once in a terminal, else the one found on this machine)
 # No sudo, no secrets.
 set -eu
 
@@ -13,12 +18,26 @@ KOI_HOME="${KOI_HOME:-$HOME/.koi}"
 KOI_REPO="${KOI_REPO:-https://github.com/ivannaranjo999/koi}"
 KOI_VERSION="${KOI_VERSION:-}"
 KOI_INSTALLER="${KOI_INSTALLER:-}"
+KOI_TOOLS="${KOI_TOOLS:-}"
 BIN_DIR="$HOME/.local/bin"
 
 say() { printf '%s\n' "$*"; }
 warn() { printf 'warning: %s\n' "$*" >&2; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# ---- options
+usage() { die "$1
+usage: install.sh [--tool NAME[,NAME...]]"; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --tool) [ $# -ge 2 ] || usage "--tool needs a name"; KOI_TOOLS="$2"; shift 2 ;;
+    --tool=*) KOI_TOOLS="${1#--tool=}"; shift ;;
+    *) usage "unknown option '$1'" ;;
+  esac
+  [ -n "$KOI_TOOLS" ] || usage "--tool needs a name"
+done
+export KOI_TOOLS
 
 # ---- checks
 have python3 || die "python3 not found. koi needs Python 3.11 or newer."
@@ -29,7 +48,7 @@ DOCKER=0
 if have docker && docker info >/dev/null 2>&1 </dev/null; then
   DOCKER=1
 else
-  warn "docker is not available: skipping the agent image (run 'koi system image build' once Docker works)."
+  warn "docker is not available: skipping the agent image (run '${KOI_TOOLS:+KOI_TOOLS=$KOI_TOOLS }koi system image build' once Docker works)."
 fi
 
 case "$KOI_INSTALLER" in
@@ -88,6 +107,15 @@ case ":$PATH:" in
     ;;
 esac
 
+# ---- AI tool: koi asks (once), saves the choice and shows the login step
+# With `curl | sh` stdin is this script, so the question reads the terminal; /dev/tty can exist and still not open.
+ANSWERS=/dev/null
+if [ -t 1 ] && (: </dev/tty) 2>/dev/null; then ANSWERS=/dev/tty; fi
+if ! "$KOI_BIN" system tool ${KOI_TOOLS:+"$KOI_TOOLS"} <"$ANSWERS"; then
+  warn "no AI tool was chosen (unknown name, see above, or this koi is too old for it); run '$KOI system tool' later."
+  KOI_TOOLS=""
+fi
+
 # ---- first checks
 if [ "$DOCKER" = 1 ]; then
   "$KOI_BIN" image build </dev/null || warn "the agent image build failed; run '$KOI image build' later."
@@ -97,6 +125,7 @@ fi
 cat <<EOT
 
 koi $REF is installed. Next:
+  $KOI system tool                                          # your AI tool and how to log in to it
   $KOI project new my-app --idea "what you want built"     # or: $KOI project add ~/Code/your-repo
   $KOI up -d                                                # starts the team and the dashboard
   open http://localhost:7777                                # the dashboard

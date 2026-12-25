@@ -1,5 +1,6 @@
 """One time format on the dashboard (T-113): browser locale via Intl, relative times on feeds."""
 
+from koi.web import assets
 from koi.web.assets import page_source
 import datetime as dt
 import json
@@ -26,9 +27,16 @@ def test_feeds_use_relative_time_with_absolute_on_hover():
     assert "function relEl(" in HTML
     rel = HTML[HTML.index("function relEl("):HTML.index("function relEl(") + 200]
     assert "title:fmtTime(ts)" in rel and 'el("time"' in rel and "datetime:ts" in rel
-    assert "relEl(e.ts)" in HTML  # events feed
-    assert "relEl(c.ts)" in HTML  # history feed
-    assert "relEl(r.started)" in HTML  # agents and runs
+    assert "relEl(d.ts)" in HTML  # decisions of a ticket
+
+
+def test_times_have_one_set_of_formats_and_one_element_builder_each():
+    # house rule one-time-format: a date, a weekday with the time, a relative time, and the three short forms of
+    # fmtReset (T-295), all in core.js; no view adds its own
+    core = (assets.JS_DIR / "core.js").read_text()
+    assert HTML.count("new Intl.DateTimeFormat(") == core.count("new Intl.DateTimeFormat(") == 5 and HTML.count("new Intl.RelativeTimeFormat(") == 1
+    assert HTML.count('el("time"') == 2  # relEl and whenEl
+    assert "whenEl(t.at)" in HTML  # Done today on Home
 
 
 def test_formats_use_the_browser_locale_not_a_fixed_one():

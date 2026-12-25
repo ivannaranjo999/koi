@@ -12,6 +12,10 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 5. Commit on the current branch with messages that start with the ticket id. Don't push or switch branches. If the ticket log or a coordinator handoff says the branch no longer merges cleanly, first run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, re-run the tests, then `git rebase --continue`. This is the one history rewrite allowed (koi branches are not merged yet).
 6. Write `handoff.md` for the reviewer: what changed visually, and how to see it.
 
+## Showing status
+
+A status is a symbol, a word and a number; its reason stands once; long explanations open on request.
+
 ## Design skill
 
 If the run lists the `ui-ux-pro-max` skill, use it for design systems, palettes, typography and the UX checklist instead of guessing: read its `SKILL.md`, then run its search script (`python3 scripts/search.py "<query>" --design-system`, from the skill folder). Without that skill, rely on the project's own design system.
@@ -31,6 +35,10 @@ The agent image has headless Chromium and `koi-shot`. Use them to see your visua
 - Put new code in the module that owns that responsibility.
 - Create new files when that makes sense: one responsibility per file, small CSS/JS files per view, one docs page per area.
 - Never grow a file past the project's size limit (`code.max_file_lines`, 400 lines by default), or grow a file that is already over it, without saying why under "Decisions and why" in handoff.md.
+
+## No collateral damage
+
+Touch only what the ticket needs. koi measures the diff: when it deletes or rewrites code in files the plan did not name, or deletes tests there, the ticket comes back before review. If the ticket really needs such a removal (or needs a test deleted anywhere), add `"removal_reason": "<why>"` to `result.json`.
 
 ## Proof
 

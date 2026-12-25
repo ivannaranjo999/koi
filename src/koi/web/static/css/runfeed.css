@@ -1,0 +1,30 @@
+/* ---------- one run, live (js/runfeed.js, T-199) ---------- */
+.watchlive{min-height:var(--tap);margin-top:var(--sp-1)}
+.runhead{position:sticky;top:-16px;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-2) -18px var(--sp-3);padding:var(--sp-3) 18px;background:var(--bg2);border-bottom:1px solid var(--line)}
+.runhead .phase{flex:1;margin:0;min-width:0;font-size:var(--fs-xl);font-weight:600;overflow-wrap:anywhere}
+.runhead .phase.live::before{content:"";display:inline-block;width:9px;height:9px;margin-right:var(--sp-2);border-radius:50%;background:var(--run);vertical-align:middle}
+.runhead .tags{flex:1 0 100%;margin:0}
+.runhead button{min-height:var(--tap);min-width:var(--tap)}
+.runhead button[aria-pressed=true]{border-color:var(--koi);color:var(--koi-ink)}
+.feed{list-style:none;margin:0;padding:0}
+.feed li{overflow-wrap:anywhere}
+.feed .say{margin:var(--sp-4) 0 var(--sp-2);font-size:var(--fs-lg);line-height:1.5;white-space:pre-wrap}
+.feed .act,.feed .think,.feed .end{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 var(--sp-3);padding:2px 0 2px var(--sp-3);border-left:2px solid var(--line);color:var(--muted);font-size:var(--fs-md)}
+.feed .what{flex:0 1 auto;min-width:0}
+.feed .now .what{color:var(--run)}
+.feed .think .what{font-style:italic}
+.feed .end{margin-top:var(--sp-4);color:var(--text);font-weight:600}
+.feed .err{border-left-color:var(--bad)}
+.feed .err .what,.feed .errwhy{color:var(--bad)}
+.feed .errwhy{order:3;flex:1 0 100%;font-size:var(--fs-sm);font-weight:400}
+.sheet .feed details{margin:0;padding:0;border:0;background:none;box-shadow:none;font-size:var(--fs-sm)}
+.sheet .feed details[open]{order:4;flex:1 0 100%}
+.sheet .feed summary{width:max-content;min-height:0;padding:0;cursor:pointer;color:var(--muted);font-weight:400;text-decoration:underline;text-underline-offset:3px}
+.feed pre,.rawfeed{max-height:none;margin:var(--sp-1) 0 var(--sp-2);font-size:var(--fs-sm)}
+.runfeed .newest{position:sticky;bottom:0;display:block;margin:var(--sp-3) auto 0;min-height:var(--tap);border-color:var(--koi)}
+.runfeed [hidden]{display:none}
+@media (max-width:700px){
+  .feed .act,.feed .think{align-items:center}
+  .feed .what{flex:1 1 0}
+  .sheet .feed summary{display:flex;align-items:center;min-height:var(--tap);padding:0 var(--sp-2)}
+}

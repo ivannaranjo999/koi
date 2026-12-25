@@ -37,7 +37,9 @@ def image(tmp_path_factory):
     fake = f"{tag}-fake"
     layer = tmp_path_factory.mktemp("layer")
     shutil.copy(FAKE_DIR / "codex", layer / "codex")
-    (layer / "Dockerfile").write_text(f"FROM {tag}\nCOPY --chmod=755 codex /usr/local/bin/codex\n")
+    shutil.copy(FAKE_DIR.parent / "fake_agent.py", layer / "fake_agent.py")  # the fake imports it
+    (layer / "codex").chmod(0o755)  # not `COPY --chmod`: that needs BuildKit, which koi does not require
+    (layer / "Dockerfile").write_text(f"FROM {tag}\nCOPY codex fake_agent.py /usr/local/bin/\n")
     try:
         subprocess.run(build_command(tag, browser=False, tools=["claude", "codex"]), check=True)
         # the layer must win on PATH over the CLI the image installed

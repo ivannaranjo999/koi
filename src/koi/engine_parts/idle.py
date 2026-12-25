@@ -13,7 +13,7 @@ from koi import autoideas
 from koi import sweep as sweep_mod
 from koi import overhead
 from koi import brain as brain_mod
-from koi import conflicts, gitops, jobs, routines
+from koi import conflicts, gitops, jobs, push_text, routines
 from koi.board import Board, Ticket
 from koi.store import Store
 
@@ -155,6 +155,8 @@ class IdleMixin:
                 routines.report(self, "test_sweep", True, "skipped: no test command (set commands.verify)")
             return
         self.store.set("sweep_no_command", None)
+        if self._merges:  # merges go first: both need the CPUs
+            return
         if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
             return
         for branch in dict.fromkeys([g.work_branch, g.release_branch]):
@@ -188,8 +190,10 @@ class IdleMixin:
         shutil.rmtree(ws, ignore_errors=True)
         try:
             gitops.prepare_workspace(self.cfg.repo, ws, ref, None)
+            from koi import detect
+            cpus = detect.verify_cpu_count(self.cfg.limits.verify_cpus)
             return sweep_mod.sweep(self.runner, ws, command, self.cfg.git.verify_timeout_min * 60,
-                                   self.cfg.sweep.reruns)
+                                   self.cfg.sweep.reruns, full=detect.parallel_verify(command, cpus), cpus=cpus)
         finally:
             shutil.rmtree(ws, ignore_errors=True)
 
@@ -202,6 +206,11 @@ class IdleMixin:
             routines.report(self, "test_sweep", False, f"{branch}: sweep failed: {str(fin.error)[:200]}")
             return
         res = fin.result
+        if res.timed_out:  # says nothing about the tests: no failing result, no ticket
+            self.store.set(f"sweep_error_ts:{branch}", dt.datetime.now(dt.timezone.utc).isoformat())
+            self.store.event("sweep_error", f"{branch}: the tests timed out")
+            routines.report(self, "test_sweep", False, f"{branch}: the tests timed out")
+            return
         try:
             self.store.add_sweep(branch, sha, res.ok, res.failing, res.flaky, res.duration_s, command)
             self.store.event("sweep", f"{branch}@{sha[:8]}: {'ok' if res.ok else 'failing'}"
@@ -259,7 +268,8 @@ class IdleMixin:
                     why=f"The tests fail on `{branch}` (found by a test sweep, `{res.command}`).",
                     where=branch, kind="bug", severity="failing_test", detail=detail))
                 if t:
-                    self.notify(f"sweep: tests fail on {branch}; created {t.id}", t.id, kind="sweep")
+                    self.notify(f"sweep: tests fail on {branch}; created {t.id}", t.id, kind="sweep",
+                                short=push_text.tests_fail(branch, t.id))
         if res.flaky:
             existing = next((t for t in open_ if t.title in (autoideas.PREFIX + "Stabilize flaky tests",
                                                              "Stabilize flaky tests")), None)
@@ -280,12 +290,13 @@ class IdleMixin:
                     why="These tests failed and then passed on rerun (found by test sweeps). Make them deterministic.",
                     where=branch, kind="chore", severity="flaky", detail=detail))
                 if t:
-                    self.notify(f"sweep: flaky tests on {branch}; created {t.id}", t.id, kind="sweep")
+                    self.notify(f"sweep: flaky tests on {branch}; created {t.id}", t.id, kind="sweep",
+                                short=push_text.tests_fail(branch, t.id, flaky=True))
 
     def run_idle_jobs(self) -> None:
         """Free housekeeping (koi.jobs) when nothing else is going on; never raises."""
         try:
-            jobs.run_due(self)
+            jobs.run_due(self, showing=self.showing)
         except Exception:
             self.notify(f"{self.cfg.name}: idle job error: {traceback.format_exc(limit=3)}", kind="error")
 

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from koi import gitclean, gitops, merge_queue, routines
-from koi.board import BrokenTicketError, Ticket
+from koi.board import CLOSED, BrokenTicketError, Ticket
 from koi.engine_parts.common import integrate_statuses
 
 
@@ -76,7 +76,7 @@ class IntegrateMixin:
     def git_cleanup(self, dry_run: bool = False) -> dict:
         """Idle job (called by the idle-jobs runner, T-145): delete merged koi/T-* branches, prune, gc."""
         g, repo = self.cfg.git, self.cfg.repo
-        open_ids = {t.id for t in self.board.tickets() if t.status not in ("done", "dropped")}
+        open_ids = {t.id for t in self.board.tickets() if t.status not in CLOSED}
         active = self.store.active_runs()
         busy = {Path(r["workdir"]) for r in active if "workdir" in r.keys() and r["workdir"]}
         res = gitclean.cleanup(
@@ -143,7 +143,6 @@ class IntegrateMixin:
                 self.board.update(t.id, conflict_with_base=True,
                                   log=f"branch conflicts with {g.work_branch} ({files}); left unchanged")
                 self.store.event("integrate_conflict", f"{branch} conflicts with {g.work_branch}: {files}", t.id)
-            # no merge from here (T-307): the resolver starts only when the ticket is the head of the merge queue
             return status
         changes = {"conflict_with_base": False} if t.meta.get("conflict_with_base") else {}
         if status == "uptodate":
@@ -174,13 +173,11 @@ class IntegrateMixin:
             return ready
 
         def rank(t: Ticket) -> tuple:
-            key = merge_queue.sort_key(t, self._hotfix_lane(t))
-            if self._resolver_budget_spent(t.id):
-                return -1, key  # resolver budget spent: lands next, without a resolver (T-307)
-            urgent = t.kind == "bug" or self._hotfix_lane(t)
-            conflicted = (t.id in self._parked_merge
-                          or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
-            return (0 if urgent else 1) * 2 + (1 if conflicted else 0), key
+            spent = self._resolver_budget_spent(t.id)
+            conflicted = not spent and (
+                t.id in self._parked_merge
+                or gitops.merges_cleanly(self.cfg.repo, t.meta["branch"], self._base_ref(t)) is False)
+            return merge_queue.merge_rank(t, self._hotfix_lane(t), conflicted, spent)
         ordered = sorted(ready, key=rank)
         for a, b, _ in self._pingpong_pairs():  # land ping-pong pairs back-to-back (T-308)
             ids = [t.id for t in ordered]
@@ -191,7 +188,9 @@ class IntegrateMixin:
 
     def sync_remote(self, force: bool = False) -> None:
         now = dt.datetime.now(dt.timezone.utc)
-        if not force and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
+        ready = {t.id for t in self.board.tickets() if t.status == "ready_to_merge"}
+        changed, self._ready_seen = ready != self._ready_seen, ready  # one arrived or landed: look now
+        if not force and not changed and now - self._last_remote_sync < dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes):
             return
         self._last_remote_sync = now
         g = self.cfg.git
@@ -226,7 +225,11 @@ class IntegrateMixin:
                 elif g.auto_merge:
                     if t.id in self._parked_merge and self._resolver_blocker():
                         continue  # still waiting for the resolver: the others go first
-                    self.merge(t)  # an earlier auto-merge did not finish: try again
+                    self.merge(t)
+                    if (self._merges and t.id not in self._merges and self.cfg.limits.conflict_resolver
+                            and not self._hotfix_lane(t)
+                            and gitops.merges_cleanly(self.cfg.repo, branch, base) is False):
+                        self._park_merge(t, "another merge is being tested")  # keeps the next free slot for it
                 elif g.push and remote_ok and not gitops.ref_exists(self.cfg.repo, f"refs/remotes/{g.remote}/{branch}"):
                     self.publish(t)  # an earlier push failed (e.g. no access yet): try again
         self._check_conflicts(base)

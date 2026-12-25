@@ -11,7 +11,7 @@ from test_engine import make_engine
 UTC = dt.timezone.utc
 NOW = dt.datetime(2026, 12, 15, 12, 0, tzinfo=UTC)
 NAMES = ["brain_upkeep", "daily_digest", "weekly_overhead", "auto_release", "branch_refresh", "test_sweep",
-         "fallback_tool", "issue_mirror", "image_rebuild_after_release"]
+         "fallback_tool", "issue_mirror", "image_rebuild_after_release", "architecture_review"]
 
 
 def eng(cfg):

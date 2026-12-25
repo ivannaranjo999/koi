@@ -255,22 +255,13 @@ def test_summary_unchanged_when_every_window_has_a_reset():
     assert not usage.any_reset_unknown(u)
 
 
-def test_usage_text_says_reset_time_unknown_for_a_window_without_reset():
+def test_usage_text_says_reset_unknown_for_a_window_without_reset():
     from koi import ops
 
     text = "Current session: 40% used\nCurrent week (all models): 75% used · resets Dec 8, 7pm (Europe/Madrid)\n"
-    u = usage.parse(text, NOW)
-    out = ops.usage_text(u)
-    assert "session 40% (reset time unknown)" in out.splitlines()[-1]
-    assert "week 75% (resets" in out.splitlines()[-1]
-
-
-def test_usage_text_unchanged_when_all_resets_known():
-    from koi import ops
-
-    u = usage.parse(SAMPLE, NOW)
-    assert ops.usage_text(u) == SAMPLE.split("\n\nWhat's contributing")[0].strip()
-    assert "unknown" not in ops.usage_text(u, full=True)
+    lines = ops.usage_text(usage.parse(text, NOW)).splitlines()
+    assert lines[0].startswith("session 40% · ") and lines[0].endswith("reset unknown")
+    assert len(lines) == 2 and lines[1].startswith("week ")
 
 
 def test_digest_usage_keeps_session_window_without_reset():
@@ -301,7 +292,7 @@ def test_status_text_gets_usage_from_supervisor_state(cfg):
     state.write_text(json.dumps({"usage": {"summary": "x", "windows": [
         {"name": "session", "pct": 40.0, "resets": None}]}}))
     text = ops.status_text(cfg, Store(cfg.db_path), Board(cfg.board_dir), False, usage=cli._digest_usage())
-    assert "usage: session 40% (reset time unknown)" in text
+    assert "session 40% · slow · reset unknown" in text
 
 
 # --- weekly pacing (T-209) -------------------------------------------------------------------------
@@ -474,7 +465,7 @@ def test_status_text_shows_week_line(cfg, tmp_path):
     u = usage.Usage(session=None, weeks=[usage.Window(38, resets)], subscription=True)
     store = Store(tmp_path / "s.db")
     text = ops.status_text(cfg, store, Board(tmp_path / "board"), True, usage=u)
-    assert "week: 38% used, 14% passed" in text and "(limit +10)" in text
+    assert "week 38% · stop · resets " in text
 
 
 # --- T-298: Gate.numbers (comma style, for the "Slowed to A of M agents: <numbers>" wording) ------------------
@@ -520,3 +511,22 @@ def test_both_windows_pace_stricter_leads_other_in_also(cfg, tmp_path):
     g = _weekly(cfg, tmp_path, 40, 2, session=60).gate()
     assert g.allowed == 0 and g.cause == "week_pace"
     assert g.also and "session" in g.also and "week" not in g.also
+
+
+def test_both_windows_over_the_line_names_the_later_reset(cfg, tmp_path):
+    gate = _sub(cfg, tmp_path, session=95, week=92).gate()  # week resets days after the session
+    assert gate.allowed == 0 and gate.window == "week" and gate.line == round((1 - cfg.billing.reserve_for_me) * 100)
+
+
+def test_slow_band_covering_the_whole_line_with_no_window_left_does_not_crash(cfg, tmp_path):
+    cfg.billing.slow_band = 1.0
+    b = SubscriptionBudget(cfg, Store(tmp_path / "db.sqlite"), fetch=lambda: usage.Usage(), clock=lambda: NOW)
+    gate = b.gate()
+    assert gate.allowed == 1 and gate.window == "" and gate.line is None
+
+
+def test_pacing_that_ends_after_the_line_is_the_named_blocker(cfg, tmp_path):
+    """T-377: session over the line (resets within hours) while the week is paced for days: the week holds koi."""
+    g = _weekly(cfg, tmp_path, 60, 2, session=95, resets=_WEND).gate()
+    assert g.allowed == 0 and (g.cause, g.window) == ("week_pace", "week")
+    assert "session 95%" in g.also  # the other cause stays in the details

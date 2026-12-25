@@ -1,12 +1,20 @@
-"""`koi show`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
+"""`koi show --full`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
 from __future__ import annotations
 
+import json
 import re
 
-from koi import paths, proof, times
+from koi import gates, gitops, needs, paths, proof, times
+from koi.board import BrokenTicketError
+from koi.effort import flag as effort_flag
 from koi.textfmt import human, kv, plain, section, table, usd, when
 
 PRIORITY = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
+
+
+def _effort(run) -> str:
+    level = effort_flag(run["effort"])
+    return f", {level} effort" if level else ""
 
 
 def _list(v) -> str:
@@ -30,7 +38,7 @@ def decisions_table(rows, ticket: bool = False) -> str:
     heads = ["TIME", "KIND", "CHOICE", "REASON"]
     if ticket:
         heads.insert(1, "TICKET")
-    return table(heads, out, flex=len(heads) - 1)
+    return table(heads, out, wrap=[len(heads) - 1])
 
 
 def runs_table(runs) -> str:
@@ -91,16 +99,19 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
     cost = store.cost_for_ticket(t.id)
     runs = store.runs(t.id, 10)
     tokens = sum((r["input_tokens"] or 0) + (r["output_tokens"] or 0) for r in runs) if runs and "input_tokens" in runs[0].keys() else None
+    held = needs.hold(t, cfg, store)
     head = kv([
         ("ID", t.id),
         ("Title", t.title),
         ("Status", t.status + (f" ({plain(s)})" if (s := board.split_summary(t)) else "")),
+        ("Needs you", f"{gates.wait_note(t)} (koi todo show {t.id} {gates.open_gate(t)['id']})"
+         if gates.open_gate(t) else f"{plain(held.text)} ({held.command})" if held else None),
         ("Priority", f"{t.priority} ({PRIORITY.get(t.priority, '')})"),
         ("Kind", t.kind),
         ("Size", f"{m.get('complexity') or '-'}, risk {m.get('risk') or 'normal'}"),
         ("Role", t.role),
         ("Model", str(m.get("model") or "auto") + next(
-            (f" (last run {r['model']}: {plain(r['model_reason'])})" for r in runs if r["model_reason"]), "")),
+            (f" (last run {r['model']}{_effort(r)}: {plain(r['model_reason'])})" for r in runs if r["model_reason"]), "")),
         ("Parent", m.get("parent") or None),
         ("Depends on", _list(t.depends_on)),
         ("Branch", m.get("branch") or "-"),
@@ -124,6 +135,39 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
         parts.append(f"LATEST HANDOFF ({hs[-1].name})\n" + hs[-1].read_text().strip())
     text = times.localize("\n\n".join(p for p in parts if p))  # log and handoffs may carry tokens
     return f"{text}\n\n{proof_section(cfg, store, t)}"  # proof is shown as the agent wrote it
+
+
+def release_info(cfg, store, board) -> dict:
+    """Done tickets merged since the last release, the last tag and what holds the release up (read-only)."""
+    try:
+        ids = json.loads(store.get("unreleased_tickets") or "[]")
+    except json.JSONDecodeError:
+        ids = []
+    unreleased = []
+    for tid in ids if isinstance(ids, list) else []:
+        try:
+            t = board.get(str(tid))
+        except (KeyError, BrokenTicketError):
+            continue
+        if t.status == "done":
+            unreleased.append({"id": t.id, "title": t.title})
+    try:
+        last = gitops.last_tag(cfg.repo, f"refs/heads/{cfg.git.work_branch}") or gitops.last_tag(cfg.repo)
+        last_date = gitops.tag_date(cfg.repo, last) if last else None
+    except Exception:  # the repo is missing or unreadable
+        last, last_date = None, None
+    return {"unreleased": unreleased, "last_tag": last, "last_date": last_date, "mode": cfg.git.release,
+            "blocked_since": store.get("release_blocked_since") or None, "failed": store.get("release_failed_msg")}
+
+
+def release_waiting(cfg, store, board) -> str:
+    """`koi show release`, first part: the done tickets no release has yet, and what holds the release up."""
+    info = release_info(cfg, store, board)
+    last = info["last_tag"] and f"{info['last_tag']} ({when(info['last_date'], date_only=True)})"
+    return kv([("Waiting", [f"{t['id']}  {plain(t['title'])}" for t in info["unreleased"]] or "nothing"),
+               ("Last release", last or "-"), ("Mode", info["mode"]),
+               ("Held up since", info["blocked_since"] and when(info["blocked_since"])),
+               ("Last failure", info["failed"] or None)])
 
 
 def release_text(store, limit: int) -> str:

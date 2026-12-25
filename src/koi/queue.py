@@ -9,6 +9,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any
 
+from koi import activities, glance, limit_reasons, reason
+
 BLOCKS = ("start", "merge", "release")
 
 # The scheduler sort key, best first. Each part is smaller = earlier (see `sort_tuple`).
@@ -28,8 +30,8 @@ class Reason:
     def to_dict(self) -> dict[str, Any]:
         info_ = info(self.code)
         return {"code": self.code, "title": info_.title, "group": info_.group, "icon": info_.icon,
-                "text": self.text, "tickets": list(self.tickets), "blocks": self.blocks,
-                "clears_when": self.clears_when, "stage": self.stage, "data": dict(self.data)}
+                "text": self.text, "short": glance.word(self.code, self), "tickets": list(self.tickets),
+                "blocks": self.blocks, "clears_when": self.clears_when, "stage": self.stage, "data": dict(self.data)}
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> "Reason":
@@ -54,6 +56,9 @@ CODES: dict[str, CodeInfo] = {
     "tool_gate": CodeInfo("Tool budget reached", "gate", "⏳"),
     "agents_total": CodeInfo("All agents busy (all projects)", "capacity", "👥"),
     "no_slot": CodeInfo("No free agent slot", "capacity", "👥"),
+    "usage_slow": CodeInfo("Slowed by usage", "budget", "⏳"),
+    "mcp_wait": CodeInfo("Waiting for an MCP server", "gate", "🔌"),
+    "start_retry": CodeInfo("Start will be retried", "other", "•"),
     "role_limit": CodeInfo("Role limit reached", "capacity", "👥"),
     "resolver_reserved": CodeInfo("Slot kept for the conflict resolver", "capacity", "🔧"),
     "wip_full": CodeInfo("Too many tickets in Merging", "wip", "🚧"),
@@ -64,12 +69,16 @@ CODES: dict[str, CodeInfo] = {
     "image_rebuild": CodeInfo("Agent image rebuilding", "gate", "🐳"),
     "ticket_budget": CodeInfo("Ticket budget used up", "budget", "💰"),
     "check_running": CodeInfo("Full check running", "check", "🧪"),
+    "check_slot": CodeInfo("No free check slot", "check", "🧪"),
+    "check_waiting": CodeInfo("Waiting for its full check", "check", "🧪"),
+    "check_retry": CodeInfo("Full check will be retried", "check", "🧪"),
+    "check_lane": CodeInfo("Full check waits for the same files", "check", "🧪"),
     "no_role": CodeInfo("No agent for this stage", "other", "•"),
     "merge_lane": CodeInfo("One merge lands at a time", "merge", "🔀"),
-    "merge_slots": CodeInfo("No free merge slot", "merge", "🔀"),
     "merge_check": CodeInfo("Merge is being verified", "merge", "🧪"),
     "parked_resolver": CodeInfo("Waiting for the conflict resolver", "merge", "🔧"),
     "ships_with": CodeInfo("Waits for its ships_with partners", "merge", "🔗"),
+    "approval": CodeInfo("Waits for your OK", "status", "✋"),
     "auto_merge_off": CodeInfo("Needs you to merge", "merge", "✋"),
     "merge_retry": CodeInfo("Merge will be retried", "merge", "🔀"),
     "no_branch": CodeInfo("Branch is missing", "merge", "⚠"),
@@ -119,6 +128,11 @@ class TickReasons:
 
     def all(self) -> list[Reason]:
         return list(self._items)
+
+    def remove(self, r: Reason) -> None:
+        """Take back a reason that turned out not to be what holds its tickets."""
+        self._items.remove(r)
+        self._seen.discard((r.code, tuple(r.tickets), r.blocks))
 
     def clear(self) -> None:
         self._items.clear()
@@ -179,10 +193,34 @@ def _entry(t, ranked_by_id, reasons, above) -> dict[str, Any]:
     return e
 
 
+def _running_rows(by_id: dict, rows: list[dict], reasons_of) -> list[dict[str, Any]]:
+    """The `running` entries of `activities.row` dicts. `id` is the ticket, or the name of work without a ticket."""
+    out = []
+    for r in rows:
+        tid = r.get("ticket_id")
+        t, ai = by_id.get(tid), activities.is_ai(r)
+        kind = r.get("role")
+        out.append({"id": tid or r.get("name"), "ticket": tid, "title": t.title if t else "",
+                    "status": t.status if t else "", "role": kind, "doing": r.get("doing") or activities.doing(str(kind)),
+                    "label": None if ai else activities.label(r), "ai": ai, "activity": r.get("key"), "model": r.get("model") or "no AI", "since": r.get("since"),
+                    "rank": None, "tags": [], "key": {}, "lost_to": None, "reasons": reasons_of(tid) if tid else []})
+    return out
+
+
+def with_running(snap: dict[str, Any], by_id: dict, rows: list[dict]) -> dict[str, Any]:
+    """`snap` with another list of running activities; a ticket that runs now leaves NEXT and WAITING."""
+    ids = {r["ticket_id"] for r in rows if r.get("ticket_id")}
+    groups = [{**g, "entries": [e for e in g["entries"] if e["id"] not in ids]} for g in snap.get("waiting") or []]
+    return {**snap, "running": _running_rows(by_id, rows, lambda tid: []),
+            "now": {**(snap.get("now") or {}), "agents_used": activities.agents(rows), "work": activities.work(rows)},
+            "next": [e for e in snap.get("next") or [] if e["id"] not in ids],
+            "waiting": [g for g in groups if g["entries"]]}
+
+
 def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now: str,
              limits: dict[str, Any]) -> dict[str, Any]:
-    """The queue as one JSON-able dict. `tickets`: Ticket objects; `active_runs`: dicts with ticket_id, role,
-    model, started (command roles and `check:<id>` entries use model "no AI"); `ranked`: [{id, rank, key, role}]
+    """The queue as one JSON-able dict. `tickets`: Ticket objects; `active_runs`: every running
+    activity (`activities.row`, with and without AI); `ranked`: [{id, rank, key, role}]
     best first; `limits`: {agents_max, changes_at, statuses (workflow order), active (statuses koi dispatches
     from), started (ids started this tick)}."""
     by_id = {t.id: t for t in tickets}
@@ -193,13 +231,7 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
     hidden = ("done", "dropped", "split")
     live = [t for t in tickets if t.status not in hidden]
 
-    running = []
-    for r in active_runs:
-        t = by_id.get(r["ticket_id"])
-        running.append({"id": r["ticket_id"], "title": t.title if t else "", "status": t.status if t else "",
-                        "role": r.get("role"), "model": r.get("model") or "no AI", "since": r.get("since"),
-                        "rank": None, "tags": [], "key": {}, "lost_to": None,
-                        "reasons": [x.to_dict() for x in reasons.for_ticket(r["ticket_id"])]})
+    running = _running_rows(by_id, active_runs, lambda tid: [x.to_dict() for x in reasons.for_ticket(tid)])
     nxt, waiting_by_code, unexplained = [], {}, []
     active = set(limits.get("active") or ())
     for t in sorted(live, key=lambda t: (ranked_by_id.get(t.id, {}).get("rank", 10**9), t.number)):
@@ -217,8 +249,8 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
                 nxt.append(e)
             if t.status in active or no_merge_reason:
                 unexplained.append(t.id)
-    waiting = [{"code": c, "title": info(c).title, "group": info(c).group, "icon": info(c).icon, "entries": es}
-               for c, es in waiting_by_code.items()]
+    waiting = [{"code": c, "title": info(c).title, "group": info(c).group, "icon": info(c).icon, "entries": es,
+                "summary": _limit_text(c, es), "word": glance.word(c)} for c, es in waiting_by_code.items()]
     stages = []
     for s in limits.get("statuses") or []:
         gates, seen = [], set()
@@ -230,11 +262,28 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
     top = reasons.global_()
     if not top:
         top = [r for r in reasons.all() if r.code in ("no_slot", "agents_total")][:1]
+    used, mx = activities.agents(active_runs), limits.get("agents_max")
+    slots = limits.get("slots_used", used)  # a command stage is no agent, but it takes a slot
+    held = limit_reasons.held(top if top else reasons.all()) if top or mx is None or slots < mx else []
+    limit, main = top[0].to_dict() if top else None, limit_reasons.summary(held)
+    if main:  # T-377: `text` is the short headline of koi status, `detail` keeps the numbers and the setting
+        limit = limit or {**Reason(main["code"], main["text"]).to_dict(), "data": {"settings": main["settings"]}}
+        n, cap = slots, mx
+        if main["code"] in ("no_slot", "agents_total"):  # these count their own scope (all projects of one budget)
+            n, cap = limit["data"].get("used", used), limit["data"].get("limit", mx)
+        limit = {**limit, "text": reason.limit(main, n, cap), "detail": limit["text"]}
     return {"ts": now,
-            "now": {"agents_used": len(active_runs), "agents_max": limits.get("agents_max"),
-                    "limit": top[0].to_dict() if top else None, "changes_at": limits.get("changes_at")},
+            "now": {"agents_used": used, "agents_max": mx, "work": activities.work(active_runs), "limit": limit, "changes_at": limits.get("changes_at")},
             "stages": stages, "running": running, "next": nxt, "waiting": waiting, "unexplained": unexplained,
             "release": [r.to_dict() for r in reasons.release()]}
+
+
+def _limit_text(code: str, entries: list[dict]) -> str | None:
+    """The limit behind a waiting group with its numbers and setting; None for a code that is no numbered limit."""
+    own = [Reason.from_dict(r) for e in entries for r in e["reasons"] if r["code"] == code]
+    if not own or any(r.data.get("limit") is None for r in own):
+        return None
+    return limit_reasons.summary(limit_reasons.held(own))["text"]
 
 
 def load(store) -> dict[str, Any] | None:
@@ -252,44 +301,27 @@ def _g(d: Any, key: str, default: Any = None) -> Any:
     return d.get(key, default) if isinstance(d, dict) else default
 
 
+def entry(snap: dict[str, Any] | None, tid: str) -> tuple[str, dict[str, Any]]:
+    """Where the snapshot has a ticket: ("running" | "next" | "waiting", its entry); ("", {}) when nowhere."""
+    waiting = [e for g in _g(snap, "waiting") or [] for e in _g(g, "entries") or []]
+    for place, rows in (("running", _g(snap, "running") or []), ("next", _g(snap, "next") or []), ("waiting", waiting)):
+        for e in rows:
+            if _g(e, "id") == tid:
+                return place, e
+    return "", {}
+
+
+def global_reason(snap: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The reason that holds every ticket now (a pause, no Docker), with its full sentence; None without one."""
+    limit = _g(_g(snap, "now"), "limit")
+    code = str(_g(limit, "code") or "")
+    if info(code).group not in ("pause", "gate") or _g(limit, "tickets"):
+        return None
+    return {**limit, "text": _g(limit, "detail") or _g(limit, "text") or ""}
+
+
 def render_text(snap: dict[str, Any]) -> str:
-    """The snapshot for `koi ls --queue`: an Agents/Stages header, then RUNNING, NEXT and WAITING tables (T-383)."""
-    from koi.textfmt import kv, plain, section, table, when
+    """The snapshot for `koi ls --queue` (`views/queue.py`)."""
+    from koi.views import queue as view
 
-    now = _g(snap, "now", {}) or {}
-    used, mx = _g(now, "agents_used", 0), _g(now, "agents_max")
-    agents = f"{used} of {mx}" if mx is not None else f"{used}"
-    limit = _g(now, "limit")
-    changes = when(now["changes_at"]) if _g(now, "changes_at") else None
-    if limit:  # the cause without its numbers (koi usage has them): "paused by the usage limit, until ..."
-        why = plain(str(_g(limit, "text") or _g(limit, "code") or "a limit")).split(" (")[0].split(":")[0]
-        agents += f", {why[0].lower()}{why[1:]}"
-        if changes:  # a time ("until 2026-12-22 19:00") or a sentence ("when T-1 finishes")
-            agents += f", until {changes}" if changes[:1].isdigit() else f", {changes}"
-        changes = None
-    stages = ", ".join(f"{str(_g(s, 'status', '')).replace('_', ' ')} {_g(s, 'count', 0)}"
-                       for s in _g(snap, "stages", []) or [])
-    out = [kv([("Agents", agents), ("Stages", stages or None),
-               ("Changes", changes)])]
-
-    run = _g(snap, "running", []) or []
-    out.append(section("Running", table(["ID", "ROLE", "MODEL", "SINCE"],
-                                        [(_g(r, "id"), _g(r, "role") or "-", _g(r, "model") or "no AI",
-                                          when(_g(r, "since"))) for r in run])) if run else "RUNNING\nnone")
-    nxt = _g(snap, "next", []) or []
-    out.append(section("Next", table(["RANK", "ID", "WHY"],
-                                     [(_g(e, "rank", "-"), _g(e, "id"),
-                                       ", ".join(str(x) for x in _g(e, "tags", []) or [])) for e in nxt], flex=2))
-               if nxt else "NEXT\nnone")
-    rows = []
-    for grp in _g(snap, "waiting", []) or []:
-        code = str(_g(grp, "code", ""))
-        entries = _g(grp, "entries", []) or []
-        first = next((r for e in entries for r in _g(e, "reasons", []) or [] if _g(r, "code") == code), {})
-        title = CODES[code].title if code in CODES else (_g(first, "text") or code)
-        ids = [str(_g(e, "id")) for e in entries]
-        clears = _g(first, "clears_when")
-        rows.append((plain(str(title)), len(ids), " ".join(ids), plain(str(clears)) if clears else "-"))
-    out.append(section("Waiting", table(["REASON", "COUNT", "TICKETS", "STARTS WHEN"], rows, flex=2))
-               if rows else "WAITING\nnone")
-    return "\n\n".join(out)
+    return view.render_text(snap)

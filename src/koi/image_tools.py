@@ -7,6 +7,8 @@ from __future__ import annotations
 from koi import config as config_mod
 from koi.runners.docker import IMAGE_TOOLS, parse_tools
 
+CLI_OF = {"local-ai": "codex"}  # executors that run on another tool's CLI
+
 
 def label_tools(label: str | None) -> list[str]:
     """Tools named by a `koi.tools` label; a missing or unknown label means claude only (the Dockerfile default)."""
@@ -29,11 +31,16 @@ def label_valid(label: str | None) -> bool:
         return False
 
 
-def tools_for(cfg) -> list[str]:
-    """Image tools one project config needs (`command`, `human` and unknown executors need none)."""
+def config_tools(cfg) -> list[str]:
+    """Every tool a project config names: `tool`, `fallback_tool` and each stage's `tool` (repeats possible)."""
     names = [cfg.tool, getattr(cfg, "fallback_tool", "")]
     names += [getattr(s, "tool", None) for s in getattr(getattr(cfg, "workflow", None), "stages", [])]
-    return _ordered(n for n in names if n)
+    return [n for n in names if n]
+
+
+def tools_for(cfg) -> list[str]:
+    """Image tools one project config needs (`command`, `human` and unknown executors need none; `local-ai` needs codex)."""
+    return _ordered(CLI_OF.get(n, n) for n in config_tools(cfg))
 
 
 def needed_tools(cfgs, label: str | None) -> list[str]:
@@ -43,6 +50,18 @@ def needed_tools(cfgs, label: str | None) -> list[str]:
         if getattr(cfg, "enabled", True):
             names.update(tools_for(cfg))
     return _ordered(names)
+
+
+def build_tools(label: str | None, chosen: list[str]) -> list[str]:
+    """Tools for a `koi system image build` without `--tools`: `chosen` (executor names) plus what the enabled projects
+    need. `label` is None only when there is NO image: then nothing else is added, and claude only when nothing is
+    named. An existing image ("" = one without the label) keeps every tool it has."""
+    cfgs = load_configs()
+    names = {CLI_OF.get(n, n) for n in chosen}
+    if label is None:
+        needed = [t for c in cfgs if getattr(c, "enabled", True) for t in tools_for(c)]
+        return _ordered(names.union(needed)) or ["claude"]
+    return _ordered(names.union(needed_tools(cfgs, label)))
 
 
 def load_configs() -> list:
@@ -59,6 +78,11 @@ def load_configs() -> list:
 def configured_tools(label: str | None = None) -> list[str]:
     """`needed_tools` over every project on this machine."""
     return needed_tools(load_configs(), label)
+
+
+def pinned(image: str) -> bool:
+    """Whether a project that uses this image wants the Dockerfile's tool versions (projects share images: one is enough)."""
+    return any(c.runner.image == image and c.runner.tool_versions == "pinned" for c in load_configs())
 
 
 def missing_tools(label: str | None, needed: list[str]) -> list[str]:

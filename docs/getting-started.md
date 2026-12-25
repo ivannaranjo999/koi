@@ -1,13 +1,70 @@
 # Getting started and upkeep
 
-Setup details after the [quick start](../README.md#quick-start): the agent image, `koi init`, updating and uninstalling.
+Setup details after the [quick start](../README.md#quick-start): the first run per AI tool, the agent image, `koi init`, updating and uninstalling.
 
+## First run: Claude, Codex, Copilot, Gemini or your own model
+
+You need one of the five. Only the first rows differ:
+
+| | Claude | Codex | GitHub Copilot | Google Gemini | Your own model (`local-ai`) |
+|---|---|---|---|---|---|
+| Install koi for it | `install.sh --tool claude` | `install.sh --tool codex` | `install.sh --tool copilot` | `install.sh --tool gemini` | `install.sh --tool local-ai` |
+| Before the first run | `claude setup-token`, then paste the token after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env` | `codex login`, or `OPENAI_API_KEY=...` in `~/.koi/config/secrets.env` | a fine-grained GitHub token with the permission "Copilot Requests": `COPILOT_GITHUB_TOKEN=...` in `~/.koi/config/secrets.env` | `GEMINI_API_KEY=...` in `~/.koi/config/secrets.env`, or run `gemini` once and choose Login with Google | a running server with a model, e.g. `ollama pull qwen2.5-coder:14b` ([local AI](local-ai.md)) |
+| In your repository | `koi init --tool claude` | `koi init --tool codex` | `koi init --tool copilot` | `koi init --tool gemini` | `koi init --tool local-ai --local-model qwen2.5-coder:14b` |
+| CLI for `--runner local` | Claude Code | Codex CLI | Copilot CLI (`npm install -g @github/copilot`) | Gemini CLI (`npm install -g @google/gemini-cli`) | Codex CLI (it drives your model) |
+| What koi reads your limits from | `/usage` of your subscription | none; optional `tool_limits` ([executors](executors.md)) | none; optional `tool_limits` ([executors](executors.md#copilot-specifics)) | none; optional `tool_limits` ([executors](executors.md#gemini-specifics)) | none, it costs nothing per run |
+| `koi init` opens kAI | yes (in Docker) | only with a Claude login | only with a Claude login | only with a Claude login | only with a Claude login |
+
+With `curl`, the option goes after `sh -s --`: `curl -fsSL .../install.sh | sh -s -- --tool codex`. The rest is the same for all five:
+
+```sh
+koi doctor                       # no check should fail
+koi idea "what you want built"
+koi up -d                        # the dashboard: http://localhost:7777
+```
+
+**kAI needs Claude.** The setup chat (of `koi init` or a new project in the dashboard) and `koi chat` run on Claude only. Without a Claude login `koi init` asks [short questions](#koi-init) instead and never asks for one; the agents, the dashboard and Telegram do not need it.
+
+## The agent image
 
 The agent image includes headless Chromium and `koi-shot`, so agents can check a UI they serve inside their container: `koi-shot http://localhost:8000 --size 390x844 --locale es-ES --click "#menu" --wait-for ".ready" --out out/shots/home.png` (add `--text` to print the visible text; `--scale` defaults to 0.5). Screenshots show CSS transitions and one-time animations already finished, so a panel opened with `--click` appears in its final place. Only `localhost`, `127.0.0.1`, `[::1]` and `file://` URLs are allowed. The uiux and tester roles use it to check UI changes at desktop and phone widths and save the PNGs under `out/shots/`. `koi system image build --no-browser` leaves it out (smaller image); `koi doctor` warns when the image has no browser. With the docker runner `koi doctor` also starts a throwaway container (`container start`, required; a broken Docker networking after a kernel update shows here with a hint) and, on Linux, warns when the running kernel has no modules in `/lib/modules` (`kernel modules`: reboot). A failed `docker run` is classified without AI (`src/koi/runner_health.py`): infrastructure problems raise `InfraError` instead of failing the ticket's run as its own fault. The image carries `koi.code` and `koi.browser` labels; `koi doctor`, `koi status` and the dashboard warn when it is older than the code or has no `koi.browser` label (run `koi system image build`). An image without that label (built before it existed) is not taken to have no browser: koi runs `koi-shot` in it once to find out (cached per image id; if docker gives no answer, the image is kept and the probe retried after 5 minutes). The check is cached for 60 s and silent without Docker. With the docker runner, the idle job `image_rebuild` (see `koi job`) rebuilds a stale image, or one without the `koi.browser` label, on its own, keeping its browser choice: it builds `<tag>-new`, then retags, so the old image works until the build succeeds; a failed build is logged and retried after the job gap. uiux and tester runs wait while such a rebuild is due; other roles proceed. The image installs only the agent CLIs you pick: `koi system image build --tools claude,codex` (build arg `KOI_TOOLS`; default: Claude Code only). `koi update` rebuilds with the same tools. A `runner.image` you built yourself is used as is and never rebuilt.
 
-`koi init` in a terminal asks a few short questions, with the default in brackets (Enter accepts it):
+### The AI tool of this machine
+
+`install.sh` runs `koi system tool` before it builds the agent image. It looks for `claude`, `codex`, `copilot` and `gemini` on PATH and for a `local-ai` server, asks once which one new projects use, saves the answer as the setting `new_project_tool` and prints the login step. It never asks for a token or key.
+
+| Situation | What happens |
+|---|---|
+| `KOI_TOOLS=codex,claude` or `--tool codex,claude` (the option wins) | no question; the first is saved, all go into the agent image |
+| a terminal, also with `curl ... \| sh` | one question; Enter takes the tool found here |
+| no terminal | the tool found here (claude first); when none is found, claude, and nothing is saved |
+| a choice is already saved, or the machine has projects | no question, nothing changes |
+
+An unknown tool name or an older release without the command gives a warning and the install goes on. It also creates `~/.koi/config/secrets.env` (mode 600, no values), the file the login step names. Run `koi system tool` at any time to see the login step again, and `koi system tool NAME` to change the choice. Existing projects keep their tool, and the agent image never loses one.
+
+### From the dashboard
+
+With no projects yet, Home asks "What do you want to build?". One answer creates the project in your projects folder, files the idea and opens kAI's [setup chat](kai.md#a-new-project-from-the-dashboard). Without Docker or a Claude login the project and the idea are created all the same.
+
+### `koi init`
+
+`koi init` in a terminal asks which [AI tool](executors.md) the project uses, registers the project with what koi detects and then opens [kAI](kai.md#setup-mode-koi-init) in a new chat about that repository. kAI reads the repository, asks only what koi could not detect, shows the changes it proposes and makes them after your yes. Nothing merges by itself unless you pass `--auto-merge` or say so in the chat. It asks for a project name only when the folder's name cannot be used or is taken.
+
+| Situation | What `koi init` does |
+|---|---|
+| empty repository, also one without commits | works; kAI asks what the project is and proposes a stack, settings and a first "project skeleton" ticket |
+| empty folder without git | offers to run `git init` |
+| folder with files but without git | stops and prints the `git init` command |
+| `--yes`, `--no-input` or no terminal | detected defaults and your flags, no questions, no AI |
+| kAI cannot start (no Docker, or API mode without a key) | says why and asks the short questions below |
+| the project uses another tool than claude | kAI runs on Claude, so koi opens it only when a Claude token or API key is already set; otherwise it asks the short questions below and never asks for a Claude login |
+| kAI fails after the project was registered | the project stays; prints NEXT STEPS, and `koi chat` opens kAI later |
+| the repository is already a project | points to `koi chat` |
+
+The short questions, with the default in brackets (Enter accepts it):
 
 ```
+AI tool for this project: claude, codex, copilot, gemini, local-ai (found here: codex) [codex]:
 Project name [your-project]:
 Merge by itself after review and tests? (y/N):
 Test command to verify merges (empty = none) [python3 -m pytest -q]:
@@ -15,15 +72,19 @@ Release branch [main]:
 Runner: docker (isolated) or local [docker]:
 ```
 
-If the project seems to use a database or data folder, `koi init` then lists them and asks which ones agents may use (saved as `runner.mounts`; `--yes` accepts all, see [data](data.md)).
+**The AI tool.** The default is the setting `new_project_tool` when you set it (`koi config set new_project_tool codex`), else `claude` when its CLI is on PATH, else the first other tool found (`codex`, `copilot` or `gemini` on PATH, or `local-ai` when a server answers at its address), else `claude`. `--tool NAME` skips the question; with `--yes` or without a terminal koi takes the default. `local-ai` also needs a model: koi suggests the ones your server lists, or pass `--local-model` (and `--local-url` for another address, see [local AI](local-ai.md)). Without a terminal a missing model is an error and nothing is created. The answer is saved as `tool:` (and `local:`) in the project's yaml; change it later with `koi config set tool NAME`. `new_project_tool` never changes existing projects.
 
-CI is detected without AI (`src/koi/ci.py`): `.github/workflows` and `.gitlab-ci.yml` give the install and test commands and the runtime versions CI covers (matrix `python-version`/`node-version`/`go-version`, `actions/setup-*`, `image: python:3.x`); without CI it falls back to the guesses below and reports `found=False`. `koi doctor` shows the verify and check commands with their source, the CI runtime versions, and warns about versions not installed here. The test command is the first one the CI files run (also inside multi-line `run: |` blocks); without one, it and the branch are guessed from the repo (package.json `scripts.test`, pytest/pyproject, Makefile `test`, `go.mod`, `Cargo.toml`; `main`/`master`/current branch). Then koi runs `koi doctor` and prints a numbered **NEXT STEPS** list with only what is still missing (Claude token, agent image, Docker, git remote, `koi up -d`), plus how to give the first idea and the dashboard URL. For scripts, pass flags (`--name --auto-merge --verify --runner --branch`) or `--yes` to accept the defaults without asking; without a terminal koi never asks. `koi project add` works the same way.
+If the project seems to use a database or data folder, koi then lists them and asks which ones agents may use (saved as `runner.mounts`; `--yes` accepts all, see [data](data.md)). With kAI you choose them in the chat or later with `koi todo show DATA A1`.
 
-In the dashboard, **Add an existing repository** does the same on one screen: after you enter the path it calls `POST /api/detect` and shows the detected name, release branch, work branch, test command (with where it came from), runner, host, rules files and AI CLIs, all editable, and **Add** sends your values. If the dashboard cannot see the path (e.g. it runs in Docker) it says so and Add works with defaults as before.
+NEXT STEPS, printed at the end, lists what is still missing for the AI tools this project uses, with the exact install and login step of each ([per tool](executors.md#what-koi-doctor-checks-per-tool)). `koi doctor` runs the same checks at any time.
+
+CI is detected without AI (`src/koi/ci.py`): `.github/workflows` and `.gitlab-ci.yml` give the install and test commands and the runtime versions CI covers (matrix `python-version`/`node-version`/`go-version`, `actions/setup-*`, `image: python:3.x`); without CI it falls back to the guesses below and reports `found=False`. `koi doctor` shows the verify and check commands with their source, the CI runtime versions, and warns about versions not installed here. The test command is the first one the CI files run (also inside multi-line `run: |` blocks); without one, it and the branch are guessed from the repo (package.json `scripts.test`, pytest/pyproject, Makefile `test`, `go.mod`, `Cargo.toml`; `main`/`master`/current branch). Then koi runs `koi doctor` and prints a numbered **NEXT STEPS** list with only what is still missing (Claude token, agent image, Docker, git remote, `koi up -d`), plus how to give the first idea and the dashboard URL. For scripts, pass flags (`--name --auto-merge --verify --runner --branch`) or `--yes` to accept the defaults without asking; without a terminal koi never asks. `koi project add` always asks the short questions and never opens kAI.
+
+The dashboard creates new projects only; add an existing repository with `koi init` in its folder or `koi project add PATH`.
 
 **Hand-edited tickets.** koi repairs an unquoted single-line value that contains `: ` (it keeps the text), but quoting a title with `: ` or `#` is still best. A `T-*.md` file is broken when its header does not parse, it has no header or no `id`, the `id` does not match the file name, or another file already has the same ticket number (koi keeps using the first readable one by name). A broken file is never a card: it is shown as `broken: <file>, line X: <error>` with its fix in `koi status` and a red dashboard banner, is skipped by koi (one notification) and still keeps its number (new IDs come from file names, `handoffs/` and `.next_id`, never from headers). Fix the file; `koi doctor` re-checks.
 
-**Self-contained.** Roles ship in `src/koi/roles`, and agents run in the `koi-agent` image (Claude Code pinned to a tested version; `koi doctor` shows it). Both runners give the agent an empty per-run HOME and pass `--setting-sources project`, so your own `~/.claude` (CLAUDE.md, agents, skills, hooks, MCP) never affects agents and runs behave the same on every machine; only the repo's own `.claude/` applies. The local runner therefore also needs `CLAUDE_CODE_OAUTH_TOKEN` in `~/.koi/config/secrets.env` (`claude setup-token`) instead of your own login. The verify command (`commands.verify` in the project's yaml) still runs with your normal environment.
+**Self-contained.** Roles ship in `src/koi/roles`, and agents run in the `koi-agent` image (the agent CLIs: Claude Code by default, [others](executors.md) when the config needs them; `koi doctor` shows the Claude Code version). Both runners give the agent an empty per-run HOME and pass `--setting-sources project`, so your own `~/.claude` (CLAUDE.md, agents, skills, hooks, MCP) never affects agents and runs behave the same on every machine; only the repo's own `.claude/` applies. The local runner therefore also needs `CLAUDE_CODE_OAUTH_TOKEN` in `~/.koi/config/secrets.env` (`claude setup-token`) instead of your own login. The verify command (`commands.verify` in the project's yaml) still runs with your normal environment.
 
 ## Update
 
@@ -35,4 +96,4 @@ The installed package never needs the git checkout: roles, the agent `Dockerfile
 
 ## Uninstall
 
-`koi system uninstall --dry-run` lists what would happen, in order: stop koi; remove containers named `koi-*` (runs, verify, dashboard; nothing else); remove `koi-agent:*` and the dashboard image; remove the login service if installed; uninstall the tool (`uv tool uninstall koi-factory`, `pipx uninstall koi-factory`, or delete `~/.koi/venv`, last); remove `~/.local/bin/koi` only if it points into that venv or is the recorded `koi` path. `~/.koi` (tickets, run history, `.env` tokens) is **kept** by default: in a terminal koi asks `Delete ~/.koi? … [y/N]`; `--purge` deletes it without asking, after printing how many tickets, databases and `.env` files are lost; with `--no-input` and no `--purge` it is kept. Project repositories are never touched (and `~/.koi` is kept if one lives inside it): koi deletes only paths inside `~/.koi` or the recorded `koi` path.
+`koi system uninstall --dry-run` lists what would happen, in order: stop koi; remove containers named `koi-*` (runs, verify, dashboard, kAI; nothing else); remove `koi-agent:*`, the dashboard image and `koi-kai:latest`; remove the docker volume `koi-kai-run`; remove the login service if installed; uninstall the tool (`uv tool uninstall koi-factory`, `pipx uninstall koi-factory`, or delete `~/.koi/venv`, last); remove `~/.local/bin/koi` only if it points into that venv or is the recorded `koi` path. `~/.koi` (tickets, run history, `.env` tokens) is **kept** by default: in a terminal koi asks `Delete ~/.koi? … [y/N]`; `--purge` deletes it without asking, after printing how many tickets, databases and `.env` files are lost; with `--no-input` and no `--purge` it is kept. Project repositories are never touched (and `~/.koi` is kept if one lives inside it): koi deletes only paths inside `~/.koi` or the recorded `koi` path.

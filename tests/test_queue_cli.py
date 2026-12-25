@@ -30,14 +30,21 @@ SNAP = {
 def test_render_text_parts_and_unknown_code():
     out = queue.render_text(SNAP)
     lines = out.splitlines()
-    assert lines[0] == "Agents: 2 of 3, all 3 agent slots are busy, when T-1 finishes"
-    assert lines[1] == "Stages: backlog 3, building 2"
-    for part in ("RUNNING", "NEXT", "WAITING"):
-        assert part in lines
-    assert any(ln.split()[:3] == ["T-1", "programmer", "sonnet"] for ln in lines) and "no AI" in out
-    assert any(ln.split()[:2] == ["1", "T-4"] and ln.endswith("bug, priority 1") for ln in lines)
-    assert "Role limit reached" in out
+    assert lines[0] == "agents ##- 2/3  waits: agents busy, when T-1 finishes"
+    assert any(ln.split()[:4] == ["RUNNING", "T-1", "programmer", "sonnet"] for ln in lines) and "no AI" in out
+    assert any(ln.split() == ["NEXT", "1", "T-4"] for ln in lines)
+    assert "role limit" in out and "2 programmers" not in out
     assert "waits for the moon" in out and "the moon rises" in out
+
+
+def test_render_merge_queue():
+    line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "checking", "text": "runs", "blocked_by": []},
+            {"pos": 2, "id": "T-2", "title": "B", "stage": "waiting_check", "text": "no slot: T-10", "blocked_by": ["T-1"]}]
+    out = queue.render_text({**SNAP, "merge_queue": line})
+    assert "MERGING  T-1 > checking, then T-2" in out.splitlines()
+    assert out.index("RUNNING") < out.index("MERGING") < out.index("NEXT")
+    assert "MERGING" not in queue.render_text({**SNAP, "merge_queue": []})
+    assert "MERGING" not in queue.render_text(SNAP)  # written by an older koi
 
 
 def test_load_missing_and_broken(tmp_path):
@@ -58,6 +65,14 @@ def test_cli_queue(web, home, capsys):
     assert "waits for the moon" in capsys.readouterr().out
     assert cli.main(["-p", "webby", "queue", "--json"]) == 0
     assert json.loads(capsys.readouterr().out) == SNAP
+
+
+def test_api_and_json_carry_the_same_merge_queue(web, home, capsys):
+    line = [{"pos": 1, "id": "T-1", "title": "A", "stage": "checking", "text": "runs", "blocked_by": []}]
+    Store(load_project("webby").db_path).set("queue", json.dumps({**SNAP, "merge_queue": line}))
+    assert cli.main(["-p", "webby", "queue", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["merge_queue"] == line
+    assert json.loads(call(f"{web}/api/queue?project=webby")[1])["queue"]["merge_queue"] == line
 
 
 def test_api_queue(web):

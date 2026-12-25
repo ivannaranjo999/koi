@@ -34,7 +34,8 @@ def test_allowed_hosts():
 
 
 def test_lan_status():
-    assert lan.lan_status(GlobalConfig(), SRC) == {"on": False, "addresses": [], "port": 7777, "url": ""}
+    assert lan.lan_status(GlobalConfig(), SRC) == {"on": False, "addresses": [], "port": 7777, "url": "",
+                                                            "restart_needed": False}
     s = lan.lan_status(GlobalConfig(dashboard_lan=True, dashboard_port=8080), lambda: ["fd12::5", "10.0.0.2"])
     assert s["url"] == "http://[fd12::5]:8080" and s["on"]
     assert lan.lan_status(GlobalConfig(dashboard_lan=True, dashboard_lan_bind="1.1.1.1"), SRC)["addresses"] == []
@@ -50,3 +51,30 @@ def test_settings_defaults_and_set():
         with pytest.raises(Exception):
             settings.set_value("global", None, key, val)
     assert config_mod.load_global().dashboard_lan_bind == "192.168.0.9"
+
+
+def test_lan_status_in_the_container_shows_the_published_address(monkeypatch):
+    # the container itself only sees 172.17.x.x, which no phone can open (T-295)
+    monkeypatch.setattr(lan, "_os_addresses", lambda: ["172.17.0.2"])
+    monkeypatch.setenv(lan.PUBLISHED_ENV, "192.168.1.224,10.0.0.7")
+    s = lan.lan_status(GlobalConfig(dashboard_lan=True))
+    assert s["url"] == "http://192.168.1.224:7777" and not s["restart_needed"]
+    assert lan.lan_status(GlobalConfig())["url"] == ""
+    monkeypatch.setenv(lan.PUBLISHED_ENV, "")  # switched on, container not recreated yet
+    s = lan.lan_status(GlobalConfig(dashboard_lan=True))
+    assert s["url"] == "" and s["restart_needed"]
+
+
+def test_docker_networks_are_not_offered(monkeypatch):
+    monkeypatch.setattr(lan.socket, "getaddrinfo", lambda *a: [(2, 1, 6, "", (a, 0)) for a in ("172.17.0.1", "192.168.1.224")])
+    monkeypatch.setattr(lan, "virtual_addresses", lambda: {"172.17.0.1"})
+    found = lan.private_addresses()
+    assert "172.17.0.1" not in found and "192.168.1.224" in found
+
+
+def test_virtual_interface_names():
+    for name in ("docker0", "br-0123456789ab", "veth12ab", "virbr0", "podman0"):
+        assert lan._VIRTUAL.fullmatch(name), name
+    for name in ("eth0", "wlan0", "enp3s0", "br0", "br-lan", "tailscale0"):
+        assert not lan._VIRTUAL.fullmatch(name), name
+    assert isinstance(lan.virtual_addresses(), set)

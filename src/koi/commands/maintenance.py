@@ -1,6 +1,7 @@
 """Command handlers: koi smoke/doctor/ci-check/image/update/uninstall."""
 from __future__ import annotations
 
+import os
 import sys
 
 from koi import config as config_mod
@@ -19,6 +20,7 @@ def cmd_smoke(args) -> int:
 
 def cmd_doctor(args) -> int:
     from koi import doctor, migrate
+    from koi.kai import inside
 
     try:
         cfg = cli._cfg(args)
@@ -29,7 +31,12 @@ def cmd_doctor(args) -> int:
         lines = ["Old layout:", doctor.table(doctor.check_layout(None))]
         print("\n".join(lines))
         return 0
-    text, code = doctor.doctor(cfg)
+    if inside.inside():
+        from koi.kai import doctor as kai_doctor
+
+        text, code = kai_doctor.report(cfg, args.all)
+    else:
+        text, code = doctor.doctor(cfg, args.all)
     print(text)
     return code
 
@@ -54,16 +61,28 @@ def cmd_image(args) -> int:
         raise SystemExit(f"koi: --tools: {e}")
     cfg = cli._cfg(args) if config_mod.projects() else None
     tag = args.tag or (cfg.runner.image if cfg else "koi-agent:latest")
-    if not tools:  # no --tools: what the config needs plus what the existing image has
-        from koi import image_tools, lifecycle
+    from koi import agent_images, first_tool, image_tools
 
+    if not tools:  # no --tools: the tools chosen for this machine, what the config needs, what the existing image has
         try:
-            label = lifecycle.image_label(tag, key="koi.tools") or None
+            chosen = first_tool.parse_names(os.environ.get("KOI_TOOLS", ""))
+        except ValueError as e:
+            raise SystemExit(f"koi: KOI_TOOLS: {e}")
+        chosen += [t for t in [config_mod.load_global().new_project_tool] if t]
+        try:
+            label = agent_images.image_label(tag, key="koi.tools")  # None: no image yet
         except OSError:  # no docker here: the build fails with its own message
             label = None
-        tools = image_tools.configured_tools(label)
+        tools = image_tools.build_tools(label, chosen)
         print(f"tools: {','.join(tools)} (from config)")
     kw = {"tools": tools} if tools != ["claude"] else {}
+    try:
+        versions = agent_images.kept_versions(tag, tools)
+    except OSError:
+        versions = {}
+    if versions:
+        print("versions: " + ", ".join(f"{t} {v}" for t, v in versions.items()) + " (from the current image)")
+        kw["versions"] = versions
     return build_image(tag,
                        browser=not getattr(args, "no_browser", False), **kw)
 

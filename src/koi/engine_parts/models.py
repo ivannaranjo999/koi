@@ -6,21 +6,29 @@ import datetime as dt
 import random
 from typing import Any
 
-from koi import executors, modelstats
+from koi import damage_report, effort, escalation, executors, modelstats
 from koi.board import Ticket
 from koi.config import TIERS
+from koi.config_models import shown
 from koi.workflow import Stage
 from koi.engine_parts.common import BUILD_ROLES
 
 
 class ModelsMixin:
     def _failures(self, t: Ticket, role: str) -> int:
-        failures = int(t.meta.get("attempts") or 0)
-        if role in BUILD_ROLES:
-            failures += int(t.meta.get("bounces") or 0)
-        if role in ("planner", "builder"):  # lean: the builder also re-plans
-            failures += int(t.meta.get("replans") or 0)
-        return failures
+        return sum(self._failure_parts(t, role))
+
+    @staticmethod
+    def _failure_parts(t: Ticket, role: str) -> tuple[int, int, int]:
+        """(rejections, failed attempts, re-plans) that count for `role`. Merge conflicts never do."""
+        return (int(t.meta.get("bounces") or 0) if role in BUILD_ROLES else 0,
+                int(t.meta.get("attempts") or 0),
+                int(t.meta.get("replans") or 0) if role in ("planner", "builder") else 0)  # lean: the builder also re-plans
+
+    def _repeats(self, t: Ticket, role: str) -> bool:
+        """The stage runs again: after a failure, out of turns, or (build roles) for a rebase."""
+        return bool(self._failures(t, role) or t.meta.get("continuations") or (role in BUILD_ROLES and (
+            t.meta.get("conflicts") or self.store.get(f"conflict_races:{t.id}"))))
 
     def _complexity(self, t: Ticket) -> str:
         m = self.cfg.models
@@ -75,71 +83,115 @@ class ModelsMixin:
     def choose_model(self, t: Ticket, role: str) -> tuple[str, str]:
         """(model, reason). A fixed ticket or role model wins; else default routing, refined by what the
         run history says is good enough (modelstats). Escalation and the kept floor lift it; the reason says which."""
-        model, reason, _ = self._model_plan(t, role)
+        model, reason, _ = self._model_plan(t, role, self._tool(self._stage(t, role)))
         return model, reason
 
-    def _model_plan(self, t: Ticket, role: str) -> tuple[str, str, bool]:
-        """(model, reason, escalated). `escalated` = the tier is above what routing/learning alone would pick,
-        because of this stage's failures or a kept floor; such runs never teach modelstats (T-290)."""
+    def _model_plan(self, t: Ticket, role: str, tool: str = executors.DEFAULT) -> tuple[str, str, bool]:
+        """(model of `tool`, reason, escalated); "" = the tool's own default model.
+
+        `escalated` = the tier is above what routing/learning alone would pick, because of this stage's
+        failures or a kept floor; such runs never teach modelstats (T-290)."""
         fixed = str(t.meta.get("model") or "auto")
         if fixed != "auto":
-            return fixed, "fixed by ticket", False
+            return self.cfg.models.fixed(fixed, tool), "fixed by ticket", False
         if self.cfg.roles[role].model != "auto":
-            return self.cfg.roles[role].model, f"fixed by {role} config", False
+            return self.cfg.models.fixed(self.cfg.roles[role].model, tool), f"fixed by {role} config", False
         m = self.cfg.models
+        names = m.names(tool)
+        label = [shown(x, tool) for x in names]
         complexity = self._complexity(t)
         risk = str(t.meta.get("risk") or "normal")
         plain = self._tier_index(t, role, failures=False, floor=False)  # routing + risk floor
         default = self._tier_index(t, role)
         failures = self._failures(t, role)
         lc = m.learning
-        pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {m.model(TIERS[plain])}"
-        choice = None
-        if lc.enabled:
+        lift = m.lifted(role, complexity)  # models.quality_bias: learning never goes below the routed tier
+        note = f" (quality_bias {m.quality_bias})" if lift else ""
+        pick, pick_reason = plain, f"default routing: {role} {complexity}/{risk} → {label[plain]}{note}"
+        choice = held = origin = None
+        if lc.enabled and not m.can_learn(tool):
+            pick_reason += f" (learning off: {tool} tiers share one model)"
+        elif lc.enabled and role != "architect":  # one review a week: always the routed tier, nothing to learn from
             try:
-                table = modelstats.scores(self.store, half_life_days=lc.half_life_days)
-                names = [m.model(x) for x in TIERS]
+                if self._repeats(t, role):
+                    origin = escalation.origin(self.store, t, role, tool, complexity, risk,
+                                               over_replans=role in ("planner", "builder"))
+                table = modelstats.scores(self.store, half_life_days=lc.half_life_days,
+                                          harm=self._harm(), damage_weight=lc.damage_weight)
                 roll = self._explore_roll()
                 stuck = modelstats.out_of_turns(self.store)
-                choice = modelstats.choose(table, "claude", role, complexity, risk, names, default, lc, roll, failures, stuck=stuck)
-                base_choice = modelstats.choose(table, "claude", role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck)
+                choice = modelstats.choose(table, tool, role, complexity, risk, names, default, lc, roll, failures, stuck=stuck,
+                                           no_lower=lift)
+                base_choice = modelstats.choose(table, tool, role, complexity, risk, names, plain, lc, roll, 0, stuck=stuck,
+                                                no_lower=lift)
             except Exception as e:  # learning must never stop a run from starting
                 self.store.event("learning_error", f"model learning failed: {e}", t.id)
-                choice = base_choice = None
+                choice = base_choice = origin = None
+            if origin is not None or (failures and choice is not None and choice.tier < plain):
+                choice = base_choice = None  # a retry keeps what the stage started with, no new pick
+            if origin and origin["model"] in names and escalation.is_learned(origin["model_reason"]):
+                held = names.index(origin["model"])
+            if held is not None and held < plain and (lift or risk == "sensitive"):
+                held = None  # this work now belongs on the routed tier
+            if held is not None:
+                pick = held
+                pick_reason = self._kept_reason(t, role, label[held], origin["id"])
             if base_choice is not None and base_choice.kind != "explore":
                 pick = self._tier_index(t, role, base=base_choice.tier, failures=False, floor=False)
                 pick_reason = base_choice.reason
-        tier = default
+        tier = default if held is None else self._tier_index(t, role, base=held)
         if choice is not None:
             tier = self._tier_index(t, role, base=choice.tier)
             if failures or risk == "sensitive":
                 tier = max(tier, default)
             if choice.kind == "explore" and tier != choice.tier:
                 tier = default
-        if tier > pick:
-            lower = m.model(TIERS[pick])
-            if failures and self._tier_index(t, role, floor=False) > pick:
-                why = f"{failures} failure{'s' if failures != 1 else ''} of {lower} on this stage"
-                if self._tier_index(t, role, floor=False) > pick and self._plain_steps(t, role) == 0:
+        if tier > pick and (names[tier] or names[pick]):  # no names at all: every tier is the same model
+            lower = label[pick]
+            if failures and self._tier_index(t, role, base=held, floor=False) > pick:
+                why = escalation.cause(self.store, t, *self._failure_parts(t, role))
+                if self._plain_steps(t, role) == 0:
                     why += "; the last allowed attempt runs one tier up"
-                last = t.meta.get("last_failure")
-                if last:
-                    why += f" (last: {last})"
-                return m.model(TIERS[tier]), f"escalated to {m.model(TIERS[tier])}: {why}", True
+                return names[tier], f"escalated: {lower} → {label[tier]} after {why}", True
             fw = (t.meta.get("floor_why") or {}).get(role) if isinstance(t.meta.get("floor_why"), dict) else None
             kept_why = fw or f"model-quality failures of this {role} stage"
-            return (m.model(TIERS[tier]),
-                    f"escalated to {m.model(TIERS[tier])}: kept floor"
+            return (names[tier],
+                    f"escalated: {lower} → {label[tier]}, kept floor"
                     + (f" ({kept_why})" if fw else f" after a re-plan ({kept_why})"), True)
         if choice is not None and tier == choice.tier:
-            return m.model(TIERS[tier]), choice.reason, False
-        if tier == pick:
-            return m.model(TIERS[tier]), pick_reason, False
-        return m.model(TIERS[tier]), f"default routing: {role} {complexity}/{risk} → {m.model(TIERS[tier])}", False
+            return names[tier], choice.reason, False
+        if tier == pick or not names[tier]:
+            return names[tier], pick_reason, False
+        return names[tier], f"default routing: {role} {complexity}/{risk} → {label[tier]}{note}", False
+
+    def _kept_reason(self, t: Ticket, role: str, model: str, run: int) -> str:
+        why = escalation.cause(self.store, t, *self._failure_parts(t, role))
+        if not why:
+            return f"kept on {model} as in run {run}: a rebase or a continued run does not change the model"
+        m = self.cfg.models
+        return f"kept on {model} as in run {run} after {why}" + (
+            f"; it moves up after {m.escalate_after} failures" if m.escalate else "")
 
     def model_for(self, t: Ticket, role: str) -> str:
         """Pick the lightest model that fits (see _tier_index, choose_model)."""
         return self.choose_model(t, role)[0]
+
+    def _harm(self) -> dict[int, float]:
+        """Damage per run; an error there leaves the plain success rate in charge."""
+        if not self.cfg.models.learning.damage_weight:
+            return {}
+        try:
+            return damage_report.harm(self.cfg, self.store, self.board.tickets())
+        except Exception as e:  # noqa: BLE001
+            self.store.event("learning_error", f"could not read the damage of past runs: {e}")
+            return {}
+
+    def _effort(self, t: Ticket, role: str, tool: str, escalated: bool = False) -> str | None:
+        """Thinking effort of a run (`models.effort`, see koi.effort); None when the tool has no such levels."""
+        if not getattr(executors.get(tool), "effort", False):
+            return None
+        return effort.pick(self.cfg.models.effort, role, self._complexity(t), bug=t.kind == "bug",
+                           sensitive=t.meta.get("risk") == "sensitive", escalated=escalated)
 
     def _explore_roll(self) -> float:
         return random.random()

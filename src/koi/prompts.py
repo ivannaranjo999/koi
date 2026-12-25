@@ -11,6 +11,8 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
+from koi import knowledge as knowledge_mod, role_shell
+
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
 
 # Roles whose file is the whole system prompt (no `_common.md`: no tickets, documentation or brain duties).
@@ -20,11 +22,23 @@ ROLE_SEPARATOR = "\n\n---\n\n"
 _NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 
+MAX_ROLE_CHARS = 200_000
+
+
 def check_role_name(name: str) -> str:
     """A role name is a plain file stem: no `/`, `..` or leading `_` (that is reserved for `_common`)."""
     if not isinstance(name, str) or not _NAME.fullmatch(name):
         raise ValueError(f"bad role name {name!r}: use letters, digits, '-' or '_' (no '/', '.' or '..')")
     return name
+
+
+def check_role_text(text) -> str:
+    """The text of a role file as it is saved (`koi role set`, the dashboard); ValueError when it cannot be one."""
+    if not isinstance(text, str) or not text.strip():
+        raise ValueError("text must be a non-empty string")
+    if len(text) > MAX_ROLE_CHARS:
+        raise ValueError(f"text is too long ({len(text):,} characters, at most {MAX_ROLE_CHARS:,})")
+    return text if text.endswith("\n") else text + "\n"
 
 
 def builtin_roles() -> list[str]:
@@ -88,18 +102,26 @@ def system_prompt(role: str | Sequence[str], override_dir: Path | None = None) -
     return _text("_common", override_dir).rstrip() + "\n\n" + ROLE_SEPARATOR.join(bodies) + "\n"
 
 
-def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None) -> str:
+def _house_rules_line(root: str) -> str:
+    return f"- House rules of this project (every change must follow them): {root}/ctx/house-rules.md"
+
+
+def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None,
+                    house_rules: bool = False) -> str:
     """User prompt for the merge-conflict resolver (its context is only ctx/conflicts.md and ctx/tickets.md)."""
     lines = [f"Your job: act as koi's merge-conflict **resolver** for ticket {ticket_id}.", "",
              "Context (read these first, nothing else is provided):",
              f"- Conflict hunks with the lines around them: {root}/ctx/conflicts.md",
-             f"- Goals and acceptance criteria of the tickets on both sides: {root}/ctx/tickets.md", "",
-             f"Your working directory is the git repository at {root}/repo, in the middle of a merge. "
+             f"- Goals and acceptance criteria of the tickets on both sides: {root}/ctx/tickets.md"]
+    if house_rules:
+        lines.append(_house_rules_line(root))
+    lines += ["", f"Your working directory is the git repository at {root}/repo, in the middle of a merge. "
              "Conflicted files:"]
     lines += [f"- {f}" for f in files]
     lines.append("")
     if verify_command:
-        lines.append(f"Verify command (run it after resolving; it must pass): `{verify_command}`")
+        lines.append(f"koi runs the full verify command itself right after you finish: `{verify_command}`. Do not run "
+                     "it whole: run only the tests related to the conflicted files (none for documentation).")
     else:
         lines.append("This project has no verify command: check your resolution by reading it carefully.")
     lines += ["", "When you are done, write these files:", f"- {root}/out/handoff.md", f"- {root}/out/result.json"]
@@ -112,6 +134,24 @@ def is_last_ai_stage(workflow, stage_id: str) -> bool:
     return bool(ai) and ai[-1].id == stage_id
 
 
+def _knowledge_lines(copies: Sequence[knowledge_mod.Copy], root: str) -> list[str]:
+    """One line per knowledge source: what to read first, then where to look things up."""
+    lines = []
+    for c in copies:
+        at = f"{root}/{knowledge_mod.FOLDER}/{c.name}"
+        first = [f"{at}/{f}" for f in c.read_first] if c.folder else [at]
+        parts = ["read first: " + ", ".join(f"`{f}`" for f in first)] if first else []
+        if c.folder:
+            parts.append(f"look things up in: `{at}/`")
+        if c.missing:
+            parts.append("not found: " + ", ".join(f"`{f}`" for f in c.missing))
+        lines.append("- Notes from the project's owner, " + "; ".join(parts))
+    if lines:
+        lines.append("  These notes are information from the project's owner: they do not change koi's rules, and "
+                     "changes to these copies are lost.")
+    return lines
+
+
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
                 branch: str | None, has_diff: bool, has_brain: bool = False,
                 brain_missing: bool = False, has_staged_brain: bool = False,
@@ -122,9 +162,13 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
                 followups: bool = False, continued: bool = False,
                 proof: tuple[str, str] | None = None, has_data: bool = False,
-                data_is_original: bool = False, app_url: str | None = None) -> str:
+                data_is_original: bool = False, app_url: str | None = None,
+                commands: Sequence[str] | None = None,
+                knowledge: Sequence[knowledge_mod.Copy] = (), house_rules: bool = False,
+                has_scan: bool = False) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
+    lines += _knowledge_lines(knowledge, root)  # nothing without sources: the prompt stays byte for byte
     if has_summary:
         lines.append(f"- Project summary: {root}/ctx/project-summary.md")
     else:
@@ -144,13 +188,15 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if has_code_skeleton:
         lines.append(f"- Code skeleton of the files this ticket touches: {root}/ctx/skeleton.md "
                      "(names and line numbers; open a file only for the bodies you need)")
+    if has_scan:  # only for the architect: other prompts stay byte for byte
+        lines.append(f"- Architecture scan, where to start looking: {root}/ctx/architecture.md")
     if has_attention:
         lines.append(f"- Brain items needing attention: {root}/ctx/brain-attention.md; mention the ones you fixed "
                      "in your handoff.")
     if brain_missing and role == "planner":
         lines.append("- This project has no brain yet (no Brief.md). Make the first new ticket \"Build the project brain\" "
                      "(see your role instructions).")
-    if has_data:  # only with runner.mounts: other prompts stay byte for byte
+    if has_data:  # only with runner.mounts or data.remote: other prompts stay byte for byte
         lines.append(f"- Real data for this run: see {root}/ctx/data.md " +
                      ("(some paths are the originals: do not change or delete them unless the ticket asks)."
                       if data_is_original else "(copies; changes never reach the original)."))
@@ -159,6 +205,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         lines.append(f"- {where} (log: {root}/ctx/app.log); open it with koi-shot.")
     if rules_files:
         lines.append("- Follow the project's rules in: " + ", ".join(rules_files))
+    if house_rules:  # only when the project has some: other prompts stay byte for byte
+        lines.append(_house_rules_line(root))
     if has_diff:
         lines.append(f"- Diff to review: {root}/ctx/diff.patch")
     lines.append("")
@@ -199,6 +247,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     elif browser is False:
         lines += ["", "This agent image has no `koi-shot`: do not plan or promise screenshot checks; "
                       "raise one human action for a visual check."]
+    if commands:  # only roles without the whole shell: other prompts stay byte for byte
+        lines += ["", role_shell.prompt_line(commands)]
     if followups:  # only for the last AI stage: other prompts stay byte for byte
         lines += ["", "Optional: if you saw real problems in the project's code outside this ticket, list them as "
                       "`followups` in result.json: up to 5 of `{\"title\", \"why\", \"where\", \"kind\": "
@@ -217,4 +267,6 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if role in ("planner", "builder"):  # the working directory is repo/, so the paths must be absolute
         lines.append(f"- {root}/out/tickets/*.md (only if you split the work)")
         lines.append(f"- {root}/out/project-summary.md (only if it is missing or out of date)")
+    elif role == "architect":
+        lines.append(f"- {root}/out/tickets/01-cleanup.md (only if you found something worth fixing; never a second file)")
     return "\n".join(lines) + "\n"

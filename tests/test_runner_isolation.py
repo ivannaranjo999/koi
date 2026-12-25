@@ -77,6 +77,7 @@ def test_script_disables_co_authored_by_trailer(tmp_path):
     assert settings["attribution"]["commit"] == ""
     assert settings["attribution"]["pr"] == ""
     assert settings["includeCoAuthoredBy"] is False
+    assert settings["showThinkingSummaries"] is True  # else thinking blocks arrive empty (T-394)
     assert args.index("--settings") < args.index("--allowedTools")  # variadic flag must come after
 
 
@@ -89,7 +90,7 @@ def _docker_verify_argv(tmp_path, monkeypatch, command):
 
     monkeypatch.setattr(docker_mod.subprocess, "run", run)
     docker_mod.DockerRunner(RunnerConfig()).run_command(tmp_path, command, 60, name="x")
-    return calls[0]
+    return next(c for c in calls if c[1] == "run")  # after the lookup of leftovers
 
 
 def test_docker_ci_check_mounts_koi_readonly(tmp_path, monkeypatch):

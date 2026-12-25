@@ -7,8 +7,14 @@ Loopback, link-local, public and unspecified addresses are never returned or acc
 from __future__ import annotations
 
 import ipaddress
+import os
+import re
 import socket
 from typing import Callable, Iterable
+
+# Set in the dashboard container: the host addresses it is published on, comma separated, empty while the LAN is off.
+# In there the OS only knows the container's own address (172.17.x.x), which no phone can open.
+PUBLISHED_ENV = "KOI_DASH_LAN_ADDRS"
 
 
 def is_private(addr: str) -> bool:
@@ -24,6 +30,32 @@ def is_private(addr: str) -> bool:
     return ip in ipaddress.ip_network("fc00::/7")
 
 
+# Networks inside this computer (Docker, Podman, virtual machines): private addresses no phone can reach.
+_VIRTUAL = re.compile(r"docker\d+|br-[0-9a-f]{12}|veth.*|virbr\d+|podman\d+|cni\d+|lxcbr\d+|lxdbr\d+")
+
+
+def virtual_addresses() -> set[str]:
+    """Addresses of the virtual network interfaces of this machine (Linux; elsewhere empty: Docker has none there)."""
+    out: set[str] = set()
+    try:
+        import fcntl
+
+        names = [n for _, n in socket.if_nameindex() if _VIRTUAL.fullmatch(n)]
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            for n in names:
+                try:
+                    got = fcntl.ioctl(s.fileno(), 0x8915, n.encode()[:15].ljust(256, b"\0"))  # SIOCGIFADDR
+                    out.add(socket.inet_ntoa(got[20:24]))
+                except OSError:
+                    pass  # no IPv4 address
+        with open("/proc/net/if_inet6") as f:
+            rows = [line.split() for line in f]
+        out |= {str(ipaddress.ip_address(int(r[0], 16).to_bytes(16, "big"))) for r in rows if r and r[-1] in names}
+    except (ImportError, OSError, ValueError):
+        pass
+    return out
+
+
 def _os_addresses() -> list[str]:
     found: list[str] = []
     try:
@@ -37,7 +69,8 @@ def _os_addresses() -> list[str]:
                 found.append(s.getsockname()[0])
         except OSError:
             pass
-    return found
+    inside = virtual_addresses()
+    return [a for a in found if a.split("%")[0] not in inside]
 
 
 def private_addresses(source: Callable[[], Iterable[str]] | None = None) -> list[str]:
@@ -78,12 +111,19 @@ def allowed_hosts(gcfg, addrs: Iterable[str], port: int) -> set[str]:
 
 
 def lan_status(gcfg, source: Callable[[], Iterable[str]] | None = None) -> dict:
-    """{on, addresses, port, url} for the dashboard badge and `koi doctor`; url is "" when off or no address."""
+    """{on, addresses, port, url, restart_needed} for the dashboard badge and `koi doctor`; url is "" when off or no
+    address. In the dashboard container the addresses are the published ones; `restart_needed`: on, but it was started
+    without them."""
     port = int(getattr(gcfg, "dashboard_port", 7777))
     on = bool(getattr(gcfg, "dashboard_lan", False))
+    published = os.environ.get(PUBLISHED_ENV) if source is None else None
     try:
-        addrs = bind_addresses(gcfg, source) if on else []
+        if published is not None:
+            addrs = private_addresses(lambda: published.split(",")) if on else []
+        else:
+            addrs = bind_addresses(gcfg, source) if on else []
     except ValueError:
         addrs = []
     url = f"http://{_hostport(addrs[0], port)}" if addrs else ""
-    return {"on": on, "addresses": addrs, "port": port, "url": url}
+    return {"on": on, "addresses": addrs, "port": port, "url": url,
+            "restart_needed": on and published is not None and not addrs}

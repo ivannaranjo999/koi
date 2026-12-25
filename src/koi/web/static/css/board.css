@@ -1,0 +1,103 @@
+/* ---------- Board place (T-481): Board, Dependencies and Queue tabs. Layout is pure CSS. ---------- */
+body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;padding:0;margin-top:0!important}
+.tabs{border-bottom:1px solid var(--line)}
+.tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;border-radius:0;padding:8px 14px;min-height:var(--tap);color:var(--muted)}
+.tabs button.on{border-color:var(--koi);color:var(--text);font-weight:600}
+#tab-deps,#tab-queue{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overflow-wrap:anywhere;padding:2px}
+
+/* toolbar above the columns */
+#boardTop{flex:none}
+.boardbar{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin:0 0 8px}
+.boardbar .chk,#tab-deps .chk{display:inline-flex;gap:8px;align-items:center;min-height:var(--tap);font-size:13px;cursor:pointer}
+.boardbar .chk input,#tab-deps .chk input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--koi)}
+.health{margin:0;padding:0 10px;font-size:13px;border-color:var(--warn-line);background:var(--card2)}
+.health[open]{flex:1 1 100%;max-height:35vh;overflow-y:auto;padding-bottom:8px}
+.health summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;color:var(--warn);font-weight:600}
+.health p{margin:0 0 6px}
+.health ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.health li{line-height:1.4;overflow-wrap:anywhere}
+
+/* columns share the width; only the board scrolls sideways, each column scrolls inside itself */
+.board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
+.board{background:linear-gradient(90deg,var(--bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--edge),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
+.col{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+.col h3{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;text-transform:uppercase;letter-spacing:.06em}
+.cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1px;scrollbar-width:thin}
+.cards:focus-visible{outline-offset:-2px}  /* the Done list takes the keyboard; the column would clip an outer ring */
+.col .more:empty{display:none}
+.cards[data-st=done]{overflow-anchor:none}  /* donecol.js keeps the place itself */
+
+/* cards: title first, then why it waits, then small facts */
+.tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:8px;cursor:pointer;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.tk:hover{border-color:var(--koi)}
+.tk .t{font-weight:600}
+.tk .why{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:12px}
+.tk .idline{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;margin-top:6px;font-size:11px;color:var(--muted)}
+.tk .stage{text-align:right}
+.tk .tags{gap:4px;margin-top:4px}
+.tk .tag{background:var(--card)}
+.tk .tag.since{border-radius:var(--r-sm)}
+.tk .needs{font-size:11px;color:var(--muted);margin-top:5px}
+.tk.blk{border-color:var(--bad-line);box-shadow:inset 3px 0 0 var(--bad)}
+.tk.crit{border-color:var(--koi);box-shadow:0 0 0 1px var(--koi)}
+.tk.done{color:var(--done-text);border-color:var(--line-soft)}  /* T-276: a token colour, not opacity, so done text stays AA */
+.tag.auto{color:var(--koi-ink);border-color:var(--koi);font-weight:600;margin-right:2px;white-space:nowrap}
+.tag.crit{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
+.tag.merge-tests{color:var(--ok);border-color:var(--ok-line)}
+.tag.merge-landing{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
+.tag.merge-resolver{color:var(--warn);border-color:var(--warn-line)}
+.tk .tag.work{animation:pulse 1.6s infinite}
+@media (prefers-reduced-motion:reduce){.tk .tag.work{animation:none}}
+
+/* dependency graph: levels wrap to use the whole width */
+.dgchain{margin:4px 0 10px}
+.dg{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px;align-items:start}
+.dg .col{overflow:visible}
+
+/* board (T-258): the Stage selector shows only on phones */
+.stagebar{display:none;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.stagebar[hidden]{display:none}
+.stagebar label{font-size:var(--fs-sm);color:var(--muted)}
+.stagebar select{max-width:100%}
+@media (max-width:700px){
+  .stagebar{display:flex}
+  main{overflow-x:clip}
+  .col{min-width:0}
+  .board{grid-auto-columns:100%;gap:0}
+  .col{scroll-snap-stop:always}
+  /* the column heading names the stage, so a card is its title, a hint and one row of id and tags */
+  .tk{position:relative;min-height:56px;padding:10px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+  .tk .t,.tk>.why{flex:1 0 100%;min-width:0;margin:0}
+  .tk .idline,.tk .tags{margin:0}
+  .tk .tags{flex:1 1 0}
+  .tk .stage{display:none}
+  .tk .pword,.stagebar #stageHelp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .tk .tag.wait{padding:0;border:0;background:none}
+  .stagebar{flex-wrap:nowrap}
+  .stagebar select{flex:1;min-width:0}
+}
+
+/* queue tab and Home card (T-332): palette tokens only; no motion */
+.qnow{margin:0 0 10px;font-weight:600}
+.qwork{color:var(--info);font-weight:400}
+.qstrip{list-style:none;margin:0 0 14px;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.qstage{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0;padding:6px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
+.qstage.gated{border-color:var(--warn-line);background:var(--warn-bg)}
+.qgate{display:inline-flex;align-items:center;color:var(--warn)}
+.qsecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px;align-items:start}
+.qsec{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.qsec h3{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.qgrp h4{margin:10px 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.qgrp>p{margin:0 0 6px}
+.qrow{border:0;border-top:1px solid var(--line-soft);border-radius:0;background:none;margin:0;padding:0}
+.qrow>summary{cursor:pointer;padding:8px 0;min-height:var(--tap);display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--text)}
+.qrow>summary::before{content:"▸";color:var(--muted);flex:none}
+.qrow[open]>summary::before{content:"▾"}
+.qrow .id{color:var(--koi-ink);font-weight:600;display:inline-flex;align-items:center;min-width:24px;min-height:24px}
+.qrow .qt{flex:1 1 160px;min-width:0}
+.qrow .tag{white-space:normal}
+.qrank{font-weight:600;min-width:1.6em;color:var(--muted)}
+.qdet{padding:0 0 8px}
+.qdet p{margin:4px 0}
+.qicon{display:inline-block;min-width:1.4em;text-align:center}
+@media (max-width:700px){.qrow .qt{flex-basis:100%}}

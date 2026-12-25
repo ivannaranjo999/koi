@@ -1,0 +1,18 @@
+{"type": "session.start", "data": {"sessionId": "s-1"}}
+{"type": "user.message", "data": {"content": "the prompt"}}
+{"type": "assistant.turn_start", "data": {"turnId": "0"}}
+{"type": "assistant.reasoning", "data": {"content": "I check the tests."}}
+{"type": "assistant.message", "data": {"content": "I look at the tests first.", "outputTokens": 40}}
+{"type": "tool.execution_start", "data": {"toolCallId": "c1", "toolName": "view", "arguments": {"path": "tests/test_a.py"}}}
+{"type": "tool.execution_complete", "data": {"toolCallId": "c1", "success": true, "result": {"content": "x"}}}
+{"type": "tool.execution_start", "data": {"toolCallId": "c2", "toolName": "edit", "arguments": {"path": "src/a.py", "old_str": "a = 1", "new_str": "a = 2\nb = 3"}}}
+{"type": "tool.execution_complete", "data": {"toolCallId": "c2", "success": true, "result": "ok"}}
+{"type": "tool.execution_start", "data": {"toolCallId": "c3", "toolName": "task", "arguments": {"description": "Find the callers"}}}
+{"type": "tool.execution_start", "data": {"toolCallId": "c4", "toolName": "view", "arguments": {"path": "b.py"}, "parentToolCallId": "c3"}}
+{"type": "tool.execution_complete", "data": {"toolCallId": "c3", "success": true}}
+{"type": "tool.execution_start", "data": {"toolCallId": "c5", "toolName": "bash", "arguments": {"command": "npm test"}}}
+{"type": "tool.execution_complete", "data": {"toolCallId": "c5", "success": true, "result": {"content": "1 failed, 3 passed"}}}
+{"type": "tool.execution_start", "data": {"toolCallId": "c6", "toolName": "view", "arguments": {"path": "gone.py"}}}
+{"type": "tool.execution_complete", "data": {"toolCallId": "c6", "success": false, "error": {"message": "File not found"}}}
+{"type": "session.error", "data": {"message": "usage limit reached"}}
+{"type": "result", "sessionId": "s-1", "exitCode": 1, "usage": {"premiumRequests": 1}}

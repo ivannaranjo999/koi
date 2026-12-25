@@ -19,6 +19,8 @@ Relative paths are relative to the project repo; `~` is your home.
 - `rw`: the original, writable. Only with `runner.mounts_rw: true` in the project's own config (it cannot be set machine-wide, and a hand-written `defaults:` entry is ignored); otherwise it becomes `ro`.
 
 ## Detection at `koi init`
+When `koi init` opens [kAI](kai.md#setup-mode-koi-init), it does not ask this: what it found is saved as the open item "Choose data for agents" (`koi todo show DATA A1`), and kAI goes through it with you.
+
 `koi init` (and `koi project add`) looks for data the project uses, without AI (`src/koi/datadetect.py`):
 - untracked and ignored files: SQLite files (`*.db`, `*.sqlite`, `*.sqlite3`, checked by their header) and folders named `data`, `var`, `instance`, `storage`, `uploads` or `media` (at most 2000 files looked at);
 - strings in tracked `*.py`, `*.js`, `*.ts`, `*.toml`, `*.yaml`, `*.yml`, `*.json` and `*.ini` files (at most 300 files of up to 200 KB): `sqlite:///...`, `file:....db`, bind volumes in `docker-compose*.yml`, and absolute paths that exist on this machine.
@@ -26,6 +28,34 @@ Relative paths are relative to the project repo; `~` is your home.
 It prints a numbered list with size and why (`file:line`, never the line itself), all checked. Enter keeps all, `1 3` keeps only those, `none` saves `[]`. `--yes` saves the whole list without asking. Without a terminal and without `--yes` nothing is saved, so the question stays open. When nothing is found, nothing is asked or saved.
 
 Never proposed, besides the list below: `.env*` files (never even read), the repo itself or a folder above it, paths git tracks completely, dependency and build folders (`node_modules`, `.venv`, `vendor`, `dist`, ...), system folders (`/usr`, `/etc`, ...), top-level folders such as `/tmp`, koi's own folder, and a path inside an already proposed folder.
+
+## Choosing later (`koi todo`)
+A project where `runner.mounts` was never set gets one item in Needs you, `DATA A1` "Choose data for agents". koi looks with the same detection at the first tick after it starts and then once a day until it finds something; nothing found means no item. The list stays as it is until you answer. Agents work without the data meanwhile: nothing waits for your answer.
+
+```sh
+koi todo                               # DATA rows come after the ticket rows
+koi todo show DATA A1                  # the paths, numbered, with size and where koi saw them
+koi todo apply DATA A1                 # allow all (asks first; --yes skips the question)
+koi todo apply DATA A1 --only 1,3      # allow only these (`none` = no data)
+koi todo done DATA A1                  # no, and never ask again
+```
+
+The dashboard has the same: Allow and Skip in Needs you ([dashboard](dashboard.md#home)).
+
+Allowed paths are added to `runner.mounts` in the project's config, as snapshots, and used from the next run. With `runner.mounts` set (also `[]`) there is no such item.
+
+### Paths agents ask for
+An agent that misses a database or folder can name it in `result.json` and keeps working without it:
+
+```json
+"data_paths": [{"path": "~/data/shop.db", "why": "the report needs real orders"}]
+```
+
+Each new path becomes an item `DATA R1`, `R2`, ...: `koi todo apply DATA R1` adds it to `runner.mounts`, `koi todo done DATA R1` skips it. This also works with `runner.mounts: []`.
+
+- Each path is asked once, whichever ticket or agent names it. koi remembers skipped paths, dismissed proposals and paths left out with `--only`, and does not ask for them again; add one to `runner.mounts` yourself if you change your mind.
+- Not listed: secret paths (below), paths missing on this machine, the repo itself or a folder above it, koi's own folder, paths already in `runner.mounts` or in the open proposal, malformed entries, and more than 10 paths from one run.
+- koi tells you about new items in one message, at most once a day.
 
 ## What is never offered
 `~/.ssh`, `~/.gnupg`, `~/.claude`, `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.kube`, `~/.docker`, browser profiles, koi's `config/` folder, any `.env` / `*.env` file, any `docker.sock`, your whole home folder and `/`. A path that contains one of these is refused too, with the reason: `~`, or a folder with an `.env` file or a `docker.sock` anywhere inside (the reason names the file). A folder koi cannot read completely is refused. Paths missing on this machine are skipped.
@@ -44,8 +74,82 @@ Each run gets `ctx/data.md` listing the original path, where the agent finds it,
 - A SQLite file larger than `mount_copy_max_mb` is cloned with copy-on-write where the disk supports it, without the backup API. A program writing to it at that moment can leave the copy inconsistent.
 - `ro` and `rw` show the original as it is, including links that lead out of the folder.
 
+## Data on another machine
+`data.remote` says how to get a copy of data that is not on this machine, for example over ssh. koi runs the command on your machine and gives every agent run its own copy of the result. Open the project's own file with `koi -p NAME config edit`:
+
+```yaml
+data:
+  remote:
+    stats:                       # name: lowercase letters, digits, "-"; at most 30 characters
+      run: ssh myserver "sqlite3 -readonly /srv/app/bot.db 'select day, users from stats'" > "$KOI_DATA_DIR/stats.csv"
+      every_hours: 24
+      timeout_min: 15
+```
+
+| key | default | meaning |
+| --- | --- | --- |
+| `run` | (required) | shell command that writes files into the folder `$KOI_DATA_DIR` |
+| `every_hours` | `24` | hours after which the copy is fetched again (whole number, at least 1) |
+| `timeout_min` | `15` | minutes `run` may take (whole number, at least 1) |
+
+`run` is a free command because you decide there what leaves the server: a plain copy (`scp`, `rsync`), a consistent SQLite backup, or only totals without personal data, as above. Agents see everything it writes, and the copy stays on your disk: if the data is personal, export only what agents need.
+
+Only totals, as a CSV file:
+
+```sh
+ssh -o BatchMode=yes myserver "sqlite3 -readonly -csv -header /srv/app/bot.db 'select day, count(*) as users from visits group by day'" > "$KOI_DATA_DIR/stats.csv"
+```
+
+A whole SQLite database, consistent also while the app writes to it:
+
+```sh
+ssh -o BatchMode=yes myserver "sqlite3 /srv/app/bot.db '.backup /tmp/koi-bot.db'" && scp -o BatchMode=yes myserver:/tmp/koi-bot.db "$KOI_DATA_DIR/bot.db"
+```
+
+### When koi fetches
+- The first time right after you add the source, then `every_hours` after the last try started, also after a failure. One source at a time per project, also while koi is paused. Agents never wait for a fetch: a run gets the newest good copy there is.
+- The command runs with `bash -c` in the project's repo folder, without a terminal. **`ssh` must work without a prompt:** check it with `ssh -o BatchMode=yes HOST true`, and keep `BatchMode=yes` in the command so a missing key fails at once. As a service koi may not see your ssh agent (see [Deploys](deploy.md)).
+- It gets koi's environment and `KOI_DATA_DIR`, but none of koi's secrets: no API keys, and nothing named in koi's own `.env` files.
+- The fetch is good when the command exits 0 and wrote at least one file. In a pipe only the last command counts, so start with `set -o pipefail;` there.
+- An exit code other than 0, no file, or more than `timeout_min` (koi stops the command) is a failure: the last good copy stays, and koi records the event `remote_data_error` with the end of the output. After fixing a command, `koi job run data-NAME` fetches at once.
+- A fetch goes on when koi restarts; koi then picks up its result.
+
+### Seeing and repeating a fetch
+Each source is a [job](routines.md) named `data-<name>`:
+
+```sh
+koi job ls                       # last and next fetch, last result
+koi job show data-stats          # the same with the history
+koi job run data-stats           # queue a fetch now; the running koi does it
+```
+
+A failed fetch is a row in Needs you (`koi todo`, `koi status`, Telegram's `/status`, the dashboard) until a fetch works or you dismiss it. No ticket waits for it. koi sends one message per new failure, not one per retry; the message leaves out the output, because that may hold your data.
+
+```sh
+koi todo show DATA F-stats       # what failed, which copy agents use, the end of the log (koi's secrets hidden)
+koi todo done DATA F-stats       # dismiss it; a later failure shows again
+```
+
+The dashboard row has **Fetch again** and **Dismiss**; `koi job ls` shows when each source was last fetched.
+
+### Where the copy is
+`~/.koi/state/projects/<n>/remote-data/<name>/current/`, only readable by you (mode 700); `run/fetch.log` beside it is the output of the last fetch. Removing a source from the settings deletes its folder.
+
+Each run gets its own copy at `data/<name>` (`/work/data/<name>` in Docker), deleted when the run ends. `ctx/data.md` tells the agent the name, the place and when it was fetched, or `not fetched yet`; never the command or the server. The rules for [snapshots](#how-a-snapshot-is-made) hold, with two differences: a copy that is too large (`mount_copy_max_mb`) or cannot be copied is left out with the reason, never mounted, and a copy with an `.env` file in it is refused. It works without `runner.mounts`; an entry there with the same name as a source gets `-2` added.
+
+### Mistakes and safety
+
+A mistake is refused with the project, source and key, e.g. `project shop: data.remote.stats.every_hours must be a whole number of at least 1 (got 0)`. `koi -p NAME config ls --place data` shows one line per source; `koi -p NAME config get data.remote` prints everything as JSON.
+
+The commands are for your machine, with your own SSH keys and logins; agents never get those keys. So only you set them:
+- A setting an agent proposes for `data.remote` is never applied.
+- [kAI](kai.md) proposes the text and you add it.
+- `data.remote` under `defaults:` in `config/koi.yaml` is ignored: only the project's own file counts.
+- A script from the repository would run with your keys too, and agents can change it. Prefer a command that is complete in the setting.
+- Never write a password or token into a command: `koi config ls` shows the settings.
+
 ## In a run
-Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` runs as before.
+Every agent run gets the data; `tool: command` stages and merge checks do not, and neither does the merge-conflict resolver. A project without `runner.mounts` and `data.remote` runs as before.
 
 - The agent's prompt points to `ctx/data.md`.
 - Snapshots are copies in the run folder (the clone, or `data/<name>`). They are deleted when the run ends (with `data/` and `repo/`), or at once if the run fails to start. Originals, also behind `ro`/`rw` links, are not touched.
@@ -74,4 +178,6 @@ runner:
 - Docker runner only: the local runner never starts it (event `app_skipped`). `tool: command` stages, merge checks and the merge-conflict resolver do not start it either.
 
 ## `koi doctor`
-Warnings (never failures), only when `runner.mounts` is set: refused or missing paths, `rw` paths with `mounts_rw` on, snapshots over `mount_copy_max_mb`, and `slow data copies` when the median of the last 10 copies is over 30 s.
+Warnings (never failures). For `data.remote` (koi reads its notes and the copy, and never runs the command): the last fetch failed, a copy older than twice `every_hours`, an `ssh`, `scp` or `sftp` without `BatchMode=yes` in the command, and a copy over `mount_copy_max_mb`, which agents do not get unless the disk supports copy-on-write.
+
+When `runner.mounts` is set: refused or missing paths, `rw` paths with `mounts_rw` on, snapshots over `mount_copy_max_mb`, and `slow data copies` when the median of the last 10 copies is over 30 s.

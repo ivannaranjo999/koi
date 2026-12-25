@@ -1,9 +1,8 @@
 """OpenAI Codex CLI (`codex exec --json`) as an executor.
 
 Codex has no system-prompt flag, so the role prompt (`ctx/system.md`) is put in front of the user prompt.
-It reads provider and auth settings from the user's own Codex config (`~/.codex/config.toml`, `OPENAI_API_KEY`
-or whatever that config names), which also lets it drive a local OpenAI-compatible server. koi passes
-`OPENAI_API_KEY` (by name) and mounts the host `auth.json` (`$CODEX_HOME` or `~/.codex`) read-only. An unauthenticated run fails with Codex's own message in `out/stderr.log`."""
+A run has its own empty HOME, so your `~/.codex/config.toml` does not apply; for a local OpenAI-compatible server use
+the `local-ai` executor (`local_ai.py`), which builds on this one. koi passes `OPENAI_API_KEY` (by name) and mounts the host `auth.json` (`$CODEX_HOME` or `~/.codex`) read-only. An unauthenticated run fails with Codex's own message in `out/stderr.log`."""
 
 from __future__ import annotations
 
@@ -15,9 +14,28 @@ from pathlib import Path
 from koi.executors import McpUnsupportedError, Needs, Usage, register
 
 
-# koi's default model tiers are Claude names, which the Codex API rejects: then Codex uses its own configured model
-_CLAUDE_MODEL = re.compile(r"^(haiku|sonnet|opus|fable)$|^claude-")
+# a fixed ticket or role model may be a Claude name, which the Codex API rejects: then Codex uses its own model
+CLAUDE_ALIASES = ("haiku", "sonnet", "opus", "fable")
+_CLAUDE_MODEL = re.compile(rf"^({'|'.join(CLAUDE_ALIASES)})$|^claude-")
 _REF = re.compile(r"^\$\{([A-Za-z_][A-Za-z0-9_]*)\}$")
+
+
+def is_claude_name(model: str) -> bool:
+    return bool(_CLAUDE_MODEL.match(model))
+
+
+def unnamed(model: str) -> bool:
+    """koi has no model name for this run: it is empty, or the recorded "<tool> default"."""
+    return not model or model.endswith(" default")
+
+
+def prompts_on_stdin(args: list[str], root: str) -> str:
+    """The `run.sh` line of a CLI without a system-prompt flag: ctx/system.md, then ctx/prompt.md on its stdin."""
+    q = shlex.quote
+    cmd = " ".join(q(a) for a in args)
+    # process substitution (run.sh is bash) keeps `$?` the exit code of the CLI, not of `cat`
+    return (f"{cmd} < <(cat {q(root + '/ctx/system.md')} {q(root + '/ctx/prompt.md')})"
+            f" > {q(root + '/out/stream.jsonl')} 2> {q(root + '/out/stderr.log')}\n")
 
 
 def _toml(v) -> str:
@@ -85,18 +103,21 @@ class CodexExecutor:
     mcp = True  # servers are passed as `-c mcp_servers.<name>.*` overrides
     needs = Needs(binary="codex", env=("OPENAI_API_KEY",), billing="api")
 
+    def model_args(self, spec) -> list[str]:
+        """No `--model` when koi has no name for this run (empty, or the recorded "codex default")."""
+        model = spec.model or ""
+        return [] if unnamed(model) or is_claude_name(model) else ["--model", model]
+
+    def provider_args(self, spec) -> list[str]:
+        """Extra `-c` arguments that pick the model provider (none: Codex's own default)."""
+        return []
+
     def script(self, spec, root: str) -> str:
-        q = shlex.quote
         args = ["codex", "exec", "--json", "--skip-git-repo-check",
                 "--sandbox", "workspace-write", "--add-dir", f"{root}/out",
                 "-C", f"{root}/repo"]
-        if not _CLAUDE_MODEL.match(spec.model):
-            args += ["--model", spec.model]
-        args += [*mcp_overrides(spec), "-"]
-        cmd = " ".join(q(a) for a in args)
-        # process substitution (run.sh is bash) keeps `$?` the exit code of codex, not of `cat`
-        return (f"{cmd} < <(cat {q(root + '/ctx/system.md')} {q(root + '/ctx/prompt.md')})"
-                f" > {q(root + '/out/stream.jsonl')} 2> {q(root + '/out/stderr.log')}\n")
+        args += [*self.model_args(spec), *self.provider_args(spec), *mcp_overrides(spec), "-"]
+        return prompts_on_stdin(args, root)
 
     def finish(self, spec) -> None:
         return None

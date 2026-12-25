@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 
 from koi import mcp as mcp_mod
-from koi import mcp_health, mcp_probe
+from koi import mcp_health, mcp_probe, push_text
 from koi.board import Ticket
 from koi.mcp_health_cli import HINTS
 
@@ -46,6 +46,8 @@ class McpGateMixin:
             if not mcp_health.fresh(e, cache_s):
                 self._mcp_probe_submit(name, t.id)
                 self._mcp_once("mcp_checking", t, name, f"checking MCP server {name} before the run")
+                self._hold("mcp_wait", f"koi checks the MCP server {name} before the run", t.id,
+                           clears_when="when the server answers")
                 ready = False
             elif e.get("status") == "down":
                 if self.cfg.mcp.health_on_down == "fail":
@@ -54,6 +56,8 @@ class McpGateMixin:
                                          "Then move the ticket back.")
                     return False
                 self._mcp_once("mcp_down", t, name, f"MCP server {name} is down; the run waits")
+                self._hold("mcp_wait", f"the MCP server {name} is down (koi mcp status)", t.id,
+                           clears_when="when the server answers")
                 ready = False
         return ready
 
@@ -67,7 +71,7 @@ class McpGateMixin:
         mcp_health.record(self.store, res)
 
     def mcp_health_tick(self) -> None:
-        """Dashboard test requests, the interval check and down/recovered notices. Never raises."""
+        """Test requests, the interval check and down/recovered notices. Never raises."""
         try:
             for name in mcp_health.take_requests(self.store):
                 self._mcp_probe_submit(name)
@@ -88,8 +92,9 @@ class McpGateMixin:
                 if kind == "down":
                     hint = HINTS.get(e.get("error_kind") or "", "see `koi mcp status`")
                     self.notify(f"MCP server {name} is down ({e.get('error_kind')}): stages "
-                                f"{', '.join(used[name])} wait. Fix: {hint}", kind="error")
+                                f"{', '.join(used[name])} wait. Fix: {hint}", kind="error",
+                                short=push_text.mcp_down(name, str(e.get("error_kind") or ""), hint))
                 else:
-                    self.notify(f"MCP server {name} works again")
+                    self.notify(f"MCP server {name} works again", short=push_text.mcp_up(name))
         except Exception as e:  # noqa: BLE001
             self.store.event("mcp_health", f"tick error: {type(e).__name__}: {e}")

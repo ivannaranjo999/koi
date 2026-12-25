@@ -6,7 +6,7 @@ import datetime as dt
 import shutil
 from pathlib import Path
 
-from koi import gitops, human_actions
+from koi import gitops, human_actions, push_text
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -37,8 +37,9 @@ class HotfixMixin:
             return False
         last = gitops.last_tag(repo, rel_ref)
         changelog = ws / "CHANGELOG.md"
-        text = changelog.read_text() if changelog.is_file() else "# Changelog\n\n## Unreleased\n"
-        if "## Unreleased" not in text:
+        has_changelog = changelog.is_file()  # optional: never created here
+        text = changelog.read_text() if has_changelog else ""
+        if has_changelog and "## Unreleased" not in text:
             text = text.rstrip("\n") + "\n\n## Unreleased\n"
         if not release_mod.unreleased_lines(text):  # the ticket's own changelog line, else one from its title
             text = text.replace("## Unreleased\n", f"## Unreleased\n\n- {t.title} ({t.id})\n", 1)
@@ -47,18 +48,16 @@ class HotfixMixin:
         if gitops.ref_exists(repo, f"refs/tags/{tag}"):
             self.notify(f"{t.id}: hotfix release tag {tag} already exists; will retry", t.id, kind="error")
             return False
-        changelog.write_text(release_mod.roll_changelog(text, version, dt.date.today().isoformat()))
+        if has_changelog:
+            changelog.write_text(release_mod.roll_changelog(text, version, dt.date.today().isoformat()))
         release_mod.bump_files(ws, version)
         gitops.git("add", "-A", cwd=ws)
-        gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
+        if gitops.git("status", "--porcelain", cwd=ws):  # else tag the merge commit itself
+            gitops.git("commit", "-q", "-m", f"Release {tag}", cwd=ws)
         if g.verify_command:
-            if self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version):
-                return False  # tests run in the background; `_complete_hotfix` finishes the release
-            cmd, cpus = self._verify_plan(ws, related=False)
-            code, output = self.runner.run_command(ws, cmd, g.verify_timeout_min * 60, cpus=cpus)
-        else:
-            code, output = 0, ""
-        return self._complete_hotfix(t, ws, remote, rel, tag, version, code, output)
+            self._submit_verify("hotfix", t, ws, remote, rel=rel, tag=tag, version=version)
+            return False  # tests run in the background; `_complete_hotfix` finishes the release
+        return self._complete_hotfix(t, ws, remote, rel, tag, version, 0, "")
 
     def _complete_hotfix(self, t: Ticket, ws: Path, remote: str | None, rel: str, tag: str, version: str,
                          code: int, output: str) -> bool:
@@ -70,6 +69,9 @@ class HotfixMixin:
         if code != 0 and self._infra_command(code, output, t.id):
             self.store.event("runner_gate", "hotfix tests could not start (Docker); the hotfix waits", t.id)
             return False
+        if code == 124:
+            self._merge_timed_out(t)
+            return False
         if code != 0:
             self._judge(t.id, "reviewer", 0)
             self._judge(t.id, BUILD_ROLES, 0)
@@ -79,7 +81,8 @@ class HotfixMixin:
                 f"## Next step\nRebase onto origin/{rel} and fix the failures.\n"))
             self._bounce(self.board.get(t.id), f"`{g.verify_command}` failed on the merged hotfix")
             return False
-        notes = release_mod.section_text(changelog.read_text(), version)
+        notes = (release_mod.section_text(changelog.read_text(), version) if changelog.is_file()
+                 else f"- {t.title} ({t.id})")
         gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
         sha = gitops.git("rev-parse", "HEAD", cwd=ws)
         self._publish_release(ws, sha, tag, remote, [rel])
@@ -90,7 +93,8 @@ class HotfixMixin:
                           log=f"hotfix merged into {rel} and released as {tag} ({sha[:12]})")
         if (why := self._blocking_why(t.id)):
             self._needs_human(self.board.get(t.id), why, return_to="done")
-        self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔", t.id, kind="release")
+        self.notify(f"{t.id} “{t.title}” hotfix released as {tag} on {rel} ✔", t.id, kind="release",
+                    short=push_text.hotfix_released(t.id, tag))
         self.apply_brain(self.board.get(t.id))
         if g.delete_merged_branch:
             gitops.delete_branch(repo, branch, remote)
@@ -130,4 +134,4 @@ class HotfixMixin:
         except Exception as e:  # noqa: BLE001 - the notification below still reaches the owner
             self.store.event("human_action_error", f"could not record merge-back action: {e}", t.id)
         self.notify(f"{t.id}: hotfix {tag} is released, but {why}. Merge {rel} into {work} by hand.", t.id,
-                    kind="human_action")
+                    kind="human_action", short=push_text.merge_back(t.id, tag, rel, work))

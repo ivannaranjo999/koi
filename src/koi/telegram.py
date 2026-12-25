@@ -14,9 +14,10 @@ import urllib.request
 from typing import Any, Protocol
 
 from koi import times
-from koi import coauthor, ops
+from koi import coauthor, gates, limit_reasons, ops, person_stop
 from koi.views import cost as cost_view
 from koi.board import normalize_id
+from koi.dropped import StillDropped
 
 BACKOFF_S = 60
 MAX_AGE_S = 600
@@ -28,7 +29,7 @@ HELP = """koi commands:
 /show T-3 - one ticket
 /why T-3 - why koi did what it did
 /retry T-3 [note] - send back to work
-/done T-3 - mark done
+/done T-3 - mark done (not while it waits for your OK)
 /pause [T-3] - pause koi or a ticket
 /resume [T-3] - resume
 /cost [today|week|month] - spend
@@ -111,10 +112,16 @@ class TelegramBot:
             reply = self.handle(text)
         except KeyError as e:
             reply = f"no such ticket: {str(e.args[0]).removeprefix('no ticket ')}" if e.args else "no such ticket"
+        except StillDropped as e:  # koi's own sentence: safe to send
+            reply = str(e)
         except Exception as e:
             reply = f"error: {type(e).__name__}"
         self.transport.call("sendMessage", {"chat_id": chat_id, "text": times.localize(reply)[:MAX_REPLY],
                                             "disable_web_page_preview": "true"}, 5)
+
+    def _stops(self, tid: str) -> str:
+        """What this koi will stop after the status change, to add to the answer."""
+        return person_stop.notice(self.engine.cfg, self.engine.store, self.engine.board, tid, koi_runs=True)
 
     def handle(self, text: str) -> str:
         e = self.engine
@@ -125,8 +132,10 @@ class TelegramBot:
         if cmd == "status":
             g = e.budget.gate()
             return ops.status_text(e.cfg, e.store, e.board, running=True,
+                                   usage=e.budget.usage() if hasattr(e.budget, "usage") else None,
                                    gate_info=ops.gate_info_of(g, e.cfg.billing.max_parallel, e.running_for_gate()),
-                                   speed={"same_file": getattr(e, "file_capped", 0)})
+                                   speed={"same_file": getattr(e, "file_capped", 0),
+                                          "held": limit_reasons.held(e.reasons.all())})
         if cmd == "goal":
             return ops.create_goal(e.board, rest, requested_by=coauthor.local_identity(e.cfg.repo)) if rest else "usage: /goal <what you want built>"
         if cmd == "show":
@@ -139,9 +148,12 @@ class TelegramBot:
             note = rest.split(None, 1)[1] if len(rest.split(None, 1)) > 1 else None
             return ops.retry(e.board, args[0], note=note, workflow=e.cfg.workflow)
         if cmd == "done":
-            return ops.mark_done(e.cfg, e.store, e.board, args[0], "marked done (telegram)") if args else "usage: /done T-3"
+            if not args:
+                return "usage: /done T-3"
+            return gates.skip_refusal(e.board.get(args[0])) or ops.mark_done(
+                e.cfg, e.store, e.board, args[0], "marked done (telegram)") + self._stops(args[0])
         if cmd == "pause":
-            return ops.pause(e.store, e.board, args[0] if args else None)
+            return ops.pause(e.store, e.board, args[0] if args else None) + (self._stops(args[0]) if args else "")
         if cmd == "resume":
             return ops.resume(e.store, e.board, args[0] if args else None)
         if cmd == "cost":
@@ -150,9 +162,9 @@ class TelegramBot:
                 return f"usage: /cost [{'|'.join(ops.PERIODS)}]"
             return cost_view.phone(cost_view.data(e.cfg, e.store, e.board, period))
         if cmd == "usage":
-            if e.cfg.billing.mode == "api":
+            if not hasattr(e.budget, "usage"):  # API billing, or a project that never runs claude
                 return e.budget.gate().reason
-            return ops.usage_text(e.budget.usage())
+            return ops.usage_text(e.budget.usage(), e.cfg)
         if cmd == "digest":
             from koi import digest
             return digest.render(e.build_digest())
