@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- After a pause for the pace of the session or the week, koi goes on only when usage is 2 points under the limit where it paused (new setting `billing.pace_resume_margin`), so it works longer at a time. The resume time follows the same rule, a pause whose time is up but still has no room goes on quietly instead of resuming and pausing again at once, and the pause says where it goes on (T-326).
 
 ## v0.13.10 (2026-12-25)
 - Fixed: when a run used all its turns and left no handoff, koi copied the end of its transcript to the ticket and the next agent as it was. Secrets in it are now replaced by `***`: koi's own, those of MCP servers, values such as `..._TOKEN=` or `..._PASSWORD=` in an env dump, and passwords in URLs (T-284).

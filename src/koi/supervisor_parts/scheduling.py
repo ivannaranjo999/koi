@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 import traceback
 from typing import TYPE_CHECKING
 
@@ -189,5 +188,4 @@ class SchedulingMixin:
             if i == 0:
                 e._pause_for(gate.reason, resume, gate, pause_mod.claude_pause_tool(e.cfg))  # one notification for the account
             else:
-                e.store.set("paused_until", resume.astimezone(dt.timezone.utc).isoformat())
-                e.store.set("pause_info", json.dumps(pause_mod.info_of_gate(gate, resume, pause_mod.claude_pause_tool(e.cfg))))
+                e._set_pause(resume, gate, pause_mod.claude_pause_tool(e.cfg))
