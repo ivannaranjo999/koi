@@ -12,9 +12,7 @@ import json
 from koi import brain as brain_mod
 from koi import dropped, gitops, human_actions, needs
 from koi import pause as pause_mod
-from koi import pause_check
-from koi import textfmt, times
-from koi import tool_hold
+from koi import pause_check, textfmt, times, tool_hold
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.plan_queue import plan_queue
