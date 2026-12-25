@@ -1,5 +1,9 @@
 """Operator commands in koi.ops: plain strings, no printing."""
 
+import os
+import subprocess
+import sys
+
 import pytest
 
 from koi import ops
@@ -325,3 +329,11 @@ def test_status_and_koi_status_agree_when_a_window_explains_fewer_agents(env, st
     info = status_view.speed_of(cfg, [], gi, speed, None)
     top = status_view.header(cfg.name, True, None, info, status_view.bars_of(cfg, None, speed), 0)
     assert ("fewer agents: usage line" in chat, "usage line" in top) == (said, said)
+
+
+@pytest.mark.parametrize("module", ["ops_status", "ops_brain", "ops_cost", "ops"])
+def test_ops_modules_import_on_their_own(module):
+    """The engine imports ops, so a new import at the top of one of its parts can close a cycle."""
+    r = subprocess.run([sys.executable, "-c", f"import koi.{module}"], capture_output=True, text=True,
+                       env={**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)})
+    assert r.returncode == 0, r.stderr
