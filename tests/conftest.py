@@ -17,13 +17,13 @@ def hermetic_env(tmp_path_factory, monkeypatch):
     """Isolate tests from the developer machine: no global git config/identity, no ~/.koi."""
     import os
 
-    from koi import config as config_mod
+    from koi import config_secrets
 
     saved_env = dict(os.environ)  # .env loading writes into os.environ directly
     home = tmp_path_factory.mktemp("home")
-    for key in config_mod.SECRET_NAMES:
+    for key in config_secrets.SECRET_NAMES:
         monkeypatch.delenv(key, raising=False)
-    monkeypatch.setattr(config_mod, "_from_files", {})
+    monkeypatch.setattr(config_secrets, "_from_files", {})
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.delenv("KOI_HOME", raising=False)
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", "/dev/null")
