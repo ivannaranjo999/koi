@@ -49,6 +49,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `push_text.py` | the short Telegram messages koi sends by itself; `Notifier` pushes them (`short=`), the event log and console keep the sentence (pure) |
 | `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
 | `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
+| `run_redact.py` | hides secrets in text of a run that koi copies to the board or the next agent: known values, and what looks like an env dump |
 | `shared_budget.py` | which projects wait on the shared Claude budget (only those that can run claude), checked every round |
 | `tool_hold.py` | the hold on one tool after its own usage limit |
 | `outage.py` | an outage of a tool's AI service: which run ended on one, and the growing wait of that tool; `engine_parts/gate.py` acts on it |
