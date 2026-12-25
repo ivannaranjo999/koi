@@ -3,6 +3,9 @@
 ## Unreleased
 - Fixed: when a run used all its turns and left no handoff, koi copied the end of its transcript to the ticket and the next agent as it was. Secrets in it are now replaced by `***`: koi's own, those of MCP servers, values such as `..._TOKEN=` or `..._PASSWORD=` in an env dump, and passwords in URLs (T-284).
 
+## v0.13.9 (2026-12-25)
+- The board's Split column shows each split idea as a group: a progress bar, its parts as chips with their stage (click to open), a warning when a part needs you, closest to finished first; the header counts the groups, and parts in other columns say `part of T-145` in the group's colour. `koi status` has a `SPLIT` line per idea with `n of m done` (T-198).
+
 ## v0.13.8 (2026-12-25)
 - Ticket ids are plain numbers without leading zeros: `T-1`, `T-23`, `T-14233`. Tickets that already have an id like `T-007` keep it, and `7`, `T-7` and `T-007` all find them, in commands and in ticket headers (T-127).
 

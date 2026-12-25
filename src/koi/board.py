@@ -250,14 +250,11 @@ class Board:
                 if str(c.meta.get("parent") or "") == pid]
 
     def split_summary(self, t: Ticket, tickets: list[Ticket] | None = None) -> str | None:
-        """`split → T-122, T-123 (1 of 2 done)` for a ticket in status `split`, else None."""
+        """`split into T-122, T-123, 1 of 2 done` for a ticket in status `split`, else None."""
         if t.status != "split":
             return None
-        kids = self.children(t.id, tickets)
-        if not kids:
-            return "split, no parts found"
-        done = sum(1 for c in kids if c.status in CLOSED)
-        return f"split into {', '.join(c.id for c in kids)}, {done} of {len(kids)} done"
+        from koi.split_groups import summary_text  # lazy: it imports this module
+        return summary_text(self.children(t.id, tickets))
 
     def get(self, tid: str) -> Ticket:
         matches = self._files(tid)

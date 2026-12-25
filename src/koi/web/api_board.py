@@ -8,7 +8,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, queue_places, tool_offer, workflow as workflow_mod
+from koi import __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, queue_places, split_groups, tool_offer, workflow as workflow_mod
 from koi.disksize import tree_bytes
 from koi.board import CLOSED, Board, BrokenTicketError
 from koi.store import Store
@@ -211,7 +211,8 @@ def project_detail(name: str) -> dict:
                        merge_stage(t, store, background), cfg.limits.max_resolver_runs, work.get(t.id), waits.get(t.id))
             for t in tickets if t.status not in CLOSED]
     return {"name": name, "broken": [broken_row(b) for b in board.broken()],
-            "columns": board_columns(cfg), "tickets": rows, "closed": api_closed.summary(tickets),
+            "columns": board_columns(cfg), "tickets": rows,
+            "groups": [g.row() for g in split_groups.open_groups(tickets)], "closed": api_closed.summary(tickets),
             "deps": depgraph.analyze([api_closed.graph_row(t) for t in tickets]),
             "done_today": api_home.done_today(name, tickets)}
 
@@ -254,6 +255,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
     return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow,
                           max_resolver=cfg.limits.max_resolver_runs, work=work.get(t.id), wait=waits.get(t.id)), "text": t.text(), "blocked": blocked_info(t),
+            "split_sentence": split_groups.sentence(board.children(t.id, tickets)) if t.status == "split" else "",
             "questions": _part(warnings, "questions", lambda: question_rows(name, t), []),
             "gate": _part(warnings, "gate", lambda: gate_row(name, t), None),
             **({"requested_by": t.requested_by} if t.requested_by else {}),  # key only when set (T-142)
