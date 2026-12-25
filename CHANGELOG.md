@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.13.9 (2026-12-25)
 - The board's Split column shows each split idea as a group: a progress bar, its parts as chips with their stage (click to open), a warning when a part needs you, closest to finished first; the header counts the groups, and parts in other columns say `part of T-145` in the group's colour. `koi status` has a `SPLIT` line per idea with `n of m done` (T-198).
 
 ## v0.13.8 (2026-12-25)
