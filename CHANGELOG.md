@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.13.5 (2026-12-25)
+
 - Fixed: when koi was killed while it published a release or a hotfix, the unpublished tag could be deployed and the finished work waited for the next merge. koi now checks at the next start whether the release got out: it finishes the bookkeeping once, or removes its tag and releases the same version again. With an unreachable remote it changes nothing and waits (T-518).
 
 ## v0.13.4 (2026-12-25)
