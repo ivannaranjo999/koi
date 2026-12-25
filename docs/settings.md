@@ -155,6 +155,7 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `billing.pace` | enum | `even` | even \| session \| week \| burst | no | project and machine-wide | subscription: even spreads the 5-hour session and the week, session or week paces only that one, burst uses it as fast as possible |
 | `billing.pace_week_full` | float | `0.05` | 0–1 | no | project and machine-wide | pocket money for 7 days: full speed while the week's usage is at most this many points ahead of the days that have passed (0.05 = 5 points) |
 | `billing.pace_week_slow` | float | `0.1` | 0–1 | no | project and machine-wide | pocket money for 7 days: 1 agent while usage is up to this many points ahead (at least the full-speed value); further ahead koi waits until the week catches up |
+| `billing.pace_resume_margin` | float | `2` | 0–100 | no | project and machine-wide | points (2 = 2 points): after a pause for the pace of the session or the week koi goes on only when usage is this far under the limit where it paused, so it works longer at a time; 0 = go on right at the limit |
 | `billing.slow_band` | float | `0.2` | 0–1 | no | project and machine-wide | subscription: drop to 1 agent this far below the stop line |
 | `billing.per_ticket_usd` | float | `5.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per ticket (USD) |
 | `billing.per_day_usd` | float | `30.0` | ≥ 0 | no | project and machine-wide | api mode: spending cap per day (USD) |

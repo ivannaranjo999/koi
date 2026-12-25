@@ -17,13 +17,9 @@ from typing import Callable
 from koi import glance, live_usage
 from koi import usage as usage_mod
 from koi.config import Config
+from koi.pacing import (PACE_MARGIN, PACE_SLOW_BAND, SESSION_SECONDS, WEEK_SECONDS, PaceHold, pace_lines,  # noqa: F401
+                        resume_ahead, resume_time, week_key)
 from koi.store import Store
-
-
-SESSION_SECONDS = 5 * 3600  # length of the subscription session window
-WEEK_SECONDS = 7 * 86400  # length of the weekly window
-PACE_MARGIN = usage_mod.PACE_MARGIN
-PACE_SLOW_BAND = 0.2  # ...and this much further ahead still gets 1 agent
 
 
 @dataclass
@@ -50,23 +46,6 @@ CAUSE_OF_KIND = {"week_pace": "week_pace", "session_pace": "session_pace", "slow
                  "stop_line": "usage_line", "usage_unknown": "unknown_usage", "api_cap": "api_cap"}
 
 
-def pace_lines(u: usage_mod.Usage, cfg: Config, now: dt.datetime | None = None) -> list[str]:
-    """`week: 38% used, 14% passed, 24 ahead (limit +10)` per week window with a plausible reset time."""
-    now = now or dt.datetime.now(dt.timezone.utc)
-    out = []
-    for w in u.weeks:
-        if w.resets is None:
-            continue
-        left = (w.resets - now).total_seconds()
-        if left <= 0 or left > WEEK_SECONDS:
-            continue
-        elapsed = (1 - left / WEEK_SECONDS) * 100
-        ahead = w.pct - elapsed
-        out.append(f"week: {w.pct:.0f}% used, {elapsed:.0f}% passed, {ahead:.0f} ahead "
-                   f"(limit +{cfg.billing.pace_week_slow * 100:.0f})")
-    return out
-
-
 class SubscriptionBudget:
     def __init__(self, cfg: Config, store: Store, fetch: Callable[[], usage_mod.Usage | None] = usage_mod.fetch,
                  max_age_s: int = 60, clock: Callable[[], dt.datetime] | None = None,
@@ -78,6 +57,7 @@ class SubscriptionBudget:
         self.read_failures = 0  # consecutive real reads of /usage that returned nothing usable
         self._streams: dict[str, Callable[[], list[Path]]] = {}  # project -> outputs of its running agents
         self.readings = live_usage.Readings(store, self.clock)
+        self.pace_hold = PaceHold(store)  # the windows koi waits for
         self.probe = probe  # one tiny real request, for when `/usage` cannot be trusted; None = never
         self._probed_at = 0.0
 
@@ -130,14 +110,17 @@ class SubscriptionBudget:
         b, now = self.cfg.billing, self.clock()
         stop_at = (1 - b.reserve_for_me) * 100
         out = []
-        for name, w, length, full, slow in ([("session", u.session, SESSION_SECONDS, PACE_MARGIN, PACE_MARGIN + PACE_SLOW_BAND)]
-                                            if u.session else []) + [
-                ("week", w, WEEK_SECONDS, b.pace_week_full, b.pace_week_slow) for w in u.weeks]:
+        rows = [("session", "session", u.session, SESSION_SECONDS, PACE_MARGIN, PACE_MARGIN + PACE_SLOW_BAND)] if u.session else []
+        rows += [(week_key(i), "week", w, WEEK_SECONDS, b.pace_week_full, b.pace_week_slow) for i, w in enumerate(u.weeks)]
+        for key, name, w, length, full, slow in rows:
             left = (w.resets - now).total_seconds() if w.resets else 0
             passed = (1 - left / length) * 100 if 0 < left <= length else None
             exact = {"name": name, "pct": w.pct, "ahead": None if passed is None else w.pct - passed,
                      "full": full * 100, "slow": slow * 100, "resets": w.resets.isoformat() if w.resets else None}
             state = glance.window_state(exact, stop_at, max(stop_at - b.slow_band * 100, 0), b.pace in ("even", name))
+            if b.pace in ("even", name) and self.pace_hold.holds(key, w, length, exact["ahead"],
+                                                                 resume_ahead(slow, b.pace_resume_margin)):
+                state = "stop"
             out.append({**exact, "pct": round(w.pct), "passed": None if passed is None else round(passed),
                         "ahead": None if passed is None else round(w.pct - round(passed)),
                         "full": round(full * 100), "slow": round(slow * 100), "state": state})
@@ -209,15 +192,15 @@ class SubscriptionBudget:
                                   numbers=f"session {w.pct:.0f}% used, reset time unknown",
                                   setting="billing.pace", window="session"))
             else:
-                g, known = self._pace_window("session", "window", w, SESSION_SECONDS, PACE_MARGIN,
+                g, known = self._pace_window("session", "session", "window", w, SESSION_SECONDS, PACE_MARGIN,
                                                  PACE_MARGIN + PACE_SLOW_BAND, "session_pace")
                 if known:
                     covered.add(id(w))
                 if g:
                     gates.append(g)
         if b.pace in ("even", "week"):
-            for w in u.weeks:
-                g, known = self._pace_window("week", "week", w, WEEK_SECONDS, b.pace_week_full,
+            for i, w in enumerate(u.weeks):
+                g, known = self._pace_window(week_key(i), "week", "week", w, WEEK_SECONDS, b.pace_week_full,
                                                  b.pace_week_slow, "week_pace")
                 if known:
                     covered.add(id(w))
@@ -231,7 +214,7 @@ class SubscriptionBudget:
             worst.also = "; ".join(others)
         return worst, covered
 
-    def _pace_window(self, name: str, noun: str, w: usage_mod.Window, length_s: int,
+    def _pace_window(self, key: str, name: str, noun: str, w: usage_mod.Window, length_s: int,
                      full: float, slow: float, kind: str = "") -> tuple[Gate | None, bool]:
         """(gate or None when on pace, whether the window's timing is known and plausible)."""
         if w.resets is None:
@@ -241,7 +224,9 @@ class SubscriptionBudget:
         if left <= 0 or left > length_s:
             return None, False
         elapsed = (1 - left / length_s) * 100
-        if w.pct <= elapsed + full * 100:
+        go = resume_ahead(slow, self.cfg.billing.pace_resume_margin)
+        wait = self.pace_hold.update(key, w, length_s, w.pct - elapsed, slow * 100, go)
+        if not wait and w.pct <= elapsed + full * 100:
             return None, True
         text = f"{name} {w.pct:.0f}% used but {elapsed:.0f}% of the {noun} has passed"
         setting = "billing.pace"
@@ -250,18 +235,17 @@ class SubscriptionBudget:
             text += f", {w.pct - elapsed:.0f} ahead (limit +{slow * 100:.0f})"
             numbers += f", {w.pct - elapsed:.0f} ahead (limit +{slow * 100:.0f})"
             setting = "billing.pace_week_slow"
-        if w.pct <= elapsed + slow * 100:
+        if not wait:
             return Gate(1, f"{text}: pacing to 1 agent", kind=kind,
                         message=f"Slowed to 1 of {self.cfg.billing.max_parallel} agents: {text} "
                                 f"(billing.pace: {self.cfg.billing.pace})", setting=setting,
                         numbers=numbers, window=name), True
-        # wait until elapsed catches up enough to be only "slightly ahead" again (never past the reset)
-        need = w.pct - slow * 100
-        resume = w.resets - dt.timedelta(seconds=length_s * (1 - min(need, 100) / 100))
-        resume = min(max(resume, now + dt.timedelta(minutes=1)), w.resets)
-        return Gate(0, f"{text}: pacing, waiting for the {noun} to catch up", resume, kind,
-                    f"Paused: {text}; waiting for the {noun} to catch up (billing.pace: {self.cfg.billing.pace})",
-                    setting=setting, numbers=numbers, window=name), True
+        # wait until the window is `pace_resume_margin` points under the limit again (never past the reset)
+        until = f"waiting for the {noun} to catch up to +{go:g}, {slow * 100 - go:g} under the limit"
+        return Gate(0, f"{text}: pacing, {until}", resume_time(w, length_s, go, now), kind,
+                    f"Paused: {text}; {until} (billing.pace: {self.cfg.billing.pace}, "
+                    f"billing.pace_resume_margin: {self.cfg.billing.pace_resume_margin:g})",
+                    setting=setting, numbers=f"{numbers}, goes on at +{go:g}", window=name), True
 
     @staticmethod
     def _named(u: usage_mod.Usage) -> list[tuple[str, usage_mod.Window]]:

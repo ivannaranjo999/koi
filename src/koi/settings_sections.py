@@ -37,6 +37,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
                            {"min": 0, "max": 1}),
         "pace_week_slow": ("float", "billing", "pocket money for 7 days: 1 agent while usage is up to this many points ahead (at least the full-speed value); further ahead koi waits until the week catches up",
                            {"min": 0, "max": 1}),
+        "pace_resume_margin": ("float", "billing", "points (2 = 2 points): after a pause for the pace of the session or the week koi goes on only when usage is this far under the limit where it paused, so it works longer at a time; 0 = go on right at the limit",
+                               {"min": 0, "max": 100}),
         "slow_band": ("float", "billing", "subscription: drop to 1 agent this far below the stop line",
                       {"min": 0, "max": 1}),
         "per_ticket_usd": ("float", "billing", "api mode: spending cap per ticket (USD)", {"min": 0}),

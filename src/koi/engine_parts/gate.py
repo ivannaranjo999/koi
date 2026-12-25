@@ -190,9 +190,7 @@ class GateMixin:
         except ValueError:
             prev = None
         fresh = prev is None or prev <= dt.datetime.now(dt.timezone.utc)
-        self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
-        info = pause_mod.info_of_gate(gate, resume_at, tool, hit)
-        self.store.set("pause_info", json.dumps(info))  # T-365: why, for every surface
+        info = self._set_pause(resume_at, gate, tool, hit)
         when = times.token(resume_at)
         self.notify(f"Pausing: {reason}. Resuming at {when}.", kind="pause",
                     short=push_text.paused(info, pause_check.used(gate), resume_at))
@@ -200,6 +198,24 @@ class GateMixin:
             self._decide("pacing", "pause", f"{reason}; resuming at {when}")
         if fresh:
             self.send_digest()
+
+    def _set_pause(self, resume_at: dt.datetime, gate=None, tool: str | None = None, hit: bool = False) -> dict:
+        """Store a usage pause and why (T-365: for every surface), without a word to anyone."""
+        self.store.set("paused_until", resume_at.astimezone(dt.timezone.utc).isoformat())
+        info = pause_mod.info_of_gate(gate, resume_at, tool, hit)
+        self.store.set("pause_info", json.dumps(info))
+        return info
+
+    def _pause_goes_on(self) -> bool:
+        """At the end of a usage pause: is there still no room? The end was an estimate and usage may have moved since,
+        so wait on quietly instead of resuming and pausing again in the same tick (T-326)."""
+        gate = self.budget.gate()
+        if gate.allowed > 0 or gate.resume_at is None or gate.resume_at <= dt.datetime.now(dt.timezone.utc):
+            return False
+        self._set_pause(gate.resume_at, gate,
+                        pause_mod.claude_pause_tool(self.cfg) if self.cfg.billing.mode == "subscription" else None)
+        self.store.event("budget", f"still waiting: {gate.reason}")
+        return True
 
     # ------------------------------------------------------------------- runs
 
@@ -212,9 +228,12 @@ class GateMixin:
         return self.store.get("paused") == "1" or self.usage_paused()
 
     def usage_paused(self) -> bool:
-        """True while `paused_until` is in the future (waiting for tokens); an expired pause is cleared here."""
+        """True while `paused_until` is in the future (waiting for tokens); a pause that expired is
+        cleared here, or goes on when the budget still has no room."""
         until = self.paused_until()
         if until and dt.datetime.now(dt.timezone.utc) < until:
+            return True
+        if until and self._pause_goes_on():
             return True
         if until:
             self.store.set("paused_until", None)
