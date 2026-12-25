@@ -13,7 +13,7 @@ BOARD_JS = (assets.CSS_DIR.parent / "js" / "board.js").read_text()
 def test_a_column_contains_only_vertical_scrolling():
     css = (assets.CSS_DIR / "board.css").read_text()
     cards = re.search(r"^\.cards\{[^}]*\}", css, re.M).group()
-    assert "overflow:hidden auto" in cards and "overscroll-behavior:auto contain" in cards
+    assert "overflow-y:auto;overflow-x:hidden" in cards and "overscroll-behavior:auto contain" in cards
 
 
 def _page() -> str:

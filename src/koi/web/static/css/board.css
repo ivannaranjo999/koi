@@ -23,7 +23,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .board{background:linear-gradient(90deg,var(--bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--edge),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
 .col{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .col h3{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;text-transform:uppercase;letter-spacing:.06em}
-.cards{flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:auto contain;padding:1px;scrollbar-width:thin}
+.cards{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:auto contain;padding:1px;scrollbar-width:thin}
 .cards:focus-visible{outline-offset:-2px}  /* the Done list takes the keyboard; the column would clip an outer ring */
 .col .more:empty{display:none}
 .cards[data-st=done]{overflow-anchor:none}  /* donecol.js keeps the place itself */
