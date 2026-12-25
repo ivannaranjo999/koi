@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.13.2 (2026-12-25)
 - A run that ends because the AI service is overloaded or cannot be reached no longer counts as a failed attempt. koi keeps the ticket and its model, waits 1 to 15 minutes before the next run of that tool, and tells you once; other tools and command stages go on. `koi ls --queue` and `koi why T-x` say until when, `koi resume --force` tries at once (T-516).
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
