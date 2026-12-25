@@ -39,8 +39,9 @@ class SchedulingMixin:
         pause_check.recheck(self)
         reserve.protect(self)
         shared_budget.refresh(self)  # the settings may have changed: who waits on the Claude budget now
-        pending: list[tuple[bool, int, int, int, Engine, object, str]] = []
+        pending: list[tuple[bool, int, int, tuple[int, int], Engine, object, str]] = []
         reserved: dict[str, list[str]] = {}
+        index = {name: i for i, name in enumerate(self.engines)}  # registered order: breaks fairness ties only
 
         def global_free() -> float:
             total = self.gcfg.max_agents_total
@@ -60,7 +61,7 @@ class SchedulingMixin:
                 e.notify(f"{e.cfg.name}: scheduling error: {traceback.format_exc(limit=3)}", kind="error")
                 if self.strict:
                     raise
-        for order, e in enumerate(self.engines.values()):
+        for e in self.engines.values():
             try:
                 cands = e.candidates()
             except Exception:
@@ -70,11 +71,13 @@ class SchedulingMixin:
                 continue
             self._cands.extend((e, t) for t, _ in cands)
             for k, (t, role) in enumerate(cands):
-                pending.append((t.kind != "bug", t.priority, k, order, e, t, role))  # fair: interleave projects at equal priority
+                # fair (T-519): at equal bug flag, priority and place, the project whose last start is longest ago goes first
+                fair = self.start_order.key(e.cfg.name, index[e.cfg.name])
+                pending.append((t.kind != "bug", t.priority, k, fair, e, t, role))
         if not pending:
             return
         self._reserved = reserved
-        pending.sort(key=lambda p: p[:4])  # bugs first, then priority (as Engine.candidates)
+        pending.sort(key=lambda p: p[:4])  # bugs first, then priority (as Engine.candidates), then fairness
 
         active = {name: len(e.store.active_runs()) for name, e in self.engines.items()}
         total = self.gcfg.max_agents_total
@@ -90,6 +93,7 @@ class SchedulingMixin:
             if free > 0 and active[p[4].cfg.name] < p[4].cfg.billing.max_parallel and p[4].try_start(p[5], p[6]):
                 free -= 1
                 active[p[4].cfg.name] += 1
+                self._note_starts(p[4])
         if not pending:
             return
         for p in [p for p in pending if p[4].is_unmetered_by_claude(p[5], p[6])]:  # codex etc.: own caps, no /usage gate
@@ -97,13 +101,14 @@ class SchedulingMixin:
             if free > 0 and active[p[4].cfg.name] < p[4].cfg.billing.max_parallel and p[4].try_start_unmetered(p[5], p[6]):
                 free -= 1
                 active[p[4].cfg.name] += 1
+                self._note_starts(p[4])
         if not pending:
             return
 
         def fallbacks(engines: list[Engine]) -> None:
             """Claude is waiting for these engines: start what may run on the fallback tool (T-177)."""
             nonlocal free, pending
-            for e in engines:
+            for e in self.start_order.sorted_engines(engines, index):  # fair (T-519) among the waiting projects
                 if e in handled:
                     continue
                 handled.add(e)
@@ -112,6 +117,7 @@ class SchedulingMixin:
                 n = e.start_fallbacks(mine, int(room)) if mine and room > 0 else 0
                 free -= n
                 active[e.cfg.name] += n
+                self._note_starts(e, n)
                 busy = {r["ticket_id"] for r in e.store.active_runs()}
                 pending = [p for p in pending if p[4] is not e or p[5].id not in busy]
 
@@ -171,6 +177,7 @@ class SchedulingMixin:
             if e.try_start(t, role):
                 free -= 1
                 active[name] += 1
+                self._note_starts(e)
                 if e in sub_engines:
                     sub_free -= 1
                 else:

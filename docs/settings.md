@@ -112,7 +112,7 @@ The old names `git.verify_command` and `git.check_command` still work, in the fi
 
 #### How settings are resolved
 
-A project setting is looked up in three levels, first hit wins: the **project** file (`config/projects/<n>.yaml`), then the **machine-wide** defaults (`defaults:` in `config/koi.yaml`, written with `--global`), then the **built-in default**. `max_parallel` (`billing.max_parallel`) is per project; `max_agents_total` is the optional machine-wide cap over all projects. Secrets resolve environment > `config/projects/<n>.env` > `config/secrets.env`.
+A project setting is looked up in three levels, first hit wins: the **project** file (`config/projects/<n>.yaml`), then the **machine-wide** defaults (`defaults:` in `config/koi.yaml`, written with `--global`), then the **built-in default**. `max_parallel` (`billing.max_parallel`) is per project; `max_agents_total` is the optional machine-wide cap over all projects; free slots go to the projects in turn ([queue.md](queue.md#fair-share-between-projects-t-519)). Secrets resolve environment > `config/projects/<n>.env` > `config/secrets.env`.
 
 ```sh
 koi config set billing.max_parallel 4 --global      # machine-wide default for every project
