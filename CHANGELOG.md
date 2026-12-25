@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.13.6 (2026-12-25)
 - Fix: projects of equal priority now share free agent slots in turn (as Hatchet's groups do): the project whose last start is longest ago goes first, so with one slot two projects take turns instead of the first one always winning. Bugs and priority still go first (T-519).
 
 ## v0.13.5 (2026-12-25)
