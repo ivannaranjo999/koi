@@ -77,7 +77,7 @@ MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts 
 MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never the planner, never a bigger model)
 RUN_COPIES = ("data", "knowledge", "repo", "home")  # what a run's folder holds only while it runs; ctx/ and out/ stay
 # Run outcomes that say nothing about the model: they never count for attempts, escalation or a kept floor.
-INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential"})
+INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential", "outage"})
 
 
 def read_result(out: Path) -> dict[str, Any]:

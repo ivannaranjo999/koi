@@ -105,7 +105,8 @@ dashboard's speed sentence and its queue all read it, so they name the same caus
 `src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: planner 1/1,
 programmer 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
 
-- `now.limit` is the global reason (a pause, Docker), else a full agent total, else the main limit while agents are free.
+- `now.limit` is the global reason (a pause, Docker), else a full agent total, else an AI service that does not answer
+  (`ai_outage`; `now.changes_at` is then the time of the next try), else the main limit while agents are free.
   `now.limit.text` is the headline; `now.limit.detail` (limits only) keeps the long text.
 - The limit that holds the most tickets leads. `plan_ahead` and `check_slot` lead only when nothing else holds a ticket.
 - A failed start (`start_retry`) is no limit: it is listed under `WAITS FOR` only, and Telegram says `0 of 5 agents: 1 ready ticket waits. See koi ls.` (`koi status`: `0/5 waiting`)
@@ -127,6 +128,7 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `docker_gate` | Docker is down (global) |
 | `usage_gate` | "Paused for usage" (T-365): the one pause sentence from `src/koi/pause.py`, e.g. `Paused: week usage ahead of pace. Resuming Sun 14:55.` (T-377: one short headline, the same text as `koi status` and the dashboard; the numbers are in `koi usage`). Also one global reason (no ticket), so `now.limit.text` and `koi ls --queue` line 1 carry it. Stays right after a restart (the cause is stored as `pause_info`). In a project that also uses other tools the sentence names the tool whose gate it is: `Paused: Claude week usage ahead of pace. ...`, long form `Paused by Claude week pacing (...)`; those other tools go on and never get this reason (T-432) |
 | `tool_gate` | a tool other than claude (codex, copilot, gemini, local-ai) reached its own cap; the text starts with its name, e.g. `codex: 20 runs today, limit 20 (tool_limits.codex.runs_per_day)` |
+| `ai_outage` | the AI service of the ticket's tool did not answer the last run; `clears_when` is the time of the next try (`data`: `tool`, `until`). Only runs of that tool wait; see [workflow.md](workflow.md) (T-516) |
 | `agents_total` | `max_agents_total` reached across projects |
 | `no_slot` | all `billing.max_parallel` agents in use (never used while a slot is free) |
 | `usage_slow` | the usage or API budget allows fewer agents than `billing.max_parallel` right now, and they are all in use |

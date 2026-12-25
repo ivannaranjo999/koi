@@ -76,6 +76,7 @@ Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ti
 | `pingpong` | same files | `release_failed` | release failed |
 | `image_rebuild` | image build | `release_merge_in_flight` | merging |
 | `ticket_budget` | budget | `status:<status>` | you |
+| `ai_outage` | AI service | | |
 
 Two merge queue stages have no queue code and have their own word:
 

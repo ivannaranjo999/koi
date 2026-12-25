@@ -20,7 +20,7 @@ _WAIT_SETTING = {"usage_slow": "billing.pace", "usage_gate": "billing.pace", "ti
                  "auto_merge_off": "git.auto_merge", "release_wait": "git.release"}
 # Limits that keep an agent from starting, strongest first. Within a tier the one that holds most tickets leads.
 # plan_ahead and check_slot come last: the first follows from builds that wait, the second holds no agent.
-_TIER = {"docker_gate": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,
+_TIER = {"docker_gate": 0, "ai_outage": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,
          "usage_slow": 1, "tool_gate": 1, "image_rebuild": 1, "resolver_reserved": 1, "pingpong": 1,
          "plan_ahead": 2, "check_slot": 3}
 

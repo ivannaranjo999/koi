@@ -26,9 +26,14 @@ class ModelsMixin:
                 int(t.meta.get("replans") or 0) if role in ("planner", "builder") else 0)  # lean: the builder also re-plans
 
     def _repeats(self, t: Ticket, role: str) -> bool:
-        """The stage runs again: after a failure, out of turns, or (build roles) for a rebase."""
+        """The stage runs again: after a failure, out of turns, an outage, or (build roles) for a rebase."""
         return bool(self._failures(t, role) or t.meta.get("continuations") or (role in BUILD_ROLES and (
-            t.meta.get("conflicts") or self.store.get(f"conflict_races:{t.id}"))))
+            t.meta.get("conflicts") or self.store.get(f"conflict_races:{t.id}"))) or self._after_outage(t, role))
+
+    def _after_outage(self, t: Ticket, role: str) -> bool:
+        """The last run of the stage ended on an outage of the AI service: the next one keeps its model."""
+        last = next((r for r in self.store.runs(t.id) if r["role"] == role and r["status"] != "running"), None)
+        return bool(last and last["outcome"] == "outage")
 
     def _complexity(self, t: Ticket) -> str:
         m = self.cfg.models
@@ -167,7 +172,8 @@ class ModelsMixin:
     def _kept_reason(self, t: Ticket, role: str, model: str, run: int) -> str:
         why = escalation.cause(self.store, t, *self._failure_parts(t, role))
         if not why:
-            return f"kept on {model} as in run {run}: a rebase or a continued run does not change the model"
+            again = "an outage of the AI service" if self._after_outage(t, role) else "a rebase or a continued run"
+            return f"kept on {model} as in run {run}: {again} does not change the model"
         m = self.cfg.models
         return f"kept on {model} as in run {run} after {why}" + (
             f"; it moves up after {m.escalate_after} failures" if m.escalate else "")

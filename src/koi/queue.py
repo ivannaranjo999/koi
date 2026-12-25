@@ -54,6 +54,7 @@ CODES: dict[str, CodeInfo] = {
     "docker_gate": CodeInfo("Docker unavailable", "gate", "🐳"),
     "usage_gate": CodeInfo("Paused for usage", "gate", "⏳"),
     "tool_gate": CodeInfo("Tool budget reached", "gate", "⏳"),
+    "ai_outage": CodeInfo("AI service not answering", "gate", "🔌"),
     "agents_total": CodeInfo("All agents busy (all projects)", "capacity", "👥"),
     "no_slot": CodeInfo("No free agent slot", "capacity", "👥"),
     "usage_slow": CodeInfo("Slowed by usage", "budget", "⏳"),
@@ -266,6 +267,9 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
     slots = limits.get("slots_used", used)  # a command stage is no agent, but it takes a slot
     held = limit_reasons.held(top if top else reasons.all()) if top or mx is None or slots < mx else []
     limit, main = top[0].to_dict() if top else None, limit_reasons.summary(held)
+    changes = limits.get("changes_at")
+    if main and main["code"] == "ai_outage" and not top:
+        changes = min((str(r.data["until"]) for r in reasons.all() if r.code == "ai_outage"), default=changes)
     if main:  # T-377: `text` is the short headline of koi status, `detail` keeps the numbers and the setting
         limit = limit or {**Reason(main["code"], main["text"]).to_dict(), "data": {"settings": main["settings"]}}
         n, cap = slots, mx
@@ -273,7 +277,7 @@ def snapshot(tickets, active_runs, reasons: TickReasons, ranked: list[dict], now
             n, cap = limit["data"].get("used", used), limit["data"].get("limit", mx)
         limit = {**limit, "text": reason.limit(main, n, cap), "detail": limit["text"]}
     return {"ts": now,
-            "now": {"agents_used": used, "agents_max": mx, "work": activities.work(active_runs), "limit": limit, "changes_at": limits.get("changes_at")},
+            "now": {"agents_used": used, "agents_max": mx, "work": activities.work(active_runs), "limit": limit, "changes_at": changes},
             "stages": stages, "running": running, "next": nxt, "waiting": waiting, "unexplained": unexplained,
             "release": [r.to_dict() for r in reasons.release()]}
 

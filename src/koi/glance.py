@@ -12,6 +12,7 @@ MAX_SLOTS = 8  # more agent slots than this are shown as the number alone
 
 WORDS = {
     "paused": "paused", "docker_gate": "no docker", "usage_gate": "usage", "tool_gate": "tool budget",
+    "ai_outage": "AI service",
     "agents_total": "agents busy", "no_slot": "agents busy", "usage_slow": "usage", "mcp_wait": "MCP",
     "start_retry": "retry", "role_limit": "role limit", "resolver_reserved": "resolver", "wip_full": "merge queue",
     "depends_on": "other ticket", "plan_ahead": "planned enough", "same_files": "same files", "pingpong": "same files",

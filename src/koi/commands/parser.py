@@ -148,7 +148,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = add("resume", "resume koi, or one ticket")
     s.add_argument("id", nargs="?")
-    s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause")
+    s.add_argument("--force", action="store_true", help="also ignore a usage/budget pause and the wait after an AI service outage")
     s.set_defaults(fn=cli.cmd_resume)
 
     _args_drop(add("drop", "say that a ticket will not be done: its agent stops, the board shows it in Done as dropped",

@@ -52,7 +52,7 @@ class LimitsConfig:
     verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
     max_merging: int = 2  # more tickets than this waiting in Merging hold new programmer/uiux starts (finish before starting)
     conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
-    max_resolver_runs: int = 3  # resolver runs per ticket (any outcome, never reset); then it merges without one (0 = unlimited)
+    max_resolver_runs: int = 3  # resolver runs per ticket (any outcome but an AI service outage, never reset); then it merges without one (0 = unlimited)
     max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
     plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
     max_same_file: int = 3  # in-flight tickets that may touch the same file: 3 for projects from before T-389, new ones get 1
