@@ -59,7 +59,7 @@ class QuestionsMixin:
         before = questions.questions(t)
         qs = _merged_questions(before, new)
         wait = [q for q in qs if q.get("kind") == "wait" and q.get("status") != "answered"]
-        push = any(not q.get("notified") for q in wait)
+        push = self._once("push", lambda: any(not q.get("notified") for q in wait))  # the next lines reset it
         for q in wait:
             q["notified"] = True
         if qs != before:
@@ -68,8 +68,9 @@ class QuestionsMixin:
             "Assumptions": questions.assumptions_md(qs, result.get("assumptions")),
             "Decisions": questions.interview_md(questions.normalize_interview(result.get("interview")))})
         choice = "wait" if wait else "go" if new else "none"
-        self._decide("questions", choice, "; ".join(q["text"] for q in new) or "the planner asked nothing", t.id,
-                     {"asked": len(new), "waited": len(wait), "sections": written})
+        self._once("questions", lambda: self._decide(
+            "questions", choice, "; ".join(q["text"] for q in new) or "the planner asked nothing", t.id,
+            {"asked": len(new), "waited": len(wait), "sections": written}))
         if wait:
             # koi.needs reads the questions out of this reason: keep its form
             self._needs_human(self.board.get(t.id), "planner has questions: " + "; ".join(q["text"] for q in wait),

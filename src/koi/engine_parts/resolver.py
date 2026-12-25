@@ -8,7 +8,7 @@ from pathlib import Path
 
 from koi import outage, times
 from koi import budget as budget_mod
-from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, prompts
+from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, prompts, run_recovery
 from koi.executors import credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
@@ -92,8 +92,9 @@ class ResolverMixin:
         label = shown(model, self.cfg.tool)
         effort = self._effort(m, "resolver", self.cfg.tool, escalated=tries > 0)
         run_id = self.store.add_run(m.id, "resolver", label, tool=self.cfg.tool, effort=effort)
-        self._count_resolver_run(m.id)  # toward limits.max_resolver_runs, whatever its outcome but an outage
+        self._count_resolver_run(m.id, started=run_id)  # toward limits.max_resolver_runs, but not an outage
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
+        self.store.update_run(run_id, workdir=str(workdir))  # no handle yet, as in `start_run`
         try:
             for sub in ("ctx", "out", "home"):
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
@@ -123,15 +124,14 @@ class ResolverMixin:
                 "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre}))
             handle = self.runner.start(spec)
         except Exception as e:
-            self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
-                                  workdir=str(workdir))
+            self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed")
             self.store.set(key, json.dumps({"tries": tries + 1}))
             for sub in ("repo", "home"):
                 shutil.rmtree(workdir / sub, ignore_errors=True)
             self.notify(f"{m.id}: could not start the conflict resolver: {e}", m.id, kind="error")
             self._park_merge(t, "resolver could not start")
             return "later"
-        self.store.update_run(run_id, handle=handle, workdir=str(workdir))
+        self.store.update_run(run_id, handle=handle)
         self._unpark_merge(t.id)
         self.board.update(m.id, log=f"resolver: started run {run_id} ({label}) for the merge conflict in "
                                     f"{', '.join(files)}")
@@ -140,19 +140,38 @@ class ResolverMixin:
                      f"on {label}", m.id, {"run": run_id})
         return "started"
 
-    def _resolver_runs(self, tid: str) -> dict:
-        """Resolver runs of a ticket so far (store `resolver_runs:<id>`, never reset): {"runs": n, "cost": usd}."""
+    def _resolver_count(self, tid: str) -> dict:
+        """The saved count of a ticket's resolver runs; {} without one or when it is damaged."""
         try:
             data = json.loads(self.store.get(f"resolver_runs:{tid}") or "{}")
         except (TypeError, ValueError):
-            data = {}
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _resolver_runs(self, tid: str) -> dict:
+        """Resolver runs of a ticket so far (store `resolver_runs:<id>`, never reset): {"runs": n, "cost": usd}."""
+        data = self._resolver_count(tid)
         return {"runs": int(data.get("runs") or 0), "cost": float(data.get("cost") or 0.0)}
 
-    def _count_resolver_run(self, tid: str, runs: int = 1, cost: float = 0.0) -> None:
-        data = self._resolver_runs(tid)
+    def _count_resolver_run(self, tid: str, runs: int = 1, cost: float = 0.0, started: int | None = None) -> None:
+        """`started`: the run this counts, kept in the same write until the next one (`uncount_resolver` reads it)."""
+        data = self._resolver_runs(tid) | ({"started": started} if started else {})
         data["runs"] += runs
         data["cost"] = round(data["cost"] + cost, 6)
         self.store.set(f"resolver_runs:{tid}", json.dumps(data))
+
+    def resolver_waits_for(self, run) -> bool:
+        """Was the result of this resolver run not acted on yet? Acting on it always replaces the merge state."""
+        return json.loads(self.store.get(f"resolver:{run['ticket_id']}") or "{}").get("run") == run["id"]
+
+    def uncount_resolver(self, run) -> None:
+        """A resolver run was cut while it started: neither a try nor one of limits.max_resolver_runs."""
+        tid = run["ticket_id"]
+        if self.resolver_waits_for(run):
+            tries = int(json.loads(self.store.get(f"resolver:{tid}") or "{}").get("tries") or 0)
+            self.store.set(f"resolver:{tid}", json.dumps({"tries": tries}))
+        if self._resolver_count(tid).get("started") == run["id"]:
+            self._count_resolver_run(tid, runs=-1)  # forgets `started`: given back once, and only if it was counted
 
     def _resolver_budget_spent(self, tid: str) -> bool:
         """`limits.max_resolver_runs` reached (0 = unlimited): the ticket merges without a resolver."""
@@ -232,9 +251,10 @@ class ResolverMixin:
         key = f"resolver:{t.id}"
         state = json.loads(self.store.get(key) or "{}")
         hit = limit_hit(stats, out)
-        down = not (interrupted or timed_out or lost) and self._service_outage(run, stats, result, hit)
+        down = not (interrupted or timed_out or lost) and self._once(
+            "service", lambda: self._service_outage(run, stats, result, hit))
         if down:  # the resolver never got to work: the run is given back to limits.max_resolver_runs
-            self._count_resolver_run(t.id, runs=-1, cost=stats.cost_usd or 0.0)
+            self._once("cost", lambda: self._count_resolver_run(t.id, runs=-1, cost=stats.cost_usd or 0.0))
         if interrupted or hit or down or (lost and not timed_out and not self._lost_too_often(t.id, "resolver")):
             # not the resolver's fault: same tier, retried later
             self.store.set(key, json.dumps({"tries": int(state.get("tries") or 0)}))
@@ -263,11 +283,9 @@ class ResolverMixin:
                 problem = f"could not check the resolution: {e}"
         self.store.update_run(run["id"], status="finished" if not problem else "failed",
                               outcome=outcome if ok and not problem else ("bad_resolution" if ok else outcome))
-        self.store.event("run_finished", f"resolver run {run['id']}: {outcome} (${stats.cost_usd:.2f})", t.id)
-        self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0)
-        self._record_human_actions(t, "resolver", result)
-        self._file_followups(run["id"], result)
-        self._record_rule_proposals(t.id, "resolver", result)
+        run_recovery.finished_event(self, run, outcome, stats)
+        self._once("cost", lambda: self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0))
+        self._record_extras(run, t, result)
         members = []
         for mid in state.get("members") or []:
             try:
@@ -288,17 +306,17 @@ class ResolverMixin:
         try:
             extra = conflicts.extra_changes(ws, state["pre"])
             diff = gitops.git("show", "--cc", "--format=", "HEAD", cwd=ws, check=False)[-20000:]
-            self._save_resolution(t, ws, "resolver", files, base_ids,
-                                  f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
-                                  f"tries={tries + 1} extra={'yes' if extra else 'no'}")
+            self._once("resolution", lambda: self._save_resolution(
+                t, ws, "resolver", files, base_ids, f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
+                f"tries={tries + 1} extra={'yes' if extra else 'no'}"))
         except gitops.GitError as e:
             self.store.set(key, json.dumps({"tries": tries}))
             self.notify(f"{t.id}: could not save the solved conflict, will retry: {e}", t.id, kind="error")
             return
-        self.store.set(key, json.dumps({"tries": tries, "files": files}))
         if extra:
-            self._note_resolution_extra(t.id, {"extra": extra, "diff": diff, "base_ids": base_ids},
-                                        gitops.git("rev-parse", "HEAD", cwd=ws))
+            self._once("extra", lambda: self._note_resolution_extra(
+                t.id, {"extra": extra, "diff": diff, "base_ids": base_ids}, gitops.git("rev-parse", "HEAD", cwd=ws)))
+        self.store.set(key, json.dumps({"tries": tries, "files": files}))  # last: without `run` it is not processed again
         self.merge(self.board.get(str(state.get("trigger") or t.id)))
 
     def _note_resolution_extra(self, tid: str, r: dict, sha: str) -> None:

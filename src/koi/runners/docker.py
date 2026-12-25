@@ -84,7 +84,7 @@ class DockerRunner:
 
     def start(self, spec: RunSpec) -> str:
         write_script(spec, ROOT, start_app=True)
-        job = f"run-{spec.run_id}"
+        job = containers.run_job(spec.run_id)
         name = containers.container_name("koi-run-", self.owner, str(spec.run_id))
         mounts: list[str] = []
         for host, rel in spec.auth_files:  # the tool's own login file, read-only; parent made here so Docker doesn't (as root)
@@ -137,6 +137,10 @@ class DockerRunner:
 
     def cleanup(self, handle: str) -> None:
         subprocess.run(["docker", "rm", "-f", handle], capture_output=True)
+
+    def remove_run(self, run_id: int) -> list[str]:
+        """Remove the agent of a run whose handle koi could not save (`koi.run_recovery`), found by its labels."""
+        return containers.remove_run(self.owner, containers.run_job(run_id))
 
     def stop_command(self, name: str) -> None:
         """Kill the container of a `run_command(..., name=name)` job running in this process."""

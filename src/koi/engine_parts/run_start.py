@@ -108,6 +108,7 @@ class RunStartMixin:
             self.store.event("fallback", f"stage {stage.id} on {tool} (fallback: "
                              f"{pause_mod.tool_name(stage.tool or self.cfg.tool)} paused)", t.id)
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{t.id}-{role}"
+        self.store.update_run(run_id, workdir=str(workdir))  # no handle yet: `run_recovery` ends it if koi is killed now
         try:
             for sub in ("ctx/handoffs", "out/tickets", "out/brain", "home"):
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
@@ -248,11 +249,9 @@ class RunStartMixin:
             handle = self.runner.start(spec)
         except Exception as e:
             self.store.update_run(run_id, status="failed", ended_at=_now(),
-                                  outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed",
-                                  workdir=str(workdir))
+                                  outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed")
             mount_copy.remove_run_copies(workdir, RUN_COPIES)  # a retry gets a new folder
             raise
-        self.store.update_run(run_id, handle=handle, workdir=str(workdir), brain=int(brain_in_context))
         if mcp_servers:
             try:
                 known = mcp_health.load(self.store)
@@ -268,8 +267,11 @@ class RunStartMixin:
             changes.update(status=building, started_from=t.status)
         if branch and not t.meta.get("branch"):
             changes["branch"] = branch
-        with self._holding_person():  # closed while the workspace was made: it stays closed, the next tick stops the run
-            self.board.update(t.id, log=f"{role}: started run {run_id} ({label})", **changes)
+        try:
+            with self._holding_person():  # closed while the workspace was made: it stays closed, the next tick stops the run
+                self.board.update(t.id, log=f"{role}: started run {run_id} ({label})", **changes)
+        finally:  # last: a run with a handle is one whose ticket knows its stage and branch
+            self.store.update_run(run_id, handle=handle, brain=int(brain_in_context))
         thinks = f", {effort} effort" if effort_mod.flag(effort) else ""
         self.store.event("run_started", f"{role} run {run_id} ({label}{thinks}, {max_turns} turns: {cap_why})", t.id)
         return run_id

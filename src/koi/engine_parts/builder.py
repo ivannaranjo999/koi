@@ -23,12 +23,14 @@ class BuilderMixin:
             not_a_bug = investigation.normalize_resolution(result.get("resolution")) == "not_a_bug"
             if tickets or (not_a_bug and not commits):
                 if commits:
-                    self.store.event("builder_split", "builder split; branch left unused", t.id)
+                    self._once("unused", lambda: self.store.event(
+                        "builder_split", "builder split; branch left unused", t.id))
                 self._split_from(t, result, workdir, "builder")
                 return
         elif tickets:
-            self.store.event("builder_tickets_ignored",
-                             "builder wrote ticket files for a ticket that is already planned; ignored", t.id)
+            self._once("ignored", lambda: self.store.event(
+                "builder_tickets_ignored",
+                "builder wrote ticket files for a ticket that is already planned; ignored", t.id))
         meta = self._plan_meta(t, result, t.role if t.role in CODING_ROLES else "programmer")
         if "plan_touches" not in t.meta:  # the plan from before the first build run, [] = none; a build run lists
             meta["plan_touches"] = list(t.touches)  # what it changed, and that never widens the plan (damage gate)
@@ -51,8 +53,9 @@ class BuilderMixin:
         self._keep_summary(workdir)
         found = investigation.read(out)
         if found:
-            self.board.set_body(t.id, investigation.with_section(self.board.get(t.id).body, found),
-                                log=f"{who}: investigation recorded")
+            self._once("investigation", lambda: self.board.set_body(
+                t.id, investigation.with_section(self.board.get(t.id).body, found),
+                log=f"{who}: investigation recorded") and None)
         new_files = sorted((out / "tickets").glob("*.md"))
         if not new_files and investigation.normalize_resolution(result.get("resolution")) == "not_a_bug":
             why = str(result.get("summary") or "").strip() or "no explanation given"

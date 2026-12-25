@@ -63,17 +63,27 @@ def _process_alive(pid: str) -> bool:
     return True
 
 
+def run_job(run_id: int) -> str:
+    """The job name of an agent run."""
+    return f"run-{run_id}"
+
+
 def _containers(own: str, job: str) -> list[tuple[str, str, str, str]]:
-    """(name, state, instance, pid) of every container of exactly this owner and job."""
+    """(name, state, instance, pid) of every container of exactly this owner and job; none when Docker fails."""
+    return _ask(own, job) or []
+
+
+def _ask(own: str, job: str) -> list[tuple[str, str, str, str]] | None:
+    """`_containers`, but None when Docker did not answer."""
     fmt = '{{.Names}}\t{{.State}}\t{{.Label "koi.instance"}}\t{{.Label "koi.process"}}'
     try:
         proc = subprocess.run(["docker", "ps", "-a", "--filter", f"label=koi.owner={own}",
                                "--filter", f"label=koi.job={job}", "--format", fmt],
                               capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
-        return []
+        return None
     if proc.returncode != 0:
-        return []
+        return None
     rows = [line.split("\t") for line in (proc.stdout or "").splitlines()]
     return [(r[0], r[1].lower(), r[2], r[3]) for r in rows if len(r) == 4]
 
@@ -98,6 +108,19 @@ def remove_leftover_run(own: str, job: str) -> list[str]:
     """Remove ended containers of an agent run; a running agent is never touched."""
     return [name for name, state, _i, _p in _containers(own, job)
             if state not in ("running", "restarting", "paused") and remove(name)]
+
+
+def remove_run(own: str, job: str) -> list[str]:
+    """Remove every container of an agent run, a working one too: koi was killed before it saved the run's handle, so
+    nobody would ever read its result. RuntimeError when Docker cannot say or do it: the agent may still work."""
+    found = _ask(own, job)
+    if found is None:
+        raise RuntimeError("Docker did not answer")
+    names = [name for name, *_ in found]
+    for name in names:
+        if not remove(name):
+            raise RuntimeError(f"could not remove container {name}")
+    return names
 
 
 # --- commands running in this process ------------------------------------------------------------------------

@@ -74,6 +74,17 @@ def test_exit_code_picks_on_pass_or_on_fail(cfg, command, target, code):
     assert f"exit code: {code}" in handoff
 
 
+def test_a_command_cut_while_it_started_is_ended_without_an_error(cfg):
+    e, t = engine_with_stage(cfg, "echo hi")
+    e.tick()
+    run = e.store.active_runs()[0]
+    e.store.update_run(run["id"], handle=None)  # koi was killed before it saved the handle (T-517)
+    e.check_runs()
+    row = e.store.run(run["id"])
+    assert (row["status"], row["outcome"], row["cost_usd"]) == ("interrupted", "host_restart", 0)
+    assert e.store.events_of_kind("executor_error") == []
+
+
 def test_output_tail_is_capped_and_handoff_short(cfg):
     e, t = engine_with_stage(cfg, "seq 1 5000; printf 'y%.0s' $(seq 1 2000); echo")
     run_ticks(e)
