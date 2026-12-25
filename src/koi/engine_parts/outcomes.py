@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, gitops, house_rules, run_recovery, ticket_ids
+from koi import codesize, executors, gitops, house_rules, run_recovery, run_redact, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -151,8 +151,9 @@ class OutcomesMixin:
                 f"out of turns {n + 1} times (limit {MAX_CONTINUATIONS} continuations)"
         if not text:
             try:
-                tail = "\n".join(transcript.render(out / "stream.jsonl", thoughts=False).splitlines()[-40:])
-            except Exception:
+                clean = run_redact.cleaner(self.cfg)
+                tail = "\n".join(transcript.render(out / "stream.jsonl", thoughts=False, clean=clean).splitlines()[-40:])
+            except Exception:  # also when the secrets cannot be read: no tail rather than one with secrets
                 tail = ""
             self.board.add_handoff(tid, "coordinator", (
                 f"# {tid} · coordinator\n## The previous {role} run ran out of turns and left no handoff\n"
