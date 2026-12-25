@@ -8,7 +8,7 @@ import random
 from typing import Any
 
 from koi import times
-from koi import ops, pause_check, push_text, runner_health, tool_hold
+from koi import executors, ops, outage, pause_check, push_text, runner_health, tool_hold
 from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
 
@@ -71,6 +71,49 @@ class GateMixin:
                 self.store.event("runner_gate", f"probe failed, next at {state.get('next_probe')}")
         except Exception as e:  # noqa: BLE001
             self.store.event("runner_gate", f"probe error: {type(e).__name__}: {e}")
+
+    def _service_outage(self, run, stats, result: dict, hit: bool) -> bool:
+        """An ended run (`hit`: on a usage limit) says whether its tool's AI service works. True = it ended on an
+        outage: that tool starts no run for a while, which is told once per outage; any other end clears the wait."""
+        tool, tid = run["tool"] or executors.DEFAULT, run["ticket_id"]
+        if hit or not outage.found(stats, result):
+            if outage.clear(self.store, tool):
+                self.store.event("outage_gate", f"{tool}: over, run {run['id']} got through", tid)
+            return False
+        newest = max([run["id"], *(r["id"] for r in self.store.active_runs())])
+        until, first = outage.note(self.store, tool, run["id"], newest, dt.datetime.now(dt.timezone.utc))
+        why = " ".join((stats.text or stats.api_error or f"status {stats.api_status}").split())[:160]
+        wait = f"{outage.text(tool)} ({why}). Its runs start again at {times.token(until)}"
+        if first:
+            self.notify(f"{wait[0].upper()}{wait[1:]}; koi retries by itself and no attempt is counted.", tid,
+                        kind="ai_outage", short=push_text.ai_outage(tool, until))
+        self.store.event("outage_gate", wait, tid)
+        self._decide("start", "wait", wait, tid)
+        return True
+
+    def _service_until(self, tool: str) -> dt.datetime | None:
+        """When runs of a tool may start again after an outage of its AI service; None = now."""
+        return outage.held_until(self.store, tool, dt.datetime.now(dt.timezone.utc))
+
+    def _waits_for_service(self, t, tool: str | None) -> bool:
+        """Hold a ticket whose next run would use a tool that waits out an outage."""
+        until = self._service_until(tool) if tool else None
+        if until is None:
+            return False
+        self._hold("ai_outage", outage.text(tool), t.id, clears_when=f"at {times.token(until)}",
+                   data={"tool": tool, "until": until.isoformat()})
+        return True
+
+    def _next_tool(self, t, role: str, claude_paused: bool) -> str | None:
+        """The AI tool a ticket's next run would use, the fallback while Claude's usage is paused; None without one."""
+        if self.is_command_role(role):
+            return None
+        if claude_paused and not self.is_unmetered_by_claude(t, role) and (tool := self.fallback_tool(t, role)):
+            return tool
+        try:
+            return self._tool(self._stage(t, role))
+        except executors.UnknownExecutorError:
+            return None  # starting it tells the person
 
     def running_for_gate(self) -> int:
         """Running agents the budget gate counts: all projects when the budget is shared, else this project."""

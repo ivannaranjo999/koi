@@ -149,6 +149,8 @@ class ScheduleMixin:
                 self._hold("usage_gate", self._usage_gate_text() + " Only shell-command stages run.", t.id,
                            clears_when=self._usage_gate_when())
                 continue
+            if self._waits_for_service(t, self._next_tool(t, role, only_commands)):
+                continue
             if wip_full and role in BUILD_ROLES:
                 self._hold("wip_full", tid=t.id, stage=self._first_coding_status(),
                            **limit_reasons.reason("wip_full", merging, self.cfg.limits.max_merging))
@@ -199,7 +201,9 @@ class ScheduleMixin:
         return tool not in (executors.DEFAULT, "command")
 
     def _tool_open(self, t: Ticket, tool: str) -> bool:
-        """The tool's own caps (budget.tool_gate) allow another run; otherwise holds the ticket and says why once."""
+        """The tool's own caps (budget.tool_gate) and its AI service allow another run; otherwise holds the ticket and says why once."""
+        if self._waits_for_service(t, tool):
+            return False
         g = budget_mod.tool_gate(self.cfg, self.store, tool)
         if g.allowed == 0:
             if g.reason != self._tool_gate_reason.get(tool):
@@ -320,7 +324,7 @@ class ScheduleMixin:
                 continue
         room = self.cfg.roles["resolver"].max_parallel - sum(
             r["role"] == "resolver" for r in self.store.active_runs())
-        waiting = waiting[:max(0, room)]
+        waiting = [] if self._service_until(self.cfg.tool) else waiting[:max(0, room)]  # an outage: others use the slot
         if waiting:
             self.store.set("resolver_reserved", ",".join(waiting))
         elif self.store.get("resolver_reserved"):
