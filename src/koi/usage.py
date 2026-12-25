@@ -14,6 +14,9 @@ Newer versions put extra `·` segments between the percentage and the reset time
     Current session: 72% used · 4h 23m of 5h · resets Dec 11, 6:40pm (Europe/Madrid)
     Current week (all models): 73% used · day 3 of 7 · resets Dec 15, 7pm (Europe/Madrid)
 The `resets` segment may sit anywhere after `% used`; unknown segments are ignored.
+
+A window starts at its first use. Until then the line has no timing at all:
+    Current session: 0% used
 """
 
 from __future__ import annotations
@@ -39,6 +42,8 @@ _RESET = re.compile(
     r"(?P<h>\d{1,2})(?::(?P<m>\d{2}))?\s*(?P<ampm>am|pm)?\s*(?:\((?P<tz>[^)]+)\))?\s*$",
     re.I,
 )
+PACE_MARGIN = 0.1  # `even` pacing: the session may run this far ahead of the elapsed share of its window
+RESET_GRACE_S = 10  # `/usage` may show the old window for a few seconds after it ended
 _MONTHS = {m: i for i, m in enumerate(("jan feb mar apr may jun jul aug sep oct nov dec").split(), 1)}
 
 
@@ -49,6 +54,16 @@ class Window:
     span_s: float | None = None  # window length in seconds ("of 5h"); informational
     span_part_s: float | None = None  # first duration of "4h 23m of 5h", in seconds
     day: tuple[int, int] | None = None  # ("day 3 of 7") -> (3, 7)
+
+    @property
+    def not_started(self) -> bool:
+        """Nothing used and no reset time: the window begins at its first use."""
+        return self.resets is None and self.pct == 0
+
+    @property
+    def untimed(self) -> bool:
+        """The missing reset time matters. Up to the margin a window cannot be ahead of pace, whatever its timing."""
+        return self.resets is None and self.pct > PACE_MARGIN * 100
 
 
 @dataclass
@@ -70,20 +85,28 @@ class Usage:
         """`raw=True`: reset times as UTC tokens (stored or dashboard text), else local."""
         parts = []
         if self.session:
-            parts.append(f"session {self.session.pct:.0f}%{_fmt_reset(self.session.resets)}")
+            parts.append(f"session {self.session.pct:.0f}%{_fmt_reset(self.session)}")
         for w in self.weeks:
-            parts.append(f"week {w.pct:.0f}%{_fmt_reset(w.resets)}")
+            parts.append(f"week {w.pct:.0f}%{_fmt_reset(w)}")
         text = ", ".join(parts) or "no limits reported"
         return text if raw else times.localize(text)
 
 
-def _fmt_reset(when: dt.datetime | None) -> str:
-    return f" (resets {times.token(when)})" if when else " (reset time unknown)"
+def _fmt_reset(w: Window) -> str:
+    if w.resets:
+        return f" (resets {times.token(w.resets)})"
+    return " (window not started yet)" if w.not_started else " (reset time unknown)"
+
+
+def ended_within(u: "Usage | None", now: dt.datetime, seconds: float) -> bool:
+    """True when a window of a reading taken `seconds` ago ended since (plus the grace): time to read again."""
+    return any(w.resets and 0 <= (now - w.resets).total_seconds() - RESET_GRACE_S < seconds
+               for w in (u.windows if u else []))
 
 
 def any_reset_unknown(u: "Usage") -> bool:
     """True when some window has a percentage but no reset time (shown as "reset time unknown")."""
-    return any(w.resets is None for w in u.windows)
+    return any(w.resets is None and not w.not_started for w in u.windows)
 
 
 def parse_reset(text: str, now: dt.datetime) -> dt.datetime | None:

@@ -152,7 +152,7 @@ class GateMixin:
                 self.notify(f"Budget warning: {warning}", kind="budget", short=push_text.spend(warning))
 
     def _note_timing(self) -> None:
-        """Log one event when a usage window has no reset time (pacing falls to 1 agent) or its timing
+        """Log one event when a used window has no reset time (pacing falls to 1 agent) or its timing
         looks inconsistent; again only after the condition cleared in between."""
         check = getattr(self.budget, "unknown_reset_windows", None)
         u = self.budget.usage() if check and hasattr(self.budget, "usage") else None

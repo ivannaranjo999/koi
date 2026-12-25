@@ -133,15 +133,18 @@ def test_pace_wait_has_reason_and_capped_resume(cfg, tmp_path):
 def test_pace_unknown_reset_takes_slow_lane(cfg, tmp_path):
     g = _paced(cfg, tmp_path, 35, 0, resets=None).gate()
     assert g.allowed == 1 and "reset time unknown" in g.reason
-    assert _paced(cfg, tmp_path, 5, 0, resets=None).gate().allowed == 1  # even when low: never burst
+    assert _paced(cfg, tmp_path, 11, 0, resets=None).gate().allowed == 1
+    assert _paced(cfg, tmp_path, 10, 0, resets=None).gate().allowed == 3  # up to the margin it cannot be ahead
     assert _paced(cfg, tmp_path, 35, 0, "burst", resets=None).gate().allowed == 3
     assert _paced(cfg, tmp_path, 75, 0, resets=None).gate().allowed == 0  # reserve line still stops
 
 
 def test_unknown_reset_and_inconsistent_windows(cfg, tmp_path):
-    b = _paced(cfg, tmp_path, 5, 50, resets=None)
+    b = _paced(cfg, tmp_path, 30, 50, resets=None, week=20)
     assert b.unknown_reset_windows(b.usage()) == ["session", "weekly"]
-    b = _paced(cfg, tmp_path, 5, 50)
+    b = _paced(cfg, tmp_path, 0, 50, resets=None)
+    assert b.unknown_reset_windows(b.usage()) == []  # not started: nothing to warn about
+    b = _paced(cfg, tmp_path, 5, 50, week=20)
     assert b.unknown_reset_windows(b.usage()) == ["weekly"]
     assert b.inconsistent_windows(b.usage()) == []
     b.usage().session.span_s = 3600  # 2.5 h left of a 1 h span

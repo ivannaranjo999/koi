@@ -116,8 +116,9 @@ def window_state(window: dict[str, Any], stop_at: float = 100, slow_at: float = 
         return "stop"
     if paced and ahead is not None:  # pacing replaces the slow-down line
         return "ok" if ahead <= (window.get("full") or 0) else "slow" if ahead <= (window.get("slow") or 0) else "stop"
-    if pct >= slow_at or (paced and window.get("name") == "session" and not window.get("resets")):
-        return "slow"  # a session without a reset time cannot be paced: koi plays safe
+    if pct >= slow_at or (paced and window.get("name") == "session" and not window.get("resets")
+                          and pct > (window.get("full") or 0)):
+        return "slow"  # a session above the margin without a reset time cannot be paced: koi plays safe
     return "ok"
 
 

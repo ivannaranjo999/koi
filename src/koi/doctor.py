@@ -106,7 +106,7 @@ def check_usage(cfg: Config) -> list[Check]:
     if u is None:
         return [Check("subscription usage format", False, "usage format not understood",
                       "run `koi usage --full` and report the format", required=False)]
-    unknown = [name for name, w in _labelled_windows(u) if w.resets is None]
+    unknown = [name for name, w in _labelled_windows(u) if w.untimed]
     if unknown:
         return [Check("subscription usage reset", False,
                       f"reset time unknown for {', '.join(unknown)}: pacing runs on the safe lane",
