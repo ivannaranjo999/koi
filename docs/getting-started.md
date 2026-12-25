@@ -2,20 +2,20 @@
 
 Setup details after the [quick start](../README.md#quick-start): the first run per AI tool, the agent image, `koi init`, updating and uninstalling.
 
-## First run: Claude, Codex, Copilot or your own model
+## First run: Claude, Codex, Copilot, Gemini or your own model
 
-You need one of the four. Only the first rows differ:
+You need one of the five. Only the first rows differ:
 
-| | Claude | Codex | GitHub Copilot | Your own model (`local-ai`) |
-|---|---|---|---|---|
-| Install koi for it | `install.sh --tool claude` | `install.sh --tool codex` | `install.sh --tool copilot` | `install.sh --tool local-ai` |
-| Before the first run | `claude setup-token`, then paste the token after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env` | `codex login`, or `OPENAI_API_KEY=...` in `~/.koi/config/secrets.env` | a fine-grained GitHub token with the permission "Copilot Requests": `COPILOT_GITHUB_TOKEN=...` in `~/.koi/config/secrets.env` | a running server with a model, e.g. `ollama pull qwen2.5-coder:14b` ([local AI](local-ai.md)) |
-| In your repository | `koi init --tool claude` | `koi init --tool codex` | `koi init --tool copilot` | `koi init --tool local-ai --local-model qwen2.5-coder:14b` |
-| CLI for `--runner local` | Claude Code | Codex CLI | Copilot CLI (`npm install -g @github/copilot`) | Codex CLI (it drives your model) |
-| What koi reads your limits from | `/usage` of your subscription | none; optional `tool_limits` ([executors](executors.md)) | none; optional `tool_limits` ([executors](executors.md#copilot-specifics)) | none, it costs nothing per run |
-| `koi init` opens kAI | yes (in Docker) | only with a Claude login | only with a Claude login | only with a Claude login |
+| | Claude | Codex | GitHub Copilot | Google Gemini | Your own model (`local-ai`) |
+|---|---|---|---|---|---|
+| Install koi for it | `install.sh --tool claude` | `install.sh --tool codex` | `install.sh --tool copilot` | `install.sh --tool gemini` | `install.sh --tool local-ai` |
+| Before the first run | `claude setup-token`, then paste the token after `CLAUDE_CODE_OAUTH_TOKEN=` in `~/.koi/config/secrets.env` | `codex login`, or `OPENAI_API_KEY=...` in `~/.koi/config/secrets.env` | a fine-grained GitHub token with the permission "Copilot Requests": `COPILOT_GITHUB_TOKEN=...` in `~/.koi/config/secrets.env` | `GEMINI_API_KEY=...` in `~/.koi/config/secrets.env`, or run `gemini` once and choose Login with Google | a running server with a model, e.g. `ollama pull qwen2.5-coder:14b` ([local AI](local-ai.md)) |
+| In your repository | `koi init --tool claude` | `koi init --tool codex` | `koi init --tool copilot` | `koi init --tool gemini` | `koi init --tool local-ai --local-model qwen2.5-coder:14b` |
+| CLI for `--runner local` | Claude Code | Codex CLI | Copilot CLI (`npm install -g @github/copilot`) | Gemini CLI (`npm install -g @google/gemini-cli`) | Codex CLI (it drives your model) |
+| What koi reads your limits from | `/usage` of your subscription | none; optional `tool_limits` ([executors](executors.md)) | none; optional `tool_limits` ([executors](executors.md#copilot-specifics)) | none; optional `tool_limits` ([executors](executors.md#gemini-specifics)) | none, it costs nothing per run |
+| `koi init` opens kAI | yes (in Docker) | only with a Claude login | only with a Claude login | only with a Claude login | only with a Claude login |
 
-With `curl`, the option goes after `sh -s --`: `curl -fsSL .../install.sh | sh -s -- --tool codex`. The rest is the same for all four:
+With `curl`, the option goes after `sh -s --`: `curl -fsSL .../install.sh | sh -s -- --tool codex`. The rest is the same for all five:
 
 ```sh
 koi doctor                       # no check should fail
@@ -31,7 +31,7 @@ The agent image includes headless Chromium and `koi-shot`, so agents can check a
 
 ### The AI tool of this machine
 
-`install.sh` runs `koi system tool` before it builds the agent image. It looks for `claude`, `codex` and `copilot` on PATH and for a `local-ai` server, asks once which one new projects use, saves the answer as the setting `new_project_tool` and prints the login step. It never asks for a token or key.
+`install.sh` runs `koi system tool` before it builds the agent image. It looks for `claude`, `codex`, `copilot` and `gemini` on PATH and for a `local-ai` server, asks once which one new projects use, saves the answer as the setting `new_project_tool` and prints the login step. It never asks for a token or key.
 
 | Situation | What happens |
 |---|---|
@@ -64,7 +64,7 @@ With no projects yet, Home asks "What do you want to build?". One answer creates
 The short questions, with the default in brackets (Enter accepts it):
 
 ```
-AI tool for this project: claude, codex, copilot, local-ai (found here: codex) [codex]:
+AI tool for this project: claude, codex, copilot, gemini, local-ai (found here: codex) [codex]:
 Project name [your-project]:
 Merge by itself after review and tests? (y/N):
 Test command to verify merges (empty = none) [python3 -m pytest -q]:
@@ -72,7 +72,7 @@ Release branch [main]:
 Runner: docker (isolated) or local [docker]:
 ```
 
-**The AI tool.** The default is the setting `new_project_tool` when you set it (`koi config set new_project_tool codex`), else `claude` when its CLI is on PATH, else the first other tool found (`codex` or `copilot` on PATH, or `local-ai` when a server answers at its address), else `claude`. `--tool NAME` skips the question; with `--yes` or without a terminal koi takes the default. `local-ai` also needs a model: koi suggests the ones your server lists, or pass `--local-model` (and `--local-url` for another address, see [local AI](local-ai.md)). Without a terminal a missing model is an error and nothing is created. The answer is saved as `tool:` (and `local:`) in the project's yaml; change it later with `koi config set tool NAME`. `new_project_tool` never changes existing projects.
+**The AI tool.** The default is the setting `new_project_tool` when you set it (`koi config set new_project_tool codex`), else `claude` when its CLI is on PATH, else the first other tool found (`codex`, `copilot` or `gemini` on PATH, or `local-ai` when a server answers at its address), else `claude`. `--tool NAME` skips the question; with `--yes` or without a terminal koi takes the default. `local-ai` also needs a model: koi suggests the ones your server lists, or pass `--local-model` (and `--local-url` for another address, see [local AI](local-ai.md)). Without a terminal a missing model is an error and nothing is created. The answer is saved as `tool:` (and `local:`) in the project's yaml; change it later with `koi config set tool NAME`. `new_project_tool` never changes existing projects.
 
 If the project seems to use a database or data folder, koi then lists them and asks which ones agents may use (saved as `runner.mounts`; `--yes` accepts all, see [data](data.md)). With kAI you choose them in the chat or later with `koi todo show DATA A1`.
 

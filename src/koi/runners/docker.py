@@ -203,7 +203,7 @@ def agent_image_hash() -> str:
     return h.hexdigest()[:16]
 
 
-IMAGE_TOOLS = ("claude", "codex", "copilot")  # agent CLIs the Dockerfile can install (`KOI_TOOLS`)
+IMAGE_TOOLS = ("claude", "codex", "copilot", "gemini")  # agent CLIs the Dockerfile can install (`KOI_TOOLS`)
 
 
 def parse_tools(value: str | list[str] | None) -> list[str] | None:

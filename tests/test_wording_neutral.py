@@ -23,6 +23,7 @@ def test_models_group_help_does_not_name_claude():
     ("claude", "api", "Claude", "ANTHROPIC_API_KEY to F"),
     ("codex", "subscription", "the agent tool (codex)", "OPENAI_API_KEY (or run `codex login`) to F"),
     ("copilot", "subscription", "the agent tool (copilot)", "COPILOT_GITHUB_TOKEN (a fine-grained GitHub token"),
+    ("gemini", "subscription", "the agent tool (gemini)", "GEMINI_API_KEY (or run `gemini` once"),
     ("local-ai", "subscription", "the agent tool (local-ai)", "Check the login of local-ai"),
 ])
 def test_login_help_names_the_runs_tool(tool, mode, who, fix):

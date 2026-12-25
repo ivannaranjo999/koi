@@ -12,8 +12,8 @@ from pathlib import Path
 from koi import local_ai, paths
 
 # Secrets are only ever read from the environment or koi's .env files (see load_secrets).
-SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "COPILOT_GITHUB_TOKEN", local_ai.KEY_ENV,
-                "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
+SECRET_NAMES = ("ANTHROPIC_API_KEY", "CLAUDE_CODE_OAUTH_TOKEN", "OPENAI_API_KEY", "COPILOT_GITHUB_TOKEN", "GEMINI_API_KEY",
+                local_ai.KEY_ENV, "GITHUB_TOKEN", "TELEGRAM_BOT_TOKEN")
 # Per-project secrets kept only on Config, never put into the shared process environment.
 PROJECT_ONLY_SECRETS = ("GITHUB_TOKEN",)
 

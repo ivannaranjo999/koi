@@ -130,6 +130,8 @@ SHARED_ENV = (
     "# Tool claude, API mode:\nANTHROPIC_API_KEY=\n"
     "# Tool codex: an OpenAI API key (or run `codex login` on this machine and leave this empty).\nOPENAI_API_KEY=\n"
     "# Tool copilot: a fine-grained GitHub token with the permission \"Copilot Requests\".\nCOPILOT_GITHUB_TOKEN=\n"
+    "# Tool gemini: a Gemini API key (or run `gemini` once on this machine, choose Login with Google and leave this empty).\n"
+    "GEMINI_API_KEY=\n"
     "# Optional: Telegram notifications and commands.\nTELEGRAM_BOT_TOKEN=\n")
 
 PROJECT_ENV = (

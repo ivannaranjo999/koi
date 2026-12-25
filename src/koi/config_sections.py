@@ -36,7 +36,7 @@ class RunnerConfig:
     mount_copy_max_mb: int = 500  # a path bigger than this is not copied; it is mounted read-only
     mounts_rw: bool = False  # allow `rw` mounts (per project only)
     tool_versions: str = "latest"  # latest: the weekly tool_update job keeps the agent CLIs current | pinned: the Dockerfile's
-    tool_check_paid: bool = False  # tool_update may send its test prompts also where a prompt costs money or uses your quota (api billing, codex, copilot)
+    tool_check_paid: bool = False  # tool_update may send its test prompts also where a prompt costs money or uses your quota (api billing, codex, copilot, gemini)
     app_command: str = ""  # shell, run from the repo before the agent (docker only); "" = no app
     app_url: str = ""  # where the app answers inside the container, e.g. http://localhost:3000
 
