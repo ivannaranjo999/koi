@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.13.11 (2026-12-25)
 - Fixed: a session window that has not started yet (`0% used`, no reset time, as right after a session reset) no longer slows koi to 1 agent; up to 10% used without a reset time there is no session pacing, above it koi still plays safe. koi also reads `/usage` again 10 seconds after a window ends (T-301).
 
 ## v0.13.10 (2026-12-25)
