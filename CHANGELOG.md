@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.13.0 (2026-12-25)
+
 - T-512: `doctor.py` is split into `runner_doctor.py`, `project_doctor.py` and `skills_doctor.py`; no behaviour change.
 - New agent tool `gemini`: Google's Gemini CLI runs a project, a stage (`koi workflow edit --stage ID --tool gemini`) or the fallback, logged in with `GEMINI_API_KEY` or your Google login. `koi system image build --tools claude,gemini` adds it to the image; `koi doctor`, `koi logs` and the dashboard know it. On a machine with only `gemini`, new projects now use it. Tokens are recorded, cost is 0; MCP stages are refused. Not yet tried with a real account (T-506).
 - `koi status`, `koi ls` and `koi show` stay within the terminal width when a title has wide characters (CJK, emoji). A new test guards the short output of `docs/glance.md`, and the designer agent's prompt asks for short statuses (T-494).
