@@ -253,11 +253,8 @@ class Board:
         """`split into T-122, T-123, 1 of 2 done` for a ticket in status `split`, else None."""
         if t.status != "split":
             return None
-        kids = self.children(t.id, tickets)
-        if not kids:
-            return "split, no parts found"
-        from koi.split_groups import done_text  # lazy: it imports this module
-        return f"split into {', '.join(c.id for c in kids)}, {done_text(kids)}"
+        from koi.split_groups import summary_text  # lazy: it imports this module
+        return summary_text(self.children(t.id, tickets))
 
     def get(self, tid: str) -> Ticket:
         matches = self._files(tid)

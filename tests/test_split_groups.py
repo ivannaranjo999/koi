@@ -36,6 +36,17 @@ def test_closest_to_finished_first_and_finished_groups_leave(board):
     assert [g.text for g in groups] == ["2 of 3 done", "1 of 2 done", "no parts found", "0 of 1 done", "0 of 3 done"]
 
 
+def test_every_text_about_progress_has_the_same_wording(board):
+    pid = split(board, "idea", "done", "planned")
+    kids = board.children(pid)
+    ids = ", ".join(k.id for k in kids)
+    assert split_groups.progress_text(kids) == "1 of 2 done"
+    assert split_groups.state_text(kids) == "its parts, 1 of 2 done"
+    assert board.split_summary(board.get(pid)) == split_groups.summary_text(kids) == f"split into {ids}, 1 of 2 done"
+    empty = board.get(split(board, "no parts"))
+    assert board.split_summary(empty) == split_groups.state_text([]) == "split, no parts found"
+
+
 def test_a_part_that_waits_for_a_person_marks_its_group(board):
     pid = split(board, "idea", "needs_human", "planned", "approve")
     kids = board.children(pid)

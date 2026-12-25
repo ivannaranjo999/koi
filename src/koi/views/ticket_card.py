@@ -34,9 +34,7 @@ def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
     if t.status == "dropped":
         return State("dropped", "off", "dropped")
     if t.status == "split":
-        kids = board.children(t.id)
-        return State("split", "waits", f"its parts, {split_groups.done_text(kids)}" if kids else "split, no parts found",
-                     needs=mine)
+        return State("split", "waits", split_groups.state_text(board.children(t.id)), needs=mine)
     place, entry = queue.entry(snap, t.id)
     reasons = [r for r in entry.get("reasons") or [] if isinstance(r, dict) and _still_true(r, t)]
     agent = place == "running" and activities.is_ai(entry)
