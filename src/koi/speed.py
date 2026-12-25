@@ -197,7 +197,7 @@ def speed_info(gate_info, running: int | None = None, mx: int | None = None, pau
     settings = []
     if cause in ("week_pace", "session_pace", "usage_line", "unknown_usage", "api_cap", "full", "no_work", "usage_pause", "held"):
         for k in ([gi.get("setting")] if gi.get("setting") else []) + (
-                ["billing.pace", "billing.pace_week_slow", "billing.reserve_for_me"] if cause != "api_cap" else []) \
+                ["billing.pace", "billing.pace_week_slow", "billing.pace_resume_margin", "billing.reserve_for_me"] if cause != "api_cap" else []) \
                 + ["billing.max_parallel"]:
             if k and k not in settings:
                 settings.append(k)
