@@ -44,7 +44,7 @@ def setup(cfg, tmp_path, remote: bool, split: bool):
         git("checkout", "-q", *(["main"] if remote else ["--detach"]), cwd=cfg.repo)
     e = make_engine(cfg, happy_agent)
     e.board.create("f", status="done")
-    e.store.set("unreleased_tickets", json.dumps(["T-001"]))
+    e.store.set("unreleased_tickets", json.dumps(["T-1"]))
     return e, where
 
 
@@ -108,10 +108,10 @@ def test_killed_before_publishing_is_taken_back_and_released_again(cfg, tmp_path
     e.deploy_tick()
     assert not deployed(e) and tags(cfg.repo) == [] and release_recover.load(e.store) is None
     assert git("for-each-ref", "refs/koi/publish", cwd=cfg.repo) == ""
-    assert not told(e) and e._unreleased_ids() == ["T-001"]
+    assert not told(e) and e._unreleased_ids() == ["T-1"]
     assert e.release_text() == "released v0.1.0"  # the same work, the same version
     assert tags(where) == ["v0.1.0"] and "- Fix f" in git("show", "v0.1.0:CHANGELOG.md", cwd=where)
-    assert len(told(e)) == 1 and "T-001" in told(e)[0]
+    assert len(told(e)) == 1 and "T-1" in told(e)[0]
     e.deploy_tick()
     assert deployed(e) == "v0.1.0"
 
@@ -143,7 +143,7 @@ def test_killed_after_publishing_is_finished_once(cfg, tmp_path, remote, split):
     for _ in range(3):
         e.auto_release()
         e.deploy_tick()
-    assert len(told(e)) == 1 and "v0.1.0" in told(e)[0] and "T-001" in told(e)[0]
+    assert len(told(e)) == 1 and "v0.1.0" in told(e)[0] and "T-1" in told(e)[0]
     assert e._unreleased_ids() == [] and e.store.get("release_failed_at") is None
     assert tags(where) == tags(cfg.repo) == ["v0.1.0"] and deployed(e) == "v0.1.0"
     released = git("rev-parse", "v0.1.0^{commit}", cwd=where)

@@ -202,7 +202,7 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
     tickets = board.tickets()
     notes = notes_view.of(snap, tickets, alive)
     rank = _ls_rank(board.statuses)
-    tickets.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.id))
+    tickets.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.number))
     now = [t for t in tickets if t.id in notes and notes[t.id].symbol == "now"]
     asked = {n.ticket for n in mine}
 

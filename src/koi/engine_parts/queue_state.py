@@ -6,7 +6,7 @@ import datetime as dt
 import json
 import time
 
-from koi import glance, limit_reasons, merge_queue
+from koi import glance, limit_reasons, merge_queue, ticket_ids
 from koi import queue as queue_mod
 from koi.workflow import END
 
@@ -83,8 +83,8 @@ class QueueStateMixin:
                 hold("merge_lane", f"one lane: {self._landing} is landing", f"{self._landing} has landed",
                      {"waits_for": [str(self._landing)]})
             elif self._merges:
-                hold("merge_lane", f"one lane: {', '.join(sorted(self._merges))} merging", "that merge ends",
-                     {"waits_for": sorted(self._merges)})
+                hold("merge_lane", f"one lane: {', '.join(sorted(self._merges, key=ticket_ids.sort_key))} merging", "that merge ends",
+                     {"waits_for": sorted(self._merges, key=ticket_ids.sort_key)})
             else:
                 hold("merge_retry", "its merge did not finish; koi tries again next tick", "the next attempt")
         try:

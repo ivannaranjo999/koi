@@ -36,11 +36,11 @@ def test_unusable_file_is_broken_not_a_card(board, text, error):
 
 def test_headerless_file_next_to_the_real_ticket(board):
     real = board.create("real")
-    for name in ("T-001.md", "T-001-aaa.md"):  # sorts after and before the real file
+    for name in ("T-1.md", "T-1-aaa.md"):  # sorts after and before the real file
         stray = board.root / name
         stray.write_text("notes\n")
         assert [t.path for t in board.tickets()] == [real.path]
-        assert board.get("T-001").path == real.path
+        assert board.get("T-1").path == real.path
         [bad] = board.broken()
         assert bad.file == name and real.path.name in bad.error and real.path.name in bad.hint
         stray.unlink()
@@ -48,18 +48,18 @@ def test_headerless_file_next_to_the_real_ticket(board):
 
 def test_second_valid_file_is_reported_and_listed_once(board):
     first = board.create("aaa")
-    (board.root / "T-001-bbb.md").write_text(first.text())
-    assert [t.path for t in board.tickets()] == [first.path] and board.get("T-001").path == first.path
+    (board.root / "T-1-bbb.md").write_text(first.text())
+    assert [t.path for t in board.tickets()] == [first.path] and board.get("T-1").path == first.path
     [bad] = board.broken()
-    assert bad.file == "T-001-bbb.md" and "second file" in bad.error and first.path.name in bad.error
+    assert bad.file == "T-1-bbb.md" and "second file" in bad.error and first.path.name in bad.error
     first.path.unlink()  # the other one takes over
-    assert board.broken() == [] and board.get("T-001").path.name == "T-001-bbb.md"
+    assert board.broken() == [] and board.get("T-1").path.name == "T-1-bbb.md"
 
 
 def test_every_view_names_the_file_and_its_own_fix(cfg, board):
     board.create("real")
-    (board.root / "T-001.md").write_text("notes\n")
-    (board.root / "T-009.md").write_text("notes\n")
+    (board.root / "T-1.md").write_text("notes\n")
+    (board.root / "T-9.md").write_text("notes\n")
     from koi import cli  # noqa: F401  (first, or views.status hits an import cycle when this test runs alone)
     from koi.views import status
     from koi.web.api_board import broken_row
@@ -71,7 +71,7 @@ def test_every_view_names_the_file_and_its_own_fix(cfg, board):
              str([broken_row(b) for b in board.broken()])]
     for text in texts:
         flat = " ".join(text.split())
-        assert "T-001.md" in flat and "T-009.md" in flat
+        assert "T-1.md" in flat and "T-9.md" in flat
         assert all(h.split(" (")[0][:30] in flat for h in hints)
     assert not check.ok
 
@@ -99,8 +99,8 @@ def test_resolver_merges_when_the_base_side_ticket_file_is_broken(cfg, tmp_path,
 
     e, t, remote = _scenario(cfg, tmp_path, play, {"app.py": _replace(1, "base\n")},
                              {"app.py": _replace(1, "feature\n")})
-    e.board.get("T-002").path.write_text("notes appended by hand\n")  # the base-side ticket
-    assert t.id == "T-003" and e.board.broken()
+    e.board.get("T-2").path.write_text("notes appended by hand\n")  # the base-side ticket
+    assert t.id == "T-3" and e.board.broken()
     e.merge(t)
     settle(e)
     e.check_runs()

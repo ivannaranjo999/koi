@@ -8,7 +8,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import check_reuse, gitops, push_text
+from koi import check_reuse, gitops, push_text, ticket_ids
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -147,7 +147,7 @@ class MergeCompleteMixin:
             self._judge_merged(m.id)
             if not solved_by and not int(self.board.get(m.id).meta.get("conflicts") or 0):
                 self.store.event("merge", "kind=none", m.id)  # clean merge (conflicts counted when they happen)
-            waits = sorted(i for i in self._parked_merge if i not in ids)
+            waits = sorted((i for i in self._parked_merge if i not in ids), key=ticket_ids.sort_key)
             while_ = f"; merged while {', '.join(waits)} waits" if waits else ""
             self._unpark_merge(m.id)
             self.board.update(m.id, status="done", merged=info[:12], **extra,

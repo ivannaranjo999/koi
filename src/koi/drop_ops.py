@@ -71,7 +71,7 @@ def undrop(store: Store, board: Board, tid: str) -> str:
 
 def without(board: Board, tid: str, other: str) -> str:
     """Take `other` out of what the ticket waits for (`depends_on`) and merges with (`ships_with`)."""
-    t, gone = board.get(tid), normalize_id(other)
+    t, gone = board.get(tid), board.resolve(other)
     changes = {}
     for key, ids in (("depends_on", t.depends_on), ("ships_with", t.ships_with)):
         kept = [i for i in ids if normalize_id(i) != gone]

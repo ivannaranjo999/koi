@@ -26,66 +26,66 @@ def _heads(repo):
 
 def test_cleanup_deletes_only_merged_koi_ticket_branches(cfg, tmp_path):
     bare = _setup(cfg, tmp_path)
-    _merged_branch(cfg, "koi/T-001-x")
-    _merged_branch(cfg, "koi/T-003-open")
+    _merged_branch(cfg, "koi/T-1-x")
+    _merged_branch(cfg, "koi/T-3-open")
     _merged_branch(cfg, "feature/foo")
-    _branch(cfg, "koi/T-002-y", {2: "unmerged"})
+    _branch(cfg, "koi/T-2-y", {2: "unmerged"})
     git("branch", "koi/dev", "main", cwd=cfg.repo)
-    for b in ("koi/T-001-x", "koi/T-002-y", "koi/T-003-open", "feature/foo"):
+    for b in ("koi/T-1-x", "koi/T-2-y", "koi/T-3-open", "feature/foo"):
         git("push", "-q", "origin", b, cwd=cfg.repo)
-    res = gitclean.cleanup(cfg.repo, "origin", "main", {"koi/dev", "main"}, cfg.runs_dir, {"T-003"}, set())
-    assert res["branches"] == ["koi/T-001-x"] and not res["errors"]
-    assert _heads(cfg.repo) == {"main", "koi/dev", "koi/T-002-y", "koi/T-003-open", "feature/foo"}
+    res = gitclean.cleanup(cfg.repo, "origin", "main", {"koi/dev", "main"}, cfg.runs_dir, {"T-3"}, set())
+    assert res["branches"] == ["koi/T-1-x"] and not res["errors"]
+    assert _heads(cfg.repo) == {"main", "koi/dev", "koi/T-2-y", "koi/T-3-open", "feature/foo"}
     remote = set(git("for-each-ref", "--format=%(refname:short)", "refs/heads", cwd=bare).split())
-    assert "koi/T-001-x" not in remote and "koi/T-002-y" in remote and "feature/foo" in remote
+    assert "koi/T-1-x" not in remote and "koi/T-2-y" in remote and "feature/foo" in remote
 
 
 def test_cleanup_keeps_checked_out_branch_and_dry_run_changes_nothing(cfg, tmp_path):
     _setup(cfg, tmp_path)
-    _merged_branch(cfg, "koi/T-001-x")
+    _merged_branch(cfg, "koi/T-1-x")
     res = gitclean.cleanup(cfg.repo, "origin", "main", set(), cfg.runs_dir, set(), set(), dry_run=True)
-    assert res["branches"] == ["koi/T-001-x"] and "koi/T-001-x" in _heads(cfg.repo)
-    git("checkout", "-q", "koi/T-001-x", cwd=cfg.repo)
+    assert res["branches"] == ["koi/T-1-x"] and "koi/T-1-x" in _heads(cfg.repo)
+    git("checkout", "-q", "koi/T-1-x", cwd=cfg.repo)
     res = gitclean.cleanup(cfg.repo, "origin", "main", set(), cfg.runs_dir, set(), set())
-    assert res["branches"] == [] and "koi/T-001-x" in _heads(cfg.repo)
+    assert res["branches"] == [] and "koi/T-1-x" in _heads(cfg.repo)
 
 
 def test_cleanup_prunes_stale_remote_tracking_refs(cfg, tmp_path):
     bare = _setup(cfg, tmp_path)
-    _branch(cfg, "koi/T-009-z", {3: "z"})
-    git("push", "-q", "origin", "koi/T-009-z", cwd=cfg.repo)
-    git("branch", "-q", "-D", "koi/T-009-z", cwd=cfg.repo)
-    git("update-ref", "-d", "refs/heads/koi/T-009-z", cwd=bare)
-    assert gitops.ref_exists(cfg.repo, "refs/remotes/origin/koi/T-009-z")
+    _branch(cfg, "koi/T-9-z", {3: "z"})
+    git("push", "-q", "origin", "koi/T-9-z", cwd=cfg.repo)
+    git("branch", "-q", "-D", "koi/T-9-z", cwd=cfg.repo)
+    git("update-ref", "-d", "refs/heads/koi/T-9-z", cwd=bare)
+    assert gitops.ref_exists(cfg.repo, "refs/remotes/origin/koi/T-9-z")
     res = gitclean.cleanup(cfg.repo, "origin", "main", set(), cfg.runs_dir, set(), set())
-    assert not res["errors"] and not gitops.ref_exists(cfg.repo, "refs/remotes/origin/koi/T-009-z")
+    assert not res["errors"] and not gitops.ref_exists(cfg.repo, "refs/remotes/origin/koi/T-9-z")
 
 
 def test_stale_scratch_dirs_removed_but_fresh_active_and_foreign_kept(cfg, tmp_path):
     _setup(cfg, tmp_path, remote=False)
     runs = cfg.runs_dir
     old = time.time() - 3 * 86400
-    names = ["integrate-T-001", "merge-T-002", "release", "integrate-T-003", "00001-T-004-programmer", "notes"]
+    names = ["integrate-T-1", "merge-T-2", "release", "integrate-T-3", "00001-T-4-programmer", "notes"]
     for n in names:
         (runs / n).mkdir(parents=True)
         (runs / n / "f").write_text("x")
         os.utime(runs / n, (old, old))
-    (runs / "integrate-T-005").mkdir()  # fresh
-    outside = tmp_path / "integrate-T-006"
+    (runs / "integrate-T-5").mkdir()  # fresh
+    outside = tmp_path / "integrate-T-6"
     outside.mkdir()
     os.utime(outside, (old, old))
-    res = gitclean.cleanup(cfg.repo, "origin", "main", set(), runs, set(), {runs / "integrate-T-003"})
-    assert sorted(res["dirs"]) == ["integrate-T-001", "merge-T-002", "release"]
+    res = gitclean.cleanup(cfg.repo, "origin", "main", set(), runs, set(), {runs / "integrate-T-3"})
+    assert sorted(res["dirs"]) == ["integrate-T-1", "merge-T-2", "release"]
     left = {p.name for p in runs.iterdir()}
-    assert left == {"integrate-T-003", "00001-T-004-programmer", "notes", "integrate-T-005"} and outside.exists()
+    assert left == {"integrate-T-3", "00001-T-4-programmer", "notes", "integrate-T-5"} and outside.exists()
 
 
 def test_one_failing_step_does_not_stop_the_others(cfg, tmp_path, monkeypatch):
     _setup(cfg, tmp_path)
-    _merged_branch(cfg, "koi/T-001-x")
-    (cfg.runs_dir / "merge-T-001").mkdir(parents=True)
+    _merged_branch(cfg, "koi/T-1-x")
+    (cfg.runs_dir / "merge-T-1").mkdir(parents=True)
     old = time.time() - 3 * 86400
-    os.utime(cfg.runs_dir / "merge-T-001", (old, old))
+    os.utime(cfg.runs_dir / "merge-T-1", (old, old))
     real = gitops.delete_branch
 
     def boom(*a, **k):
@@ -93,20 +93,20 @@ def test_one_failing_step_does_not_stop_the_others(cfg, tmp_path, monkeypatch):
     monkeypatch.setattr(gitops, "delete_branch", boom)
     res = gitclean.cleanup(cfg.repo, "origin", "main", set(), cfg.runs_dir, set(), set())
     monkeypatch.setattr(gitops, "delete_branch", real)
-    assert any("delete koi/T-001-x" in e for e in res["errors"])
-    assert res["dirs"] == ["merge-T-001"] and not (cfg.runs_dir / "merge-T-001").exists()
+    assert any("delete koi/T-1-x" in e for e in res["errors"])
+    assert res["dirs"] == ["merge-T-1"] and not (cfg.runs_dir / "merge-T-1").exists()
 
 
 def test_engine_git_cleanup_keeps_open_ticket_branch_and_logs_event(cfg, tmp_path):
     _setup(cfg, tmp_path, remote=False)
     e = make_engine(cfg, happy_agent)
-    _merged_branch(cfg, "koi/T-001-a")
-    _merged_branch(cfg, "koi/T-002-b")
-    e.board.create("A", status="done", branch="koi/T-001-a")
-    e.board.create("B", status="review", branch="koi/T-002-b")
+    _merged_branch(cfg, "koi/T-1-a")
+    _merged_branch(cfg, "koi/T-2-b")
+    e.board.create("A", status="done", branch="koi/T-1-a")
+    e.board.create("B", status="review", branch="koi/T-2-b")
     res = e.git_cleanup()
-    assert res["branches"] == ["koi/T-001-a"]
-    assert {"koi/T-002-b"} <= _heads(cfg.repo)
+    assert res["branches"] == ["koi/T-1-a"]
+    assert {"koi/T-2-b"} <= _heads(cfg.repo)
     assert any(ev["kind"] == "git_cleanup" for ev in e.store.events(limit=20))
 
 

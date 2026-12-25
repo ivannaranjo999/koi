@@ -8,7 +8,6 @@ from koi import ops
 from koi import prompt
 from koi import textfmt
 from koi.board import Board
-from koi.board import normalize_id
 from koi import cli
 
 
@@ -299,9 +298,9 @@ def _run_list(store, target: str | None, limit: int) -> int:
     """`koi logs --list`: recent runs, newest first (of one ticket when given)."""
     from koi import textfmt
 
-    rows = store.runs(normalize_id(target) if target else None, max(1, limit))
+    rows = store.runs(target, max(1, limit))
     if not rows:
-        return textfmt.empty(f"No runs of {normalize_id(target)} yet." if target else "No runs yet.")
+        return textfmt.empty(f"No runs of {target} yet." if target else "No runs yet.")
     print(textfmt.table(["RUN", "TICKET", "ROLE", "STATUS", "COST", "STARTED"],
                         [(r["id"], r["ticket_id"], r["role"], f"{r['status']}, {r['outcome'] or '-'}",
                           textfmt.usd(r["cost_usd"]), textfmt.when(r["started_at"])) for r in rows], right=[0, 4]))
@@ -313,18 +312,18 @@ def cmd_logs(args) -> int:
 
     cfg = cli._cfg(args)
     store = Store(cfg.db_path)
-    target = args.target
+    target, find = args.target, Board.for_config(cfg).resolve
     if args.events:
         from koi import textfmt
         from koi.views import events
 
-        text = events.full(store, max(1, args.limit), normalize_id(target) if target else None)
+        text = events.full(store, max(1, args.limit), find(target) if target else None)
         if not text:
             return textfmt.empty("No events yet.")
         print(text)
         return 0
     if args.list:
-        return _run_list(store, target, args.limit)
+        return _run_list(store, find(target) if target else None, args.limit)
     if not target:
         if not prompt.interactive(args):
             cli._missing("logs", "target")
@@ -334,7 +333,7 @@ def cmd_logs(args) -> int:
             return 1
         i = prompt.choose("Which run?", [f"{r['id']}  {r['ticket_id']}  {r['role']}  {r['status']}" for r in runs])
         target = str(runs[i]["id"])
-    run = store.run(int(target)) if target.isdigit() else (store.runs(normalize_id(target), 1) or [None])[0]
+    run = store.run(int(target)) if target.isdigit() else (store.runs(find(target), 1) or [None])[0]
     if not run:
         print(f"koi: no run {target}", file=sys.stderr)
         return 1

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from koi import coauthor, conflicts, gitops, push_text
+from koi import coauthor, conflicts, gitops, push_text, ticket_ids
 from koi.board import CLOSED, Ticket
 from koi.dropped import DROPPED
 from koi.engine_parts.common import _pr_body
@@ -74,7 +74,7 @@ class ShippingMixin:
             nxt = next((x for x in left if not ids & set(x.depends_on)), left[0])  # a cycle: by number
             ordered.append(nxt)
             left.remove(nxt)
-        return ordered, sorted(missing)
+        return ordered, sorted(missing, key=ticket_ids.sort_key)
 
     def ship_state(self, t: Ticket) -> tuple[list[Ticket], list[str]]:
         """(group members still to merge, partner ids to wait for). Partners already done count as shipped;

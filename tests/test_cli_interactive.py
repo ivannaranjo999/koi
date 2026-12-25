@@ -34,8 +34,8 @@ def board(proj):
 def test_idea_args_unchanged(proj, monkeypatch, capsys):
     no_prompts(monkeypatch, True)
     assert cli.main(["idea", "a", "b", "c", "--priority", "2"]) == 0
-    assert capsys.readouterr().out.strip() == "T-001 created; the planner picks it up next"
-    t = board(proj).get("T-001")
+    assert capsys.readouterr().out.strip() == "T-1 created; the planner picks it up next"
+    t = board(proj).get("T-1")
     assert t.title == "a b c" and t.priority == 2
 
 
@@ -44,7 +44,7 @@ def test_idea_interactive(proj, monkeypatch, capsys):
     assert cli.main(["idea"]) == 0
     out = capsys.readouterr().out
     assert "Summary" in out and "created" in out
-    t = board(proj).get("T-001")
+    t = board(proj).get("T-1")
     assert t.title == "My idea" and t.priority == 1 and "line2" in t.text()
 
 
@@ -93,7 +93,7 @@ def test_idea_picks_project(repo, tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     tty(monkeypatch, "2", "T", "", "", "n", "y")
     assert cli.main(["idea"]) == 0
-    assert Board(config_mod.load("two").board_dir).get("T-001").title == "T"
+    assert Board(config_mod.load("two").board_dir).get("T-1").title == "T"
 
 
 def test_show_retry_done_pick(proj, monkeypatch, capsys):
@@ -105,10 +105,10 @@ def test_show_retry_done_pick(proj, monkeypatch, capsys):
     assert "second" in capsys.readouterr().out  # needs_human tickets are not first for show
     tty(monkeypatch, "1")
     assert cli.main(["retry"]) == 0  # needs_human listed first
-    assert b.get("T-002").status != "needs_human"
+    assert b.get("T-2").status != "needs_human"
     tty(monkeypatch, "1")
     assert cli.main(["done"]) == 0
-    assert b.get("T-001").status == "done"
+    assert b.get("T-1").status == "done"
 
 
 def test_pick_no_tickets(proj, monkeypatch, capsys):
@@ -123,10 +123,10 @@ def test_move_interactive(proj, monkeypatch):
 
     tty(monkeypatch, "1", str(STATUSES.index("planned") + 1))
     assert cli.main(["move"]) == 0
-    assert board(proj).get("T-001").status == "planned"
+    assert board(proj).get("T-1").status == "planned"
     tty(monkeypatch, str(STATUSES.index("backlog") + 1))
-    assert cli.main(["move", "T-001"]) == 0
-    assert board(proj).get("T-001").status == "backlog"
+    assert cli.main(["move", "T-1"]) == 0
+    assert board(proj).get("T-1").status == "backlog"
 
 
 def test_logs_pick(proj, monkeypatch, capsys, tmp_path):
@@ -134,13 +134,13 @@ def test_logs_pick(proj, monkeypatch, capsys, tmp_path):
     wd = tmp_path / "wd"
     (wd / "out").mkdir(parents=True)
     (wd / "out" / "stream.jsonl").write_text("")
-    rid = store.add_run("T-001", "planner", "sonnet")
+    rid = store.add_run("T-1", "planner", "sonnet")
     store.update_run(rid, workdir=str(wd))
     tty(monkeypatch, "1")
     assert cli.main(["logs"]) == 0
     tty(monkeypatch)
     store2 = Store(proj.db_path)
-    assert store2.run(rid)["ticket_id"] == "T-001"
+    assert store2.run(rid)["ticket_id"] == "T-1"
 
 
 def test_project_new_interactive(repo, monkeypatch, tmp_path):
@@ -149,7 +149,7 @@ def test_project_new_interactive(repo, monkeypatch, tmp_path):
     tty(monkeypatch, "Bad Name!", "cool", "build it", "", "")
     assert cli.main(["project", "new"]) == 0
     pdir = paths.project_dir("cool")
-    assert Board(pdir / "board").get("T-001").title == "build it"
+    assert Board(pdir / "board").get("T-1").title == "build it"
 
 
 def test_project_add_non_tty_uses_cwd(repo, monkeypatch):

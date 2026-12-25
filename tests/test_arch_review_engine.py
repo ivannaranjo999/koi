@@ -103,10 +103,10 @@ def test_the_first_review_is_a_week_after_koi_first_could_run_it(twins):
 
 def test_by_hand_ignores_the_week_but_not_the_skips(twins):
     e = engine(twins)
-    assert routines.run(e, "architecture_review") == "architecture review: filed T-001"
-    assert "T-001" in routines.run(e, "architecture_review") and len(e.board.tickets()) == 1
+    assert routines.run(e, "architecture_review") == "architecture review: filed T-1"
+    assert "T-1" in routines.run(e, "architecture_review") and len(e.board.tickets()) == 1
     r = row(e)
-    assert r["last_result"].startswith("nothing filed: T-001") and r["last_ok"] and r["chip"] == "ok"
+    assert r["last_result"].startswith("nothing filed: T-1") and r["last_ok"] and r["chip"] == "ok"
     assert e.store.get("outcome:architecture_review") is None  # a skip is not a bad outcome
     assert [h["message"] for h in routines.history(e, "architecture_review")][0].startswith("nothing filed")
 
@@ -199,7 +199,7 @@ def test_without_the_repository_it_is_queued_for_the_running_koi(twins, tmp_path
 
 def test_a_project_koi_never_started_has_no_work_branch_yet(twins):
     twins.git.work_branch = "koi/dev"
-    assert engine(twins).architecture_review() == "architecture review: filed T-001"
+    assert engine(twins).architecture_review() == "architecture review: filed T-1"
 
 
 def test_a_failure_never_breaks_the_tick(twins, monkeypatch):
@@ -247,7 +247,7 @@ def test_the_usage_gate_holds_the_review(twins):
     e = engine(twins, budget=FixedBudget(allowed=0))
     e.architecture_review()
     e.schedule()
-    assert e.store.active_runs() == [] and e.board.get("T-001").status == "backlog"
+    assert e.store.active_runs() == [] and e.board.get("T-1").status == "backlog"
 
 
 def test_the_ticket_budget_stops_the_review(twins):
@@ -256,7 +256,7 @@ def test_the_ticket_budget_stops_the_review(twins):
     e = engine(twins, budget=budget)
     e.architecture_review()
     e.schedule()
-    assert e.store.active_runs() == [] and e.board.get("T-001").status == "needs_human"
+    assert e.store.active_runs() == [] and e.board.get("T-1").status == "needs_human"
 
 
 def test_two_files_still_give_one_ticket(twins):
@@ -277,10 +277,10 @@ def test_no_file_ends_the_review_as_done(twins):
 def test_a_bug_with_a_reason_gets_priority_2(twins):
     e = engine(twins, Architect(["---\ntitle: A\nkind: bug\npriority_reason: two totals differ\n---\nx\n"]))
     e.architecture_review()
-    e.board.update("T-001", priority=1)  # a person wants the review soon: that says nothing about the cleanup
-    e.start_run(e.board.get("T-001"), "architect")
+    e.board.update("T-1", priority=1)  # a person wants the review soon: that says nothing about the cleanup
+    e.start_run(e.board.get("T-1"), "architect")
     e.check_runs()
-    (fix,) = children(e, e.board.get("T-001"))
+    (fix,) = children(e, e.board.get("T-1"))
     assert (fix.kind, fix.priority) == ("bug", 2)
 
 

@@ -119,7 +119,7 @@ def test_usage_reads_claude_only_for_a_project_that_runs_it(env, monkeypatch):
 
 
 def test_unknown_ticket_and_error(env):
-    assert say(env, "/show T-99") == "no such ticket: T-099"
+    assert say(env, "/show T-99") == "no such ticket: T-99"
     env[0].board.create("a")
     env[0].cfg.billing.mode = "api"  # budget lacks nothing here: gate() exists on FixedBudget
     assert say(env, "/usage") == "test"

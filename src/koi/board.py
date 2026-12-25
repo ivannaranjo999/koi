@@ -13,8 +13,9 @@ from typing import Any
 
 import yaml
 
-from koi import frontmatter
+from koi import frontmatter, ticket_ids
 from koi.broken_tickets import BrokenTicket, BrokenTicketError, broken_from, check_identity
+from koi.ticket_ids import normalize_id, spellings
 
 STATUSES = (
     "backlog",  # needs a plan (planner)
@@ -36,7 +37,6 @@ OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_t
 HUMAN_STATUS = "human_status"  # the status a person set last (`koi.person_stop`); any other status change drops it
 
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)
-_ID = re.compile(r"^T-(\d+)")
 
 
 def now_str() -> str:
@@ -165,8 +165,7 @@ class Ticket:
 
     @property
     def number(self) -> int:
-        m = _ID.match(self.id)
-        return int(m.group(1)) if m else 0
+        return ticket_ids.number(self.id)
 
     def text(self) -> str:
         return render(self.meta, self.body)
@@ -190,15 +189,33 @@ class Board:
         self.handoffs_dir.mkdir(exist_ok=True)
 
     def _load(self, path: Path) -> Ticket:
+        """The ticket in a file. The file name decides how its id is written (`id: T-3` in T-003-x.md is T-003)."""
         text = path.read_text()
         meta, body = parse(text)
-        check_identity(path, bool(_FRONT.match(text)), normalize_id(str(meta.get("id") or "")))
+        raw = str(meta.get("id") or "")
+        meta["id"] = check_identity(path, bool(_FRONT.match(text)), spellings(raw) if raw else [])
         return Ticket(path, meta, body)
+
+    def _files(self, tid: str) -> list[Path]:
+        return [p for way in spellings(tid) for name in (f"{way}-*.md", f"{way}.md") for p in sorted(self.root.glob(name))]
+
+    def resolve(self, tid: str) -> str:
+        """The id a ticket really has, from any spelling: `3`, `T-3` and `T-003` all find T-003-x.md or T-3-x.md.
+        Without such a file, the normalized text."""
+        if len(spellings(tid)) == 1:
+            return spellings(tid)[0]  # three digits or more: only one way to write it
+        files = self._files(tid)
+        for path in files:  # a broken file never hides a good one
+            try:
+                return self._load(path).id
+            except (ValueError, yaml.YAMLError):
+                pass
+        return ticket_ids.ID.match(files[0].name).group(0) if files else normalize_id(tid)
 
     def _scan(self) -> tuple[list[Ticket], list[BrokenTicket]]:
         """Every ticket file, as one ticket per number and the files koi cannot use.
         Name order is the order `get` tries, so a listed ticket is the one `get` returns."""
-        good: dict[str, Ticket] = {}
+        good: dict[int, Ticket] = {}
         bad: list[BrokenTicket] = []
         for path in sorted(self.root.glob("T-*.md")):
             try:
@@ -208,13 +225,14 @@ class Board:
                 continue
             except OSError:
                 continue
-            if good.setdefault(normalize_id(t.id), t) is not t:
+            if good.setdefault(t.number, t) is not t:
                 bad.append(BrokenTicket(path, "second file for the same ticket number"))
         for b in bad:
-            m = _ID.match(b.file)
-            tid = normalize_id(m.group(0)) if m else ""
-            if tid in good:
-                b.shares_number_with(tid, good[tid].path.name)
+            if t := good.get(ticket_ids.number(b.file)):
+                b.shares_number_with(t.id, t.path.name)
+        known = {n: t.id for n, t in good.items()}
+        for t in good.values():
+            ticket_ids.link_refs(t.meta, lambda tid: known.get(ticket_ids.number(tid)) or self.resolve(tid))
         return sorted(good.values(), key=lambda t: t.number), bad
 
     def broken(self) -> list[BrokenTicket]:
@@ -227,7 +245,7 @@ class Board:
 
     def children(self, parent_id: str, tickets: list[Ticket] | None = None) -> list[Ticket]:
         """Tickets whose `parent` is `parent_id`, in id order."""
-        pid = normalize_id(parent_id)
+        pid = self.resolve(parent_id)
         return [c for c in (tickets if tickets is not None else self.tickets())
                 if str(c.meta.get("parent") or "") == pid]
 
@@ -242,14 +260,15 @@ class Board:
         return f"split into {', '.join(c.id for c in kids)}, {done} of {len(kids)} done"
 
     def get(self, tid: str) -> Ticket:
-        tid = normalize_id(tid)
-        matches = sorted(self.root.glob(f"{tid}-*.md")) + sorted(self.root.glob(f"{tid}.md"))
+        matches = self._files(tid)
         if not matches:
-            raise KeyError(f"no ticket {tid}")
+            raise KeyError(f"no ticket {normalize_id(tid)}")
         first: BrokenTicketError | None = None
         for path in matches:  # a broken file never hides a good one with the same number
             try:
-                return self._load(path)
+                t = self._load(path)
+                ticket_ids.link_refs(t.meta, self.resolve)
+                return t
             except (ValueError, yaml.YAMLError) as e:
                 first = first or BrokenTicketError(broken_from(path, e))
         raise first
@@ -261,28 +280,17 @@ class Board:
     def next_id(self) -> str:
         """One above every number ever used: file names, handoff folders and the counter, never headers.
         A broken (unparseable) file therefore still reserves its number."""
-        nums = [0]
-        for path in self.root.glob("T-*.md"):
-            m = _ID.match(path.name)
-            if m:
-                nums.append(int(m.group(1)))
-        if self.handoffs_dir.exists():
-            for path in self.handoffs_dir.glob("T-*"):
-                m = _ID.match(path.name)
-                if m:
-                    nums.append(int(m.group(1)))
+        names = [*self.root.glob("T-*.md"), *self.handoffs_dir.glob("T-*")]
+        nums = [0, *(ticket_ids.number(path.name) for path in names)]
         try:
             nums.append(int(self.counter_path.read_text().strip()))
         except (OSError, ValueError):
             pass
-        return f"T-{max(nums) + 1:03d}"
+        return ticket_ids.format_id(max(nums) + 1)
 
     def _save_counter(self, tid: str) -> None:
-        m = _ID.match(tid)
-        if not m:
-            return
         tmp = self.counter_path.with_name(".next_id.tmp")
-        tmp.write_text(f"{int(m.group(1))}\n")
+        tmp.write_text(f"{ticket_ids.number(tid)}\n")
         tmp.replace(self.counter_path)
 
     def create(self, title: str, body: str = "", **meta: Any) -> Ticket:
@@ -373,7 +381,7 @@ class Board:
     def add_handoff(self, tid: str, role: str, text: str) -> Path:
         if self.handoff_twin is not None and (twin := self.handoff_twin(tid, role, text)):
             return twin
-        folder = self.handoffs_dir / normalize_id(tid)
+        folder = self.handoffs_dir / self.resolve(tid)
         folder.mkdir(parents=True, exist_ok=True)
         n = len(list(folder.glob("*.md"))) + 1
         path = folder / f"{n:02d}-{role}.md"
@@ -381,15 +389,7 @@ class Board:
         return path
 
     def handoffs(self, tid: str) -> list[Path]:
-        return sorted((self.handoffs_dir / normalize_id(tid)).glob("*.md"))
-
-
-def normalize_id(tid: str) -> str:
-    tid = tid.strip().upper()
-    if tid.isdigit():
-        return f"T-{int(tid):03d}"
-    m = re.fullmatch(r"T-?(\d+)", tid)
-    return f"T-{int(m.group(1)):03d}" if m else tid
+        return sorted((self.handoffs_dir / self.resolve(tid)).glob("*.md"))
 
 
 def append_log(body: str, line: str) -> str:

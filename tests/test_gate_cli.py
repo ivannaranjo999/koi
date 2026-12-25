@@ -93,7 +93,7 @@ def test_answer_keeps_the_text(board, capsys, monkeypatch):
     (["show", "{plain}", "G1"], "does not wait for your OK"),
     (["done", "{tid}", "G2"], "no open gate G2"),
     (["apply", "{tid}", "G1"], "approval gate"),
-    (["done", "T-99", "G1"], "T-099"),
+    (["done", "T-99", "G1"], "T-99"),
 ])
 def test_errors_change_nothing(board, capsys, argv, why):
     ids = {"tid": mk(board), "plain": board.create("Plain", "", status="planned").id}

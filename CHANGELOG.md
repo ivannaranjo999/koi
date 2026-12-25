@@ -9,6 +9,8 @@
 ## v0.13.6 (2026-12-25)
 - Fix: projects of equal priority now share free agent slots in turn (as Hatchet's groups do): the project whose last start is longest ago goes first, so with one slot two projects take turns instead of the first one always winning. Bugs and priority still go first (T-519).
 
+- Ticket ids are plain numbers without leading zeros: `T-1`, `T-23`, `T-14233`. Tickets that already have an id like `T-007` keep it, and `7`, `T-7` and `T-007` all find them, in commands and in ticket headers (T-127).
+
 ## v0.13.5 (2026-12-25)
 
 - Fixed: when koi was killed while it published a release or a hotfix, the unpublished tag could be deployed and the finished work waited for the next merge. koi now checks at the next start whether the release got out: it finishes the bookkeeping once, or removes its tag and releases the same version again. With an unreachable remote it changes nothing and waits (T-518).
