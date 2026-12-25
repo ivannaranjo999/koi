@@ -36,6 +36,7 @@ PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 PERIODS = ("today", "week", "month")
 
 
+
 def decision_text(d: dict, ticket: bool = True, raw: bool = False) -> str:
     """One decision record as a plain sentence: `12-12 13:51 T-3 model: sonnet - why`. Shared by CLI, web and Telegram."""
     try:
@@ -101,94 +102,18 @@ def decisions_text(store: Store, tid: str | None = None, limit: int = 10, kind: 
     return "\n".join(out)
 
 
-def status_text(cfg, store: Store, board: Board, running: bool, all_tickets: bool = False, usage=None,
-                gate_info=None, speed=None, show_speed: bool = True) -> str:
-    state = "running" if running else "stopped"
-    own_pause = pause_mod.pause_state(store)
-    if own_pause and not (running and show_speed):  # else the speed line below says it, once (T-377)
-        state += ", " + pause_mod.pause_text(own_pause)
-    lines = [f"koi · {cfg.name} · {state} · {cfg.billing.mode} · {cfg.runner.kind} runner"]
-    sp = speed if isinstance(speed, dict) else {}
-    gi_ = gate_info if isinstance(gate_info, dict) else {}
-    # the supervisor's whole-koi facts first (every project, max_agents_total), then the gate, then this project
-    gr = _int(sp.get("running"))
-    if gr is None:
-        gr = _int(gi_.get("running"))
-    if gr is None:  # old state.json or no supervisor: this project's runs
-        gr = len(store.active_runs())
-    mx = _int(sp.get("max")) or _int(gi_.get("max")) or cfg.billing.max_parallel
-    # T-299: always one sentence on speed (cause, numbers, effect, way back), "Full speed: 2 of 2 agents" too
-    if running and show_speed:  # a stopped koi runs nothing; the header already says so
-        lines.append("  " + speed_sentence(gate_info, running=gr, mx=mx, paused=store.get("paused") == "1",
-                                           same_file=_int(sp.get("same_file")) or 0, uncapped=sp.get("uncapped"),
-                                           pause=own_pause, ready=_int(sp.get("ready")), held=sp.get("held")))
-    if cfg.runner.kind == "docker":
-        from koi import lifecycle
-        st = lifecycle.image_state(cfg.runner.image)
-        if st["exists"] and (st["stale"] or st.get("label_missing")):
-            lines.append(f"  ⚠ {lifecycle.STALE_IMAGE_TEXT if st['stale'] else lifecycle.STALE_LABEL_TEXT}")
-    from koi import autoideas
-    for a in autoideas.cached_alerts(store)[:5]:  # koi's own problems: alerts, never tickets (T-267)
-        lines.append(f"  ⚠ koi health: {a['text']}")
-    if usage and usage_mod.any_reset_unknown(usage):  # the supervisor's last reading; only when a reset is missing
-        lines.append(f"  usage: {usage.summary()}")
-    if usage:
-        from koi import budget as budget_mod
-        for pl in budget_mod.pace_lines(usage, cfg):
-            lines.append(f"  {pl}")
-    active = {r["ticket_id"]: r for r in store.active_runs()}
-    tickets = board.tickets()
-    _, waiting = plan_queue(tickets, set(active), cfg.limits.plan_ahead, cfg.workflow, planning_credit(cfg, tickets))
-    waiting_ids = {t.id for t in waiting}
-    all_t = tickets
-    if mine := needs.items(cfg, store, all_t):
-        lines.append(f"Needs you ({len(mine)}):")  # above the tickets: Telegram cuts a long reply
-        lines += [f"  {n.ticket} {n.id + ' ' if n.id else ''}[{n.impact.text}] "
-                  f"{textfmt.clip(n.text, 200)}  ({n.chat or n.command})" for n in mine]
-    if not all_tickets:
-        tickets = [t for t in tickets if t.status not in CLOSED]
-    if not tickets:
-        lines.append("  (no open tickets — add one with `koi idea \"...\"`)")
-    for t in tickets:
-        run = active.get(t.id)
-        extra = f"  ← {run['role']} working (run {run['id']})" if run else ""
-        cost = store.cost_for_ticket(t.id)
-        cost_s = f" ${cost:.2f}" if cost else ""
-        if t.id in waiting_ids:
-            extra += "  ⏳ waiting to be planned"
-        rating = t.meta.get("complexity") or "?"
-        if t.meta.get("risk") == "sensitive":
-            rating += ", sensitive"
-        summary = board.split_summary(t, all_t)
-        if summary:
-            extra += f"  {summary}"
-        lines.append(f"  {STATUS_ICON.get(t.status, CUSTOM_ICON)} {t.id} [{workflow_mod.lane_label(t.status, cfg.workflow)}] {t.title} ({rating}){cost_s}{extra}")
-        if t.status == "ready_to_merge" and (parked := store.get(f"merge_parked:{t.id}")):
-            reserved = t.id in (store.get("resolver_reserved") or "").split(",")
-            lines.append(f"      waiting for the conflict resolver ({json.loads(parked).get('why', '')}); "
-                         "other ready tickets merge first" + ("; slot reserved for the resolver" if reserved else ""))
-        for r in store.resolutions(ticket_id=t.id):
-            if r["kind"] != "none":
-                lines.append(f"      conflict: {resolution_text(r)}")
-    tot = conflict_totals(store)
-    if any(tot[k]["count"] for k in CONFLICT_KINDS[1:]):
-        lines.append("merges: " + ", ".join(f"{k} {v['count']}" + (f" (${v['cost']:.2f})" if v["cost"] else "")
-                                            for k, v in tot.items()))
-    broken = board.broken()
-    if broken:
-        lines.append("broken tickets (koi skips them):")
-        lines += [f"  ✗ {b.describe_fix()}" for b in broken]
-    decs = store.decisions(None, 3)
-    if decs:
-        lines.append("last decisions (koi why <ticket> for more):")
-        lines += [f"  {decision_text(d)}"[:160] for d in decs]
-    events = store.events(5)
-    if events:
-        lines.append("recent:")
-        for e in reversed(events):
-            ts = dt.datetime.fromisoformat(e["ts"]).astimezone().strftime("%H:%M")
-            lines.append(f"  {ts} {e['ticket_id'] or '':6} {times.localize(e['message'].splitlines()[0])[:110]}")
-    return times.localize("\n".join(lines))  # health alerts, parked reasons and notes may carry tokens too
+def status_text(*args, **kwargs) -> str:
+    """Telegram's `/status`: `views.chat.status_text` (imported here: it uses the views, which use ops)."""
+    from koi.views import chat
+
+    return chat.status_text(*args, **kwargs)
+
+
+def usage_text(*args, **kwargs) -> str:
+    """Telegram's `/usage`: `views.chat.usage_text`."""
+    from koi.views import chat
+
+    return chat.usage_text(*args, **kwargs)
 
 
 def create_goal(board: Board, text: str, details: str | None = None, priority: int = 3, kind: str = "feature",
@@ -479,21 +404,6 @@ def conflict_lines(store: Store, since_iso: str) -> list[str]:
         return []
     return ["Merge conflicts (by how the merge was resolved):"] + [
         f"  {k:<10} merges={v['count']:<4} ${v['cost']:7.2f}" for k, v in tot.items()]
-
-
-def usage_text(u: usage_mod.Usage | None, full: bool = False, cfg=None) -> str:
-    if not u:
-        return "Could not read subscription usage (API key login, or the /usage format changed)."
-    text = u.raw if full else u.raw.split("\n\nWhat's contributing")[0].strip()
-    if usage_mod.any_reset_unknown(u):  # the raw /usage text has no reset time for that window: say so
-        text += f"\n{u.summary()}"
-    if cfg is not None:
-        from koi import budget as budget_mod
-
-        lines = budget_mod.pace_lines(u, cfg)
-        if lines:
-            text += "\n" + "\n".join(lines)
-    return text
 
 
 def smoke_probe() -> dict[str, str]:

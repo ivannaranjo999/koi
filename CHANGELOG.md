@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Telegram's `/status`, `/usage`, `/digest` and `koi digest` answer in short lines, the fact first, then the number. `/status` shows state, agents, usage, what runs, how many wait for what and what needs you with its command; ticket lists, decisions, events and the full texts stay in `/show`, `/why` and `koi why` (T-492).
 - T-512: `doctor.py` is split into `runner_doctor.py`, `project_doctor.py` and `skills_doctor.py`; no behaviour change.
 - `koi status`, `koi ls` and `koi show` stay within the terminal width when a title has wide characters (CJK, emoji). A new test guards the short output of `docs/glance.md`, and the designer agent's prompt asks for short statuses (T-494).
 - Internal: `config.py` is split into `config_sections.py`, `config_builders.py`, `config_secrets.py` and `config_template.py`; `config` stays the module callers import. No change in behaviour (T-508).

@@ -57,7 +57,7 @@ def test_parse():
 
 def test_status_goal_show(env):
     e = env[0]
-    assert "koi · test" in say(env, "/status")
+    assert say(env, "/status").startswith("koi test  ● running 0/2")
     assert "usage" in say(env, "/goal")
     assert "created" in say(env, "/goal build a thing")
     t = e.board.tickets()[0]
@@ -115,7 +115,7 @@ def test_usage_reads_claude_only_for_a_project_that_runs_it(env, monkeypatch):
     assert say(env, "/usage") == "no Claude runs: per-tool caps only" and reads == []
     e.cfg.tool = "claude"
     e.set_budget(budget.make(e.cfg, e.store))
-    assert "Current session: 63% used" in say(env, "/usage") and reads
+    assert say(env, "/usage").startswith("session 63% · ") and reads
 
 
 def test_unknown_ticket_and_error(env):
@@ -198,4 +198,4 @@ def test_status_slowing_down_counts_running_agents(env):
                                              numbers="session 52% used, 41% of the window passed")
     e.running_total = lambda: 2
     out = say(env, "/status")
-    assert "2 of 3 agents: session usage ahead of pace. Full speed when it catches up." in out  # T-377
+    assert "fewer agents: session pace" in out and out.count("session pace") == 1

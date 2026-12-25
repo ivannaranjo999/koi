@@ -58,7 +58,7 @@ def speed_of(cfg, snaps: list, gate_info, facts, paused: dict | None) -> dict:
     return {"cause": info["cause"], "word": word, "running": n, "max": info["max"]}
 
 
-def _pause_word(p: dict | None, until: bool = True) -> str:
+def pause_word(p: dict | None, until: bool = True) -> str:
     if not p:
         return ""
     if p["by"] == "you":
@@ -72,7 +72,7 @@ def header(name: str, alive: bool, paused: dict | None, info: dict, bars: list[d
     """`koi shop  ● running   agents ■□ 1/2   needs you 3`, and under it how to start or resume. The word after the
     agents says why fewer run, unless a usage bar says so."""
     uni = textfmt.symbols()
-    state = ", ".join(x for x in ("" if alive else "stopped", _pause_word(paused)) if x) or "running"
+    state = ", ".join(x for x in ("" if alive else "stopped", pause_word(paused)) if x) or "running"
     agents = f"agents {glance.slots(info['running'] if alive else 0, info['max'], uni)}"
     shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
     if alive and not paused and info["word"] and not shown:
@@ -283,7 +283,7 @@ def render_all(projects: list[tuple], alive: bool, all_open: bool = False, readi
     for (cfg, store, board), own, p, w in zip(projects, mine, pauses, warned):
         block = [problems(board.broken(), own, [a for a in w if a not in common])]
         if many:
-            state = f"  {glance.symbol('off', textfmt.symbols())} {_pause_word(p, until=False)}" if p and not paused else ""
+            state = f"  {glance.symbol('off', textfmt.symbols())} {pause_word(p, until=False)}" if p and not paused else ""
             top_line = f"PROJECT {cfg.name}{state}   needs you {len(own)}"
             block[0] = f"{top_line}\n{block[0]}".rstrip()
         elif claude:

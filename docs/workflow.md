@@ -93,7 +93,7 @@ A stage of `kind: approve` holds a ticket until a person says OK. Use it for wha
   - `koi todo` lists open gates first; `koi todo show T-12 G1` prints the checklist, the branch and the paths of the latest screenshots.
   - `koi todo done T-12 G1` says OK: the ticket goes on to `on_pass`. Merging, `ships_with` and `git.auto_merge` work as usual.
   - `koi todo answer T-12 G1 "make the title smaller"` sends it back to `on_fail` with your text as a handoff. That is feedback, not a failure: no bounce, no failed attempt, no mark against the model. koi asks again after the fix.
-  - A running koi acts on the decision at its next tick. `koi show --full` and Telegram `/status` show `waits for your OK since …`; `koi status` and `koi ls` show `! OK` and `! you: OK`.
+  - A running koi acts on the decision at its next tick. `koi show --full` shows `waits for your OK since …`, Telegram `/status` `waits for your OK`; `koi status` and `koi ls` show `! OK` and `! you: OK`.
 - `koi done T-12`, `koi edit T-12 --status done` and Telegram `/done T-12` refuse while a gate is open: they would skip the gate and the merge.
 - An OK is valid for the work you saw: if an agent writes code on the ticket later (a merge conflict or a failed check sent back), koi asks again. A conflict solved by koi's conflict resolver does not ask again.
 - Moving the ticket by hand to another stage (`koi edit T-12 --status S`, `koi retry T-12`) closes the open question. `koi pause T-12` keeps it.
