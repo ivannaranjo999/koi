@@ -12,15 +12,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from koi.executors import Needs, Usage, register
+from koi.executors import Needs, Usage, count, register, settle_error
 from koi.executors.codex import CLAUDE_ALIASES, prompts_on_stdin, unnamed
 
 # no question to a person, no self-update; file access stays limited to repo/ and the folders of --add-dir
 FLAGS = ("--output-format", "json", "--allow-all-tools", "--no-ask-user", "--no-auto-update")
-
-
-def _count(value: object) -> int:
-    return value if isinstance(value, int) and not isinstance(value, bool) else 0
 
 
 class CopilotExecutor:
@@ -58,7 +54,7 @@ class CopilotExecutor:
                 continue
             kind, data = ev.get("type"), ev.get("data") if isinstance(ev.get("data"), dict) else {}
             if kind == "assistant.message":
-                usage.output_tokens += _count(data.get("outputTokens"))
+                usage.output_tokens += count(data.get("outputTokens"))
                 if data.get("parentToolCallId"):
                     continue  # a helper agent's words
                 usage.num_turns += 1
@@ -71,10 +67,7 @@ class CopilotExecutor:
                 usage.session_id = str(ev["sessionId"]) if ev.get("sessionId") else None
                 usage.is_error = isinstance(code, bool) or code != 0
                 usage.subtype = "error" if usage.is_error else "success"
-        if not usage.is_error:
-            usage.api_error = None  # an error the CLI recovered from
-        elif usage.api_error:
-            usage.text = usage.api_error  # the engine reads a usage limit or a missing login from the text
+        settle_error(usage)
         return usage
 
 

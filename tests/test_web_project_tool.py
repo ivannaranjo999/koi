@@ -80,7 +80,7 @@ def test_local_ai_saves_model_and_address(home, tmp_path):
     ({"tool": "local-ai", "local_model": "a\nb"}, "one line"),
     ({"tool": "local-ai", "local_model": "m", "local_url": "ftp://x"}, "http://"),
     ({"tool": "local-ai", "local_model": "m", "local_url": "http://me:pw@x/v1"}, "must not contain a login"),
-    ({"tool": "gemini"}, "unknown AI tool"),
+    ({"tool": "toolx"}, "unknown AI tool"),
     ({"tool": "codex", "local_model": "m"}, "only for local-ai"),
 ])
 def test_bad_choice_is_refused_and_nothing_is_queued(home, body, text):
@@ -92,7 +92,7 @@ def test_bad_choice_is_refused_and_nothing_is_queued(home, body, text):
 
 def test_supervisor_checks_the_request_file_too(home, tmp_path):
     submit_request("new_project", name="one", tool="local-ai")
-    submit_request("new_project", name="two", tool="gemini")
+    submit_request("new_project", name="two", tool="toolx")
     scanned().process_requests()
     assert [r["ok"] for r in results()] == [False, False]
     assert config_mod.projects() == [] and not (tmp_path / "code" / "two").exists()

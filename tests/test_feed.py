@@ -79,6 +79,33 @@ def test_odd_copilot_events_do_not_raise(tmp_path):
     assert got[-1]["text"] == "Finished" and got[-2]["why"] == "no reason given"
 
 
+def test_gemini_stream():
+    got = rows(STREAMS / "gemini.jsonl")
+    assert [r["text"] for r in got] == [
+        "I look at the tests first.", "Read test_a.py", "Edited a.py (+2 -1)", "Looked at the web: example.com",
+        "Ran the tests: 3 passed, 1 failed", "Read gone.py", "One test fails.", "Gemini reported an error", "Stopped"]
+    assert [r["why"] for r in got if r["error"]] == [
+        "1 failed, 3 passed", "File not found", "Quota exceeded", "You exceeded your current quota"]
+    assert feed.read(STREAMS / "gemini.jsonl").tokens == 1050
+
+
+def test_gemini_message_grows_while_it_is_streamed(tmp_path):
+    lines = (STREAMS / "gemini.jsonl").read_text().splitlines()
+    first, both = (rows(write(tmp_path, *lines[:n])) for n in (3, 4))
+    assert [r["text"] for r in first] == ["I look at the"] and [r["text"] for r in both] == ["I look at the tests first."]
+    assert first[0]["id"] == both[0]["id"]
+
+
+def test_odd_gemini_events_do_not_raise(tmp_path):
+    odd = [{"type": "init"}, {"type": "message"}, {"type": "message", "role": "assistant", "content": 3, "delta": True},
+           {"type": "message", "role": "assistant", "content": " ", "delta": True}, {"type": "tool_use"},
+           {"type": "message", "role": "assistant", "content": "a", "delta": True}, {"type": "error", "severity": "warning"},
+           {"type": "tool_use", "tool_name": "web_fetch", "tool_id": 1, "parameters": "x"}, {"type": "new.event"},
+           {"type": "tool_result", "tool_id": "nope", "output": 4}, {"type": "result", "status": "success", "stats": 3}]
+    got = rows(write(tmp_path, *odd))
+    assert [r["text"] for r in got if r["kind"] != "act"] == ["a", "Gemini reported a warning", "Finished"]
+
+
 @pytest.mark.parametrize("last_words, phase", [
     ("ticket.md", "Reading the ticket"), ("no_such_name", "Exploring the code"), ("b = 3", "Editing"),
     ("tests/test_engine.py 2>&1", "Running tests"), ("2 failed", "Fixing failures"), ("gone.py", "Fixing failures"),

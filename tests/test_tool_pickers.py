@@ -28,8 +28,8 @@ def test_parse_tools():
     assert docker_runner.parse_tools(None) is None
     assert docker_runner.parse_tools("") is None
     assert docker_runner.parse_tools(" codex , claude,codex") == ["codex", "claude"]
-    with pytest.raises(ValueError, match="unknown image tool 'gemini'"):
-        docker_runner.parse_tools("claude,gemini")
+    with pytest.raises(ValueError, match="unknown image tool 'toolx'"):
+        docker_runner.parse_tools("claude,toolx")
 
 
 def test_dockerfile_installs_only_listed_tools():

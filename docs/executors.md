@@ -1,8 +1,8 @@
 # Executors (agent tools) and how to write an adapter
 
 A runner only starts `ctx/run.sh`. The tool inside it is an *executor* in `src/koi/executors/`.
-Built in: `claude` (default), `codex` (OpenAI Codex CLI), `copilot` (GitHub Copilot CLI), `local-ai` (the Codex CLI on your own
-OpenAI-compatible server), and the stage-only `command` (no AI).
+Built in: `claude` (default), `codex` (OpenAI Codex CLI), `copilot` (GitHub Copilot CLI), `gemini` (Google Gemini CLI), `local-ai` (the
+Codex CLI on your own OpenAI-compatible server), and the stage-only `command` (no AI).
 Select one with `tool:` per project or per workflow stage (see docs/settings.md): `koi config set tool codex` for
 the project, `koi workflow edit --stage ID --tool NAME` for one stage.
 
@@ -34,10 +34,10 @@ If the build or the check fails, the old image stays and `koi todo` and `koi sta
 No network, no Docker or a reached usage limit is not a failure: koi tries again after 24 hours. The job does not start by
 itself while koi is paused. Projects that share an image share the result.
 
-- Prompts that cost money or quota are skipped, so only `--version` is checked: Claude with `billing.mode: api`, and codex and copilot always
+- Prompts that cost money or quota are skipped, so only `--version` is checked: Claude with `billing.mode: api`, and codex, copilot and gemini always
   (a Copilot prompt takes a premium request of your plan). Allow them with
   `runner.tool_check_paid: true`. `local-ai` is covered by the codex version check; no prompt goes to your server.
-- `runner.tool_versions: pinned` stops the updates. Run `koi system image build` to go back to the versions in the Dockerfile (codex and copilot have
+- `runner.tool_versions: pinned` stops the updates. Run `koi system image build` to go back to the versions in the Dockerfile (codex, copilot and gemini have
   no pin there: a build without Docker's cache takes the newest). One project with `pinned` is enough for every project that uses the same image.
 - Rebuilds (`koi update`, `image_rebuild`, `koi system image build`) keep an updated version, recorded in the image label
   `koi.tool_versions`, unless the Dockerfile names a newer one.
@@ -103,10 +103,11 @@ In a project that mixes tools, Claude's gate pauses only the claude stages, and 
 | claude | CLI (local runner), `CLAUDE_CODE_OAUTH_TOKEN` or with api billing `ANTHROPIC_API_KEY`, `/usage` with a subscription | `claude setup-token`, or an API key |
 | codex | `codex` on PATH or in the agent image, a login | `codex login`, or `OPENAI_API_KEY` in `~/.koi/config/secrets.env` |
 | copilot | `copilot` on PATH or in the agent image, a token | `COPILOT_GITHUB_TOKEN` in `~/.koi/config/secrets.env` ([how](#copilot-specifics)) |
+| gemini | `gemini` on PATH or in the agent image, a login | `GEMINI_API_KEY` in `~/.koi/config/secrets.env`, or run `gemini` once and choose Login with Google ([how](#gemini-specifics)) |
 | local-ai | `codex` as above, then the [server and model](local-ai.md#4-check-it) | start the server, set `local.base_url` and `local.model` |
 
-`codex` and `copilot` also get a hint while they have no `tool_limits.<tool>.runs_per_day`.
-A missing CLI or login of `codex`, `copilot` or `local-ai` fails the doctor when it is the project's `tool`; when only a stage or the
+`codex`, `copilot` and `gemini` also get a hint while they have no `tool_limits.<tool>.runs_per_day`.
+A missing CLI or login of `codex`, `copilot`, `gemini` or `local-ai` fails the doctor when it is the project's `tool`; when only a stage or the
 fallback uses it, it is a warning. The image is not searched for a CLI while Docker or the image itself is missing.
 
 ## codex specifics
@@ -156,6 +157,35 @@ run in `repo/`, with `ctx/system.md` and `ctx/prompt.md` on stdin.
 - The AWS Copilot CLI has the same binary name: `copilot --version` tells which one is on your PATH.
 
 These flags and the output format have not been tried with a real account yet; compare them with `copilot --help` for your version.
+The path is tested end to end with a fake CLI: see [testing](testing.md).
+
+## gemini specifics
+Google's Gemini CLI (npm `@google/gemini-cli`).
+
+`gemini --output-format stream-json --approval-mode yolo --include-directories <root>/out,<root>/ctx [--model <model>]`,
+run in `repo/`, with `ctx/system.md` and `ctx/prompt.md` on stdin.
+
+- **Login:** add an API key from Google AI Studio as `GEMINI_API_KEY=...` to `~/.koi/config/secrets.env`. It is passed by name.
+  Or run `gemini` once on this machine and choose Login with Google (there is no login command): koi then mounts
+  `~/.gemini/oauth_creds.json`, and only that file, read-only into the run (the local runner links it) and sets
+  `GOOGLE_GENAI_USE_GCA=true`. When both are there, the key is used. The terms of your Google account apply to these runs.
+- **Expired login:** a run cannot save a refreshed Google login. When runs fail at the login, run `gemini` on this machine
+  again, or use a key.
+- **Use it:** `koi config set tool gemini`, `koi config set fallback_tool gemini` or
+  `koi workflow edit --stage ID --tool gemini`; for Docker add it to the image: `koi system image build --tools claude,gemini`.
+- **Models:** without a name Gemini picks its default model (`gemini default` in the run row). Name one per tier with
+  `koi config set models.tools.gemini.small NAME` (also `medium`, `large`). Claude names are left out.
+- **Usage:** tokens come from the `stats` of the last event; `input_tokens` includes the cached ones. The CLI reports no cost, so
+  koi records 0 and a budget in dollars cannot stop these runs, although Google bills a paid key. Cap them with
+  `tool_limits: {gemini: {runs_per_day: 20}}`. A quota error holds the tool like any usage limit.
+- **MCP:** a stage with `mcp:` servers is refused on gemini; use claude or codex for it.
+- **Isolation:** `yolo` approves every tool call. The CLI's file tools stay in `repo/`, `out/` and `ctx/`, its shell tool does not, and koi
+  starts no sandbox of the CLI. The agent container is the boundary: with the local runner an agent can run any command as
+  you, so use the Docker runner. koi also marks `repo/` as trusted, so Gemini settings in your repository (`.gemini/`) apply.
+  The local runner drops `GOOGLE_API_KEY`, `GOOGLE_GENAI_USE_VERTEXAI`, `GOOGLE_GENAI_USE_GCA`, `GEMINI_CLI_HOME` and
+  `GEMINI_SYSTEM_MD` of your shell, so they change neither the account nor the prompt.
+
+These flags and the output format have not been tried with a real account yet; compare them with `gemini --help` for your version.
 The path is tested end to end with a fake CLI: see [testing](testing.md).
 
 ## local-ai

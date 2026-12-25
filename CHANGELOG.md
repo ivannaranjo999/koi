@@ -3,7 +3,10 @@
 ## Unreleased
 
 - Telegram's `/status`, `/usage`, `/digest` and `koi digest` answer in short lines, the fact first, then the number. `/status` shows state, agents, usage, what runs, how many wait for what and what needs you with its command; ticket lists, decisions, events and the full texts stay in `/show`, `/why` and `koi why` (T-492).
+## v0.13.0 (2026-12-25)
+
 - T-512: `doctor.py` is split into `runner_doctor.py`, `project_doctor.py` and `skills_doctor.py`; no behaviour change.
+- New agent tool `gemini`: Google's Gemini CLI runs a project, a stage (`koi workflow edit --stage ID --tool gemini`) or the fallback, logged in with `GEMINI_API_KEY` or your Google login. `koi system image build --tools claude,gemini` adds it to the image; `koi doctor`, `koi logs` and the dashboard know it. On a machine with only `gemini`, new projects now use it. Tokens are recorded, cost is 0; MCP stages are refused. Not yet tried with a real account (T-506).
 - `koi status`, `koi ls` and `koi show` stay within the terminal width when a title has wide characters (CJK, emoji). A new test guards the short output of `docs/glance.md`, and the designer agent's prompt asks for short statuses (T-494).
 - Internal: `config.py` is split into `config_sections.py`, `config_builders.py`, `config_secrets.py` and `config_template.py`; `config` stays the module callers import. No change in behaviour (T-508).
 - New agent tool `copilot`: the GitHub Copilot CLI runs a project, a stage (`koi workflow edit --stage ID --tool copilot`) or the fallback, with `COPILOT_GITHUB_TOKEN` as its only login. `koi system image build --tools claude,copilot` adds it to the image; `koi doctor`, `koi logs` and the dashboard know it. Runs use your plan's premium requests and are recorded at cost 0; MCP stages are refused. Not yet tried with a real account (T-505).

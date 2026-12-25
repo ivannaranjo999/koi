@@ -65,7 +65,8 @@ def test_choices_are_the_project_executors():
     (("copilot",), None, ["copilot"], "copilot"),
     (("claude", "codex"), ["m"], ["claude", "codex", "local-ai"], "claude"),
     ((), [], ["local-ai"], "local-ai"),
-    (("gemini",), None, [], "claude"),
+    (("gemini",), None, ["gemini"], "gemini"),
+    (("toolx",), None, [], "claude"),
 ])
 def test_detected_and_default(machine, clis, models, found, default):
     machine(*clis, models=models)
@@ -82,17 +83,18 @@ def test_the_probe_is_short(monkeypatch):
     assert seen[0] <= 1
 
 
-@pytest.mark.parametrize("clis, default", [(("gemini",), None), (("gemini", "codex"), "codex")])
-def test_detect_never_proposes_a_tool_koi_cannot_run(repo, clis, default):
+@pytest.mark.parametrize("clis, default", [(("toolx",), None), (("toolx", "codex"), "codex")])
+def test_detect_never_proposes_a_tool_koi_cannot_run(repo, monkeypatch, clis, default):
+    monkeypatch.setattr(detect, "AI_CLIS", ("toolx", *detect.AI_CLIS))
     d = detect.detect(repo, which=lambda n: n if n in clis else None)
-    assert d.default_tool == default and "gemini" in d.ai_clis
+    assert d.default_tool == default and "toolx" in d.ai_clis
     line = next(ln for ln in detect.summary_lines(d) if ln.startswith("AI CLIs"))
-    assert "gemini" in line and "default gemini" not in line
+    assert "toolx" in line and "default toolx" not in line
 
 
 # ------------------------------------------------------------------ the question
 def test_ask_repeats_until_known(capsys):
-    answers, asked = iter(["gemini", " Codex "]), []
+    answers, asked = iter(["toolx", " Codex "]), []
     assert first_tool.ask(["claude"], "claude", lambda p: asked.append(p) or next(answers)) == "codex"
     assert "found here: claude" in asked[0] and asked[0].endswith("[claude]: ")
     assert "please answer one of" in capsys.readouterr().out
@@ -137,7 +139,7 @@ def test_yes_takes_the_default(repo, machine, clis, tool):
 def test_an_unknown_tool_creates_nothing(repo, tmp_path, capsys, argv):
     set_global(f"projects_root: {tmp_path / 'root'}\n")
     with pytest.raises(SystemExit) as e:
-        cli.main([*(a.format(repo=repo) for a in argv), "--tool", "gemini"])
+        cli.main([*(a.format(repo=repo) for a in argv), "--tool", "toolx"])
     err = capsys.readouterr().err
     assert e.value.code == 2 and all(n in err for n in first_tool.choices())
     assert config_mod.projects() == [] and not (tmp_path / "root").exists()
@@ -145,9 +147,9 @@ def test_an_unknown_tool_creates_nothing(repo, tmp_path, capsys, argv):
 
 def test_the_functions_refuse_an_unknown_tool_too(repo, tmp_path):
     with pytest.raises(projects.ProjectError, match="codex"):
-        projects.init_project(repo, tool="gemini")
+        projects.init_project(repo, tool="toolx")
     with pytest.raises(projects.ProjectError, match="codex"):
-        projects.new_project("x", root=tmp_path / "root", tool="gemini")
+        projects.new_project("x", root=tmp_path / "root", tool="toolx")
     assert config_mod.projects() == [] and not (tmp_path / "root").exists()
 
 
@@ -246,13 +248,13 @@ def test_new_project_tool_leaves_existing_projects_alone(repo):
     assert config_mod.load("with").tool == config_mod.load("without").tool == "claude"
 
 
-@pytest.mark.parametrize("value", ["gemini", "[codex]", "3"])
+@pytest.mark.parametrize("value", ["toolx", "[codex]", "3"])
 def test_new_project_tool_is_checked(value):
     set_global(f"new_project_tool: {value}\n")
     with pytest.raises(ValueError, match="new_project_tool must be empty or one of"):
         config_mod.load_global()
     with pytest.raises(ValueError):
-        settings.set_value("global", None, "new_project_tool", "gemini")
+        settings.set_value("global", None, "new_project_tool", "toolx")
 
 
 # ------------------------------------------------------------------ what the user is told
@@ -273,6 +275,7 @@ def test_new_secrets_file_names_the_tools(repo):
     projects.init_project(repo)
     text = paths.secrets_env().read_text()
     assert "\nOPENAI_API_KEY=\n" in text and "codex login" in text and "\nCOPILOT_GITHUB_TOKEN=\n" in text
+    assert "\nGEMINI_API_KEY=\n" in text
     assert text.count("# Tool claude") == 2
 
 

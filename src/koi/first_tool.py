@@ -59,7 +59,7 @@ def detected(which: Which | None = None, probe: Probe | None = None, url: str | 
 
 
 def suggest(found: list[str]) -> str | None:
-    """The tool to propose out of `found`: claude first, never one koi cannot run (gemini)."""
+    """The tool to propose out of `found`: claude first, never one koi cannot run."""
     usable = [t for t in found if t in choices()]
     return executors.DEFAULT if executors.DEFAULT in usable else next(iter(usable), None)
 
