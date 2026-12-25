@@ -51,6 +51,7 @@ project is there. While koi is not running the page cannot know the tools and pr
 - **Board**: one column per stage, sorted by priority. A green badge is a running agent, a blue one
   work without AI and its time (`full tests · no AI · 4 min`); a card that waits says for what (`waiting · paced`,
   `waiting for a free slot`), with the full reason in the ticket view. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
+  When the columns do not fit, swipe sideways on the touchpad or use shift+wheel anywhere over the board.
   **Done** holds the finished and the dropped tickets, the last closed first; the number counts both. More load as you
   scroll down, also with the arrow keys, Page Down, End or Tab. A dropped ticket has the tag `dropped` and its reason:
   nothing was built. Open it to put it back. Cards there leave out the stage, and the tags share one row.
