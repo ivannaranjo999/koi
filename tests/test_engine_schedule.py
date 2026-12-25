@@ -185,14 +185,6 @@ def test_replans_are_not_limited(cfg):
     assert "T-003" in _planners(e) and "T-002" not in _planners(e)
 
 
-def test_status_marks_tickets_waiting_to_be_planned(cfg):
-    from koi import ops
-    e = _plan_only(cfg, n=3)
-    run_until_quiet(e, 3)
-    text = ops.status_text(cfg, e.store, e.board, True)
-    assert text.count("waiting to be planned") == 2
-    assert "T-001" in text and "T-001 [Ready]" in text
-
 
 def test_priority_before_stage_for_non_bug_tickets(cfg):
     _parallel_cfg(cfg)

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from koi import ops
 from koi import prompt
+from koi import textfmt
 from koi.board import Board
 from koi.board import normalize_id
 from koi import cli
@@ -71,7 +72,8 @@ def cmd_digest(args) -> int:
     cfg = cli._cfg(args)
     store, board = cli._stores(cfg)
     now = dt.datetime.now(dt.timezone.utc)
-    print(digest.render(digest.build(cfg, store, board, now=now, usage=_digest_usage())))
+    d = digest.build(cfg, store, board, now=now, usage=_digest_usage(), alive=bool(cli._pid_alive()))
+    print(digest.render(d, textfmt.symbols()))
     if args.mark:
         store.set("digest_last", now.isoformat())
     return 0

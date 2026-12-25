@@ -48,7 +48,7 @@ def test_show_and_status_list_decisions(env):
     e.store.decision("model", "opus", "hard ticket", t.id)
     assert "decisions" in ops.show_text(e.cfg, e.board, e.store, t.id)
     assert "model: opus - hard ticket" in ops.show_text(e.cfg, e.board, e.store, t.id)
-    assert "model: opus - hard ticket" in ops.status_text(e.cfg, e.store, e.board, True)
+    assert "hard ticket" not in ops.status_text(e.cfg, e.store, e.board, True)
 
 
 def test_ticket_detail_lists_its_decisions(web, home):

@@ -221,7 +221,7 @@ def test_status_text_prefers_speed_facts_over_one_project_gate(cfg):
     store, board = Store(cfg.db_path), Board(cfg.board_dir)
     gi = {"kind": "full", "allowed": 2, "max": 2, "message": "Running all 2 agents", "running": 2}
     text = ops.status_text(cfg, store, board, running=True, gate_info=gi, speed={"running": 4, "max": 4})
-    assert "Full speed: 4 of 4 agents." in text and "of 2 agents" not in text
+    assert "0/4" in text.splitlines()[0] and "/2" not in text  # the running count comes from the queue
 
 
 # --- T-299 review 2: a gate limits only its own scope; the other projects keep their slots -----------------

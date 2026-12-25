@@ -227,7 +227,7 @@ class VerdictsMixin:
         if question := needs.question_text(why):
             return push_text.asks(t.id, question, todo)
         attempts = int(t.meta.get("attempts") or 0)
-        if attempts >= self.cfg.limits.max_attempts and " failed " in why:
+        if needs.gave_up(t, why, self.cfg.limits.max_attempts):
             return push_text.failed(t.id, attempts, str(t.meta.get("last_failure") or ""), todo)
         return push_text.held(t.id, why, todo)
 

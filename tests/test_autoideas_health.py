@@ -46,7 +46,7 @@ def test_engine_scan_health(monkeypatch, tmp_path):
 def test_digest_lists_ideas():
     d = digest.Digest(project="p", since="2026-01-01T00:00:00+00:00", now="2026-01-02T00:00:00+00:00",
                       ideas=[{"ticket": "T-9", "text": "health:x: priority 2"}])
-    assert "Ideas filed (1)" in digest.render(d) and "T-9" in digest.render(d)
+    assert "ideas filed 1" in digest.render(d) and "T-9" in digest.render(d)
 
 
 def test_filed_ideas_survive_many_newer_events(tmp_path):
@@ -67,15 +67,8 @@ def test_status_text_shows_alert(cfg):
     from koi.board import Board
     store = Store(cfg.db_path)
     _alert(store)
-    assert "⚠ koi health: claude CLI missing" in ops.status_text(cfg, store, Board(cfg.board_dir), True)
+    assert "✗ claude CLI missing" in ops.status_text(cfg, store, Board(cfg.board_dir), True)
 
-
-def test_status_text_points_to_the_command_that_lists_decisions(cfg):
-    from koi import ops
-    from koi.board import Board
-    store = Store(cfg.db_path)
-    store.decision("start", "go", "because", "T-001")
-    assert "last decisions (koi why <ticket> for more):" in ops.status_text(cfg, store, Board(cfg.board_dir), True)
 
 
 def test_doctor_alert_wording_and_filed_ideas(cfg, monkeypatch):

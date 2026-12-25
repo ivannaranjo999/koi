@@ -131,6 +131,7 @@ class TelegramBot:
         if cmd == "status":
             g = e.budget.gate()
             return ops.status_text(e.cfg, e.store, e.board, running=True,
+                                   usage=e.budget.usage() if hasattr(e.budget, "usage") else None,
                                    gate_info=ops.gate_info_of(g, e.cfg.billing.max_parallel, e.running_for_gate()),
                                    speed={"same_file": getattr(e, "file_capped", 0),
                                           "held": limit_reasons.held(e.reasons.all())})
@@ -162,7 +163,7 @@ class TelegramBot:
         if cmd == "usage":
             if not hasattr(e.budget, "usage"):  # API billing, or a project that never runs claude
                 return e.budget.gate().reason
-            return ops.usage_text(e.budget.usage())
+            return ops.usage_text(e.budget.usage(), e.cfg)
         if cmd == "digest":
             from koi import digest
             return digest.render(e.build_digest())

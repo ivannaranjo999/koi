@@ -58,7 +58,7 @@ def speed_of(cfg, snaps: list, gate_info, facts, paused: dict | None) -> dict:
     return {"cause": info["cause"], "word": word, "running": n, "max": info["max"]}
 
 
-def _pause_word(p: dict | None, until: bool = True) -> str:
+def pause_word(p: dict | None, until: bool = True) -> str:
     if not p:
         return ""
     if p["by"] == "you":
@@ -68,15 +68,21 @@ def _pause_word(p: dict | None, until: bool = True) -> str:
     return f"paused: {tool}{glance.cause_word(p['by'])}" + (f" until {at}" if at else "")
 
 
+def fewer_word(alive: bool, paused: dict | None, info: dict, bars: list[dict]) -> str:
+    """Why fewer agents run, for `koi status` and Telegram: "" when stopped, paused or a usage window already says so.
+    A window with unknown usage (`?`) explains nothing."""
+    shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
+    return info["word"] if alive and not paused and not shown else ""
+
+
 def header(name: str, alive: bool, paused: dict | None, info: dict, bars: list[dict], count: int) -> str:
     """`koi shop  ● running   agents ■□ 1/2   needs you 3`, and under it how to start or resume. The word after the
     agents says why fewer run, unless a usage bar says so."""
     uni = textfmt.symbols()
-    state = ", ".join(x for x in ("" if alive else "stopped", _pause_word(paused)) if x) or "running"
+    state = ", ".join(x for x in ("" if alive else "stopped", pause_word(paused)) if x) or "running"
     agents = f"agents {glance.slots(info['running'] if alive else 0, info['max'], uni)}"
-    shown = info["cause"] in USAGE_CAUSES and any(glance.window_state(w) in ("slow", "stop") for w in bars)
-    if alive and not paused and info["word"] and not shown:
-        agents += f" {info['word']}"
+    if word := fewer_word(alive, paused, info, bars):
+        agents += f" {word}"
     symbol = glance.symbol("on" if state == "running" else "off", uni)
     out = _flow([f"koi {name}".strip() + f"  {symbol} {state}", agents, f"needs you {count}"], "   ")
     if not alive:
@@ -105,9 +111,14 @@ def alerts(cfg, store) -> list[tuple[str, str, str]]:
     return out
 
 
+def broken_rows(broken) -> list[tuple[str, str, str]]:
+    """Ticket files koi cannot use, as rows like those of `alerts`."""
+    return [("failed", plain(b.describe()), plain(b.hint)) for b in broken]
+
+
 def problems(broken, mine: list, warned: list[tuple[str, str, str]]) -> str:
     """One line each, with its command; the command gets its own line where both do not fit."""
-    rows = [("failed", plain(b.describe()), f"fix: {plain(b.hint)}") for b in broken]
+    rows = [(s, text, f"fix: {fix}" if fix else "") for s, text, fix in broken_rows(broken)]
     rows += [("failed", plain(n.text), n.command) for n in mine if n.kind in PROBLEMS]
     rows += [(s, text, f"fix: {fix}" if fix else "") for s, text, fix in warned]
     limit, uni, out = textfmt.width(), textfmt.symbols(), []
@@ -137,15 +148,20 @@ def usage_bars(bars: list[dict]) -> str:
     return _bare(usage_view.status_rows(bars, dt.datetime.now(dt.timezone.utc), textfmt.symbols()), right=[2])
 
 
-def spend(cfg, store) -> str:
-    """API billing: the money of today and this month against its caps."""
+def spend_rows(cfg, store) -> list[tuple[str, float, float, str]]:
+    """API billing: (period, used, cap, state) of today and this month, for `koi status` and Telegram."""
     from koi.budget import ApiBudget
 
-    b, uni, rows = cfg.billing, textfmt.symbols(), []
-    for name, used, cap in zip(("today", "month"), ApiBudget(cfg, store).spent(), (b.per_day_usd, b.per_month_usd)):
-        rows.append((name, usage_view.bar(used / cap * 100 if cap else 100, None, uni), "stop" if used >= cap else "ok",
-                     f"${used:.2f} of ${cap:.2f}"))
-    return _bare(rows, right=[])
+    caps = (cfg.billing.per_day_usd, cfg.billing.per_month_usd)
+    return [(name, used, cap, "stop" if used >= cap else "ok")
+            for name, used, cap in zip(("today", "month"), ApiBudget(cfg, store).spent(), caps)]
+
+
+def spend(cfg, store) -> str:
+    """API billing: the money of today and this month against its caps."""
+    uni = textfmt.symbols()
+    return _bare([(name, usage_view.bar(used / cap * 100 if cap else 100, None, uni), state,
+                   f"${used:.2f} of ${cap:.2f}") for name, used, cap, state in spend_rows(cfg, store)], right=[])
 
 
 # ---------------------------------------------------------------- tickets
@@ -283,7 +299,7 @@ def render_all(projects: list[tuple], alive: bool, all_open: bool = False, readi
     for (cfg, store, board), own, p, w in zip(projects, mine, pauses, warned):
         block = [problems(board.broken(), own, [a for a in w if a not in common])]
         if many:
-            state = f"  {glance.symbol('off', textfmt.symbols())} {_pause_word(p, until=False)}" if p and not paused else ""
+            state = f"  {glance.symbol('off', textfmt.symbols())} {pause_word(p, until=False)}" if p and not paused else ""
             top_line = f"PROJECT {cfg.name}{state}   needs you {len(own)}"
             block[0] = f"{top_line}\n{block[0]}".rstrip()
         elif claude:
