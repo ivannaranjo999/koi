@@ -14,9 +14,8 @@ import json
 import re
 from pathlib import Path
 
-from koi.executors import Needs, Usage, register
+from koi.executors import Needs, Usage, count, register, settle_error
 from koi.executors.codex import is_claude_name, prompts_on_stdin, unnamed
-from koi.executors.copilot import _count
 
 # yolo: no question to a person. The CLI's file tools stay in repo/ and the included folders, its shell tool does not
 FLAGS = ("--output-format", "stream-json", "--approval-mode", "yolo")
@@ -83,19 +82,15 @@ class GeminiExecutor:
                 usage.api_error = _message(ev)[:500] or usage.api_error
             elif kind == "result":
                 stats = ev.get("stats") if isinstance(ev.get("stats"), dict) else {}
-                usage.input_tokens = _count(stats.get("input_tokens"))
-                usage.output_tokens = _count(stats.get("output_tokens"))
-                usage.cache_read_tokens = _count(stats.get("cached"))
+                usage.input_tokens = count(stats.get("input_tokens"))
+                usage.output_tokens = count(stats.get("output_tokens"))
+                usage.cache_read_tokens = count(stats.get("cached"))
                 usage.is_error = ev.get("status") != "success"
                 usage.subtype = "error" if usage.is_error else "success"
                 usage.api_error = _message(ev.get("error"))[:500] or usage.api_error
             if kind in ("message", "tool_use", "tool_result", "result"):
                 open_message = False
-        if not usage.is_error:
-            usage.api_error = None  # an error the CLI recovered from
-        elif usage.api_error:
-            usage.text = usage.api_error  # the engine reads a usage limit or a missing login from the text
-            usage.limit_hit = bool(_LIMIT.search(usage.api_error))
+        settle_error(usage, _LIMIT)
         return usage
 
 

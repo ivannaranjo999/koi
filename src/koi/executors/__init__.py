@@ -4,6 +4,7 @@ the executor builds the command inside it and reads the run's usage afterwards."
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Protocol
@@ -46,6 +47,21 @@ class Usage:
     api_error: str | None = None
     limit: LimitSignal | None = None  # the last usage reading in the output (claude only)
     limit_hit: bool = False  # the run ended because a usage limit was reached
+
+
+def count(value: object) -> int:
+    """A token count as a tool reported it, 0 when it is missing or no number."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else 0
+
+
+def settle_error(usage: Usage, limit_words: re.Pattern[str] | None = None) -> None:
+    """Decide what the errors seen in a stream mean, once its end is known. `limit_words` finds a usage limit in the
+    error text of a tool whose wording the engine does not know."""
+    if not usage.is_error:
+        usage.api_error = None  # an error the CLI recovered from
+    elif usage.api_error:
+        usage.text = usage.api_error  # the engine reads a usage limit or a missing login from the text
+        usage.limit_hit = bool(limit_words and limit_words.search(usage.api_error))
 
 
 class Executor(Protocol):
