@@ -13,14 +13,12 @@ import json
 
 from koi import dropped, gitops, human_actions, needs
 from koi import pause as pause_mod
-from koi import pause_check
-from koi import textfmt
-from koi import tool_hold
+from koi import pause_check, tool_hold
 from koi import workflow as workflow_mod
 from koi import usage as usage_mod
 from koi.ops_brain import _brain_warnings, apply_brain, settle_brain, settled_pending  # noqa: F401  (re-exported)
-from koi.ops_cost import (CONFLICT_KINDS, PERIODS, _usd, brain_token_lines, conflict_lines, conflict_totals,  # noqa: F401  (re-exported)
-                          cost_text, period_start, ticket_cost_lines, usage_text)
+from koi.ops_cost import (CONFLICT_KINDS, PERIODS, conflict_totals, period_start,  # noqa: F401  (re-exported)
+                          usage_text)
 from koi.ops_status import (_STEP_ORDER, CUSTOM_ICON, STATUS_ICON, decision_text, decisions_text,  # noqa: F401  (re-exported)
                             merge_timing_text, resolution_text, show_text, status_text)
 from koi.plan_queue import plan_queue

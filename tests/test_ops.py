@@ -6,6 +6,7 @@ import sys
 
 import pytest
 
+from koi.views import cost as cost_view
 from koi import ops
 from koi.board import Board
 from koi.store import Store
@@ -167,11 +168,11 @@ def test_cost_text(env):
     rid = store.add_run(t.id, "programmer", "m")
     store.update_run(rid, cost_usd=1.25)
     for period in ("today", "week", "month"):
-        text = ops.cost_text(cfg, store, board, period)
+        text = cost_view.render(cost_view.data(cfg, store, board, period))
         assert "$1.25" in text and "programmer" in text
-    assert "Average per finished ticket: $1.25 over 1" in text
+    assert "$1.25 average over 1 done ticket(s)" in text
     with pytest.raises(ValueError):
-        ops.cost_text(cfg, store, board, "year")
+        cost_view.data(cfg, store, board, "year")
 
 
 def test_usage_text():
@@ -262,8 +263,9 @@ def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
     assert {k: v["count"] for k, v in tot.items()} == {"none": 1, "auto": 1, "resolver": 1, "programmer": 1}
     assert tot["resolver"]["cost"] == pytest.approx(0.10) and tot["programmer"]["cost"] == pytest.approx(0.50)
     assert tot["none"]["cost"] == 0 and tot["auto"]["cost"] == 0
-    text = ops.cost_text(cfg, store, board, "month")
-    assert "Merge conflicts" in text and "resolver" in text and "$   0.50" in text
+    text = cost_view.render(cost_view.data(cfg, store, board, "month"))
+    assert "MERGES, BY HOW CONFLICTS" in text and "resolver" in text and "$0.50" in text
+    assert "resolver 1 ($0.10), programmer 1 ($0.50)" in cost_view.phone(cost_view.data(cfg, store, board, "month"))
     assert "resolved by resolver, $0.10 in a.py, b.py" in ops.resolution_text(store.resolutions(ticket_id="T-003")[0])
     board.create("x")
     # a database from before this change (no new columns were needed) still opens
@@ -278,7 +280,7 @@ def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
 
 def test_cost_text_without_merges_has_no_conflict_section(env):
     cfg, store, board = env
-    assert "Merge conflicts" not in ops.cost_text(cfg, store, board, "month")
+    assert "MERGES" not in cost_view.render(cost_view.data(cfg, store, board, "month"))
 
 
 def test_create_goal_kind_bug_and_default_feature(env):
