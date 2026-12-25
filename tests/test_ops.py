@@ -49,6 +49,37 @@ def test_status_empty_board(env):
     assert "no open tickets" in ops.status_text(cfg, store, board, True)
 
 
+def test_status_without_a_usage_reading(env):
+    cfg, store, board = env
+    lines = ops.status_text(cfg, store, board, True).splitlines()
+    assert lines.count("usage ? · no reading yet") == 1
+    assert not any(ln.startswith(("session", "week", "today", "month")) for ln in lines)
+
+
+def test_status_shows_api_spend_with_the_state_of_koi_status(env):
+    from koi.views import status as status_view
+
+    cfg, store, board = env
+    cfg.billing.mode, cfg.billing.per_day_usd, cfg.billing.per_month_usd = "api", 2.0, 50.0
+    store.update_run(store.add_run("T-1", "programmer", "sonnet"), cost_usd=2.5)
+    lines = ops.status_text(cfg, store, board, True).splitlines()
+    assert "today $2.50 of $2.00 · stop" in lines and "month $2.50 of $50.00 · ok" in lines
+    assert not any(ln.startswith("usage") for ln in lines)
+    today, month = status_view.spend(cfg, store).splitlines()
+    assert "stop" in today and "$2.50 of $2.00" in today and "ok" in month and "$2.50 of $50.00" in month
+
+
+def test_status_names_a_broken_ticket_file_with_its_fix(env):
+    from koi.textfmt import plain
+
+    cfg, store, board = env
+    cfg.board_dir.mkdir(parents=True, exist_ok=True)
+    (cfg.board_dir / "T-900-broken.md").write_text("no header\n")
+    (bad,) = board.broken()
+    out = ops.status_text(cfg, store, board, True)
+    assert "✗ " in out and out.count(f"→ {plain(bad.hint)}") == 1
+
+
 def test_create_goal(env):
     _, _, board = env
     msg = ops.create_goal(board, " Add thing ", details="more", priority=2)

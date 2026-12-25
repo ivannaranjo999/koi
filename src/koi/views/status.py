@@ -105,9 +105,14 @@ def alerts(cfg, store) -> list[tuple[str, str, str]]:
     return out
 
 
+def broken_rows(broken) -> list[tuple[str, str, str]]:
+    """Ticket files koi cannot use, as rows like those of `alerts`."""
+    return [("failed", plain(b.describe()), plain(b.hint)) for b in broken]
+
+
 def problems(broken, mine: list, warned: list[tuple[str, str, str]]) -> str:
     """One line each, with its command; the command gets its own line where both do not fit."""
-    rows = [("failed", plain(b.describe()), f"fix: {plain(b.hint)}") for b in broken]
+    rows = [(s, text, f"fix: {fix}" if fix else "") for s, text, fix in broken_rows(broken)]
     rows += [("failed", plain(n.text), n.command) for n in mine if n.kind in PROBLEMS]
     rows += [(s, text, f"fix: {fix}" if fix else "") for s, text, fix in warned]
     limit, uni, out = textfmt.width(), textfmt.symbols(), []
@@ -137,15 +142,20 @@ def usage_bars(bars: list[dict]) -> str:
     return _bare(usage_view.status_rows(bars, dt.datetime.now(dt.timezone.utc), textfmt.symbols()), right=[2])
 
 
-def spend(cfg, store) -> str:
-    """API billing: the money of today and this month against its caps."""
+def spend_rows(cfg, store) -> list[tuple[str, float, float, str]]:
+    """API billing: (period, used, cap, state) of today and this month, for `koi status` and Telegram."""
     from koi.budget import ApiBudget
 
-    b, uni, rows = cfg.billing, textfmt.symbols(), []
-    for name, used, cap in zip(("today", "month"), ApiBudget(cfg, store).spent(), (b.per_day_usd, b.per_month_usd)):
-        rows.append((name, usage_view.bar(used / cap * 100 if cap else 100, None, uni), "stop" if used >= cap else "ok",
-                     f"${used:.2f} of ${cap:.2f}"))
-    return _bare(rows, right=[])
+    caps = (cfg.billing.per_day_usd, cfg.billing.per_month_usd)
+    return [(name, used, cap, "stop" if used >= cap else "ok")
+            for name, used, cap in zip(("today", "month"), ApiBudget(cfg, store).spent(), caps)]
+
+
+def spend(cfg, store) -> str:
+    """API billing: the money of today and this month against its caps."""
+    uni = textfmt.symbols()
+    return _bare([(name, usage_view.bar(used / cap * 100 if cap else 100, None, uni), state,
+                   f"${used:.2f} of ${cap:.2f}") for name, used, cap, state in spend_rows(cfg, store)], right=[])
 
 
 # ---------------------------------------------------------------- tickets

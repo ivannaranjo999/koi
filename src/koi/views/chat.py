@@ -52,7 +52,8 @@ def header(name: str, alive: bool, paused: dict | None, running: int, maximum: i
 def usage_lines(bars: list[dict], now: dt.datetime | None = None, unicode: bool = True) -> list[str]:
     """One line per window: `session 36% · slow · resets 04:09`."""
     rows = usage_view.status_rows(bars, now or dt.datetime.now(dt.timezone.utc), unicode)
-    return [flow([f"{name} {bar.split()[-1]}", state, resets], unicode)[0] for name, bar, _, state, resets in rows]
+    return [line for name, bar, _, state, resets in rows
+            for line in flow([f"{name} {bar.split()[-1]}", state, resets], unicode)]
 
 
 def usage_text(u, cfg=None) -> str:
@@ -63,17 +64,13 @@ def usage_text(u, cfg=None) -> str:
 
 
 def _spend(cfg, store) -> list[str]:
-    from koi.budget import ApiBudget
-
-    b = cfg.billing
-    return [f"{name} ${used:.2f} of ${cap:.2f} · {'stop' if used >= cap else 'ok'}"
-            for name, used, cap in zip(("today", "month"), ApiBudget(cfg, store).spent(),
-                                       (b.per_day_usd, b.per_month_usd))]
+    return [f"{name} ${used:.2f} of ${cap:.2f} · {state}"
+            for name, used, cap, state in status_view.spend_rows(cfg, store)]
 
 
-def _problems(cfg, store, board, mine: list) -> list[str]:
-    out = [f"{mark('failed')} {clip(plain(b.describe()), LINE - 2)}\n→ {plain(b.hint)}" for b in board.broken()]
-    for symbol, text, fix in status_view.alerts(cfg, store):
+def _problems(cfg, store, board) -> list[str]:
+    out = []
+    for symbol, text, fix in status_view.broken_rows(board.broken()) + status_view.alerts(cfg, store):
         out.append(f"{mark(symbol)} {clip(text, LINE - 2)}" + (f"\n→ {fix}" if fix else ""))
     return out
 
@@ -128,7 +125,7 @@ def status_text(cfg, store, board, running: bool, usage=None, gate_info=None, sp
         out.append(f"fewer agents: {info['word']}")
     if paused and paused["by"] == "you":
         out.append("→ /resume")
-    out += _problems(cfg, store, board, mine)
+    out += _problems(cfg, store, board)
     if claude:
         out += usage_lines(bars) or ["usage ? · no reading yet"]
     if cfg.billing.mode == "api":

@@ -36,7 +36,6 @@ PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 PERIODS = ("today", "week", "month")
 
 
-
 def decision_text(d: dict, ticket: bool = True, raw: bool = False) -> str:
     """One decision record as a plain sentence: `12-12 13:51 T-3 model: sonnet - why`. Shared by CLI, web and Telegram."""
     try:
