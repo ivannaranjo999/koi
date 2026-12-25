@@ -114,6 +114,15 @@ programmer 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail
 - `now.agents_used` counts agents only; `now.work` counts the rest.
 - `state.json` carries the same facts as `speed.held`; with several projects each number names its project.
 
+## Fair share between projects (T-519)
+
+When `max_agents_total` leaves one free slot and several projects have a ready ticket of equal bug flag, priority and
+place in their queue, the projects take the slot in turn: the one whose last start is longest ago goes first. A
+project that never started goes before any that did, and the registered order decides only between those. Bugs and
+priority still go first, and a project that cannot start (its own limit, paused, no ticket) does not hold up the others.
+The order of last starts lives in the supervisor's memory (`supervisor_parts/fairness.py`); after a restart it begins
+anew. Shell commands, other tools and fallback runs count as starts too. There is no setting for it.
+
 ## Adding a rule
 
 Where your rule holds or skips a start, call `self._hold(code, text, tid, clears_when=..., stage=...)` next to

@@ -19,6 +19,7 @@ MIXINS = {
     "scheduling": "SchedulingMixin",
     "state_file": "StateMixin",
     "restart": "RestartMixin",
+    "fairness": "FairnessMixin",
 }
 MOVED = {
     "state_file": "requests_dir state_path pid_path submit_request".split(),
