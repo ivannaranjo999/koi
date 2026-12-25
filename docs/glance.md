@@ -171,6 +171,14 @@ RECENT  2026-12-24 23:48  T-063  done x2
         2026-12-24 23:48  T-067  started x2
 ```
 
+With split ideas, `SPLIT` rows follow `NEXT`, one per idea with work left, closest to finished first (T-198). In place of a
+stage they say how many parts are done, then which part waits for a person:
+
+```text
+SPLIT  T-077  Knowledge sources for every agent          2 of 3 done  -
+       T-073  Dashboard redesign for phones and tablets  1 of 3 done  ! you: T-075
+```
+
 `YOU` shows at most 3 rows, then `+N more: koi todo`. What blocks most comes first; in place of a stage each row says
 what it blocks: `blocks T-023 +2` (other tickets or split parents), `blocks release +1` (the next release and one
 more), `blocks itself` or `blocks nothing` (T-188). A line without items is left out.
