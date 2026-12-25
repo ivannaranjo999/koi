@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.13.10 (2026-12-25)
 - Fixed: when a run used all its turns and left no handoff, koi copied the end of its transcript to the ticket and the next agent as it was. Secrets in it are now replaced by `***`: koi's own, those of MCP servers, values such as `..._TOKEN=` or `..._PASSWORD=` in an env dump, and passwords in URLs (T-284).
 
 ## v0.13.9 (2026-12-25)
