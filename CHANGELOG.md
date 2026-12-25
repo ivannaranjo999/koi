@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Internal: `yamledit.py` is split into `envedit.py` (.env text) and `filewrite.py` (atomic writes, backups), and the release rules of `release.py` moved to `release_decide.py`; the old modules re-export every name. No change in behaviour (T-514).
+- Internal: `supervisor.py` is split into `supervisor_parts/` (`scheduling.py`, `state_file.py`, `restart.py`); `supervisor` stays the module callers import. No change in behaviour (T-509).
 - Telegram's `/status`, `/usage`, `/digest` and `koi digest` answer in short lines, the fact first, then the number. `/status` shows state, agents, usage, what runs, how many wait for what and what needs you with its command; ticket lists, decisions, events and the full texts stay in `/show`, `/why` and `koi why` (T-492).
 
 ## v0.13.0 (2026-12-25)
