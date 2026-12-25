@@ -100,7 +100,7 @@ and the reason's own text. All server text goes in as text nodes.
 ## Which limit is named (T-410)
 
 `src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
-`limit_reasons.summary` picks the main one. `koi status` shows its short word; `koi ls --queue`, Telegram `/status`, the
+`limit_reasons.summary` picks the main one. `koi status` and Telegram's `/status` show its short word; `koi ls --queue`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
 `src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: planner 1/1,
 programmer 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
@@ -177,7 +177,7 @@ Times inside sentences in the API and in `koi ls --queue --json` are UTC timesta
 
 ## The speed sentence
 
-Whenever koi runs fewer agents than `max_parallel`, one short headline, `<what>. <when it ends>.` (at most about 80 characters, no nested parentheses), names the one thing that stops or slows koi: `Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`, `1 of 2 agents: 4 tickets wait for files in use.`, `3 of 5 agents: role limits, 5 tickets wait.` or `Paused by you.`. With several causes it names the one that ends last. At full speed it reads `Full speed: 2 of 2 agents.` (never empty); `No ready work` appears only when no ticket is ready. The wording lives in `src/koi/reason.py`, and `koi status`, `koi ls --queue`, `/api/queue`, `/api/overview` (`speed.text`), the dashboard's **why** parts and tooltips, and Telegram `/status` use it. `koi status` with several projects prints it once, after the projects, as `All projects: …`.
+Whenever koi runs fewer agents than `max_parallel`, one short headline, `<what>. <when it ends>.` (at most about 80 characters, no nested parentheses), names the one thing that stops or slows koi: `Paused: week usage over 90%. Resuming Tue 19:00.`, `1 of 2 agents: week usage ahead of pace. Full speed when it catches up.`, `1 of 2 agents: 4 tickets wait for files in use.`, `3 of 5 agents: role limits, 5 tickets wait.` or `Paused by you.`. With several causes it names the one that ends last. At full speed it reads `Full speed: 2 of 2 agents.` (never empty); `No ready work` appears only when no ticket is ready. The wording lives in `src/koi/reason.py`, and `koi status`, `koi ls --queue`, `/api/queue`, `/api/overview` (`speed.text`), the dashboard's **why** parts and tooltips use it; Telegram's `/status` shows the short word instead. `koi status` with several projects prints it once, after the projects, as `All projects: …`.
 
 - **Agent counts** cover the whole of koi: every project's `max_parallel` summed (projects on one subscription share its `max_parallel`), capped by `max_agents_total`. A limit on one project or one shared budget only takes that scope's slots away, so with two projects where one is paused by its API budget and the other runs 2 of 2, the detail reads `2 of 4 agents (limit 2)`, not `Pausing`; `max_agents_total` caps only the whole-koi number, so with a total of 3 it reads `2 of 3 agents (limit 2)`.
 - **The long sentence** (`speed.detail`) has the numbers, the other window (`also …`), the way back and the setting. The dashboard shows it under **why**, with the `koi config set …` command of each setting that changes it.

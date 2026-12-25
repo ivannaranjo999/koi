@@ -65,12 +65,11 @@ def surfaces(ctx, capsys):
             text = re.sub(r"^ +", "", you[1], flags=re.M) if you else ""
         out[name] = re.findall(r"^(?:Ticket:\s+)?(T-\d+)\b", text, re.M), text
     text = ops.status_text(cfg, store, board, running=True)
-    assert (f"Needs you ({len(rows)}):" in text) == bool(rows)
-    text = "\n".join(ln for ln in text.partition("Needs you (")[2].splitlines() if ln.startswith("  T-"))
-    out["telegram"] = re.findall(r"^  (T-\d+)", text, re.M), text
+    assert f"needs you {len(rows)}" in text
+    out["telegram"] = re.findall(r"^! (T-\d+)", text, re.M), text
     d = digest.build(cfg, store, board)
     out["digest"] = [r["id"] for r in d.needs_you], digest.render(d)
-    assert f"Needs you ({len(rows)}):" in digest.render(d)
+    assert f"needs you {len(rows)}" in digest.render(d)
     dash = get("/api/gates")["gates"] + get("/api/gates")["holds"] + get("/api/questions")["questions"] + get("/api/actions")["actions"]
     out["dashboard"] = [r["ticket"] for r in dash], json.dumps(dash)
     assert len(dash) == len(rows)
@@ -109,7 +108,7 @@ def test_the_telegram_command_works(cfg7):
     cfg, store, board, _ = cfg7
     t = board.create("Card", "", status="needs_human")
     board.update(t.id, log="needs human: uiux has questions: Which logo?")
-    assert f"  {t.id} [blocks only this ticket] uiux has questions: Which logo?  (/retry {t.id} your answer)" in ops.status_text(cfg, store, board, True)
+    assert f"! {t.id} uiux has questions: Which logo?\n→ /retry {t.id} your answer" in ops.status_text(cfg, store, board, True)
     TelegramBot(SimpleNamespace(cfg=cfg, store=store, board=board), [1], transport=None).handle(f"/retry {t.id} the blue one")
     assert "human note: the blue one" in board.get(t.id).body and needs.items(cfg, store, board.tickets()) == []
 

@@ -66,7 +66,7 @@ def test_every_surface_names_the_same_limit(cfg, monkeypatch):
     snap = _snap(e)
     assert snap["now"]["limit"]["text"] == short and snap["now"]["limit"]["detail"] == want
     assert _group(snap, "role_limit")["summary"] == want
-    assert short in ops.status_text(cfg, e.store, e.board, True, speed=_facts(e))
+    assert "fewer agents: role limit" in ops.status_text(cfg, e.store, e.board, True, speed=_facts(e))
     text = queue.render_text(snap)
     assert text.splitlines()[0] == "agents ###-- 3/5  waits: role limit"
     assert want not in text and "when a planner run ends / when a programmer run ends" in text  # setting: `koi why`

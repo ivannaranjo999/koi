@@ -59,7 +59,7 @@ The command for a held ticket depends on the reason. It is `koi retry T-3 --note
 
 `-v` prints each item in full, with one line on what to do. `--json` prints one list of `{kind, ticket, id, title, text, command, waits, blocks, blocks_tickets, blocks_release, todo, since, why, how, default}`; `kind` is `gate`, `hold`, `dropped`, `question`, `action`, `deploy`, `tools`, `data`, `fetch` or `rule`, and `waits` says whether work is held, `blocks` is the sentence above and `todo` what to do.
 
-`koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you show the same items with the same count. `koi status` says it in short in its YOU rows (`blocks T-166 +1`, `blocks release +1`, `blocks itself`, `blocks nothing`); failed deploys, data fetches and tool updates stand there as problems and block nothing. The digest prints the first three and how many more there are.
+`koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you show the same items with the same count. `koi status` says it in short in its YOU rows (`blocks T-166 +1`, `blocks release +1`, `blocks itself`, `blocks nothing`); failed deploys, data fetches and tool updates stand there as problems and block nothing. Telegram's `/status` lists the first five and the digest the first three, then how many more there are.
 
 #### Approval gates
 
@@ -130,7 +130,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 | `koi usage [--full]` | Your subscription windows as bars: used, time passed (the mark `\|` in the bar), pace (used minus passed), `ok` / `slow` / `stop`, and the reset time; a wide terminal also shows how many agents each window allows. `--full` adds Claude's own `/usage` text |
 | `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, the opus runs by cause (escalation, default, learned, fixed, other), merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. It also lists the damage per ticket and per model: reverts, later bugs, lines outside the plan, deleted tests, times sent back ([what counts](roles.md#damage-what-a-change-broke-besides-its-job)). `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. It ends the ticket numbers with a [pipeline comparison](#compare-pipelines) and says [how often the planner asks](#how-often-the-planner-asks). |
 | `koi models [--role R] [-a] [--json]` | The picks in short: model per role and size (`opus, not sonnet` when it differs from the configured model), thinking effort, why as a short word, success rate and judged runs (from 100 columns also a bar and the average cost), then suggested effort changes with their commands. `-a` shows every table with all rows: the picks with their full reason, then what `models.quality_bias` is expected to cost per week compared with `cost` (model before and after, cost per run and runs per week from the last 30 days; `~` = from runs of other sizes), then the learned scores (judged and total runs, success rate, damage in the good runs, average cost and tokens) and the damage per model; then success, sent-back runs, cost and tokens per thinking effort level with suggested changes; last, for the last 7 days, the newest escalated run per role with its reason and the opus runs by cause. The overhead report is `koi cost --overhead`. | |
-| `koi digest [--mark]` | Plain-text digest: tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also pushes it when it pauses for usage and daily after 08:00 local time. |
+| `koi digest [--mark]` | Digest in [short lines](glance-more.md#telegram): tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also pushes it when it pauses for usage and daily after 08:00 local time. |
 
 #### Compare pipelines
 
@@ -225,12 +225,12 @@ Messages koi sends by itself are one short line, the fact first, then the number
 
 | Command | What it does |
 |---|---|
-| `/status` | Board and state |
+| `/status` | State, agents, usage, what runs, what waits (a count per reason), what needs you ([short lines](glance-more.md#status-and-usage)) |
 | `/goal <text>` | Add an idea |
 | `/show T-3` | One ticket with its latest handoff |
 | `/retry T-3 [note]` · `/done T-3` | Send back to work, or close. `/done` refuses while the ticket has an open [approval gate](#approval-gates) |
 | `/pause [T-3]` · `/resume [T-3]` | Pause or resume koi or one ticket ([pausing a ticket stops its agent](#closing-or-pausing-a-ticket)) |
-| `/cost [today\|week\|month]` · `/usage` | Spend, usage |
+| `/cost [today\|week\|month]` · `/usage` | Spend; usage, one line per window |
 | `/digest` | The digest now (does not reset its period) |
 | `/release [X.Y.Z]` | Release now (same as `koi release`) |
 | `/stop` | Stop running agents and pause koi |

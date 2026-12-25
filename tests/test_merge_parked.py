@@ -35,7 +35,7 @@ def test_clean_ticket_merges_while_the_conflicted_one_waits(cfg, tmp_path):
     settle(e)
     assert e.board.get(later.id).status == "done"
     assert f"merged while {t.id} waits" in e.board.get(later.id).path.read_text()
-    assert "waiting for the conflict resolver" in ops.status_text(cfg, e.store, e.board, True)
+    assert "paused by you" in ops.status_text(cfg, e.store, e.board, True)
 
 
 def test_parked_ticket_retries_when_the_resolver_can_start(cfg, tmp_path):

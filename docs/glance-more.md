@@ -76,11 +76,36 @@ line ends with the project's name, except for messages about the machine or the 
 | speed | `■□ 1/2 · session pace · 36%, +23` |
 | health | `! disk 91% full` |
 
-Digest (the only message with more lines):
+Digest (the only message with more lines; `koi digest` prints the same). Every fact has one short line, a section
+without content is left out, `needs you` is always in the first line:
 
 ```text w80
-koi shop  ● 1/2   needs you 3
+koi shop  ● running 1/2   needs you 3
 done 4 · failed 0 · $3.10
-session 36% slow · week 3% ok
-! T-054 T-055 T-056
+session 36% slow · week 3% ok · week ~21% by reset
+! T-054 needs a decision
+→ koi retry T-054 --note "your answer"
+since 12-24 02:13, until 12-25 02:13
+```
+
+Then, when there is something to say: `koi resumes`, `merged:`, `unreleased`, `cost by role:`, `runs first:`, routines
+and ideas. `failed` counts tickets held because their runs failed. At most 3 needs and 8 rows per list, then `+N more`.
+
+### /status and /usage
+
+Answers to a command, so more than one line. Header, why fewer agents run (unless a usage line says it), problems,
+usage, what runs, what waits (a count per short word), what needs you with its command. Five rows per list, then
+`+N more`. No columns or bars: a phone uses a proportional font. The full text is in `/show` and `/why`.
+
+```text w80
+koi shop  ● running 1/2   needs you 1
+session 36% · slow · resets 04:09
+week 3% · ok · resets Thu
+▸ T-034 reviewer · Knowledge sources: agents read an Obsi...
+waiting:
+· usage 8
+· same files 2
+! T-054 which server?
+→ /retry T-054 your answer
+open tickets 60
 ```

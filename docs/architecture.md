@@ -1,6 +1,8 @@
 # Architecture: the engine modules
 
-`src/koi/engine.py` is the hub: `class Engine` with `__init__`, config reload, `tick`, state and shutdown, `role_for`/`_stage`/`_decide`, and `retry`. Everything else lives in mixins under `src/koi/engine_parts/` (they never import `koi.engine`; shared helpers are in `common.py`). Guideline: about 400 lines per hand-written source file (`engine.py` at most 500; `tests/test_layout_engine.py` checks both).
+`src/koi/engine.py` is the hub: `class Engine` with `__init__`, config reload, `tick`, state and shutdown, `role_for`/`_stage`/`_decide`, and `retry`. Everything else lives in mixins under `src/koi/engine_parts/` (they never import `koi.engine`; shared helpers are in `common.py`). Guideline: about 400 lines per hand-written source file (`engine.py` at most 500; `tests/test_layout_engine.py` checks both). `tests/test_file_sizes.py` fails when any tracked file of koi is over the default `code.max_file_lines` or `code.max_test_file_lines`.
+
+Where a module was split, callers keep importing the old module (`settings`, `config`, `supervisor`, `ops`, `gitops`, `doctor`, `brain`, `brainsplit`, `yamledit`, `release`), which re-exports the moved names.
 
 | path | purpose |
 | --- | --- |
@@ -17,6 +19,15 @@
 | `archscan.py`, `archtwins.py` | starting points for an architecture review, no AI: changed and growing files at a git revision and the capped markdown report; pairs of functions that look built twice (Python by syntax tree, JS/TS by name; pure). Hints only, nothing calls it yet |
 | `arch_review.py`, `engine_parts/architecture.py` | the weekly architecture review: when it is due or skipped, its stage, the one cleanup ticket (pure); `ArchitectureMixin` files the ticket, gives the run the scan and acts on the result |
 | `check_reuse.py` | when a passed full check still counts after branches moved, and the one file-overlap rule (git only, no engine import) |
+| `settings_schema.py`, `settings_sections.py`, `settings_registry.py`, `settings_values.py`, `settings_text.py` | behind `settings.py`: what a `Setting` is; the tables of settings (add one here); the registry and lookup; parsing, validation and scopes of values; values and the docs table as text |
+| `config_sections.py`, `config_builders.py`, `config_secrets.py`, `config_template.py` | behind `config.py`: the sections of a project yaml as dataclasses with defaults; building and checking the sections that need more; secret names, `.env` files and precedence (patch `_from_files` here); the yaml a new project starts from |
+| `supervisor_parts/` | mixins of `Supervisor` (they never import `koi.supervisor`): `scheduling.py` (which agents start across projects, the shared usage gate), `state_file.py` (`state.json`, paths and request files of `koi up`), `restart.py` (smoke test of koi's new code, then restart) |
+| `ops_status.py`, `ops_brain.py`, `ops_cost.py` | behind `ops.py`, which keeps the actions: texts about tickets; the brain steps when a ticket ends; the cost and usage texts |
+| `gitcore.py`, `gitworkspace.py`, `gitremote.py`, `gitmerge.py` | behind `gitops.py`, which keeps the history questions and `delete_branch`: run git, refs and trees; the scratch repo of a run; fetch, push and pull requests; merges |
+| `runner_doctor.py`, `project_doctor.py`, `skills_doctor.py` | `koi doctor` checks behind `doctor.py`: where runs happen (runner, image, parity, CI); a project's own data; the skills of each role |
+| `brain_rules.py`, `brain_log.py`, `brainparse.py` | behind `brain.py` and `brainsplit.py`: what a valid note is and how it is read; writing the append-only notes and the atomic write of notes; reading an oversize note for a split |
+| `envedit.py`, `filewrite.py` | behind `yamledit.py`: edits of `.env` text (no file access); atomic writes and config backups |
+| `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |
 | `engine_parts/common.py` | constants and pure helpers shared by Engine and the mixins |
 | `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |
 | `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool` |

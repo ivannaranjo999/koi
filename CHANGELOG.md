@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v0.13.1 (2026-12-25)
+
+- Internal: a test keeps every file of koi within the default size limits, and `docs/architecture.md` and `CLAUDE.md` name the modules of the splits. No change in behaviour (T-515).
+- Internal: `ops.py` is split: the ticket and decision texts are in `ops_status.py`, the brain steps when a ticket ends in `ops_brain.py`, the cost texts in `ops_cost.py`; `ops` re-exports every name. No change in behaviour (T-510).
+- Internal: `yamledit.py` is split into `envedit.py` (.env text) and `filewrite.py` (atomic writes, backups), and the release rules of `release.py` moved to `release_decide.py`; the old modules re-export every name. No change in behaviour (T-514).
+- Internal: `supervisor.py` is split into `supervisor_parts/` (`scheduling.py`, `state_file.py`, `restart.py`); `supervisor` stays the module callers import. No change in behaviour (T-509).
+- Telegram's `/status`, `/usage`, `/digest` and `koi digest` answer in short lines, the fact first, then the number. `/status` shows state, agents, usage, what runs, how many wait for what and what needs you with its command; ticket lists, decisions, events and the full texts stay in `/show`, `/why` and `koi why` (T-492).
+
 ## v0.13.0 (2026-12-25)
 
 - T-512: `doctor.py` is split into `runner_doctor.py`, `project_doctor.py` and `skills_doctor.py`; no behaviour change.

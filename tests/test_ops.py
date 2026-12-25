@@ -1,5 +1,9 @@
 """Operator commands in koi.ops: plain strings, no printing."""
 
+import os
+import subprocess
+import sys
+
 import pytest
 
 from koi import ops
@@ -12,20 +16,72 @@ def env(cfg):
     return cfg, Store(cfg.db_path), Board(cfg.board_dir)
 
 
-def test_status_hides_done_unless_all(env):
+def test_status_is_short_lines_with_counts(env):
     cfg, store, board = env
     board.create("Open one")
-    d = board.create("Finished one", status="done")
-    text = ops.status_text(cfg, store, board, running=True)
-    assert "Open one" in text and "Finished one" not in text
-    assert "running" in text.splitlines()[0]
-    assert d.id in ops.status_text(cfg, store, board, running=False, all_tickets=True)
-    assert "stopped" in ops.status_text(cfg, store, board, running=False).splitlines()[0]
+    board.create("Finished one", status="done")
+    lines = ops.status_text(cfg, store, board, running=True).splitlines()
+    assert lines[0] == "koi test  ● running 0/2   needs you 0" and lines[-1] == "open tickets 1"
+    assert "Finished one" not in "\n".join(lines) and all(len(ln) <= 60 for ln in lines)
+    assert ops.status_text(cfg, store, board, running=False).startswith("koi test  ‖ stopped 0/2")
+
+
+def test_status_groups_what_waits_and_lists_what_runs(env):
+    import json
+
+    cfg, store, board = env
+    run = board.create("Running one", status="in_progress")
+    waits = [board.create(f"w{i}", status="planned").id for i in range(3)]
+    entries = [{"id": i, "reasons": [{"code": "same_files"}]} for i in waits]
+    store.set("queue", json.dumps({"running": [{"id": run.id, "role": "programmer"}],
+                                   "waiting": [{"code": "same_files", "entries": entries}]}))
+    out = ops.status_text(cfg, store, board, running=True)
+    assert f"▸ {run.id} programmer · Running one" in out and "waiting:\n· same files 3" in out
+    assert "▸" not in ops.status_text(cfg, store, board, running=False)
+
+
+def test_status_caps_the_needs_list(env):
+    cfg, store, board = env
+    for i in range(9):
+        board.create(f"t{i}", status="needs_human")
+    out = ops.status_text(cfg, store, board, running=True)
+    assert out.count("\n! T-") == 5 and "+4 more: koi todo" in out
 
 
 def test_status_empty_board(env):
     cfg, store, board = env
     assert "no open tickets" in ops.status_text(cfg, store, board, True)
+
+
+def test_status_without_a_usage_reading(env):
+    cfg, store, board = env
+    lines = ops.status_text(cfg, store, board, True).splitlines()
+    assert lines.count("usage ? · no reading yet") == 1
+    assert not any(ln.startswith(("session", "week", "today", "month")) for ln in lines)
+
+
+def test_status_shows_api_spend_with_the_state_of_koi_status(env):
+    from koi.views import status as status_view
+
+    cfg, store, board = env
+    cfg.billing.mode, cfg.billing.per_day_usd, cfg.billing.per_month_usd = "api", 2.0, 50.0
+    store.update_run(store.add_run("T-1", "programmer", "sonnet"), cost_usd=2.5)
+    lines = ops.status_text(cfg, store, board, True).splitlines()
+    assert "today $2.50 of $2.00 · stop" in lines and "month $2.50 of $50.00 · ok" in lines
+    assert not any(ln.startswith("usage") for ln in lines)
+    today, month = status_view.spend(cfg, store).splitlines()
+    assert "stop" in today and "$2.50 of $2.00" in today and "ok" in month and "$2.50 of $50.00" in month
+
+
+def test_status_names_a_broken_ticket_file_with_its_fix(env):
+    from koi.textfmt import plain
+
+    cfg, store, board = env
+    cfg.board_dir.mkdir(parents=True, exist_ok=True)
+    (cfg.board_dir / "T-900-broken.md").write_text("no header\n")
+    (bad,) = board.broken()
+    out = ops.status_text(cfg, store, board, True)
+    assert "✗ " in out and out.count(f"→ {plain(bad.hint)}") == 1
 
 
 def test_create_goal(env):
@@ -119,21 +175,15 @@ def test_cost_text(env):
 
 
 def test_usage_text():
-    class U:
-        raw = "Session 10%\n\nWhat's contributing\nstuff"
-        windows = []  # a real Usage has them; none here means no window lacks a reset
+    import datetime as dt
 
-    assert ops.usage_text(U()) == "Session 10%"
-    assert "stuff" in ops.usage_text(U(), full=True)
+    from koi import usage as usage_mod
+
+    soon = dt.datetime.now(dt.timezone.utc) + dt.timedelta(hours=1)
+    out = ops.usage_text(usage_mod.Usage(session=usage_mod.Window(10, soon), subscription=True))
+    assert out.startswith("session 10% · ") and len(out.splitlines()) == 1
     assert "Could not read" in ops.usage_text(None)
 
-
-def test_status_shows_complexity_and_risk(env):
-    cfg, store, board = env
-    board.create("Plain", complexity="small")
-    board.create("Scary", complexity="medium", risk="sensitive")
-    text = ops.status_text(cfg, store, board, running=True)
-    assert "Plain (small)" in text and "Scary (medium, sensitive)" in text
 
 
 def test_two_programmer_conflicts_do_not_double_count(env):
@@ -216,8 +266,6 @@ def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
     assert "Merge conflicts" in text and "resolver" in text and "$   0.50" in text
     assert "resolved by resolver, $0.10 in a.py, b.py" in ops.resolution_text(store.resolutions(ticket_id="T-003")[0])
     board.create("x")
-    status = ops.status_text(cfg, store, board, running=True)
-    assert "merges: none 1, auto 1, resolver 1 ($0.10), programmer 1 ($0.50)" in status
     # a database from before this change (no new columns were needed) still opens
     old = tmp_path / "old.db"
     c = sqlite3.connect(old)
@@ -250,50 +298,42 @@ def test_set_kind_marks_bug_and_logs(env):
     assert got.kind == "bug" and "human: kind -> bug" in got.body
 
 
-def test_status_shows_split_summary(env):
-    cfg, store, board = env
-    p = board.create("Big goal", status="split")
-    board.create("Part one", status="done", parent=p.id)
-    board.create("Part two", parent=p.id)
-    text = ops.status_text(cfg, store, board, running=True)
-    assert "split into " in text and ", 1 of 2 done" in text
-
-
-def test_status_shows_usage_line_when_a_window_has_no_reset(env):
+def test_status_says_reset_unknown(env):
     from koi import usage as usage_mod
 
     cfg, store, board = env
     u = usage_mod.Usage(session=usage_mod.Window(40, None), subscription=True)
-    lines = ops.status_text(cfg, store, board, True, usage=u).splitlines()
-    assert "  usage: session 40% (reset time unknown)" in lines
+    assert "session 40% · slow · reset unknown" in ops.status_text(cfg, store, board, True, usage=u).splitlines()
 
 
-def test_status_has_no_usage_line_when_every_reset_is_known(env):
-    import datetime as dt
-
-    from koi import usage as usage_mod
-
-    cfg, store, board = env
-    when = dt.datetime(2026, 12, 8, 15, 10, tzinfo=dt.timezone.utc)
-    u = usage_mod.Usage(session=usage_mod.Window(40, when))
-    assert "usage:" not in ops.status_text(cfg, store, board, True, usage=u)
-    assert "usage:" not in ops.status_text(cfg, store, board, True)
-
-
-def test_status_gate_line_right_after_header(env):
+def test_status_says_why_fewer_agents_run(env):
     cfg, store, board = env
     gi = {"kind": "slow_band", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: usage high",
           "setting": "billing.slow_band", "resume_at": None, "window": "week", "line": 90}
     lines = ops.status_text(cfg, store, board, True, gate_info=gi).splitlines()
-    assert lines[1].strip() == "0 of 3 agents: week usage near the 90% line. Full speed after it resets."
-    full = ops.status_text(cfg, store, board, True, gate_info={**gi, "allowed": 3, "kind": "full"})
-    assert "Usage line" not in full and "Usage line" not in ops.status_text(cfg, store, board, True)
-    assert full.splitlines()[1].strip().startswith("0 of 3 agents: no ready work")  # T-299: never silent
+    assert lines[1] == "fewer agents: usage line"
+    assert "fewer agents" not in ops.status_text(cfg, store, board, True)
 
 
-def test_status_text_show_speed_false_and_all_projects_line(cfg):
-    store, board = Store(cfg.db_path), Board(cfg.board_dir)
-    sp = {"running": 4, "max": 4}
-    assert "Full speed: 4 of 4 agents." in ops.status_text(cfg, store, board, running=True, speed=sp)
-    assert "Full speed" not in ops.status_text(cfg, store, board, running=True, speed=sp, show_speed=False)
-    assert ops.all_projects_speed(None, sp) == "Full speed: 4 of 4 agents."
+@pytest.mark.parametrize("states, said", [(("?", "ok"), True), (("slow", "ok"), False), (("stop", "?"), False)])
+def test_status_and_koi_status_agree_when_a_window_explains_fewer_agents(env, states, said):
+    from koi.views import status as status_view
+
+    cfg, store, board = env
+    gi = {"kind": "slow_band", "allowed": 1, "max": 3, "message": "Slowed to 1 of 3 agents: usage high",
+          "setting": "billing.slow_band", "resume_at": None, "window": "week", "line": 90}
+    windows = [{"name": n, "pct": None if s == "?" else 50, "resets": None, "state": s}
+               for n, s in zip(("session", "week"), states)]
+    speed = {"windows": windows}
+    chat = ops.status_text(cfg, store, board, True, gate_info=gi, speed=speed)
+    info = status_view.speed_of(cfg, [], gi, speed, None)
+    top = status_view.header(cfg.name, True, None, info, status_view.bars_of(cfg, None, speed), 0)
+    assert ("fewer agents: usage line" in chat, "usage line" in top) == (said, said)
+
+
+@pytest.mark.parametrize("module", ["ops_status", "ops_brain", "ops_cost", "ops"])
+def test_ops_modules_import_on_their_own(module):
+    """The engine imports ops, so a new import at the top of one of its parts can close a cycle."""
+    r = subprocess.run([sys.executable, "-c", f"import koi.{module}"], capture_output=True, text=True,
+                       env={**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)})
+    assert r.returncode == 0, r.stderr
