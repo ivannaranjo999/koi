@@ -54,6 +54,16 @@ class VerdictsMixin:
         else:
             self.publish(self.board.get(t.id))
 
+    def _count_to_limit(self, t: Ticket, log: str, **count: Any) -> Ticket:
+        """Write a count that reached its limit. A later write moves the ticket, so the run being finished notes the new
+        count as its own: after a kill in between koi goes on from there (T-517)."""
+        def write() -> None:
+            self.board.update(t.id, log=log, **count)
+            if self._finishing:
+                self._finishing.expect(count)
+        self._once(f"limit {t.id}", write)
+        return self.board.get(t.id)
+
     def _reject(self, t: Ticket, role: str, why: str, kind: str = "code", by_run: bool = True) -> None:
         """A stage failed its check: follow `on_fail`. `by_run=False`: koi itself found it, not the last run of `role`. Back to a coding stage is a bounce (limit: limits.max_bounces,
         then re-plan); any other loop counts against the stage's `max_loops` (then needs_human)."""
@@ -67,11 +77,10 @@ class VerdictsMixin:
             self._bounce(t, why, kind=kind, target=target, by=role if by_run else None)
             return
         loops = dict(t.meta.get("loops") or {})
-        n = int(loops.get(stage.id) or 0) + 1
+        n = self._once(f"count {t.id}", lambda: int(loops.get(stage.id) or 0) + 1)
         loops[stage.id] = n
         if stage.max_loops and n > stage.max_loops:
-            self.board.update(t.id, loops=loops, log=f"{why} ({n}x)")
-            self._needs_human(self.board.get(t.id), f"{why}; looped {stage.max_loops}x through {stage.id}")
+            self._needs_human(self._count_to_limit(t, f"{why} ({n}x)", loops=loops), f"{why}; looped {stage.max_loops}x through {stage.id}")
             return
         self.board.update(t.id, status=target, loops=loops, attempts=0, log=f"{why}, back to {target} ({n}/{stage.max_loops or 'unlimited'})")
 
@@ -94,14 +103,13 @@ class VerdictsMixin:
                 by: str | None = None) -> None:
         """`by`: the role whose run rejected the work; it is recorded so an escalation can name it."""
         self._judge(t.id, BUILD_ROLES, 0)
-        bounces = int(t.meta.get("bounces") or 0) + 1
+        bounces = self._once(f"count {t.id}", lambda: int(t.meta.get("bounces") or 0) + 1)
         extra: dict = {}
         if kind == "docs":  # still a bounce, but it does not escalate the tier past medium
             extra["docs_bounces"] = int(t.meta.get("docs_bounces") or 0) + 1
             why = f"{why} (docs only)"
         if bounces >= self.cfg.limits.max_bounces:
-            self.board.update(t.id, bounces=bounces, log=f"{why} ({bounces}x)", **extra)
-            self._replan(self.board.get(t.id), f"{why}, {bounces} times in a row",
+            self._replan(self._count_to_limit(t, f"{why} ({bounces}x)", bounces=bounces, **extra), f"{why}, {bounces} times in a row",
                          floor_role=build_role(t, self.cfg.workflow))
         else:
             self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {build_role(t, self.cfg.workflow)}")
@@ -156,14 +164,14 @@ class VerdictsMixin:
     def _fail(self, t: Ticket, role: str, reason: str) -> None:
         self._judge(t.id, role, 0)
         t = self.board.get(t.id)
-        attempts = int(t.meta.get("attempts") or 0) + 1
+        attempts = self._once(f"count {t.id}", lambda: int(t.meta.get("attempts") or 0) + 1)
         self.board.update(t.id, last_failure=str(reason)[:200])
         if attempts >= self.cfg.limits.max_attempts:
-            self.board.update(t.id, attempts=attempts, log=f"{role} failed: {reason}")
+            t = self._count_to_limit(t, f"{role} failed: {reason}", attempts=attempts)
             if role in PLAN_ROLES:  # nobody plans for them
-                self._needs_human(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
+                self._needs_human(t, f"{role} failed {attempts} times; last: {reason}")
             else:
-                self._replan(self.board.get(t.id), f"{role} failed {attempts} times; last: {reason}")
+                self._replan(t, f"{role} failed {attempts} times; last: {reason}")
         else:
             self.board.update(t.id, attempts=attempts, log=f"{role} failed ({reason}); retrying")
             t = self.board.get(t.id)

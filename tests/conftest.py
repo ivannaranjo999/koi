@@ -102,7 +102,11 @@ def git(*args, cwd):
 
 @pytest.fixture
 def repo(tmp_path) -> Path:
-    r = tmp_path / "repo"
+    return make_repo(tmp_path)
+
+
+def make_repo(folder: Path) -> Path:
+    r = folder / "repo"
     r.mkdir()
     git("init", "-q", "-b", "main", cwd=r)
     git("config", "user.name", "t", cwd=r)
@@ -115,7 +119,17 @@ def repo(tmp_path) -> Path:
 
 @pytest.fixture
 def cfg(tmp_path, repo) -> Config:
-    c = Config(name="test", repo=repo, dir=tmp_path / "proj")
+    return make_config(tmp_path, repo)
+
+
+@pytest.fixture
+def project():
+    """Makes a whole project (repository and config) in a folder, for tests that compare two."""
+    return lambda folder: make_config(folder, make_repo(folder))
+
+
+def make_config(folder: Path, repo: Path) -> Config:
+    c = Config(name="test", repo=repo, dir=folder / "proj")
     c.dir.mkdir()
     c.git.push = False
     c.sweep.enabled = False  # sweeps and the solo lane are on by default; tests opt in

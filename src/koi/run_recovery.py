@@ -64,6 +64,12 @@ class Finishing:
             self._save()
         return self.data["steps"][step]
 
+    def expect(self, count: dict[str, Any]) -> None:
+        """koi wrote these fields itself but has not moved the ticket on yet: they are no reason to drop the run. Only
+        these: a person may have changed others."""
+        self.data["flow"].update({k: v or None for k, v in count.items() if k in _SAME})
+        self._save()
+
     def handoff(self, tid: str, role: str, text: str) -> Path | None:
         """The same handoff, when an earlier try already wrote it (`Board.handoff_twin`)."""
         if not self.again or tid != self.tid:

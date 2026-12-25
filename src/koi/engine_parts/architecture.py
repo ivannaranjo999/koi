@@ -98,11 +98,13 @@ class ArchitectureMixin:
             merged = workdir / "out" / "cleanup.md"
             merged.write_text(render(meta, body))
             tid = self._import_tickets(self.board.get(t.id), [merged])[0]
-            self.board.update(tid, priority=meta["priority"],  # not the review's, which a person may have changed
-                              log=f"architect: cleanup of the review {t.id} (run {run_id})")
+            self._once("cleanup", lambda: self.board.update(
+                tid, priority=meta["priority"],  # not the review's, which a person may have changed
+                log=f"architect: cleanup of the review {t.id} (run {run_id})") and None)
             if extra:
-                self.store.event(arch_review.NAME, f"{extra} more ticket file(s) added to {tid} as further findings: "
-                                 "a review files one ticket", t.id)
+                self._once("extra", lambda: self.store.event(
+                    arch_review.NAME, f"{extra} more ticket file(s) added to {tid} as further findings: "
+                    "a review files one ticket", t.id))
             self.board.update(t.id, status="split", attempts=0, log=f"architect: filed the cleanup ticket {tid}")
             why = f"filed one cleanup ticket, {tid}"
         else:

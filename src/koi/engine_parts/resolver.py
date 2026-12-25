@@ -294,17 +294,17 @@ class ResolverMixin:
         try:
             extra = conflicts.extra_changes(ws, state["pre"])
             diff = gitops.git("show", "--cc", "--format=", "HEAD", cwd=ws, check=False)[-20000:]
-            self._save_resolution(t, ws, "resolver", files, base_ids,
-                                  f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
-                                  f"tries={tries + 1} extra={'yes' if extra else 'no'}")
+            self._once("resolution", lambda: self._save_resolution(
+                t, ws, "resolver", files, base_ids, f"run={run['id']} model={run['model']} cost=${stats.cost_usd:.2f} "
+                f"tries={tries + 1} extra={'yes' if extra else 'no'}"))
         except gitops.GitError as e:
             self.store.set(key, json.dumps({"tries": tries}))
             self.notify(f"{t.id}: could not save the solved conflict, will retry: {e}", t.id, kind="error")
             return
-        self.store.set(key, json.dumps({"tries": tries, "files": files}))
         if extra:
-            self._note_resolution_extra(t.id, {"extra": extra, "diff": diff, "base_ids": base_ids},
-                                        gitops.git("rev-parse", "HEAD", cwd=ws))
+            self._once("extra", lambda: self._note_resolution_extra(
+                t.id, {"extra": extra, "diff": diff, "base_ids": base_ids}, gitops.git("rev-parse", "HEAD", cwd=ws)))
+        self.store.set(key, json.dumps({"tries": tries, "files": files}))  # last: without `run` it is not processed again
         self.merge(self.board.get(str(state.get("trigger") or t.id)))
 
     def _note_resolution_extra(self, tid: str, r: dict, sha: str) -> None:

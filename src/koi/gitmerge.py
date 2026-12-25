@@ -114,9 +114,11 @@ def save_resolution(host: Path, ws: Path, branch: str, remote: str | None) -> No
     conflict), and push it when the branch is already on the remote. Raises when the branch moved meanwhile."""
     gitcore.git("fetch", "-q", str(ws), "+HEAD:refs/koi/update", cwd=host)
     try:
-        if gitcore.git("rev-parse", f"refs/heads/{branch}", cwd=host) != gitcore.git("rev-parse", "HEAD^2", cwd=ws):
-            raise gitcore.GitError(f"{branch} moved while its merge conflict was being solved")
-        advance_local_branch(host, branch, "refs/koi/update")
+        tip = gitcore.git("rev-parse", f"refs/heads/{branch}", cwd=host)
+        if tip != gitcore.git("rev-parse", "HEAD", cwd=ws):  # else already saved, before koi was killed
+            if tip != gitcore.git("rev-parse", "HEAD^2", cwd=ws):
+                raise gitcore.GitError(f"{branch} moved while its merge conflict was being solved")
+            advance_local_branch(host, branch, "refs/koi/update")
     finally:
         gitcore.git("update-ref", "-d", "refs/koi/update", cwd=host, check=False)
     if remote and gitcore.ref_exists(host, f"refs/remotes/{remote}/{branch}"):
