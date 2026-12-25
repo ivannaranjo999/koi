@@ -255,6 +255,7 @@ def ticket_detail(name: str, tid: str) -> dict:
     # Each part degrades to an empty value and a warning: the dashboard may not see the repo (Docker mounts ~/.koi only).
     return {**ticket_row(t, store, active, waiting, board.split_summary(t, tickets), cfg.workflow,
                           max_resolver=cfg.limits.max_resolver_runs, work=work.get(t.id), wait=waits.get(t.id)), "text": t.text(), "blocked": blocked_info(t),
+            "split_sentence": split_groups.sentence(board.children(t.id, tickets)) if t.status == "split" else "",
             "questions": _part(warnings, "questions", lambda: question_rows(name, t), []),
             "gate": _part(warnings, "gate", lambda: gate_row(name, t), None),
             **({"requested_by": t.requested_by} if t.requested_by else {}),  # key only when set (T-142)

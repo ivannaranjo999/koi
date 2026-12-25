@@ -1,8 +1,8 @@
 """Split ideas as groups: a parent in status `split` with its parts and how far they are (T-198).
 
-Pure, one source for the dashboard's Split column, the SPLIT rows of `koi status`, the `koi show` card and
-`Board.split_summary`. A part counts as done when nobody works on it any more (done or dropped), the rule by which the
-engine closes the parent."""
+Pure, one source for the dashboard's Split column, the SPLIT rows of `koi status`, the `koi show` card, the
+dashboard's ticket view and `Board.split_summary`. A part counts as done when nobody works on it any more (done or
+dropped), the rule by which the engine closes the parent."""
 
 from __future__ import annotations
 
@@ -29,6 +29,12 @@ def summary_text(parts: list[Ticket]) -> str:
 def state_text(parts: list[Ticket]) -> str:
     """`its parts, 1 of 2 done`: what a split ticket waits for; without parts there is only the summary."""
     return f"its parts, {progress_text(parts)}" if parts else summary_text(parts)
+
+
+def sentence(parts: list[Ticket]) -> str:
+    """`Split into smaller tickets (1 of 2 done): it is done when they are.`: where a split ticket is, for its view on
+    the dashboard."""
+    return f"Split into smaller tickets ({progress_text(parts)}): it is done when they are."
 
 
 def asks(t: Ticket) -> bool:

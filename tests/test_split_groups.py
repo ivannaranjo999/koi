@@ -43,6 +43,8 @@ def test_every_text_about_progress_has_the_same_wording(board):
     assert split_groups.progress_text(kids) == "1 of 2 done"
     assert split_groups.state_text(kids) == "its parts, 1 of 2 done"
     assert board.split_summary(board.get(pid)) == split_groups.summary_text(kids) == f"split into {ids}, 1 of 2 done"
+    assert split_groups.sentence(kids) == "Split into smaller tickets (1 of 2 done): it is done when they are."
+    assert split_groups.sentence([]) == "Split into smaller tickets (no parts found): it is done when they are."
     empty = board.get(split(board, "no parts"))
     assert board.split_summary(empty) == split_groups.state_text([]) == "split, no parts found"
 
@@ -74,6 +76,16 @@ def test_the_board_api_sends_groups_and_parents(cfg, board, monkeypatch):
     data = api_board.project_detail(cfg.name)
     assert [(g["id"], g["text"], g["done"], g["total"]) for g in data["groups"]] == [(pid, "1 of 2 done", 1, 2)]
     assert [t["parent"] for t in data["tickets"] if t["status"] == "planned"] == [pid]
+
+
+def test_the_ticket_view_shows_the_sentence_of_the_server(cfg, board, monkeypatch):
+    monkeypatch.setattr(api_board.common, "load_project", lambda name: cfg)
+    pid = split(board, "idea", "done", "planned")
+    kids = board.children(pid)
+    assert api_board.ticket_detail(cfg.name, pid)["split_sentence"] == split_groups.sentence(kids)
+    assert api_board.ticket_detail(cfg.name, kids[1].id)["split_sentence"] == ""
+    script = (assets.JS_DIR / "ticket.js").read_text()
+    assert "[t.split_sentence]" in script and "Split into" not in script  # rendered, not built again
 
 
 def test_status_has_one_line_per_group(cfg, board):
