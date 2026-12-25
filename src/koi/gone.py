@@ -22,7 +22,7 @@ def drop(sup) -> None:
         reason = why(name, e.cfg.repo)
         if reason is None:
             continue
-        for step in (lambda e=e: [e.runner.stop(r["handle"]) for r in e.store.active_runs()], e.shutdown):
+        for step in (lambda e=e: [e.runner.stop(r["handle"]) for r in e.store.active_runs() if r["handle"]], e.shutdown):
             try:
                 step()
             except Exception as err:

@@ -227,8 +227,7 @@ def test_top_tier_and_escalate_off_unchanged(cfg):
 def _stall(e, t, role, model):
     from pathlib import Path
     out = Path(e.cfg.repo) / "nonexistent-out"
-    run = {"id": 1, "model": model}
-    e.store.add_run(t.id, role, model)
+    run = e.store.run(e.store.add_run(t.id, role, model))
     return e._out_of_turns(t, role, run, type("S", (), {"cost_usd": 0.0})(), out, Path("/nonexistent"), out / "handoff.md")
 
 

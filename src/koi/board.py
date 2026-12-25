@@ -318,6 +318,7 @@ class Board:
         return t
 
     keep_status = None  # optional callback(ticket) -> True: koi must not move it now (see `Engine._holding_person`)
+    handoff_twin = None  # optional callback(tid, role, text) -> the same handoff, when koi wrote it before it was killed
     observer = None  # optional callback(kind, ticket, changes); never allowed to break a board write
 
     def _observed(self, kind: str, t: "Ticket", changes: dict) -> None:
@@ -370,6 +371,8 @@ class Board:
         return t
 
     def add_handoff(self, tid: str, role: str, text: str) -> Path:
+        if self.handoff_twin is not None and (twin := self.handoff_twin(tid, role, text)):
+            return twin
         folder = self.handoffs_dir / normalize_id(tid)
         folder.mkdir(parents=True, exist_ok=True)
         n = len(list(folder.glob("*.md"))) + 1

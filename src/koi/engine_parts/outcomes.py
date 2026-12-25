@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, gitops, house_rules
+from koi import codesize, executors, gitops, house_rules, run_recovery
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -31,7 +31,8 @@ class OutcomesMixin:
             extra["plan_touches"] = list(extra["touches"])  # a new plan replaces the one from before a builder's run
         if result.get("hotfix") is True and not self.board.get(t.id).meta.get("branch"):
             extra["hotfix"] = True  # a branch already cut from the work branch cannot switch lanes
-        self._decide("split", "single", str(t.meta.get("split_reason") or "") or "single ticket", t.id)
+        self._once("single", lambda: self._decide(
+            "split", "single", str(t.meta.get("split_reason") or "") or "single ticket", t.id))
         then_note = f" then {', '.join(then_roles)}" if then_roles else ""
         self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
                           complexity=complexity, **extra,
@@ -83,13 +84,15 @@ class OutcomesMixin:
             no_proof = meta.get("no_proof")
             if isinstance(no_proof, str) and no_proof.strip():
                 extra["no_proof"] = " ".join(no_proof.split())[:300]
-            nt = self.board.create(
-                str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
+            title = str(meta.get("title") or f"Part of {parent.id}")
+            made = self._finishing and self._finishing.child(parent.id, title)  # koi was killed during the split
+            nt = made or self.board.create(
+                title, body, status="planned", role=role,
                 priority=prio, parent=parent.id,
                 depends_on=list(parent.depends_on), complexity=complexity, kind=kind, **extra,
             )
             if note:
-                self.board.update(nt.id, log=note)
+                self._once(f"note {nt.id}", lambda: self.board.update(nt.id, log=note) and None)
             mapping[key] = nt.id
         for key, meta, _ in pending:
             deps = meta.get("depends_on") or []
@@ -156,11 +159,11 @@ class OutcomesMixin:
                 f"Check the branch and the earlier handoffs, then carry on. Last steps of its transcript:\n\n"
                 f"```\n{tail}\n```\n"))
         self.store.update_run(run["id"], status="finished", outcome="max_turns_continue")
-        self.store.event("run_finished", f"{role} run {run['id']}: max_turns_continue (${stats.cost_usd:.2f})", tid)
-        self.board.update(tid, continuations=n + 1, stalled=stalled, last_handoff_hash=digest or t.meta.get("last_handoff_hash") or "",
+        run_recovery.finished_event(self, run, "max_turns_continue", stats)
+        floors = {"min_tiers": up[0], "min_tier": "", "floor_why": up[1]} if up else {}
+        self.board.update(tid, continuations=n + 1, stalled=stalled, **floors, last_handoff_hash=digest or t.meta.get("last_handoff_hash") or "",
                           log=f"{role}: run {run['id']} out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})")
         if up:
-            self.board.update(tid, min_tiers=up[0], min_tier="", floor_why=up[1])
             self._decide("continue", f"out of turns without progress -> escalated to {up[2]}",
                          f"{role} run {run['id']} used all its turns without progress on {up[3]}; "
                          f"the next run uses {up[2]}", tid, {"role": role})
@@ -201,23 +204,24 @@ class OutcomesMixin:
         if count == 0:
             self._fail(t, role, "finished without any commits")
             return
-        self._collect_proof(t, role, run_id, workdir / "out", result)
-        if not self._damage_gate(t, role, run_id, base, branch, result):
+        self._once("proof", lambda: self._collect_proof(t, role, run_id, workdir / "out", result))
+        if not self._once("damage", lambda: self._damage_gate(t, role, run_id, base, branch, result)):
             return
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]
-            self._decay_floor(t, t.role)
+            self._once("floor", lambda: self._decay_floor(t, t.role))
             self.board.update(t.id, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{role}: {count} commit(s) on {branch}, {nxt} continues")
             return
-        if not self._proof_gate(t, role):
+        if not self._once("proof_gate", lambda: self._proof_gate(t, role)):  # passing it resets what it counts
             return
-        self._size_check(t, base, branch)
+        self._once("size", lambda: self._size_check(t, base, branch))
         skip = self._solo_skip(t)
         if skip:
-            self._decide("lane", "solo", f"small, normal-risk ticket on the solo lane: reviewer skipped "
-                         f"(lane.solo_review={self.cfg.lane.solo_review})", t.id)
+            self._once("lane", lambda: self._decide(
+                "lane", "solo", f"small, normal-risk ticket on the solo lane: reviewer skipped "
+                f"(lane.solo_review={self.cfg.lane.solo_review})", t.id))
             self._pass(t, role, f"{role}: {count} commit(s) on {branch}, solo lane: no review", target=skip)
             return
         self._pass(t, role, f"{role}: {count} commit(s) on {branch}", to_label="to review")
@@ -261,7 +265,7 @@ class OutcomesMixin:
 
     def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
         if result.get("verdict") == "pass":
-            if not self._start_check(t):
+            if not self._once("check", lambda: self._start_check(t)):
                 self._pass(t, "tester", "tester: passed")
         else:
             self._judge(t.id, "reviewer", 0)  # the reviewer approved what the tester then rejected

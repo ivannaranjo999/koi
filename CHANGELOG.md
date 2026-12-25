@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.13.4 (2026-12-25)
+- Fix: when koi is killed (crash, reboot, `kill -9`) while it starts a run, the stage starts again after the restart instead of asking you about a `TypeError`; an agent container whose name was not saved yet is removed first. When koi is killed while it processes a finished run, it goes on with that result instead of paying for the stage again, and nothing is recorded twice (T-517).
+
 ## v0.13.3 (2026-12-25)
 
 - Fixed: a deploy, health check or fetch of remote data that had just started could be reported as interrupted while its command was still running, and the next one could start next to it. koi now reads the state of the command once per look (T-521).
