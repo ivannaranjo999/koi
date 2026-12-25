@@ -89,7 +89,7 @@ def test_stale_merge_workspaces_are_removed_at_start(cfg):
 def test_hotfix_verify_runs_in_the_background(cfg, tmp_path):
     cfg.git.check_command = "off"  # these tests are about the merge-time verify
     remote, e = _released(cfg, tmp_path)
-    e.store.set("unreleased_tickets", json.dumps(["T-2"]))
+    e.store.set("unreleased_tickets", json.dumps(["T-90"]))
     cfg.git.verify_command = "make test"
     e.runner.command_gate = threading.Event()
     t = e.board.create("Fix crash", hotfix=True)

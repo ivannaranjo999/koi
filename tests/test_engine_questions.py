@@ -123,7 +123,7 @@ def test_a_go_answer_does_not_end_the_wait_for_another_reason(cfg, text):
 
 @pytest.mark.parametrize("status", ["needs_human", "success"])
 def test_wait_question_holds_only_its_ticket(cfg, status):
-    e = _engine(cfg, {**_asks(WAIT, GO), "status": status}, only="T-001")
+    e = _engine(cfg, {**_asks(WAIT, GO), "status": status}, only="T-1")
     t, other = e.board.create("Risky"), e.board.create("Other")
     run_until_quiet(e)
     t = e.board.get(t.id)
@@ -310,7 +310,7 @@ def test_an_answer_waits_for_a_running_agent_a_merge_and_a_pause(cfg, monkeypatc
     with monkeypatch.context() as m:
         m.setattr(e.store, "active_runs", lambda: [{"ticket_id": t.id}])
         assert status() == "ready_to_merge"
-    e._merges["T-099"] = {"members": ["T-099", t.id]}
+    e._merges["T-99"] = {"members": ["T-99", t.id]}
     assert status() == "ready_to_merge"
     e._merges.clear()
     e._landing = t.id

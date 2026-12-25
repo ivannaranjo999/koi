@@ -54,14 +54,17 @@ def broken_from(path: Path, err: Exception) -> BrokenTicket:
     return BrokenTicket(path, " ".join(str(problem).split()), line, getattr(err, "hint", HEADER_HINT))
 
 
-def check_identity(path: Path, has_header: bool, tid: str) -> None:
-    """Raise TicketFileError unless the file has a header whose id (normalized, "" when missing) finds this file."""
+def check_identity(path: Path, has_header: bool, ids: list[str]) -> str:
+    """The one of `ids` (the ways to write the header's id, empty when missing) the file name starts with.
+    Raises TicketFileError when there is no header or no such id."""
     if not has_header:
         raise TicketFileError("no header (the file must start with a `---` block)",
                               "add a header with id and title between two `---` lines, "
                               "or move the file out of the board if it is not a ticket")
-    if not tid:
-        raise TicketFileError("the header has no id", "add the id from the file name to the header, e.g. `id: T-012`")
-    if path.name != f"{tid}.md" and not path.name.startswith(f"{tid}-"):
-        raise TicketFileError(f"the header id {tid} does not match the file name",
-                              f"correct the id, or rename the file so it starts with {tid}-")
+    if not ids:
+        raise TicketFileError("the header has no id", "add the id from the file name to the header, e.g. `id: T-12`")
+    for tid in ids:
+        if path.name == f"{tid}.md" or path.name.startswith(f"{tid}-"):
+            return tid
+    raise TicketFileError(f"the header id {ids[-1]} does not match the file name",
+                          f"correct the id, or rename the file so it starts with {ids[-1]}-")

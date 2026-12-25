@@ -9,7 +9,7 @@ import fnmatch
 import json
 from pathlib import Path
 
-from koi import escalation, pipeline_compare, question_stats, streamfile
+from koi import escalation, pipeline_compare, question_stats, streamfile, ticket_ids
 
 EDIT_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 
@@ -102,12 +102,12 @@ def split_vs_unsplit(rows, board) -> dict:
     parents = {str(t.meta.get("parent")) for t in tickets if t.meta.get("parent")}
     ran = {r["ticket_id"] for r in rows}
     split_units = []
-    for p in sorted(parents):
+    for p in sorted(parents, key=ticket_ids.sort_key):
         members = [p] + [t.id for t in tickets if str(t.meta.get("parent") or "") == p]
         if ran & set(members):
             split_units.append(members)
     in_split = {m for u in split_units for m in u}
-    unsplit = [[t] for t in sorted(ran - in_split)]
+    unsplit = [[t] for t in sorted(ran - in_split, key=ticket_ids.sort_key)]
     res = {}
     for name, units in (("split", split_units), ("unsplit", unsplit)):
         gs = [_group(u, rows, bounces) for u in units]
@@ -153,7 +153,7 @@ def overlaps(rows, board, store=None, now: dt.datetime | None = None, since_iso:
         old = spans.get(r["ticket_id"])
         spans[r["ticket_id"]] = (min(old[0], s), max(old[1], e)) if old else (s, e)
     touches = {t.id: _effective(repo, t) for t in board.tickets()} if board is not None else {}
-    ids = sorted(spans)
+    ids = sorted(spans, key=ticket_ids.sort_key)
     pairs = []
     for i, a in enumerate(ids):
         for b in ids[i + 1:]:

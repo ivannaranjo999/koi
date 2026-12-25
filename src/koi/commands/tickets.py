@@ -10,7 +10,6 @@ from koi import person_stop
 from koi import prompt
 from koi import textfmt
 from koi.board import CLOSED, Board
-from koi.board import normalize_id
 from koi.store import Store
 from koi import cli
 from koi import gates
@@ -65,10 +64,10 @@ def cmd_goal(args) -> int:
 def cmd_new(args) -> int:
     cfg = cli._cfg(args)
     body = Path(args.body_file).read_text() if args.body_file else ""
-    deps = [normalize_id(d) for d in args.depends.split(",")] if args.depends else []
-    t = Board(cfg.board_dir).create(" ".join(args.title), body, status=args.status, role=args.role,
-                                    priority=args.priority, depends_on=deps,
-                                    **({"hotfix": True} if args.hotfix else {}))
+    board = Board(cfg.board_dir)
+    deps = [board.resolve(d) for d in (args.depends or "").split(",") if d.strip()]
+    t = board.create(" ".join(args.title), body, status=args.status, role=args.role, priority=args.priority,
+                     depends_on=deps, **({"hotfix": True} if args.hotfix else {}))
     print(f"{t.id} created [{t.status}] {t.path}")
     return 0
 
@@ -101,7 +100,7 @@ def cmd_show(args) -> int:
     from koi import overhead
     from koi.views import ticket as ticket_view
 
-    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+    res = overhead.ticket_resolver(store, board.resolve(tid), cfg.limits.max_resolver_runs)
     print(ticket_view.render(cfg, board, store, tid, decisions=limit, resolver=res and res["text"]))
     return 0
 
@@ -129,7 +128,7 @@ def cmd_why(args) -> int:
         return 1
     from koi import overhead
 
-    res = overhead.ticket_resolver(store, normalize_id(tid), cfg.limits.max_resolver_runs)
+    res = overhead.ticket_resolver(store, board.resolve(tid), cfg.limits.max_resolver_runs)
     print(why.ticket(cfg, board, store, tid, bool(cli._pid_alive()), cli._gate_info(), decisions=max(1, args.limit),
                      resolver=res and res["text"]))
     return 0
@@ -241,12 +240,12 @@ def cmd_idea(args) -> int:
     body = Path(args.body_file).read_text() if args.body_file else ""
     if args.details:
         body = (body.rstrip() + "\n\n" if body else "") + f"## Details\n{args.details}\n"
-    deps = [normalize_id(d) for d in args.depends.split(",") if d.strip()] if args.depends else []
-    t = Board(cfg.board_dir).create(" ".join(args.text), body, status="planned" if args.ready else "backlog",
-                                    role=args.role, priority=args.priority, depends_on=deps,
-                                    kind="bug" if args.bug else "feature",
-                                    requested_by=coauthor.local_identity(cfg.repo),
-                                    **({"hotfix": True} if args.hotfix else {}))
+    board = Board(cfg.board_dir)
+    deps = [board.resolve(d) for d in args.depends.split(",") if d.strip()] if args.depends else []
+    t = board.create(" ".join(args.text), body, status="planned" if args.ready else "backlog",
+                     role=args.role, priority=args.priority, depends_on=deps,
+                     kind="bug" if args.bug else "feature", requested_by=coauthor.local_identity(cfg.repo),
+                     **({"hotfix": True} if args.hotfix else {}))
     print(f"{t.id} created [{t.status}]" + (" as a bug" if t.kind == "bug" else ""))
     return 0
 
@@ -304,7 +303,7 @@ def cmd_ls(args) -> int:
         prios = {int(p) for p in _csv(args.priority)}
     except ValueError:
         cli._SUBS["ls"].error("--priority takes numbers from 1 to 5")
-    parent = normalize_id(args.parent) if args.parent else None
+    parent = board.resolve(args.parent) if args.parent else None
     rows = []
     for t in board.tickets():
         if statuses:
@@ -316,11 +315,11 @@ def cmd_ls(args) -> int:
             continue
         if args.bug and t.kind != "bug":
             continue
-        if parent and normalize_id(str(t.meta.get("parent") or "")) != parent:
+        if parent and str(t.meta.get("parent") or "") != parent:
             continue
         rows.append(t)
     rank = _ls_rank(board.statuses)
-    rows.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.id))
+    rows.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.number))
     if args.quiet:
         print("\n".join(t.id for t in rows))
         return 0

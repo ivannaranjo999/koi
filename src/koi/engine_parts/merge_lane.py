@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from koi import check_reuse, gitops
+from koi import check_reuse, gitops, ticket_ids
 from koi.board import BrokenTicketError, Ticket
 
 
@@ -40,17 +40,17 @@ class MergeLaneMixin:
 
     def _lane_waiting(self) -> list[str]:
         """Held merges that can still merge. The others are forgotten: they must not hold any check."""
-        for tid in sorted(self._lane_held):
+        for tid in sorted(self._lane_held, key=ticket_ids.sort_key):
             t = self._lane_ticket(tid)
             if (t is None or t.status != "ready_to_merge" or not t.meta.get("branch") or not self.cfg.git.auto_merge
                     or tid in self._parked_merge or self.ship_state(t)[1]):
                 self._lane_held.discard(tid)
-        return sorted(self._lane_held)
+        return sorted(self._lane_held, key=ticket_ids.sort_key)
 
     def _overlapping(self, mine: set[str], ids: set[str]) -> list[str]:
         """Those of `ids` (hotfix lane aside) whose files overlap `mine`."""
         found = []
-        for tid in sorted(ids):
+        for tid in sorted(ids, key=ticket_ids.sort_key):
             other = self._lane_ticket(tid)
             if other is not None and check_reuse.overlap(self.cfg.repo, mine, self._ticket_files(other)):
                 found.append(tid)

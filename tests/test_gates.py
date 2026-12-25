@@ -88,7 +88,7 @@ def waiting(tmp_path):
 
 def test_approve_only_writes_the_gate(waiting):
     board, t = waiting
-    assert gates.approve(board, t.id, "g1") == "T-001: G1 approved"
+    assert gates.approve(board, t.id, "g1") == "T-1: G1 approved"
     now = board.get(t.id)
     assert (now.status, now.meta["gate"]["state"], now.meta["gate"]["run"]) == ("approve", "approved", 7)
     assert "human: G1 approved" in now.body
@@ -126,5 +126,5 @@ def test_question_and_description_have_the_commands(waiting):
     _, t = waiting
     text = gates.question(t, t.meta["gate"])
     assert "“Card” waits for your OK (G1)\n☐ Real phone\n" in text
-    for cmd in ("koi todo done T-001 G1", 'koi todo answer T-001 G1 "what to change"'):
+    for cmd in ("koi todo done T-1 G1", 'koi todo answer T-1 G1 "what to change"'):
         assert cmd in text and cmd in gates.describe(t)

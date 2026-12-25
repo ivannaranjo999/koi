@@ -250,14 +250,14 @@ def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
     import sqlite3
 
     cfg, store, board = env
-    store.event("merge", "kind=none", "T-001")
-    store.event("conflict", "resolution=auto files=CHANGELOG.md union", "T-002")
-    rid = store.add_run("T-003", "resolver", "haiku")
+    store.event("merge", "kind=none", "T-1")
+    store.event("conflict", "resolution=auto files=CHANGELOG.md union", "T-2")
+    rid = store.add_run("T-3", "resolver", "haiku")
     store.update_run(rid, cost_usd=0.10)
-    store.event("conflict", "resolution=resolver files=a.py,b.py run=1 cost=$0.10", "T-003")
-    store.event("conflict", "resolution=resolver files=a.py failed: markers left", "T-004")  # a failed try
-    store.event("conflict", "resolution=programmer files=c.py resolver_tries=0", "T-005")
-    rid = store.add_run("T-005", "programmer", "sonnet")  # after the handoff
+    store.event("conflict", "resolution=resolver files=a.py,b.py run=1 cost=$0.10", "T-3")
+    store.event("conflict", "resolution=resolver files=a.py failed: markers left", "T-4")  # a failed try
+    store.event("conflict", "resolution=programmer files=c.py resolver_tries=0", "T-5")
+    rid = store.add_run("T-5", "programmer", "sonnet")  # after the handoff
     store.update_run(rid, cost_usd=0.50)
     tot = ops.conflict_totals(store)
     assert {k: v["count"] for k, v in tot.items()} == {"none": 1, "auto": 1, "resolver": 1, "programmer": 1}
@@ -266,7 +266,7 @@ def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
     text = cost_view.render(cost_view.data(cfg, store, board, "month"))
     assert "MERGES, BY HOW CONFLICTS" in text and "resolver" in text and "$0.50" in text
     assert "resolver 1 ($0.10), programmer 1 ($0.50)" in cost_view.phone(cost_view.data(cfg, store, board, "month"))
-    assert "resolved by resolver, $0.10 in a.py, b.py" in ops.resolution_text(store.resolutions(ticket_id="T-003")[0])
+    assert "resolved by resolver, $0.10 in a.py, b.py" in ops.resolution_text(store.resolutions(ticket_id="T-3")[0])
     board.create("x")
     # a database from before this change (no new columns were needed) still opens
     old = tmp_path / "old.db"
@@ -286,7 +286,7 @@ def test_cost_text_without_merges_has_no_conflict_section(env):
 def test_create_goal_kind_bug_and_default_feature(env):
     _, _, board = env
     msg = ops.create_goal(board, "Crash on save", kind="bug")
-    assert msg == "T-001 created as a bug; the planner picks it up next"
+    assert msg == "T-1 created as a bug; the planner picks it up next"
     ops.create_goal(board, "Nicer export")
     kinds = {t.title: t.kind for t in board.tickets()}
     assert kinds == {"Crash on save": "bug", "Nicer export": "feature"}
@@ -295,7 +295,7 @@ def test_create_goal_kind_bug_and_default_feature(env):
 def test_set_kind_marks_bug_and_logs(env):
     _, _, board = env
     t = board.create("Login fails")
-    assert ops.set_kind(board, t.id, "bug") == "T-001 marked as bug"
+    assert ops.set_kind(board, t.id, "bug") == "T-1 marked as bug"
     got = board.get(t.id)
     assert got.kind == "bug" and "human: kind -> bug" in got.body
 

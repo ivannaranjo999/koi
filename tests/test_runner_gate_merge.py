@@ -57,7 +57,7 @@ def test_hotfix_waits_on_docker_failure(cfg, tmp_path):
     cfg.git.check_command = "off"
     remote, e = _released(cfg, tmp_path)
     import json
-    e.store.set("unreleased_tickets", json.dumps(["T-2"]))
+    e.store.set("unreleased_tickets", json.dumps(["T-90"]))
     cfg.git.verify_command = "make test"
     e.runner.verify_result = (125, VETH)
     t = e.board.create("Fix crash", hotfix=True)

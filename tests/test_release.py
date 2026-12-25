@@ -104,7 +104,7 @@ def _dev_setup(cfg, tmp_path, entries="- Fix a typo\n"):
     remote = _with_remote(cfg, tmp_path)
     cfg.git.work_branch = "dev"
     git("checkout", "-q", "-b", "dev", cwd=cfg.repo)
-    _commit(cfg.repo, {"CHANGELOG.md": "# Changelog\n\n## Unreleased\n\n" + entries, "f.py": "x = 1\n"}, "T-1: work")
+    _commit(cfg.repo, {"CHANGELOG.md": "# Changelog\n\n## Unreleased\n\n" + entries, "f.py": "x = 1\n"}, "T-91: work")
     git("push", "-q", "origin", "dev", cwd=cfg.repo)
     return remote
 

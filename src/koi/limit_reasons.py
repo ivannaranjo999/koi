@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
+from koi import ticket_ids
+
 SETTING = {"role_limit": "roles.{role}.max_parallel", "check_slot": "limits.max_checks",
            "wip_full": "limits.max_merging",
            "no_slot": "billing.max_parallel", "agents_total": "max_agents_total",
@@ -27,7 +29,7 @@ _TIER = {"docker_gate": 0, "ai_outage": 0, "role_limit": 1, "same_files": 1, "wi
 
 def reason(code: str, used: int, limit: int, role: str = "", who: Iterable[str] = ()) -> dict[str, Any]:
     """`text`, `clears_when` and `data` of a limit hold, for `Engine._hold(code, tid=..., **reason(...))`."""
-    ids = ", ".join(sorted(who))
+    ids = ", ".join(sorted(who, key=ticket_ids.sort_key))
     by = f": {ids}" if ids else ""
     text, clears = {
         "role_limit": (f"{role} limit: {used}/{limit} running", f"when a {role} run ends"),

@@ -100,8 +100,8 @@ def test_cli_and_telegram_and_push_show_local_time(web, capsys, monkeypatch, ser
     token = times.token(_until())
     local = times.local(token)
     e.store.set("pause_info", json.dumps({"cause": "week_pace", "numbers": f"week 79% used (resets {token})"}))
-    e.store.event("pause", f"Pausing: usage (resets {token}). Resuming at {token}.", "T-001")
-    e.store.decision("pacing", "pause", f"resets {token}; resuming at {token}", "T-001")
+    e.store.event("pause", f"Pausing: usage (resets {token}). Resuming at {token}.", "T-1")
+    e.store.decision("pacing", "pause", f"resets {token}; resuming at {token}", "T-1")
     e.tick()
     sent = []
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", "x")
@@ -112,8 +112,8 @@ def test_cli_and_telegram_and_push_show_local_time(web, capsys, monkeypatch, ser
 
     e.store.set("paused_until", str(_until()))  # `koi status` says until when
     outputs = [ops.status_text(cfg, e.store, e.board, running=True), ops.decisions_text(e.store),
-               ticket_view.render(cfg, e.board, e.store, "T-001", decisions=5)]
-    for argv in (["status"], ["ls", "--queue"], ["ls"], ["show", "T-001", "--full"]):
+               ticket_view.render(cfg, e.board, e.store, "T-1", decisions=5)]
+    for argv in (["status"], ["ls", "--queue"], ["ls"], ["show", "T-1", "--full"]):
         assert main(["-p", cfg.name, *argv]) == 0
         outputs.append(capsys.readouterr().out)
 
@@ -124,7 +124,7 @@ def test_cli_and_telegram_and_push_show_local_time(web, capsys, monkeypatch, ser
             calls.append(params["text"])
 
     bot = TelegramBot(e, [1], Transport())
-    for command in ("/status", "/show T-001"):
+    for command in ("/status", "/show T-1"):
         bot._process({"text": command, "chat": {"id": 1}, "date": time.time()})
     outputs += calls
     for out in outputs:

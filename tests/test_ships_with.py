@@ -60,7 +60,7 @@ def _msgs(e):
 
 
 def _pair(e, second_status="paused"):
-    a = e.board.create("Read new layout", status="planned", role="programmer", ships_with=["T-002"])
+    a = e.board.create("Read new layout", status="planned", role="programmer", ships_with=["T-2"])
     b = e.board.create("Migrate layout", status=second_status, role="programmer")
     return a, b
 
@@ -68,7 +68,7 @@ def _pair(e, second_status="paused"):
 def test_ships_with_property_and_create_keep_the_key(cfg):
     e = make_engine(cfg, agent())
     a = e.board.create("A", ships_with="2")
-    assert e.board.get(a.id).ships_with == ["T-002"]
+    assert e.board.get(a.id).ships_with == ["T-2"]
     plain = e.board.create("Plain")
     assert "ships_with" not in plain.meta and plain.ships_with == []
 
@@ -76,13 +76,13 @@ def test_ships_with_property_and_create_keep_the_key(cfg):
 def test_ship_group_is_symmetric_transitive_and_ordered(cfg):
     e = make_engine(cfg, agent())
     a = e.board.create("A")
-    b = e.board.create("B", ships_with=["T-001"], depends_on=["T-003"])
-    c = e.board.create("C", ships_with=["T-002", "T-099"])
+    b = e.board.create("B", ships_with=["T-1"], depends_on=["T-3"])
+    c = e.board.create("C", ships_with=["T-2", "T-99"])
     solo = e.board.create("Solo")
     for t in (a, b, c):
         group, missing = e.ship_group(e.board.get(t.id))
-        assert [x.id for x in group] == ["T-001", "T-003", "T-002"]  # B depends on C, so C first
-        assert missing == ["T-099"]
+        assert [x.id for x in group] == ["T-1", "T-3", "T-2"]  # B depends on C, so C first
+        assert missing == ["T-99"]
     group, missing = e.ship_group(solo)
     assert [x.id for x in group] == [solo.id] and missing == []
 
@@ -98,7 +98,7 @@ def test_partner_not_ready_nothing_merges_then_all_merge_once(cfg, tmp_path, mon
     assert e.board.get(a.id).status == "ready_to_merge"
     assert pushes == [] and e.runner.verified == []
     assert f"{a.id}.py" not in git("ls-tree", "--name-only", "main", cwd=remote)
-    assert any("waits for T-002" in m for m in _msgs(e))
+    assert any("waits for T-2" in m for m in _msgs(e))
     e.sync_remote(force=True)  # the retry loop must not merge it alone either
     assert e.board.get(a.id).status == "ready_to_merge" and pushes == []
 
@@ -122,7 +122,7 @@ def test_unknown_partner_waits(cfg, tmp_path, monkeypatch):
     _with_remote(cfg, tmp_path)
     pushes = _count_pushes(monkeypatch)
     e = make_engine(cfg, agent())
-    a = e.board.create("Lonely", status="planned", role="programmer", ships_with=["T-050"])
+    a = e.board.create("Lonely", status="planned", role="programmer", ships_with=["T-50"])
     run_until_quiet(e, 6)
     e.sync_remote(force=True)
     assert e.board.get(a.id).status == "ready_to_merge" and pushes == []
@@ -197,8 +197,8 @@ def test_planner_import_maps_ships_with_symmetrically(cfg):
     e.board.create("Big goal")
     e.tick()
     e.tick()
-    r, m, o = e.board.get("T-002"), e.board.get("T-003"), e.board.get("T-004")
-    assert r.ships_with == ["T-003"] and m.ships_with == ["T-002"]
+    r, m, o = e.board.get("T-2"), e.board.get("T-3"), e.board.get("T-4")
+    assert r.ships_with == ["T-3"] and m.ships_with == ["T-2"]
     assert m.depends_on == []  # depending on a ship partner would deadlock
     assert "ships_with" not in o.meta
 

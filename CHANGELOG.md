@@ -2,12 +2,16 @@
 
 ## Unreleased
 
+## v0.13.8 (2026-12-25)
+- Ticket ids are plain numbers without leading zeros: `T-1`, `T-23`, `T-14233`. Tickets that already have an id like `T-007` keep it, and `7`, `T-7` and `T-007` all find them, in commands and in ticket headers (T-127).
+
 ## v0.13.7 (2026-12-25)
 
 - Fixed: on the dashboard's Board tab a sideways touchpad swipe (or shift+wheel) now scrolls the board with the pointer over a column too, not only in the gaps between columns (T-125).
 
 ## v0.13.6 (2026-12-25)
 - Fix: projects of equal priority now share free agent slots in turn (as Hatchet's groups do): the project whose last start is longest ago goes first, so with one slot two projects take turns instead of the first one always winning. Bugs and priority still go first (T-519).
+
 
 ## v0.13.5 (2026-12-25)
 

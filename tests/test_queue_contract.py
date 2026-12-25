@@ -148,11 +148,11 @@ def test_snapshot_shape_and_rank(cfg):
     e, _ = s_no_slot(cfg)
     e.tick()
     snap = _snap(e)
-    assert [r["id"] for r in snap["running"]] == ["T-001"]
+    assert [r["id"] for r in snap["running"]] == ["T-1"]
     assert snap["now"]["agents_used"] == 1 and snap["now"]["agents_max"] == 1
     entry = snap["waiting"][0]["entries"][0]
-    assert entry["id"] == "T-002" and entry["rank"] == 2
-    assert entry["lost_to"]["part"] == "number" and entry["lost_to"]["ticket"] == "T-001"
+    assert entry["id"] == "T-2" and entry["rank"] == 2
+    assert entry["lost_to"]["part"] == "number" and entry["lost_to"]["ticket"] == "T-1"
     assert "P3" in entry["tags"], entry["tags"]
 
 

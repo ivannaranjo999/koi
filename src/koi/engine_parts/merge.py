@@ -13,7 +13,7 @@ import shutil
 import time
 from pathlib import Path
 
-from koi import conflicts, gitops, jobs, sweep
+from koi import conflicts, gitops, jobs, sweep, ticket_ids
 from koi.board import Ticket
 
 
@@ -164,7 +164,7 @@ class MergeMixin:
                     and self.store.get(f"merge_parked:{t.id}")}
         except Exception:
             pass
-        return sorted(ids, key=lambda i: (len(i), i))
+        return sorted(ids, key=ticket_ids.sort_key)
 
     def _base_sha(self) -> str | None:
         g = self.cfg.git
@@ -286,7 +286,7 @@ class MergeMixin:
 
     def background_state(self) -> list[dict]:
         """What runs in the background, for state.json (so koi is not reported as idle or stopped)."""
-        checks = [{"kind": "check", "ticket": tid, "state": "running the full check"} for tid in sorted(self._checks)]
+        checks = [{"kind": "check", "ticket": tid, "state": "running the full check"} for tid in sorted(self._checks, key=ticket_ids.sort_key)]
         merges = [{"kind": c["kind"], "ticket": c["ticket"],
                    "state": "resolving conflicts" if c["kind"] == "rules" else "running tests"}
                   for c in self._merges.values()]

@@ -84,18 +84,18 @@ def test_broken_ticket_is_skipped_and_notified_once(cfg):
     e = Engine(cfg, runner=FakeRunner(happy_agent), budget=FixedBudget(),
                notifier=lambda *a, **k: notes.append((a[0], k.get("kind"))), store=store)
     e.board.ensure()
-    bad = e.board.root / "T-061-bad.md"
-    bad.write_text("---\nid: T-061\ntitle: [a\n---\n\n## Goal\nx\n")
+    bad = e.board.root / "T-61-bad.md"
+    bad.write_text("---\nid: T-61\ntitle: [a\n---\n\n## Goal\nx\n")
     for _ in range(3):
         e.tick()
     assert e.runner.started == []
-    assert [n for n in notes if n[1] == "broken"] == [(notes[0][0], "broken")] and "T-061-bad.md" in notes[0][0]
+    assert [n for n in notes if n[1] == "broken"] == [(notes[0][0], "broken")] and "T-61-bad.md" in notes[0][0]
     t = e.board.create("Real work")
-    assert t.id == "T-062"
-    bad.write_text("---\nid: T-061\ntitle: [c\n---\n")  # changed, still broken
+    assert t.id == "T-62"
+    bad.write_text("---\nid: T-61\ntitle: [c\n---\n")  # changed, still broken
     e.tick()
     assert len([n for n in notes if n[1] == "broken"]) == 2
-    bad.write_text("---\nid: T-061\ntitle: 'ok'\nstatus: done\n---\n")
+    bad.write_text("---\nid: T-61\ntitle: 'ok'\nstatus: done\n---\n")
     e.tick()
     assert e.store.get("broken_notified") == "[]"
 
