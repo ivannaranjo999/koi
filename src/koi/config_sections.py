@@ -19,6 +19,7 @@ class BillingConfig:
     pace: str = "even"  # subscription: even (session and week) | session | week | burst (use it as fast as possible)
     pace_week_full: float = 0.05  # subscription: full speed while the week is at most this far ahead of its elapsed share
     pace_week_slow: float = 0.10  # ...1 agent up to this far ahead (total), wait beyond
+    pace_resume_margin: float = 2  # subscription: a paused session or week goes on this many points under its limit
     slow_band: float = 0.2  # subscription: drop to 1 agent this far below the stop line
     per_ticket_usd: float = 5.0  # api mode caps
     per_day_usd: float = 30.0

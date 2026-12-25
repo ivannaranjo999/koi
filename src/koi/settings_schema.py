@@ -88,7 +88,7 @@ class Setting:
 # billing-mode relevance (default "both"); LABELS override the generated label (key -> text)
 APPLIES_TO = {
     "billing.reserve_for_me": "subscription", "billing.pace": "subscription",
-    "billing.pace_week_full": "subscription", "billing.pace_week_slow": "subscription", "billing.slow_band": "subscription",
+    "billing.pace_week_full": "subscription", "billing.pace_week_slow": "subscription", "billing.pace_resume_margin": "subscription", "billing.slow_band": "subscription",
     "CLAUDE_CODE_OAUTH_TOKEN": "subscription",
     "billing.per_ticket_usd": "api", "billing.per_day_usd": "api", "billing.per_month_usd": "api",
     "billing.warn_at": "api", "ANTHROPIC_API_KEY": "api",
@@ -100,7 +100,7 @@ LABELS = {
     "dashboard_device_days": "Paired device days", "kai.model": "kAI model", "tick_seconds": "Seconds between ticks",
     "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
-    "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.pace_week_full": "Week: full speed up to", "billing.pace_week_slow": "Week: wait beyond", "billing.slow_band": "Slow-down band",
+    "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.pace_week_full": "Week: full speed up to", "billing.pace_week_slow": "Week: wait beyond", "billing.pace_resume_margin": "Go on under the limit by (points)", "billing.slow_band": "Slow-down band",
     "billing.per_ticket_usd": "Spending cap per ticket (USD)", "billing.per_day_usd": "Spending cap per day (USD)",
     "billing.per_month_usd": "Spending cap per month (USD)", "billing.warn_at": "Warn at share of cap",
     "runner.kind": "Runner", "runner.image": "Agent image", "runner.cpus": "CPU limit", "runner.memory": "Memory limit",

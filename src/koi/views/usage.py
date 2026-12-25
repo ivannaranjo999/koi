@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import sqlite3
 from types import SimpleNamespace
 
 from koi import glance, textfmt
@@ -12,12 +13,23 @@ DAY = 86400
 
 def windows(u, cfg=None, now: dt.datetime | None = None) -> list[dict]:
     """The rows of `budget.windows_info` for a usage reading, judged with the project's (or the default) settings."""
+    from koi import paths
     from koi.budget import SubscriptionBudget
     from koi.config import BillingConfig
+    from koi.pacing import PaceHold
+    from koi.store import Store
 
     cfg = cfg or SimpleNamespace(billing=BillingConfig())
     clock = lambda: now or dt.datetime.now(dt.timezone.utc)  # noqa: E731
-    return SubscriptionBudget(cfg, {}, clock=clock).windows_info(u) if u else []
+    if not u:
+        return []
+    budget = SubscriptionBudget(cfg, {}, clock=clock)
+    try:
+        if paths.global_db().is_file():  # a window koi waits for is `stop` until it is far enough under the limit
+            budget.pace_hold = PaceHold(Store(paths.global_db()))
+    except (OSError, sqlite3.Error):
+        pass
+    return budget.windows_info(u)
 
 
 def _time(iso) -> dt.datetime | None:

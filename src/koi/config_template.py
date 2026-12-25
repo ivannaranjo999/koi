@@ -20,6 +20,7 @@ billing:
   max_parallel: 2            # agents at once; on a subscription more agents only reach the limit sooner
   reserve_for_me: 0.3        # subscription: keep ~30% of each usage window for your own use
   pace: even                 # subscription: even (spread the 5-hour session and the week) | session | week | burst (use it up fast)
+  pace_resume_margin: 2      # subscription: after a pacing pause go on this many points under the limit
   # api mode caps (USD)
   per_ticket_usd: 5
   per_day_usd: 30

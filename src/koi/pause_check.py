@@ -26,6 +26,8 @@ def recheck(sup) -> None:
     asked = [e for e in engines if e.store.get(ASK)]
     for e in asked:
         e.store.set(ASK, None)
+    if asked and hasattr(budget, "pace_hold"):
+        budget.pace_hold.clear()
     waiting = [e for e in engines if e.usage_paused()]
     if asked or waiting:
         budget.check_now(0 if asked else PROBE_EVERY_S)

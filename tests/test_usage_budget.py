@@ -124,9 +124,9 @@ def test_pace_table(cfg, tmp_path, pct, elapsed, pace, allowed):
 def test_pace_wait_has_reason_and_capped_resume(cfg, tmp_path):
     g = _paced(cfg, tmp_path, 41, 10).gate()
     assert g.allowed == 0 and "pacing" in g.reason
-    # resumes when elapsed reaches 11% (41 - 30), i.e. 1% of 5 h from now
+    # resumes when elapsed reaches 13% (41 - 30 + the margin of 2), i.e. 3% of 5 h from now
     now = _END - dt.timedelta(seconds=SESSION_SECONDS * 0.9)
-    assert g.resume_at == _END - dt.timedelta(seconds=SESSION_SECONDS * 0.89)
+    assert g.resume_at == _END - dt.timedelta(seconds=SESSION_SECONDS * 0.87)
     assert now < g.resume_at <= _END
 
 
@@ -342,7 +342,7 @@ def test_week_pace_wait_text_and_resume(cfg, tmp_path):
     assert g.allowed == 0
     assert "week 40% used but 2% of the week has passed" in g.reason and "week to catch up" in g.reason
     now = _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.98)
-    assert g.resume_at == _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.7)  # catches up at 40 - 10 = 30% elapsed
+    assert g.resume_at == _WEND - dt.timedelta(seconds=WEEK_SECONDS * 0.68)  # goes on at 40 - 10 + 2 = 32% elapsed
     assert now < g.resume_at <= _WEND
 
 
@@ -475,7 +475,7 @@ def test_status_text_shows_week_line(cfg, tmp_path):
 def test_gate_numbers_for_each_slowdown_kind(cfg, tmp_path):
     g = _paced(cfg, tmp_path, 25, 10).gate()  # session pace, slightly ahead
     assert g.kind == "session_pace" and g.numbers == "session 25% used, 10% of the window passed"
-    assert _paced(cfg, tmp_path, 41, 10).gate().numbers == "session 41% used, 10% of the window passed"
+    assert _paced(cfg, tmp_path, 41, 10).gate().numbers == "session 41% used, 10% of the window passed, goes on at +28"
     assert _paced(cfg, tmp_path, 35, 0, resets=None).gate().numbers == "session 35% used, reset time unknown"
     cfg.billing.max_parallel = 3
     g = _sub(cfg, tmp_path, 55, 20).gate()
