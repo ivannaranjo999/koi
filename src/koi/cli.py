@@ -236,7 +236,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "edit": "open a config file in $VISUAL/$EDITOR, validated before it is saved",
         "path": "where the config files are (or the file of one KEY)",
     }},
-    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot` picks the agent CLIs)"}},
+    "image": {"action": {"build": "build the agent image (`--tag NAME` picks its name, `--no-browser` skips Chromium and koi-shot, `--tools claude,codex,copilot,gemini` picks the agent CLIs)"}},
     "role": {"action": {
         "list": "every role with its source: built-in, override (a project copy of a built-in), or custom",
         "show": "print the text in use; whether it is built-in or the project's goes to stderr",

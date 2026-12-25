@@ -128,3 +128,23 @@ def test_copilot_missing_cli_and_token(cfg, image_without_codex, monkeypatch, tm
     assert "s3cr3t-value" not in "\n".join(x.line() for x in tool_doctor.check_tools(cfg))
     cfg.tool_limits = {"copilot": {"runs_per_day": 5}}
     assert "copilot run cap" not in names(cfg)
+
+
+@pytest.mark.parametrize("kind", ["docker", "local"])
+def test_gemini_missing_cli_and_login(cfg, image_without_codex, monkeypatch, tmp_path, kind):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setenv("PATH", str(tmp_path / "empty"))
+    monkeypatch.setenv("HOME", str(tmp_path / "home2"))
+    cfg.tool, cfg.fallback_tool, cfg.runner.kind = "gemini", "", kind
+    cli, login = named(cfg, "gemini binary"), named(cfg, "gemini credential")
+    assert cli.status == login.status == "fail"
+    assert ("npm install -g @google/gemini-cli" if kind == "local" else "--tools claude,gemini") in cli.fix
+    assert "GEMINI_API_KEY=..." in login.fix and "run `gemini` once" in login.fix and "gemini login" not in login.fix
+    monkeypatch.setenv("GEMINI_API_KEY", "s3cr3t-value")
+    assert named(cfg, "gemini credential").ok
+    monkeypatch.delenv("GEMINI_API_KEY")
+    (tmp_path / "home2" / ".gemini").mkdir(parents=True)
+    (tmp_path / "home2" / ".gemini" / "oauth_creds.json").write_text("s3cr3t-value")
+    login = named(cfg, "gemini credential")
+    assert login.ok and login.detail == "set (gemini auth file)"
+    assert "s3cr3t-value" not in "\n".join(x.line() for x in tool_doctor.check_tools(cfg))

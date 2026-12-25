@@ -133,7 +133,7 @@ def _check_binary(cfg: Config, tool: str, binary: str, used_by: str, required: b
 
 
 def _check_login(cfg: Config, tool: str, env: tuple[str, ...], used_by: str, required: bool) -> list[Check]:
-    """A tool with its own login (codex, copilot) gets one check: secret or login file. Others: one per variable."""
+    """A tool with its own login (codex, copilot, gemini) gets one check: secret or login file. Others: one per variable."""
     from koi import doctor
     where_to_add = f"{paths.secrets_env()} (or {cfg.env_path})"
     names = credentials.secret_env(tool, cfg.billing.mode)
