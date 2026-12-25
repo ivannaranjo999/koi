@@ -140,8 +140,9 @@ class RunsMixin:
             return
 
         hit = limit_hit(stats, out)
+        down = not (interrupted or timed_out or lost) and self._service_outage(run, stats, result, hit)
         if (why := self._person_stop(tid)) and not hit:  # read again: saving the work took a moment
-            self._finish_held_run(run, t, stats, result, why, ended=not (interrupted or timed_out or lost))
+            self._finish_held_run(run, t, stats, result, why, ended=not (interrupted or timed_out or lost or down))
             return
 
         if lost and not timed_out and not self._lost_too_often(tid, role):
@@ -157,9 +158,10 @@ class RunsMixin:
             self._infra_fail(t, role, f"run killed from outside {MAX_HOST_RESTARTS} times (machine or container stopped)")
             return
 
-        if interrupted or hit:
-            self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
-            self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({'usage limit' if hit else 'stopped'})")
+        if interrupted or hit or down:
+            outcome, why = ("limit", "usage limit") if hit else ("outage", "AI service outage") if down else ("stopped", "stopped")
+            self.store.update_run(run["id"], status="interrupted", outcome=outcome)
+            self.board.update(tid, log=f"{role}: run {run['id']} interrupted ({why})")
             if hit:
                 self._pause_on_limit(stats, run["tool"])
             return

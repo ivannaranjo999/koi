@@ -45,6 +45,7 @@ class Usage:
     subtype: str = "no_result"
     text: str = ""
     api_error: str | None = None
+    api_status: int | None = None  # HTTP status of the request the run ended on (claude only)
     limit: LimitSignal | None = None  # the last usage reading in the output (claude only)
     limit_hit: bool = False  # the run ended because a usage limit was reached
 
@@ -138,6 +139,7 @@ def parse_stream_json(path: Path) -> Usage:
             usage.subtype = str(event.get("subtype") or "")
             usage.text = str(event.get("result") or "")
             usage.api_error = event.get("api_error")
-            usage.limit_hit = usage.is_error and (event.get("api_error_status") == 429
+            usage.api_status = count(event.get("api_error_status")) or None
+            usage.limit_hit = usage.is_error and (usage.api_status == 429
                                                   or bool(usage.limit and usage.limit.rejected))
     return usage

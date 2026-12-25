@@ -24,6 +24,8 @@ def held_until(store, tool: str, now: dt.datetime) -> dt.datetime | None:
 
 
 def clear(store) -> None:
-    from koi import executors
+    """End every wait of a tool: after its usage limit and after an outage of its service (`koi resume --force`)."""
+    from koi import executors, outage
     for tool in executors.names():
         store.set(f"tool_hold:{tool}", None)
+        outage.clear(store, tool)

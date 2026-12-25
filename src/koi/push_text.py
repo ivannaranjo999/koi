@@ -58,6 +58,10 @@ def tool_paused(tool: str, until: dt.datetime | str) -> str:
     return _line("off", f"{pause.tool_name(tool)} paused · usage limit · until {times.clock(until)}")
 
 
+def ai_outage(tool: str, until: dt.datetime | str) -> str:
+    return _line("off", f"{pause.tool_name(tool)} waits · AI service down · until {times.clock(until)}")
+
+
 def stopped_agents(n: int, over: list[tuple[str, float]], until: dt.datetime) -> str:
     what = ", ".join(f"{name} {pct:.0f}%" for name, pct in over)
     return _line("off", f"stopped {_plural(n, 'agent')} · {what} · until {times.clock(until)}")

@@ -10,7 +10,8 @@ _RUN = re.compile(r"([\w-]+) run \d+(?:: ([\w ]+?) \()?")
 _FAILED = ("failed", "timeout", "no_result", "bad_output", "max_turns", "error")
 _SILENT = ("max_turns_continue", "needs_human", "limit")  # it goes on, or another event says it
 _FIXED = {"done": "merged", "needs_human": "needs you", "human_action": "needs you", "resume": "resumed",
-          "pause": "paused", "infra": "paused: no docker", "release_failed": "release failed"}
+          "pause": "paused", "infra": "paused: no docker", "ai_outage": "AI service down",
+          "release_failed": "release failed"}
 KINDS = ("run_started", "run_finished", "release", "deploy_ok", "deploy_failed", *_FIXED)
 
 

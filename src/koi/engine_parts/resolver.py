@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from koi import times
+from koi import outage, times
 from koi import budget as budget_mod
 from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, prompts
 from koi.executors import credentials
@@ -49,6 +49,8 @@ class ResolverMixin:
             return f"paused until {times.token(until)}" if until else "paused"
         if sum(r["role"] == "resolver" for r in active) >= self.cfg.roles["resolver"].max_parallel:
             return "no free resolver slot"
+        if until := self._service_until(self.cfg.tool):
+            return f"{outage.text(self.cfg.tool)}, next try at {times.token(until)}"
         gate = budget_mod.tool_gate(self.cfg, self.store, self.cfg.tool) if own_caps \
             else self.budget.gate()
         if min(self.cfg.billing.max_parallel, gate.allowed) - len(active) <= 0:
@@ -90,7 +92,7 @@ class ResolverMixin:
         label = shown(model, self.cfg.tool)
         effort = self._effort(m, "resolver", self.cfg.tool, escalated=tries > 0)
         run_id = self.store.add_run(m.id, "resolver", label, tool=self.cfg.tool, effort=effort)
-        self._count_resolver_run(m.id)  # every run counts toward limits.max_resolver_runs, whatever its outcome
+        self._count_resolver_run(m.id)  # toward limits.max_resolver_runs, whatever its outcome but an outage
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
         try:
             for sub in ("ctx", "out", "home"):
@@ -230,13 +232,16 @@ class ResolverMixin:
         key = f"resolver:{t.id}"
         state = json.loads(self.store.get(key) or "{}")
         hit = limit_hit(stats, out)
-        if interrupted or hit or (lost and not timed_out and not self._lost_too_often(t.id, "resolver")):
+        down = not (interrupted or timed_out or lost) and self._service_outage(run, stats, result, hit)
+        if down:  # the resolver never got to work: the run is given back to limits.max_resolver_runs
+            self._count_resolver_run(t.id, runs=-1, cost=stats.cost_usd or 0.0)
+        if interrupted or hit or down or (lost and not timed_out and not self._lost_too_often(t.id, "resolver")):
             # not the resolver's fault: same tier, retried later
             self.store.set(key, json.dumps({"tries": int(state.get("tries") or 0)}))
             if (why := self._person_stop(t.id)) and not hit:
                 self._finish_held_run(run, t, stats, result, why, ended=False)
                 return
-            self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "stopped")
+            self.store.update_run(run["id"], status="interrupted", outcome="limit" if hit else "outage" if down else "stopped")
             self.board.update(t.id, log=f"resolver: run {run['id']} interrupted; the merge is retried later")
             if hit:
                 self._pause_on_limit(stats, run["tool"])
