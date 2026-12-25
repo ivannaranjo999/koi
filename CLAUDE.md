@@ -70,3 +70,4 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - The coordinator is plain code. Calling an AI from the coordinator needs a strong reason and must use a cheap model.
 - Never log or print secrets. Secrets come only from the environment or koi's `.env` files (`~/.koi/config/secrets.env`, `~/.koi/config/projects/<n>.env`).
 - Commit messages start with the ticket id, e.g. `T-012: add Telegram commands`.
+- Terminal output follows `docs/glance.md` (see "For contributors" there); `tests/test_glance_output.py` guards it.

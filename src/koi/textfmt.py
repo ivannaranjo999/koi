@@ -17,6 +17,7 @@ import re
 import shutil
 import sys
 import textwrap
+import unicodedata
 from typing import Iterable, Sequence
 
 from koi import times
@@ -58,17 +59,52 @@ def symbols() -> bool:
         return False
 
 
+def columns(text: str) -> int:
+    """Terminal columns of `text`: wide characters (CJK, most emoji) take two, combining marks none."""
+    if text.isascii():
+        return len(text)
+    return sum(0 if unicodedata.combining(c) else 2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
+def _head(text: str, n: int) -> str:
+    """The longest start of `text` that takes at most `n` columns."""
+    used = 0
+    for i, ch in enumerate(text):
+        used += columns(ch)
+        if used > n:
+            return text[:i]
+    return text
+
+
+def pad(text: str, n: int, right: bool = False) -> str:
+    """`ljust` or `rjust` that counts columns."""
+    fill = " " * max(0, n - columns(text))
+    return fill + text if right else text + fill
+
+
+def _wrap(text: str, n: int) -> list[str]:
+    """`textwrap.wrap` whose lines take at most `n` columns."""
+    out = []
+    for line in textwrap.wrap(text, n, break_on_hyphens=False):
+        while columns(line) > n:
+            cut = _head(line, n) or line[:1]
+            out.append(cut.rstrip())
+            line = line[len(cut):].lstrip()
+        out.append(line)
+    return out
+
+
 def clip(text: str, n: int) -> str:
     text = " ".join(str(text).split())
-    return text if len(text) <= n else (text[: max(0, n - 3)] + "...")[:n]
+    return text if columns(text) <= n else (_head(text, max(0, n - 3)) + "...")[:max(0, n)]
 
 
 def _cut(text: str, n: int) -> str:
     """`clip` that never leaves half an id or number: it is dropped whole, or kept whole when nothing comes before it."""
     text = " ".join(text.split())
-    if len(text) <= n:
+    if columns(text) <= n:
         return text
-    end = max(0, n - 3)
+    end = len(_head(text, max(0, n - 3)))
     for m in _KEEP.finditer(text):
         if m.start() < end < m.end():
             return text[: m.start()] + "..." if m.start() else m.group() if len(m.group()) <= n else clip(text, n)
@@ -108,12 +144,12 @@ def table(headers: Sequence[str], rows: Iterable[Sequence], flex: int | None = N
         right = {i for i in range(n) if body and all(_NUM.match(r[i] or "-") for r in body)
                  and any(r[i] not in ("", "-") for r in body)}
     right = set(right)
-    widths = [max([len(heads[i])] + [len(r[i]) for r in body]) for i in range(n)]
+    widths = [max([len(heads[i])] + [columns(r[i]) for r in body]) for i in range(n)]
     limit = max_width or width()
     cut = [i for i in dict.fromkeys(([] if flex is None else [flex]) + list(shrink)) if i not in set(wrap)]
     if sum(widths) + 2 * (n - 1) > limit:
         whole = [max([len(heads[i])] + [len(m.group()) for r in body for m in _KEEP.finditer(r[i])]) for i in range(n)]
-        word = [max([w] + [min(len(x), 24) for r in body for x in r[i].split()]) for i, w in enumerate(whole)]
+        word = [max([w] + [min(columns(x), 24) for r in body for x in r[i].split()]) for i, w in enumerate(whole)]
         first = [i for i in cut if i == flex]
         rest = [i for i in range(n) if i not in cut and i not in set(wrap)]
         widths = _fit(widths, limit, [(first, [max(w, 16) for w in whole]), ([i for i in cut if i != flex],
@@ -121,12 +157,11 @@ def table(headers: Sequence[str], rows: Iterable[Sequence], flex: int | None = N
                                       ([i for i in range(n) if i not in cut], whole)])
     out = []
     for r in [heads] + body:
-        cells = [[_cut(c, widths[i])] if len(c) > widths[i] and i in cut else
-                 textwrap.wrap(c, widths[i], break_on_hyphens=False) if len(c) > widths[i] else [c]
+        cells = [[_cut(c, widths[i])] if columns(c) > widths[i] and i in cut else
+                 _wrap(c, widths[i]) if columns(c) > widths[i] else [c]
                  for i, c in enumerate(r)]
         for line in itertools.zip_longest(*cells, fillvalue=""):
-            out.append("  ".join(c.rjust(widths[i]) if i in right else c.ljust(widths[i])
-                                 for i, c in enumerate(line)).rstrip())
+            out.append("  ".join(pad(c, widths[i], i in right) for i, c in enumerate(line)).rstrip())
     return "\n".join(out)
 
 

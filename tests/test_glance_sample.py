@@ -26,7 +26,8 @@ def test_sample_builds_and_status_runs(repo, tmp_path, monkeypatch, capsys):
 
 
 def _doc() -> str:
-    return (Path(__file__).parents[1] / "docs" / "glance.md").read_text()
+    docs = Path(__file__).parents[1] / "docs"
+    return "".join((docs / name).read_text() for name in ("glance.md", "glance-more.md"))
 
 
 def test_glance_page_has_a_word_for_every_reason_and_cause():

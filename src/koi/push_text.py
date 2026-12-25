@@ -1,5 +1,5 @@
 """The short Telegram messages koi sends by itself (T-493): the fact, then the number, on one line; a second line only
-for what to do. The approved look is docs/glance.md ("Telegram"). Pure: data in, text out.
+for what to do. The approved look is docs/glance-more.md ("Telegram"). Pure: data in, text out.
 
 The event log and the console keep the long sentence of the call; `Notifier` pushes these instead."""
 
