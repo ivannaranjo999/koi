@@ -8,7 +8,7 @@ from pathlib import Path
 
 from koi import times
 from koi import budget as budget_mod
-from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, prompts
+from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, prompts, run_recovery
 from koi.executors import credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
@@ -271,8 +271,7 @@ class ResolverMixin:
                 problem = f"could not check the resolution: {e}"
         self.store.update_run(run["id"], status="finished" if not problem else "failed",
                               outcome=outcome if ok and not problem else ("bad_resolution" if ok else outcome))
-        self._once("event", lambda: self.store.event(
-            "run_finished", f"resolver run {run['id']}: {outcome} (${stats.cost_usd:.2f})", t.id))
+        run_recovery.finished_event(self, run, outcome, stats)
         self._once("cost", lambda: self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0))
         self._record_extras(run, t, result)
         members = []

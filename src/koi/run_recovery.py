@@ -120,6 +120,12 @@ def go_on(e) -> None:
         e._integrate_pending(run["ticket_id"])
 
 
+def finished_event(e, run, outcome: str, stats: Usage) -> None:
+    """The one event of a run that came to its own end, with any outcome. `views.events` reads its words."""
+    e._once("event", lambda: e.store.event(
+        "run_finished", f"{run['role']} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", run["ticket_id"]))
+
+
 def end_interrupted(e, run, outcome: str, what: str, then: str = "", **fields: Any) -> None:
     """The one ending of a run that was cut off or stopped, not failed: its row, the ticket's log, the event and the
     notice. `what` happened, as the rest of a sentence about the run; `then`: one more sentence for the notice."""

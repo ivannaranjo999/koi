@@ -174,7 +174,8 @@ class RunsMixin:
             ok = False
         out_of_turns = False
         if not ok and not timed_out and stats.subtype == "error_max_turns":
-            out_of_turns = self._out_of_turns(t, role, run, stats, out, repo, handoff, start_head)
+            out_of_turns = self._once("out_of_turns", lambda: self._out_of_turns(  # its answer resets what it counts
+                t, role, run, stats, out, repo, handoff, start_head))
             if out_of_turns is True:
                 return
             # a reason: no progress, fall through to the normal failure path (keep the run's own result)
@@ -189,8 +190,7 @@ class RunsMixin:
         if out_of_turns:
             outcome, reason = "max_turns", str(out_of_turns)
         self.store.update_run(run["id"], status="finished" if ok else "failed", outcome=outcome)
-        self._once("event", lambda: self.store.event(
-            "run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid))
+        run_recovery.finished_event(self, run, outcome, stats)
 
         if t.meta.get("infra_failures"):
             self.board.update(t.id, infra_failures=0)

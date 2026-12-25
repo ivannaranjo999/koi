@@ -91,8 +91,7 @@ class PersonStopsMixin:
         ok = not stats.is_error and result.get("status") == "success"
         outcome = "max_turns" if stats.subtype == "error_max_turns" else str(result.get("status") or "no_result")
         self.store.update_run(run["id"], status="finished" if ok else "failed", outcome=outcome)
-        self._once("event", lambda: self.store.event(
-            "run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid))
+        run_recovery.finished_event(self, run, outcome, stats)
         self.board.update(tid, log=f"{role}: run {run['id']} ended ({outcome}); no next stage: {why}")
         self._record_extras(run, t, result)
         if ok:

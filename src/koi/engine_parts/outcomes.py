@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, gitops, house_rules
+from koi import codesize, executors, gitops, house_rules, run_recovery
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -158,7 +158,7 @@ class OutcomesMixin:
                 f"Check the branch and the earlier handoffs, then carry on. Last steps of its transcript:\n\n"
                 f"```\n{tail}\n```\n"))
         self.store.update_run(run["id"], status="finished", outcome="max_turns_continue")
-        self.store.event("run_finished", f"{role} run {run['id']}: max_turns_continue (${stats.cost_usd:.2f})", tid)
+        run_recovery.finished_event(self, run, "max_turns_continue", stats)
         self.board.update(tid, continuations=n + 1, stalled=stalled, last_handoff_hash=digest or t.meta.get("last_handoff_hash") or "",
                           log=f"{role}: run {run['id']} out of turns -> continued ({n + 1}/{MAX_CONTINUATIONS})")
         if up:
@@ -204,7 +204,7 @@ class OutcomesMixin:
             self._fail(t, role, "finished without any commits")
             return
         self._once("proof", lambda: self._collect_proof(t, role, run_id, workdir / "out", result))
-        if not self._damage_gate(t, role, run_id, base, branch, result):
+        if not self._once("damage", lambda: self._damage_gate(t, role, run_id, base, branch, result)):
             return
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
@@ -215,7 +215,7 @@ class OutcomesMixin:
             return
         if not self._once("proof_gate", lambda: self._proof_gate(t, role)):  # passing it resets what it counts
             return
-        self._size_check(t, base, branch)
+        self._once("size", lambda: self._size_check(t, base, branch))
         skip = self._solo_skip(t)
         if skip:
             self._decide("lane", "solo", f"small, normal-risk ticket on the solo lane: reviewer skipped "
