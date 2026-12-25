@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any, Callable
 
 from koi import streamfile
 
@@ -16,8 +17,20 @@ def _short(value, limit: int = 200) -> str:
     return text if len(text) <= limit else text[: limit - 3] + "..."
 
 
-def render(path: Path, thoughts: bool = True, full: bool = False) -> str:
-    """`thoughts=False` leaves out the think lines, `full` prints them uncut."""
+def _clean(value: Any, clean: Callable[[str], str]) -> Any:
+    """`clean` applied to every text inside an event."""
+    if isinstance(value, str):
+        return clean(value)
+    if isinstance(value, list):
+        return [_clean(v, clean) for v in value]
+    if isinstance(value, dict):
+        return {k: _clean(v, clean) for k, v in value.items()}
+    return value
+
+
+def render(path: Path, thoughts: bool = True, full: bool = False, clean: Callable[[str], str] | None = None) -> str:
+    """`thoughts=False` leaves out the think lines, `full` prints them uncut. `clean` hides secrets: it gets each text
+    before it is shortened (a cut secret is no longer found) and the finished lines (a secret under a JSON key)."""
     try:
         raw_lines = streamfile.lines(path)
     except OSError:
@@ -28,6 +41,8 @@ def render(path: Path, thoughts: bool = True, full: bool = False) -> str:
             ev = json.loads(raw)
         except json.JSONDecodeError:
             continue
+        if clean:
+            ev = _clean(ev, clean)
         kind = ev.get("type")
         if kind == "system" and ev.get("subtype") == "init":
             lines.append(f"init    session {ev.get('session_id')}, model {ev.get('model')}")
@@ -46,4 +61,5 @@ def render(path: Path, thoughts: bool = True, full: bool = False) -> str:
         elif kind == "result":
             lines.append(f"result  {ev.get('subtype')}, {ev.get('num_turns')} turns, ${ev.get('total_cost_usd') or 0:.3f}: "
                          f"{_short(ev.get('result') or '', 300)}")
-    return "\n".join(lines) or "empty transcript"
+    text = "\n".join(lines) or "empty transcript"
+    return clean(text) if clean else text
