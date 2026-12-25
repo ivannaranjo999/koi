@@ -90,7 +90,7 @@ class BuilderMixin:
         kind = normalize_kind(result.get("kind"))
         if kind and self.board.get(t.id).kind != "bug":  # a human's `bug` is never downgraded
             meta["kind"] = kind
-        cause = str(result.get("caused_by") or "").strip().upper()
+        cause = self.board.resolve(str(result.get("caused_by") or ""))
         if re.fullmatch(r"T-\d+", cause) and cause != t.id and not t.meta.get("caused_by"):
             meta["caused_by"] = cause  # the merged ticket a bug comes from (damage_report)
         return meta

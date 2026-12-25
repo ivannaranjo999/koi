@@ -33,25 +33,25 @@ def test_idea_goes_to_the_planner_and_ready_skips_it(proj, capsys):
     assert koi("idea", "Dark", "mode", "-P", "2") == 0
     assert koi("idea", "Bump", "deps", "--ready", "--role", "programmer", "--depends", "1", "--bug") == 0
     out = capsys.readouterr().out
-    assert "T-001 created; the planner picks it up next" in out
-    assert "T-002 created [planned] as a bug" in out
-    t1, t2 = board(proj).get("T-001"), board(proj).get("T-002")
+    assert "T-1 created; the planner picks it up next" in out
+    assert "T-2 created [planned] as a bug" in out
+    t1, t2 = board(proj).get("T-1"), board(proj).get("T-2")
     assert (t1.status, t1.priority, t1.kind) == ("backlog", 2, "feature")
-    assert (t2.status, t2.role, t2.kind, t2.depends_on) == ("planned", "programmer", "bug", ["T-001"])
+    assert (t2.status, t2.role, t2.kind, t2.depends_on) == ("planned", "programmer", "bug", ["T-1"])
 
 
 def test_idea_details_file(proj, tmp_path):
     f = tmp_path / "body.md"
     f.write_text("## Plan\nDo it.\n")
     assert koi("idea", "With", "body", "--details-file", str(f), "--details", "extra") == 0
-    body = board(proj).get("T-001").body
+    body = board(proj).get("T-1").body
     assert "## Plan\nDo it." in body and "## Details\nextra" in body
 
 
 @pytest.mark.parametrize("old", [["goal", "Old", "way"], ["new", "Old", "way", "--status", "planned"]])
 def test_old_idea_names_still_work(proj, old):
     assert koi(*old) == 0
-    assert board(proj).get("T-001").title == "Old way"
+    assert board(proj).get("T-1").title == "Old way"
 
 
 # ------------------------------------------------------------------ ls (was queue)
@@ -61,7 +61,7 @@ def _tickets(proj):
     b.create("Build me", "", status="planned", priority=1, kind="bug")
     b.create("Test me", "", status="testing", priority=2)
     b.create("Old", "", status="done", priority=2)
-    b.create("Part", "", status="planned", priority=3, parent="T-001")
+    b.create("Part", "", status="planned", priority=3, parent="T-1")
     return b
 
 
@@ -70,22 +70,22 @@ def test_ls_lists_open_tickets_closest_to_done_first(proj, capsys):
     assert koi("ls") == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0].split() == ["ID", "P", "KIND", "STAGE", "NOW", "COST", "TITLE"]
-    assert [ln.split()[0] for ln in lines[1:]] == ["T-003", "T-002", "T-005", "T-001"]
+    assert [ln.split()[0] for ln in lines[1:]] == ["T-3", "T-2", "T-5", "T-1"]
 
 
 def test_ls_filters_quiet_and_json(proj, capsys):
     _tickets(proj)
     assert koi("ls", "-q", "-a") == 0
-    assert capsys.readouterr().out.split() == ["T-003", "T-002", "T-005", "T-001", "T-004"]
+    assert capsys.readouterr().out.split() == ["T-3", "T-2", "T-5", "T-1", "T-4"]
     assert koi("ls", "-q", "--bug") == 0
-    assert capsys.readouterr().out.split() == ["T-002"]
+    assert capsys.readouterr().out.split() == ["T-2"]
     assert koi("ls", "-q", "-s", "planned,testing", "-P", "1", "-P", "2") == 0
-    assert capsys.readouterr().out.split() == ["T-003", "T-002"]
+    assert capsys.readouterr().out.split() == ["T-3", "T-2"]
     assert koi("ls", "-q", "--parent", "1") == 0
-    assert capsys.readouterr().out.split() == ["T-005"]
+    assert capsys.readouterr().out.split() == ["T-5"]
     assert koi("ls", "--json", "-s", "done") == 0
     rows = json.loads(capsys.readouterr().out)
-    assert rows == [{"id": "T-004", "status": "done", "priority": 2, "kind": "feature", "title": "Old",
+    assert rows == [{"id": "T-4", "status": "done", "priority": 2, "kind": "feature", "title": "Old",
                      "parent": None, "note": ""}]
 
 
@@ -102,23 +102,23 @@ def test_ls_notes_come_from_the_queue_snapshot(proj, capsys, monkeypatch):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 1)
     _tickets(proj)
     snap = {"now": {"agents_used": 1, "agents_max": 2},
-            "running": [{"id": "T-003", "role": "tester", "model": "haiku"}],
-            "next": [{"rank": 1, "id": "T-002"}],
-            "waiting": [{"code": "usage_gate", "entries": [{"id": "T-001", "reasons": [
+            "running": [{"id": "T-3", "role": "tester", "model": "haiku"}],
+            "next": [{"rank": 1, "id": "T-2"}],
+            "waiting": [{"code": "usage_gate", "entries": [{"id": "T-1", "reasons": [
                 {"code": "usage_gate", "text": "a very long sentence about both usage windows"}]}]},
-                        {"code": "same_files", "entries": [{"id": "T-005", "reasons": [
+                        {"code": "same_files", "entries": [{"id": "T-5", "reasons": [
                             {"code": "same_files", "text": "src/a.py (T-003 has it first)"}]}]}]}
     Store(proj.db_path).set("queue", json.dumps(snap))
     assert koi("ls") == 0
     out = capsys.readouterr().out
     assert out.splitlines()[0].split() == ["ID", "P", "KIND", "STAGE", "NOW", "COST", "TITLE"]
     notes = {ln.split()[0]: ln for ln in out.splitlines()[1:]}
-    assert "  > running " in notes["T-003"] and "  . next 1 " in notes["T-002"]
-    assert "  . usage " in notes["T-001"] and "  . same files " in notes["T-005"]
+    assert "  > running " in notes["T-3"] and "  . next 1 " in notes["T-2"]
+    assert "  . usage " in notes["T-1"] and "  . same files " in notes["T-5"]
     assert koi("ls", "--json") == 0  # scripts read these: the old text stays
     assert {r["id"]: r["note"] for r in json.loads(capsys.readouterr().out)} == {
-        "T-003": "running: tester (haiku)", "T-002": "next #1", "T-001": "paused for usage",
-        "T-005": "waits: src/a.py (T-003 has it first)"}
+        "T-3": "running: tester (haiku)", "T-2": "next #1", "T-1": "paused for usage",
+        "T-5": "waits: src/a.py (T-003 has it first)"}
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)  # a stopped koi runs nothing
     assert koi("ls") == 0 and "= stopped" in capsys.readouterr().out
 
@@ -133,25 +133,25 @@ def test_queue_view_still_there(proj, argv, capsys):
 def test_edit_priority_kind_title(proj, capsys):
     _tickets(proj)
     assert koi("edit", "t1", "-P", "1", "--kind", "bug", "--title", "  New   title ") == 0
-    t = board(proj).get("T-001")
+    t = board(proj).get("T-1")
     assert (t.priority, t.kind, t.title) == (1, "bug", "New title")
     out = capsys.readouterr().out
-    assert "T-001 title: New title" in out and "T-001 priority 1 (urgent)" in out and "T-001 marked as bug" in out
+    assert "T-1 title: New title" in out and "T-1 priority 1 (urgent)" in out and "T-1 marked as bug" in out
 
 
 def test_edit_priority_only_before_work_starts(proj, capsys):
     _tickets(proj)
-    assert koi("edit", "T-003", "-P", "1") == 1
+    assert koi("edit", "T-3", "-P", "1") == 1
     assert "priority can only change while a ticket is backlog or planned" in capsys.readouterr().err
-    assert board(proj).get("T-003").priority == 2
+    assert board(proj).get("T-3").priority == 2
 
 
 def test_edit_status_and_done(proj, capsys):
     _tickets(proj)
     assert koi("edit", "1", "--status", "paused") == 0
-    assert board(proj).get("T-001").status == "paused"
+    assert board(proj).get("T-1").status == "paused"
     assert koi("edit", "2", "--status", "done") == 0
-    assert board(proj).get("T-002").status == "done"
+    assert board(proj).get("T-2").status == "done"
 
 
 def test_edit_bad_input_is_a_usage_error(proj, capsys):
@@ -164,11 +164,11 @@ def test_edit_bad_input_is_a_usage_error(proj, capsys):
         assert msg in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("old", [["done", "T-001"], ["move", "T-001", "done"]])
+@pytest.mark.parametrize("old", [["done", "T-1"], ["move", "T-1", "done"]])
 def test_old_status_names_still_work(proj, old):
     _tickets(proj)
     assert koi(*old) == 0
-    assert board(proj).get("T-001").status == "done"
+    assert board(proj).get("T-1").status == "done"
 
 
 # ------------------------------------------------------------------ todo (was actions), show (was why)
@@ -179,14 +179,14 @@ def _with_action(proj):
     return t.id
 
 
-@pytest.mark.parametrize("argv", [["todo", "done", "T-001", "A1"], ["actions", "resolve", "T-001", "A1"]])
+@pytest.mark.parametrize("argv", [["todo", "done", "T-1", "A1"], ["actions", "resolve", "T-1", "A1"]])
 def test_todo_done_and_old_actions_resolve(proj, argv, capsys):
     _with_action(proj)
     assert koi("todo") == 0
-    assert ["T-001", "A1", "nothing"] in [ln.split()[:3] for ln in capsys.readouterr().out.splitlines()]
+    assert ["T-1", "A1", "nothing"] in [ln.split()[:3] for ln in capsys.readouterr().out.splitlines()]
     assert koi(*argv) == 0
     assert koi("todo", "ls") == 0
-    assert "T-001 A1" not in capsys.readouterr().out
+    assert "T-1 A1" not in capsys.readouterr().out
 
 
 def test_show_has_decisions_and_why_still_works(proj, capsys):
@@ -195,12 +195,12 @@ def test_show_has_decisions_and_why_still_works(proj, capsys):
     _tickets(proj)
     st = Store(proj.db_path)
     for i in range(8):
-        st.decision("start", "go", f"reason {i}", ticket_id="T-001")
+        st.decision("start", "go", f"reason {i}", ticket_id="T-1")
     assert koi("show", "1", "-n", "3") == 0
     out = capsys.readouterr().out
-    assert "DECISIONS (newest first; more: koi show T-001 -n 20)" in out
+    assert "DECISIONS (newest first; more: koi show T-1 -n 20)" in out
     assert out.count("reason ") == 3
-    assert koi("why", "T-001") == 0
+    assert koi("why", "T-1") == 0
     assert capsys.readouterr().out.count("reason ") == 8
     assert koi("show", "release") == 0
     assert "No release decisions recorded yet." in capsys.readouterr().out

@@ -4,7 +4,7 @@ from __future__ import annotations
 import sys
 
 from koi import cli, drop_ops, dropped, prompt
-from koi.board import CLOSED, normalize_id
+from koi.board import CLOSED
 
 
 def _fail(why) -> int:
@@ -62,7 +62,7 @@ def without(board, tid: str, others: str) -> int:
     """`koi edit T-5 --without T-3`."""
     for other in [i for i in others.split(",") if i.strip()]:
         try:
-            print(drop_ops.without(board, tid, normalize_id(other)))
+            print(drop_ops.without(board, tid, other))
         except ValueError as e:
             return _fail(e)
     return 0

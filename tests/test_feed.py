@@ -178,8 +178,8 @@ def run(repo, monkeypatch):
     projects.init_project(repo, "demo")
     cfg = config_mod.load("demo")
     store = Store(cfg.db_path)
-    rid = store.add_run("T-012", "builder", "opus", effort="high")
-    out = cfg.runs_dir / f"{rid:05d}-T-012-builder" / "out"
+    rid = store.add_run("T-12", "builder", "opus", effort="high")
+    out = cfg.runs_dir / f"{rid:05d}-T-12-builder" / "out"
     out.mkdir(parents=True)
     (out / "stream.jsonl").write_text("\n".join(LINES[:-1]) + "\n")
     store.update_run(rid, workdir=str(out.parent))
@@ -190,7 +190,7 @@ def test_koi_logs_prints_the_feed_and_raw_the_old_output(run, capsys):
     rid, store, _ = run
     assert cli.main(["-p", "demo", "logs", str(rid)]) == 0
     text = capsys.readouterr().out
-    for part in ("Writing the handoff", "T-012", "builder", "opus, high effort", "known when it ends", "Read 3 files",
+    for part in ("Writing the handoff", "T-12", "builder", "opus, high effort", "known when it ends", "Read 3 files",
                  "  ! Ran the tests: 812 passed, 2 failed - tests/test_engine.py"):
         assert part in text
     assert "toolu_" not in text and "file_path" not in text
@@ -204,7 +204,7 @@ def test_dashboard_feed(run):
     rid, store, out = run
     got = server.run_feed("demo", rid)
     assert got["running"] and got["phase"] == "Writing the handoff" and got["note"] == ""
-    assert dict(got["facts"])["Ticket"] == "T-012"
+    assert dict(got["facts"])["Ticket"] == "T-12"
     store.update_run(rid, status="finished", cost_usd=0.42)
     done = server.run_feed("demo", rid)
     assert (done["phase"], dict(done["facts"])["Cost"], done["running"]) == ("Finished", "$0.42", False)

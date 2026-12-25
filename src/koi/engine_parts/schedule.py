@@ -6,7 +6,7 @@ import datetime as dt
 import random
 from typing import Any
 
-from koi import dropped, gates, limit_reasons, times
+from koi import dropped, gates, limit_reasons, ticket_ids, times
 from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health, same_files
 from koi import pause as pause_mod
 from koi import queue as queue_mod
@@ -304,7 +304,7 @@ class ScheduleMixin:
                 self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver):
             return []
         waiting = []
-        for tid in sorted(set(self._parked_merge) | preparing, key=lambda i: (len(i), i)):
+        for tid in sorted(set(self._parked_merge) | preparing, key=ticket_ids.sort_key):
             try:
                 t = self.board.get(tid)
                 if t.status != "ready_to_merge" or not t.meta.get("branch"):

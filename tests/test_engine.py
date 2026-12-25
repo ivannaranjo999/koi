@@ -88,7 +88,7 @@ def test_board_files_are_plain_markdown(cfg):
     t = e.board.create("Readable")
     run_until_quiet(e)
     text = Board(cfg.board_dir).get(t.id).path.read_text()
-    assert text.startswith("---\nid: T-001\n") and "## Log" in text
+    assert text.startswith("---\nid: T-1\n") and "## Log" in text
 
 
 def test_missing_login_pauses_everything_without_burning_attempts(cfg):

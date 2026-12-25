@@ -20,11 +20,11 @@ def test_planner_split_creates_dependent_tickets(cfg):
     e.tick()  # start planner
     e.tick()  # collect result
     assert e.board.get(goal.id).status == "split"
-    assert e.board.split_summary(e.board.get(goal.id)) == "split into T-002, T-003, 0 of 2 done"
-    a, b = e.board.get("T-002"), e.board.get("T-003")
+    assert e.board.split_summary(e.board.get(goal.id)) == "split into T-2, T-3, 0 of 2 done"
+    a, b = e.board.get("T-2"), e.board.get("T-3")
     assert a.status in ("planned", "in_progress") and (a.role, b.role) == ("programmer", "uiux")
-    assert b.status == "planned"  # waits for T-002
-    assert b.depends_on == ["T-002"]
+    assert b.status == "planned"  # waits for T-2
+    assert b.depends_on == ["T-2"]
     assert b.meta["parent"] == goal.id
 
 
@@ -54,7 +54,7 @@ def test_build_roles_run_in_sequence_before_review(cfg):
 
 def test_no_build_roles_is_unchanged_and_import_honours_then(cfg):
     def agent(role, spec):
-        if role == "planner" and spec.ticket_id == "T-001":
+        if role == "planner" and spec.ticket_id == "T-1":
             out = spec.workdir / "out"
             (out / "tickets").mkdir(parents=True, exist_ok=True)
             (out / "tickets" / "01-x.md").write_text("---\ntitle: X\nthen: [uiux, nope]\n---\n## Goal\n")
@@ -64,10 +64,10 @@ def test_no_build_roles_is_unchanged_and_import_honours_then(cfg):
     e = make_engine(cfg, agent)
     e.board.create("Big")
     e.tick(); e.tick()
-    assert e.board.get("T-002").meta["then_roles"] == ["uiux"]
+    assert e.board.get("T-2").meta["then_roles"] == ["uiux"]
     e.board.create("Plain")
     e.tick(); e.tick()
-    t = e.board.get("T-003")
+    t = e.board.get("T-3")
     assert t.role == "programmer" and not t.meta.get("then_roles")
 
 
@@ -160,7 +160,7 @@ def test_split_child_priority_helper_edge_cases():
     from koi.engine import _child_priority
     from pathlib import Path
     from koi.board import Ticket
-    parent = Ticket(path=Path("T-001.md"), meta={"id": "T-001", "priority": 2}, body="")
+    parent = Ticket(path=Path("T-1.md"), meta={"id": "T-1", "priority": 2}, body="")
     assert _child_priority({}, parent) == (2, None)
     assert _child_priority({"priority": "4", "priority_reason": "x"}, parent)[0] == 4
     assert _child_priority({"priority": "junk", "priority_reason": "x"}, parent) == (2, None)
@@ -189,8 +189,8 @@ def test_planner_kind_is_stored_unless_human_marked_bug(cfg, human, planned, exp
     e = make_engine(cfg, _planner_kind(planned))
     e.board.create("Thing", kind=human)
     e.tick(); e.tick()  # planner runs and its result is collected
-    assert e.board.get("T-001").kind == expected
-    assert e.board.get("T-001").status != "backlog"
+    assert e.board.get("T-1").kind == expected
+    assert e.board.get("T-1").status != "backlog"
 
 
 def test_split_parts_take_their_own_kind_or_the_parents(cfg):
@@ -205,9 +205,9 @@ def test_split_parts_take_their_own_kind_or_the_parents(cfg):
     e = make_engine(cfg, splitter)
     e.board.create("Chore goal", kind="chore")
     e.tick(); e.tick()
-    assert e.board.get("T-002").kind == "bug"
-    assert e.board.get("T-003").kind == "chore"  # unknown part kind: inherits the parent's
-    assert e.board.get("T-001").kind == "chore"  # a split parent keeps its kind (the planner's kind is for one ticket)
+    assert e.board.get("T-2").kind == "bug"
+    assert e.board.get("T-3").kind == "chore"  # unknown part kind: inherits the parent's
+    assert e.board.get("T-1").kind == "chore"  # a split parent keeps its kind (the planner's kind is for one ticket)
 
 
 def test_split_parent_becomes_done_when_all_children_are(cfg):

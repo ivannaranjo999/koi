@@ -6,12 +6,12 @@ from koi.board import Board, normalize_id, parse, render
 def test_create_get_update_roundtrip(tmp_path):
     b = Board(tmp_path / "board")
     t = b.create("Add usage parser", priority=2)
-    assert t.id == "T-001"
-    assert t.path.name == "T-001-add-usage-parser.md"
-    assert b.next_id() == "T-002"
+    assert t.id == "T-1"
+    assert t.path.name == "T-1-add-usage-parser.md"
+    assert b.next_id() == "T-2"
     t2 = b.update("1", status="planned", log="planner: plan ready")
     assert t2.status == "planned"
-    again = b.get("T-001")
+    again = b.get("T-1")
     assert again.status == "planned"
     assert "planner: plan ready" in again.body
     assert again.priority == 2
@@ -33,7 +33,7 @@ def test_unknown_status_rejected(tmp_path):
 
 
 def test_parse_render_and_dates():
-    meta, body = parse("---\nid: T-001\ncreated: 2026-12-08\n---\n\nhello\n")
+    meta, body = parse("---\nid: T-1\ncreated: 2026-12-08\n---\n\nhello\n")
     assert meta["created"] == "2026-12-08"
     assert parse(render(meta, body)) == (meta, body)
 
@@ -41,19 +41,19 @@ def test_parse_render_and_dates():
 def test_broken_ticket_ignored(tmp_path):
     b = Board(tmp_path / "board")
     b.create("Good")
-    (b.root / "T-002-bad.md").write_text("---\n: [\n---\n")
-    assert [t.id for t in b.tickets()] == ["T-001"]
+    (b.root / "T-2-bad.md").write_text("---\n: [\n---\n")
+    assert [t.id for t in b.tickets()] == ["T-1"]
 
 
 def test_handoffs_numbered(tmp_path):
     b = Board(tmp_path / "board")
     b.create("x")
-    b.add_handoff("T-001", "planner", "a")
-    b.add_handoff("T-001", "programmer", "b")
-    assert [p.name for p in b.handoffs("T-001")] == ["01-planner.md", "02-programmer.md"]
+    b.add_handoff("T-1", "planner", "a")
+    b.add_handoff("T-1", "programmer", "b")
+    assert [p.name for p in b.handoffs("T-1")] == ["01-planner.md", "02-programmer.md"]
 
 
-@pytest.mark.parametrize("raw,expected", [("7", "T-007"), ("t-12", "T-012"), ("T012", "T-012"), ("T-001", "T-001")])
+@pytest.mark.parametrize("raw,expected", [("7", "T-7"), ("t-12", "T-12"), ("T12", "T-12"), ("T-14233", "T-14233"), ("T-001", "T-001")])
 def test_normalize_id(raw, expected):
     assert normalize_id(raw) == expected
 
@@ -66,21 +66,21 @@ def test_touches_property(tmp_path):
     assert b.create("c", touches=[" x/* ", ""]).touches == ["x/*"]
 
 
-BROKEN = "---\nid: T-061\ntitle: [Fix the thing\nstatus: backlog\n---\n\n## Goal\nx\n"
+BROKEN = "---\nid: T-61\ntitle: [Fix the thing\nstatus: backlog\n---\n\n## Goal\nx\n"
 
 
 def test_broken_header_reserves_id_and_is_listed(tmp_path):
     b = Board(tmp_path)
     b.ensure()
-    (tmp_path / "T-061-fix.md").write_text(BROKEN)
+    (tmp_path / "T-61-fix.md").write_text(BROKEN)
     assert b.tickets() == []
-    assert b.next_id() == "T-062"
+    assert b.next_id() == "T-62"
     [bad] = b.broken()
-    assert bad.file == "T-061-fix.md" and bad.line == 4
-    assert bad.describe().startswith("broken: T-061-fix.md, line 4: ")
-    with pytest.raises(ValueError, match="broken: T-061-fix.md"):
-        b.get("T-061")
-    assert b.create("next").id == "T-062"
+    assert bad.file == "T-61-fix.md" and bad.line == 4
+    assert bad.describe().startswith("broken: T-61-fix.md, line 4: ")
+    with pytest.raises(ValueError, match="broken: T-61-fix.md"):
+        b.get("T-61")
+    assert b.create("next").id == "T-62"
 
 
 def test_counter_and_handoffs_reserve_ids(tmp_path):
@@ -88,11 +88,11 @@ def test_counter_and_handoffs_reserve_ids(tmp_path):
     t = b.create("one")
     assert (tmp_path / ".next_id").read_text().strip() == "1"
     t.path.unlink()
-    assert b.next_id() == "T-002"  # no reuse after delete
+    assert b.next_id() == "T-2"  # no reuse after delete
     (tmp_path / ".next_id").unlink()
-    assert b.next_id() == "T-001"
-    b.add_handoff("T-007", "planner", "x")
-    assert b.next_id() == "T-008"
+    assert b.next_id() == "T-1"
+    b.add_handoff("T-7", "planner", "x")
+    assert b.next_id() == "T-8"
 
 
 def test_odd_titles_round_trip(tmp_path):
@@ -158,9 +158,9 @@ def test_split_summary_and_children(tmp_path):
     p = b.create("Big", status="split")
     b.create("A", status="done", parent=p.id)
     b.create("B", status="planned", parent=p.id)
-    assert [c.id for c in b.children(p.id)] == ["T-002", "T-003"]
-    assert b.split_summary(b.get(p.id)) == "split into T-002, T-003, 1 of 2 done"
-    assert b.split_summary(b.get("T-002")) is None
+    assert [c.id for c in b.children(p.id)] == ["T-2", "T-3"]
+    assert b.split_summary(b.get(p.id)) == "split into T-2, T-3, 1 of 2 done"
+    assert b.split_summary(b.get("T-2")) is None
 
 
 def test_header_cache_is_keyed_by_text_and_returns_copies(tmp_path):
@@ -179,7 +179,7 @@ def test_header_cache_is_keyed_by_text_and_returns_copies(tmp_path):
 
 def test_broken_header_still_reports_line(tmp_path):
     b = Board(tmp_path)
-    (tmp_path / "T-001-bad.md").write_text("---\nid: T-001\ntitle: [unclosed\n---\nbody\n")
+    (tmp_path / "T-1-bad.md").write_text("---\nid: T-1\ntitle: [unclosed\n---\nbody\n")
     broken = b.broken()
     assert len(broken) == 1 and broken[0].line and b.tickets() == []
     assert len(b.broken()) == 1  # cached errors are raised again

@@ -18,14 +18,14 @@ def _released(cfg, tmp_path):
     e = make_engine(cfg, happy_agent)
     assert e.release_text() == "released v0.1.0"
     git("checkout", "-q", "dev", cwd=cfg.repo)
-    _commit(cfg.repo, {"g.py": "g = 1\n"}, "T-2: g")
+    _commit(cfg.repo, {"g.py": "g = 1\n"}, "T-90: g")
     git("push", "-q", "origin", "dev", cwd=cfg.repo)
     return remote, e
 
 
 def test_hotfix_lane_end_to_end(cfg, tmp_path):
     remote, e = _released(cfg, tmp_path)
-    e.store.set("unreleased_tickets", json.dumps(["T-2"]))
+    e.store.set("unreleased_tickets", json.dumps(["T-90"]))
     t = e.board.create("Fix crash", hotfix=True)
     run_until_quiet(e, 40)
     t = e.board.get(t.id)
@@ -42,7 +42,7 @@ def test_hotfix_lane_end_to_end(cfg, tmp_path):
     git("merge-base", "--is-ancestor", "v0.1.1", "origin/dev", cwd=cfg.repo)  # raises if not an ancestor
     assert "g.py" in git("ls-tree", "--name-only", "origin/dev", cwd=cfg.repo).split()
     # the hotfix is not in the pending normal release
-    assert t.id not in e._unreleased_ids() and "T-2" in e._unreleased_ids()
+    assert t.id not in e._unreleased_ids() and "T-90" in e._unreleased_ids()
 
 
 def test_hotfix_branches_from_main(cfg, tmp_path):

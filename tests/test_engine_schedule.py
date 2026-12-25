@@ -92,19 +92,19 @@ def test_shares_with_lists_in_flight_overlaps(cfg):
 def test_plan_queue_priority_1_2_skips_plan_ahead():
     from types import SimpleNamespace as N
     def tk(i, p):
-        return N(id=f"T-{i:03}", number=i, priority=p, status="backlog", meta={}, depends_on=[])
+        return N(id=f"T-{i}", number=i, priority=p, status="backlog", meta={}, depends_on=[])
     ts = [tk(1, 3), tk(2, 3), tk(3, 2), tk(4, 1)]
     allowed, waiting = ops.plan_queue(ts, set(), 1)
-    assert [t.id for t in allowed] == ["T-004", "T-003"]
-    assert [t.id for t in waiting] == ["T-001", "T-002"]
+    assert [t.id for t in allowed] == ["T-4", "T-3"]
+    assert [t.id for t in waiting] == ["T-1", "T-2"]
 
 
 def test_plan_queue_never_holds_a_ticket_back_with_answers():
     from types import SimpleNamespace as N
-    ts = [N(id=f"T-{i:03}", number=i, priority=3, status="backlog", meta=m, depends_on=[])
+    ts = [N(id=f"T-{i}", number=i, priority=3, status="backlog", meta=m, depends_on=[])
           for i, m in ((1, {}), (2, {}), (3, {"questions": [{"id": "Q1"}]}))]
     allowed, waiting = ops.plan_queue(ts, set(), 1)
-    assert [t.id for t in allowed + waiting] == ["T-001", "T-002"]  # T-003 is no fresh idea: not limited
+    assert [t.id for t in allowed + waiting] == ["T-1", "T-2"]  # T-3 is no fresh idea: not limited
 
 
 def test_non_overlapping_and_untouched_tickets_run_in_parallel(cfg):
@@ -122,7 +122,7 @@ def test_touches_from_split_and_planner_result(cfg):
     def agent(role, spec):
         if role == "planner":
             out = spec.workdir / "out"
-            if spec.ticket_id == "T-001":
+            if spec.ticket_id == "T-1":
                 (out / "tickets").mkdir(parents=True, exist_ok=True)
                 (out / "tickets" / "01-x.md").write_text("---\ntitle: X\ntouches: [src/x.py]\n---\n## Goal\n")
                 write_result(spec, {"status": "success", "summary": "split"}, "split\n")
@@ -131,10 +131,10 @@ def test_touches_from_split_and_planner_result(cfg):
     e = make_engine(cfg, agent)
     e.board.create("Big")
     e.tick(); e.tick()
-    assert e.board.get("T-002").touches == ["src/x.py"]
+    assert e.board.get("T-2").touches == ["src/x.py"]
     e.board.create("Small")
     e.tick(); e.tick()
-    assert e.board.get("T-003").touches == ["a/*.py"]
+    assert e.board.get("T-3").touches == ["a/*.py"]
 
 
 # ------------------------------------------------------- just-in-time planning
@@ -154,11 +154,11 @@ def _planners(e):
 def test_plan_ahead_one_plans_a_single_ticket_until_it_starts(cfg):
     e = _plan_only(cfg)
     run_until_quiet(e, 5)
-    assert _planners(e) == ["T-006"]  # priority 1 first
-    assert e.board.get("T-006").status == "planned"
-    e.board.update("T-006", status="in_progress")  # a programmer started on it
+    assert _planners(e) == ["T-6"]  # priority 1 first
+    assert e.board.get("T-6").status == "planned"
+    e.board.update("T-6", status="in_progress")  # a programmer started on it
     run_until_quiet(e, 3)
-    assert _planners(e) == ["T-006", "T-001"]  # then by age
+    assert _planners(e) == ["T-6", "T-1"]  # then by age
     run_until_quiet(e, 3)
     assert len(_planners(e)) == 2
 
@@ -166,12 +166,12 @@ def test_plan_ahead_one_plans_a_single_ticket_until_it_starts(cfg):
 def test_plan_ahead_three_and_split_children_take_slots(cfg):
     e = _plan_only(cfg, plan_ahead=3)
     run_until_quiet(e, 5)
-    assert _planners(e) == ["T-006", "T-001", "T-002"]
+    assert _planners(e) == ["T-6", "T-1", "T-2"]
 
 
 def test_planned_split_child_holds_a_slot(cfg):
     e = _plan_only(cfg, n=3, plan_ahead=2)
-    e.board.create("Child", status="planned", role="programmer", parent="T-001")
+    e.board.create("Child", status="planned", role="programmer", parent="T-1")
     run_until_quiet(e, 3)
     assert len(_planners(e)) == 1
 
@@ -179,10 +179,10 @@ def test_planned_split_child_holds_a_slot(cfg):
 def test_replans_are_not_limited(cfg):
     e = _plan_only(cfg, n=2)
     run_until_quiet(e, 3)
-    assert _planners(e) == ["T-001"]
+    assert _planners(e) == ["T-1"]
     e.board.create("Stuck", status="backlog", replans=1)
     run_until_quiet(e, 3)
-    assert "T-003" in _planners(e) and "T-002" not in _planners(e)
+    assert "T-3" in _planners(e) and "T-2" not in _planners(e)
 
 
 

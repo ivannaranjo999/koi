@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Ticket ids are plain numbers without leading zeros: `T-1`, `T-23`, `T-14233`. Tickets that already have an id like `T-007` keep it, and `7`, `T-7` and `T-007` all find them, in commands and in ticket headers (T-127).
+
 ## v0.13.5 (2026-12-25)
 
 - Fixed: when koi was killed while it published a release or a hotfix, the unpublished tag could be deployed and the finished work waited for the next merge. koi now checks at the next start whether the release got out: it finishes the bookkeeping once, or removes its tag and releases the same version again. With an unreachable remote it changes nothing and waits (T-518).

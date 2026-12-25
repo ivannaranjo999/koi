@@ -10,6 +10,10 @@ them grouped; `koi COMMAND -h` explains one. `koi` alone shows the status. Globa
 command: `-p NAME` (the project; default: the one whose repo you are in), `--no-input` (never ask). Ticket
 ids can be written `T-143`, `t143` or `143`.
 
+A ticket id is `T-` and a plain number: `T-1`, `T-23`, `T-14233`. koi versions up to v0.13.5 filled small
+numbers with zeros (`T-007`). Those tickets keep that id, because their branches, commits and runs carry it; new
+tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-007` mean the same ticket.
+
 ### Common commands
 
 | Command | What it does |

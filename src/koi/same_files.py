@@ -4,7 +4,7 @@ Used by the scheduler and by views. The dashboard container has no repo, so an u
 
 from __future__ import annotations
 
-from koi import gitops
+from koi import gitops, ticket_ids
 from koi.engine_parts.common import HOLDING_STATUSES, _norm_path, holding_statuses, touches_overlap
 
 SHOWN_FILES = 2  # files a wait sentence names before "+N more"
@@ -90,7 +90,7 @@ def blockers(tid: str, files: list[str], held: list[tuple[str, list[str]]], cap:
 
 
 def holder_ids(blocked: dict[str, list[str]]) -> list[str]:
-    return sorted({hid for ids in blocked.values() for hid in ids})
+    return sorted({hid for ids in blocked.values() for hid in ids}, key=ticket_ids.sort_key)
 
 
 def wait_text(blocked: dict[str, list[str]], cap: int) -> str:

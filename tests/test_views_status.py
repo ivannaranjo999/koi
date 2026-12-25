@@ -28,8 +28,8 @@ def gate():
 
 
 FACTS = {"running": 1, "max": 2, "windows": windows()}
-AGENT = {"id": "T-001", "ticket": "T-001", "role": "builder", "ai": True}
-CHECK = {"id": "T-002", "ticket": "T-002", "role": "check", "ai": False, "activity": "run:2"}
+AGENT = {"id": "T-1", "ticket": "T-1", "role": "builder", "ai": True}
+CHECK = {"id": "T-2", "ticket": "T-2", "role": "check", "ai": False, "activity": "run:2"}
 
 
 def runs(store, *rows):
@@ -74,7 +74,7 @@ def test_the_sample_fits_and_names_every_reason_once(sample, capsys, monkeypatch
             if argv[0] in ("status", "ls"):
                 assert "waits:" not in out and "billing." not in out and "pacing" not in out.lower(), at
         out = koi(capsys, "status")
-        assert out.count("slow") == 1 and out.count("T-034") == 2  # it runs, and T-023 or T-024 waits for it
+        assert out.count("slow") == 1 and out.count("T-34") == 2  # it runs, and T-23 or T-24 waits for it
         assert "koi job run deploy" in out and "more: koi todo" in out and "more: koi ls" in out
         assert ("■□ 1/2" if unicode else "#- 1/2") in out.splitlines()[0]
 
@@ -103,8 +103,8 @@ def test_a_command_stage_is_no_agent(one):
     """It takes a slot (`speed.running`, `store.active_runs`), but the header counts what the NOW rows show."""
     cfg, store, board = one
     board.create("Second", status="planned")
-    store.add_run("T-001", "builder", "opus")
-    store.add_run("T-002", "check", "")
+    store.add_run("T-1", "builder", "opus")
+    store.add_run("T-2", "check", "")
     runs(store, AGENT, CHECK)
     facts = {"running": 2, "max": 2, "windows": windows("ok")}
     out = status.render(*one, True, speed=facts)
@@ -112,16 +112,16 @@ def test_a_command_stage_is_no_agent(one):
     assert out.count("> running") == 1 and "> full tests, no AI" in out
     runs(store, CHECK)
     assert "agents -- 0/2 1 check" in status.render(*one, True, speed=facts)
-    runs(store, AGENT, {**AGENT, "id": "T-002", "ticket": "T-002"})  # newer than the facts: no word beside 2/2
+    runs(store, AGENT, {**AGENT, "id": "T-2", "ticket": "T-2"})  # newer than the facts: no word beside 2/2
     assert "agents ## 2/2   needs" in status.render(*one, True, speed={**facts, "running": 1})
 
 
 def test_stopped_runs_nothing(one):
     cfg, store, board = one
-    store.set("queue", json.dumps({"running": [{"id": "T-001", "ticket": "T-001", "role": "builder", "ai": True}]}))
+    store.set("queue", json.dumps({"running": [{"id": "T-1", "ticket": "T-1", "role": "builder", "ai": True}]}))
     lines = status.render(*one, False).splitlines()
     assert lines[:2] == ["koi test  = stopped   agents -- 0/2   needs you 0", "start it: koi up -d"]
-    assert any("T-001" in ln and "= stopped" in ln for ln in lines) and "running" not in "\n".join(lines)
+    assert any("T-1" in ln and "= stopped" in ln for ln in lines) and "running" not in "\n".join(lines)
 
 
 def test_paused_by_you(one):
@@ -155,7 +155,7 @@ def test_an_old_reading_of_a_window_that_ended_is_unknown():
 def test_api_billing_shows_money(one):
     cfg, store, _ = one
     cfg.billing.mode, cfg.billing.per_day_usd = "api", 10
-    store.update_run(store.add_run("T-001", "programmer", "opus"), status="finished", cost_usd=2.5)
+    store.update_run(store.add_run("T-1", "programmer", "opus"), status="finished", cost_usd=2.5)
     out = status.render(*one, True, speed=FACTS)
     assert "25%  ok  $2.50 of $10.00" in out and "session" not in out and "usage ?" not in out
     cfg.billing.per_day_usd = 0
@@ -211,13 +211,13 @@ def test_the_tables_and_json_agree_on_what_runs(one, monkeypatch, capsys):
     board.create("Second", status="planned")
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: 1)
     monkeypatch.setattr(cli, "_cfg", lambda args: cfg)
-    store.add_run("T-002", "tester", "opus")  # not in the snapshot: the queue is the one source for what runs
-    store.set("queue", json.dumps({"running": [{"id": "T-001", "ticket": "T-001", "role": "builder", "ai": True}]}))
+    store.add_run("T-2", "tester", "opus")  # not in the snapshot: the queue is the one source for what runs
+    store.set("queue", json.dumps({"running": [{"id": "T-1", "ticket": "T-1", "role": "builder", "ai": True}]}))
     assert cli.main(["ls", "--json"]) == 0
     noted = {t["id"] for t in json.loads(capsys.readouterr().out) if t["note"].startswith("running")}
     assert cli.main(["ls"]) == 0
     shown = {ln.split()[0] for ln in capsys.readouterr().out.splitlines() if "> running" in ln}
-    assert noted == shown == {"T-001"}
+    assert noted == shown == {"T-1"}
     assert "agents #- 1/2" in status.render(cfg, store, board, True)
 
 
@@ -242,7 +242,7 @@ def test_recent_folds_repeats_and_logs_events_keeps_all(sample, capsys):
     for i in range(3):
         store.event("pause", f"Pausing: {i}")
     for _ in range(300):  # internal events never push the others out
-        store.event("brain_staged", long, "T-001")
+        store.event("brain_staged", long, "T-1")
     rows = events.recent(store)
     assert len(rows) == 5 and rows[-1][1:] == ("-", "paused x3")
     assert "brain_staged" not in koi(capsys, "status")

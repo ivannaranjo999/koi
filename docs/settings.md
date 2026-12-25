@@ -305,4 +305,4 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | overhead | one run costing at least $1 and over 3x the median of the last 14 days (needs 5 runs; each run is filed once, even after its idea is done), or open tickets sharing a `touches` entry with 3 or more bounces together | 4 |
 | conflicts | one file in 3 or more merge conflicts in the last 30 days (refactor idea; after that idea is done only later conflicts count) | 4 |
 
-Each finding has a stable `idea-id:` (for example `stuck:T-012`), so a second scan only adds a log line to the open ticket.
+Each finding has a stable `idea-id:` (for example `stuck:T-12`), so a second scan only adds a log line to the open ticket.

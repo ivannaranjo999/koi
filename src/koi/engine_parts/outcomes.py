@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 from koi import transcript
-from koi import codesize, executors, gitops, house_rules, run_recovery
+from koi import codesize, executors, gitops, house_rules, run_recovery, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import END, Stage
@@ -113,7 +113,7 @@ class OutcomesMixin:
         for tid, partners in ships.items():
             # depends_on waits for `done`, which a partner only reaches together with this ticket: drop it
             deps = [d for d in self.board.get(tid).depends_on if d not in partners]
-            self.board.update(tid, ships_with=sorted(set(partners)), depends_on=deps)
+            self.board.update(tid, ships_with=sorted(set(partners), key=ticket_ids.sort_key), depends_on=deps)
         return list(mapping.values())
 
     def _has_commits(self, repo: Path, t: Ticket) -> bool:
