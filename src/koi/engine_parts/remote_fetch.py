@@ -14,7 +14,6 @@ from koi import mount_copy, push_text, remote_data, remote_data_jobs
 from koi.remote_data_config import RemoteData
 
 STEP = "fetch"
-START_GRACE_S = 30  # a command without a pid file after this long never started
 
 
 class RemoteFetchMixin:
@@ -84,18 +83,17 @@ class RemoteFetchMixin:
             return False
         folder = remote_data.source_dir(self.cfg.name, name)
         run, elapsed = folder / "run", remote_data.seconds_since(state.get("started"))
-        code = 0 if state.get("swapping") else process.exit_code(run, STEP)
-        if code is None and process.running(run, STEP):
+        # `swapping`: the command ended well and was judged before a restart
+        now, code = process.Look("ended", 0) if state.get("swapping") else process.look(run, STEP, elapsed)
+        if now == "starting":
+            return True
+        if now == "running":
             if elapsed <= state["timeout_min"] * 60:
                 return True
             process.stop(run, STEP)
             self._remote_finish(name, state, f"timed out after {state['timeout_min']} min")
             return False
-        if code is None:
-            code = process.exit_code(run, STEP)  # it may have ended between the two looks
-        if code is None:
-            if process.pid(run, STEP) is None and elapsed < START_GRACE_S:
-                return True  # just started
+        if now == "gone":
             self._remote_finish(name, state, "interrupted (the machine or koi's service restarted, or the process "
                                              "was killed)")
         elif code != 0:

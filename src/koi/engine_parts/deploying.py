@@ -14,7 +14,6 @@ from koi import deploys, gitops, paths, push_text
 from koi.deploy_config import DeployEnv
 from koi.release import ReleaseLock
 
-START_GRACE_S = 30  # a command without a pid file after this long never started
 HEALTH_GRACE_S = 15  # for the last health attempt
 
 
@@ -136,8 +135,10 @@ class DeployMixin:
         if folder is None:  # koi ended before the command started
             self._deploy_finish(name, state, self._deploy_interrupted(step))
             return False
-        code = process.exit_code(folder, step)
-        if code is None and process.running(folder, step):
+        now, code = process.look(folder, step, elapsed)
+        if now == "starting":
+            return True
+        if now == "running":
             health = step == "health"
             limit = state["health_wait_s"] + HEALTH_GRACE_S if health else state["timeout_min"] * 60
             if elapsed <= limit:
@@ -146,11 +147,7 @@ class DeployMixin:
             self._deploy_finish(name, state, "deployed, but the health check failed: no answer in time" if health
                                 else f"timed out after {state['timeout_min']} min")
             return False
-        if code is None:
-            code = process.exit_code(folder, step)  # it may have ended between the two looks
-        if code is None:
-            if process.pid(folder, step) is None and elapsed < START_GRACE_S:
-                return True  # just started
+        if now == "gone":
             self._deploy_finish(name, state, self._deploy_interrupted(step))
         elif code != 0:
             self._deploy_finish(name, state, f"exit code {code}" if step == "deploy"

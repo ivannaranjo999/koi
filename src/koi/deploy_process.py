@@ -13,12 +13,13 @@ import signal
 import subprocess
 import time
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, NamedTuple
 
 from koi.config import SECRET_NAMES
 
 HEALTH_EVERY_S = 5
 STOP_WAIT_S = 5.0  # between SIGTERM and SIGKILL
+START_GRACE_S = 30  # a command without a pid file after this long never started
 OWN_VARS = ("KOI_ENV", "KOI_SHA", "KOI_TAG")
 
 _ONCE = "bash -c {command}\ncode=$?\n"
@@ -108,13 +109,39 @@ def _cmdline(n: int) -> str:
         return ""
 
 
-def running(folder: Path, step: str) -> bool:
+def _is_ours(n: int, folder: Path, step: str) -> bool:
     """Is the process alive and really ours? A pid reused after a reboot has another command line."""
-    n = pid(folder, step)
-    if n is None:
-        return False
     _reap(n)
     return str(script_path(folder, step)) in _cmdline(n)
+
+
+def running(folder: Path, step: str) -> bool:
+    n = pid(folder, step)
+    return n is not None and _is_ours(n, folder, step)
+
+
+class Look(NamedTuple):
+    """What one look at a started command says."""
+    state: str  # "starting" (no pid yet), "running", "ended" (see `code`) or "gone" (killed, or never started)
+    code: int | None = None
+
+
+def look(folder: Path, step: str, elapsed_s: float) -> Look:
+    """The one answer to what a command does, `elapsed_s` seconds after its start.
+
+    The script writes its files while koi looks, so the pid is read once and everything is decided from that value:
+    read twice, a command that writes its pid in between looks like one that was killed (T-521).
+    """
+    code = exit_code(folder, step)
+    if code is not None:
+        return Look("ended", code)
+    n = pid(folder, step)
+    if n is not None and _is_ours(n, folder, step):
+        return Look("running")
+    code = exit_code(folder, step)  # it may have ended since the first look
+    if code is not None:
+        return Look("ended", code)
+    return Look("starting" if n is None and elapsed_s < START_GRACE_S else "gone")
 
 
 def _group_gone(n: int, wait_s: float) -> bool:
@@ -133,7 +160,7 @@ def _group_gone(n: int, wait_s: float) -> bool:
 def stop(folder: Path, step: str) -> None:
     """End the command and everything it started; nothing when the process is not (or no longer) ours."""
     n = pid(folder, step)
-    if n is None or not running(folder, step):
+    if n is None or not _is_ours(n, folder, step):
         return
     for sig, wait_s in ((signal.SIGTERM, STOP_WAIT_S), (signal.SIGKILL, 1.0)):
         try:
