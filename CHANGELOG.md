@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.13.7 (2026-12-25)
+
 - Fixed: on the dashboard's Board tab a sideways touchpad swipe (or shift+wheel) now scrolls the board with the pointer over a column too, not only in the gaps between columns (T-125).
 
 ## v0.13.6 (2026-12-25)
