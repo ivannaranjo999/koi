@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Internal: `ops.py` is split: the ticket and decision texts are in `ops_status.py`, the brain steps when a ticket ends in `ops_brain.py`, the cost texts in `ops_cost.py`; `ops` re-exports every name. No change in behaviour (T-510).
 - Internal: `yamledit.py` is split into `envedit.py` (.env text) and `filewrite.py` (atomic writes, backups), and the release rules of `release.py` moved to `release_decide.py`; the old modules re-export every name. No change in behaviour (T-514).
 - Telegram's `/status`, `/usage`, `/digest` and `koi digest` answer in short lines, the fact first, then the number. `/status` shows state, agents, usage, what runs, how many wait for what and what needs you with its command; ticket lists, decisions, events and the full texts stay in `/show`, `/why` and `koi why` (T-492).
 
