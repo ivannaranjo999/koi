@@ -340,15 +340,16 @@ def _merge_all(e):
         settle(e)
 
 
-@pytest.mark.parametrize("where", ["workspace", "agent"])
-def test_resolver_killed_while_starting_does_not_count(cfg, tmp_path, monkeypatch, where):
+@pytest.mark.parametrize("name,after", [("_count_resolver_run", False), ("_count_resolver_run", True),
+                                        ("_resolver_tickets", False), ("start", False)])
+def test_resolver_killed_while_starting_does_not_count(cfg, tmp_path, monkeypatch, name, after):
     e, t, remote = _conflict(cfg, tmp_path)
-    target, name = (e, "_resolver_tickets") if where == "workspace" else (e.runner, "start")
-    _kill(monkeypatch, target, name, lambda: (e.merge(t), settle(e)))
+    e._count_resolver_run(t.id, cost=0.5)  # an earlier run: its count stays
+    _kill(monkeypatch, e.runner if name == "start" else e, name, lambda: (e.merge(t), settle(e)), after)
     e = _resolver(cfg)
     e.check_runs()
     assert e.store.runs(t.id)[0]["outcome"] == "host_restart"
-    assert e._resolver_runs(t.id)["runs"] == 0
+    assert e._resolver_runs(t.id) == {"runs": 1, "cost": 0.5}
     assert not json.loads(e.store.get(f"resolver:{t.id}") or "{}").get("tries")
     _merge_all(e)
     assert e.board.get(t.id).status == "done" and _roles(e, t.id) == ["resolver", "resolver"]

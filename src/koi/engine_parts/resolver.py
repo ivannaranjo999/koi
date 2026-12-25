@@ -92,9 +92,9 @@ class ResolverMixin:
         label = shown(model, self.cfg.tool)
         effort = self._effort(m, "resolver", self.cfg.tool, escalated=tries > 0)
         run_id = self.store.add_run(m.id, "resolver", label, tool=self.cfg.tool, effort=effort)
-        self._count_resolver_run(m.id)  # toward limits.max_resolver_runs, whatever its outcome but an outage
+        self._count_resolver_run(m.id, started=run_id)  # toward limits.max_resolver_runs, but not an outage
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
-        self.store.update_run(run_id, workdir=str(workdir))  # after the count, see `uncount_resolver`
+        self.store.update_run(run_id, workdir=str(workdir))  # no handle yet, as in `start_run`
         try:
             for sub in ("ctx", "out", "home"):
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
@@ -140,16 +140,22 @@ class ResolverMixin:
                      f"on {label}", m.id, {"run": run_id})
         return "started"
 
-    def _resolver_runs(self, tid: str) -> dict:
-        """Resolver runs of a ticket so far (store `resolver_runs:<id>`, never reset): {"runs": n, "cost": usd}."""
+    def _resolver_count(self, tid: str) -> dict:
+        """The saved count of a ticket's resolver runs; {} without one or when it is damaged."""
         try:
             data = json.loads(self.store.get(f"resolver_runs:{tid}") or "{}")
         except (TypeError, ValueError):
-            data = {}
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def _resolver_runs(self, tid: str) -> dict:
+        """Resolver runs of a ticket so far (store `resolver_runs:<id>`, never reset): {"runs": n, "cost": usd}."""
+        data = self._resolver_count(tid)
         return {"runs": int(data.get("runs") or 0), "cost": float(data.get("cost") or 0.0)}
 
-    def _count_resolver_run(self, tid: str, runs: int = 1, cost: float = 0.0) -> None:
-        data = self._resolver_runs(tid)
+    def _count_resolver_run(self, tid: str, runs: int = 1, cost: float = 0.0, started: int | None = None) -> None:
+        """`started`: the run this counts, kept in the same write until the next one (`uncount_resolver` reads it)."""
+        data = self._resolver_runs(tid) | ({"started": started} if started else {})
         data["runs"] += runs
         data["cost"] = round(data["cost"] + cost, 6)
         self.store.set(f"resolver_runs:{tid}", json.dumps(data))
@@ -164,8 +170,8 @@ class ResolverMixin:
         if self.resolver_waits_for(run):
             tries = int(json.loads(self.store.get(f"resolver:{tid}") or "{}").get("tries") or 0)
             self.store.set(f"resolver:{tid}", json.dumps({"tries": tries}))
-        if run["workdir"] and self._resolver_runs(tid)["runs"]:  # its folder is saved right after it was counted
-            self._count_resolver_run(tid, runs=-1)
+        if self._resolver_count(tid).get("started") == run["id"]:
+            self._count_resolver_run(tid, runs=-1)  # forgets `started`: given back once, and only if it was counted
 
     def _resolver_budget_spent(self, tid: str) -> bool:
         """`limits.max_resolver_runs` reached (0 = unlimited): the ticket merges without a resolver."""
