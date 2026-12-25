@@ -8,7 +8,7 @@ import random
 from typing import Any
 
 from koi import times
-from koi import executors, ops, outage, pause_check, push_text, runner_health, tool_hold
+from koi import executors, ops, outage, pause_check, push_text, quiet_events, runner_health, tool_hold
 from koi import pause as pause_mod
 from koi.engine_parts.common import USAGE_WARN_AFTER
 
@@ -122,7 +122,8 @@ class GateMixin:
         return len(self.store.active_runs())
 
     def note_gate(self, gate) -> None:
-        """Record a budget gate evaluation: events on reason changes, and the usage-read warning.
+        """Record a budget gate evaluation: an event when the reason changes (not only its
+        numbers) or an hour passed, and the usage-read warning.
 
         A single failed `/usage` read is normal (e.g. right after a reboot), so the warning waits for
         USAGE_WARN_AFTER consecutive failed reads; the first readable result clears it.
@@ -138,12 +139,11 @@ class GateMixin:
             self._usage_warned = False
             self.notify("Claude usage is readable again. Normal budget limits apply.", kind="budget",
                         short=push_text.usage_readable())
-        if gate.reason != self._last_gate_reason:
-            self.store.event("budget", gate.reason)
+        if quiet_events.event(self.store, "budget", f"{gate.allowed}: {quiet_events.without_numbers(gate.reason)}",
+                              gate.reason):
             text = ops.gate_text(ops.gate_info_of(gate, self.cfg.billing.max_parallel, self.running_for_gate()),
                                  with_resume=False, with_setting=False, raw=True)
             self._decide("pacing", f"{gate.allowed} slot(s)", text or gate.reason)
-            self._last_gate_reason = gate.reason
         self._note_timing()
         for warning in getattr(self.budget, "warnings", lambda: [])():
             key = f"warned:{dt.date.today()}:{warning.split()[0]}"

@@ -47,6 +47,8 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `limit_reasons.py` | the wording of every limit a ticket waits for, and `summary`: the one status, queue and dashboard name (pure) |
 | `glance.py` | the short words, window states (ok, slow, stop) and bars of [glance.md](glance.md), one source for terminal, dashboard and Telegram (pure) |
 | `push_text.py` | the short Telegram messages koi sends by itself; `Notifier` pushes them (`short=`), the event log and console keep the sentence (pure) |
+| `quiet_events.py` | a repeated event is written again only when its key changed or an hour passed (last key in the state store, `quiet:<kind>`) |
+| `idea_skips.py` | the ideas koi did not file: one event per pass, the count in the digest |
 | `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
 | `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
 | `run_redact.py` | hides secrets in text of a run that koi copies to the board or the next agent: known values, and what looks like an env dump |
