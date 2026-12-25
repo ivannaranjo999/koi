@@ -64,6 +64,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `remote_data_jobs.py`, `remote_data_doctor.py` | the fetches of `data.remote` as jobs and Needs you rows (reads state, queues requests); their `koi doctor` warnings |
 | `engine_parts/remote_fetch.py`, `remote_data.py`, `remote_data_config.py` | `RemoteFetchMixin.remote_data_tick`: starts and follows the fetches of `data.remote` (with `deploy_process.py`); state, requests, what is due and the swap of the copies; the setting |
 | `engine_parts/integrate.py`, `releasing.py`, `release_auto.py` | integrate early, release, automatic release |
+| `release_recover.py` | the record of a release while it is published and what git says became of it; `ReleaseMixin.settle_release` acts on a leftover one (no engine import) |
 | `first_tool.py`, `tool_offer.py` | which AI tool a new project gets; the same choice through state.json and the request file for the dashboard |
 | `tool_update.py`, `tool_smoke.py`, `tool_versions.py` | the weekly job that updates the agent CLIs in the image: build, swap and last result; the check of the new image; packages, pins and the npm registry |
 | `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |

@@ -6,7 +6,7 @@ import datetime as dt
 import shutil
 from pathlib import Path
 
-from koi import gitops, human_actions, push_text
+from koi import gitops, human_actions, push_text, release_recover
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -19,6 +19,11 @@ class HotfixMixin:
         step before it worked. A merge-back conflict leaves the release done and asks a human (`human_actions`)."""
         from koi import release as release_mod
 
+        if not self.settle_release(now=True):  # its tag may be in the way
+            self._unpark_merge(t.id)  # the next `sync_remote` tries again
+            return False
+        if self.board.get(t.id).status != t.status:
+            return True  # it was this hotfix: published before koi died, and finished now
         g, repo = self.cfg.git, self.cfg.repo
         rel, work, branch = g.release_branch, g.work_branch, t.meta["branch"]
         rel_ref = gitops.base_ref(repo, g.remote, rel)
@@ -64,7 +69,7 @@ class HotfixMixin:
         """The hotfix commit in ws is verified: bounce on a red run, else tag, publish and merge back."""
         from koi import release as release_mod
 
-        g, repo, branch = self.cfg.git, self.cfg.repo, t.meta["branch"]
+        g = self.cfg.git
         changelog = ws / "CHANGELOG.md"
         if code != 0 and self._infra_command(code, output, t.id):
             self.store.event("runner_gate", "hotfix tests could not start (Docker); the hotfix waits", t.id)
@@ -85,7 +90,27 @@ class HotfixMixin:
                  else f"- {t.title} ({t.id})")
         gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
         sha = gitops.git("rev-parse", "HEAD", cwd=ws)
-        self._publish_release(ws, sha, tag, remote, [rel])
+        try:
+            with self._release_lock(f"hotfix {t.id}"):
+                self._settle_publishing()
+                self._finish_hotfix(self._publish_release(ws, sha, tag, remote, [rel], hotfix=t.id))
+        except release_mod.ReleaseBusy as e:
+            self.store.event("merge", f"the hotfix waits: {e}", t.id)
+            self._unpark_merge(t.id)
+            return False
+        return True
+
+    def _finish_hotfix(self, rec: dict) -> None:
+        """The bookkeeping of a published hotfix, also of one that was cut off; the caller holds the release lock."""
+        t = self._ticket_or_none(rec["hotfix"])
+        if t is not None:
+            if t.meta.get("released") != rec["tag"]:
+                self._hotfix_published(t, rec["commit"], rec["tag"], rec["branches"][0], rec["remote"])
+            self._merge_back(t, rec["tag"], rec["remote"])
+        release_recover.clear(self.store, self.cfg.repo, rec)
+
+    def _hotfix_published(self, t: Ticket, sha: str, tag: str, rel: str, remote: str | None) -> None:
+        g, repo, branch = self.cfg.git, self.cfg.repo, t.meta["branch"]
         self._judge_merged(t.id)
         if not int(self.board.get(t.id).meta.get("conflicts") or 0):
             self.store.event("merge", "kind=none", t.id)
@@ -98,8 +123,6 @@ class HotfixMixin:
         self.apply_brain(self.board.get(t.id))
         if g.delete_merged_branch:
             gitops.delete_branch(repo, branch, remote)
-        self._merge_back(t, tag, remote)
-        return True
 
     def _merge_back(self, t: Ticket, tag: str, remote: str | None) -> None:
         """Merge the hotfix release into the work branch so dev has the fix. A conflict is never left half-merged:

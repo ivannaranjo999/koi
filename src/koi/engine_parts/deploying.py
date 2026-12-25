@@ -10,9 +10,8 @@ import shutil
 from pathlib import Path
 
 from koi import deploy_process as process
-from koi import deploys, gitops, paths, push_text
+from koi import deploys, gitops, paths, push_text, release_recover
 from koi.deploy_config import DeployEnv
-from koi.release import ReleaseLock
 
 HEALTH_GRACE_S = 15  # for the last health attempt
 
@@ -51,18 +50,19 @@ class DeployMixin:
 
     # ------------------------------------------------------------------ triggers
     def _deploy_target(self, env: DeployEnv) -> deploys.Target | None:
-        """What a deploy would take now; None = cannot tell (git failed, or a release is being published)."""
+        """What a deploy would take now; None = cannot tell (git failed, or a release is being published or was cut off)."""
         if env.after != "release":
             sha = self._base_sha()
             return deploys.Target(sha) if sha else None
-        lock = ReleaseLock(self.cfg.release_lock_path, "deploy", (self.cfg.git.verify_timeout_min + 30) * 60)
-        if lock.busy():  # its tag exists here before the push, and goes away again when the push fails
+        lock = self._release_lock("deploy")
+        # its tag exists here before the push, and goes away again when the push fails or koi died before it
+        if lock.busy() or not self.settle_release():
             return None
         try:
             target = deploys.release_target(self.cfg.repo)
         except gitops.GitError:
             return None
-        return None if lock.busy() else target
+        return None if lock.busy() or release_recover.load(self.store) else target
 
     def _deploy_baseline(self, env: DeployEnv) -> None:
         """New environment, or a new `after`: what is there now counts as handled, so settings alone never deploy."""

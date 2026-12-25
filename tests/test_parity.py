@@ -111,7 +111,12 @@ def test_release_and_self_update_schedule_scan(cfg, monkeypatch):
     assert calls == [1] and sup.restart_requested
 
 
-def test_release_calls_schedule(cfg):
-    import inspect
-    from koi.engine_parts import releasing
-    assert "self.schedule_health_scan()" in inspect.getsource(releasing.ReleaseMixin.release)
+def test_release_calls_schedule(cfg, monkeypatch):
+    from engine_helpers import make_engine
+    from test_release import _commit
+    _commit(cfg.repo, {"CHANGELOG.md": "# Changelog\n\n## Unreleased\n\n- Fix f\n"}, "T-1: f")
+    eng = make_engine(cfg, {})
+    calls = []
+    monkeypatch.setattr(eng, "schedule_health_scan", lambda: calls.append(1))
+    eng.release()
+    assert calls == [1]
