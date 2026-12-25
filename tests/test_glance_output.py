@@ -3,14 +3,16 @@
 No line wider than the terminal, no reason or longer line twice, no setting name in `status`, `ls` and `show`,
 every bar with its percentage, and plain ASCII in a pipe. No AI, Docker or network.
 """
+import importlib
 import json
+import pkgutil
 import re
 import sys
 
 import pytest
 
 import glance_sample
-from koi import cli, doctor, textfmt, usage
+from koi import cli, doctor, textfmt, usage, views
 from koi.board import Board
 from koi.store import Store
 
@@ -88,6 +90,11 @@ def queue_reasons(cfg) -> list[str]:
     texts = [r["text"] for g in snap["waiting"] for e in g["entries"] for r in e["reasons"]]
     texts += [e["text"] for e in snap["merge_queue"]] + [snap["now"]["limit"]["text"]]
     return sorted({t.rstrip(".") for t in texts})
+
+
+# Imported before any patch: a view first imported under one would keep its fake `width` for every later mode.
+for _view in pkgutil.iter_modules(views.__path__):
+    importlib.import_module(f"koi.views.{_view.name}")
 
 
 def _terminal(monkeypatch, width: int, unicode: bool) -> None:
