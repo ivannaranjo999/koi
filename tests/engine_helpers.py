@@ -1,5 +1,8 @@
 """Shared helpers for the tests/test_engine*.py files."""
 
+import time
+
+from koi import deploy_process
 from koi.budget import Gate
 from koi.engine import Engine
 from koi.store import Store
@@ -56,3 +59,18 @@ def _planned(e):
     t = e.board.create("Job")
     e.board.update(t.id, status="planned", role="programmer")
     return t
+
+
+def late_pid(monkeypatch, folder, step):
+    """As if a running command wrote its pid file right after koi's next read of it: that read finds none."""
+    end = time.monotonic() + 15
+    while deploy_process.pid(folder, step) is None:
+        assert time.monotonic() < end, "the command did not start"
+        time.sleep(0.01)
+    real, reads = deploy_process.pid, []
+
+    def pid(folder, step):
+        reads.append(step)
+        return None if len(reads) == 1 else real(folder, step)
+
+    monkeypatch.setattr(deploy_process, "pid", pid)
