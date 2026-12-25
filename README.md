@@ -70,6 +70,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - [Roles, brain, skills](docs/roles.md): override and custom roles, house rules, project brain, skills, commit credit
 - [Dashboard and phone access](docs/dashboard.md)
 - [At a glance](docs/glance.md): the approved short, visual look for the terminal, dashboard and Telegram
+- [At a glance: more](docs/glance-more.md): the same look for doctor, jobs, dashboard and Telegram
 - [Real data for agents](docs/data.md): `runner.mounts`, per-run copies, refused secret paths
 - [Knowledge sources](docs/knowledge.md): `knowledge.sources`, notes from outside the repo (an Obsidian vault) that agents read first
 - [Deploys](docs/deploy.md): deploy after a merge or a release, health checks, failures, and who may set the commands

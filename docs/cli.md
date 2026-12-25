@@ -221,7 +221,7 @@ Get notifications and control koi from your phone.
 
 Only chats in `chat_ids` are answered; others are ignored. koi checks for commands every tick (~5 s). Messages older than 10 minutes are skipped. Only one process may poll a bot: a webhook set on it makes `getUpdates` fail with HTTP 409.
 
-Messages koi sends by itself are one short line, the fact first, then the number: `✓ T-049 merged · $1.20`, `‖ paused · session 90% · until 22:40`. A second line says what to do. A question is always sent whole, with how to answer. When this koi has several projects, the line ends with the project (`✓ T-049 merged · shop`). `koi logs --events` keeps the whole sentence of every message; rare errors are still sent as that sentence. All kinds: [At a glance](glance.md#telegram).
+Messages koi sends by itself are one short line, the fact first, then the number: `✓ T-049 merged · $1.20`, `‖ paused · session 90% · until 22:40`. A second line says what to do. A question is always sent whole, with how to answer. When this koi has several projects, the line ends with the project (`✓ T-049 merged · shop`). `koi logs --events` keeps the whole sentence of every message; rare errors are still sent as that sentence. All kinds: [At a glance](glance-more.md#telegram).
 
 | Command | What it does |
 |---|---|

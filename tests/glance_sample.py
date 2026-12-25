@@ -96,7 +96,7 @@ def _history(store: Store, ids: dict[str, list[str]]) -> None:
             rid = store.add_run(done[i % len(done)], role, model, complexity="medium")
             store.update_run(rid, status="finished", outcome="success" if i < count * good else "failed",
                              cost_usd=round(0.15 + i * 0.07, 2), input_tokens=4000 + i * 300, output_tokens=900,
-                             cache_read_tokens=60000, num_turns=12 + i)
+                             cache_read_tokens=60000, num_turns=12 + i, quality=1 if i < count * good else 0)
     rid = store.add_run(ids["review"][0], "reviewer", "opus", complexity="medium")
     store.update_run(rid, status="running")
     kinds = ["run_started", "run_finished", "brain_staged", "merged", "status"]

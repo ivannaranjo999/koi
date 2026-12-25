@@ -2,6 +2,11 @@
 
 `python3 -m pytest -q` runs the suite. It needs no account, no Docker and no network.
 
+## Output guard
+
+`tests/test_glance_output.py` runs the status commands on the big sample project of `tests/glance_sample.py` and fails
+on lines that are too wide or a reason shown twice; the rules are in [glance.md](glance.md#for-contributors).
+
 ## End-to-end tool tests
 
 `tests/test_codex_e2e.py` runs real ticket stages on `tool: codex` and through `fallback_tool: codex`: the engine,

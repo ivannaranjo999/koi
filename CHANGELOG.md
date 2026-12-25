@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- `koi status`, `koi ls` and `koi show` stay within the terminal width when a title has wide characters (CJK, emoji). A new test guards the short output of `docs/glance.md`, and the designer agent's prompt asks for short statuses (T-494).
 - New agent tool `copilot`: the GitHub Copilot CLI runs a project, a stage (`koi workflow edit --stage ID --tool copilot`) or the fallback, with `COPILOT_GITHUB_TOKEN` as its only login. `koi system image build --tools claude,copilot` adds it to the image; `koi doctor`, `koi logs` and the dashboard know it. Runs use your plan's premium requests and are recorded at cost 0; MCP stages are refused. Not yet tried with a real account (T-505).
 
 - Internal: `brain.py` and `brainsplit.py` are split: the rules of a note are in `brain_rules.py`, the append-only notes in `brain_log.py`, reading a note for a split in `brainparse.py`; `brain` and `brainsplit` stay the modules callers import. No change in behaviour (T-513).
