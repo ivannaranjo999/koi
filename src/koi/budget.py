@@ -22,7 +22,7 @@ from koi.store import Store
 
 SESSION_SECONDS = 5 * 3600  # length of the subscription session window
 WEEK_SECONDS = 7 * 86400  # length of the weekly window
-PACE_MARGIN = 0.1  # `even` pacing: usage may run this far ahead of the elapsed share of the window
+PACE_MARGIN = usage_mod.PACE_MARGIN
 PACE_SLOW_BAND = 0.2  # ...and this much further ahead still gets 1 agent
 
 
@@ -107,7 +107,8 @@ class SubscriptionBudget:
         self._cached_at = 0.0
 
     def usage(self, fresh: bool = False) -> usage_mod.Usage | None:
-        if fresh or not self._cached_at or time.monotonic() - self._cached_at > self.max_age_s:
+        age = time.monotonic() - self._cached_at
+        if fresh or not self._cached_at or age > self.max_age_s or usage_mod.ended_within(self._cache, self.clock(), age):
             read = self.fetch()
             self.read_failures = 0 if read is not None else self.read_failures + 1
             self._read_live()
@@ -191,17 +192,16 @@ class SubscriptionBudget:
 
     def _pace_gate(self, u: usage_mod.Usage) -> tuple[Gate | None, set[int]]:
         """`even` pacing of the session (5 h) and/or week (7 d) windows, per `billing.pace`.
-
         Returns the most restrictive gate (None = on pace everywhere) and the ids of the windows whose
-        timing is known, so the fixed slow-down line can skip them. A session % with no reset time can't
-        be paced, so it takes the slow lane (1 agent), never burst; an unpaceable week acts like burst.
+        timing is known, so the fixed slow-down line can skip them. A session above the margin with no reset
+        time takes the slow lane (1 agent); up to the margin (0%: not started) it has no limit. A week acts like burst.
         """
         b = self.cfg.billing
         gates: list[Gate] = []
         covered: set[int] = set()
         if b.pace in ("even", "session") and u.session is not None:
             w = u.session
-            if w.resets is None:
+            if w.untimed:
                 gates.append(Gate(1, f"session {w.pct:.0f}% used, reset time unknown: pacing to 1 agent",
                                   kind="session_pace",
                                   message=f"Slowed to 1 of {b.max_parallel} agents: session {w.pct:.0f}% used and "
@@ -269,8 +269,8 @@ class SubscriptionBudget:
             ("weekly" if len(u.weeks) == 1 else f"weekly {i + 1}", w) for i, w in enumerate(u.weeks)]
 
     def unknown_reset_windows(self, u: usage_mod.Usage) -> list[str]:
-        """Names of windows that report a % but no reset time."""
-        return [n for n, w in self._named(u) if w.resets is None]
+        """Names of windows whose missing reset time matters."""
+        return [n for n, w in self._named(u) if w.untimed]
 
     def inconsistent_windows(self, u: usage_mod.Usage) -> list[str]:
         """Windows whose time left exceeds their stated span. Warning only, never drives pacing."""
