@@ -86,12 +86,7 @@ class PersonStopsMixin:
         came to its own end just then, so its result counts; else koi (or someone else) stopped it."""
         tid, role = t.id, run["role"]
         if not ended:
-            text = f"stopped: {why}"
-            self.store.update_run(run["id"], status="interrupted", outcome=text)
-            self.board.update(tid, log=f"{role}: run {run['id']} {text}")
-            self.store.event("run_interrupted", f"{role} run {run['id']} {text}", tid)
-            self.notify(f"{tid}: {role} run {run['id']} {text}. Its work so far is kept.", tid,
-                        kind="interrupted", push=False)
+            run_recovery.end_interrupted(self, run, f"stopped: {why}", f"stopped: {why}", "Its work so far is kept.")
             return
         ok = not stats.is_error and result.get("status") == "success"
         outcome = "max_turns" if stats.subtype == "error_max_turns" else str(result.get("status") or "no_result")

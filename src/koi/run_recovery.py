@@ -120,6 +120,19 @@ def go_on(e) -> None:
         e._integrate_pending(run["ticket_id"])
 
 
+def end_interrupted(e, run, outcome: str, what: str, then: str = "", **fields: Any) -> None:
+    """The one ending of a run that was cut off or stopped, not failed: its row, the ticket's log, the event and the
+    notice. `what` happened, as the rest of a sentence about the run; `then`: one more sentence for the notice."""
+    tid, role, text = run["ticket_id"], run["role"], f"run {run['id']} {what}"
+    e.store.update_run(run["id"], status="interrupted", outcome=outcome, **fields)
+    try:
+        e.board.update(tid, log=f"{role}: {text}")
+    except (KeyError, BrokenTicketError):  # deleted or broken by hand: the run has ended all the same
+        pass
+    e.store.event("run_interrupted", f"{role} {text}", tid)
+    e.notify(f"{tid}: {role} {text}.{then and ' ' + then}", tid, kind="interrupted", push=False)
+
+
 def end_cut_start(e, run) -> bool:
     """End a run that was cut while it started: no attempt, no question, the stage starts again. An agent whose
     handle was not saved is stopped first. False: Docker did not say whether there is one; asked again next tick."""
@@ -138,15 +151,9 @@ def end_cut_start(e, run) -> bool:
             fields = usage_fields(executors.get(run["tool"]).parse_usage(Path(run["workdir"])) or Usage())
         except Exception as err:  # noqa: BLE001
             e.store.event("executor_error", f"could not read the usage of run {run['id']}: {err}", tid)
-    text = f"{role}: run {run['id']} was cut off while it started (koi or the machine stopped)"
-    e.store.update_run(run["id"], status="interrupted", outcome="host_restart", ended_at=utcnow(), **fields)
     if role == "resolver":
         e.uncount_resolver(run)
-    try:
-        e.board.update(tid, log=text)
-    except (KeyError, BrokenTicketError):  # deleted or broken by hand: the run has ended all the same
-        pass
-    e.store.event("run_interrupted", text, tid)
-    e.notify(f"{tid}: {text}.", tid, kind="interrupted", push=False)
+    end_interrupted(e, run, "host_restart", "was cut off while it started (koi or the machine stopped)",
+                    ended_at=utcnow(), **fields)
     e._cleanup(run)
     return True

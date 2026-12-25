@@ -152,11 +152,8 @@ class RunsMixin:
             return
 
         if lost and not timed_out and not self._lost_too_often(tid, role):
-            self.store.update_run(run["id"], status="interrupted", outcome="host_restart")
-            self.board.update(tid, log=f"{role}: run {run['id']} interrupted (machine or container stopped)")
-            self.store.event("run_interrupted", f"{role} run {run['id']}: machine or container stopped", tid)
-            self.notify(f"{tid}: {role} run {run['id']} was interrupted (machine or container stopped); "
-                        "it will restart.", tid, kind="interrupted", push=False)
+            run_recovery.end_interrupted(self, run, "host_restart", "was interrupted (machine or container stopped)",
+                                         "It will restart.")
             return
 
         if lost and not timed_out:  # lost again and again: still the machine's fault, not the model's

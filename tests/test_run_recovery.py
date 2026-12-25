@@ -92,6 +92,23 @@ def test_killed_while_starting_the_stage_runs_again(cfg, monkeypatch, where):
     assert not [d for d in e.store.decisions(tid) if d["kind"] in ("needs_human", "finish_error")]
 
 
+@pytest.mark.parametrize("how", ["cut start", "machine stopped", "person"])
+def test_every_interrupted_run_ends_with_the_same_words_everywhere(cfg, monkeypatch, how):
+    e, tid = _started(cfg, lambda role, spec: None)  # the agent leaves no exit code and no result
+    run, said = e.store.active_runs()[0], []
+    monkeypatch.setattr(e, "notify", lambda text, *a, **k: said.append(text))
+    if how == "cut start":
+        e.store.update_run(run["id"], handle=None)
+    elif how == "person":
+        ops.mark_done(e.cfg, e.store, e.board, tid, "marked done")
+    e.check_runs()
+    assert e.store.run(run["id"])["status"] == "interrupted"
+    (event,) = [ev["message"] for ev in e.store.events_of_kind("run_interrupted")]
+    what = event.removeprefix("programmer ")
+    assert what.startswith(f"run {run['id']} ") and e.board.get(tid).body.count(f"programmer: {what}") == 1
+    assert len([s for s in said if s.startswith(f"{tid}: {event}.")]) == 1
+
+
 def test_a_run_of_an_older_koi_without_folder_or_note(cfg):
     e = make_engine(cfg, agent)
     tid = _planned(e).id
