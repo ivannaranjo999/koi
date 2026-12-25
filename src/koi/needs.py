@@ -79,6 +79,11 @@ def question_text(reason: str) -> str:
     return m.group(1).strip() if m else ""
 
 
+def gave_up(t, reason: str, max_attempts: int) -> bool:
+    """A ticket that is held because its runs failed, not because somebody asks something."""
+    return not question_text(reason) and int(t.meta.get("attempts") or 0) >= max_attempts and " failed " in reason
+
+
 def asked(reason: str) -> list[str]:
     """The questions in a reason `<role> has questions: a; b`."""
     return [q.strip() for q in question_text(reason).split("; ") if q.strip()]
