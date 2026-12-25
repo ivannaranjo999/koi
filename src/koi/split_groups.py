@@ -1,0 +1,61 @@
+"""Split ideas as groups: a parent in status `split` with its parts and how far they are (T-198).
+
+Pure, one source for the dashboard's Split column and the SPLIT rows of `koi status`. A part counts as done when
+nobody works on it any more (done or dropped), the rule by which the engine closes the parent."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from koi import gates
+from koi.board import CLOSED, Ticket
+
+
+def done_text(parts: list[Ticket]) -> str:
+    """`1 of 3 done`: the one wording of a split ticket's progress."""
+    return f"{sum(p.status in CLOSED for p in parts)} of {len(parts)} done"
+
+
+def asks(t: Ticket) -> bool:
+    """True when the work on this part stands still until a person acts."""
+    return t.status == "needs_human" or bool(gates.open_gate(t))
+
+
+@dataclass(frozen=True)
+class Group:
+    parent: Ticket
+    parts: list[Ticket]
+
+    @property
+    def done(self) -> int:
+        return sum(p.status in CLOSED for p in self.parts)
+
+    @property
+    def text(self) -> str:
+        return done_text(self.parts) if self.parts else "no parts found"
+
+    @property
+    def asking(self) -> list[str]:
+        """The ids of the parts that wait for a person."""
+        return [p.id for p in self.parts if asks(p)]
+
+    def row(self) -> dict:
+        """The group for the dashboard."""
+        return {"id": self.parent.id, "done": self.done, "total": len(self.parts), "text": self.text,
+                "asking": self.asking, "parts": [{"id": p.id, "title": p.title, "status": p.status} for p in self.parts]}
+
+
+def _order(g: Group) -> tuple:
+    share = g.done / len(g.parts) if g.parts else 0
+    return -share, len(g.parts) - g.done, g.parent.priority, g.parent.number
+
+
+def open_groups(tickets: list[Ticket]) -> list[Group]:
+    """The split tickets with work left, the largest share done first, then the fewest parts left. A group whose last
+    part is closed is not listed any more, also before the engine has closed its parent."""
+    parts: dict[str, list[Ticket]] = {}
+    for t in tickets:
+        if parent := t.meta.get("parent"):
+            parts.setdefault(str(parent), []).append(t)
+    groups = [Group(t, parts.get(t.id, [])) for t in tickets if t.status == "split"]
+    return sorted((g for g in groups if not g.parts or g.done < len(g.parts)), key=_order)

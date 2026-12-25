@@ -18,7 +18,7 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 
 | Command | What it does |
 |---|---|
-| `koi` · `koi status [-a]` | [koi at a glance](#koi-status-and-koi-ls): state, busy agents, what needs you, problems with their fix, usage bars, what runs, what comes next and why it waits, the latest events (`-a` lists every open ticket instead of the first ones) |
+| `koi` · `koi status [-a]` | [koi at a glance](#koi-status-and-koi-ls): state, busy agents, what needs you, problems with their fix, usage bars, what runs, what comes next and why it waits, how far each split idea is, the latest events (`-a` lists every open ticket instead of the first ones) |
 | `koi up [-d]` · `koi down` | Start or stop koi for **all** projects (`-p NAME` for one) plus the dashboard. `koi down` also stops [kAI](kai.md). Stopping keeps the work. |
 | `koi chat` | Talk to [kAI](kai.md), the assistant for using koi, in this terminal. Starts its container when needed (Docker and your Claude login). Ctrl-b, then d leaves without stopping it. Inside that container, commands that need this machine (`up`, `init`, `project new`, …) refuse and print what to run here ([list](kai.md#koi-commands-inside-the-container)). |
 | `koi idea "…" [--bug] [-P 1-5] [--details "…"]` | Give a project an idea; the planner takes it from there. `--bug` marks a bug (released on its own as a hotfix). `--ready [--role R]` skips the planner (the ticket is already planned); `--depends T-1,T-2`, `--details-file FILE`, `--hotfix` (hotfix lane: branch from the release branch) set exact fields. |
@@ -183,6 +183,7 @@ The words, symbols and bars are those of [glance.md](glance.md). `koi status` sh
 - problems, each with its command: broken ticket files, failed deploys, tool updates and data fetches, health alerts;
 - usage bars, as in `koi usage`. With API billing: the money of today and this month against its caps. `usage ?` = koi has no reading yet;
 - `NOW` what runs (work without AI by name: `full tests · no AI · 4 min`, short under 100 columns), `YOU` the first 3 items of `koi todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait;
+- `SPLIT` one line per split idea with work left, closest to finished first: `2 of 3 done`, and `! you: T-75` when a part waits for you;
 - the open tickets by stage, and `RECENT`: runs that started, ended or failed, merges, releases, deploys, pauses and what needed you. Repeats are one line (`paused x3`).
 
 With several projects (outside a project's folder) state, usage and the reason stand once at the top, then one block per project.

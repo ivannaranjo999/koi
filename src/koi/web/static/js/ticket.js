@@ -42,7 +42,7 @@ function whereSentence(t, snap){
     return why ? mdInline("It stopped and waits for you: "+clip(why, 200)) : ["It stopped and waits for you."];
   }
   if (t.status==="split"){
-    const n = /\((\d+ of \d+ done)\)/.exec(t.split_summary||"");
+    const n = /(\d+ of \d+ done)/.exec(t.split_summary||"");
     return [`Split into smaller tickets${n?` (${n[1]})`:""}: it is done when they are.`];
   }
   if (t.status==="dropped") return [t.dropped];

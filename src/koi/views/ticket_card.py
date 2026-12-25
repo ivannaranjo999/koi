@@ -5,8 +5,7 @@ from __future__ import annotations
 import textwrap
 from dataclasses import dataclass, field
 
-from koi import activities, dropped, glance, needs, paths, pause, proof, queue, times, workflow
-from koi.board import CLOSED
+from koi import activities, dropped, glance, needs, paths, pause, proof, queue, split_groups, times, workflow
 from koi.textfmt import clip, columns, plain, symbols, usd, width
 from koi.workflow import NEEDS_HUMAN
 
@@ -36,8 +35,7 @@ def state(cfg, store, board, t, snap: dict | None, alive: bool) -> State:
         return State("dropped", "off", "dropped")
     if t.status == "split":
         kids = board.children(t.id)
-        done = sum(1 for c in kids if c.status in CLOSED)
-        return State("split", "waits", f"its parts, {done} of {len(kids)} done" if kids else "split, no parts found",
+        return State("split", "waits", f"its parts, {split_groups.done_text(kids)}" if kids else "split, no parts found",
                      needs=mine)
     place, entry = queue.entry(snap, t.id)
     reasons = [r for r in entry.get("reasons") or [] if isinstance(r, dict) and _still_true(r, t)]
