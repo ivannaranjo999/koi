@@ -12,7 +12,7 @@ from koi.engine import Engine
 from koi.release import ReleaseLock
 
 from conftest import git
-from engine_helpers import FixedBudget, happy_agent, make_engine, run_until_quiet
+from engine_helpers import FixedBudget, happy_agent, late_pid, make_engine, run_until_quiet
 
 
 @pytest.fixture
@@ -285,6 +285,25 @@ def test_a_hanging_health_command_ends(cfg):
     shift(e, "dev", 30)
     e.deploy_tick()
     assert "deployed, but the health check failed: no answer in time" in failed_once(e, cfg)
+
+
+@pytest.mark.parametrize("step", ["deploy", "health"])
+def test_a_pid_written_while_koi_looks_is_not_an_interruption(cfg, tmp_path, monkeypatch, step):
+    go = tmp_path / "go"
+    wait = f"until [ -e {go} ]; do sleep 0.02; done"
+    e = engine(cfg, dev={"run": wait if step == "deploy" else "true", "after": "merge",
+                         "health": wait if step == "health" else "true"})
+    start(e, cfg)
+    while deploys.load(e.store, "dev")["step"] != step:
+        e.deploy_tick()
+        time.sleep(0.02)
+    late_pid(monkeypatch, Path(deploys.load(e.store, "dev")["folder"]), step)
+    for _ in range(2):  # the look without a pid, then the one with it
+        e.deploy_tick()
+        state = deploys.load(e.store, "dev")
+        assert (state["state"], state["step"], state["result"]) == ("running", step, "")
+    go.touch()
+    assert finish(e)["state"] == "ok" and not kinds(e, "deploy_failed")
 
 
 def test_interrupted_is_a_failure_and_not_run_again(cfg):

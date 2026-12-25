@@ -15,6 +15,7 @@ from koi.release import ReleaseLock
 from koi.store import Store
 
 from conftest import git
+from engine_helpers import late_pid
 
 
 @pytest.fixture
@@ -150,6 +151,71 @@ def test_a_reused_pid_is_never_killed(tmp_path):
     finally:
         os.killpg(other.pid, signal.SIGKILL)
         other.wait()
+
+
+# ------------------------------------------------------------------ one look at a command (T-521)
+def look(folder, elapsed_s=0.0):
+    return process.look(folder, "deploy", elapsed_s)
+
+
+def test_look_follows_a_command_from_start_to_end(tmp_path):
+    go = tmp_path / "go"
+    process.start(tmp_path, "deploy", f"until [ -e {go} ]; do sleep 0.02; done; exit 3", tmp_path, process.host_env())
+    seen = [look(tmp_path)]
+    end = time.monotonic() + 15
+    while seen[-1].state != "running":
+        assert seen[-1] == ("starting", None) and time.monotonic() < end
+        time.sleep(0.001)
+        seen.append(look(tmp_path))
+    assert look(tmp_path, 9999).state == "running"  # a time limit is the caller's business
+    go.touch()
+    wait_exit(tmp_path, "deploy")
+    assert look(tmp_path) == look(tmp_path, 9999) == ("ended", 3)
+
+
+@pytest.mark.parametrize("content", [None, "", "\n"])
+def test_look_without_a_pid_is_starting_only_within_the_grace(tmp_path, content):
+    if content is not None:
+        (tmp_path / "deploy.pid").write_text(content)  # the shell creates the file before it writes the number
+    assert look(tmp_path, process.START_GRACE_S - 1) == ("starting", None)
+    assert look(tmp_path, process.START_GRACE_S) == ("gone", None)
+
+
+def test_look_at_a_killed_command_is_gone_at_once(tmp_path):
+    dead = subprocess.Popen(["true"])
+    dead.wait()
+    (tmp_path / "deploy.pid").write_text(str(dead.pid))
+    assert look(tmp_path) == ("gone", None)
+
+
+def test_look_at_the_pid_of_another_program_is_gone(tmp_path):
+    other = subprocess.Popen(["sleep", "60"], start_new_session=True)
+    try:
+        (tmp_path / "deploy.pid").write_text(str(other.pid))
+        assert look(tmp_path) == ("gone", None)
+    finally:
+        os.killpg(other.pid, signal.SIGKILL)
+        other.wait()
+
+
+@pytest.mark.parametrize("pid", [None, 999999999])
+def test_look_sees_an_exit_file_written_while_it_looks(tmp_path, monkeypatch, pid):
+    def ends_now(folder, step):
+        (folder / f"{step}.exit").write_text("0\n")
+        return pid
+
+    monkeypatch.setattr(process, "pid", ends_now)
+    assert look(tmp_path, 9999) == ("ended", 0)
+
+
+def test_look_reads_the_pid_once(tmp_path, monkeypatch):
+    process.start(tmp_path, "deploy", "sleep 60", tmp_path, process.host_env())
+    try:
+        late_pid(monkeypatch, tmp_path, "deploy")
+        assert look(tmp_path).state == "starting"
+        assert look(tmp_path).state == "running"
+    finally:
+        process.stop(tmp_path, "deploy")
 
 
 def test_output_tail_hides_secrets(tmp_path, monkeypatch):

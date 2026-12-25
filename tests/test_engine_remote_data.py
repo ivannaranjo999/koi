@@ -7,7 +7,7 @@ import pytest
 
 from koi import deploy_process, remote_data, remote_data_config
 
-from engine_helpers import happy_agent, make_engine
+from engine_helpers import happy_agent, late_pid, make_engine
 
 GOOD = "printf 'a,b\\n' > \"$KOI_DATA_DIR/stats.csv\""
 
@@ -165,6 +165,18 @@ def test_a_koi_killed_after_the_swap_does_not_call_it_a_failure(cfg):
     remote_data.save(e.store, "stats", {**s, "state": "running", "swapping": True, "fetched": None})
     e.remote_data_tick()
     assert state(e)["state"] == "ok" and state(e)["fetched"] == s["started"] and current(e) == "a,b\n"
+
+
+def test_a_pid_written_while_koi_looks_is_not_an_interruption(cfg, tmp_path, monkeypatch):
+    go = tmp_path / "go"
+    e = engine(cfg, stats=f"until [ -e {go} ]; do sleep 0.02; done; {GOOD}")
+    e.remote_data_tick()
+    late_pid(monkeypatch, folder(e) / "run", "fetch")
+    for _ in range(2):  # the look without a pid, then the one with it
+        e.remote_data_tick()
+        assert (state(e)["state"], state(e)["result"]) == ("running", "")
+    go.touch()
+    assert finish(e)["state"] == "ok" and events(e) == ["stats: fetched"]
 
 
 def test_a_lost_command_is_a_failure(cfg):
