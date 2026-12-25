@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
 ## v0.13.1 (2026-12-25)
 

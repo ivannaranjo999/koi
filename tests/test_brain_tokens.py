@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+from koi.views import cost as cost_view
 from koi import ops
 from koi.board import Board
 from koi.budget import Gate
@@ -96,19 +97,19 @@ def test_cost_text_compares_roles_with_both_kinds_of_runs(env):
     finished_run(store, "programmer", 0, (300, 0, 200), now)  # 500
     finished_run(store, "reviewer", 1, (10, 0, 10), now)      # only with brain: omitted
 
-    text = ops.cost_text(cfg, store, board, "month")
-    assert "with brain / without brain" in text
-    line = next(ln for ln in text.splitlines() if ln.strip().startswith("programmer") and "with brain" in ln)
-    assert "200 (runs=2)" in line and "without" in line and "500 (runs=1)" in line
+    text = cost_view.render(cost_view.data(cfg, store, board, "month"))
+    line = next(ln for ln in text.splitlines() if ln.strip().startswith("programmer"))
     assert line.rstrip().endswith("-60%")
-    assert not any(ln.strip().startswith("reviewer") and "with brain" in ln for ln in text.splitlines())
+    rev = next(ln for ln in text.splitlines() if ln.strip().startswith("reviewer"))
+    assert rev.rstrip().endswith("-")
 
 
 def test_cost_text_omits_comparison_without_both_sides(env):
     cfg, store, board = env
-    assert "with brain" not in ops.cost_text(cfg, store, board, "month")
     finished_run(store, "programmer", 1, (100, 0, 100), _now())
-    assert "with brain" not in ops.cost_text(cfg, store, board, "month")
+    text = cost_view.render(cost_view.data(cfg, store, board, "month"))
+    line = next(ln for ln in text.splitlines() if ln.strip().startswith("programmer"))
+    assert line.rstrip().endswith("-")
 
 
 class FixedBudget:
