@@ -7,31 +7,23 @@ Shapes it cannot edit safely (flow mappings, multi-line scalars, anchors, tags, 
 `UnsupportedYaml`. After every edit the result is parsed again and must equal the expected data, so a
 file is never corrupted.
 
-.env: set or unset `KEY=value` lines, keeping comments and order.
-
-Files: `atomic_write` (temp file in the same directory + os.replace, optional mode) and `backup` (copy into
-state/config-backups/<UTC timestamp>-<file>, the newest 20 per file kept; .env copies are mode 600).
+`.env` edits live in `envedit.py`, atomic writes and backups in `filewrite.py`; both are re-exported here.
 """
 
 from __future__ import annotations
 
 import copy
-import datetime as dt
 import json
 import math
-import os
 import re
-import shutil
-import tempfile
-from pathlib import Path
 from typing import Any
 
 import yaml
 
-from koi import paths
+from koi.envedit import _ENV_LINE, _ENV_PLAIN, env_quote, env_set, env_unset  # noqa: F401  (re-exported)
+from koi.filewrite import KEEP_BACKUPS, _backup_name, atomic_write, backup, prune_backups  # noqa: F401  (re-exported)
 
 EDIT_HINT = "edit the file by hand with `koi config edit`"
-KEEP_BACKUPS = 20
 
 
 class UnsupportedYaml(ValueError):
@@ -329,117 +321,3 @@ def delete_key(text: str, path: str | list[str]) -> str:
         raise UnsupportedYaml(f"`{'.'.join(parts)}` uses an anchor or tag; {EDIT_HINT}")
     del lines[first:last + 1]
     return _verify("".join(lines), expected)
-
-
-# ------------------------------------------------------------------ .env files
-_ENV_LINE = re.compile(r"^(\s*)(export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=")
-_ENV_PLAIN = re.compile(r"^[A-Za-z0-9_./:@+\-=,%~^]*$")
-
-
-def env_quote(value: str) -> str:
-    """The value as written after `KEY=`: plain when safe, else single- or double-quoted."""
-    if "\n" in value or "\r" in value or "\0" in value:
-        raise ValueError("secrets cannot contain line breaks")
-    if value != value.strip() or value[:1] in "\"'" or value[-1:] in "\"'":
-        raise ValueError("secrets cannot start or end with spaces or quotes")
-    if _ENV_PLAIN.match(value):
-        return value
-    return f"'{value}'" if "'" not in value else f'"{value}"'
-
-
-def env_set(text: str, key: str, value: str) -> str:
-    """Set KEY=value: the first KEY line is rewritten (later duplicates dropped), else a line is appended."""
-    from koi.config import parse_dotenv
-
-    line_value = env_quote(value)
-    lines = text.splitlines(keepends=True)
-    out: list[str] = []
-    done = False
-    for line in lines:
-        m = _ENV_LINE.match(line)
-        if m and m.group(3) == key:
-            if done:
-                continue
-            out.append(f"{m.group(1)}{m.group(2) or ''}{key}={line_value}\n")
-            done = True
-        else:
-            out.append(line)
-    if not done:
-        if out and not out[-1].endswith("\n"):
-            out[-1] += "\n"
-        out.append(f"{key}={line_value}\n")
-    new = "".join(out)
-    if parse_dotenv(new).get(key) != value:
-        raise ValueError("the value could not be written so that koi reads it back unchanged")
-    return new
-
-
-def env_unset(text: str, key: str) -> str:
-    """Empty every KEY line to a `KEY=` placeholder (ignored by koi); comments and order are kept."""
-    from koi.config import parse_dotenv
-
-    out = []
-    for line in text.splitlines(keepends=True):
-        m = _ENV_LINE.match(line)
-        if m and m.group(3) == key:
-            line = f"{m.group(1)}{m.group(2) or ''}{key}=\n"
-        out.append(line)
-    new = "".join(out)
-    if key in parse_dotenv(new):
-        raise ValueError(f"{key} could not be removed")
-    return new
-
-
-# ------------------------------------------------------------------ files
-def atomic_write(path: Path, text: str, mode: int | None = None) -> None:
-    """Write via a temp file in the same directory and os.replace. `mode` (e.g. 0o600) is set before the
-    data is written; without it an existing file keeps its mode (new files: 0o644)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if mode is None:
-        mode = (path.stat().st_mode & 0o777) if path.exists() else 0o644
-    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
-    try:
-        os.fchmod(fd, mode)
-        with os.fdopen(fd, "w") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        if os.path.exists(tmp):
-            os.unlink(tmp)
-        raise
-
-
-def _backup_name(path: Path) -> str:
-    try:
-        rel = path.resolve().relative_to(paths.config_dir().resolve())
-        return "__".join(rel.parts)
-    except ValueError:
-        return path.name
-
-
-def backup(path: Path) -> Path | None:
-    """Copy `path` to state/config-backups/<UTC timestamp>-<name> (mode 600 for .env); keep the newest 20."""
-    if not path.exists():
-        return None
-    d = paths.config_backups_dir()
-    d.mkdir(parents=True, exist_ok=True)
-    name = _backup_name(path)
-    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    dest = d / f"{stamp}-{name}"
-    secret = path.suffix == ".env"
-    fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600 if secret else 0o644)
-    with os.fdopen(fd, "wb") as f, open(path, "rb") as src:
-        shutil.copyfileobj(src, f)
-    if secret:
-        dest.chmod(0o600)
-    prune_backups(name)
-    return dest
-
-
-def prune_backups(name: str, keep: int = KEEP_BACKUPS) -> None:
-    d = paths.config_backups_dir()
-    mine = sorted(p for p in d.iterdir() if p.is_file() and p.name.split("-", 1)[-1] == name)
-    for old in mine[:-keep] if keep else mine:
-        old.unlink()

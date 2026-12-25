@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Internal: `yamledit.py` is split into `envedit.py` (.env text) and `filewrite.py` (atomic writes, backups), and the release rules of `release.py` moved to `release_decide.py`; the old modules re-export every name. No change in behaviour (T-514).
+
 ## v0.13.0 (2026-12-25)
 
 - T-512: `doctor.py` is split into `runner_doctor.py`, `project_doctor.py` and `skills_doctor.py`; no behaviour change.
