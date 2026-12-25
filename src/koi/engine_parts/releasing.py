@@ -10,7 +10,7 @@ import shutil
 import uuid
 from pathlib import Path
 
-from koi import coauthor, gitops, push_text, runner_health
+from koi import coauthor, gitops, push_text, release_recover, routines, runner_health
 from koi.board import BrokenTicketError, Ticket
 from koi.engine_parts.common import _now
 
@@ -19,6 +19,9 @@ KOI_SUBJECT = re.compile(r"^T-\d+: | [(]merged by koi[)]$")
 
 
 class ReleaseMixin:
+    _settle_failed_at: dt.datetime | None = None  # when a leftover release could not be settled
+    _settle_error = ""  # logged once per distinct error
+
     # --------------------------------------------------------------- release
     def _note_unreleased(self, tid: str) -> None:
         ids = self._unreleased_ids()
@@ -75,28 +78,106 @@ class ReleaseMixin:
         """
         from koi import release as release_mod
 
-        g = self.cfg.git
-        lock = release_mod.ReleaseLock(self.cfg.release_lock_path, by, (g.verify_timeout_min + 30) * 60)
-        with lock:  # not held over the notify and the self-update (that may exec koi with this pid)
+        with self._release_lock(by) as lock:  # held until the bookkeeping is done: a record without a lock is a leftover
             if lock.stale_reason:
                 self.store.event("release_lock_stale", lock.stale_reason)
-            new_version, tag, included = self._release_locked(version)
-        work, rel = g.work_branch, g.release_branch
-        ids = [t.id for t in self.unreleased_tickets() if t.id in included]
+            finished = self._settle_publishing()
+            try:
+                rec = self._release_locked(version)
+            except release_mod.ReleaseError as e:
+                if finished and not version and str(e).startswith("nothing to release"):
+                    return finished  # this call finished the release that was cut off, and nothing came after it
+                raise
+            self._finish_release(rec)
+        return rec["tag"][1:]
+
+    def _release_lock(self, by: str):
+        from koi.release import ReleaseLock
+
+        return ReleaseLock(self.cfg.release_lock_path, by, (self.cfg.git.verify_timeout_min + 30) * 60)
+
+    def _finish_release(self, rec: dict) -> None:
+        """The bookkeeping of a published release; the caller holds the release lock. After a crash it runs again, but
+        tells about the release only once."""
+        g, tag, included, ids = self.cfg.git, rec["tag"], rec.get("included") or [], rec.get("tickets") or []
+        rel, work = rec["branches"][0], rec["branches"][-1]
         for i in ids:
             self._mirror_notify(i, "released")
         self.store.set("unreleased_tickets", json.dumps([i for i in self._unreleased_ids() if i not in included]))
         self.store.set("release_failed_at", None)
         self.store.set("release_failed_msg", None)
         self.store.set("release_blocked_since", None)
-        where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
-        self.notify(f"{self.cfg.name} released {tag} ({where})"
-                    + (f": {', '.join(ids)}" if ids else ""), kind="release",
-                    short=push_text.released(tag, len(ids)))
+        if not rec.get("told"):
+            rec["told"] = True
+            release_recover.save(self.store, rec)
+            where = f"{work} merged into {rel}" if work != rel else f"tagged on {rel}"
+            self.notify(f"{self.cfg.name} released {tag} ({where})"
+                        + (f": {', '.join(ids)}" if ids else ""), kind="release",
+                        short=push_text.released(tag, len(ids)))
+        release_recover.clear(self.store, self.cfg.repo, rec)  # before the restart, so that it cannot repeat
         if g.self_update and work != rel:  # koi itself: the release branch is what koi runs
             self._self_update_after_release(tag)
         self.schedule_health_scan()
-        return new_version
+
+    # ------------------------------------------------------------ a release that was cut off
+    def settle_release(self, now: bool = False) -> bool:
+        """Settle what a release left that died while publishing (see `release_recover`). True: every tag here can be
+        trusted. False: a release is running, or git cannot tell yet; asked again after `remote_sync_minutes`
+        (`now`: at once)."""
+        from koi.release import ReleaseBusy
+
+        if release_recover.load(self.store) is None:
+            return True
+        clock = dt.datetime.now(dt.timezone.utc)
+        wait = dt.timedelta(minutes=self.cfg.limits.remote_sync_minutes)
+        if not now and self._settle_failed_at and clock - self._settle_failed_at < wait:
+            return False
+        try:
+            with self._release_lock("recovery"):
+                self._settle_publishing()
+        except ReleaseBusy:
+            return False
+        except gitops.GitError as e:
+            self._settle_failed_at = clock
+            routines.report(self, "auto_release", False, str(e))
+            if str(e) != self._settle_error:
+                self._settle_error = str(e)
+                self.store.event("release_unsettled", str(e)[:500])
+            return False
+        self._settle_failed_at, self._settle_error = None, ""
+        return True
+
+    def _settle_publishing(self) -> str | None:
+        """The caller holds the release lock, so a record here is a leftover. Published: finish it, and return the
+        version (None for a hotfix). Not published: take its tag away, the next release makes it again.
+        GitError when git cannot tell; nothing is changed then."""
+        rec = release_recover.load(self.store)
+        if rec is None:
+            return None
+        repo, tag = self.cfg.repo, rec["tag"]
+        try:
+            out = release_recover.published(repo, rec)
+            if not out:
+                release_recover.withdraw(repo, rec)
+        except gitops.GitError as e:
+            raise gitops.GitError(f"release {tag} was cut off and koi cannot tell yet whether it was published; "
+                                  f"releases and their deploys wait: {e}") from e
+        if not out:
+            release_recover.clear(self.store, repo, rec)
+            self.store.event("release_recovered", f"{tag} was cut off before it was published: taken back")
+            return None
+        self.store.event("release_recovered", f"{tag} was cut off after it was published: finishing it")
+        self._complete_publish(rec)
+        if rec.get("hotfix"):
+            self._finish_hotfix(rec)
+            return None
+        self._finish_release(rec)
+        return tag[1:]
+
+    def _complete_publish(self, rec: dict) -> None:
+        if (problem := release_recover.complete(self.cfg.repo, rec)):
+            self.notify(f"{self.cfg.name}: {rec['tag']} is released, but a branch here did not follow: {problem}",
+                        kind="error", push=False)
 
     def schedule_health_scan(self, delay_s: int = 300) -> None:
         """Run the health scan (doctor checks, incl. runtime parity) `delay_s` from now instead of at the hourly time."""
@@ -108,8 +189,9 @@ class ReleaseMixin:
         except Exception:  # noqa: BLE001
             pass
 
-    def _release_locked(self, version: str | None) -> tuple[str, str, list[str]]:
-        """The release itself, in a workspace of its own; the caller holds the release lock."""
+    def _release_locked(self, version: str | None) -> dict:
+        """The release itself, in a workspace of its own; the caller holds the release lock. Returns the record of the
+        published release for `_finish_release`."""
         from koi import release as release_mod
 
         g, repo = self.cfg.git, self.cfg.repo
@@ -209,10 +291,11 @@ class ReleaseMixin:
                                                    f"nothing was published.\n{output[-1500:]}")
             gitops.git("tag", "-a", tag, "-m", f"Release {tag}\n\n{notes}" if notes else f"Release {tag}", cwd=ws)
             sha = gitops.git("rev-parse", "HEAD", cwd=ws)
-            self._publish_release(ws, sha, tag, remote, [work] if work == rel else [rel, work])
+            ids = [t.id for t in self.unreleased_tickets() if t.id in included]
+            return self._publish_release(ws, sha, tag, remote, [work] if work == rel else [rel, work],
+                                         included=included, tickets=ids)
         finally:
             shutil.rmtree(ws, ignore_errors=True)
-        return new_version, tag, included
 
     def _partial_release_lines(self, included: list[str]) -> list[str]:
         """`part N of M of T-x` lines for released tickets whose parent idea still has open children."""
@@ -252,24 +335,25 @@ class ReleaseMixin:
                         f"(or has local changes), so koi did not restart; update it by hand.", kind="release_failed",
                         short=push_text.not_restarted(tag, rel))
 
-    def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str]) -> None:
-        """Bring the release commit and tag into the host repo and move the branches; one atomic push."""
-        repo = self.cfg.repo
-        ref = f"refs/koi/publish/{tag}"  # per tag: never shared with another publish
-        gitops.git("fetch", "-q", str(ws), f"+{sha}:{ref}", f"refs/tags/{tag}:refs/tags/{tag}", cwd=repo)
+    def _publish_release(self, ws: Path, sha: str, tag: str, remote: str | None, branches: list[str],
+                         **about) -> dict:
+        """Bring the release commit and tag into the host repo and publish them: one atomic push, or without a remote
+        the move of the release branch (`branches[0]`). The caller holds the release lock, has settled a leftover
+        record, and clears the returned one after its bookkeeping (`about` = what that needs after a crash)."""
+        repo, ref = self.cfg.repo, release_recover.publish_ref(tag)
+        rec = {"tag": tag, "commit": sha, "object": gitops.git("rev-parse", f"refs/tags/{tag}", cwd=ws),
+               "remote": remote, "branches": branches, "at": _now(), **about}
+        release_recover.save(self.store, rec)  # before the tag exists here
         try:
+            gitops.git("fetch", "-q", str(ws), f"+{sha}:{ref}", f"refs/tags/{tag}:refs/tags/{tag}", cwd=repo)
             if remote:
                 # plain push (no +, no lease): the remote refuses anything but a fast-forward; all or nothing
                 gitops.git("push", "-q", "--atomic", remote,
                            *[f"{ref}:refs/heads/{b}" for b in branches], f"refs/tags/{tag}", cwd=repo)
-                gitops.fetch_remote(repo, remote)
-                for b in branches:
-                    gitops.fast_forward_checkout(repo, remote, b)
             else:
-                for b in branches:
-                    gitops.advance_local_branch(repo, b, ref)
+                gitops.advance_local_branch(repo, branches[0], ref)
         except gitops.GitError:
-            gitops.git("tag", "-d", tag, cwd=repo, check=False)
-            raise
-        finally:
-            gitops.git("update-ref", "-d", ref, cwd=repo, check=False)
+            if release_recover.take_back(self.store, repo, rec):
+                raise
+        self._complete_publish(rec)
+        return rec

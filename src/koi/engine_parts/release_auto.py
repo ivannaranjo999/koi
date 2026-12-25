@@ -194,6 +194,8 @@ class AutoReleaseMixin:
         checkout, so it may happen while agents run. A failure is retried after `remote_sync_minutes` and notified
         once per distinct error."""
         g = self.cfg.git
+        if not self.settle_release():
+            return  # a tag here may not be published, so nothing that reads tags can decide
         if (ids := self._merges_in_flight()):
             routines.report(self, "auto_release", True, f"waiting: merge in flight ({', '.join(ids)})")
             return

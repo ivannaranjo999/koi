@@ -46,7 +46,7 @@ koi -p NAME doctor                       # check "deploy"
 While `koi up` runs, it compares the newest commit or release with the last one it handled:
 
 - `after: merge`: a new commit on the work branch (`git.work_branch`). It does not matter how it got there: a merge by koi, a merge by hand and **a push by a person all count**, and so does the commit of a release. koi sees a push at its next fetch (`limits.remote_sync_minutes`).
-- `after: release`: a new highest `vX.Y.Z` tag, by koi or by a person. It waits until a running release is published. A deleted tag never brings back an older release.
+- `after: release`: a new highest `vX.Y.Z` tag, by koi or by a person. It waits until a running release is published. If koi died while it published one, it first finds out whether that release got out: a tag that was never published is removed and not deployed, and while the remote cannot be reached the deploy waits (see [Merging](merging.md)). A deleted tag never brings back an older release.
 - `after: manual`: only when you ask (`koi job run deploy-<env>`).
 
 **First run.** A new environment, or one whose `after` you changed, does not deploy what is already there. It starts with the next merge or release. An environment you removed and added again counts as new.
