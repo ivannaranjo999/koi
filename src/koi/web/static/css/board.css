@@ -17,12 +17,13 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .health ul{margin:0;padding:0;list-style:none;display:grid;gap:4px}
 .health li{line-height:1.4;overflow-wrap:anywhere}
 
-/* columns share the width; only the board scrolls sideways, each column scrolls inside itself */
+/* columns share the width; only the board scrolls sideways, each column scrolls inside itself.
+   A column contains only vertical scrolling: a sideways swipe or shift+wheel over it goes on to the board (T-125) */
 .board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
 .board{background:linear-gradient(90deg,var(--bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--edge),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
 .col{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
 .col h3{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;text-transform:uppercase;letter-spacing:.06em}
-.cards{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:1px;scrollbar-width:thin}
+.cards{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:auto contain;padding:1px;scrollbar-width:thin}
 .cards:focus-visible{outline-offset:-2px}  /* the Done list takes the keyboard; the column would clip an outer ring */
 .col .more:empty{display:none}
 .cards[data-st=done]{overflow-anchor:none}  /* donecol.js keeps the place itself */

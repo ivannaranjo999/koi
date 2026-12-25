@@ -62,6 +62,19 @@ async function renderProject(cached){
   renderDeps(name, d);
 }
 
+// A touchpad swipe is never exactly sideways, and the browser gives a slanted one to the column under the pointer (T-125).
+// Mostly sideways goes to the board. The browser keeps the rest: shift+wheel, zoom, the phone layout that snaps to a
+// stage, and a board already at its end.
+function boardWheel(e){
+  const board = e.currentTarget;
+  if (!e.cancelable || e.shiftKey || e.ctrlKey || Math.abs(e.deltaX)<=Math.abs(e.deltaY)) return;
+  if (getComputedStyle(board).scrollSnapType!=="none") return;
+  const left = board.scrollLeft;
+  board.scrollLeft += e.deltaX;  // pixels in every browser, as long as nobody asks for deltaMode first (Firefox)
+  if (board.scrollLeft!==left) e.preventDefault();
+}
+$("#tab-board").addEventListener("wheel", boardWheel, {passive:false});
+
 // One health alert: one short line; the whole text with its fix opens below. Opened rows survive the redraws.
 function healthRow(a){
   const key = a.key || a.text, open = state.healthRows || (state.healthRows = new Set()), bad = a.severity==="doctor";
