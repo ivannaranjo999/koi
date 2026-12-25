@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fix: when koi is killed (crash, reboot, `kill -9`) while it starts a run, the stage starts again after the restart instead of asking you about a `TypeError`; an agent container whose name was not saved yet is removed first. When koi is killed while it processes a finished run, it goes on with that result instead of paying for the stage again, and nothing is recorded twice (T-517).
 - Telegram `/cost` now uses the same data as `koi cost` in a short phone layout (total, roles, top 5 tickets, merges); the old cost text builders left `ops.py`.
 
 ## v0.13.1 (2026-12-25)

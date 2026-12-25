@@ -9,7 +9,7 @@ import shutil
 from contextlib import contextmanager
 from pathlib import Path
 
-from koi import person_stop
+from koi import person_stop, run_recovery
 from koi.board import BrokenTicketError, Ticket
 
 JOB_NAMES = {"merge": "merge", "rules": "merge", "check": "check"}  # background key -> `run_command` job name
@@ -38,11 +38,10 @@ class PersonStopsMixin:
     def stop_by_person(self) -> None:
         """Every tick, before the ended runs are read."""
         for run in self.store.active_runs():
-            if not self._person_stop(run["ticket_id"]):
+            if not run["handle"] or not self._person_stop(run["ticket_id"]):  # no handle: `check_runs` ends it
                 continue
             if self.runner.poll(run["handle"], Path(run["workdir"] or ".")).running:  # else `check_runs` takes it
-                self.runner.stop(run["handle"])
-                self.finish_run(run, interrupted=True)
+                self.stop_run(run)
                 self._integrate_pending(run["ticket_id"])
         for job in self.background.running():
             kind, _, tid = job["key"].partition(":")
@@ -56,6 +55,14 @@ class PersonStopsMixin:
                 self._stopped_jobs.setdefault(job["key"], why)
                 if not self.background.drop_queued(job["key"]):
                     getattr(self.runner, "stop_command", lambda name: None)(f"{JOB_NAMES[kind]}-{tid}")
+
+    def stop_run(self, run) -> None:
+        """Stop a working agent for a reason of koi or a person: its work is kept, no attempt is counted."""
+        if not run["handle"]:
+            run_recovery.end_cut_start(self, run)
+            return
+        self.runner.stop(run["handle"])
+        self.finish_run(run, interrupted=True)
 
     def _finish_stopped_job(self, fin, why: str) -> None:
         """The check or merge ended because it was stopped: its result says nothing about the code."""
@@ -89,11 +96,9 @@ class PersonStopsMixin:
         ok = not stats.is_error and result.get("status") == "success"
         outcome = "max_turns" if stats.subtype == "error_max_turns" else str(result.get("status") or "no_result")
         self.store.update_run(run["id"], status="finished" if ok else "failed", outcome=outcome)
-        self.store.event("run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid)
+        self._once("event", lambda: self.store.event(
+            "run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid))
         self.board.update(tid, log=f"{role}: run {run['id']} ended ({outcome}); no next stage: {why}")
-        self._record_human_actions(t, role, result)
-        self._record_data_paths(run["id"], tid, role, result)
-        self._file_followups(run["id"], result)
-        self._record_rule_proposals(tid, role, result)
+        self._record_extras(run, t, result)
         if ok:
-            self.stage_brain(tid, Path(run["workdir"]) / "out" / "brain", role)
+            self._once("brain", lambda: self.stage_brain(tid, Path(run["workdir"]) / "out" / "brain", role))

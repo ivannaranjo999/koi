@@ -29,7 +29,7 @@ class VerdictsMixin:
 
     def _pass(self, t: Ticket, role: str, log: str, to_label: str = "", target: str | None = None) -> None:
         """Move a ticket to its stage's `on_pass`. The end stage (with a branch) goes through the merge flow."""
-        self._decay_floor(t, role)
+        self._once("floor", lambda: self._decay_floor(t, role))
         t = self.board.get(t.id)
         stage = self._stage(t, role)
         target = target or stage.on_pass

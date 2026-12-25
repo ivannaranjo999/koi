@@ -41,7 +41,7 @@ def protect(sup) -> None:
     if not over:
         return
     for e, r in runs:
-        sup._guard(e, lambda e=e, r=r: (e.runner.stop(r["handle"]), e.finish_run(r, interrupted=True)), "stopping agents")
+        sup._guard(e, lambda e=e, r=r: e.stop_run(r), "stopping agents")
     now = dt.datetime.now(dt.timezone.utc)
     resets = [w.resets for _, w in over if w.resets and w.resets > now]
     until = max(resets) if resets else now + dt.timedelta(minutes=30)

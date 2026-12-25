@@ -92,6 +92,7 @@ class ResolverMixin:
         run_id = self.store.add_run(m.id, "resolver", label, tool=self.cfg.tool, effort=effort)
         self._count_resolver_run(m.id)  # every run counts toward limits.max_resolver_runs, whatever its outcome
         workdir = self.cfg.runs_dir / f"{run_id:05d}-{m.id}-resolver"
+        self.store.update_run(run_id, workdir=str(workdir))  # after the count, see `uncount_resolver`
         try:
             for sub in ("ctx", "out", "home"):
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
@@ -121,15 +122,14 @@ class ResolverMixin:
                 "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre}))
             handle = self.runner.start(spec)
         except Exception as e:
-            self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed",
-                                  workdir=str(workdir))
+            self.store.update_run(run_id, status="failed", ended_at=_now(), outcome="start_failed")
             self.store.set(key, json.dumps({"tries": tries + 1}))
             for sub in ("repo", "home"):
                 shutil.rmtree(workdir / sub, ignore_errors=True)
             self.notify(f"{m.id}: could not start the conflict resolver: {e}", m.id, kind="error")
             self._park_merge(t, "resolver could not start")
             return "later"
-        self.store.update_run(run_id, handle=handle, workdir=str(workdir))
+        self.store.update_run(run_id, handle=handle)
         self._unpark_merge(t.id)
         self.board.update(m.id, log=f"resolver: started run {run_id} ({label}) for the merge conflict in "
                                     f"{', '.join(files)}")
@@ -151,6 +151,19 @@ class ResolverMixin:
         data["runs"] += runs
         data["cost"] = round(data["cost"] + cost, 6)
         self.store.set(f"resolver_runs:{tid}", json.dumps(data))
+
+    def resolver_waits_for(self, run) -> bool:
+        """Was the result of this resolver run not acted on yet? Acting on it always replaces the merge state."""
+        return json.loads(self.store.get(f"resolver:{run['ticket_id']}") or "{}").get("run") == run["id"]
+
+    def uncount_resolver(self, run) -> None:
+        """A resolver run was cut while it started: neither a try nor one of limits.max_resolver_runs."""
+        tid = run["ticket_id"]
+        if self.resolver_waits_for(run):
+            tries = int(json.loads(self.store.get(f"resolver:{tid}") or "{}").get("tries") or 0)
+            self.store.set(f"resolver:{tid}", json.dumps({"tries": tries}))
+        if run["workdir"] and self._resolver_runs(tid)["runs"]:  # its folder is saved right after it was counted
+            self._count_resolver_run(tid, runs=-1)
 
     def _resolver_budget_spent(self, tid: str) -> bool:
         """`limits.max_resolver_runs` reached (0 = unlimited): the ticket merges without a resolver."""
@@ -258,11 +271,10 @@ class ResolverMixin:
                 problem = f"could not check the resolution: {e}"
         self.store.update_run(run["id"], status="finished" if not problem else "failed",
                               outcome=outcome if ok and not problem else ("bad_resolution" if ok else outcome))
-        self.store.event("run_finished", f"resolver run {run['id']}: {outcome} (${stats.cost_usd:.2f})", t.id)
-        self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0)
-        self._record_human_actions(t, "resolver", result)
-        self._file_followups(run["id"], result)
-        self._record_rule_proposals(t.id, "resolver", result)
+        self._once("event", lambda: self.store.event(
+            "run_finished", f"resolver run {run['id']}: {outcome} (${stats.cost_usd:.2f})", t.id))
+        self._once("cost", lambda: self._count_resolver_run(t.id, runs=0, cost=stats.cost_usd or 0.0))
+        self._record_extras(run, t, result)
         members = []
         for mid in state.get("members") or []:
             try:

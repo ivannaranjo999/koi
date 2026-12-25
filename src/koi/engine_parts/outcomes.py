@@ -83,8 +83,10 @@ class OutcomesMixin:
             no_proof = meta.get("no_proof")
             if isinstance(no_proof, str) and no_proof.strip():
                 extra["no_proof"] = " ".join(no_proof.split())[:300]
-            nt = self.board.create(
-                str(meta.get("title") or f"Part of {parent.id}"), body, status="planned", role=role,
+            title = str(meta.get("title") or f"Part of {parent.id}")
+            made = self._finishing and self._finishing.child(parent.id, title)  # koi was killed during the split
+            nt = made or self.board.create(
+                title, body, status="planned", role=role,
                 priority=prio, parent=parent.id,
                 depends_on=list(parent.depends_on), complexity=complexity, kind=kind, **extra,
             )
@@ -201,7 +203,7 @@ class OutcomesMixin:
         if count == 0:
             self._fail(t, role, "finished without any commits")
             return
-        self._collect_proof(t, role, run_id, workdir / "out", result)
+        self._once("proof", lambda: self._collect_proof(t, role, run_id, workdir / "out", result))
         if not self._damage_gate(t, role, run_id, base, branch, result):
             return
         rest = _coding_roles(t.meta.get("then_roles"))
@@ -211,7 +213,7 @@ class OutcomesMixin:
             self.board.update(t.id, role=nxt, then_roles=rest[1:], attempts=0,
                               log=f"{role}: {count} commit(s) on {branch}, {nxt} continues")
             return
-        if not self._proof_gate(t, role):
+        if not self._once("proof_gate", lambda: self._proof_gate(t, role)):  # passing it resets what it counts
             return
         self._size_check(t, base, branch)
         skip = self._solo_skip(t)

@@ -103,6 +103,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
         self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
         self._stopped_jobs: dict[str, str] = {}  # background jobs stopped for a person's decision -> why
+        self.unsure_starts: set[int] = set()  # runs cut while starting whose container Docker could not tell (T-517)
         self._parked_merge: dict[str, dict] = {}  # ready tickets waiting for the conflict resolver (memory only)
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
@@ -336,8 +337,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         """Stop every active run (work is kept, not counted as an attempt); optionally pause scheduling."""
         runs = self.store.active_runs()
         for run in runs:
-            self.runner.stop(run["handle"])
-            self.finish_run(run, interrupted=True)
+            self.stop_run(run)
         if pause:
             self.store.set("paused", "1")
         return len(runs)

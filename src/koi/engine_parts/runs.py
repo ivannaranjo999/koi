@@ -5,9 +5,10 @@ from __future__ import annotations
 import datetime as dt
 import json
 from pathlib import Path
+from typing import Any
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, push_text, rule_proposals, run_folders
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, push_text, rule_proposals, run_folders, run_recovery
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
@@ -20,11 +21,15 @@ from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, PLAN_ROLES, 
 
 class RunsMixin:
     _copies_swept = False  # sweep_run_copies ran in this process
+    _finishing: run_recovery.Finishing | None = None  # the run whose result is being processed
 
     def check_runs(self) -> None:
         timeout = dt.timedelta(minutes=self.cfg.limits.run_timeout_min)
         now = dt.datetime.now(dt.timezone.utc)
         for run in self.store.active_runs():
+            if not run["handle"]:
+                run_recovery.end_cut_start(self, run)
+                continue
             workdir = Path(run["workdir"] or ".")
             state = self.runner.poll(run["handle"], workdir)
             if state.running:
@@ -70,10 +75,16 @@ class RunsMixin:
         except Exception as e:  # T-376: a finished run is never dropped
             self._finish_error(run, e)
         finally:
-            # Still "running" = not ended (koi is being killed, or its database failed): the next check finishes
-            # it, and needs the copy because the agent's work may not be saved yet.
-            if self.store.run(run["id"])["status"] != "running":
-                self._cleanup(run)
+            self._finishing = self.board.handoff_twin = None
+        # Not reached when koi is being killed, or its database failed: the next check or start goes on with the run
+        # (`koi.run_recovery`), and needs the copy because the agent's work may not be saved yet.
+        if self.store.run(run["id"])["status"] != "running":
+            run_recovery.forget(self.store, run["id"])
+            self._cleanup(run)
+
+    def _once(self, step: str, do) -> Any:
+        """Do one step of finishing a run, unless koi did it before it was killed (`run_recovery.Finishing`)."""
+        return self._finishing.once(step, do) if self._finishing else do()
 
     def _process_run(self, run, interrupted: bool, timed_out: bool, lost: bool) -> None:
         workdir = Path(run["workdir"])
@@ -88,9 +99,7 @@ class RunsMixin:
         stats = executor.parse_usage(workdir) or Usage()
         result = read_result(out)
         self.store.update_run(
-            run["id"], ended_at=_now(), cost_usd=stats.cost_usd, input_tokens=stats.input_tokens,
-            output_tokens=stats.output_tokens, cache_read_tokens=stats.cache_read_tokens,
-            num_turns=stats.num_turns, session_id=stats.session_id,
+            run["id"], ended_at=run["ended_at"] or _now(), **run_recovery.usage_fields(stats),
             summary=str(result.get("summary") or stats.text)[:500],
         )
         self._record_mcp_usage(run, workdir, stats)
@@ -107,6 +116,9 @@ class RunsMixin:
                         "Fix the file and `koi retry` it.", tid, kind="error")
             return
 
+        self._finishing = run_recovery.Finishing(self.store, self.board, run, t, {
+            "interrupted": interrupted, "timed_out": timed_out, "lost": lost})
+        self.board.handoff_twin = self._finishing.handoff
         if role == "resolver":  # merge-conflict resolver: no branch, no handoff; the merge goes on
             self._finish_resolver(run, t, stats, result, interrupted, timed_out, lost)
             return
@@ -116,13 +128,8 @@ class RunsMixin:
         branch = t.meta.get("branch")
         start_head = ""  # the branch tip this run started from (before its harvest), for the progress check
         if role in BUILD_ROLES and branch and repo.exists():
-            try:
-                start_head = gitops.git("rev-parse", "--verify", "-q", f"refs/heads/{branch}",
-                                        cwd=self.cfg.repo, check=False).strip() \
-                    or gitops.git("rev-parse", "--verify", "-q", self._base_ref(t), cwd=self.cfg.repo, check=False).strip()
-            except gitops.GitError:
-                start_head = ""
-            self._save_work(run, branch)
+            start_head = self._once("start_head", lambda: self._start_head(t, branch))
+            self._once("saved", lambda: self._save_work(run, branch))
 
         handoff = out / "handoff.md"
         if handoff.exists() and handoff.read_text().strip():
@@ -185,14 +192,12 @@ class RunsMixin:
         if out_of_turns:
             outcome, reason = "max_turns", str(out_of_turns)
         self.store.update_run(run["id"], status="finished" if ok else "failed", outcome=outcome)
-        self.store.event("run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid)
+        self._once("event", lambda: self.store.event(
+            "run_finished", f"{role} run {run['id']}: {outcome} (${stats.cost_usd:.2f})", tid))
 
         if t.meta.get("infra_failures"):
             self.board.update(t.id, infra_failures=0)
-        self._record_human_actions(t, role, result)
-        self._record_data_paths(run["id"], tid, role, result)
-        self._file_followups(run["id"], result)
-        self._record_rule_proposals(tid, role, result)
+        self._record_extras(run, t, result)
         if (role == "planner" and (ok or result.get("status") == "needs_human")
                 and self._planner_questions(t, result)):
             pass  # the ticket waits for an answer, or goes on with the planner's defaults
@@ -208,7 +213,7 @@ class RunsMixin:
         else:
             if t.meta.get("continuations") or t.meta.get("stalled"):
                 self.board.update(tid, continuations=0, stalled=0)  # a passing stage starts the next one fresh
-            self.stage_brain(tid, out / "brain", role)
+            self._once("brain", lambda: self.stage_brain(tid, out / "brain", role))
             stage = self._stage(t)
             if role == "builder":
                 self._after_builder(t, result, workdir, run["id"])
@@ -224,6 +229,21 @@ class RunsMixin:
                 self._after_tester(t, result, workdir)
             else:
                 self._after_custom(t, result, stage)
+
+    def _start_head(self, t: Ticket, branch: str) -> str:
+        """The tip of the ticket's branch, or of its base when it has no commits yet."""
+        try:
+            return gitops.git("rev-parse", "--verify", "-q", f"refs/heads/{branch}", cwd=self.cfg.repo, check=False).strip() \
+                or gitops.git("rev-parse", "--verify", "-q", self._base_ref(t), cwd=self.cfg.repo, check=False).strip()
+        except gitops.GitError:
+            return ""
+
+    def _record_extras(self, run, t: Ticket, result: dict) -> None:
+        """What a result asks for besides the ticket's next step."""
+        self._once("human_actions", lambda: self._record_human_actions(t, run["role"], result))
+        self._record_data_paths(run["id"], t.id, run["role"], result)  # always: a kill also ends its background job
+        self._once("followups", lambda: self._file_followups(run["id"], result))
+        self._once("rules", lambda: self._record_rule_proposals(t.id, run["role"], result))
 
     def _save_work(self, run, branch: str) -> None:
         """Commit what the agent left and copy its branch into the host repo."""
@@ -360,12 +380,13 @@ class RunsMixin:
             mount_copy.remove_run_copies(Path(run["workdir"]), RUN_COPIES)
 
     def sweep_run_copies(self) -> None:
-        """Once per process (first tick): remove copies left by runs that ended without their cleanup, e.g. because
-        koi was killed. Only folders of runs this store knows and that are not running."""
+        """Once per process (first tick): finish the runs koi was killed on, which need their copies, then remove the
+        copies left by runs that ended without their cleanup. Only folders of runs this store knows, not running."""
         if self._copies_swept:
             return
         self._copies_swept = True
         try:
+            run_recovery.go_on(self)
             removed = []
             for d, run in run_folders.ended(self.cfg.runs_dir, self.store.run):
                 if not any((d / sub).exists() for sub in RUN_COPIES):

@@ -103,6 +103,7 @@ def collect(out_dir: Path, dest_dir: Path, run_id: int, role: str) -> Collected:
         for e in res.files:
             (dest_dir / e["stored"]).write_bytes(e.pop("_data"))
         doc = _load(dest_dir)
+        doc["runs"] = [r for r in doc["runs"] if r.get("run") != run_id]  # collected before koi was killed
         doc["runs"].append({"run": run_id, "role": role, "at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                             "files": [dict(e) for e in res.files]})
         tmp = dest_dir / (INDEX + ".tmp")
