@@ -33,6 +33,7 @@ from koi import gone, parity, relogin, shared_budget, tool_offer
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
 from koi.supervisor_parts.restart import RESTART_WAIT_MIN, SMOKE_TIMEOUT, RestartMixin, _redact, _run_smoke  # noqa: F401  (re-exported)
+from koi.supervisor_parts.fairness import FairnessMixin, StartOrder
 from koi.supervisor_parts.scheduling import SchedulingMixin
 from koi.supervisor_parts.state_file import StateMixin, pid_path, requests_dir, state_path, submit_request  # noqa: F401  (re-exported)
 
@@ -42,7 +43,7 @@ GONE_REQUESTS = {"release": "koi release", "add_project": "koi project add PATH"
 HEARTBEAT_SECONDS = 15  # state.json is refreshed this often while a long step blocks the loop
 
 
-class Supervisor(SchedulingMixin, StateMixin, RestartMixin):
+class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
     def __init__(self, only: list[str] | None = None, gcfg: config_mod.GlobalConfig | None = None,
                  engine_factory=None, usage_fetch=None, update_fn=None, smoke_fn=None):
         self.gcfg = gcfg or config_mod.load_global()
@@ -61,6 +62,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin):
         self.started = dt.datetime.now(dt.timezone.utc)
         self.last_gate = None
         self.last_gate_info: dict | None = None  # structured gate for state.json (`gate_info`)
+        self.start_order = StartOrder()  # which project started last: the fair share of free slots (T-519)
         self._known_projects: set[str] = set()
         self.restart_requested = False
         self.code_hash = parity.safe_code_hash()  # once: hashing the package per heartbeat would be wasteful
