@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from pathlib import Path
-from koi import human_actions, config as config_mod, feed, needs, ops, rule_proposals, streamfile, tool_update
+from koi import human_actions, config as config_mod, feed, needs, ops, rule_proposals, run_load, run_signals, run_warnings, streamfile, tool_update
 from koi.board import Board, normalize_id
 from koi.store import Store
 from koi.transcript import render
@@ -87,13 +87,17 @@ FEED_ITEMS = 400  # the newest lines of the live view; the raw view and `koi log
 
 
 def run_feed(name: str, run_id: int) -> dict:
-    """The run as plain sentences (`koi.feed`), newest last, with its phase and facts."""
+    """The run as plain sentences (`koi.feed`), newest last, with its phase and facts, and what it did so far
+    (`koi.run_signals`); `load` = CPU and memory of its container when the supervisor read them in the last minute, `warnings` = why it may be stuck (`koi.run_warnings`)."""
     r, path = _run_stream(name, run_id)
     running = r["status"] == "running"
     shown = feed.read(path, running)
     earlier = max(0, len(shown.items) - FEED_ITEMS)
-    return {**feed.summary(r, shown), "running": running, "items": [i.row() for i in shown.items[-FEED_ITEMS:]],
-            "note": feed.note(shown, run_id, earlier)}
+    load = run_load.text(common.read_state(), name, run_id) if running else ""
+    return {**feed.summary(r, shown), **({"load": load} if load else {}), "running": running,
+            "warnings": run_warnings.of_run(run_warnings.saved(Store(common.load_project(name).db_path)), run_id) if running else [],
+            "items": [i.row() for i in shown.items[-FEED_ITEMS:]],
+            "note": feed.note(shown, run_id, earlier), "signals": run_signals.signals(shown, r["max_turns"])}
 
 
 def transcript(name: str, run_id: int) -> dict:

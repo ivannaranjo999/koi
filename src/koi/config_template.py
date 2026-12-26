@@ -35,6 +35,8 @@ runner:
 
 limits:
   run_timeout_min: 45
+  warn_quiet_min: 10        # warn (never stop) when a running agent wrote nothing for this long (0 = off)
+  warn_no_change_min: 20    # warn when an agent that writes code changed no file for this long (0 = off)
   max_attempts: 2
   max_bounces: 3
   max_conflict_retries: 3   # merge conflicts (not counted as bounces) sent back for a rebase before a human is asked

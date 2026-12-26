@@ -12,6 +12,7 @@ async function refresh(){
     await loadQueue();
     await renderProject();
     renderHome(o);
+    await loadPond();
   }catch(e){ barError("Lost the connection to the dashboard, trying again: "+e.message); }
 }
 const seen = new Set(); let booted = false;

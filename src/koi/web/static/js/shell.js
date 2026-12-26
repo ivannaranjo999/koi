@@ -67,10 +67,11 @@ function selectProject(name){
   state.selected=name; localStorage.setItem("koi.project",name); refresh();
 }
 
-// ---- Routing (T-256, T-477): hash routes #/home and #/board[/<tab>].
+// ---- Routing (T-256, T-477): hash routes #/home, #/board[/<tab>] and #/pond.
 const PLACES = {
   home:{title:"Home", tabs:[]},
   board:{title:"Board", tabs:["board","deps","queue"]},
+  pond:{title:"Pond", tabs:[]},
 };
 // Any other address (a bookmark of a removed page, a typo) becomes Home, and an unknown Board tab becomes the Board.
 // `hash` is the address the page should have, or "" when it is fine as it is.
@@ -87,7 +88,10 @@ function applyRoute(focus){
   document.body.dataset.place = place;
   setTitle();
   $("#placeH").textContent = PLACES[place].title;
-  document.querySelectorAll("header a[data-place]").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  $("#pond").hidden = place!=="pond";
+  $("#places").hidden = place==="pond";
+  if (place==="pond") loadPond();  // at once, not at the next refresh
+  document.querySelectorAll("a[data-place]").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   if (place==="board"){
     document.querySelectorAll(".tabs button").forEach(b=>{
       const on = b.dataset.tab===tab;

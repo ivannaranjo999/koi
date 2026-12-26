@@ -1,7 +1,7 @@
 // ---- The top bar on phones (T-295): one slim row. The rarely used controls move into the #barSheet dialog.
 // The same buttons are moved, never copied, so ids, listeners and state stay one. Layout: css/phonebar.css.
 const PHONE_BAR = matchMedia("(max-width:640px)");
-const TUCKED = ["#meters","#pauseBtn","#stopall","#phoneBtn","#kaiBtn","#themeBtn"].map($);  // in page order
+const TUCKED = ["#meters","#pauseBtn","#stopall","#phoneBtn","#pondBtn","#kaiBtn","#themeBtn"].map($);  // in page order
 // Where each one sits on a wide screen: [node, parent, the node after it]. Last first, so that node is already back.
 const BAR_PLACES = TUCKED.map(n=>[n, n.parentElement, n.nextElementSibling]).reverse();
 function placeBar(){
@@ -22,6 +22,6 @@ $("#moreBtn").addEventListener("click", ()=>$("#barSheet").showModal());
 $("#barSheetClose").addEventListener("click", ()=>$("#barSheet").close());
 $("#barSheet").addEventListener("click", e=>{ if (e.target===$("#barSheet")) $("#barSheet").close(); });
 // Closed before the button acts (capture): a toast or a second dialog must not sit behind the sheet. The theme shows at once.
-$("#barSheetBody").addEventListener("click", e=>{ const b = e.target.closest("button"); if (b && b.id!=="themeBtn") $("#barSheet").close(); }, true);
+$("#barSheetBody").addEventListener("click", e=>{ const b = e.target.closest("button, a"); if (b && b.id!=="themeBtn") $("#barSheet").close(); }, true);
 PHONE_BAR.addEventListener("change", placeBar);
 placeBar();

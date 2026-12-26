@@ -15,9 +15,9 @@ JS = (assets.JS_DIR / "barsheet.js").read_text()
 
 def test_rarely_used_controls_move_to_the_sheet_and_board_stays():
     tucked = re.search(r"const TUCKED = \[(.*?)\]", JS).group(1)
-    assert re.findall(r'"#(\w+)"', tucked) == ["meters", "pauseBtn", "stopall", "phoneBtn", "kaiBtn", "themeBtn"]
+    assert re.findall(r'"#(\w+)"', tucked) == ["meters", "pauseBtn", "stopall", "phoneBtn", "pondBtn", "kaiBtn", "themeBtn"]
     assert '<dialog id="barSheet"' in HTML and 'aria-controls="barSheet"' in HTML
-    for i in ("meters", "pauseBtn", "stopall", "phoneBtn", "kaiBtn", "themeBtn"):
+    for i in ("meters", "pauseBtn", "stopall", "phoneBtn", "pondBtn", "kaiBtn", "themeBtn"):
         assert HTML.count(f'id="{i}"') == 1, i  # moved, never copied
 
 

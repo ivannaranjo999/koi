@@ -51,6 +51,9 @@ class Feed:
     items: list[Item] = field(default_factory=list)
     phase: str = "Starting"
     tokens: int = 0  # what Claude read and wrote so far, as far as the stream says
+    actions: list[Action] = field(default_factory=list)  # every call of the main agent, before neighbours are grouped
+    turns: int = 0  # 0 = the tool does not say
+    context: int = 0  # what the newest message read and wrote; 0 = the tool does not say
     missing: str = ""  # why an ended run has nothing to show (its transcript is gone)
 
 
@@ -63,6 +66,9 @@ class _Reader:
         self.items: list[Item] = []
         self.calls: dict[str, Action] = {}
         self.usage: dict[str, int] = {}
+        self.messages: set[str] = set()  # Claude's: one per turn
+        self.turns = 0  # Claude's own count, told at the end
+        self.context = 0
 
     def say(self, at: int, text: object) -> None:
         text = str(text or "").strip()
@@ -96,9 +102,12 @@ class _Reader:
         blocks = [b for b in content if isinstance(b, dict)] if isinstance(content, list) else []
         if kind == "assistant":
             usage = as_dict(message.get("usage"))
-            self.usage[str(message.get("id") or at)] = sum(
+            key = str(message.get("id") or at)
+            self.messages.add(key)
+            self.usage[key] = sum(
                 v for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
                 if isinstance(v := usage.get(k), int))
+            self.context = self.usage[key] or self.context
             for b in blocks:
                 if b.get("type") == "text":
                     self.say(at, b.get("text"))
@@ -113,6 +122,7 @@ class _Reader:
         elif kind == "result":
             ok = ev.get("subtype") == "success" and not ev.get("is_error")
             turns, cost = ev.get("num_turns") or 0, textfmt.usd(ev.get("total_cost_usd"))
+            self.turns = turns if isinstance(turns, int) else 0
             self.end(at, ok, f"{'Finished' if ok else 'Stopped'} after {turns} turns, {cost}",
                      ev.get("result") or str(ev.get("subtype") or "").replace("_", " "))
 
@@ -219,7 +229,8 @@ def read(path: Path, running: bool = True) -> Feed:
     if not running:
         for a in actions:
             a.pending = False
-    return Feed(_grouped(reader.items), _phase(actions), sum(reader.usage.values()))
+    return Feed(_grouped(reader.items), _phase(actions), sum(reader.usage.values()), actions,
+                reader.turns or len(reader.messages), reader.context)
 
 
 def elapsed(started: str | None, ended: str | None, now: dt.datetime | None = None) -> str:

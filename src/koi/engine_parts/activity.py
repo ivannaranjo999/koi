@@ -8,10 +8,12 @@ from contextlib import contextmanager
 
 from koi import activities, deploys, jobs
 from koi import queue as queue_mod
+from koi.engine_parts import run_watch
 
 
 class ActivityMixin:
     _steps: tuple[dict, ...] = ()  # what blocks the engine thread now (a push, an idle job)
+    watched_at: dt.datetime | None = None  # when `run_watch` last looked at the running agents
     _shows_queue = False  # this process runs the loop and owns the saved queue; a CLI command must not change it
 
     def activities(self) -> list[dict]:
@@ -37,6 +39,13 @@ class ActivityMixin:
                 rows.append(activities.row(f"deploy:{env}", "deploy", None, f"deploy-{env}", state.get("started")))
         rows += [activities.row(f"job:{name}", "job", None, name, since) for name, since in jobs.working(self)]
         return rows + list(self._steps)
+
+    def watch_runs(self) -> None:
+        """Warn when a running agent loops or is stuck; trouble with watching never stops the tick."""
+        try:
+            run_watch.tick(self)
+        except Exception as e:  # noqa: BLE001
+            run_watch.failed(self, e)
 
     def busy_tickets(self) -> set[str]:
         """Tickets whose branch something still needs: what runs now, every merge in flight (also parked, landing, or

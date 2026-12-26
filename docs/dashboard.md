@@ -44,6 +44,17 @@ The form proposes the tool found on the machine koi runs on, or your setting `ne
 for the model and the server address as seen from that machine. The page never asks for a key: run `koi doctor` when the
 project is there. While koi is not running the page cannot know the tools and proposes `claude`.
 
+## Pond
+
+**Pond** (in the top bar, under **⋯** on a phone, or **See all agents in the pond** under *Now*) shows every running agent
+of all projects, side by side: one card each, with its role, ticket, what it does now, the time so far, the cost (`known
+when it ends` while the tool tells none), the model and, when known, turns, changed files, tests, CPU and memory. An agent
+that may be stuck has a badge such as `! looping`; **why** says what koi saw. Those come first, then the longest running.
+The project name shows only when agents of more than one project run.
+
+A click (or Enter) on a card opens its live feed; **Stop** and **Restart** are the same as there. The list is what the
+[queue](queue.md) lists as running with an AI; checks and merges stay in Home and the Queue tab.
+
 ## Board
 
 **Board** shows what koi is doing and why, in three tabs:
@@ -78,7 +89,42 @@ Long waits mean the ticket needed a free slot or an answer, long runs a faster a
 wait, and shows `-` when a time was not stored. `koi show T-3 --full` prints the same steps.
 
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
+For a run in a Docker container the header also shows what the container uses now, e.g. `CPU 103% · 1.2 of 4 GiB`: 100% is one
+full core, so more is normal while tests run, and the second memory number is the limit (`runner.memory`). koi asks Docker every
+10 seconds or so. Nothing is shown for a local run, after the run, or when the last reading is older than a minute.
 What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
+
+Badges with `!` at the top say that the agent may be stuck. koi finds this without AI, looks every 30 seconds and never stops the agent for it:
+
+| badge | when |
+|---|---|
+| `Same command 3 times, no edit between: ...` | the same shell command 3 times or more in the last 10 steps, without an edit in between |
+| `5 of the last 8 steps failed` | 5 or more of the last 8 finished steps failed |
+| `2 tool calls refused: no permission` | the agent's tool refused 2 or more calls in this run |
+| `No output for 12 min, still running: pytest -q` | nothing new for `limits.warn_quiet_min` minutes (default 10); a long test run is the usual harmless reason |
+| `No file changed for 21 min` | a role that writes code edited nothing for `limits.warn_no_change_min` minutes (default 20), unless it commits or writes its handoff |
+
+Set either limit to 0 to turn its warning off. Edits made by a script the agent runs may not be recognized. The owner gets one
+message per run and kind of warning, on Telegram too, and `koi status` shows a [short word](glance.md#words) after the running
+ticket. A badge goes away when its reason ends. Stop the agent with `koi pause T-3`; `limits.run_timeout_min` still ends a run that hangs.
+
+Above the sentences stands what the run did so far, also without AI:
+
+- **Tests:** the results over time, `failing 3 -> 1 -> 0` (the last 8 different ones; `?` = failed without a number).
+- **Turns and context:** `23 of 60 turns` and `84k context`, the size of the agent's newest message. Runs started by an older koi show their turns without a limit.
+- **Changed files:** newest change first, with the lines added and removed; open one for the last lines of its diff.
+
+What an agent's tool does not report is left out: only Claude tells turns and context, and Codex names changed files without their lines.
+The numbers add up every edit, so they can differ from `git diff`. Files changed by a shell command (`sed -i`) or by a helper agent are not listed.
+
+While the agent works, its view has two more buttons, which ask first and keep the work so far:
+
+- **Stop** pauses the ticket, which ends its agent. **Resume** on the ticket goes on from the saved work.
+- **Restart** ends the agent and leaves the ticket where it is, so the same stage starts again when a slot is free (in a
+  paused project after **Resume**). It counts as no attempt. koi must be running.
+
+They only act on the run you look at: when it has already ended, koi says so and stops nothing. An agent that finishes at
+the same moment keeps its result. In the terminal, use `koi pause T-3` and `koi resume T-3`.
 
 **Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
 **Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).

@@ -37,8 +37,9 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `run_recovery.py` | goes on with a run on which koi was killed while it started it (a running row without a `handle`) or processed its result (the note `run_finishing:<run id>` in the state store: what the ticket looked like, which steps are done). A new step of finishing a run that must not happen twice goes through `Engine._once`, also when it only writes a log line, an event or a decision before the ticket moves on (`tests/test_run_recovery_steps.py` compares each outcome with and without a kill). `end_interrupted` is the one ending of a run that was cut off or stopped by a person (row, ticket log, event, notice); `finished_event` is the one `run_finished` event of a run that came to its own end |
 | `engine_parts/drops.py` | `DropsMixin`: turns the branch of a dropped ticket into the tag `dropped/T-x`; the rules are in `dropped.py`, drop, undrop and `--without` in `drop_ops.py` |
 | `engine_parts/person_stops.py` | `PersonStopsMixin`: stops the work on a ticket a person closed, paused or moved away; the rules are in `person_stop.py` (field `human_status`) |
+| `run_control.py` | `restart`: ends one running agent for a person so that its stage starts again; the supervisor calls it for the dashboard's `restart_run` request |
 | `engine_parts/builder.py` | `BuilderMixin`: what happens after a lean builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
-| `runners/containers.py` | container names, ownership labels and removal of leftover containers (no engine import) |
+| `runners/containers.py` | container names (`RUN_PREFIX`), labels (`RUN_LABEL`, ownership), removal of leftover containers, and CPU and memory of running ones (`stats`) (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |
@@ -50,6 +51,9 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `quiet_events.py` | a repeated event is written again only when its key changed or an hour passed (last key in the state store, `quiet:<kind>`) |
 | `idea_skips.py` | the ideas koi did not file: one event per pass, the count in the digest |
 | `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
+| `run_signals.py` | what a run did so far, from the feed: changed files with a diff preview, test results over time, turns and context, and their texts (pure) |
+| `run_load.py` | CPU and memory of the running agent containers, read from Docker on a thread and given to the dashboard through state.json (`run_load`) |
+| `run_warnings.py`, `engine_parts/run_watch.py` | signs that a running agent loops or hangs: rules and texts (pure) / the watcher of the loop: looks every 30 s, keeps its state in `run_warnings` of the store, tells the owner once per run and sign |
 | `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
 | `run_redact.py` | hides secrets in text of a run that koi copies to the board or the next agent: known values, and what looks like an env dump |
 | `pacing.py` | the pacing limits of the session and the week, where a paused window goes on again (`billing.pace_resume_margin`) and `PaceHold`, the windows koi waits for |

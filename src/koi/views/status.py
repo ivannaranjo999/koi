@@ -5,7 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import textwrap
 
-from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, relogin, split_groups, textfmt, times
+from koi import glance, needs, ops, pause as pause_mod, queue, queue_places, relogin, run_warnings, split_groups, textfmt, times
 from koi.board import CLOSED
 from koi.textfmt import plain
 from koi.views import events, notes as notes_view, usage as usage_view
@@ -206,7 +206,7 @@ def work(store, board, mine: list, alive: bool, all_open: bool = False, held: st
 
     snap, wide, uni = queue.load(store), textfmt.width() >= notes_view.WIDE, textfmt.symbols()
     tickets = board.tickets()
-    notes = notes_view.of(snap, tickets, alive)
+    notes = notes_view.of(snap, tickets, alive, run_warnings.saved(store))
     rank = _ls_rank(board.statuses)
     tickets.sort(key=lambda t: (rank.get(t.status, len(rank)), t.priority, t.number))
     now = [t for t in tickets if t.id in notes and notes[t.id].symbol == "now"]

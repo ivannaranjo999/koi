@@ -5,7 +5,8 @@
 - One shared SubscriptionBudget: Claude usage limits are per account, not per project. Projects that never run claude
   are not on it (`shared_budget.py`).
 - Picks up new or re-enabled projects while running.
-- Handles requests from the dashboard (~/.koi/state/requests/*.json) that need the host: new projects, stopping runs.
+- Handles requests from the dashboard (~/.koi/state/requests/*.json) that need the host: new projects, stopping and
+  restarting runs.
 - Writes ~/.koi/state/state.json every tick for the dashboard.
 - After koi merges a change to its own code (git.self_update), runs `koi update` when install.sh installed koi,
   checks the new code imports, runs it read-only against the real ~/.koi (`koi smoke`: every project loaded
@@ -29,7 +30,7 @@ import time  # noqa: F401  (tests patch it as `supervisor.time`)
 import traceback
 
 from koi import budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod
-from koi import gone, parity, relogin, shared_budget, tool_offer
+from koi import gone, parity, relogin, run_control, run_load, shared_budget, tool_offer
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
 from koi.supervisor_parts.restart import RESTART_WAIT_MIN, SMOKE_TIMEOUT, RestartMixin, _redact, _run_smoke  # noqa: F401  (re-exported)
@@ -67,6 +68,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         self.restart_requested = False
         self.code_hash = parity.safe_code_hash()  # once: hashing the package per heartbeat would be wasteful
         self.tools = tool_offer.ToolScan()  # AI tools of this machine, for the dashboard's forms
+        self.load = run_load.LoadScan()  # CPU and memory of the agent containers, for the dashboard's run view
         self.phone_codes = relogin.Teller()
         self.strict = False  # tests (Supervisor.solo): re-raise coordinator errors after notifying; koi up never does
         self._state_lock = threading.Lock()  # state.json: the heartbeat thread and write_state must not interleave
@@ -170,6 +172,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         self.tick_engines()
         if self.sub_budget:
             self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.
+        self.load.refresh(self.container_runs())
         self.write_state()
         if any(e.self_updated for e in self.engines.values()) and not self._restart_waits():
             self.maybe_restart()
@@ -236,6 +239,11 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
             names = [req["project"]] if req.get("project") else list(self.engines)
             n = sum(self.engines[name].stop_runs(pause=True) for name in names if name in self.engines)
             return f"stopped {n} run(s); paused {', '.join(names)}"
+        if kind == "restart_run":
+            name = req.get("project")
+            if name not in self.engines:
+                raise ValueError(f"no such project: {name}")
+            return run_control.restart(self.engines[name], int(req["run"]))
         if kind == "self_update":  # a release made by `koi release` (another process): restart on it
             name = req.get("project")
             if name not in self.engines:

@@ -40,13 +40,15 @@ class Decision:
 
 def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: ReleaseRules,
            open_children: dict[str, list[str]], commits: int = 0, idle: bool = False,
-           blocked_long: bool = False, settled: bool = True, debounce_minutes: float = 0) -> Decision:
+           blocked_long: bool = False, settled: bool = True, debounce_minutes: float = 0,
+           only_tokens: bool = False) -> Decision:
     """Should the work branch be released now? Rules in order; no git, no AI. Reasons start with the rule's name.
 
     Finished work never waits for unrelated unfinished work: the only blocker is an incomplete `ships_with` group.
     `open_children` maps a parent ticket id to its children that are not done/dropped.
     `commits` counts commits on the work branch not in the last release (0 when unknown).
     `idle`: no open tickets at all; `blocked_long`: no open tickets and only needs_human ones that are old.
+    `only_tokens`: there are open tickets, but each one waits only for usage or budget (T-151).
     `settled`: the last merge is older than the debounce; the feature and release_every triggers wait until then
     (idle and hotfix release at once).
     """
@@ -57,6 +59,8 @@ def decide(unreleased: list[ReleaseTicket], changelog_lines: list[str], rules: R
             return Decision("wait", f"{t.id} ships with {', '.join(t.ships_pending)}, which is not merged yet", False, tuple(t.ships_pending))
     if idle or blocked_long:
         return Decision("release", "idle: no open tickets left")
+    if only_tokens:
+        return Decision("release", "idle: every open ticket only waits for usage")
     for t in unreleased:
         if t.kind == "bug":
             return Decision("release", f"hotfix: {t.id} is a bug fix")

@@ -125,3 +125,12 @@ def test_new_fields_are_only_added(cfg, tmp_path):
     json.dumps(row)
     info = ops.speed_info(None, running=1, mx=2)
     assert info["word"] == "no work" and info["short"] == "No ready work · 1/2"
+
+
+def test_warning_words_are_on_the_approved_page():
+    page = (Path(__file__).parent.parent / "docs" / "glance.md").read_text()
+    for code, word in glance.RUN_WARNINGS.items():
+        assert f"| `{code}` | {word} |" in page
+    assert glance.warning_word([]) == ""
+    assert glance.warning_word([{"code": "errors"}, {"code": "no_output"}]) == "no output +1"
+    assert glance.warning_word([{"code": "new_rule"}]) == "new rule"
