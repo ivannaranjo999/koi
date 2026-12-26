@@ -3,6 +3,7 @@
 .runhead{position:sticky;top:-16px;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);margin:var(--sp-2) -18px var(--sp-3);padding:var(--sp-3) 18px;background:var(--bg2);border-bottom:1px solid var(--line)}
 .runhead .phase{flex:1;margin:0;min-width:0;font-size:var(--fs-xl);font-weight:600;overflow-wrap:anywhere}
 .runhead .phase.live::before{content:"";display:inline-block;width:9px;height:9px;margin-right:var(--sp-2);border-radius:50%;background:var(--run);vertical-align:middle}
+.runctl{display:flex;gap:var(--sp-2)}
 .runhead .tags{flex:1 0 100%;margin:0}
 .runhead button{min-height:var(--tap);min-width:var(--tap)}
 .runhead button[aria-pressed=true]{border-color:var(--koi);color:var(--koi-ink)}

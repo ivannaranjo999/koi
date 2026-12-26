@@ -51,10 +51,11 @@ function openRun(project, r){
     if (raw && !pre.textContent) pre.textContent = "loading…";
     look();
   }}, "Raw");
+  const controls = el("div",{class:"runctl",hidden:!live}, ...runButtons(project, r));  // only while it runs
   const newest = el("button",{type:"button",class:"newest",hidden:true,onclick:()=>toEnd()}, "↓ Newest");
   const box = el("div",{class:"runfeed"},
     from ? el("button",{type:"button",class:"ghost",onclick:()=>openTicket(from.project, from.id, {details:true})}, "← Back to the ticket") : null,
-    el("div",{class:"runhead"}, phase, rawBtn, facts), shots, note, list, pre, newest);
+    el("div",{class:"runhead"}, phase, controls, rawBtn, facts), shots, note, list, pre, newest);
   pre.hidden = true;
   const shown = ()=>document.contains(box) && $("#drawer").classList.contains("open");
   const toEnd = ()=>{ scroller.scrollTop = scroller.scrollHeight; newest.hidden = true; };
@@ -72,6 +73,7 @@ function openRun(project, r){
       first = false; live = running;
       if (phase.textContent!==d.phase) phase.textContent = d.phase;  // read out only when it changes
       phase.classList.toggle("live", running);
+      controls.hidden = !running;
       fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)));
       note.textContent = d.note;
       drawFeed(list, d.items);

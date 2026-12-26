@@ -80,6 +80,15 @@ wait, and shows `-` when a time was not stored. `koi show T-3 --full` prints the
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
 What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
 
+While the agent works, its view has two more buttons, which ask first and keep the work so far:
+
+- **Stop** pauses the ticket, which ends its agent. **Resume** on the ticket goes on from the saved work.
+- **Restart** ends the agent and leaves the ticket where it is, so the same stage starts again when a slot is free (in a
+  paused project after **Resume**). It counts as no attempt. koi must be running.
+
+They only act on the run you look at: when it has already ended, koi says so and stops nothing. An agent that finishes at
+the same moment keeps its result. In the terminal, use `koi pause T-3` and `koi resume T-3`.
+
 **Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
 **Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).
 
