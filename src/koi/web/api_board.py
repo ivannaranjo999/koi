@@ -8,7 +8,7 @@ import time
 from http import HTTPStatus
 from pathlib import Path
 from koi.workflow import Workflow
-from koi import __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, queue_places, split_groups, tool_offer, workflow as workflow_mod
+from koi import __version__, activities, autoideas, config as config_mod, depgraph, dropped, gates, glance, image_tools, lifecycle, needs, ops, overhead, paths, pause as pause_mod, proof, queue, queue_places, split_groups, ticket_times, tool_offer, workflow as workflow_mod
 from koi.disksize import tree_bytes
 from koi.board import CLOSED, Board, BrokenTicketError
 from koi.store import Store
@@ -262,6 +262,7 @@ def ticket_detail(name: str, tid: str) -> dict:
             "shares_with": _part(warnings, "shared-file hints", lambda: ops.shares_with(cfg.repo, tickets, t, cfg.workflow), {}),
             "handoffs": _part(warnings, "handoffs", lambda: [{"name": h.name, "text": h.read_text()} for h in board.handoffs(t.id)], []),
             "runs": _part(warnings, "runs", lambda: [run_row(r) for r in store.runs(t.id, 50)], []),
+            "times": _part(warnings, "times", lambda: ticket_times.read(store, t.id).to_dict(), None),
             "resolutions": _part(warnings, "merge conflicts", lambda: [
                 {"kind": r["kind"], "cost": round(r["cost"], 4), "files": r["files"],
                  "ts": _iso_local(r["ts"]), "text": ops.resolution_text(r)}
