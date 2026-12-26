@@ -17,6 +17,8 @@ from koi import paths
 
 # New in every koi process, also after the self-restart, which keeps the pid (`os.execv`).
 INSTANCE = secrets.token_hex(6)
+RUN_PREFIX = "koi-run-"  # starts the name of every agent run container
+RUN_LABEL = "koi.run=1"  # on every agent run container
 
 _lock = threading.Lock()
 _active: dict[str, tuple[str, str]] = {}  # container name -> (owner, job) of commands running in this process
@@ -170,7 +172,7 @@ def stats(names: list[str]) -> dict[str, dict] | None:
     ask = ("stats", "--no-stream", "--format", "{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}")
     proc = _docker(*ask, *names)
     if proc is not None and proc.returncode != 0 and len(names) > 1:  # one that is gone fails the call for all
-        listed = _docker("ps", "--filter", "label=koi.run=1", "--format", "{{.Names}}")
+        listed = _docker("ps", "--filter", f"label={RUN_LABEL}", "--format", "{{.Names}}")
         if listed is None or listed.returncode != 0:
             return None
         alive = set((listed.stdout or "").split())

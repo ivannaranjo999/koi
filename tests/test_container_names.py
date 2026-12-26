@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from koi import runner_health, runners
+from koi import run_load, runner_health, runners
 from koi.config import RunnerConfig
 from koi.runners import containers
 from koi.runners.docker import DockerRunner
@@ -218,6 +218,16 @@ def test_agent_runs_of_two_projects_do_not_collide(docker, tmp_path, monkeypatch
     monkeypatch.setattr("koi.runners.docker.write_script", lambda *a, **k: None)
     a, b = runner("a").start(_spec(tmp_path)), runner("b").start(_spec(tmp_path))
     assert a != b and a.startswith("koi-run-") and set(docker.containers) == {a, b} and docker.removed() == []
+
+
+def test_a_started_run_is_found_by_every_reader_of_run_containers(docker, tmp_path, monkeypatch):
+    monkeypatch.setattr("koi.runners.docker.write_script", lambda *a, **k: None)
+    handle = runner().start(_spec(tmp_path))
+    assert run_load.in_containers("demo", [{"id": 7, "handle": handle}, {"id": 8, "handle": "4711"}]) == [
+        ("demo", 7, handle)]
+    assert handle.startswith(runner_health.PREFIXES)
+    key, value = containers.RUN_LABEL.split("=")  # what the load scan filters `docker ps` by
+    assert docker.containers[handle]["labels"][key] == value
 
 
 @pytest.mark.parametrize("state", ["running", "exited"])

@@ -23,7 +23,7 @@ Run = tuple[str, int, str]  # (project, run id, container name)
 def in_containers(project: str, rows: Iterable) -> list[Run]:
     """The active runs (rows of the store) that have a container. A run that is still starting has no handle yet, and
     one from before a change of runner.kind has a process id."""
-    return [(project, r["id"], r["handle"]) for r in rows if str(r["handle"] or "").startswith("koi-run-")]
+    return [(project, r["id"], r["handle"]) for r in rows if str(r["handle"] or "").startswith(containers.RUN_PREFIX)]
 
 
 # --------------------------------------------------------------- supervisor (host)
