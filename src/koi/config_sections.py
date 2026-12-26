@@ -45,6 +45,8 @@ class RunnerConfig:
 @dataclass
 class LimitsConfig:
     run_timeout_min: int = 45
+    warn_quiet_min: int = 10  # warn when a running agent wrote nothing for this long (0 = off)
+    warn_no_change_min: int = 20  # warn when an agent that writes code changed no file for this long (0 = off)
     max_attempts: int = 2  # failed runs per stage before asking a human
     max_bounces: int = 3  # review/test rejections before re-planning
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)

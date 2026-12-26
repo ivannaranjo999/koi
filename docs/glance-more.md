@@ -65,6 +65,7 @@ line ends with the project's name, except for messages about the machine or the 
 | approval | `! T-461 waits for your OK · Knowledge sources`, then the checklist and both commands |
 | ready to merge | `! T-461 ready to merge · Knowledge sources`, then the link |
 | merged | `✓ T-049 merged · $1.20` |
+| agent may be stuck | `! T-052: No output for 10 min, still running: pytest -q`, then how to look and how to stop it |
 | failed ticket | `✗ T-052 failed · 2 attempts · exit code 1`, then `→ /retry T-052` |
 | release | `✓ release v0.10.52 · 6 tickets` |
 | release failed | `✗ release failed · tests, exit 1` |

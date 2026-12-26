@@ -68,6 +68,10 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
     }),
     "limits": (config_mod.LimitsConfig, {
         "run_timeout_min": ("int", "limits", "minutes before a run is stopped", {"min": 1}),
+        "warn_quiet_min": ("int", "limits", "warn when a running agent has written nothing for this many minutes; "
+                           "koi does not stop it (0 = off)", {"min": 0}),
+        "warn_no_change_min": ("int", "limits", "warn when a running agent that writes code has changed no file for this "
+                               "many minutes; koi does not stop it (0 = off)", {"min": 0}),
         "max_attempts": ("int", "limits", "failed runs per stage before a human is asked", {"min": 1}),
         "max_bounces": ("int", "limits", "review/test rejections before re-planning", {"min": 0}),
         "max_conflict_retries": ("int", "limits", "merge conflicts sent back for a rebase before a human is asked",

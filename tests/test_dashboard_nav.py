@@ -7,7 +7,7 @@ from koi.web import server
 
 HTML = page_source()
 CSS = assets.css_bundle().decode()
-PLACES = ["home", "board"]
+PLACES = ["home", "board", "pond"]
 
 
 def _places_js():
@@ -15,10 +15,10 @@ def _places_js():
     return {m.group(1): re.findall(r'"(\w+)"', m.group(2)) for m in re.finditer(r"(\w+):\{title:\"\w+\", tabs:\[([^\]]*)\]", block)}
 
 
-def test_only_home_and_board_are_places():
+def test_only_home_board_and_pond_are_places():
     header = re.search(r"<header>.*?</header>", HTML, re.S).group(0)
-    assert re.findall(r'href="#/(\w+)"', header) == ["home", "board"]
-    assert set(re.findall(r'href="#/([\w/]+)"', HTML)) == {"home", "board", "board/queue"}
+    assert re.findall(r'href="#/(\w+)"', header) == ["home", "board", "pond"]
+    assert set(re.findall(r'href="#/([\w/]+)"', HTML)) == {"home", "board", "pond", "board/queue"}
     assert "Old pages" not in HTML and "oldNav" not in HTML
 
 
