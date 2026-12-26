@@ -1,4 +1,4 @@
-"""Dashboard POST actions: tickets, ideas, pause and stop, new projects, the LAN switch and devices."""
+"""Dashboard POST actions: tickets, ideas, pause and stop, restart of a run, new projects, the LAN switch and devices."""
 
 from __future__ import annotations
 
@@ -51,6 +51,35 @@ def _tool_choice(body: dict) -> dict[str, str]:
                                        _text(body, "local_url", 500, False))
     except ValueError as e:
         raise ApiError(HTTPStatus.BAD_REQUEST, str(e)) from None
+
+
+def _running(store: Store, run_id: object):
+    """The run a button of the page belongs to. The page may be old: 404 without such a run, 400 when it has ended."""
+    run = store.run(run_id) if isinstance(run_id, int) and not isinstance(run_id, bool) and run_id < 2**63 else None
+    if run is None:
+        raise ApiError(HTTPStatus.NOT_FOUND, "no such run")
+    if run["status"] != "running":
+        raise ApiError(HTTPStatus.BAD_REQUEST, "this run has already ended")
+    return run
+
+
+def _check_stop(cfg, store: Store, board: Board, tid: str, run_id: object) -> None:
+    """Stop in the view of a run pauses its ticket, but only for this run: never a later one, nor a ticket that a
+    person already paused or closed."""
+    t = board.get(tid)
+    if _running(store, run_id)["ticket_id"] != t.id:
+        raise ApiError(HTTPStatus.NOT_FOUND, "no such run on this ticket")
+    if why := person_stop.reason(t, cfg.workflow):
+        raise ApiError(HTTPStatus.BAD_REQUEST, f"{why} already; koi stops this run")
+
+
+def restart_run(project: str, run_id: int) -> dict:
+    """Ask the supervisor to end this run and start its stage again (`koi.run_control`)."""
+    run = _running(Store(common.load_project(project).db_path), run_id)
+    if not common.read_state()["supervisor"].get("running"):  # a request that waits could end a later try
+        raise ApiError(HTTPStatus.BAD_REQUEST, "koi is stopped: run `koi up -d` on your computer, then try again")
+    submit_request("restart_run", project=project, run=run["id"])
+    return {"ok": True, "message": f"restarting the {run['role']} on {run['ticket_id']}…"}
 
 
 def post_action(path: str, body: dict) -> dict:
@@ -111,6 +140,8 @@ def post_action(path: str, body: dict) -> dict:
             if action == "retry":
                 msg = ops.retry(board, tid, note=_text(body, "note", required=False), workflow=cfg.workflow)
             elif action == "pause":
+                if "run" in body:
+                    _check_stop(cfg, store, board, tid, body["run"])
                 msg = ops.pause(store, board, tid)
             elif action == "resume":
                 msg = ops.resume(store, board, tid, workflow=cfg.workflow)
@@ -124,6 +155,8 @@ def post_action(path: str, body: dict) -> dict:
         except StillDropped as e:
             raise ApiError(HTTPStatus.BAD_REQUEST, str(e)) from None
         return {"ok": True, "message": msg}
+    if m := re.fullmatch(r"/api/projects/([^/]+)/runs/(\d{1,18})/restart", path):
+        return restart_run(m.group(1), int(m.group(2)))
     if m := DROP_PATH.fullmatch(path):
         return drop_action(m.group(1), m.group(2), m.group(3), body)
     m = re.fullmatch(r"/api/projects/([^/]+)/stop", path)

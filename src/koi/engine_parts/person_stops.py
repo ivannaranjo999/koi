@@ -11,6 +11,8 @@ from pathlib import Path
 
 from koi import person_stop, run_recovery
 from koi.board import BrokenTicketError, Ticket
+from koi.engine_parts.common import read_result
+from koi.runners import read_exit_code
 
 JOB_NAMES = {"merge": "merge", "rules": "merge", "check": "check"}  # background key -> `run_command` job name
 
@@ -40,9 +42,7 @@ class PersonStopsMixin:
         for run in self.store.active_runs():
             if not run["handle"] or not self._person_stop(run["ticket_id"]):  # no handle: `check_runs` ends it
                 continue
-            if self.runner.poll(run["handle"], Path(run["workdir"] or ".")).running:  # else `check_runs` takes it
-                self.stop_run(run)
-                self._integrate_pending(run["ticket_id"])
+            self.stop_unless_ended(run)
         for job in self.background.running():
             kind, _, tid = job["key"].partition(":")
             if kind not in JOB_NAMES:
@@ -55,6 +55,19 @@ class PersonStopsMixin:
                 self._stopped_jobs.setdefault(job["key"], why)
                 if not self.background.drop_queued(job["key"]):
                     getattr(self.runner, "stop_command", lambda name: None)(f"{JOB_NAMES[kind]}-{tid}")
+
+    def stop_unless_ended(self, run) -> bool:
+        """Stop one agent for a person (pause, close, Restart). False: it came to its own end, so its result counts.
+        An agent can still finish while it is being stopped: Docker gives it up to 30 seconds."""
+        workdir = Path(run["workdir"] or ".")
+        if not self.runner.poll(run["handle"], workdir).running:
+            return False  # `check_runs` takes it
+        self.runner.stop(run["handle"])
+        # Only an agent that was not killed leaves exit code 0. A command run gets its result.json from koi, later.
+        ended = read_exit_code(workdir) == 0 and (run["tool"] == "command" or bool(read_result(workdir / "out")))
+        self.finish_run(run, interrupted=not ended)
+        self._integrate_pending(run["ticket_id"])
+        return not ended
 
     def stop_run(self, run) -> None:
         """Stop a working agent for a reason of koi or a person: its work is kept, no attempt is counted."""
