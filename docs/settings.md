@@ -80,7 +80,7 @@ koi config path [KEY]                         # where the files are
 - Every change is validated first (type, range, allowed values, and the whole file must still load, e.g. `project.repo` cannot be removed); on any error nothing is written. Several changes at once (`settings.apply_changes`) are all checked, then written once.
 - Edits keep your comments, key order and every other line byte-identical; a changed line keeps its `# comment`. A missing key is added at the end of its section, a missing section at the end of the file; unknown keys are kept. A file shape the editor cannot change safely (flow mappings like `billing: {mode: api}`, multi-line values, anchors) is refused with a hint to use `koi config edit`, which validates your edit (re-edit or abort on error).
 - Before each write the old file is copied to `state/config-backups/<UTC time>-<file>` (newest 20 per file; copies of `.env` files are mode 600); files are replaced atomically and `.env` files are mode 600. `koi config unset` of a secret leaves an empty `KEY=` placeholder.
-- A running koi applies project settings live (see Configuration). Machine-wide settings, secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled`, `runner.kind`, `runner.mounts_rw`, `commands.deploy` and `data.remote` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
+- A running koi applies project settings live (see Configuration). Machine-wide settings (except `backup_keep`, `backup_secrets` and `home_max_gb`), secrets, `project.repo` and `runner.kind` need a restart; when koi is running, `koi config` says which (`koi down`, then `koi up`). The `restart` column below shows it. The `set in` column shows where a key can be written: every project key except `project.repo`, `project.enabled`, `runner.kind`, `runner.mounts_rw`, `commands.deploy` and `data.remote` can also be set machine-wide (`defaults:` in `config/koi.yaml`, scope `global_default` in `koi.settings`); a legacy top-level `max_parallel` in koi.yaml moves to `defaults.billing.max_parallel` the next time koi writes that file.
 
 #### The six places
 
@@ -141,6 +141,9 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `dashboard_lan_hostname` | str | `""` |  | yes | machine-wide | optional extra name for the LAN dashboard, e.g. mypc.local |
 | `dashboard_device_days` | int | `30` | 1–365 | yes | machine-wide | days a paired device stays signed in |
 | `tick_seconds` | int | `5` | ≥ 1 | yes | machine-wide | seconds between supervisor ticks |
+| `backup_keep` | int | `7` | ≥ 0 | no | machine-wide | how many daily backups of settings, boards and brains stay in state/backups; 0 = make none |
+| `backup_secrets` | bool | `false` |  | no | machine-wide | also put the .env files with your tokens into the backups (readable by you only) |
+| `home_max_gb` | float | `0` | ≥ 0 | no | machine-wide | when ~/.koi is bigger than this many GB, delete the oldest run folders of done and dropped tickets; 0 = no limit |
 | `kai.model` | str | `opus` |  | yes | machine-wide | Claude model of the kAI assistant, e.g. opus or sonnet |
 | `project.enabled` | bool | `true` |  | no | project | koi works on this project (false: it is skipped) |
 | `project.repo` | path | (required) |  | yes | project | the project's git repository (required) |

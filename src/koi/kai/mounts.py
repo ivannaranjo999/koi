@@ -54,16 +54,12 @@ def _entries(folder: Path) -> list[Path]:
         return []
 
 
-def _env_copy(name: str) -> bool:
-    """`x.env` and what editors and people leave next to it (`x.env~`, `.x.env.swp`, `x.env.bak`)."""
-    return ".env" in name and ".yaml" not in name  # a project may be called `my.env`
-
-
 def secret_files() -> list[Path]:
     """The files under KOI_HOME that hold secrets now: .env files, their backups, migration archives."""
     out = [p for folder in (paths.config_dir(), paths.projects_config_dir(), paths.config_backups_dir())
-           for p in _entries(folder) if _env_copy(p.name)]
-    return out + [p for p in _entries(paths.state_dir()) if p.match(paths.backup_archives_glob())]
+           for p in _entries(folder) if paths.is_env_copy(p.name)]
+    out += [p for p in _entries(paths.state_dir()) if p.match(paths.backup_archives_glob())]
+    return out + [p for p in _entries(paths.backups_dir()) if paths.is_secret_backup(p.name)]
 
 
 def repo_env_files(repo: Path) -> list[Path]:
@@ -110,13 +106,15 @@ def plan() -> Plan:
                 result.hidden.append(f)
                 add(empty, str(f))
 
-    secrets = [Path(os.path.abspath(f)) for f in secret_files()]
+    secrets = [Path(os.path.abspath(f)) for f in secret_files() if f.parent != paths.backups_dir()]
     bad = next((p for p in (home, *map(str, secrets)) if ":" in p), None)
     if bad:
         raise RuntimeError(f"kAI cannot start: Docker cannot mount a path with `:` ({bad})")
     add(home, home, read_only=False)
     add(empty, empty)  # over itself: the container must not fill or replace it
     hide(secrets)
+    # the whole folder, not its files: koi adds archives while kAI runs
+    add(os.path.abspath(paths.kai_empty_dir()), os.path.abspath(paths.backups_dir()))
     repos, result.skipped = project_repos()
     for name, repo in repos:
         why = _refusal(repo)

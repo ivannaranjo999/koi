@@ -98,6 +98,7 @@ LABELS = {
     "dashboard_port": "Dashboard port", "dashboard_image": "Dashboard image",
     "dashboard_lan": "Dashboard on the LAN", "dashboard_lan_bind": "LAN address", "dashboard_lan_hostname": "LAN host name",
     "dashboard_device_days": "Paired device days", "kai.model": "kAI model", "tick_seconds": "Seconds between ticks",
+    "backup_keep": "Backups to keep", "backup_secrets": "Secrets in backups", "home_max_gb": "Size limit of ~/.koi (GB)",
     "project.enabled": "Project enabled", "project.repo": "Repository", "tool": "Agent tool", "fallback_tool": "Fallback tool",
     "billing.mode": "Billing mode", "billing.max_parallel": "Agents at once",
     "billing.reserve_for_me": "Usage kept for me", "billing.pace": "Pace", "billing.pace_week_full": "Week: full speed up to", "billing.pace_week_slow": "Week: wait beyond", "billing.pace_resume_margin": "Go on under the limit by (points)", "billing.slow_band": "Slow-down band",

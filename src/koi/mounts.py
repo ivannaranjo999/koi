@@ -156,6 +156,8 @@ def _secret_name(name: str) -> str | None:
         return "a docker socket (gives root on the host)"
     if name == ".env" or name.endswith(".env") or name.startswith(".env."):
         return "an .env file (holds secrets)"
+    if paths.is_secret_backup(name):
+        return "a koi backup with secrets"
     return None
 
 

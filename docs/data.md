@@ -58,7 +58,7 @@ Each new path becomes an item `DATA R1`, `R2`, ...: `koi todo apply DATA R1` add
 - koi tells you about new items in one message, at most once a day.
 
 ## What is never offered
-`~/.ssh`, `~/.gnupg`, `~/.claude`, `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.kube`, `~/.docker`, browser profiles, koi's `config/` folder, any `.env` / `*.env` file, any `docker.sock`, your whole home folder and `/`. A path that contains one of these is refused too, with the reason: `~`, or a folder with an `.env` file or a `docker.sock` anywhere inside (the reason names the file). A folder koi cannot read completely is refused. Paths missing on this machine are skipped.
+`~/.ssh`, `~/.gnupg`, `~/.claude`, `~/.aws`, `~/.config/gcloud`, `~/.azure`, `~/.kube`, `~/.docker`, browser profiles, koi's `config/` folder, a koi backup with secrets, any `.env` / `*.env` file, any `docker.sock`, your whole home folder and `/`. A path that contains one of these is refused too, with the reason: `~`, or a folder with an `.env` file or a `docker.sock` anywhere inside (the reason names the file). A folder koi cannot read completely is refused. Paths missing on this machine are skipped.
 
 ## How a snapshot is made
 1. SQLite files are copied with SQLite's backup API (a consistent copy, also in WAL mode); the same inside a copied folder. The original is only ever opened read-only. Where that fails, or would create `-wal`/`-shm` files beside it (a WAL database no program has open), koi copies the database files and lets SQLite recover the copy.

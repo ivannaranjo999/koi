@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## v0.14.0 (2026-12-26)
+- New daily jobs that cost no AI tokens (T-153). `home_cleanup` runs while no agent works, for example while koi is paused: it removes stopped koi containers and old untagged koi images, shrinks koi's databases, rotates `koi.log` and, with the new setting `home_max_gb`, keeps `~/.koi` under a size by deleting the oldest run folders of closed tickets. `backup` saves settings, boards and brains to `~/.koi/state/backups` and keeps the newest 7 (`backup_keep`, `0` = off); your tokens are only in it with `backup_secrets`.
+
 ## v0.13.15 (2026-12-26)
 - Automatic releases no longer wait for the next usage window: when every open ticket only waits for usage or budget (not for you, another ticket or a merge), koi counts as idle and releases the merged work at once (T-151).
 - The dashboard has a **Pond** page: every running agent of all projects side by side, each a little koi with its role, ticket, phase, time, cost, progress and warnings; a click opens its live feed (T-526).

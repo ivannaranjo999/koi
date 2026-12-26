@@ -32,9 +32,12 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   state/install.json             how install.sh installed koi
   state/requests/                dashboard requests for the host
   state/config-backups/          copies of config files before `koi config` changed them (newest 20 per file)
+  state/backups/                 daily archives of settings, boards and brains, mode 700 ([below](#backups))
   state/kai.json                 progress of the last kAI start asked for in the dashboard ([kAI](kai.md))
   state/kai-empty                empty file mounted over secret files in kAI's container ([kAI](kai.md))
-  state/logs/koi.log             log of `koi up -d`
+  state/kai-empty-dir/           empty folder mounted over `state/backups/` there
+  state/*.lock                   locks of the machine-wide jobs `backup` and `home_cleanup` (empty files)
+  state/logs/koi.log             log of `koi up -d`; older parts: koi.log.1.gz to koi.log.3.gz
   state/projects/<n>/koi.db      run history, costs, events
   state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts (see below)
   state/projects/<n>/deploys/    output and exit codes of deploys, newest 20 per environment, mode 700 ([Deploys](deploy.md))
@@ -55,6 +58,35 @@ The daily job `run_cleanup` (no AI, also runs beside agents) keeps `runs/` small
 | `runs.keep_days` (90) | the whole folder is deleted | every ended run, also of an open ticket |
 
 `koi config set runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi cost --overhead` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi job show run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. Turn it off with `run_cleanup` in `jobs.disabled`.
+
+#### Cleaning up ~/.koi and Docker
+
+The daily job `home_cleanup` (no AI) waits until no agent of the project works, so it runs while koi is paused for tokens or between two runs:
+
+- **Docker** (runner `docker`): removes this project's containers that stopped or never started, and koi's untagged images older than a day. Running containers, tagged images and everything that is not koi's stay.
+- **Databases**: gives free space in `koi.db` (the project's and the shared one) back to the disk, when it is at least 1 MB and 5% of the file.
+- **Log**: a `koi.log` over 10 MB is compressed to `koi.log.1.gz`; the newest 3 stay.
+- **Size limit**: `koi config set home_max_gb 20` keeps `~/.koi` under 20 GB. When it is bigger, koi deletes run folders of done and dropped tickets, oldest first and in every project, until it fits. Folders of open tickets, runs that ended in the last day, boards, brains, settings, databases and backups are never deleted for it. The default `0` means no limit.
+
+The result says what was removed, for example `12 run folders of T-3, T-7 deleted (1.4 GB)`, and what failed; see it with `koi job show home_cleanup`. When nothing more may be deleted and `~/.koi` is still too big, it says so, and `koi doctor` warns (`koi home size`). `koi job run home_cleanup` runs it now. Turn it off with `home_cleanup` in `jobs.disabled`.
+
+#### Backups
+
+The daily job `backup` (no AI, also runs beside agents) writes one archive for all projects, `state/backups/koi-<UTC time>.tar.gz` (mode 600), and keeps the newest 7 (`backup_keep`, `0` = make none):
+
+- **In it:** `config/koi.yaml`, `config/projects/*.yaml`, `config/skills/`, and of each project `board/`, `brain/`, `roles/` and `house-rules.md`.
+- **Not in it:** `.env` files and their editor copies, run folders, databases (run history and costs), and a brain that `brain.path` puts outside `~/.koi`.
+- **Secrets:** `koi config set backup_secrets true` also saves `config/secrets.env` and `config/projects/*.env`. These archives end in `-secrets.tar.gz`. They are not encrypted: only your user can read them, so take care where you copy them. Turning the setting off does not delete the ones already made. Agents and kAI never see them.
+
+The archives are on the same disk as `~/.koi`: copy `state/backups/` to another machine to be safe from a broken disk. `koi job run backup` makes one now, and `koi doctor` shows the newest.
+
+To restore, stop koi, unpack over `~/.koi` (files in the archive replace yours, others stay) and start it again:
+
+```sh
+koi down
+tar -xzf ~/.koi/state/backups/koi-20261226T120000Z.tar.gz -C ~/.koi
+koi up -d
+```
 
 **Upgrading from the old flat layout** (`~/.koi/config.yaml`, `~/.koi/<project>/koi.yaml`, …): the first `koi` command of the new version (except `koi down` and `koi doctor`) moves everything to the layout above, once. It refuses (nothing moved) while the old koi is running or an agent run is still alive: `koi down` stops the old koi, then start again with `koi up`. Runs left marked running by a koi that crashed or a machine that rebooted do not block it: the new koi marks them interrupted and restarts them. It never overwrites an existing file, logs each `moved A -> B`, writes `state/backup-<time>.tar.gz` (mode 600) with your old config and `.env` files, rewrites run paths in the run history, and builds `config/secrets.env` from the first project's tokens. Per-project `brain/`, `brain-pending/` and any other folder move to `projects/<n>/`; a folder with only brain dirs (no `koi.yaml`) becomes `projects/<n>/brain`. `state.json`/`koi.pid` already written by the new koi are kept (the old ones are dropped) and the old `koi.log` is kept as `state/logs/koi.log.pre-migration`. `koi doctor` only reports leftovers and unknown items in `~/.koi` with a suggested fix (it never migrates). `~/.koi/README.md` explains the tree.
 

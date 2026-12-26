@@ -48,12 +48,8 @@ def missing(path: Path) -> str:
     return "The files of this run are gone: koi deletes old run folders (setting runs.keep_days)."
 
 
-def pack(path: Path) -> bool:
-    """Compress the transcript of an ended run. The plain file goes only when the compressed one is complete, so a
-    reader always finds one of them. Agents can write to this folder: links are never followed. False: nothing to do."""
-    if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
-        return False
-    target = packed(path)
+def compress(path: Path, target: Path) -> None:
+    """Write `path` compressed to `target`, which appears only when it is complete. `path` stays."""
     tmp = target.with_name(target.name + ".tmp")
     tmp.unlink(missing_ok=True)  # left by a koi that was killed
     try:
@@ -67,5 +63,13 @@ def pack(path: Path) -> bool:
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
+
+
+def pack(path: Path) -> bool:
+    """Compress the transcript of an ended run. The plain file goes only when the compressed one is complete, so a
+    reader always finds one of them. Agents can write to this folder: links are never followed. False: nothing to do."""
+    if path.parent.is_symlink() or path.is_symlink() or not path.is_file():
+        return False
+    compress(path, packed(path))
     path.unlink()
     return True

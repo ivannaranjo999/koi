@@ -151,6 +151,9 @@ class GlobalConfig:
     dashboard_lan_hostname: str = ""  # optional extra Host name, e.g. mypc.local
     dashboard_device_days: int = 30  # how long a paired device stays signed in (1..365)
     tick_seconds: int = 5
+    backup_keep: int = 7  # daily archives of settings, boards and brains that stay; 0 = make none
+    backup_secrets: bool = False  # also put the .env files into them
+    home_max_gb: float = 0  # delete the oldest run folders of closed tickets when ~/.koi is bigger; 0 = no limit
     kai: KaiConfig = field(default_factory=KaiConfig)
 
     @property
@@ -179,6 +182,12 @@ def load_global(path: Path | None = None) -> GlobalConfig:
     if isinstance(g.dashboard_device_days, bool) or not isinstance(g.dashboard_device_days, int) \
             or not 1 <= g.dashboard_device_days <= 365:
         raise ValueError("dashboard_device_days must be a whole number from 1 to 365")
+    if type(g.backup_keep) is not int or g.backup_keep < 0:  # these three delete files or copy secrets: never guess
+        raise ValueError("backup_keep must be a whole number of backups, 0 = make none")
+    if not isinstance(g.backup_secrets, bool):
+        raise ValueError("backup_secrets must be true or false")
+    if type(g.home_max_gb) not in (int, float) or not 0 <= g.home_max_gb < float("inf"):
+        raise ValueError("home_max_gb must be a number of GB, 0 = no limit")
     if not isinstance(g.dashboard_lan_bind, str) or not isinstance(g.dashboard_lan_hostname, str):
         raise ValueError("dashboard_lan_bind and dashboard_lan_hostname must be text")
     if g.dashboard_lan_bind.strip():

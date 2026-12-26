@@ -32,7 +32,8 @@ def test_no_koi_folders_is_fine(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("rel", ["config/secrets.env", "config/projects/a.env", "state/backup-1.tar.gz",
-                                 "state/config-backups/1-a.env", "config/projects/new.env", "config/secrets.env~"])
+                                 "state/config-backups/1-a.env", "config/projects/new.env", "config/secrets.env~",
+                                 "state/backups/koi-20260101T000000Z-secrets.tar.gz"])
 def test_a_visible_secret_ends_it_without_printing_it(home, rel, capsys):
     write(home / rel)
     assert guard.watch(once=True) == 1
