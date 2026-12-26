@@ -98,7 +98,7 @@ class IdleMixin:
 
     def _brain_signals(self, now: dt.datetime) -> list[autoideas.Finding]:
         bd, limit = self.cfg.brain_dir, self.cfg.brain.max_note_lines
-        oversize = [f.stem for f in sorted(bd.glob("*.md")) if f.name not in brain_mod.APPEND_ONLY
+        oversize = [f.stem for f in sorted(bd.glob("*.md")) if not brain_mod.is_append_only(f.stem)
                     and brain_mod.size_warning(f.read_text(), limit)] if bd.is_dir() else []
         pend = self.cfg.brain_pending_dir
         stale = []

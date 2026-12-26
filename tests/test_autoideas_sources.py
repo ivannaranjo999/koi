@@ -4,7 +4,7 @@ import datetime as dt
 import os
 import time
 
-from koi import autoideas
+from koi import autoideas, brain, brainsplit, ops_brain
 from test_engine import make_engine
 
 
@@ -182,6 +182,27 @@ def test_done_hotspot_local_time_west_of_utc(cfg, monkeypatch):
     finally:
         monkeypatch.setenv("TZ", "UTC")
         time.tzset()
+
+
+def test_full_decisions_archives_are_no_idea_and_no_warning(cfg):
+    """koi fills archive pages close to the limit: that is no finding, and nobody could fix it (T-449)."""
+    e = eng(cfg)
+    bd = cfg.brain_dir
+    bd.mkdir(parents=True, exist_ok=True)
+    (bd / "Decisions.md").write_text("# Decisions\n\n" + "".join(f"- 2026-12-01 T-{i}: d\n" for i in range(150)))
+    brainsplit.archive(bd, "Decisions.md", cfg.brain.max_note_lines, "2026-12-26")
+    full = [f.stem for f in bd.glob("Decisions 2026-12*.md")
+            if brain.size_warning(f.read_text(), cfg.brain.max_note_lines)]
+    assert "Decisions 2026-12" in full
+    e._scan_ideas()
+    assert ideas(e) == []
+    ops_brain._brain_warnings(cfg, e.store, "T-1")
+    warned = [r[0] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'brain_warning'")]
+    assert not any("Decisions 2026-12" in w for w in warned)
+    (bd / "Map.md").write_text("x\n" * 55)
+    ops_brain._brain_warnings(cfg, e.store, "T-1")
+    warned = [r[0] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'brain_warning'")]
+    assert "Map is near" in warned[-1]
 
 
 def test_log_archive_skipped():

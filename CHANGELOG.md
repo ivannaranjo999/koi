@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Quieter event log: a pacing or budget message that only changes its numbers is written again after an hour, not every minute or two, and ideas koi skips (a cap is reached) are one line per pass (`35 ideas skipped: open cap reached`), written only when something changed or an hour passed. `koi digest` shows the count (T-359).
+- Fixed: koi no longer files the idea "Split the brain note Decisions YYYY-MM", nor warns after a merge that such an archive is near its line limit: koi fills the monthly archives of `Log` and `Decisions` up to the limit by itself, so there is nothing to split (T-449).
 
 ## v0.13.12 (2026-12-25)
 - After a pause for the pace of the session or the week, koi goes on only when usage is 2 points under the limit where it paused (new setting `billing.pace_resume_margin`), so it works longer at a time. The resume time follows the same rule, a pause whose time is up but still has no room goes on quietly instead of resuming and pausing again at once, and the pause says where it goes on (T-326).

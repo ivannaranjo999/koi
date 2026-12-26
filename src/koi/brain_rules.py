@@ -41,6 +41,17 @@ def valid_name(name: str) -> bool:
     return bool(m and 1 <= int(m.group(3)) <= 12)
 
 
+def is_archive(stem: str) -> bool:
+    """True for a monthly archive (`Log YYYY-MM`, `Decisions YYYY-MM[ part N]`). koi fills its pages up to the line
+    limit by itself, so an archive near the limit is normal and nobody has to split it."""
+    return bool(_LOG_ARCHIVE.match(f"{stem}.md"))
+
+
+def is_append_only(stem: str) -> bool:
+    """True for Log, Decisions and their monthly archives: only koi writes and splits them."""
+    return f"{stem}.md" in APPEND_ONLY or is_archive(stem)
+
+
 def area_note(area: str) -> str:
     return f"Map - {area}.md"
 
