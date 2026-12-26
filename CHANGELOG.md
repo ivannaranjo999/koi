@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Watch live** on the dashboard shows what a run did so far: test results over time (`failing 3 -> 1 -> 0`), turns used of its limit, context size, and the changed files with a small diff preview (T-522).
 
 ## v0.13.14 (2026-12-26)
 
