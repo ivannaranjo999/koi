@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- While koi waits for tokens it refreshes the agent image (job `image_refresh`, no AI): it rebuilds the image when the base image has an update, with the same tool versions, and builds a due tool update ahead. The agent runs of a project now share pip's and npm's downloads, so they no longer fetch the same packages every time (`runner.package_cache_gb`, default 5, 0 = off) (T-154).
 
 ## v0.13.15 (2026-12-26)
 - Automatic releases no longer wait for the next usage window: when every open ticket only waits for usage or budget (not for you, another ticket or a merge), koi counts as idle and releases the merged work at once (T-151).

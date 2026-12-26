@@ -97,6 +97,16 @@ register(Job("tool_update", "Update the agent tools in the agent image", "every"
              max_minutes=45, alongside=True, tokens=True))
 
 
+def _image_refresh(engine, deadline) -> str:
+    from koi import image_refresh
+
+    return image_refresh.job(engine, deadline)
+
+
+register(Job("image_refresh", "Refresh the agent image during a pause", "paused", _image_refresh, every_hours=24,
+             max_minutes=45, alongside=True))
+
+
 def _run_cleanup(engine, deadline) -> str:
     from koi import run_folders
 

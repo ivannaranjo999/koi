@@ -38,6 +38,7 @@ class RunnerConfig:
     mounts_rw: bool = False  # allow `rw` mounts (per project only)
     tool_versions: str = "latest"  # latest: the weekly tool_update job keeps the agent CLIs current | pinned: the Dockerfile's
     tool_check_paid: bool = False  # tool_update may send its test prompts also where a prompt costs money or uses your quota (api billing, codex, copilot, gemini)
+    package_cache_gb: float = 5  # pip and npm downloads the runs of a project share, kept under this size (GB); 0 = off
     app_command: str = ""  # shell, run from the repo before the agent (docker only); "" = no app
     app_url: str = ""  # where the app answers inside the container, e.g. http://localhost:3000
 

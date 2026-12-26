@@ -54,9 +54,10 @@ def no_real_release_model(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_real_tool_update(monkeypatch):
     """The weekly tool update asks the npm registry and builds images; its own tests pass fakes to `update`."""
-    from koi import tool_update, tool_versions
+    from koi import image_refresh, tool_update, tool_versions
 
     monkeypatch.setattr(tool_update, "job", lambda engine, deadline: "no tool update in tests")
+    monkeypatch.setattr(image_refresh, "job", lambda engine, deadline: "no image refresh in tests")
     monkeypatch.setattr(tool_versions, "fetch", lambda tool, timeout=0: None)
 
 
@@ -134,7 +135,7 @@ def make_config(folder: Path, repo: Path) -> Config:
     c.git.push = False
     c.sweep.enabled = False  # sweeps and the solo lane are on by default; tests opt in
     c.lane.solo = False
-    c.jobs.disabled = ["tool_update", "run_cleanup"]  # due on a first tick, on a thread: the running list would depend on timing
+    c.jobs.disabled = ["tool_update", "image_refresh", "run_cleanup"]  # due on a first tick, on a thread: the running list would depend on timing
     c.workflow = preset("standard")  # the default is lean; tests of other presets set their own
     return c
 

@@ -304,6 +304,9 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
         raise ValueError("runner.image must be a docker image name or tag without spaces (e.g. koi-agent:latest)")
     if cfg.runner.tool_versions not in ("latest", "pinned"):
         raise ValueError("runner.tool_versions must be 'latest' or 'pinned'")
+    size = cfg.runner.package_cache_gb
+    if isinstance(size, bool) or not isinstance(size, (int, float)) or not 0 <= size < float("inf"):
+        raise ValueError("runner.package_cache_gb must be a number of gigabytes, 0 = no cache")
     from koi import knowledge as knowledge_mod, mounts as mounts_mod
     knowledge_mod.validate(cfg.knowledge.sources)
     mounts_mod.validate(cfg.runner.mounts)

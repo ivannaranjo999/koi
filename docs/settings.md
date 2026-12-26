@@ -170,6 +170,7 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `runner.mounts` | list | `null` |  | no | project and machine-wide | real data agents may use: paths (`/data/x.db`) or `{path, mode}` with mode snapshot (default, a per-run copy), ro or rw; secret paths are refused. Unset = not decided; `[]` = none. See docs/data.md |
 | `runner.mount_copy_max_mb` | int | `500` | ≥ 0 | no | project and machine-wide | largest path (MB) copied per run; bigger ones are mounted read-only |
 | `runner.mounts_rw` | bool | `false` |  | no | project | allow `rw` entries in runner.mounts (per project only; off: rw becomes ro) |
+| `runner.package_cache_gb` | float | `5` | ≥ 0 | no | project and machine-wide | pip and npm downloads that the agent runs of a project share, so each run does not download them again; koi keeps the folder under this size (GB); 0 = no cache |
 | `runner.app_command` | str | `""` |  | no | project and machine-wide | shell command that starts the project's app inside the agent container before each agent run (docker only; empty = none). See docs/data.md |
 | `runner.app_url` | str | `""` |  | no | project and machine-wide | where that app answers inside the container, e.g. `http://localhost:3000` |
 | `limits.run_timeout_min` | int | `45` | ≥ 1 | no | project and machine-wide | minutes before a run is stopped |

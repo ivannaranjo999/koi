@@ -8,6 +8,8 @@ from __future__ import annotations
 import datetime as dt
 import json
 import subprocess
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
 from koi import agent_images, image_tools, jobs, paths, tool_smoke, tool_versions
 from koi.deploy_process import redact
@@ -61,43 +63,62 @@ def update(cfg, deadline: dt.datetime | None = None, run=subprocess.run, fetch=N
         return "not using the docker runner; nothing to do"
     if cfg.runner.tool_versions == "pinned" or image_tools.pinned(image):
         return "runner.tool_versions is pinned; nothing to do"
+    with build_slot(run):
+        return _update(cfg, image, deadline or jobs.utcnow() + dt.timedelta(minutes=45), run, fetch)
+
+
+@contextmanager
+def build_slot(run) -> Iterator[None]:
+    """Docker works and no other image build runs, for as long as the block takes; else `jobs.Later`."""
     if not agent_images.docker_ok(run):
         raise jobs.Later("Docker is not available", RETRY_HOURS)
-    if not agent_images.BUILD_LOCK.acquire(blocking=False):  # waiting could use up this job's own time
+    if not agent_images.BUILD_LOCK.acquire(blocking=False):  # waiting could use up the job's own time
         raise jobs.Later("another image build is running", 1)
     try:
-        return _update(cfg, image, deadline or jobs.utcnow() + dt.timedelta(minutes=45), run, fetch)
+        yield
     except OSError as e:
         raise jobs.Later(f"could not run Docker: {e}", RETRY_HOURS) from None
     finally:
         agent_images.BUILD_LOCK.release()
 
 
-def _update(cfg, image: str, deadline: dt.datetime, run, fetch) -> str:
+def installed(image: str, run) -> dict[str, str | None] | None:
+    """{tool: version in the image, None = missing} for the tools it should have; None: koi did not build the image."""
     code = agent_images.image_label(image, run)
     if code is None:
         raise jobs.Later(f"{image} is not built here yet", RETRY_HOURS)
     if not code or code == "<no value>":
-        return f"{image} was not built by koi; koi never changes it"
+        return None
     tools = image_tools.configured_tools(agent_images.image_label(image, run, "koi.tools") or None)
-    latest = {t: fetch(t) for t in tools}
-    silent = [t for t in tools if not latest[t]]
-    if silent:
-        raise jobs.Later(f"the npm registry gave no version for {', '.join(silent)}", RETRY_HOURS)
     try:
-        have = {t: tool_smoke.installed(image, t, run)[0] for t in tools}
+        return {t: tool_smoke.installed(image, t, run)[0] for t in tools}
     except subprocess.TimeoutExpired:
         raise jobs.Later(f"{image} did not answer", RETRY_HOURS) from None
-    target = {t: latest[t] if tool_versions.newer(latest[t], have[t]) else have[t] for t in tools}
+
+
+def newest(have: dict[str, str | None], fetch) -> dict[str, str]:
+    """{tool: version an update would install}: the newest release, never older than what the image has."""
+    latest = {t: fetch(t) for t in have}
+    silent = [t for t in have if not latest[t]]
+    if silent:
+        raise jobs.Later(f"the npm registry gave no version for {', '.join(silent)}", RETRY_HOURS)
+    return {t: latest[t] if tool_versions.newer(latest[t], have[t]) else have[t] for t in have}
+
+
+def _update(cfg, image: str, deadline: dt.datetime, run, fetch) -> str:
+    have = installed(image, run)
+    if have is None:
+        return f"{image} was not built by koi; koi never changes it"
+    tools, target = list(have), newest(have, fetch)
     if target == have:
         _record(cfg, have)
         return f"up to date ({tool_versions.text(have)})"
     old = last(image)
-    if old.get("error") and old.get("versions") == target and old.get("project") != cfg.name and _recent(old):
+    if old.get("error") and old.get("versions") == target and old.get("project") != cfg.name and recent(old):
         return f"{tool_versions.text(target)} already failed for this image in project {old['project']}; old image kept"
     change = ", ".join(f"{t} {have[t] or 'missing'} -> {target[t]}" for t in tools if target[t] != have[t])
     try:
-        checked = _build_and_swap(cfg, image, tools, target, deadline, run)
+        checked = build_and_swap(cfg, image, tools, target, deadline, run)
     except tool_smoke.LimitReached as e:
         raise jobs.Later(f"{change} not checked: {e}; old image kept", RETRY_HOURS) from None
     except (RuntimeError, subprocess.TimeoutExpired) as e:
@@ -111,39 +132,53 @@ def _update(cfg, image: str, deadline: dt.datetime, run, fetch) -> str:
     return f"{change} ({checked})"
 
 
-def _recent(rec: dict) -> bool:
+def recent(rec: dict) -> bool:
+    """The last update of the image (`last`) is so new that the weekly one is not close."""
     try:
         return jobs.utcnow() - dt.datetime.fromisoformat(rec["at"]) < dt.timedelta(days=OTHER_PROJECT_DAYS)
     except (KeyError, TypeError, ValueError):
         return False
 
 
-def _build_and_swap(cfg, image: str, tools: list[str], versions: dict[str, str], deadline: dt.datetime, run) -> str:
+def build_tag(image: str) -> str:
+    """The tag a new image has until it takes over `image`."""
+    return f"{image}-tools" if ":" in image.rsplit("/", 1)[-1] else f"{image}:tools"
+
+
+def build_and_swap(cfg, image: str, tools: list[str], versions: dict[str, str], deadline: dt.datetime, run,
+                   check: Callable = tool_smoke.check) -> str:
+    """Build the image with `versions`, let `check(cfg, tag, versions, run)` look at it (it raises when the image is
+    no good) and give it the real tag. Returns what the check said; the old image stays when anything fails."""
     agent_images._IMAGE_CACHE.pop(image, None)
     state = agent_images.image_state(image, run)
     if state["browser_unknown"]:  # a rebuild would drop koi-shot for good
         raise jobs.Later("could not find out whether the image has the browser", RETRY_HOURS)
-    tmp = f"{image}-tools" if ":" in image.rsplit("/", 1)[-1] else f"{image}:tools"
+    tmp = build_tag(image)
     try:
         left = max(60.0, (deadline - jobs.utcnow()).total_seconds() - CHECK_MINUTES * 60)
         p = run(docker_runner.build_command(tmp, state["browser"], tools, versions),
                 capture_output=True, text=True, timeout=left)
         if p.returncode != 0:
             raise RuntimeError("the build failed: " + " ".join((p.stderr or p.stdout or "").split())[-400:])
-        checked = tool_smoke.check(cfg, tmp, versions, run)
-        before = _id_and_tags(image, run)[0]
+        checked = check(cfg, tmp, versions, run)
+        before = id_and_tags(image, run)[0]
         p = run(["docker", "tag", tmp, image], capture_output=True, text=True)
         if p.returncode != 0:
             raise RuntimeError(f"could not give the new image the tag {image}: {(p.stderr or '').strip()[-300:]}")
     finally:
         run(["docker", "rmi", tmp], capture_output=True, text=True)
         agent_images._IMAGE_CACHE.pop(image, None)
-    if before and _id_and_tags(before, run) == (before, "0"):  # else one unused image a week stays on the disk
-        run(["docker", "rmi", before], capture_output=True, text=True)  # refused while a container still uses it
+    drop_untagged(before, run)
     return checked
 
 
-def _id_and_tags(ref: str, run) -> tuple[str, str]:
+def drop_untagged(image_id: str, run) -> None:
+    """Remove an image a newer one replaced, else one unused image a week stays on the disk."""
+    if image_id and id_and_tags(image_id, run) == (image_id, "0"):
+        run(["docker", "rmi", image_id], capture_output=True, text=True)  # refused while a container still uses it
+
+
+def id_and_tags(ref: str, run) -> tuple[str, str]:
     p = run(["docker", "image", "inspect", "-f", "{{ .Id }}|{{ len .RepoTags }}", ref], capture_output=True, text=True)
     image_id, _, tags = (p.stdout or "").strip().partition("|") if p.returncode == 0 else ("", "", "")
     return image_id, tags

@@ -2,7 +2,7 @@
 
 An ended run loses `ctx/` and `home/` after CTX_DAYS, gets its transcript compressed after STREAM_DAYS (both only when
 its ticket is closed) and is deleted after `runs.keep_days`. Costs and statistics are in the store and stay. The job runs
-on a worker thread beside agents, so it opens its own store and board."""
+on a worker thread beside agents, so it opens its own store and board. It also keeps the package cache under its limit."""
 from __future__ import annotations
 
 import datetime as dt
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from koi import disksize, mount_copy, streamfile
+from koi import disksize, mount_copy, package_cache, streamfile
 
 JOB = "run_cleanup"
 CTX_DAYS = 3  # prompt, brain copy and skills: only useful to look into a fresh problem
@@ -135,7 +135,7 @@ def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
         store.db.close()
     done = clean(cfg.runs_dir, runs, closed, cfg.runs.keep_days, now or dt.datetime.now(dt.timezone.utc),
                  deadline - STOP_EARLY)
-    return done.text()
+    return "; ".join(t for t in (done.text(), package_cache.clean(cfg)) if t)
 
 
 def doctor_check(cfg) -> list:
