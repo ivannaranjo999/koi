@@ -61,7 +61,8 @@ def _agent(name: str, row: dict, store: Store, state: dict, warned: dict, seen: 
     out: dict[str, Any] = {
         "project": name, "run": run_id if run else None, "ticket": ticket, "title": row.get("title") or "",
         "role": row.get("role") or "", "role_name": str(row.get("doing") or row.get("role") or "agent").replace("_", " "),
-        "model": row.get("model") or "", "started_at": (run["started_at"] if run else None) or row.get("since"),
+        "model": "" if row.get("model") in (None, "?") else row["model"],  # "?": the tool named none
+        "started_at": (run["started_at"] if run else None) or row.get("since"),
         "ended_at": run["ended_at"] if run else None,
         "running": bool(run) and run["status"] == "running", "phase": "", "cost": "", "load": "",
         "signals": {"files": "", "tests": "", "turns": ""}, "warnings": [], "warning_word": "",

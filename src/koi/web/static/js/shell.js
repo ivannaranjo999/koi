@@ -91,7 +91,7 @@ function applyRoute(focus){
   $("#pond").hidden = place!=="pond";
   $("#places").hidden = place==="pond";
   if (place==="pond") loadPond();  // at once, not at the next refresh
-  document.querySelectorAll("header a[data-place]").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
+  document.querySelectorAll("a[data-place]").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   if (place==="board"){
     document.querySelectorAll(".tabs button").forEach(b=>{
       const on = b.dataset.tab===tab;

@@ -128,3 +128,9 @@ def test_an_unchanged_stream_is_parsed_once_and_ended_runs_are_dropped(home, mon
     publish(store, [])
     api_pond.pond_view()
     assert api_pond._parsed == {}
+
+
+def test_a_model_the_tool_does_not_name_is_left_out(home):
+    cfg, store = project(home, "alpha")
+    publish(store, [activities.row(f"run:{run(cfg, store)}", "programmer", "T-1", ai=True)])
+    assert api_pond.pond_view()["agents"][0]["model"] == ""

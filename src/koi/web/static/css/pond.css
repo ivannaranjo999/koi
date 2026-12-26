@@ -10,7 +10,7 @@
 .pcard.role-reviewer{--tint:var(--info)}
 .pcard.role-tester{--tint:var(--ok)}
 .pcard.warned{border-color:var(--warn);border-width:2px;padding:13px}
-.pcard:hover{border-color:var(--koi)}
+.pcard:not(.warned):hover{border-color:var(--koi)}
 .phead{display:flex;align-items:center;gap:10px}
 .pwho{display:flex;flex-direction:column;flex:1;min-width:0;line-height:1.35}
 .pwho strong{font-size:var(--fs-lg)}

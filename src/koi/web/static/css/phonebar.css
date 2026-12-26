@@ -1,7 +1,9 @@
 /* ---------- the top bar on phones (T-295): one slim row; the rest of the controls sit in #barSheet (js/barsheet.js) ---------- */
 .barsheet{width:min(420px,calc(100vw - 24px));max-height:90dvh;padding:16px;overflow-y:auto}
-.barsheetbody{display:grid;gap:8px;margin-top:8px}
+/* the body is also .controls (index.html), so a link in the sheet looks like the buttons (shell.css) */
+.barsheet .barsheetbody{display:grid;gap:8px;margin:8px 0 0}
 .barsheetbody>button,.barsheetbody>a.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:var(--tap)}
+.barsheetbody>a.btn{padding:7px 12px;font-size:inherit}
 .barsheet .meters{display:grid;gap:8px;margin-bottom:8px;font-size:13px}
 .barsheet .meter{display:grid;grid-template-columns:4.5em 1fr 3em 7.5em;gap:8px}
 .barsheet .meter .bar{width:auto}

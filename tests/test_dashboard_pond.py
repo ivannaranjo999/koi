@@ -25,3 +25,9 @@ def test_cards_reuse_the_shared_views_and_keep_focus():
 def test_the_fish_is_decoration_and_still_without_motion():
     assert JS.count('aria-hidden="true"') >= 1
     assert CSS.index("prefers-reduced-motion:no-preference") < CSS.index("animation:koi-swim 5s")
+
+
+def test_the_link_is_marked_as_current_in_the_phone_sheet_too():
+    shell = (assets.JS_DIR / "shell.js").read_text()
+    assert 'querySelectorAll("a[data-place]")' in shell  # the sheet is outside <header>
+    assert 'id="barSheetBody" class="controls barsheetbody"' in HTML  # .controls gives the link its button look
