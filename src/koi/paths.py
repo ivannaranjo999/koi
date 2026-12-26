@@ -195,6 +195,11 @@ def remote_data_dir(name: str) -> Path:
     return project_state_dir(name) / "remote-data"
 
 
+def package_cache_dir(name: str) -> Path:
+    """pip and npm downloads the agent runs of the project share. Only package_cache.py uses it."""
+    return project_state_dir(name) / "package-cache"
+
+
 def runs_dir(name: str) -> Path:
     return project_state_dir(name) / "runs"
 

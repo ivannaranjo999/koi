@@ -66,6 +66,8 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "mount_copy_max_mb": ("int", "runner", "largest path (MB) copied per run; bigger ones are mounted read-only",
                               {"min": 0}),
         "mounts_rw": ("bool", "runner", "allow `rw` entries in runner.mounts (per project only; off: rw becomes ro)", {}),
+        "package_cache_gb": ("float", "runner", "pip and npm downloads that the agent runs of a project share, so each run "
+                             "does not download them again; koi keeps the folder under this size (GB); 0 = no cache", {"min": 0}),
         "app_command": ("str", "runner", "shell command that starts the project's app inside the agent container before "
                         "each agent run (docker only; empty = none). See docs/data.md", {}),
         "app_url": ("str", "runner", "where that app answers inside the container, e.g. `http://localhost:3000`", {}),

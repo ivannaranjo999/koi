@@ -8,7 +8,7 @@ from pathlib import Path
 
 from koi import outage, times
 from koi import budget as budget_mod
-from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, prompts, run_recovery
+from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery
 from koi.executors import credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
@@ -113,6 +113,7 @@ class ResolverMixin:
                 secret_env=credentials.secret_env(self.cfg.tool, self.cfg.billing.mode) + local_secrets,
                 auth_files=[(str(h), r) for h, r in credentials.auth_files(self.cfg.tool)],
                 env={**self._agent_env(m.id, "resolver", self._identity([m])[0]), **local_env},
+                package_cache=package_cache.for_run(self.cfg),
             )
             root = self.runner.agent_root(spec)
             (ctx / "system.md").write_text(prompts.system_prompt("resolver", self.cfg.roles_dir))

@@ -10,7 +10,7 @@ import sys
 import time
 from pathlib import Path
 
-from koi import mounts as data_mounts, runner_health
+from koi import mounts as data_mounts, package_cache, runner_health
 from koi.config import RunnerConfig
 from koi.local_ai import HOST_ALIAS
 from koi.runners import RunSpec, RunState, containers, read_exit_code, write_script
@@ -33,6 +33,7 @@ def _container_command(command: str) -> tuple[str, list[str]]:
 
 
 CACHE = "/koi-cache"
+PACKAGES = "/koi-packages"  # an agent run's package cache
 
 
 def _cache_args() -> list[str]:
@@ -102,6 +103,10 @@ class DockerRunner:
             "--add-host", f"{HOST_ALIAS}:host-gateway",  # Docker Desktop has the name already, Linux does not
         ]
         args += mounts
+        if spec.package_cache:
+            args += ["-v", f"{spec.package_cache}:{PACKAGES}"]
+            for key, value in package_cache.env(PACKAGES).items():
+                args += ["-e", f"{key}={value}"]
         for key, value in spec.env.items():
             args += ["-e", f"{key}={value}"]
         for key in spec.secret_env:
