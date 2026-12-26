@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Watch live** on the dashboard shows what a run did so far: test results over time (`failing 3 -> 1 -> 0`), turns used of its limit, context size, and the changed files with a small diff preview (T-522).
 - `koi show T-x --full` and the Runs section of the dashboard's ticket view show where a ticket's time went: every run (with `try 2` for a repeated role), merge and wait in order with its duration, and how long koi worked and waited in total (T-520).
 - Fixed: pausing a ticket and resuming it at once, while its builder still runs, put it in Ideas on the board although the builder went on. It now returns to Building (T-527).
 - Fixed: koi no longer files a ticket to split a full `Decisions YYYY-MM` archive of the project brain, or warns about it after a merge. koi fills these pages up to the line limit itself, so such a ticket could never be resolved (T-447).

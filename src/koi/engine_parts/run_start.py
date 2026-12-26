@@ -271,7 +271,8 @@ class RunStartMixin:
             with self._holding_person():  # closed while the workspace was made: it stays closed, the next tick stops the run
                 self.board.update(t.id, log=f"{role}: started run {run_id} ({label})", **changes)
         finally:  # last: a run with a handle is one whose ticket knows its stage and branch
-            self.store.update_run(run_id, handle=handle, brain=int(brain_in_context))
+            self.store.update_run(run_id, handle=handle, brain=int(brain_in_context),
+                                  max_turns=None if tool == "command" else spec.max_turns)
         thinks = f", {effort} effort" if effort_mod.flag(effort) else ""
         self.store.event("run_started", f"{role} run {run_id} ({label}{thinks}, {max_turns} turns: {cap_why})", t.id)
         return run_id

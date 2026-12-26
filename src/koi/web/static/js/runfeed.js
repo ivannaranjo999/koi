@@ -11,15 +11,23 @@ function feedRow(i){
   return el("li",{class:cls}, ...line,
     el("details",{}, el("summary",{"aria-label":`details: ${i.text}`},"details"), think ? mdView(i.details[0]) : el("pre",{tabindex:0}, i.details.join("\n\n"))));
 }
+// A file the run changed (koi/run_signals.py): its size, and the last lines of its diff in closed details.
+function changedRow(f){
+  const name = [el("span",{class:"path"}, f.path), f.size ? el("span",{class:"size"}, f.size) : null];
+  if (!f.preview.length) return el("li",{}, el("div",{class:"line"}, ...name));
+  const kind = {"+":"add","-":"del"};
+  return el("li",{}, el("details",{}, el("summary",{}, ...name),
+    el("pre",{tabindex:0,"aria-label":`last changes of ${f.path}`}, ...f.preview.map(x=>el("span",{class:kind[x[0]]||"same"}, x+"\n")))));
+}
 // Only lines that changed are redrawn, so open details, the focus and a text selection survive a refresh.
-function drawFeed(list, items){
+function drawFeed(list, items, row=feedRow){
   const old = new Map([...list.children].map(li=>[li.dataset.key, li]));
   const seenKeys = new Map();
   const rows = items.map(i=>{
     const n = seenKeys.get(i.id)||0; seenKeys.set(i.id, n+1);  // one event can hold a text and a call
     const key = `${i.id}.${n}`, was = old.get(key), shown = JSON.stringify(i);
     if (was && was.feedShown===shown) return was;
-    const li = feedRow(i);
+    const li = row(i);
     li.dataset.key = key; li.feedShown = shown;
     const before = was && was.querySelector("details"), now = li.querySelector("details");
     if (before && now){
@@ -43,6 +51,7 @@ function openRun(project, r){
   const base = `/api/projects/${encodeURIComponent(project)}/runs/${r.id}`;
   const scroller = $("#drawer .bd");
   const phase = el("p",{class:"phase",role:"status"}, "Loading…"), facts = el("div",{class:"tags"});
+  const told = el("div",{class:"tags told"}), changed = el("ul",{class:"changed","aria-label":"changed files"});
   const list = el("ol",{class:"feed"}), pre = el("pre",{class:"rawfeed",tabindex:0,"aria-label":"raw output"});
   const note = el("p",{class:"muted small"}), shots = el("div",{});
   let raw = false, first = true, live = r.status==="running", timer = 0, asked = 0;
@@ -54,7 +63,7 @@ function openRun(project, r){
   const newest = el("button",{type:"button",class:"newest",hidden:true,onclick:()=>toEnd()}, "↓ Newest");
   const box = el("div",{class:"runfeed"},
     from ? el("button",{type:"button",class:"ghost",onclick:()=>openTicket(from.project, from.id, {details:true})}, "← Back to the ticket") : null,
-    el("div",{class:"runhead"}, phase, rawBtn, facts), shots, note, list, pre, newest);
+    el("div",{class:"runhead"}, phase, rawBtn, facts, told), changed, shots, note, list, pre, newest);
   pre.hidden = true;
   const shown = ()=>document.contains(box) && $("#drawer").classList.contains("open");
   const toEnd = ()=>{ scroller.scrollTop = scroller.scrollHeight; newest.hidden = true; };
@@ -73,6 +82,10 @@ function openRun(project, r){
       if (phase.textContent!==d.phase) phase.textContent = d.phase;  // read out only when it changes
       phase.classList.toggle("live", running);
       fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)));
+      const words = d.signals.texts;
+      fill(told, ...[words.tests, words.turns, words.context, words.files].filter(Boolean).map(x=>el("span",{class:"tag"}, x)));
+      told.hidden = !told.firstChild;
+      drawFeed(changed, d.signals.files.map(f=>({...f, id:f.path})), changedRow);
       note.textContent = d.note;
       drawFeed(list, d.items);
       if (t && pre.textContent!==t.text) pre.textContent = t.text;

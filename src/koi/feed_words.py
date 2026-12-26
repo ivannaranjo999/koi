@@ -11,9 +11,12 @@ from dataclasses import dataclass, field
 from koi import feed_shell
 
 RAW_MAX = 2000  # characters of the raw command or output kept behind "details"
+DIFF_MAX, DIFF_LINE = 40, 200  # the newest diff lines kept of one edit, and the characters of each
 _RUN_DIR = re.compile(r"(?:^/work|/runs/[^/]+)/(ctx|out)(?:/|$)")
+_RUN_ROOT = re.compile(r"^(?:/work|/.*?/runs/[^/]+)/(.*)$", re.S)
 _REPORT = re.compile(r"/out/(handoff\.md|result\.json|brain/|tickets/|project-summary\.md)")
 _COUNT = re.compile(r"\b(\d+) (passed|failed|errors?|skipped)\b")
+_PASSED = re.compile(r"^(?:ok|OK|PASS|PASSED)\b", re.M)  # go test, unittest, jest: passed, without a count
 _TELLING = re.compile(r"error|fail|not found|denied|no such|cannot|can't|invalid|refused|must ", re.I)
 _TAGS = re.compile(r"</?tool_use_error>")
 GROUPS = {"read", "search", "list", "edit", "git", "web"}  # neighbours of these kinds become one line
@@ -34,6 +37,10 @@ class Action:
     pending: bool = False  # no answer yet
     raw: list[str] = field(default_factory=list)
     times: int = 1
+    done: bool = False  # answered; a run that ended can leave calls that never were
+    shell: bool = False  # guessed from a shell command
+    diff: list[str] = field(default_factory=list)  # edits: `+`, `-` and ` ` lines, capped; empty = the tool does not say
+    tested: tuple[int | None, int | None] | None = None  # tests: (failed, passed), None = not reported
 
 
 def clip(text: object, limit: int = 160) -> str:
@@ -68,20 +75,39 @@ def phase_of(kind: str, targets: list[str]) -> str:
     return {"read": "explore", "search": "explore", "list": "explore", "test": "test", "commit": "commit"}.get(kind, "")
 
 
-def _diff(old: str, new: str) -> tuple[int, int]:
+def project_path(path: str) -> str | None:
+    """The path of a file relative to the repository; as it is when it lies outside the run, None in the run's own folders."""
+    path = posixpath.normpath(path)
+    if path.startswith("../"):  # the agent works in repo/, beside ctx/ and out/
+        return None
+    inside = _RUN_ROOT.match(path)
+    if not inside:
+        return path
+    folder, _, rest = inside.group(1).partition("/")
+    return rest or None if folder == "repo" else None
+
+
+def _diff(old: str, new: str) -> list[str]:
     lines = list(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=0))[2:]
-    return sum(x.startswith("+") for x in lines), sum(x.startswith("-") for x in lines)
+    return [x for x in lines if x[:1] in ("+", "-")]
+
+
+def _changed(action: Action, lines: list[str]) -> None:
+    """Save the size of an edit and its newest diff lines."""
+    action.added, action.removed = sum(x.startswith("+") for x in lines), sum(x.startswith("-") for x in lines)
+    shown = [x for x in lines if x[:1] in ("+", "-", " ")][-DIFF_MAX:]
+    action.diff = [x if len(x) <= DIFF_LINE else x[:DIFF_LINE] + "..." for x in shown]
 
 
 def _edit(name: str, args: dict) -> Action:
     path = str(args.get("file_path") or args.get("notebook_path") or "a file")
     action = Action("edit", [path])
     if name == "Write":
-        action.added, action.removed = len(str(args.get("content") or "").splitlines()), 0
+        _changed(action, ["+" + x for x in str(args.get("content") or "").splitlines()])
     elif name != "NotebookEdit":
         edits = args.get("edits") if isinstance(args.get("edits"), list) else [args]
-        pairs = [_diff(str(as_dict(e).get("old_string") or ""), str(as_dict(e).get("new_string") or "")) for e in edits]
-        action.added, action.removed = sum(p[0] for p in pairs), sum(p[1] for p in pairs)
+        _changed(action, [x for e in edits for x in _diff(str(as_dict(e).get("old_string") or ""),
+                                                          str(as_dict(e).get("new_string") or ""))])
     return action
 
 
@@ -94,7 +120,7 @@ def _programs(names: list[str]) -> str:
 def _shell(args: dict) -> Action:
     command = str(args.get("command") or "")
     got = feed_shell.describe(command)
-    action = Action(got.kind, got.targets, raw=[_cut(command)])
+    action = Action(got.kind, got.targets, raw=[_cut(command)], shell=True)
     if got.kind == "other":
         said = str(args.get("description") or "").strip()  # the agent's own words are better than a program name
         action.label = clip(said, 120) if said else f"Ran {_programs(got.targets)}"
@@ -156,6 +182,12 @@ def _finish_test(action: Action, text: str) -> None:
         action.error = True
     elif not counts["passed"] and re.search(r"^(E   |ERROR\b)", text, re.M):  # pytest could not start; `| tail` hid its exit code
         action.error = True
+    if summary:
+        action.tested = (counts["failed"] + counts["errors"], counts["passed"])
+    elif action.error:
+        action.tested = (None, None)
+    elif _PASSED.search(text) and not re.search(r"^not ok\b", text, re.M):
+        action.tested = (0, None)
     if action.error:
         first = re.search(r"^(?:FAILED|ERROR|--- FAIL:?|FAIL|●)\s+(.+)$", text, re.M)
         action.why = clip(first.group(1)) if first else _why(text)
@@ -164,7 +196,7 @@ def _finish_test(action: Action, text: str) -> None:
 def finish(action: Action, content: object, is_error: bool, extra: object = None) -> None:
     """Add the answer of the call: counts, what went wrong."""
     text, extra = result_text(content), as_dict(extra)
-    action.pending, action.error = False, bool(is_error)
+    action.pending, action.done, action.error = False, True, bool(is_error)
     if action.error and action.kind in ("search", "git", "list") and re.fullmatch(r"\s*(Exit code 1)?\s*", text):
         action.error, action.note = False, "nothing found" if action.kind == "search" else ""  # grep's way to say no match
     if action.kind == "test":
@@ -176,7 +208,7 @@ def finish(action: Action, content: object, is_error: bool, extra: object = None
         action.note = clip(said.group(1), 120) if said else ""
     elif action.kind == "edit" and isinstance(extra.get("structuredPatch"), list) and extra["structuredPatch"]:
         lines = [str(x) for hunk in extra["structuredPatch"] for x in as_dict(hunk).get("lines") or []]
-        action.added, action.removed = sum(x.startswith("+") for x in lines), sum(x.startswith("-") for x in lines)
+        _changed(action, lines)
     if action.error and text.strip():
         action.raw.append(_cut(text.strip()))
 

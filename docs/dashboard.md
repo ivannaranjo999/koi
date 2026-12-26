@@ -80,6 +80,15 @@ wait, and shows `-` when a time was not stored. `koi show T-3 --full` prints the
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
 What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
 
+Above the sentences stands what the run did so far, also without AI:
+
+- **Tests:** the results over time, `failing 3 -> 1 -> 0` (the last 8 different ones; `?` = failed without a number).
+- **Turns and context:** `23 of 60 turns` and `84k context`, the size of the agent's newest message. Runs started by an older koi show their turns without a limit.
+- **Changed files:** newest change first, with the lines added and removed; open one for the last lines of its diff.
+
+What an agent's tool does not report is left out: only Claude tells turns and context, and Codex names changed files without their lines.
+The numbers add up every edit, so they can differ from `git diff`. Files changed by a shell command (`sed -i`) or by a helper agent are not listed.
+
 **Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
 **Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).
 
