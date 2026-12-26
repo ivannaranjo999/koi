@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- T-561: a test now fails when the dashboard loses a tag, a usage line or an action (`tests/test_dashboard_parity.py`; an inventory entry leaves only when the owner says so).
 - The workflow koi ships is now called `default` (before: `lean`), in settings, commands and docs, and has no `testing` stage. Before you update, open each project file with `koi config edit`: delete the line `workflow: lean`, and in a stage list copied from `lean` delete the `testing` stage; neither loads any more. Move tickets that are still in `testing` to another stage too (`koi edit T-3 --status in_progress`). `koi workflow show` calls a stage list `custom`, and `koi cost --overhead` calls old tickets without a label `unlabelled` (T-549).
 
 - T-557: koi no longer ships a skill: `ui-ux-pro-max` and the notion of bundled skills are removed, the `uiux` role gets no skill by default, and `koi skill ls` has no source column. Your own skills (`koi skill add`, `assign`) work as before; a config that still names `ui-ux-pro-max` under `skills:` does not load.
