@@ -257,7 +257,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = add("skill", "manage skills: the folders with a SKILL.md that a role's runs get")
     s.description = ("Skills are folders with a SKILL.md that a role's runs get (see docs/roles.md: Skills). "
-                     "`ls` shows each skill's source, the roles that get it and its token cost. "
+                     "`ls` shows each skill, the roles that get it and its token cost. "
                      "`add PATH` copies a local folder into config/skills/ (no network). `rm NAME` "
                      "deletes one of your own skills. `assign ROLE NAME...` sets the list for a role: "
                      "machine-wide, or with -p NAME for one project (--clear removes it). "

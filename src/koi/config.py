@@ -23,9 +23,9 @@ from koi.config_models import TIERS, LearningConfig, ModelsConfig, _build_models
 from koi.config_secrets import (  # noqa: F401  (re-exported; patch and read `_from_files` in config_secrets)
     PROJECT_ONLY_SECRETS, SECRET_NAMES, _from_files, _real_env, load_dotenv, load_secrets, parse_dotenv, read_dotenv)
 from koi.config_sections import (  # noqa: F401  (re-exported)
-    DEFAULT_SKILL_ROLES, ISSUE_EVENTS, PROOF_MODES, SOLO_REVIEW, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
+    ISSUE_EVENTS, PROOF_MODES, SOLO_REVIEW, AutoIdeasConfig, BillingConfig, BrainConfig, CodeConfig,
     GitConfig, IssuesConfig, JobsConfig, KnowledgeConfig, LaneConfig, LimitsConfig, McpConfig, PlannerConfig, ProofConfig,
-    RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig, default_skill_roles)
+    RunnerConfig, SkillsConfig, SweepConfig, TelegramConfig)
 from koi.config_template import TEMPLATE  # noqa: F401  (re-exported)
 from koi.questions import MODES as QUESTION_MODES  # noqa: F401  (re-exported)
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)

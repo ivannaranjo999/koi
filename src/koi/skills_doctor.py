@@ -44,7 +44,7 @@ def _skill_problems(folder: Path) -> list[str]:
 
 
 def check_skills(cfg: Config) -> list[Check]:
-    """Per role: the skills it gets (bundled or user) and whether each loads. Warnings only."""
+    """Per role: the skills it gets and whether each loads. Warnings only."""
     from koi.doctor import Check
     from koi import skills as skills_mod
     roles = getattr(getattr(cfg, "skills", None), "roles", None) or {}
@@ -64,7 +64,7 @@ def check_skills(cfg: Config) -> list[Check]:
             if errs:
                 bad.append(f"{name} ({'; '.join(errs)})")
             else:
-                good.append(f"{name} [{sk.source}]")
+                good.append(name)
         detail = ", ".join(good) or "none"
         if bad:
             detail += "; broken: " + "; ".join(bad)

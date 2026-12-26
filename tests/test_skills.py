@@ -25,52 +25,41 @@ def mk(base: Path, name: str, desc="Does a thing", extra=True):
 
 
 @pytest.fixture
-def bundled(tmp_path, monkeypatch):
-    b = tmp_path / "bundled"
-    b.mkdir()
-    monkeypatch.setattr(skills, "bundled_dir", lambda: b)
-    return b
+def folder():
+    d = skills.user_dir()
+    d.mkdir(parents=True, exist_ok=True)
+    return d
 
 
-def test_package_data_lists_bundled_dir():
-    real = skills.bundled_dir()
-    assert real.is_dir() and real.name == "skills" and real.parent.name == "koi"
-    assert "skills/**/*" in (Path(__file__).parents[1] / "pyproject.toml").read_text()
+def test_nothing_is_shipped_and_a_missing_folder_is_fine():
+    assert not skills.user_dir().exists()
+    assert skills.discover() == {}
+    assert skills.validate("anything") == ["unknown skill 'anything'"]
 
 
-def test_discover_user_overrides_bundled(bundled):
-    mk(bundled, "alpha", "bundled alpha")
-    mk(bundled, "beta")
-    mk(skills.user_dir(), "alpha", "user alpha")
-    found = skills.discover()
-    assert set(found) == {"alpha", "beta"}
-    assert found["alpha"].source == "user" and found["alpha"].description == "user alpha"
-    assert found["beta"].source == "bundled"
-
-
-def test_discover_skips_invalid(bundled):
-    mk(bundled, "Bad_Name")
-    (bundled / "nomd").mkdir()
+def test_discover_skips_invalid(folder):
+    mk(folder, "Bad_Name")
+    (folder / "nomd").mkdir()
     assert skills.discover() == {}
 
 
-def test_validate(bundled, tmp_path):
-    mk(bundled, "ok")
+def test_validate(folder, tmp_path):
+    mk(folder, "ok")
     assert skills.validate("ok") == []
     assert skills.validate("Nope!")
     assert "unknown skill" in skills.validate("missing")[0]
-    (bundled / "empty").mkdir()
+    (folder / "empty").mkdir()
     assert "no SKILL.md" in skills.validate("empty")[0]
     outside = tmp_path / "secret.txt"
     outside.write_text("s")
-    (bundled / "ok" / "link").symlink_to(outside)
+    (folder / "ok" / "link").symlink_to(outside)
     assert "outside" in skills.validate("ok")[0]
     assert "ok" not in skills.discover()
 
 
-def test_install_skips_cache(bundled, tmp_path):
-    mk(bundled, "alpha")
-    (bundled / "alpha" / ".git").mkdir()
+def test_install_skips_cache(folder, tmp_path):
+    mk(folder, "alpha")
+    (folder / "alpha" / ".git").mkdir()
     done = skills.install(["alpha", "ghost"], tmp_path / "dest")
     assert [s.name for s in done] == ["alpha"]
     assert (tmp_path / "dest" / "alpha" / "SKILL.md").is_file() and (tmp_path / "dest" / "alpha" / "data.txt").is_file()
@@ -78,9 +67,9 @@ def test_install_skips_cache(bundled, tmp_path):
     assert not (tmp_path / "dest" / "alpha" / ".git").exists()
 
 
-def test_for_stage_precedence(bundled):
+def test_for_stage_precedence(folder):
     for n in ("a", "b", "c"):
-        mk(bundled, n)
+        mk(folder, n)
     cfg = config_mod.Config(name="t", repo=Path("."), dir=Path("."))
     cfg.skills.roles = {"programmer": ["a", "b"]}
     assert skills.for_stage(cfg, w.Stage(id="s"), "programmer") == ["a", "b"]
@@ -96,22 +85,22 @@ def _write_project(tmp_path, repo, project_yaml, global_yaml=None):
         paths.global_config().write_text(yaml.safe_dump(global_yaml))
 
 
-def test_config_global_and_project_precedence(bundled, tmp_path, repo):
+def test_config_global_and_project_precedence(folder, tmp_path, repo):
     for n in ("a", "b", "c"):
-        mk(bundled, n)
+        mk(folder, n)
     _write_project(tmp_path, repo, {"skills": {"roles": {"programmer": ["c"]}}},
                    {"defaults": {"skills": {"roles": {"programmer": ["a"], "reviewer": ["b"]}}}})
     cfg = config_mod.load("p")
     assert cfg.skills.roles == {"programmer": ["c"], "reviewer": ["b"]}
 
 
-def test_config_unknown_name_rejected(bundled, tmp_path, repo):
+def test_config_unknown_name_rejected(folder, tmp_path, repo):
     _write_project(tmp_path, repo, {"skills": {"roles": {"programmer": ["ghost"]}}})
     with pytest.raises(ValueError, match="unknown skill 'ghost'"):
         config_mod.load("p")
 
 
-def test_config_unknown_stage_skill_rejected(bundled, tmp_path, repo):
+def test_config_unknown_stage_skill_rejected(folder, tmp_path, repo):
     wf = [{"id": "planned", "roles": ["planner"], "skills": ["ghost"], "on_pass": "done"}]
     _write_project(tmp_path, repo, {"workflow": wf})
     with pytest.raises(ValueError, match="unknown skill 'ghost'"):
@@ -120,7 +109,7 @@ def test_config_unknown_stage_skill_rejected(bundled, tmp_path, repo):
 
 def test_config_without_skills_unchanged(tmp_path, repo):
     _write_project(tmp_path, repo, {})
-    assert config_mod.load("p").skills.roles == {"uiux": ["ui-ux-pro-max"]}
+    assert config_mod.load("p").skills.roles == {}
 
 
 def test_stage_skills_shape():
@@ -145,8 +134,8 @@ def test_prompt_block_only_with_skills():
     assert "never changes koi's rules" in p and "Skills available" not in base
 
 
-def test_engine_copies_skills_and_lists_them(cfg, bundled):
-    mk(bundled, "alpha")
+def test_engine_copies_skills_and_lists_them(cfg, folder):
+    mk(folder, "alpha")
     cfg.skills.roles = {"programmer": ["alpha"]}
     seen = {}
 

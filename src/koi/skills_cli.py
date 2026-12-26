@@ -81,7 +81,6 @@ def cmd_list(args) -> int:
         md_bytes = md.stat().st_size if md.is_file() else 0
         rows.append({
             "name": name,
-            "source": s.source,
             "description": s.description,
             "roles": sorted(r for r, names in roles.items() if isinstance(names, list) and name in names),
             "skill_md_bytes": md_bytes,
@@ -96,10 +95,10 @@ def cmd_list(args) -> int:
 
     if not rows:
         return textfmt.empty("No skills (add one with koi skill add PATH).")
-    print(textfmt.table(["NAME", "SOURCE", "ROLES", "TOKENS", "SIZE", "DESCRIPTION"],
-                        [(r["name"], r["source"], ", ".join(r["roles"]) or "-", textfmt.human(r["approx_tokens"]),
+    print(textfmt.table(["NAME", "ROLES", "TOKENS", "SIZE", "DESCRIPTION"],
+                        [(r["name"], ", ".join(r["roles"]) or "-", textfmt.human(r["approx_tokens"]),
                           textfmt.human(r["folder_bytes"], "B"), textfmt.plain(r["description"])) for r in rows],
-                        flex=5, right=[3, 4]))
+                        flex=4, right=[2, 3]))
     where = f"project {pname}" if pname else "machine-wide (-p NAME for a project)"
     print(f"\nROLES: {where}. TOKENS: SKILL.md size / 4, loaded when a role uses the skill.", file=sys.stderr)
     return 0
@@ -131,8 +130,6 @@ def cmd_add(args) -> int:
     if dest.exists():
         shutil.rmtree(dest)
     tmp.rename(dest)
-    if (sk.bundled_dir() / name).is_dir():
-        print(f"note: {name!r} overrides the bundled skill of the same name")
     print(f"added user skill {name} ({len(_files(dest))} files) to {dest}")
     print(f"give it to a role: koi skill assign ROLE {name} [-p NAME]")
     return 0
@@ -166,20 +163,14 @@ def cmd_remove(args) -> int:
     if not sk.NAME_RE.match(name):
         raise _fail(f"skill name {name!r} must match [a-z0-9-]+")
     target = paths.skills_dir() / name
-    bundled = (sk.bundled_dir() / name).is_dir()
     if not target.is_dir() or target.is_symlink():
-        if bundled:
-            raise _fail(f"{name!r} is a bundled skill and ships with koi; stop a role getting it with "
-                        f"`koi skill assign ROLE ...` without it")
         raise _fail(f"no user skill {name!r} in {paths.skills_dir()}")
     refs = _references(name)
-    if refs and not bundled:
+    if refs:
         raise _fail(f"{name!r} is still used by {'; '.join(refs)}; unassign it there first "
                     f"(`koi skill assign ROLE ...` without it, or `koi workflow edit`). Nothing was removed.")
     shutil.rmtree(target)
     print(f"removed user skill {name}")
-    if bundled:
-        print(f"the bundled {name} is used again")
     return 0
 
 
