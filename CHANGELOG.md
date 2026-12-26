@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.2 (2026-12-26)
 - Fixed: after an update koi reported a new daily job as `never ran` at once and filed a ticket for it (`koi health: routines: home_cleanup (never ran)`). The time now counts per routine, from when koi first saw it switched on; a routine you turn on later gets its full interval too (T-536).
 
 ## v0.14.1 (2026-12-26)
