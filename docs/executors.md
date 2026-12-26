@@ -43,6 +43,25 @@ itself while koi is paused. Projects that share an image share the result.
   `koi.tool_versions`, unless the Dockerfile names a newer one.
 - `koi doctor` shows `<tool> version` with the newest release. `jobs.disabled: [tool_update]` turns off only the job.
 
+### During a usage pause
+While koi waits for tokens, at most once a day, the job `image_refresh` does the slow image work, without an AI:
+
+- **Base image:** it pulls the image the Dockerfile starts from (`node:22-bookworm-slim`). When that has an update, koi rebuilds the agent
+  image on it with exactly the tool versions it had (also with `tool_versions: pinned`), checks that every tool still starts with
+  that version, and swaps the image in. If the build or the check fails, the old image stays and you get a message.
+- **Next tool update:** when the weekly `tool_update` is due now or within a day and a tool has a newer version, koi builds that image ahead under
+  the temporary tag (`koi-agent:latest-tools`). The new versions are not used yet: their check needs tokens, so
+  `tool_update` checks and swaps them after the pause, with the build taken from Docker's cache. Never with `tool_versions: pinned`.
+
+Without network koi tries again after 6 hours. An image koi did not build is never touched. `koi job run image_refresh` runs it now;
+`jobs.disabled: [image_refresh]` turns it off.
+
+### Package cache
+Every run starts with an empty home folder. So that it does not download the same packages again, the runs of a project share a folder with
+pip's and npm's downloads (`PIP_CACHE_DIR`, `npm_config_cache`), with the docker and the local runner. It is
+`~/.koi/state/projects/<n>/package-cache`, is never shared between projects, and koi's own full check does not use it. `run_cleanup` deletes
+once a day what was not used for longest until the folder is under `runner.package_cache_gb` (default 5; 0 turns the cache off and empties it).
+
 A new tool in `IMAGE_TOOLS` also needs a line in `PACKAGES` (`src/koi/tool_versions.py`): npm package, build argument, binary.
 
 ## The contract (`koi.executors.Executor`)
