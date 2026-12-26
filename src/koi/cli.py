@@ -278,12 +278,12 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
             "preset": "switch to a preset: `koi workflow preset NAME` (`--move-to STAGE` for removed stages)",
         },
         "arg": {
+            "default": "one builder session, a small diff review, merge (also without a `workflow:` key)",
+            "design": "default, and design work waits for your OK before it merges",
             "standard": "planner, programmer, reviewer, tester, merge",
-            "lean": "one builder session, a small diff review, merge (the default)",
             "solo": "plan, then build: no review or test stages",
             "strict": "standard plus a security review after review",
             "docs-only": "plan, write, review: no test stage",
-            "design": "lean, and design work waits for your OK before it merges",
         },
     },
     "move": {"status": {

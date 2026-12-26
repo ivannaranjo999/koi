@@ -8,11 +8,11 @@ from conftest import git, write_result
 from test_engine import happy_agent, make_engine, run_until_quiet
 
 
-def test_default_workflow_tuples_equal_the_historical_constants():
+def test_status_tuples_come_from_the_default_workflow():
     wf = default_workflow()
-    assert active_statuses(wf) == ("backlog", "planned", "in_progress", "review", "testing")
-    assert holding_statuses(wf) == ("in_progress", "review", "testing")
-    assert integrate_statuses(wf) == ("in_progress", "review", "testing", "ready_to_merge", "needs_human", "paused")
+    assert active_statuses(wf) == ("backlog", "planned", "in_progress", "review")
+    assert holding_statuses(wf) == ("backlog", "in_progress", "review")  # the builder writes code in Ideas
+    assert integrate_statuses(wf) == ("backlog", "in_progress", "review", "ready_to_merge", "needs_human", "paused")
     assert (ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES) == (
         active_statuses(wf), holding_statuses(wf), integrate_statuses(wf))
 
@@ -20,7 +20,7 @@ def test_default_workflow_tuples_equal_the_historical_constants():
 def test_role_for_follows_the_stage(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x", status="backlog")
-    assert role_for(t) == "planner"
+    assert role_for(t) == "builder" and role_for(t, cfg.workflow) == "planner"
     cfg.workflow = preset("strict")
     t.meta["status"] = "security"
     assert role_for(t, cfg.workflow) == "security"

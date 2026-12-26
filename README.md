@@ -56,7 +56,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 
 ## How it works
 
-- **The default pipeline is `lean`** (one builder session and a cheap diff review); `workflow: standard` keeps planner, programmer, reviewer and tester ([presets](docs/workflow.md#workflow-presets-standard-lean-solo-strict-docs-only-design)).
+- **The pipeline koi ships is `default`** (one builder session and a cheap diff review); `workflow: standard` keeps planner, programmer, reviewer and tester ([presets](docs/workflow.md#workflow-presets-default-design-standard-solo-strict-docs-only)).
 - **The planner is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only when a wrong guess is costly or permanent, and only that ticket waits; for other questions work goes on with a default you can still change ([planner questions](docs/workflow.md#planner-questions-and-assumptions)).
 - **Planning is just in time**, models are picked per ticket, and runs are paced around your usage limits or API budget ([workflow](docs/workflow.md)).
 - **koi merges by itself** once review, tests and the full check pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the programmer) and releases are tagged for you ([merging](docs/merging.md)).

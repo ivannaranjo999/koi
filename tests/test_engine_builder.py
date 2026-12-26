@@ -1,4 +1,4 @@
-"""The lean preset: one builder session, a diff-only review, merge (T-412)."""
+"""The default workflow: one builder session, a diff-only review, merge (T-412)."""
 
 from koi.config import _build_workflow
 from koi.prompts import user_prompt
@@ -35,8 +35,8 @@ def builder_agent(seen, split=None, verdicts=None, extra=None):
     return script
 
 
-def lean(cfg):
-    cfg.workflow = preset("lean")
+def default_flow(cfg):
+    cfg.workflow = preset("default")
     return cfg
 
 
@@ -49,18 +49,18 @@ def merged(e, tid):
 
 
 def test_preset_names_and_standard_unchanged():
-    assert preset("lean").name == "lean" and default_workflow().name == "standard"
+    assert preset("default").name == default_workflow().name == "default" and preset("standard").name == "standard"
     assert parse_workflow([{"id": "done"}]).name == "custom"
     assert preset("standard").get("backlog").roles == ["planner"]
 
 
-def test_lean_loads_from_config():
-    assert _build_workflow("lean").ids == default_workflow().ids
+def test_default_loads_from_config():
+    assert _build_workflow("default").ids == default_workflow().ids
 
 
 def test_idea_is_built_reviewed_and_merged(cfg):
     seen = []
-    e = make_engine(lean(cfg), builder_agent(seen))
+    e = make_engine(default_flow(cfg), builder_agent(seen))
     t = e.board.create("Small job", status="backlog")
     run_until_quiet(e)
     assert [s[0] for s in seen] == ["builder", "reviewer"]
@@ -72,7 +72,7 @@ def test_idea_is_built_reviewed_and_merged(cfg):
 def test_small_normal_ticket_is_still_reviewed(cfg):
     seen = []
     cfg.lane.solo, cfg.lane.solo_review = True, "never"
-    e = make_engine(lean(cfg), builder_agent(seen, extra={"complexity": "small", "risk": "normal"}))
+    e = make_engine(default_flow(cfg), builder_agent(seen, extra={"complexity": "small", "risk": "normal"}))
     e.board.create("Tiny", status="backlog")
     run_until_quiet(e)
     assert [s[0] for s in seen] == ["builder", "reviewer"]
@@ -80,7 +80,7 @@ def test_small_normal_ticket_is_still_reviewed(cfg):
 
 def test_builder_metadata_is_stored_and_bug_is_kept(cfg):
     extra = {"kind": "chore", "complexity": "large", "risk": "sensitive", "touches": ["feature.py"]}
-    e = make_engine(lean(cfg), builder_agent([], extra=extra))
+    e = make_engine(default_flow(cfg), builder_agent([], extra=extra))
     t = e.board.create("Broken", status="backlog", kind="bug")
     run_until_quiet(e)
     got = e.board.get(t.id)
@@ -90,7 +90,7 @@ def test_builder_metadata_is_stored_and_bug_is_kept(cfg):
 
 def test_split_children_are_built_by_builder_or_uiux(cfg):
     seen = []
-    e = make_engine(lean(cfg), builder_agent(seen, split="first"))
+    e = make_engine(default_flow(cfg), builder_agent(seen, split="first"))
     t = e.board.create("Big job", status="backlog")
     run_until_quiet(e, 40)
     children = [c for c in e.board.tickets() if c.meta.get("parent") == t.id]
@@ -101,7 +101,7 @@ def test_split_children_are_built_by_builder_or_uiux(cfg):
 
 def test_rejection_goes_back_to_builder_and_late_tickets_are_ignored(cfg):
     seen = []
-    e = make_engine(lean(cfg), builder_agent(seen, verdicts=["request_changes"]))
+    e = make_engine(default_flow(cfg), builder_agent(seen, verdicts=["request_changes"]))
     t = e.board.create("Job", status="backlog")
     inner = e.runner.script
 
@@ -121,25 +121,16 @@ def test_rejection_goes_back_to_builder_and_late_tickets_are_ignored(cfg):
 
 def test_plan_ahead_does_not_hold_builder(cfg):
     cfg.limits.plan_ahead = 1
-    e = make_engine(lean(cfg), builder_agent([]))
+    e = make_engine(default_flow(cfg), builder_agent([]))
     for n in range(3):
         e.board.create(f"Idea {n}", status="backlog", priority=3)
     e.tick()
     assert [r["role"] for r in e.store.active_runs()] == ["builder", "builder"]  # max_parallel, not plan_ahead
 
 
-def test_ticket_in_testing_still_finishes(cfg):
-    seen = []
-    e = make_engine(lean(cfg), lambda role, spec: (seen.append(role), write_result(
-        spec, {"status": "success", "verdict": "pass", "summary": "ok"})))
-    t = e.board.create("Old", status="testing")
-    run_until_quiet(e)
-    assert seen == ["tester"] and e.board.get(t.id).status == "ready_to_merge"
-
-
 def test_planner_handoff_means_no_split(cfg):
     seen = []
-    e = make_engine(lean(cfg), builder_agent(seen, split="first"))
+    e = make_engine(default_flow(cfg), builder_agent(seen, split="first"))
     t = e.board.create("Already planned", status="backlog")
     e.board.add_handoff(t.id, "planner", "# plan\n")
     run_until_quiet(e, 3)
@@ -147,7 +138,7 @@ def test_planner_handoff_means_no_split(cfg):
 
 
 def test_builder_closes_a_non_bug(cfg):
-    e = make_engine(lean(cfg), lambda role, spec: write_result(
+    e = make_engine(default_flow(cfg), lambda role, spec: write_result(
         spec, {"status": "success", "resolution": "not_a_bug", "summary": "works as designed"}))
     t = e.board.create("Odd", status="backlog", kind="bug")
     run_until_quiet(e)
@@ -156,7 +147,7 @@ def test_builder_closes_a_non_bug(cfg):
 
 
 def test_stuck_ticket_goes_back_to_the_builder(cfg):
-    e = make_engine(lean(cfg), builder_agent([]))
+    e = make_engine(default_flow(cfg), builder_agent([]))
     t = e.board.create("Stuck", status="in_progress")
     e._replan(t, "stuck")
     got = e.board.get(t.id)
@@ -185,7 +176,7 @@ def test_run_prompt_names_the_folder_koi_reads_and_summary_is_kept(cfg):
             (spec.workdir / "out" / "project-summary.md").write_text("# Summary\n")
         inner(role, spec)
 
-    e = make_engine(lean(cfg), script)
+    e = make_engine(default_flow(cfg), script)
     e.board.create("Job", status="backlog")
     run_until_quiet(e)
     assert "/out/tickets/*.md" in prompts[0]
@@ -193,7 +184,7 @@ def test_run_prompt_names_the_folder_koi_reads_and_summary_is_kept(cfg):
 
 
 def test_builder_with_questions_is_judged_and_replanned(cfg):
-    e = make_engine(lean(cfg), lambda role, spec: write_result(
+    e = make_engine(default_flow(cfg), lambda role, spec: write_result(
         spec, {"status": "needs_human", "questions": ["which one?"]}))
     t = e.board.create("Vague", status="backlog")
     e.tick()

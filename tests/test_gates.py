@@ -14,14 +14,14 @@ def flow(**stage):
             {"id": "done", "kind": "automatic"}]
 
 
-def test_design_is_lean_with_your_ok_before_the_merge():
-    lean, design = w.preset("lean"), w.preset("design")
+def test_design_is_default_with_your_ok_before_the_merge():
+    default, design = w.preset("default"), w.preset("design")
     assert w.validate(design) == [] and design.name == "design"
     st = design.get("approve")
     assert (st.title, st.kind, st.when, st.on_pass, st.on_fail) == (
         "Your OK", "approve", "design", "ready_to_merge", "in_progress")
     assert design.get("review").on_pass == "approve"
-    assert [i for i in design.ids if i != "approve"] == lean.ids
+    assert [i for i in design.ids if i != "approve"] == default.ids
     assert all(s.kind != "approve" for n in w.PRESETS if n != "design" for s in w.preset(n).stages)
     assert w.lane_label("approve", design) == "Your OK"
 
@@ -73,7 +73,7 @@ def test_the_merge_stage_cannot_be_a_gate():
 def test_workflow_show_and_preset_written_out_keep_the_fields():
     text = cli._workflow_table(w.parse_workflow(flow(when="design", checklist=["Real phone"])))
     assert "ok asks for your OK on design tickets (when: design); checklist:\n  - Real phone" in text
-    assert "asks for your OK" not in cli._workflow_table(w.preset("lean"))
+    assert "asks for your OK" not in cli._workflow_table(w.preset("default"))
     again = w.parse_workflow(_materialize(w.preset("design"), "design"))
     assert w.validate(again) == [] and again.get("approve") == w.preset("design").get("approve")
 

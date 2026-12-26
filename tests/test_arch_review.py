@@ -54,7 +54,7 @@ def test_skip_reason(tickets, changed, why):
     assert got is None if why is None else why in got
 
 
-@pytest.mark.parametrize("name", ["lean", "standard", "solo", "strict", "docs-only", "design"])
+@pytest.mark.parametrize("name", ["default", "standard", "solo", "strict", "docs-only", "design"])
 def test_the_architect_runs_the_review_in_the_first_stage_only(name):
     wf = preset(name)
     assert role_for(review(), wf) == "architect"

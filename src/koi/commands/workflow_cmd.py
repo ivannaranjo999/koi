@@ -13,7 +13,7 @@ from koi.commands import from_file
 
 
 def _workflow_problems(raw) -> tuple[w.Workflow | None, list[str]]:
-    """(workflow, errors) for a project file's `workflow:` value (None = absent = lean)."""
+    """(workflow, errors) for a project file's `workflow:` value (None = absent = default)."""
     try:
         wf = w.parse_workflow(raw)
     except ValueError as e:
@@ -42,11 +42,11 @@ def cmd_workflow_show(args) -> int:
     name = cli._project_name(args)
     present, raw = settings.read_path("project", name, ["workflow"])
     if not present or raw is None:
-        source = "the default (lean; the file has no workflow: key)"
+        source = "default (the file has no workflow: key)"
     elif isinstance(raw, str):
         source = f"the preset {raw}"
     else:
-        source = "a list of stages in the project file"
+        source = "custom (a list of stages in the project file)"
     wf, errors = _workflow_problems(raw if present else None)
     print(f"project {name}: workflow is {source}")
     if wf is not None:
@@ -72,7 +72,7 @@ def cmd_workflow_yaml(args) -> int:
     raw = raw if present else None
     wf, errors = _workflow_problems(raw)
     if wf is not None and not isinstance(raw, list):
-        print(f"project {name}: the stages of the preset {raw or 'lean'}", file=sys.stderr)
+        print(f"project {name}: the stages of the preset {raw or 'default'}", file=sys.stderr)
         raw = mcp_cli._materialize(wf, raw)
     print(yaml.safe_dump(raw, default_flow_style=False, sort_keys=False, allow_unicode=True), end="")
     for e in errors:
@@ -198,7 +198,7 @@ def cmd_workflow_edit(args) -> int:
     name = cli._project_name(args)
     present, raw = settings.read_path("project", name, ["workflow"])
     if not present or raw is None:
-        raw = "lean"
+        raw = "default"
     body = raw + "\n" if isinstance(raw, str) else yaml.safe_dump(raw, default_flow_style=False,
                                                                  sort_keys=False, allow_unicode=True)
     header = (f"# koi workflow: a preset name ({', '.join(w.PRESETS)}) or a list of stages.\n"

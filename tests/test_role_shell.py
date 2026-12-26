@@ -35,8 +35,8 @@ def test_prompt_lists_commands_only_without_the_whole_shell():
     assert user_prompt(*args, commands=None) == user_prompt(*args)
 
 
-def test_lean_review_uses_the_learned_turn_cap():
-    review = next(s for s in preset("lean").stages if s.id == "review")
+def test_default_review_uses_the_learned_turn_cap():
+    review = next(s for s in preset("default").stages if s.id == "review")
     assert review.max_turns is None
 
 

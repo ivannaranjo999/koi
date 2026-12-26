@@ -26,14 +26,14 @@ def _warned(cfg):
 
 
 @pytest.mark.parametrize("name,role,warns", [
-    ("lean", "planner", False),
+    ("default", "planner", False),
     ("standard", "planner", True),
-    ("lean", "builder", True),
-    ("lean", "uiux", True),  # a split part can be for uiux, in no stage's role list
-    ("lean", "resolver", True),  # runs outside stages
-    ("lean", "architect", True),  # the weekly review, in no stage's role list
-    ("lean", "programmer", False),  # the builder builds programmer parts
-    ("lean", "tester", False),  # lean's testing stage only finishes tickets already in it
+    ("default", "builder", True),
+    ("default", "uiux", True),  # a split part can be for uiux, in no stage's role list
+    ("default", "resolver", True),  # runs outside stages
+    ("default", "architect", True),  # the weekly review, in no stage's role list
+    ("default", "programmer", False),  # the builder builds programmer parts
+    ("default", "tester", False),
     ("standard", "builder", False),
     ("strict", "security", True),
     ("solo", "reviewer", False),
@@ -50,8 +50,9 @@ def test_resolver_runs_are_ignored_while_the_resolver_is_off(cfg, tmp_path):
     assert _warned(cfg) == []
 
 
-def test_a_ticket_left_in_an_old_stage_keeps_its_role(cfg, tmp_path):
-    cfg.workflow = preset("lean")
+def test_a_ticket_in_a_stage_nothing_leads_to_keeps_its_role(cfg, tmp_path):
+    cfg.workflow = parse_workflow([{"id": "backlog", "roles": ["builder"], "on_pass": "done"},
+                                   {"id": "testing", "roles": ["tester"]}, {"id": "done", "kind": "automatic"}])
     _bad_runs(cfg, tmp_path, "tester")
     board = Board(cfg.board_dir)
     ticket = board.create("left over", status="testing")

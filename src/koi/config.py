@@ -31,7 +31,7 @@ from koi.questions import MODES as QUESTION_MODES  # noqa: F401  (re-exported)
 from koi.role_defaults import DEFAULT_ROLES, ROLES, RoleConfig, _default_routing  # noqa: F401  (_default_routing: re-exported)
 from koi.run_folders import RunsConfig
 from koi.settings_aliases import fold_raw, git_section
-from koi.workflow import Workflow, preset
+from koi.workflow import Workflow, default_workflow
 
 
 @dataclass
@@ -59,7 +59,7 @@ class Config:
     architecture_review: ArchitectureReviewConfig = field(default_factory=ArchitectureReviewConfig)
     issues: IssuesConfig = field(default_factory=IssuesConfig)
     planner: PlannerConfig = field(default_factory=PlannerConfig)
-    workflow: Workflow = field(default_factory=lambda: preset("lean"))  # the pipeline the engine runs tickets through
+    workflow: Workflow = field(default_factory=default_workflow)  # the pipeline the engine runs tickets through
     tool: str = executors.DEFAULT  # the executor (agent tool) that runs the roles; a stage's `tool` overrides it
     fallback_tool: str = ""  # executor used when the primary's usage gate is closed (empty = off); see koi.fallback
     fallback_stages: list[str] = field(default_factory=list)  # stage ids that may fall back (empty = none)

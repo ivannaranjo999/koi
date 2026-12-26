@@ -211,7 +211,7 @@ def test_a_failure_never_breaks_the_tick(twins, monkeypatch):
 
 
 # ---------------------------------------------------------------- the run and its result
-@pytest.mark.parametrize("name", ["lean", "standard"])
+@pytest.mark.parametrize("name", ["default", "standard"])
 def test_end_to_end_one_cleanup_ticket_names_both_functions(twins, name):
     twins.workflow = preset(name)
     agent = Architect()
@@ -226,7 +226,7 @@ def test_end_to_end_one_cleanup_ticket_names_both_functions(twins, name):
     assert (fix.kind, fix.priority, fix.status, fix.requested_by) == ("chore", 3, "planned", "koi")
     assert "format_time" in fix.body and "time_text" in fix.body and sorted(fix.touches) == ["clock.py", "report.py"]
     assert "review" not in fix.meta and fix.origin != "backlog"
-    assert e.role_for(fix) == ("builder" if name == "lean" else "programmer")  # built, never planned or split again
+    assert e.role_for(fix) == ("builder" if name == "default" else "programmer")  # built, never planned or split again
     assert e.store.get(arch_review.SHA_KEY) == git("rev-parse", "HEAD", cwd=twins.repo).strip()
     assert review.meta.get("branch") is None
 

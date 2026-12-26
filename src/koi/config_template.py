@@ -127,7 +127,7 @@ brain:                       # project brain: short markdown notes agents read f
 telegram:
   chat_ids: []               # your chat id(s); bot token goes in secrets.env as TELEGRAM_BOT_TOKEN
 
-# workflow: standard         # default: lean (builder + diff review); standard = planner to tester pipeline
+# workflow: default          # default (builder + diff review) | design (default, with your OK on design work) | ...
 # sweep:                     # test sweeps while paused (on by default)
 #   enabled: false           # false = never sweep
 # runs:                      # folders of agent runs (transcripts, agent output)

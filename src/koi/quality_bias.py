@@ -8,7 +8,7 @@ from __future__ import annotations
 
 BIASES = ("cost", "balanced", "quality")
 DEFAULT = "quality"
-LIFTED_ROLES = ("builder", "programmer", "reviewer")  # builder: the lean workflow's programmer
+LIFTED_ROLES = ("builder", "programmer", "reviewer")  # builder: the default workflow's programmer
 STRONGEST = "large"
 _SIZES = {"cost": (), "balanced": ("large",), "quality": ("medium", "large")}
 

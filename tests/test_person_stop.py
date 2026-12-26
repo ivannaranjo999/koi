@@ -163,7 +163,7 @@ def test_a_whole_run_of_the_pipeline_stops_nothing(cfg):
 def test_reason_covers_every_way_out():
     def why(status, human=None):
         return person_stop.reason(Ticket(None, {"id": "T-001", "status": status, HUMAN_STATUS: human or status}, ""),
-                                  w.default_workflow())
+                                  w.preset("standard"))
 
     assert why("done") == "the ticket was closed" and why("dropped") == "the ticket was dropped"
     assert why("needs_human") == "the ticket was moved to needs_human"
