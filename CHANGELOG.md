@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Automatic releases no longer wait for the next usage window: when every open ticket only waits for usage or budget (not for you, another ticket or a merge), koi counts as idle and releases the merged work at once (T-151).
 - **Watch live** on the dashboard shows what a run did so far: test results over time (`failing 3 -> 1 -> 0`), turns used of its limit, context size, and the changed files with a small diff preview (T-522).
 - The dashboard's view of a running agent has **Stop** (pauses the ticket) and **Restart** (the same stage starts again, no attempt counted). Both ask first and keep the work so far. An agent that finishes while a person stops it now keeps its result (T-525).
 

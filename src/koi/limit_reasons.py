@@ -20,6 +20,8 @@ LABEL = {"role_limit": "Role limit", "check_slot": "Check slot", "wip_full": "Me
 # Other waits a setting changes; they have no number to count, so they are no limits for `held` and `summary`.
 _WAIT_SETTING = {"usage_slow": "billing.pace", "usage_gate": "billing.pace", "ticket_budget": "billing.per_ticket_usd",
                  "auto_merge_off": "git.auto_merge", "release_wait": "git.release"}
+# Waits that end by themselves when usage or budget is there again: nothing else holds the ticket (T-151).
+WAITS_FOR_TOKENS = frozenset({"usage_gate", "tool_gate"})
 # Limits that keep an agent from starting, strongest first. Within a tier the one that holds most tickets leads.
 # plan_ahead and check_slot come last: the first follows from builds that wait, the second holds no agent.
 _TIER = {"docker_gate": 0, "ai_outage": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,

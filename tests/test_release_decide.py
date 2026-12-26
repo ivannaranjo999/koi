@@ -61,6 +61,14 @@ def test_debounce_waits_then_releases():
     assert decide([RT("T-2", kind="bug")], FIX, R5, {}, settled=False) == Decision("release", "hotfix: T-2 is a bug fix")
 
 
+def test_only_waiting_for_tokens_is_idle():
+    kids = {"T-1": ["T-3"]}
+    d = decide([RT("T-2", parent="T-1")], ["- docs: x"], R5, kids, settled=False, only_tokens=True)
+    assert d == Decision("release", "idle: every open ticket only waits for usage")
+    assert decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, kids, only_tokens=True).action == "wait"
+    assert decide([], [], R5, {}, only_tokens=True).action == "wait"
+
+
 def test_incomplete_ships_with_group_waits():
     d = decide([RT("T-2", ships_pending=["T-3"])], FIX, R5, {})
     assert d.action == "wait" and "T-3" in d.reason
