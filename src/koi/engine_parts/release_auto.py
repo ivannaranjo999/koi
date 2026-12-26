@@ -7,7 +7,7 @@ import json
 import shutil
 from typing import Any, Callable
 
-from koi import gitops, push_text, routines
+from koi import gitops, limit_reasons, push_text, routines
 from koi.board import CLOSED
 from koi.engine_parts.common import _now
 
@@ -39,6 +39,16 @@ class AutoReleaseMixin:
         if newest is None:
             return False, False
         return False, dt.datetime.now(newest.tzinfo) - newest >= dt.timedelta(hours=hours)
+
+    def _only_waits_for_tokens(self) -> bool:
+        """There are open tickets and the scheduler held each one this tick only for usage or budget: not for a person,
+        another ticket or a slot. A ticket without a recorded reason (it runs, merges or starts next) counts as work."""
+        open_ids = {t.id for t in self.board.tickets() if t.status not in (*CLOSED, "split")}
+        held: dict[str, set[str]] = {}
+        for r in self.reasons.all():
+            for tid in r.tickets:
+                held.setdefault(tid, set()).add(r.code)
+        return bool(open_ids) and all(held.get(i) and held[i] <= limit_reasons.WAITS_FOR_TOKENS for i in open_ids)
 
     def _release_inputs(self) -> tuple[list, list[str], dict[str, list[str]], int, str, bool, bool]:
         """(tickets, unreleased changelog lines, open children by parent, commits, work-branch sha, idle,
@@ -115,17 +125,17 @@ class AutoReleaseMixin:
 
         g = self.cfg.git
         tickets, lines, open_children, commits, sha, idle, blocked_long = self._release_inputs()
-        settled = self._release_settled()
+        settled, only_tokens = self._release_settled(), self._only_waits_for_tokens()
         key = hashlib.sha1(json.dumps([[t.id, t.ships_pending, t.parent, t.kind] for t in tickets], default=str).encode()
                            + json.dumps([lines, open_children, commits, sha, g.release, g.release_every,
-                                         g.release_ask_model, idle, blocked_long, settled], sort_keys=True).encode()).hexdigest()
+                                         g.release_ask_model, idle, blocked_long, settled, only_tokens], sort_keys=True).encode()).hexdigest()
         last = self._last_release_decision()
         if key == self.store.get("release_decision_key") and last and "waits_for" in last:  # without: stored by an older koi
             d = release_mod.Decision(last["action"], last["reason"], bool(last.get("blocked")),
                                      tuple(last["waits_for"]))
             return self._apply_max_wait(d), False
         d = release_mod.decide(tickets, lines, release_mod.ReleaseRules(g.release_every), open_children, commits,
-                               idle, blocked_long, settled, g.release_debounce_minutes)
+                               idle, blocked_long, settled, g.release_debounce_minutes, only_tokens)
         data: dict[str, Any] = {"tickets": [f"{t.id} {t.title}" for t in tickets], "lines": lines[:40],
                                 "open_children": open_children, "commits": commits}
         if d.action == "unsure":
