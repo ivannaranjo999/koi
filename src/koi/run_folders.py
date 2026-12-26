@@ -31,7 +31,7 @@ class RunsConfig:
             raise ValueError(f"runs.keep_days must be a whole number of days, 0 = keep forever (got {self.keep_days!r})")
 
 
-def _count(n: int, what: str) -> str:
+def count(n: int, what: str) -> str:
     return f"{n} {what}" + ("" if n == 1 else "s")
 
 
@@ -47,7 +47,7 @@ class Done:
     def text(self) -> str:
         from koi import textfmt
 
-        parts = [_count(n, what) + done for n, what, done in (
+        parts = [count(n, what) + done for n, what, done in (
             (self.deleted, "old run folder", " deleted"), (self.trimmed, "prompt folder", " removed"),
             (self.packed, "transcript", " compressed")) if n]
         out = ", ".join(parts) + f"; freed {textfmt.size_text(self.freed)}" if parts else "nothing to clean up"
@@ -70,13 +70,22 @@ def ended(runs_dir: Path, lookup: Callable[[int], Any]) -> Iterator[tuple[Path, 
         yield d, run
 
 
-def _age_days(run, now: dt.datetime) -> float:
+def age_days(run, now: dt.datetime) -> float:
     """Days since the run ended (since its start when the end is unknown); 0 when no time can be read."""
     try:
         end = dt.datetime.fromisoformat(run["ended_at"] or run["started_at"])
     except (TypeError, ValueError):
         return 0.0
     return (now - (end if end.tzinfo else end.replace(tzinfo=dt.timezone.utc))).total_seconds() / 86400
+
+
+def delete(folder: Path) -> int:
+    """Delete the whole folder of an ended run; its size. OSError when something of it is left."""
+    size = disksize.tree_bytes(folder)
+    mount_copy.discard([folder])
+    if folder.exists():
+        raise OSError("not deleted")
+    return size
 
 
 def clean(runs_dir: Path, runs: dict[int, Any], closed: set[str], keep_days: int, now: dt.datetime,
@@ -89,15 +98,11 @@ def clean(runs_dir: Path, runs: dict[int, Any], closed: set[str], keep_days: int
         if deadline and clock() >= deadline:
             done.stopped = True
             break
-        age = _age_days(run, now)
+        age = age_days(run, now)
         try:
             if 0 < keep_days < age:
-                size = disksize.tree_bytes(folder)
-                mount_copy.discard([folder])
-                if folder.exists():
-                    raise OSError("not deleted")
+                done.freed += delete(folder)
                 done.deleted += 1
-                done.freed += size
             elif run["ticket_id"] in closed:
                 _shrink(folder, age, done)
         except OSError:
@@ -122,7 +127,8 @@ def _shrink(folder: Path, age: float, done: Done) -> None:
             done.freed += max(0, size - streamfile.packed(stream).stat().st_size)
 
 
-def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
+def known(cfg) -> tuple[dict[int, Any], set[str]]:
+    """(runs by id, ids of closed tickets) of a project, read with its own store and board."""
     from koi.board import CLOSED, Board
     from koi.store import Store
 
@@ -133,6 +139,11 @@ def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
             "SELECT id, ticket_id, role, status, started_at, ended_at FROM runs")}
     finally:
         store.db.close()
+    return runs, closed
+
+
+def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
+    runs, closed = known(cfg)
     done = clean(cfg.runs_dir, runs, closed, cfg.runs.keep_days, now or dt.datetime.now(dt.timezone.utc),
                  deadline - STOP_EARLY)
     return done.text()
@@ -149,4 +160,4 @@ def doctor_check(cfg) -> list:
         return []
     keep = f"deleted after {cfg.runs.keep_days} days" if cfg.runs.keep_days > 0 else "kept forever"
     size = textfmt.size_text(disksize.tree_bytes(cfg.runs_dir))
-    return [Check("runs folder", True, f"{size}, {_count(n, 'run')}, {keep} (runs.keep_days)", required=False)]
+    return [Check("runs folder", True, f"{size}, {count(n, 'run')}, {keep} (runs.keep_days)", required=False)]

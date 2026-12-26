@@ -7,11 +7,11 @@ from dataclasses import replace
 
 from koi import config as config_mod, deploy_config, executors, remote_data_config, settings_aliases, settings_models
 from koi.settings_schema import Setting, _default
-from koi.settings_sections import _GLOBAL, _ROLE_FIELDS, _SECRETS, _SECTIONS, RESTART_KEYS
+from koi.settings_sections import _GLOBAL, _ROLE_FIELDS, _SECRETS, _SECTIONS, LIVE_GLOBAL, RESTART_KEYS
 
 
 def _live(s: Setting) -> Setting:
-    if s.scope == "project" and s.key not in RESTART_KEYS:
+    if s.key in LIVE_GLOBAL or (s.scope == "project" and s.key not in RESTART_KEYS):
         return replace(s, restart=False)
     return s
 

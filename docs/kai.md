@@ -184,6 +184,7 @@ did not answer). A browser shows all of these to the page as close code 1006.
 | `~/.koi` (settings, boards, run history) | read and write |
 | `config/secrets.env`, `config/projects/*.env`, editor copies of them (`secrets.env~`) | hidden: reads as empty |
 | `state/config-backups/*.env`, `state/backup-*.tar.gz` (old `.env` files) | hidden: reads as empty |
+| `state/backups/` ([backups](storage.md#backups)) | hidden: an empty folder |
 | every project's repository, at its real path | read-only |
 | `.env` and `.env.*` at the root of a repository | hidden, except `.env.example`, `.env.sample`, `.env.template` |
 | koi's docs, `/opt/koi/docs` | read-only |

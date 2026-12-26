@@ -12,7 +12,7 @@ import datetime as dt
 import json
 import threading
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Callable
 
 from koi import push_text
@@ -30,6 +30,7 @@ class Job:
     every_hours: float = 0.0  # `every`: the interval; `paused`/`idle`: minimum gap between runs (default 1 h)
     max_minutes: float = 10.0
     alongside: bool = False  # on a worker thread, also while agents run; `fn` must not touch the store
+    by_hand: Callable | None = None  # used instead of `fn` when a person starts the job
     tokens: bool = False  # uses a few AI tokens: not started while koi is paused or waits for usage
 
     def __post_init__(self) -> None:
@@ -105,6 +106,25 @@ def _run_cleanup(engine, deadline) -> str:
 
 register(Job("run_cleanup", "Clean up old run folders", "every", _run_cleanup, every_hours=24, max_minutes=30,
              alongside=True))
+
+
+def _home_cleanup(engine, deadline) -> str:
+    from koi import home_cleanup
+
+    return home_cleanup.job(engine.cfg, deadline)
+
+
+register(Job("home_cleanup", "Clean up ~/.koi and Docker", "every", _home_cleanup, every_hours=24, max_minutes=10))
+
+
+def _backup(engine, deadline, by_hand: bool = False) -> str:
+    from koi import home_backup
+
+    return home_backup.job(by_hand)
+
+
+register(Job("backup", "Back up settings, boards and brains", "every", _backup, every_hours=24, max_minutes=10,
+             alongside=True, by_hand=lambda engine, deadline: _backup(engine, deadline, by_hand=True)))
 
 
 # ------------------------------------------------------------------ state
@@ -282,7 +302,7 @@ def run_now(engine, name: str, now: dt.datetime | None = None) -> str:
         raise ValueError("an agent run is active in this project; this job never runs alongside agents")
     if _any_running(engine, now):
         raise ValueError("another job is already running in this project")
-    return _run(engine, job, now)
+    return _run(engine, replace(job, fn=job.by_hand or job.fn), now)
 
 
 def status(engine, now: dt.datetime | None = None) -> list[dict]:

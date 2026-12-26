@@ -11,6 +11,7 @@ import yaml
 
 from koi import config as config_mod, paths, projects, settings, settings_aliases
 from koi.settings import RESET
+from koi.settings_sections import LIVE_GLOBAL
 
 SECTION_CLASSES = {
     "billing": config_mod.BillingConfig, "runner": config_mod.RunnerConfig, "limits": config_mod.LimitsConfig,
@@ -94,8 +95,8 @@ def test_registry_is_well_formed():
     for s in settings.REGISTRY.values():
         assert s.scope in settings.SCOPES and s.type in settings.TYPES and s.group in settings.GROUPS, s
         assert s.help
-        # project settings apply live, except repo and runner.kind; global settings and secrets need a restart
-        assert s.restart == (s.scope != "project" or s.key in settings.RESTART_KEYS), s.key
+        # project settings apply live, except repo and runner.kind; global settings (but those a job reads) and secrets need a restart
+        assert s.restart == (s.scope != "project" and s.key not in LIVE_GLOBAL or s.key in settings.RESTART_KEYS), s.key
         if s.type == "enum":
             assert s.choices and (s.default in s.choices)
     with pytest.raises(dataclasses.FrozenInstanceError):

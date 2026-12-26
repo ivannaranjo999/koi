@@ -20,7 +20,7 @@ and never appear in error messages.
 
 A running koi re-reads a project's file when it changes (Engine.reload_config), so project settings apply
 live (`restart=False`). Machine-wide settings, secrets, `project.repo` and `runner.kind` are fixed at start
-(`restart=True`): a change applies the next time koi starts.
+(`restart=True`): a change applies the next time koi starts, except LIVE_GLOBAL, which jobs read when they run.
 
 `python3 -m koi.settings --markdown` prints the settings table that docs/settings.md embeds.
 """
