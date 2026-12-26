@@ -78,6 +78,9 @@ Long waits mean the ticket needed a free slot or an answer, long runs a faster a
 wait, and shows `-` when a time was not stored. `koi show T-3 --full` prints the same steps.
 
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
+For a run in a Docker container the header also shows what the container uses now, e.g. `CPU 103% · 1.2 of 4 GiB`: 100% is one
+full core, so more is normal while tests run, and the second memory number is the limit (`runner.memory`). koi asks Docker every
+10 seconds or so. Nothing is shown for a local run, after the run, or when the last reading is older than a minute.
 What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
 
 Above the sentences stands what the run did so far, also without AI:

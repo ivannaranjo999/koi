@@ -85,14 +85,15 @@ class DockerRunner:
     def start(self, spec: RunSpec) -> str:
         write_script(spec, ROOT, start_app=True)
         job = containers.run_job(spec.run_id)
-        name = containers.container_name("koi-run-", self.owner, str(spec.run_id))
+        name = containers.container_name(containers.RUN_PREFIX, self.owner, str(spec.run_id))
         mounts: list[str] = []
         for host, rel in spec.auth_files:  # the tool's own login file, read-only; parent made here so Docker doesn't (as root)
             (spec.workdir / "home" / rel).parent.mkdir(parents=True, exist_ok=True)
             mounts += ["-v", f"{host}:{ROOT}/home/{rel}:ro"]
         mounts += _data_args(spec)
         args = [
-            "--label", "koi.run=1", "--label", f"koi.ticket={spec.ticket_id}", *containers.labels(self.owner, job),
+            "--label", containers.RUN_LABEL, "--label", f"koi.ticket={spec.ticket_id}",
+            *containers.labels(self.owner, job),
             "--user", f"{os.getuid()}:{os.getgid()}",
             "-v", f"{spec.workdir}:{ROOT}",
             "-w", f"{ROOT}/repo",

@@ -38,7 +38,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/drops.py` | `DropsMixin`: turns the branch of a dropped ticket into the tag `dropped/T-x`; the rules are in `dropped.py`, drop, undrop and `--without` in `drop_ops.py` |
 | `engine_parts/person_stops.py` | `PersonStopsMixin`: stops the work on a ticket a person closed, paused or moved away; the rules are in `person_stop.py` (field `human_status`) |
 | `engine_parts/builder.py` | `BuilderMixin`: what happens after a lean builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
-| `runners/containers.py` | container names, ownership labels and removal of leftover containers (no engine import) |
+| `runners/containers.py` | container names (`RUN_PREFIX`), labels (`RUN_LABEL`, ownership), removal of leftover containers, and CPU and memory of running ones (`stats`) (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
 | `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |
@@ -51,6 +51,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `idea_skips.py` | the ideas koi did not file: one event per pass, the count in the digest |
 | `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
 | `run_signals.py` | what a run did so far, from the feed: changed files with a diff preview, test results over time, turns and context, and their texts (pure) |
+| `run_load.py` | CPU and memory of the running agent containers, read from Docker on a thread and given to the dashboard through state.json (`run_load`) |
 | `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
 | `run_redact.py` | hides secrets in text of a run that koi copies to the board or the next agent: known values, and what looks like an env dump |
 | `pacing.py` | the pacing limits of the session and the week, where a paused window goes on again (`billing.pace_resume_margin`) and `PaceHold`, the windows koi waits for |

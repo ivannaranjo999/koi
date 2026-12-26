@@ -1,6 +1,6 @@
 """Docker infrastructure health: tell "Docker cannot start containers" from a ticket's own failure (no AI).
 
-Standard library only. Every subprocess call goes through an injectable `run` (default: `subprocess.run`,
+No engine import. Every subprocess call goes through an injectable `run` (default: `subprocess.run`,
 looked up at call time) so tests never call Docker. The machine-wide gate (one Docker per machine, shared by
 all projects) lives in `paths.runner_gate_json()`."""
 
@@ -16,9 +16,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from koi import paths
+from koi.runners import containers
 
 KINDS = ("daemon_down", "network", "image_missing", "no_space", "permission", "cgroup", "runtime")
-PREFIXES = ("koi-run-", "koi-verify-", "koi-probe-")
+PREFIXES = (containers.RUN_PREFIX, "koi-verify-", "koi-probe-")
 BACKOFF_MINUTES = (1, 2, 4, 8, 15)
 
 
