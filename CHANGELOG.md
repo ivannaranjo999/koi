@@ -1,16 +1,18 @@
 # Changelog
 
 ## Unreleased
+
+## v0.13.15 (2026-12-26)
 - Automatic releases no longer wait for the next usage window: when every open ticket only waits for usage or budget (not for you, another ticket or a merge), koi counts as idle and releases the merged work at once (T-151).
 - The dashboard has a **Pond** page: every running agent of all projects side by side, each a little koi with its role, ticket, phase, time, cost, progress and warnings; a click opens its live feed (T-526).
 - koi warns when a running agent may be stuck: the same command again and again, many failed steps, refused tool calls, no output for 10 minutes or no file change for 20 (`limits.warn_quiet_min`, `limits.warn_no_change_min`, 0 = off). **Watch live** shows it as a badge, `koi status` as a word after the ticket, and you get one message per run and kind. koi never stops the agent for it (T-523).
 - **Watch live** on the dashboard shows what a run did so far: test results over time (`failing 3 -> 1 -> 0`), turns used of its limit, context size, and the changed files with a small diff preview (T-522).
 - The dashboard's view of a running agent has **Stop** (pauses the ticket) and **Restart** (the same stage starts again, no attempt counted). Both ask first and keep the work so far. An agent that finishes while a person stops it now keeps its result (T-525).
+- The run view of the dashboard (**Watch live**) shows the CPU and memory a running agent's Docker container uses, e.g. `CPU 103% · 1.2 of 4 GiB` (T-524).
 
 ## v0.13.14 (2026-12-26)
 
 - koi no longer stands still while it tests a release (often 4 to 9 minutes): the tests run in the background, so kAI opens, agents start and stop, and requests from the dashboard and Telegram are answered at once. Only merges wait, so that what was tested is what is released. While koi is busy with another step, the kAI panel says with what.
-- The run view of the dashboard (**Watch live**) shows the CPU and memory a running agent's Docker container uses, e.g. `CPU 103% · 1.2 of 4 GiB` (T-524).
 
 ## v0.13.13 (2026-12-26)
 - `koi show T-x --full` and the Runs section of the dashboard's ticket view show where a ticket's time went: every run (with `try 2` for a repeated role), merge and wait in order with its duration, and how long koi worked and waited in total (T-520).
