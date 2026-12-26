@@ -5,7 +5,7 @@ import datetime as dt
 import json
 from dataclasses import dataclass, field
 
-from koi import needs, pause as pause_mod, queue, queue_places, times
+from koi import idea_skips, needs, pause as pause_mod, queue, queue_places, times
 from koi.engine import active_statuses
 from koi.views import chat, usage as usage_view
 
@@ -30,6 +30,7 @@ class Digest:
     usage_known: bool = False
     routines: list[dict] = field(default_factory=list)  # {name, chip}: overdue, never ran or failing
     ideas: list[dict] = field(default_factory=list)  # {ticket, text}: ideas koi filed in the period
+    ideas_skipped: str = ""  # sentence with the count of ideas not filed in the period
     alive: bool = True
     paused: dict | None = None  # `pause.pause_state`
     running: int = 0  # AI agents that run now
@@ -113,6 +114,7 @@ def build(cfg, store, board, *, now: dt.datetime | None = None, usage=None, sinc
     d.routines = attention_routines(cfg, store, board, now)
     from koi import autoideas
     d.ideas = autoideas.filed_ideas(store, since.isoformat())
+    d.ideas_skipped = idea_skips.since(store, since)
     return d
 
 
@@ -188,5 +190,7 @@ def render(d: Digest, unicode: bool = True) -> str:
         L.append(f"ideas filed {len(d.ideas)}:")
         L += chat.capped([[f"  {i['ticket'] or '-'}: {_short(times.localize(i['text']))}"] for i in d.ideas],
                          cap=MAX_ITEMS)
+    if d.ideas_skipped:
+        L.append(d.ideas_skipped)
     text = "\n".join(L)[:3400]
     return text if unicode else text.replace(" · ", ", ")
