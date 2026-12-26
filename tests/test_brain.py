@@ -78,6 +78,15 @@ def test_check_note_requires_a_wikilink_except_log_and_decisions():
         assert brain.check_note(name, note(link=False), 60) is None
 
 
+def test_append_only_names():
+    for stem in ("Log 2026-11", "Decisions 2026-12", "Decisions 2026-12 part 2"):
+        assert brain.is_archive(stem) and brain.is_append_only(stem)
+    for stem in ("Log", "Decisions"):
+        assert brain.is_append_only(stem) and not brain.is_archive(stem)
+    for stem in ("Map", "Map - Log 2026-11", "Brief"):
+        assert not brain.is_append_only(stem)
+
+
 def test_size_warning_over_80_percent():
     assert not brain.size_warning("a\n" * 48, 60)
     assert brain.size_warning("a\n" * 49, 60)

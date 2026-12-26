@@ -228,6 +228,28 @@ def test_decisions_archive_skipped():
     assert autoideas.brain_findings(names, [f"{n}: [[Nope]]" for n in names], []) == []
 
 
+def test_full_decisions_archives_are_no_idea_and_no_warning(cfg):
+    """koi fills archive pages close to the limit: that is no finding, and nobody could fix it (T-449).
+    A normal note near its limit still gets its warning."""
+    e = eng(cfg)
+    bd = cfg.brain_dir
+    bd.mkdir(parents=True, exist_ok=True)
+    (bd / "Decisions.md").write_text("# Decisions\n\n" + "".join(f"- 2026-12-01 T-{i}: d\n" for i in range(150)))
+    brainsplit.archive(bd, "Decisions.md", cfg.brain.max_note_lines, "2026-12-26")
+    full = [f.stem for f in bd.glob("Decisions 2026-12*.md")
+            if brain_rules.size_warning(f.read_text(), cfg.brain.max_note_lines)]
+    assert "Decisions 2026-12" in full
+    e._scan_ideas()
+    assert ideas(e) == []
+    ops._brain_warnings(cfg, e.store, "T-1")
+    warned = [r[0] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'brain_warning'")]
+    assert not any("Decisions 2026-12" in w for w in warned)
+    (bd / "Map.md").write_text("x\n" * 55)
+    ops._brain_warnings(cfg, e.store, "T-1")
+    warned = [r[0] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'brain_warning'")]
+    assert "Map is near" in warned[-1]
+
+
 def test_log_archive_skipped():
     assert autoideas.brain_findings(["Log 2026-11"], ["Log 2026-11: [[Nope]]"], []) == []
     out = autoideas.brain_findings(["Log 2026-11", "Map - Engine"], ["Log 2026-11: [[Nope]]"], [])
