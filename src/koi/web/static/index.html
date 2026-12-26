@@ -25,6 +25,7 @@
     <button id="stopall" type="button" class="danger" title="Stop every running agent and pause all projects">Stop all</button>
     <button id="phoneBtn" type="button" aria-haspopup="dialog" aria-controls="phoneDlg">Phone <span id="lan" class="pill lanbadge" hidden></span></button>
     <a class="btn" id="boardBtn" href="#/board" data-place="board">Board</a>
+    <a class="btn" id="pondBtn" href="#/pond" data-place="pond">Pond</a>
   <button id="kaiBtn" class="ghost kaibtn" type="button" aria-expanded="false" aria-controls="kaiPanel" aria-keyshortcuts="Control+Shift+K" title="kAI, the koi assistant (Ctrl+Shift+K)" data-v="__KOI_VERSION__">kAI</button>
     <button id="themeBtn" class="themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg><span class="tlabel">Switch between light and dark</span></button>
     <button id="moreBtn" type="button" aria-haspopup="dialog" aria-controls="barSheet" aria-label="More controls"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="2.5" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13.5" cy="8" r="1.5"/></svg></button>
@@ -108,12 +109,18 @@
 
       <p id="homeEmpty" class="card homeempty" hidden></p>
       <div id="homeCols" class="homecols">
-        <section class="card" aria-labelledby="now-h"><h2 id="now-h">Now</h2><ul id="nowList" class="homelist"></ul></section>
+        <section class="card" aria-labelledby="now-h"><h2 id="now-h">Now</h2><ul id="nowList" class="homelist"></ul><a class="more" href="#/pond">See all agents in the pond</a></section>
         <section class="card" aria-labelledby="next-h"><h2 id="next-h">Next</h2><ol id="nextList" class="homelist"></ol><a class="more" href="#/board/queue">See the whole queue</a></section>
         <section class="card" aria-labelledby="done-h"><h2 id="done-h">Done today</h2><ul id="doneList" class="homelist"></ul></section>
       </div>
     </div>
   </div>
+
+  <section id="pond" class="pond" aria-labelledby="placeH" hidden>
+    <p id="pondSay" class="muted small" role="status"></p>
+    <ul id="pondList" class="pondgrid"></ul>
+    <div id="pondEmpty" class="card pondempty" hidden></div>
+  </section>
 
   <section id="places">
     <div class="card" style="margin-top:20px" id="projPanel" hidden>
