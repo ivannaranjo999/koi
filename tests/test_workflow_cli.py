@@ -56,11 +56,20 @@ def _stage_list(text=None):
     )
 
 
-def test_show_default_is_standard(proj, capsys):
+def test_show_without_a_workflow_key_is_default(proj, capsys):
     assert _wf("show") == 0
     out = capsys.readouterr().out
-    assert "the default" in out and "validation: ok" in out
+    assert "workflow is default (the file has no workflow: key)" in out and "validation: ok" in out
     assert "in_progress" in out and "ROLES" in out
+
+
+def test_show_calls_a_stage_list_custom(proj, tmp_path, capsys):
+    f = tmp_path / "wf.yaml"
+    f.write_text("- {id: in_progress, roles: [builder]}\n- {id: done, kind: automatic}\n")
+    assert _wf("set", "--from", str(f)) == 0
+    capsys.readouterr()
+    assert _wf("show") == 0
+    assert "workflow is custom (a list of stages in the project file)" in capsys.readouterr().out
 
 
 def test_show_names_a_preset_and_lists_stages(proj, capsys):
@@ -117,13 +126,13 @@ def test_removing_an_occupied_stage_needs_move_to_and_changes_nothing(proj, caps
 
 def test_move_to_moves_tickets_with_a_log_line(proj, capsys):
     b = board_mod.Board.for_config(proj)
-    t = b.create("Work", status="testing")
+    t = b.create("Work", status="review")
     assert _wf("preset", "solo", "--move-to", "in_progress") == 0
     out = capsys.readouterr().out
     assert f"moved {t.id} to in_progress" in out
     moved = board_mod.Board.for_config(config_mod.load(proj.name)).get(t.id)
     assert moved.status == "in_progress"
-    assert "workflow change" in moved.body and "testing removed" in moved.body
+    assert "workflow change" in moved.body and "review removed" in moved.body
     assert yaml.safe_load(_text(proj))["workflow"] == "solo"
 
 
@@ -150,7 +159,7 @@ def test_running_ticket_in_a_removed_stage_refuses(proj):
 
 def test_paused_ticket_returning_to_a_removed_stage_follows_the_move(proj, capsys):
     b = board_mod.Board.for_config(proj)
-    t = b.create("Work", status="paused", return_to="testing")
+    t = b.create("Work", status="paused", return_to="review")
     assert _wf("preset", "solo", "--move-to", "in_progress") == 0
     got = board_mod.Board.for_config(config_mod.load(proj.name)).get(t.id)
     assert got.status == "paused" and got.meta["return_to"] == "in_progress"

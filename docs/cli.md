@@ -118,7 +118,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 |---|---|
 | `koi project ls` · `new NAME --idea "…"` · `add PATH` | Projects. `new` creates a git repo under `projects_root`; `add` sets up an existing repo with short questions, without kAI (same flags as `koi init`). Both ask which AI tool the project uses; `--tool`, `--local-model`, `--local-url` and `--yes` work as for `koi init`. |
 | `koi config` · `get\|set\|unset KEY [VALUE]` · `ls [-a] [--group G] [--place P]` · `edit [FILE]` · `path` | Show and change settings safely; `ls` lists what differs from the default (set by you or detected, or required and missing) grouped by [place](settings.md#the-six-places), with the number of hidden defaults; `-a` (every row, with when it applies), `--group` and `--place` show all their rows (an interactive menu without arguments; see [settings](settings.md)) |
-| `koi workflow show [--yaml]` · `set --from FILE` · `edit` · `preset standard\|lean\|solo\|strict\|docs-only\|design` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Without an editor: `koi workflow show --yaml > wf.yaml`, change the file, `koi workflow set --from wf.yaml` (`-` = standard input). An invalid workflow or a role that does not exist changes nothing and exits 1 with the list of errors. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
+| `koi workflow show [--yaml]` · `set --from FILE` · `edit` · `preset default\|design\|standard\|solo\|strict\|docs-only` `[--move-to STAGE]` | The project's pipeline: print its stages and whether they are valid; edit it in `$EDITOR` (saved only when valid); or switch to a preset. Without an editor: `koi workflow show --yaml > wf.yaml`, change the file, `koi workflow set --from wf.yaml` (`-` = standard input). An invalid workflow or a role that does not exist changes nothing and exits 1 with the list of errors. Removing a stage that has tickets needs `--move-to STAGE` (the tickets move, each with a log line; nothing is deleted); refused while the engine runs one of them. |
 | `koi role ls` · `show NAME` · `set NAME --from FILE` · `edit NAME` · `diff NAME` · `reset NAME [--yes]` | Per-project role prompts: list built-in, override and custom roles, print the text in use (its source goes to stderr), replace it with a file (`-` = standard input; not empty, at most 200,000 characters), edit one in `$EDITOR` (copies the built-in first), show its diff, or reset it ([roles](roles.md)) |
 | `koi rule ls` · `add NAME TEXT` · `edit NAME TEXT` · `rm NAME` | The project's house rules: every agent reads them, the reviewer sends back a change that breaks one ([house rules](roles.md#house-rules)) |
 | `koi mcp ls\|add\|edit\|rm\|enable\|disable\|assign\|import` | The MCP servers agents may use ([settings](settings.md)) |
@@ -141,7 +141,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 
 `koi cost --overhead` shows a table per pipeline: tickets, $/ticket, runs/ticket, bounces, docs bounces, replans (averages per ticket) and reverts (total).
 
-- A ticket records its `pipeline` (the workflow name, `custom` for a stage list) at its first run and keeps it. Tickets without the label count as `standard (unlabelled)`.
+- A ticket records its `pipeline` (the workflow name, `custom` for a stage list) at its first run and keeps it, also when that name no longer exists. Tickets without the label count as `unlabelled`.
 - Only `done` tickets with a run in the period count, with the cost of all their runs. A split parent and its parts are one ticket, in the parent's pipeline.
 - A revert is a commit on the work branch whose subject starts with `Revert "T-xxx` (what `git revert` writes). If the repo or branch cannot be read, reverts show `n/a`.
 
@@ -151,7 +151,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 
 - The first part counts the planner runs in the period: how many had a question, and how many of those made the ticket wait for you.
 - The averages compare tickets first planned before koi recorded planner questions with those planned since, over all time (`n/a` when there are none). Tickets still in progress count with what happened to them so far, so the second number can still rise.
-- Only the `planner` role counts, not the `lean` workflow's builder. Before the first such plan the line says `no plans yet`.
+- Only the `planner` role counts, not the `default` workflow's builder. Before the first such plan the line says `no plans yet`.
 
 ### System
 

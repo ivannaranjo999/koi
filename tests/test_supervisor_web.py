@@ -47,7 +47,7 @@ HIGH = LOW.replace("10% used · resets 3pm", "95% used · resets 3pm")
 
 
 def standard(name):
-    """These tests drive the planner -> tester pipeline, not the default lean one."""
+    """These tests drive the planner -> tester pipeline, not the default one."""
     with paths.project_config(name).open("a") as f:
         f.write("workflow: standard\n")
 

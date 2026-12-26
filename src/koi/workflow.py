@@ -21,7 +21,7 @@ MODELS = ("auto", "small", "medium", "large")
 END = "done"
 NEEDS_HUMAN = "needs_human"
 APPROVE_NEVER = ("ready_to_merge", "split", END, NEEDS_HUMAN, "paused", "dropped")  # statuses the engine acts on by id
-PRESETS = ("standard", "lean", "solo", "strict", "docs-only", "design")
+PRESETS = ("default", "design", "standard", "solo", "strict", "docs-only")
 
 
 # The one set of names for where a ticket IS: id -> (label, one-line description). Used by the board API,
@@ -107,7 +107,21 @@ def _s(id: str, title: str, kind: str, roles: list[str], on_pass: str, on_fail: 
 
 
 def default_workflow() -> Workflow:
-    """The `standard` preset and the built-in stage for each role: backlog → planned → in_progress → review → testing → ready_to_merge → done."""
+    """The `default` preset: one `builder` session from idea to checked branch, a cheap diff-only review, merge.
+    An idea goes from backlog straight to review; `planned` and `in_progress` are for split parts and rework."""
+    return Workflow([
+        _s("backlog", "Ideas", "agent", ["builder"], "review"),
+        _s("planned", "Ready", "automatic", [], "in_progress"),
+        _s("in_progress", "Building", "agent", ["builder"], "review"),
+        _s("review", "Review", "agent", ["reviewer", "diffreview"], "ready_to_merge", "in_progress",
+           model="small"),  # no max_turns: the learned cap applies
+        _s("ready_to_merge", "Merging", "human", [], END, "in_progress"),
+        _s(END, "Done", "automatic", [], END),
+    ], "default")
+
+
+def _standard() -> Workflow:
+    """The `standard` preset, which `strict` extends: a planner, a programmer, a reviewer and a tester in turn."""
     return Workflow([
         _s("backlog", "Ideas", "agent", ["planner"], "planned"),
         _s("planned", "Ready", "automatic", [], "in_progress"),
@@ -119,23 +133,9 @@ def default_workflow() -> Workflow:
     ], "standard")
 
 
-def _lean() -> Workflow:
-    """One `builder` session from idea to checked branch, a cheap diff-only review, merge. No new ticket reaches
-    `testing`: it is kept so tickets already there when a project switches presets can finish."""
-    wf = default_workflow()
-    st = {s.id: s for s in wf.stages}
-    st["backlog"].roles, st["backlog"].on_pass = ["builder"], "review"
-    st["in_progress"].roles = ["builder"]
-    review = st["review"]
-    review.roles, review.model = ["reviewer", "diffreview"], "small"  # no max_turns: the learned cap applies
-    review.on_pass = "ready_to_merge"
-    wf.name = "lean"
-    return wf
-
-
 def _design() -> Workflow:
-    """`lean`, and design work (a uiux ticket, or one with screenshots) waits for a person's OK before it merges."""
-    wf = _lean()
+    """`default`, and design work (a uiux ticket, or one with screenshots) waits for a person's OK before it merges."""
+    wf = default_workflow()
     i = wf.ids.index("review")
     wf.stages[i].on_pass = "approve"
     wf.stages.insert(i + 1, _s("approve", "Your OK", "approve", [], "ready_to_merge", "in_progress", when="design"))
@@ -144,12 +144,12 @@ def _design() -> Workflow:
 
 
 def preset(name: str) -> Workflow:
-    if name == "standard":
+    if name == "default":
         return default_workflow()
-    if name == "lean":
-        return _lean()
     if name == "design":
         return _design()
+    if name == "standard":
+        return _standard()
     if name == "solo":
         return Workflow([
             _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
@@ -157,7 +157,7 @@ def preset(name: str) -> Workflow:
             _s(END, "Done", "automatic", [], END),
         ], name)
     if name == "strict":
-        wf = default_workflow()
+        wf = _standard()
         wf.name = name
         i = wf.ids.index("review")
         wf.stages[i].on_pass = "security"
@@ -174,14 +174,14 @@ def preset(name: str) -> Workflow:
 
 
 def parse_workflow(raw: Any) -> Workflow:
-    """Config value → Workflow. None (no `workflow:`) → lean; a string → preset; a list → stage dicts.
+    """Config value → Workflow. None (no `workflow:`) → default; a string → preset; a list → stage dicts.
 
     In a list, a missing `on_pass` points to the next stage (the last one: done), a missing `on_fail`
     to needs_human (an approve stage: to in_progress), `kind` defaults to agent. Raises ValueError for a wrongly shaped value;
     call validate() for the structural checks.
     """
     if raw is None:
-        return preset("lean")
+        return default_workflow()
     if isinstance(raw, str):
         return preset(raw)
     if not isinstance(raw, list):
@@ -334,7 +334,7 @@ def validate(wf: Workflow, servers: dict | None = None, skills: Any = None) -> l
     nxt = {s.id: [t for t in (s.on_pass, s.on_fail) if t in ids] if s.id != END else [] for s in wf.stages}
     reach = reachable(wf, [wf.stages[0].id])
     if wf.stages[0].roles[:1] == ["builder"]:
-        reach.update(("planned", "testing"))  # lean: split parts land in planned; testing only finishes old tickets
+        reach.add("planned")  # the split parts of a builder land there
     for s in wf.stages:
         if s.id not in reach:
             errs.append(f"stage {s.id!r} is not reachable from the first stage {wf.stages[0].id!r}")

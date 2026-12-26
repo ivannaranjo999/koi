@@ -110,11 +110,11 @@ def test_builder_cannot_widen_a_plan_by_listing_what_it_changed(cfg):
 
 
 def unplanned(cfg, runs, status="backlog", **meta):
-    """A ticket no planner named files for, built by the lean builder."""
+    """A ticket no planner named files for, built by the builder."""
     (cfg.repo / "old.py").write_text(OLD)
     git("add", ".", cwd=cfg.repo)
     git("commit", "-q", "-m", "old", cwd=cfg.repo)
-    cfg.workflow = preset("lean")
+    cfg.workflow = preset("default")
     e = make_engine(cfg, agent(runs))
     t = e.board.create("Job", status=status, **meta)
     run_until_quiet(e)

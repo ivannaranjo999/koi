@@ -17,7 +17,7 @@ class RoleConfig:
 
 DEFAULT_ROLES: dict[str, RoleConfig] = {
     "planner": RoleConfig("auto", 1, 40, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]),
-    # the lean preset's one session from idea to checked branch
+    # the default workflow's one session from idea to checked branch
     "builder": RoleConfig("auto", 2, 60, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
     "programmer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
     "uiux": RoleConfig("auto", 1, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),

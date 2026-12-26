@@ -136,7 +136,7 @@ def make_config(folder: Path, repo: Path) -> Config:
     c.sweep.enabled = False  # sweeps and the solo lane are on by default; tests opt in
     c.lane.solo = False
     c.jobs.disabled = ["tool_update", "image_refresh", "run_cleanup", "home_cleanup", "backup"]  # due on a first tick, on a thread: the running list would depend on timing
-    c.workflow = preset("standard")  # the default is lean; tests of other presets set their own
+    c.workflow = preset("standard")  # most engine tests drive planner to tester; the others set their own
     return c
 
 

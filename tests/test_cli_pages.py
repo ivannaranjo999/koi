@@ -96,7 +96,7 @@ def test_workflow_yaml_is_the_same_workflow_when_set_again(proj, monkeypatch, ca
 
 @pytest.mark.parametrize("argv", [
     ["workflow", "set"], ["workflow", "show", "--from", "x"], ["workflow", "set", "--from", "x", "--yaml"],
-    ["workflow", "set", "lean", "--from", "x"], ["role", "set", "tester"], ["role", "set"], ["role", "show"],
+    ["workflow", "set", "default", "--from", "x"], ["role", "set", "tester"], ["role", "set"], ["role", "show"],
     ["role", "show", "tester", "--from", "x"]])
 def test_wrong_flags_are_usage_errors(proj, argv):
     with pytest.raises(SystemExit) as e:
@@ -185,7 +185,7 @@ def test_show_release_lists_what_waits(proj, capsys):
 # ------------------------------------------------------------------ the whole table
 @pytest.mark.parametrize("command", """config ls|config get tick_seconds|config set tick_seconds 5|config unset tick_seconds
 config set runner.mounts []|skill ls|skill assign tester --clear|todo apply DATA A1|todo done DATA A1|dash --lan|dash --no-lan
-dash pair|dash devices|dash revoke x|workflow show|workflow preset lean|workflow edit --stage in_progress --tool codex
+dash pair|dash devices|dash revoke x|workflow show|workflow preset default|workflow edit --stage in_progress --tool codex
 role ls|role diff tester|role reset tester|mcp ls|mcp add x|mcp edit x|mcp rm x|mcp enable x|mcp disable x
 mcp assign in_progress x --approve|mcp test x|mcp status|models|cost --overhead|digest|release|job ls|job show selfcheck
 job run selfcheck""".replace("\n", "|").split("|"))

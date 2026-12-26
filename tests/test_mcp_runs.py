@@ -29,7 +29,7 @@ def _spec(tmp_path, **kw):
 
 def _stage_cfg(cfg, uses, tool=None):
     cfg.mcp.servers = dict(SERVERS)
-    wf = w.default_workflow()
+    wf = w.preset("standard")
     wf.get("planned").mcp = uses
     if tool:
         wf.get("planned").tool = tool

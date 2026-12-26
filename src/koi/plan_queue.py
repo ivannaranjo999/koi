@@ -13,7 +13,7 @@ def plan_queue(tickets: list, planning_ids: set[str] | frozenset[str], plan_ahea
     being planned right now. Re-plans (`replans` > 0, a branch, or planner questions) are never limited or counted.
     `blocked` planned tickets wait for a file (`same_files.planning_credit`) and do not count as planned ahead.
     Fresh priority 1/2 tickets are always allowed, even when the queue is full.
-    A workflow whose Ideas stage runs the builder (lean) plans and builds in one run: nothing waits.
+    A workflow whose Ideas stage runs the builder plans and builds in one run: nothing waits.
     Returns (allowed, waiting), both ordered by (priority, number)."""
     status = {t.id: t.status for t in tickets}
 

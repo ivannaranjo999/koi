@@ -16,8 +16,9 @@ def _ok():
 
 
 def test_default_ids_match_board_statuses():
-    ids = w.default_workflow().ids
-    assert ids == [s for s in board.STATUSES if s not in ("needs_human", "paused", "split", "dropped")]
+    stages = [s for s in board.STATUSES if s not in ("needs_human", "paused", "split", "dropped")]
+    assert w.preset("standard").ids == stages
+    assert w.default_workflow().ids == [s for s in stages if s != "testing"]
 
 
 @pytest.mark.parametrize("name", w.PRESETS)
@@ -33,6 +34,15 @@ def test_preset_shapes():
     assert s.ids[s.ids.index("review") + 1] == "security" and s.get("review").on_pass == "security"
     with pytest.raises(ValueError):
         w.preset("nope")
+
+
+def test_only_planned_may_be_unreachable_with_a_builder_first():
+    """Split parts land in `planned`; any other stage nothing leads to is a mistake."""
+    flow = [dict(id="backlog", roles=["builder"], on_pass="done"), dict(id="planned", kind="automatic", on_pass="done"),
+            dict(id="done", kind="automatic")]
+    assert w.validate(_stages(*flow)) == []
+    flow.insert(2, dict(id="testing", roles=["tester"], on_pass="done"))
+    assert w.validate(_stages(*flow)) == ["stage 'testing' is not reachable from the first stage 'backlog'"]
 
 
 def test_absent_is_default():
@@ -118,7 +128,7 @@ def test_stage_tool_must_be_a_name():
 
 
 def test_depth_counts_from_planned_on():
-    wf = w.default_workflow()
+    wf = w.preset("standard")
     assert [wf.depth(i) for i in ["backlog", "planned", "in_progress", "review", "testing", "ready_to_merge"]] \
         == [0, 0, 1, 2, 3, 4]
     assert wf.depth("needs_human") == 0  # not a workflow status

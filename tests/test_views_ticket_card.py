@@ -51,7 +51,7 @@ def narrow(request, monkeypatch):
 @pytest.mark.parametrize("status, stage, row", [
     ("backlog", "> plan   build", "no reason yet"), ("planned", "+ plan   > build", "no reason yet"),
     ("in_progress", "+ plan   > build", "no reason yet"), ("review", "+ build   > review   merge", "no reason yet"),
-    ("testing", "> test   merge", "no reason yet"), ("ready_to_merge", "+ review   > merge", "no reason yet"),
+    ("ready_to_merge", "+ review   > merge", "no reason yet"),
     ("done", "+ merge", "+ done"), ("dropped", "plan   build   review   merge", "= dropped"),
     ("split", "+ plan   > build", "split, no parts found"), ("paused", "+ plan   > build", "= paused"),
     ("needs_human", "+ plan   > build", "! you: answer")])
@@ -70,6 +70,11 @@ def test_a_held_ticket_keeps_its_stage(proj, status):
     assert "+ build   > review   merge" in card(proj, t.id)
     proj[1].update(t.id, return_to="done")  # merged already, only the person's part is open
     assert "+ plan   + build   + review   + merge" in card(proj, t.id)
+
+
+def test_testing_stage_of_the_standard_preset(proj):
+    t = proj[1].create("x", status="testing")
+    assert "> test   merge" in ticket_card.stage_line(t, workflow.preset("standard"), 80, False)
 
 
 def test_custom_workflow(proj, narrow):
