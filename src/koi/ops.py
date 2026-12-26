@@ -24,6 +24,7 @@ from koi.ops_status import (_STEP_ORDER, CUSTOM_ICON, STATUS_ICON, decision_text
 from koi.plan_queue import plan_queue
 from koi.same_files import effective_touches, planning_credit, shares_lines, shares_with  # noqa: F401 (re-exports)
 from koi.board import HUMAN_STATUS, Board, Ticket
+from koi.engine_parts.common import building_status
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
                        gate_line, gate_text, speed_info, speed_sentence)
 from koi.store import Store
@@ -111,10 +112,22 @@ def pause(store: Store, board: Board, tid: str | None = None) -> str:
     return "koi paused: no new runs start (running ones finish). `koi resume` to continue."
 
 
-def resume(store: Store, board: Board, tid: str | None = None, force: bool = False) -> str:
+def _resumed_stage(store: Store, t: Ticket, wf) -> dict:
+    """The status changes that take a paused ticket back. Its coding run may still work, when the person resumes before
+    the coordinator stopped it: then the ticket is in Building, as when that run started from Ideas."""
+    target = t.meta.get("return_to") or "planned"
+    before = Ticket(t.path, {**t.meta, "status": target}, t.body)
+    for run in store.active_runs():
+        if run["ticket_id"] == t.id and (building := building_status(before, run["role"], wf)):
+            return {"status": building, "started_from": target}
+    return {"status": target}
+
+
+def resume(store: Store, board: Board, tid: str | None = None, force: bool = False, workflow=None) -> str:
     if tid:
         t = dropped.movable(board.get(tid))
-        board.update(t.id, status=t.meta.get("return_to") or "planned", return_to=None, log="human: resumed")
+        wf = workflow or workflow_mod.default_workflow()
+        board.update(t.id, return_to=None, log="human: resumed", **_resumed_stage(store, t, wf))
         return f"{t.id} resumed"
     store.set("paused", None)
     if force:
