@@ -211,7 +211,7 @@ def test_stop_commands_stops_named_and_unnamed_but_no_agent_run(docker, tmp_path
 
 
 def _spec(tmp_path):
-    return SimpleNamespace(run_id=7, ticket_id="T-1", workdir=tmp_path, env={}, secret_env=[], auth_files=[], mounts=[])
+    return SimpleNamespace(run_id=7, ticket_id="T-1", workdir=tmp_path, env={}, secret_env=[], auth_files=[], mounts=[], package_cache=None)
 
 
 def test_agent_runs_of_two_projects_do_not_collide(docker, tmp_path, monkeypatch):
