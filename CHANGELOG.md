@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- The workflow koi ships is now called `default` (before: `lean`), in settings, commands and docs, and has no `testing` stage. If a project file says `workflow: lean`, delete that line before you update: the name no longer loads. Move tickets that are still in `testing` to another stage too (`koi edit T-3 --status in_progress`). `koi workflow show` calls a stage list `custom`, and `koi cost --overhead` calls old tickets without a label `unlabelled` (T-549).
+- The workflow koi ships is now called `default` (before: `lean`), in settings, commands and docs, and has no `testing` stage. Before you update, open each project file with `koi config edit`: delete the line `workflow: lean`, and in a stage list copied from `lean` delete the `testing` stage; neither loads any more. Move tickets that are still in `testing` to another stage too (`koi edit T-3 --status in_progress`). `koi workflow show` calls a stage list `custom`, and `koi cost --overhead` calls old tickets without a label `unlabelled` (T-549).
 
 ## v0.14.2 (2026-12-26)
 - Fixed: after an update koi reported a new daily job as `never ran` at once and filed a ticket for it (`koi health: routines: home_cleanup (never ran)`). The time now counts per routine, from when koi first saw it switched on; a routine you turn on later gets its full interval too (T-536).
