@@ -29,7 +29,7 @@ import time  # noqa: F401  (tests patch it as `supervisor.time`)
 import traceback
 
 from koi import budget as budget_mod, config as config_mod, lifecycle, projects as projects_mod
-from koi import gone, parity, relogin, shared_budget, tool_offer
+from koi import gone, parity, relogin, run_load, shared_budget, tool_offer
 from koi.engine import Engine
 from koi.kai import requests as kai_requests
 from koi.supervisor_parts.restart import RESTART_WAIT_MIN, SMOKE_TIMEOUT, RestartMixin, _redact, _run_smoke  # noqa: F401  (re-exported)
@@ -67,6 +67,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         self.restart_requested = False
         self.code_hash = parity.safe_code_hash()  # once: hashing the package per heartbeat would be wasteful
         self.tools = tool_offer.ToolScan()  # AI tools of this machine, for the dashboard's forms
+        self.load = run_load.LoadScan()  # CPU and memory of the agent containers, for the dashboard's run view
         self.phone_codes = relogin.Teller()
         self.strict = False  # tests (Supervisor.solo): re-raise coordinator errors after notifying; koi up never does
         self._state_lock = threading.Lock()  # state.json: the heartbeat thread and write_state must not interleave
@@ -170,6 +171,7 @@ class Supervisor(SchedulingMixin, StateMixin, RestartMixin, FairnessMixin):
         self.tick_engines()
         if self.sub_budget:
             self.sub_budget.usage()  # cached for 60 s; `/usage` costs no tokens. Keeps the dashboard current.
+        self.load.refresh(self.container_runs())
         self.write_state()
         if any(e.self_updated for e in self.engines.values()) and not self._restart_waits():
             self.maybe_restart()

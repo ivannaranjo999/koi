@@ -81,7 +81,8 @@ function openRun(project, r){
       first = false; live = running;
       if (phase.textContent!==d.phase) phase.textContent = d.phase;  // read out only when it changes
       phase.classList.toggle("live", running);
-      fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)));
+      fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)),
+        d.load ? el("span",{class:"tag"}, d.load) : null);
       const words = d.signals.texts;
       fill(told, ...[words.tests, words.turns, words.context, words.files].filter(Boolean).map(x=>el("span",{class:"tag"}, x)));
       told.hidden = !told.firstChild;
