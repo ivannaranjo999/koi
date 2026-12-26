@@ -38,6 +38,9 @@ SYMBOLS = {"on": ("●", "*"), "off": ("‖", "="), "you": ("!", "!"), "failed":
 _IDS_OF = {"depends_on": "deps", "ships_with": "partners", "same_files": "holders", "check_lane": "waits_for"}
 _ALWAYS_IDS = ("depends_on", "ships_with")
 STATES = ("ok", "slow", "stop")
+# Codes of `run_warnings`: a running agent that may be stuck; worst first.
+RUN_WARNINGS = {"no_output": "no output", "same_command": "looping", "errors": "many errors", "blocked": "refused",
+                "no_change": "no change"}
 
 
 def symbol(name: str, unicode: bool = True) -> str:
@@ -64,6 +67,15 @@ def word(code: str, reason: Any = None) -> str:
         return "you"
     from koi.queue import info  # lazy: queue imports this module
     return info(code).title
+
+
+def warning_word(warnings: list[dict[str, Any]]) -> str:
+    """The short word after a running agent koi warns about (`run_warnings`): the worst sign, `looping +1` for more."""
+    codes = [str(w.get("code") or "") for w in warnings]
+    if not codes:
+        return ""
+    first = next((c for c in RUN_WARNINGS if c in codes), codes[0])
+    return RUN_WARNINGS.get(first, first.replace("_", " ")) + (f" +{len(codes) - 1}" if len(codes) > 1 else "")
 
 
 def wait_label(code: str, reason: Any = None) -> str:

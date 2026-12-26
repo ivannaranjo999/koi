@@ -83,6 +83,20 @@ full core, so more is normal while tests run, and the second memory number is th
 10 seconds or so. Nothing is shown for a local run, after the run, or when the last reading is older than a minute.
 What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
 
+Badges with `!` at the top say that the agent may be stuck. koi finds this without AI, looks every 30 seconds and never stops the agent for it:
+
+| badge | when |
+|---|---|
+| `Same command 3 times, no edit between: ...` | the same shell command 3 times or more in the last 10 steps, without an edit in between |
+| `5 of the last 8 steps failed` | 5 or more of the last 8 finished steps failed |
+| `2 tool calls refused: no permission` | the agent's tool refused 2 or more calls in this run |
+| `No output for 12 min, still running: pytest -q` | nothing new for `limits.warn_quiet_min` minutes (default 10); a long test run is the usual harmless reason |
+| `No file changed for 21 min` | a role that writes code edited nothing for `limits.warn_no_change_min` minutes (default 20), unless it commits or writes its handoff |
+
+Set either limit to 0 to turn its warning off. Edits made by a script the agent runs may not be recognized. The owner gets one
+message per run and kind of warning, on Telegram too, and `koi status` shows a [short word](glance.md#words) after the running
+ticket. A badge goes away when its reason ends. Stop the agent with `koi pause T-3`; `limits.run_timeout_min` still ends a run that hangs.
+
 Above the sentences stands what the run did so far, also without AI:
 
 - **Tests:** the results over time, `failing 3 -> 1 -> 0` (the last 8 different ones; `?` = failed without a number).
