@@ -295,6 +295,9 @@ def load(project: str | Path, *, with_secrets: bool = True) -> Config:
             raise ValueError(f"billing.{k} must be a number between 0 and 1")
     if full > slow:
         raise ValueError("billing.pace_week_full must not be larger than billing.pace_week_slow")
+    margin = cfg.billing.pace_resume_margin
+    if isinstance(margin, bool) or not isinstance(margin, (int, float)) or not 0 <= margin <= 100:
+        raise ValueError("billing.pace_resume_margin must be a number of points between 0 and 100")
     if cfg.runner.kind not in ("docker", "local"):
         raise ValueError("runner.kind must be 'docker' or 'local'")
     if not isinstance(cfg.runner.image, str) or not cfg.runner.image.strip() or any(c.isspace() for c in cfg.runner.image):
