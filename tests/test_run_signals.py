@@ -45,6 +45,7 @@ def ran(*outputs):
 def test_claude_stream():
     got = run_signals.signals(feed.read(STREAMS / "claude.jsonl", False), 60)
     assert got["files"] == [{"path": "src/koi/engine.py", "added": 2, "removed": 1, "size": "+2 -1",
+                             "label": "last changes of src/koi/engine.py",
                              "preview": ["-b = 2", "+b = 3", "+c = 4"]}]  # not gone.py (failed), not out/handoff.md
     assert got["tests"] == [{"failed": 2, "passed": 812}, {"failed": 0, "passed": 814}]
     assert got["budget"] == {"turns": 12, "max_turns": 60, "context": 1000}
@@ -148,6 +149,8 @@ def test_the_page_gets_the_signals_and_draws_them_as_text(repo):
     store.update_run(rid, workdir=str(out.parent), max_turns=60)
     got = api_activity.run_feed("demo", rid)["signals"]
     assert (got["files"][0]["path"], got["files"][0]["preview"]) == (bad, ["-a", f"+{bad}"])
+    assert got["files"][0]["label"] == f"last changes of {bad}"
     assert got["texts"]["turns"] == "1 of 60 turns"
     script = (assets.JS_DIR / "runfeed.js").read_text()
     assert "innerHTML" not in script and "insertAdjacentHTML" not in script and "files changed" not in script
+    assert "last changes of" not in script  # run_signals words it, the view only draws it

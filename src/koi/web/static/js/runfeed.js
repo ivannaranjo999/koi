@@ -17,7 +17,7 @@ function changedRow(f){
   if (!f.preview.length) return el("li",{}, el("div",{class:"line"}, ...name));
   const kind = {"+":"add","-":"del"};
   return el("li",{}, el("details",{}, el("summary",{}, ...name),
-    el("pre",{tabindex:0,"aria-label":`last changes of ${f.path}`}, ...f.preview.map(x=>el("span",{class:kind[x[0]]||"same"}, x+"\n")))));
+    el("pre",{tabindex:0,"aria-label":f.label}, ...f.preview.map(x=>el("span",{class:kind[x[0]]||"same"}, x+"\n")))));
 }
 // Only lines that changed are redrawn, so open details, the focus and a text selection survive a refresh.
 function drawFeed(list, items, row=feedRow){

@@ -37,6 +37,7 @@ def _files(actions: list[Action]) -> list[dict]:
     for path, done in reversed(edits.items()):
         added, removed = _total([a.added for a in done]), _total([a.removed for a in done])
         rows.append({"path": path, "added": added, "removed": removed, "size": _size(added, removed),
+                     "label": f"last changes of {path}",  # what a screen reader calls the preview
                      "preview": [line for a in done for line in a.diff][-PREVIEW:]})
     return rows
 
