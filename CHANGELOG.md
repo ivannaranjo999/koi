@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- koi no longer stands still while it tests a release (often 4 to 9 minutes): the tests run in the background, so kAI opens, agents start and stop, and requests from the dashboard and Telegram are answered at once. Only merges wait, so that what was tested is what is released. While koi is busy with another step, the kAI panel says with what.
+
 ## v0.13.13 (2026-12-26)
 - `koi show T-x --full` and the Runs section of the dashboard's ticket view show where a ticket's time went: every run (with `try 2` for a repeated role), merge and wait in order with its duration, and how long koi worked and waited in total (T-520).
 - Fixed: pausing a ticket and resuming it at once, while its builder still runs, put it in Ideas on the board although the builder went on. It now returns to Building (T-527).

@@ -294,6 +294,8 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         active = self.store.active_runs()
         if active:
             return "working", f"{len(active)} agent(s) working"
+        if self._release_job:
+            return "working", f"testing the release {self._release_job['tag']}"
         if self._merges:
             return "working", "merging " + ", ".join(
                 f"{c['ticket']}: {'resolving conflicts' if c['kind'] == 'rules' else 'running tests'}"

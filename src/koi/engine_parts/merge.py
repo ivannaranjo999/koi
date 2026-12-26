@@ -66,8 +66,9 @@ class MergeMixin:
                 shutil.rmtree(ws, ignore_errors=True)
 
     def _merge_slot_free(self) -> bool:
-        """One merge at a time: what is tested is then exactly what lands."""
-        return not self._merges and not self.restart_pending
+        """One merge at a time: what is tested is then exactly what lands. None while a release is tested, or when koi is
+        about to restart."""
+        return not (self._merges or self._release_job or self.restart_pending or self.self_updated)
 
     def _merge_members(self, t: Ticket, members: list[Ticket], ws: Path, remote: str | None) -> bool:
         """Merge the members into the checked-out base in ws, then test and land them. A conflict is solved first
@@ -233,6 +234,9 @@ class MergeMixin:
             if (why := self._stopped_jobs.pop(fin.key, None)):
                 self._finish_stopped_job(fin, why)
                 continue
+            if fin.key == "release":
+                self._release_tested(fin)
+                continue
             if fin.key.startswith("refresh:"):
                 self._finish_refresh(fin)
                 continue
@@ -292,10 +296,11 @@ class MergeMixin:
                   for c in self._merges.values()]
         landing = [{"kind": "landing", "ticket": self._landing, "state": "pushing to the base branch"}] \
             if self._landing else []
-        return merges + landing + checks
+        release = [{"kind": "release", "ticket": None, "state": f"testing {self._release_job['tag']}"}] if self._release_job else []
+        return merges + landing + checks + release
 
     def merges_under_test(self) -> bool:
-        return bool(self._merges or self._landing)
+        return bool(self._merges or self._landing or self._release_job)
 
     def clear_stale_workspaces(self) -> None:
         """Remove what a merge or refresh cut short by a restart left; it is redone. Only the koi process that runs
@@ -312,6 +317,8 @@ class MergeMixin:
 
         def stop_job(key: str) -> None:
             kind, _, tid = key.partition(":")
+            if key == "release":
+                stop("release")
             if kind in job_of:
                 stop(f"{job_of[kind]}-{tid}")
 
@@ -324,5 +331,6 @@ class MergeMixin:
         for c in self._merges.values():  # tickets stay ready_to_merge: the next start merges them again
             shutil.rmtree(c["ws"], ignore_errors=True)
         self._merges.clear()
+        self._drop_release()
         jobs.forget_workers(self)
         self.show_running()  # nothing of it runs any more: koi status must not say so while koi is stopped

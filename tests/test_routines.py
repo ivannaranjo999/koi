@@ -265,7 +265,7 @@ def test_release_failure_stays_failing_while_waiting_to_retry(cfg, monkeypatch):
 
     def boom(*a, **k):
         raise ReleaseError("push refused")
-    monkeypatch.setattr(e, "release", boom)
+    monkeypatch.setattr(e, "_start_release", boom)
     monkeypatch.setattr(e, "notify", lambda *a, **k: None)
     e.auto_release()
     assert row(e, "auto_release", dt.datetime.now(UTC))["chip"] == "failing"

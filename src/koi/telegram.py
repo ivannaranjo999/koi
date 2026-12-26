@@ -168,7 +168,7 @@ class TelegramBot:
             from koi import digest
             return digest.render(e.build_digest())
         if cmd == "release":
-            return e.release_text(args[0] if args else None, by="telegram")
+            return e.release_text(args[0] if args else None, by="telegram", wait=False)
         if cmd == "stop":
             n = e.stop_runs(pause=True)
             return f"stopped {n} run(s); koi is paused, /resume to continue"

@@ -51,6 +51,8 @@ class DeployMixin:
     # ------------------------------------------------------------------ triggers
     def _deploy_target(self, env: DeployEnv) -> deploys.Target | None:
         """What a deploy would take now; None = cannot tell (git failed, or a release is being published or was cut off)."""
+        if self._release_job:
+            return None  # one deploy covers the merge and the release that comes next
         if env.after != "release":
             sha = self._base_sha()
             return deploys.Target(sha) if sha else None

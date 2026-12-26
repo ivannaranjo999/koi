@@ -162,7 +162,7 @@ For developers: `src/koi/web/api_kai.py`. Who may connect: [the dashboard](dashb
 | State | Meaning |
 |---|---|
 | `ready` | the terminal accepts connections |
-| `starting` | koi is starting it; the first time it builds an image, which takes minutes |
+| `starting` | koi is starting it; the first time it builds an image, which takes minutes. While koi is busy with another step, it says with what |
 | `stopped` | not running. The message says so when koi itself is stopped: `koi up` or `koi chat` |
 | `error` | the last start failed; the message says why. A start that takes over 15 minutes counts as failed |
 | `unavailable` | this dashboard has no access to the volume (`koi dash --local`): use `koi chat` |

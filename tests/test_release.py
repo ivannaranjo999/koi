@@ -5,7 +5,7 @@ import json
 
 import pytest
 
-from conftest import git
+from conftest import git, settle
 from koi import detect, gitops, release as rel
 from test_autonomy import _with_remote
 from test_engine import happy_agent, make_engine as _make_engine, run_until_quiet
@@ -384,9 +384,11 @@ def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
     n = len(e.runner.verified)
     for _ in range(5):
         e.tick()
+        settle(e)  # its tests run beside the loop
     assert len(e.runner.verified) == n + 1  # one attempt, then wait remote_sync_minutes
     e.store.set("release_failed_at", "2000-01-01T00:00:00+00:00")
     e.tick()
+    settle(e)
     assert len(e.runner.verified) == n + 2
     kinds = [ev["kind"] for ev in e.store.events(100)]
     assert kinds.count("release_failed") == 1  # notified and logged once; the identical repeat is silent
@@ -394,6 +396,7 @@ def test_failed_auto_release_backs_off_and_notifies_once(cfg, tmp_path):
     e.runner.verify_result = (0, "ok")
     e.store.set("release_failed_at", "2000-01-01T00:00:00+00:00")
     e.tick()
+    settle(e)
     assert git("tag", "--list", cwd=remote) == "v0.1.0"
     assert e.store.get("release_failed_at") is None
 
