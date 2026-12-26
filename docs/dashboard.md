@@ -44,6 +44,17 @@ The form proposes the tool found on the machine koi runs on, or your setting `ne
 for the model and the server address as seen from that machine. The page never asks for a key: run `koi doctor` when the
 project is there. While koi is not running the page cannot know the tools and proposes `claude`.
 
+## Pond
+
+**Pond** (in the top bar, under **⋯** on a phone, or **See all agents in the pond** under *Now*) shows every running agent
+of all projects, side by side: one card each, with its role, ticket, what it does now, the time so far, the cost (`known
+when it ends` while the tool tells none), the model and, when known, turns, changed files, tests, CPU and memory. An agent
+that may be stuck has a badge such as `! looping`; **why** says what koi saw. Those come first, then the longest running.
+The project name shows only when agents of more than one project run.
+
+A click (or Enter) on a card opens its live feed; **Stop** and **Restart** are the same as there. The list is what the
+[queue](queue.md) lists as running with an AI; checks and merges stay in Home and the Queue tab.
+
 ## Board
 
 **Board** shows what koi is doing and why, in three tabs:
