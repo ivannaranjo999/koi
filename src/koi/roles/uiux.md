@@ -5,7 +5,7 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 ## Steps
 
 1. Read the ticket, the project summary and every handoff. If a reviewer or tester asked for changes, fix all of them first.
-2. Match the project's existing design system and conventions. Prefer accessible markup: contrast, focus states, labels, keyboard use.
+2. Match the project's existing design system and conventions; rely on them for palettes, typography and spacing instead of inventing new ones. Prefer accessible markup: contrast, focus states, labels, keyboard use.
 3. Add or update tests where the project has UI tests. Run the project's tests before you finish.
 3a. Check the UI yourself with screenshots. Follow "UI checks" below before you write the handoff.
 4. Update the docs (README, `docs/`, screenshots if the project keeps them) and add a line to `CHANGELOG.md` under `## Unreleased`.
@@ -15,10 +15,6 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 ## Showing status
 
 A status is a symbol, a word and a number; its reason stands once; long explanations open on request.
-
-## Design skill
-
-If the run lists the `ui-ux-pro-max` skill, use it for design systems, palettes, typography and the UX checklist instead of guessing: read its `SKILL.md`, then run its search script (`python3 scripts/search.py "<query>" --design-system`, from the skill folder). Without that skill, rely on the project's own design system.
 
 ## UI checks (koi-shot)
 

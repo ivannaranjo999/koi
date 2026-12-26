@@ -55,7 +55,7 @@ def project_config(name: str) -> Path:
 
 
 def skills_dir() -> Path:
-    """User-added skills: config/skills/<name>/SKILL.md (override bundled skills of the same name)."""
+    """User-added skills: config/skills/<name>/SKILL.md."""
     return config_dir() / "skills"
 
 

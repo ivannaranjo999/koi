@@ -10,7 +10,7 @@ from typing import Any
 from koi import executors, skills as skills_mod
 from koi.config_build import build as _build
 from koi.config_sections import (ISSUE_EVENTS, PROOF_MODES, IssuesConfig, McpConfig, PlannerConfig, ProofConfig,
-                                 SkillsConfig, default_skill_roles)
+                                 SkillsConfig)
 from koi.questions import MODES as QUESTION_MODES
 from koi.workflow import Workflow, parse_workflow, validate
 
@@ -29,9 +29,6 @@ def _build_skills(raw: Any) -> SkillsConfig:
     s = _build(SkillsConfig, raw)
     if s.roles is None:
         s.roles = {}
-    if isinstance(s.roles, dict):
-        defaults = default_skill_roles(skills_mod.discover())
-        s.roles = {**defaults, **s.roles}  # a role set by the user (even `[]`) replaces the default
     errors = skills_mod.check_roles(s.roles)
     if errors:
         raise ValueError("invalid skills: " + "; ".join(errors))

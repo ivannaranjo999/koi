@@ -197,7 +197,7 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "health_on_down": ("enum", "mcp", "a stage whose MCP server is down waits or fails", {"choices": ("wait", "fail")}),
     }),
     "skills": (config_mod.SkillsConfig, {
-        "roles": ("map", "skills", "skills per role: `<role>: [skill names]`; names are bundled skills or folders in "
+        "roles": ("map", "skills", "skills per role: `<role>: [skill names]`; names are folders in "
                   "config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's "
                   "`skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one", {}),
     }),

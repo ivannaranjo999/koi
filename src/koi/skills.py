@@ -1,7 +1,6 @@
 """Skills: folders with a `SKILL.md` (plus data or scripts) that koi copies into a run's `ctx/skills/`.
 
-Pure functions, no AI. Bundled skills live in `src/koi/skills/`; users add their own in
-`config/skills/` (see paths.skills_dir); a user skill overrides a bundled one of the same name.
+Pure functions, no AI. koi ships none: users add their own in `config/skills/` (see paths.skills_dir).
 Skills are assigned per role (`skills.roles`) and can be overridden per workflow stage (`skills:`).
 """
 
@@ -24,11 +23,6 @@ class Skill:
     name: str
     path: Path
     description: str
-    source: str  # "bundled" | "user"
-
-
-def bundled_dir() -> Path:
-    return Path(__file__).resolve().parent / "skills"
 
 
 def user_dir() -> Path:
@@ -79,29 +73,25 @@ def problems(folder: Path) -> list[str]:
     return errs
 
 
-def _scan(base: Path, source: str) -> dict[str, Skill]:
+def discover() -> dict[str, Skill]:
+    """name -> Skill, from the user skills folder. Invalid folders are skipped."""
+    base = user_dir()
     out: dict[str, Skill] = {}
     if not base.is_dir():
         return out
     for d in sorted(base.iterdir()):
         if d.name in SKIP or d.name.startswith(".") or not d.is_dir() or problems(d):
             continue
-        out[d.name] = Skill(d.name, d, _description(d / "SKILL.md"), source)
+        out[d.name] = Skill(d.name, d, _description(d / "SKILL.md"))
     return out
-
-
-def discover() -> dict[str, Skill]:
-    """name -> Skill; a user skill replaces a bundled one of the same name. Invalid folders are skipped."""
-    return {**_scan(bundled_dir(), "bundled"), **_scan(user_dir(), "user")}
 
 
 def validate(name: str) -> list[str]:
     """Errors for the skill `name` (empty = valid and found)."""
     if not isinstance(name, str) or not NAME_RE.match(name):
         return [f"skill name {name!r} must match [a-z0-9-]+"]
-    for base in (user_dir(), bundled_dir()):
-        if (base / name).exists():
-            return problems(base / name)
+    if (user_dir() / name).exists():
+        return problems(user_dir() / name)
     return [f"unknown skill {name!r}"]
 
 
@@ -110,7 +100,7 @@ def check_names(where: str, names: Any, known: set[str] | dict | None = None) ->
     if not isinstance(names, list) or any(not isinstance(n, str) for n in names):
         return [f"{where}: skills must be a list of names"]
     known = set(discover()) if known is None else set(known)
-    return [f"{where}: unknown skill {n!r} (bundled: {', '.join(sorted(known)) or 'none'}; "
+    return [f"{where}: unknown skill {n!r} (available: {', '.join(sorted(known)) or 'none'}; "
             f"add your own in {user_dir()})" for n in names if n not in known]
 
 

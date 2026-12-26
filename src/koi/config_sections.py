@@ -168,14 +168,6 @@ class McpConfig:
         return mcp_mod.load_servers(self.servers)
 
 
-DEFAULT_SKILL_ROLES = {"uiux": ["ui-ux-pro-max"]}  # bundled default; a project clears it with `uiux: []`
-
-
-def default_skill_roles(known) -> dict:
-    """The bundled default roles whose skills all exist in `known` (names): what runs get without `skills.roles`."""
-    return {r: list(n) for r, n in DEFAULT_SKILL_ROLES.items() if all(x in known for x in n)}
-
-
 @dataclass
 class SkillsConfig:
     roles: dict = field(default_factory=dict)  # role -> skill names copied into that role's runs (see koi.skills)

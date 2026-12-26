@@ -248,7 +248,7 @@ def test_group_usage_error_lists_the_short_verbs(capsys):
     with pytest.raises(SystemExit):
         cli.main(["skill", "nope"])
     err = capsys.readouterr().err
-    assert "  ls      every skill with its source" in err
+    assert "  ls      every skill with the roles" in err
     assert "  rm      delete one of your own skills: koi skill rm NAME" in err
     assert "More: koi skill -h" in err
 
