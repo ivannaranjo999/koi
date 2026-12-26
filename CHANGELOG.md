@@ -2,6 +2,7 @@
 
 ## Unreleased
 - Fixed: pausing a ticket and resuming it at once, while its builder still runs, put it in Ideas on the board although the builder went on. It now returns to Building (T-527).
+- Fixed: koi no longer files a ticket to split a full `Decisions YYYY-MM` archive of the project brain, or warns about it after a merge. koi fills these pages up to the line limit itself, so such a ticket could never be resolved (T-447).
 - Quieter event log: a pacing or budget message that only changes its numbers is written again after an hour, not every minute or two, and ideas koi skips (a cap is reached) are one line per pass (`35 ideas skipped: open cap reached`), written only when something changed or an hour passed. `koi digest` shows the count (T-359).
 
 ## v0.13.12 (2026-12-25)

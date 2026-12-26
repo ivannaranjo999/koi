@@ -4,7 +4,7 @@ import datetime as dt
 import os
 import time
 
-from koi import autoideas
+from koi import autoideas, brain_rules, brainsplit, ops
 from test_engine import make_engine
 
 
@@ -182,6 +182,31 @@ def test_done_hotspot_local_time_west_of_utc(cfg, monkeypatch):
     finally:
         monkeypatch.setenv("TZ", "UTC")
         time.tzset()
+
+
+def test_full_decisions_archives_file_no_idea(cfg):
+    """T-447: koi fills archive pages up to the limit itself, so a full one must not become a ticket."""
+    e = eng(cfg)
+    bd = cfg.brain_dir
+    bd.mkdir(parents=True, exist_ok=True)
+    (bd / "Decisions.md").write_text("# Decisions\n\n" + "".join(f"- 2026-12-{i % 28 + 1:02d} T-{i}: choice {i}\n"
+                                                                  for i in range(300)))
+    made = brainsplit.archive(bd, "Decisions.md", 60, "2026-12-26")
+    assert "Decisions 2026-12 part 2.md" in made
+    assert brain_rules.size_warning((bd / "Decisions 2026-12 part 2.md").read_text(), 60)
+    e._scan_ideas()
+    assert ideas(e) == []
+    ops._brain_warnings(cfg, e.store, "T-001")
+    assert not [ev for ev in e.store.events(50) if ev["kind"] == "brain_warning" and "Decisions 2026-12" in ev["message"]]
+
+
+def test_append_only_and_archive_names():
+    for n in ("Log 2026-11", "Decisions 2026-12", "Decisions 2026-12 part 2"):
+        assert brain_rules.is_archive(n) and brain_rules.is_append_only(n)
+    for n in ("Log", "Decisions"):
+        assert brain_rules.is_append_only(n) and not brain_rules.is_archive(n)
+    for n in ("Map - Decisions 2026-12", "Brief", "Map"):
+        assert not brain_rules.is_append_only(n)
 
 
 def test_log_archive_skipped():

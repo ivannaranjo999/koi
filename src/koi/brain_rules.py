@@ -41,6 +41,17 @@ def valid_name(name: str) -> bool:
     return bool(m and 1 <= int(m.group(3)) <= 12)
 
 
+def is_archive(stem: str) -> bool:
+    """True for `Log YYYY-MM[ part N]` and `Decisions YYYY-MM[ part N]`: koi fills these pages up to the line
+    limit on purpose, so a full one is no reason to split it."""
+    return bool(_LOG_ARCHIVE.match(f"{stem}.md"))
+
+
+def is_append_only(stem: str) -> bool:
+    """True for the notes agents never rewrite: Log, Decisions and their archives."""
+    return f"{stem}.md" in APPEND_ONLY or is_archive(stem)
+
+
 def area_note(area: str) -> str:
     return f"Map - {area}.md"
 
