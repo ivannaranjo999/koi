@@ -20,7 +20,7 @@ REASONS = {
     "question": ("uiux has questions: Which logo?; Dark or light?", None, {}, "", 'koi retry {t} --note "your answer"', "in_progress"),
     "decision": ("builder needs a decision", None, {}, "", 'koi retry {t} --note "your answer"', "in_progress"),
     "failed too often": ("programmer failed 3 times; last: exit 1", None, {}, "", "koi retry {t}", "in_progress"),
-    "re-planned": ("tests fail (already re-planned 2x)", "testing", {}, "", "koi retry {t}", "testing"),
+    "re-planned": ("tests fail (already re-planned 2x)", "review", {}, "", "koi retry {t}", "review"),
     "conflict": ("conflicts in a.py; resolver budget 3 of 3 spent", "ready_to_merge", {"branch": "koi/x"}, "",
                  "koi config set limits.max_resolver_runs 4 && koi retry {t}", "in_progress"),
     "budget": ("ticket budget of $5.00 used up", None, {}, "", "koi config set billing.per_ticket_usd 13 && koi retry {t}", "in_progress"),
