@@ -200,6 +200,9 @@ _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
         "roles": ("map", "skills", "skills per role: `<role>: [skill names]`; names are folders in "
                   "config/skills/. Copied into each run's ctx/skills/ and listed in its prompt. A workflow stage's "
                   "`skills:` overrides this (`[]` = none); a project's list for a role replaces the machine-wide one", {}),
+        "design_guide": ("bool", "skills", "put a design guide (Anthropic's `frontend-design`, or your own skill of that "
+                         "name) in the prompt of builder, programmer and uiux runs whose ticket changes a user "
+                         "interface; about 2,300 tokens per run", {}),
     }),
     "lane": (config_mod.LaneConfig, {
         "solo": ("bool", "lane", "a ticket rated `complexity: small` and `risk: normal` is built by one programmer run "

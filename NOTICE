@@ -1,5 +1,11 @@
 koi bundles third-party material.
 
+frontend-design (src/koi/skills/frontend-design/)
+  Source:  https://github.com/anthropics/skills (skills/frontend-design/)
+  Commit:  719bc4d770751e89b8937629f83a2f87bcdef070
+  Files:   SKILL.md and LICENSE.txt, both unchanged
+  License: Apache License 2.0 (full text in src/koi/skills/frontend-design/LICENSE.txt)
+
 Dashboard panel of kAI (src/koi/web/static/vendor/; versions and checksums in its README.md)
   xterm.js and @xterm/addon-fit: MIT (xterm.LICENSE, addon-fit.LICENSE)
   JetBrains Mono: SIL OFL 1.1 (JetBrainsMono.OFL.txt)

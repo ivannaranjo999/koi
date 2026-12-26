@@ -171,6 +171,7 @@ class McpConfig:
 @dataclass
 class SkillsConfig:
     roles: dict = field(default_factory=dict)  # role -> skill names copied into that role's runs (see koi.skills)
+    design_guide: bool = True  # coding runs of tickets that change a user interface get it in the prompt (koi.ui_work)
 
 
 @dataclass
