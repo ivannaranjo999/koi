@@ -23,15 +23,6 @@ def test_builtin_only_prompt_bytes_are_unchanged(role):
     assert prompts.system_prompt(role, None) == _builtin_bytes(role)
 
 
-def test_security_is_a_builtin_reviewer_with_reviewer_contract():
-    text = prompts.system_prompt("security")
-    assert "# Role: security reviewer" in text
-    assert '"verdict": "approve"' in text and '"verdict": "changes_requested"' in text
-    assert "`ctx/diff.patch`" in text
-    assert "**Brain update:**" in text
-    assert prompts.builtin_roles().count("security") == 1
-
-
 def test_project_override_wins_over_builtin(tmp_path):
     (tmp_path / "reviewer.md").write_text("# my reviewer\n")
     text = prompts.system_prompt("reviewer", tmp_path)
@@ -90,7 +81,7 @@ def test_list_roles_marks_built_in_override_and_custom(tmp_path):
     (tmp_path / "mine.md").write_text("y")
     (tmp_path / "bad name.md").write_text("z")  # not a role name: ignored
     rows = dict(prompts.list_roles(tmp_path))
-    assert rows["reviewer"] == "override" and rows["mine"] == "custom" and rows["security"] == "built-in"
+    assert rows["reviewer"] == "override" and rows["mine"] == "custom" and rows["builder"] == "built-in"
     assert "bad name" not in rows and "_common" not in rows
     assert dict(prompts.list_roles(None))["tester"] == "built-in"
 

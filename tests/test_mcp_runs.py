@@ -11,6 +11,7 @@ from koi.runners import RunSpec, write_script
 
 from conftest import FakeRunner
 from test_engine import happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 SERVERS = {
     "docs": {"transport": "stdio", "command": "docs-mcp", "args": ["--ro"], "description": "Project docs",
@@ -29,7 +30,7 @@ def _spec(tmp_path, **kw):
 
 def _stage_cfg(cfg, uses, tool=None):
     cfg.mcp.servers = dict(SERVERS)
-    wf = w.preset("standard")
+    wf = old_roles()
     wf.get("planned").mcp = uses
     if tool:
         wf.get("planned").tool = tool

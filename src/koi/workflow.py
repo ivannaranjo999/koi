@@ -21,7 +21,7 @@ MODELS = ("auto", "small", "medium", "large")
 END = "done"
 NEEDS_HUMAN = "needs_human"
 APPROVE_NEVER = ("ready_to_merge", "split", END, NEEDS_HUMAN, "paused", "dropped")  # statuses the engine acts on by id
-PRESETS = ("default", "design", "standard", "solo", "strict", "docs-only")
+PRESETS = ("default", "design")
 
 
 # The one set of names for where a ticket IS: id -> (label, one-line description). Used by the board API,
@@ -121,7 +121,8 @@ def default_workflow() -> Workflow:
 
 
 def _standard() -> Workflow:
-    """The `standard` preset, which `strict` extends: a planner, a programmer, a reviewer and a tester in turn."""
+    """A planner, a programmer, a reviewer and a tester in turn. Not a preset: only `Engine._stage` uses it, until
+    the built-in planner, programmer and tester are gone too (T-540, parts 05, 07 and 08)."""
     return Workflow([
         _s("backlog", "Ideas", "agent", ["planner"], "planned"),
         _s("planned", "Ready", "automatic", [], "in_progress"),
@@ -148,28 +149,6 @@ def preset(name: str) -> Workflow:
         return default_workflow()
     if name == "design":
         return _design()
-    if name == "standard":
-        return _standard()
-    if name == "solo":
-        return Workflow([
-            _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
-            _s("in_progress", "Building", "agent", ["programmer"], END),
-            _s(END, "Done", "automatic", [], END),
-        ], name)
-    if name == "strict":
-        wf = _standard()
-        wf.name = name
-        i = wf.ids.index("review")
-        wf.stages[i].on_pass = "security"
-        wf.stages.insert(i + 1, _s("security", "Security review", "agent", ["security"], "testing", "in_progress"))
-        return wf
-    if name == "docs-only":
-        return Workflow([
-            _s("backlog", "Ideas", "agent", ["planner"], "in_progress"),
-            _s("in_progress", "Building", "agent", ["programmer"], "review"),
-            _s("review", "Review", "agent", ["reviewer"], END, "in_progress"),
-            _s(END, "Done", "automatic", [], END),
-        ], name)
     raise ValueError(f"unknown workflow preset {name!r} (use {', '.join(PRESETS)})")
 
 

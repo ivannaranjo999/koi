@@ -51,14 +51,14 @@ def test_list_shows_built_in_override_and_custom(proj, capsys):
     lines = capsys.readouterr().out.splitlines()
     rows = {ln.split()[0]: ln.split()[1] for ln in lines[1:]}
     assert rows["reviewer"] == "override" and rows["docs"] == "custom"
-    assert rows["security"] == "built-in" and rows["planner"] == "built-in"
+    assert rows["builder"] == "built-in" and rows["planner"] == "built-in"
     assert lines[0].split() == ["ROLE", "SOURCE"]
 
 
 def test_edit_copies_builtin_then_opens_editor(proj, editor, capsys):
-    assert run("edit", "security") == 0
-    target = rdir() / "security.md"
-    assert target.read_text() == (prompts.PACKAGE_ROLES / "security.md").read_text() + "EDITED\n"
+    assert run("edit", "builder") == 0
+    target = rdir() / "builder.md"
+    assert target.read_text() == (prompts.PACKAGE_ROLES / "builder.md").read_text() + "EDITED\n"
     assert editor == [["fake-editor", "--flag", str(target)]]
     assert "copied the built-in" in capsys.readouterr().out
 

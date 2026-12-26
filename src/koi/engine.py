@@ -23,7 +23,7 @@ from koi import config as config_mod
 from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
 from koi.store import Store
-from koi.workflow import END, Stage, default_workflow, preset
+from koi.workflow import END, Stage, _standard, default_workflow
 from koi.telegram import TelegramBot, UrllibTransport, describe_error
 from koi.engine_parts.common import (  # noqa: F401  re-exports
     ACTIVE_STATUSES, CODING_ROLES, DIGEST_EVERY_H, DIGEST_HOUR, HOLDING_STATUSES, IDLE_STATES,
@@ -357,10 +357,10 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         """The workflow stage a ticket is in (a made-up agent stage if the status is not in the workflow).
 
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
-        workflow's stage for it stands in (else the `standard` preset's), so its result has somewhere to go."""
+        workflow's stage for it stands in (else the planner's, programmer's or tester's own), so its result has somewhere to go."""
         stage = stage_of(t, self.cfg.workflow)
         if role and (stage is None or (role not in stage.roles and not (role in CODING_ROLES and not stage.waits_for_person))):
-            builtin = [*default_workflow().stages, *preset("standard").stages]
+            builtin = [*default_workflow().stages, *_standard().stages]
             stage = next((s for s in builtin if role in s.roles), stage)
         return stage or Stage(id=t.status)
 

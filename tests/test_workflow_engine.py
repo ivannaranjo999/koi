@@ -2,7 +2,7 @@
 
 from koi.engine import (ACTIVE_STATUSES, HOLDING_STATUSES, INTEGRATE_STATUSES, active_statuses, holding_statuses,
                         integrate_statuses, role_for)
-from koi.workflow import Stage, Workflow, default_workflow, parse_workflow, preset, validate
+from koi.workflow import Stage, Workflow, default_workflow, parse_workflow, validate
 
 from conftest import git, write_result
 from test_engine import happy_agent, make_engine, run_until_quiet
@@ -21,10 +21,11 @@ def test_role_for_follows_the_stage(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x", status="backlog")
     assert role_for(t) == "builder" and role_for(t, cfg.workflow) == "planner"
-    cfg.workflow = preset("strict")
-    t.meta["status"] = "security"
-    assert role_for(t, cfg.workflow) == "security"
-    assert active_statuses(cfg.workflow) == ("backlog", "planned", "in_progress", "review", "security", "testing")
+    cfg.workflow = parse_workflow([{"id": "backlog", "roles": ["planner"]}, {"id": "audit", "roles": ["auditor"]},
+                                   {"id": "done", "kind": "automatic"}])
+    t.meta["status"] = "audit"
+    assert role_for(t, cfg.workflow) == "auditor"
+    assert active_statuses(cfg.workflow) == ("backlog", "audit")
 
 
 def _custom_roles(cfg, *names):
