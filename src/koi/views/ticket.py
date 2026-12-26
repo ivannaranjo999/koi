@@ -1,13 +1,13 @@
-"""`koi show --full`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS and RUNS tables)."""
+"""`koi show --full`: one ticket like `kubectl describe` (Key: value, the body, then DECISIONS, RUNS and TIME tables)."""
 from __future__ import annotations
 
 import json
 import re
 
-from koi import gates, gitops, needs, paths, proof, times
+from koi import gates, gitops, needs, paths, proof, ticket_times, times
 from koi.board import BrokenTicketError
 from koi.effort import flag as effort_flag
-from koi.textfmt import human, kv, plain, section, table, usd, when
+from koi.textfmt import duration, human, kv, plain, section, table, usd, when
 
 PRIORITY = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}
 
@@ -46,6 +46,16 @@ def runs_table(runs) -> str:
                  [(r["id"], r["role"], r["model"] or "-", r["status"], r["outcome"] or "-", usd(r["cost_usd"]),
                    r["num_turns"] if r["num_turns"] is not None else "-", when(r["started_at"])) for r in runs],
                  right=[0, 5, 6])
+
+
+def times_section(t: ticket_times.Times) -> str:
+    """One line per step (runs, merges and the waits between them), then how long koi worked and waited."""
+    if not t.steps:
+        return ""
+    rows = [(s.label, when(s.start), duration(s.seconds), plain(s.outcome) or "-",
+             "-" if s.cost is None else usd(s.cost)) for s in t.steps]
+    return section("Time", table(["STEP", "START", "TOOK", "OUTCOME", "COST"], rows, right=[2, 4])
+                   + f"\nworking {duration(t.working)}, waiting {duration(t.waiting)}")
 
 
 def _body(text: str) -> str:
@@ -130,6 +140,7 @@ def render(cfg, board, store, tid: str, decisions: int = 5, resolver: str | None
         parts.append(section(f"Decisions (newest first; more: koi show {t.id} -n 20)", decisions_table(decs)))
     if runs:
         parts.append(section("Runs", runs_table(runs)))
+    parts.append(times_section(ticket_times.read(store, t.id)))
     hs = board.handoffs(t.id)
     if hs:
         parts.append(f"LATEST HANDOFF ({hs[-1].name})\n" + hs[-1].read_text().strip())

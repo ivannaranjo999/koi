@@ -10,6 +10,7 @@ from koi import times
 from koi.board import Board
 from koi.same_files import shares_lines
 from koi.store import Store
+from koi.ticket_times import merge_timings
 
 STATUS_ICON = {
     "backlog": "·", "planned": "○", "in_progress": "▶", "review": "◎", "testing": "⚗",
@@ -36,16 +37,10 @@ _STEP_ORDER = {"fetch_merge": 0, "verify": 1, "push": 2, "release": 3}  # stored
 def merge_timing_text(d: dict) -> str:
     """`Merge timing: fetch_merge 3s, verify 41s, push 2s (verify ran)` from a merge decision; "" for old
     decisions without `timings` (or any malformed data)."""
-    if not isinstance(d, dict) or d.get("kind") != "merge":
-        return ""
-    data = d.get("data")
-    tm = data.get("timings") if isinstance(data, dict) else None
-    if not isinstance(tm, dict):
-        return ""
-    parts = [f"{k} {v:.0f}s" if v >= 1 else f"{k} <1s" for k, v in sorted(tm.items(), key=lambda kv: _STEP_ORDER.get(kv[0], 9)) if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    parts = [f"{k} {v:.0f}s" if v >= 1 else f"{k} <1s" for k, v in sorted(merge_timings(d).items(), key=lambda kv: _STEP_ORDER.get(kv[0], 9))]
     if not parts:
         return ""
-    note = ""
+    data, note = d["data"], ""
     if data.get("verify") == "reused":
         saved = data.get("saved_s")
         note = " (verify reused" + (f", saved ~{saved / 60:.1f} min" if isinstance(saved, (int, float)) and saved else "") + ")"

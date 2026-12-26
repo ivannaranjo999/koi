@@ -1,0 +1,17 @@
+/* ---------- where a ticket's time went (T-520), in the Runs section of the ticket view ---------- */
+.ttimes{margin:0 0 var(--sp-4)}
+.ttimes p{margin:0 0 var(--sp-2);font-weight:600}
+.ttimes ol{list-style:none;margin:0;padding:0;display:grid;gap:var(--sp-3)}
+.tstep{display:grid;grid-template-columns:11em minmax(0,1fr) 7em;align-items:center;gap:2px var(--sp-3);font-variant-numeric:tabular-nums}
+.tname,.tfacts{min-width:0;overflow-wrap:anywhere}
+.ttook{text-align:right}
+.tfacts{grid-column:1/-1}
+.ttrack{height:8px}
+.ttrack i{display:block;height:100%;background:var(--run);border-radius:0 4px 4px 0}
+.tstep.waiting .tname{color:var(--muted)}
+.tstep.waiting .ttrack i{box-sizing:border-box;background:none;border:1px solid var(--muted)}
+.tstep.now .tname{font-weight:600}
+@media (max-width:700px){
+  .tstep{grid-template-columns:minmax(0,1fr) auto}
+  .ttrack{grid-row:2;grid-column:1/-1}
+}

@@ -117,7 +117,7 @@ function ticketDetails(t, project){
       ...(t.warnings||[]).map(w=>el("p",{class:"tag warn"}, w))),
     sec("Decisions",
       (t.decisions||[]).length ? decisionList(t.decisions) : el("p",{class:"muted small"},"No decisions recorded for this ticket yet.")),
-    sec("Runs", t.runs.length ? el("div",{class:"scrollx"}, runs) : el("p",{class:"muted small"},"No runs yet.")),
+    sec("Runs", ticketTimes(t.times), t.runs.length ? el("div",{class:"scrollx"}, runs) : el("p",{class:"muted small"},"No runs yet.")),
     sec(`Handoffs (${t.handoffs.length})`,
       ...t.handoffs.map((h,i)=>el("details",{open:i===t.handoffs.length-1}, el("summary",{}, h.name), mdView(h.text)))),
     sec("Cost", el("div",{class:"tags"}, el("span",{class:"tag"}, money(t.cost)))),

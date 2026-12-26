@@ -230,10 +230,7 @@ def elapsed(started: str | None, ended: str | None, now: dt.datetime | None = No
         seconds = max(0, int((end - begin).total_seconds()))
     except (TypeError, ValueError):
         return "-"
-    if seconds < 60:
-        return f"{seconds} s"
-    hours, minutes = divmod(seconds // 60, 60)
-    return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+    return textfmt.duration(seconds)
 
 
 def summary(run, feed: Feed, now: dt.datetime | None = None) -> dict:
