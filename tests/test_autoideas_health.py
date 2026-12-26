@@ -32,7 +32,7 @@ def test_engine_scan_health(monkeypatch, tmp_path):
     calls = []
     store = Store(tmp_path / "s.db")
     eng = SimpleNamespace(store=store, cfg=SimpleNamespace(auto_ideas=SimpleNamespace(enabled=True)),
-                          file_idea=lambda f: calls.append(f))
+                          file_ideas=lambda fs: calls.extend(fs))
     monkeypatch.setattr(autoideas, "health_alerts", lambda cfg: [{"key": "health:a", "text": "t", "severity": "doctor"}])
     monkeypatch.setattr(autoideas, "is_koi_project", lambda cfg: False)
     engine.Engine._scan_health(eng)

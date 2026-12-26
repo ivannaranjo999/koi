@@ -90,7 +90,7 @@ def test_scan_health_files_bug_ticket_on_mismatch(cfg, monkeypatch):
     _setup(monkeypatch, ("old0000000000000", ""))
     eng = make_engine(cfg, {})
     filed = []
-    monkeypatch.setattr(eng, "file_idea", lambda f: filed.append(f))
+    monkeypatch.setattr(eng, "file_ideas", lambda fs: filed.extend(fs))
     monkeypatch.setattr("koi.doctor.run_checks", lambda c: parity.runtime_checks(c))
     eng._scan_health()
     assert any("runtime parity" in json.dumps(f, default=str) for f in filed)
