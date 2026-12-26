@@ -10,7 +10,8 @@ Layout (KOI_HOME, default ~/.koi):
     projects/<n>/board/           tickets, project-summary.md, handoffs/ (human-readable)
     projects/<n>/brain/           project brain (reserved)
     projects/<n>/roles/          role prompt overrides and custom roles (`koi role`)
-    state/koi.db, state.json, devices.json, logins.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/
+    state/koi.db, state.json, devices.json, logins.json, koi.pid, install.json, requests/, logs/koi.log, config-backups/,
+        backups/
     state/projects/<n>/koi.db, runs/, deploys/
     kai/                          kAI's home (mode 700): brief, Claude Code settings and chats (`koi.kai`)
 
@@ -70,6 +71,11 @@ def kai_home() -> Path:
 def kai_empty_file() -> Path:
     """The empty file mounted over every secret file in kAI's container."""
     return state_dir() / "kai-empty"
+
+
+def kai_empty_dir() -> Path:
+    """The empty folder mounted over backups_dir() in kAI's container."""
+    return state_dir() / "kai-empty-dir"
 
 
 def kai_status_json() -> Path:
@@ -141,6 +147,21 @@ def install_json(base: Path | None = None) -> Path:
 def config_backups_dir() -> Path:
     """Copies of config files taken before `koi config` changes them (newest 20 per file)."""
     return state_dir() / "config-backups"
+
+
+def backups_dir() -> Path:
+    """Daily archives of settings, boards and brains (`koi.home_backup`), mode 700. kAI's container never sees it."""
+    return state_dir() / "backups"
+
+
+def is_secret_backup(name: str) -> bool:
+    """Is this the name of an archive in backups_dir() that holds .env files (`backup_secrets`)?"""
+    return name.startswith("koi-") and name.endswith("-secrets.tar.gz")
+
+
+def is_env_copy(name: str) -> bool:
+    """`x.env` and what editors and people leave next to it (`x.env~`, `.x.env.swp`, `x.env.bak`): holds secrets."""
+    return ".env" in name and ".yaml" not in name  # a project may be called `my.env`
 
 
 def requests_dir() -> Path:

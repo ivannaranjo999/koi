@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- New daily jobs that cost no AI tokens (T-153). `home_cleanup` runs while no agent works, for example while koi is paused: it removes stopped koi containers and old untagged koi images, shrinks koi's databases, rotates `koi.log` and, with the new setting `home_max_gb`, keeps `~/.koi` under a size by deleting the oldest run folders of closed tickets. `backup` saves settings, boards and brains to `~/.koi/state/backups` and keeps the newest 7 (`backup_keep`, `0` = off); your tokens are only in it with `backup_secrets`.
 - koi warns when a running agent may be stuck: the same command again and again, many failed steps, refused tool calls, no output for 10 minutes or no file change for 20 (`limits.warn_quiet_min`, `limits.warn_no_change_min`, 0 = off). **Watch live** shows it as a badge, `koi status` as a word after the ticket, and you get one message per run and kind. koi never stops the agent for it (T-523).
 - **Watch live** on the dashboard shows what a run did so far: test results over time (`failing 3 -> 1 -> 0`), turns used of its limit, context size, and the changed files with a small diff preview (T-522).
 - The dashboard's view of a running agent has **Stop** (pauses the ticket) and **Restart** (the same stage starts again, no attempt counted). Both ask first and keep the work so far. An agent that finishes while a person stops it now keeps its result (T-525).

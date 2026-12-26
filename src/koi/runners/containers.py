@@ -19,6 +19,7 @@ from koi import paths
 INSTANCE = secrets.token_hex(6)
 RUN_PREFIX = "koi-run-"  # starts the name of every agent run container
 RUN_LABEL = "koi.run=1"  # on every agent run container
+_STOPPED = ("created", "exited", "dead")
 
 _lock = threading.Lock()
 _active: dict[str, tuple[str, str]] = {}  # container name -> (owner, job) of commands running in this process
@@ -75,12 +76,13 @@ def _containers(own: str, job: str) -> list[tuple[str, str, str, str]]:
     return _ask(own, job) or []
 
 
-def _ask(own: str, job: str) -> list[tuple[str, str, str, str]] | None:
-    """`_containers`, but None when Docker did not answer."""
+def _ask(own: str, job: str | None = None) -> list[tuple[str, str, str, str]] | None:
+    """`_containers` (of every job without `job`), but None when Docker did not answer."""
+    which = ["--filter", f"label=koi.job={job}"] if job is not None else []
     fmt = '{{.Names}}\t{{.State}}\t{{.Label "koi.instance"}}\t{{.Label "koi.process"}}'
     try:
         proc = subprocess.run(["docker", "ps", "-a", "--filter", f"label=koi.owner={own}",
-                               "--filter", f"label=koi.job={job}", "--format", fmt],
+                               *which, "--format", fmt],
                               capture_output=True, text=True, timeout=30)
     except (OSError, subprocess.SubprocessError):
         return None
@@ -93,17 +95,23 @@ def _ask(own: str, job: str) -> list[tuple[str, str, str, str]] | None:
 def remove_leftover_commands(own: str, job: str) -> list[str]:
     """Remove this job's containers of an earlier koi process. One of a live koi process stays: this one's while
     its command runs, or another's (e.g. a CLI command next to `koi up`)."""
-    removed = []
-    for name, _state, instance, pid in _containers(own, job):
-        if instance == INSTANCE:
-            with _lock:
-                if name in _active:
-                    continue
-        elif _process_alive(pid):
-            continue
-        if remove(name):
-            removed.append(name)
-    return removed
+    return [name for name, _state, instance, pid in _containers(own, job)
+            if not _in_use(name, instance, pid) and remove(name)]
+
+
+def _in_use(name: str, instance: str, pid: str) -> bool:
+    """Does a live koi process work with this container: this one's running command, or another process?"""
+    if instance == INSTANCE:
+        with _lock:
+            return name in _active
+    return _process_alive(pid)
+
+
+def remove_stopped(own: str) -> list[str]:
+    """Remove every ended or never started container of this owner that no live koi process uses. Only while no agent
+    of the project works: the container of a run that just ended still holds its result."""
+    return [name for name, state, instance, pid in _ask(own) or []
+            if state in _STOPPED and not _in_use(name, instance, pid) and remove(name)]
 
 
 def remove_leftover_run(own: str, job: str) -> list[str]:
@@ -157,10 +165,10 @@ def parse_stats(output: str) -> dict[str, dict]:
     return found
 
 
-def _docker(*args: str) -> subprocess.CompletedProcess | None:
+def _docker(*args: str, timeout: int = 20) -> subprocess.CompletedProcess | None:
     """The ended command; None when Docker is missing or hangs."""
     try:
-        return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=20)
+        return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -183,6 +191,14 @@ def stats(names: list[str]) -> dict[str, dict] | None:
     if proc is None or proc.returncode != 0:
         return None
     return parse_stats(proc.stdout or "")
+
+
+def prune_images() -> str:
+    """Remove koi's untagged images older than a day; the space Docker says it got back, '' when none. Docker keeps an
+    image that a container uses, and a younger one may belong to a build that still runs."""
+    proc = _docker("image", "prune", "--force", "--filter", "label=koi.code", "--filter", "until=24h", timeout=300)
+    m = re.search(r"reclaimed space:\s*(\S+)", proc.stdout or "") if proc and proc.returncode == 0 else None
+    return m[1] if m and parse_size(m[1]) else ""
 
 
 # --- commands running in this process ------------------------------------------------------------------------

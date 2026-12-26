@@ -30,6 +30,7 @@ def test_exact_mounts_for_two_projects(home, tmp_path):
         f"{empty}:{home}/config/projects/b.env:ro",
         f"{empty}:{home}/state/config-backups/20260101T000000Z-a.env:ro",
         f"{empty}:{home}/state/backup-20260101.tar.gz:ro",
+        f"{home}/state/kai-empty-dir:{home}/state/backups:ro",
         f"{code}/a:{code}/a:ro",
         f"{empty}:{code}/a/.env:ro",
         f"{empty}:{code}/a/.env.local:ro",

@@ -154,12 +154,15 @@ def _labels(args: list[str]) -> list[str]:
     return [args[i + 1] for i, a in enumerate(args) if a == "--label"]
 
 
-def _empty_file() -> None:
+def _empty_covers() -> None:
+    """What is mounted over hidden files and the backups. Made here: Docker would create a missing folder as root."""
     path = paths.kai_empty_file()
     if path.is_symlink() or (path.exists() and path.stat().st_size):
         path.unlink()
     path.parent.mkdir(parents=True, exist_ok=True)
     path.touch(mode=0o444)
+    paths.kai_empty_dir().mkdir(exist_ok=True)
+    paths.backups_dir().mkdir(mode=0o700, exist_ok=True)
 
 
 def ensure(gcfg: config_mod.GlobalConfig | None = None, building: Callable[[], None] = lambda: None) -> bool:
@@ -168,7 +171,7 @@ def ensure(gcfg: config_mod.GlobalConfig | None = None, building: Callable[[], N
     gcfg = gcfg or config_mod.load_global()
     secret = credential(gcfg)
     notes = ensure_home(credential=secret is not None).warnings
-    _empty_file()
+    _empty_covers()
     code = code_hash()
     home = os.path.abspath(paths.home())
 

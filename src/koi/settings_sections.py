@@ -21,6 +21,10 @@ _GLOBAL = {
     "dashboard_lan_hostname": ("str", "general", "optional extra name for the LAN dashboard, e.g. mypc.local", {}),
     "dashboard_device_days": ("int", "general", "days a paired device stays signed in", {"min": 1, "max": 365}),
     "tick_seconds": ("int", "limits", "seconds between supervisor ticks", {"min": 1}),
+    "backup_keep": ("int", "general", "how many daily backups of settings, boards and brains stay in state/backups; 0 = make none", {"min": 0}),
+    "backup_secrets": ("bool", "general", "also put the .env files with your tokens into the backups (readable by you only)", {}),
+    "home_max_gb": ("float", "general", "when ~/.koi is bigger than this many GB, delete the oldest run folders of done and dropped tickets; "
+                    "0 = no limit", {"min": 0}),
 }
 
 _SECTIONS: dict[str, tuple[type, dict[str, tuple]]] = {
@@ -272,6 +276,7 @@ _SECRETS = {
 
 
 RESTART_KEYS = {"project.repo", "runner.kind"}  # project settings koi fixes at start
+LIVE_GLOBAL = {"backup_keep", "backup_secrets", "home_max_gb"}  # machine-wide settings a job reads each time it runs
 # settings whose commands run on the host with the owner's keys: only `koi config edit` writes them, never an agent's
 # proposal or the dashboard. key -> module with KEY, REFUSAL, parse and lines
 OWNER_ONLY = {m.KEY: m for m in (deploy_config, remote_data_config)}

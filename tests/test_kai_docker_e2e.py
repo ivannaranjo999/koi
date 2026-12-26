@@ -57,7 +57,7 @@ def kai(tmp_path, monkeypatch):
         container.build("test", image=f"{name}-base")
         assert docker("build", "-t", name, str(layer)).returncode == 0
         ensure_home()
-        container._empty_file()
+        container._empty_covers()
         yield name, tmp_path
     finally:
         docker("rm", "-f", name)

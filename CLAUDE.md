@@ -51,6 +51,7 @@ The related tests must pass before you finish (koi runs the full suite afterward
 - `src/koi/run_load.py`: CPU and memory of the running agent containers: `LoadScan` asks Docker (`containers.stats`) on a thread of the supervisor and fills `run_load` of state.json, `text` words it for the run view.
 - `src/koi/run_warnings.py`: signs that a running agent loops or hangs (rules and their sentences, no AI); `engine_parts/run_watch.py` looks every 30 s, saves them in the state key `run_warnings` and notifies once per run and code. `run_feed` and `koi status` only read that key; the short words are in `glance.RUN_WARNINGS`.
 - `src/koi/run_folders.py`: how long run folders stay (daily job `run_cleanup`, `runs.keep_days`); `streamfile.py` = the one way to read a finished run's `stream.jsonl` (it may be `stream.jsonl.gz`).
+- `src/koi/home_cleanup.py`, `src/koi/home_backup.py`: the daily jobs `home_cleanup` (Docker leftovers, databases, koi.log, `home_max_gb`) and `backup` (archives in `state/backups`; secrets only with `backup_secrets`, and kAI must never see that folder). Machine-wide steps run under `upkeep_lock.hold`.
 - `src/koi/ops.py`: operator actions shared by CLI, Telegram, dashboard and engine; texts and brain steps in `ops_status.py`, `ops_cost.py`, `ops_brain.py` (re-exported).
 - `src/koi/settings.py`: settings for `koi config`, re-exports `settings_*.py`; add a setting in `settings_sections.py`.
 - `src/koi/config.py`: project config, re-exports `config_*.py` (sections and defaults in `config_sections.py`, secrets in `config_secrets.py`).
