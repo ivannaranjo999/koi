@@ -12,10 +12,11 @@ from koi import feed_shell
 
 RAW_MAX = 2000  # characters of the raw command or output kept behind "details"
 DIFF_MAX, DIFF_LINE = 40, 200  # the newest diff lines kept of one edit, and the characters of each
-_RUN_DIR = re.compile(r"(?:^/work|/runs/[^/]+)/(ctx|out)(?:/|$)")
-_RUN_ROOT = re.compile(r"^(?:/work|/.*?/runs/[^/]+)/(.*)$", re.S)
+_RUN = r"(?:^/work|/runs/[^/]+)/"  # the folder of a run: in a container, or on the host
+_RUN_DIR = re.compile(_RUN + r"(ctx|out)(?:/|$)")
+_RUN_ROOT = re.compile(r"^(?:/.*?)??" + _RUN + r"(.*)$", re.S)
 _REPORT = re.compile(r"/out/(handoff\.md|result\.json|brain/|tickets/|project-summary\.md)")
-_COUNT = re.compile(r"\b(\d+) (passed|failed|errors?|skipped)\b")
+_COUNT = re.compile(r"\b([1-9]\d*) (passed|failed|errors?)\b")  # "3 skipped" or "0 passed" alone is no result
 _PASSED = re.compile(r"^(?:ok|OK|PASS|PASSED)\b", re.M)  # go test, unittest, jest: passed, without a count
 _TELLING = re.compile(r"error|fail|not found|denied|no such|cannot|can't|invalid|refused|must ", re.I)
 _TAGS = re.compile(r"</?tool_use_error>")
@@ -172,9 +173,7 @@ def _finish_test(action: Action, text: str) -> None:
     summary = next((x for x in reversed(text.splitlines()) if _COUNT.search(x)), "")
     counts = dict.fromkeys(("passed", "failed", "errors"), 0)
     for n, word in _COUNT.findall(summary):
-        word = "errors" if word.startswith("error") else word
-        if word in counts:
-            counts[word] = int(n)
+        counts["errors" if word.startswith("error") else word] = int(n)
     action.counts = ", ".join(f"{n} {word[:-1] if word == 'errors' and n == 1 else word}" for word, n in counts.items() if n)
     if counts["failed"] or counts["errors"]:
         action.error = True

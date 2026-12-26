@@ -102,6 +102,11 @@ def test_the_patch_of_the_answer_wins_and_previews_are_capped(tmp_path):
     ((("Exit code 2\nboom", True),), [(None, None)], "tests failing"),
     (("ok  \texample.com/pkg\t0.1s",), [(0, None)], "tests passed"),
     (("Command running in background with ID: 1",), [], ""),
+    (("=== 3 skipped in 0.01s ===", "1 skipped", "0 passed, 0 failed"), [], ""),
+    (("2 failed, 1 passed", "3 skipped", "3 passed, 1 skipped"), [(2, 1), (0, 3)], "failing 2 -> 0"),
+    (("test result: ok. 3 passed; 0 failed\n   Doc-tests shop\ntest result: ok. 0 passed; 0 failed",), [(0, 3)],
+     "3 tests passed"),
+    ((("Exit code 1\n3 skipped", True),), [(None, None)], "tests failing"),
     (tuple(f"{n} failed" for n in range(9, 0, -1)), [(n, 0) for n in range(8, 0, -1)],
      "failing 8 -> 7 -> 6 -> 5 -> 4 -> 3 -> 2 -> 1")])
 def test_test_history(tmp_path, outputs, facts, text):
