@@ -114,7 +114,7 @@ def test_docker_start_failure(tmp_path, monkeypatch):
         calls.append(cmd)
         return SimpleNamespace(returncode=125 if cmd[1] == "run" else 0, stdout="", stderr=stderr[0])
     monkeypatch.setattr("subprocess.run", run)
-    spec = SimpleNamespace(run_id="r1", ticket_id="T-1", workdir=tmp_path, env={}, secret_env=[], auth_files=[], mounts=[])
+    spec = SimpleNamespace(run_id="r1", ticket_id="T-1", workdir=tmp_path, env={}, secret_env=[], auth_files=[], mounts=[], package_cache=None)
     monkeypatch.setattr("koi.runners.docker.write_script", lambda *a, **kw: None)
     r = DockerRunner(RunnerConfig())
     stderr = [VETH]

@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-from koi import mounts as data_mounts
+from koi import mounts as data_mounts, package_cache
 from koi.config import SECRET_NAMES
 from koi.executors import credentials
 from koi.runners import RunSpec, RunState, read_exit_code, write_script
@@ -49,7 +49,8 @@ class LocalRunner:
 
     def start(self, spec: RunSpec) -> str:
         script = write_script(spec, str(spec.workdir))
-        env = {**os.environ, **spec.env}
+        cache = package_cache.env(spec.package_cache) if spec.package_cache else {}
+        env = {**os.environ, **cache, **spec.env}
         for key in SECRET_NAMES:
             if key not in spec.secret_env:
                 env.pop(key, None)

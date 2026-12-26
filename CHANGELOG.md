@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- While koi waits for tokens it refreshes the agent image (job `image_refresh`, no AI): it rebuilds the image when the base image has an update, with the same tool versions, and builds a due tool update ahead. The agent runs of a project now share pip's and npm's downloads, so they no longer fetch the same packages every time (`runner.package_cache_gb`, default 5, 0 = off) (T-154).
 
 ## v0.14.0 (2026-12-26)
 - New daily jobs that cost no AI tokens (T-153). `home_cleanup` runs while no agent works, for example while koi is paused: it removes stopped koi containers and old untagged koi images, shrinks koi's databases, rotates `koi.log` and, with the new setting `home_max_gb`, keeps `~/.koi` under a size by deleting the oldest run folders of closed tickets. `backup` saves settings, boards and brains to `~/.koi/state/backups` and keeps the newest 7 (`backup_keep`, `0` = off); your tokens are only in it with `backup_secrets`.

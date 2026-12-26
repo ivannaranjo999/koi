@@ -40,6 +40,7 @@ Everything lives under `~/.koi` (set `KOI_HOME` to use another directory). Every
   state/logs/koi.log             log of `koi up -d`; older parts: koi.log.1.gz to koi.log.3.gz
   state/projects/<n>/koi.db      run history, costs, events
   state/projects/<n>/runs/       per-run workdirs, transcripts, merge scratch checkouts (see below)
+  state/projects/<n>/package-cache/ pip and npm downloads the project's runs share, under `runner.package_cache_gb` ([Package cache](executors.md#package-cache))
   state/projects/<n>/deploys/    output and exit codes of deploys, newest 20 per environment, mode 700 ([Deploys](deploy.md))
   state/projects/<n>/remote-data/ fetched copies of `data.remote`, one folder per source: current/, new/ while fetching, run/ (log), mode 700 ([Real data](data.md#data-on-another-machine))
   venv/                          only when install.sh fell back to a private venv
@@ -57,7 +58,7 @@ The daily job `run_cleanup` (no AI, also runs beside agents) keeps `runs/` small
 | 7 days | `out/stream.jsonl` is compressed to `stream.jsonl.gz`; `koi logs` and the dashboard read it as before | the same |
 | `runs.keep_days` (90) | the whole folder is deleted | every ended run, also of an open ticket |
 
-`koi config set runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi cost --overhead` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi job show run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. Turn it off with `run_cleanup` in `jobs.disabled`.
+`koi config set runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi cost --overhead` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi job show run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. It also keeps the [package cache](executors.md#package-cache) under its limit. Turn it off with `run_cleanup` in `jobs.disabled`.
 
 #### Cleaning up ~/.koi and Docker
 

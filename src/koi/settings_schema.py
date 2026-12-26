@@ -108,7 +108,7 @@ LABELS = {
     "runner.tool_versions": "Agent tool versions", "runner.tool_check_paid": "Paid test prompts after an update",
     "runner.mounts": "Data for agents", "runner.mount_copy_max_mb": "Data copy limit (MB)",
     "runner.mounts_rw": "Allow writable data", "data.remote": "Data on another machine",
-    "runner.app_command": "App start command", "runner.app_url": "App address",
+    "runner.package_cache_gb": "Package cache (GB)", "runner.app_command": "App start command", "runner.app_url": "App address",
     "limits.run_timeout_min": "Run timeout (minutes)", "limits.max_attempts": "Attempts per stage",
     "limits.warn_quiet_min": "Warn after minutes without output", "limits.warn_no_change_min": "Warn after minutes without a file change",
     "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",

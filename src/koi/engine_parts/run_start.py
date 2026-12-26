@@ -13,7 +13,7 @@ from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, house_rules, local_ai, prompts, role_shell
-from koi import pause as pause_mod, paths, proof
+from koi import package_cache, pause as pause_mod, paths, proof
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
@@ -212,6 +212,7 @@ class RunStartMixin:
                 secret_env=secrets,
                 auth_files=[(str(h), r) for h, r in credentials.auth_files(tool)],
                 env={**self._agent_env(t.id, role, author), **local_env},
+                package_cache=package_cache.for_run(self.cfg),
             )
             root = self.runner.agent_root(spec)
             if tool != "command":
