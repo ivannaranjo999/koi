@@ -279,7 +279,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.remote_data_tick, "fetching remote data"),
                     (self._scan_outcomes, "checking outcomes"),
                     (self._idle_work, None),
-                    (self.report_broken, None), (self.data_tick, None),
+                    (self.report_broken, None), (self.data_tick, None), (self.watch_runs, None),
                     (self.update_state, None),
                     (self.maybe_daily_digest, "daily digest")]
         raise ValueError(f"unknown tick phase {phase!r}")

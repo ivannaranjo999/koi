@@ -54,6 +54,16 @@ unknown  ███████░░░░░░░░░░░░░    36%   p
 
 Window words: `ok` (full speed), `slow` (fewer agents), `stop` (no new agent). Unreadable usage: `?`.
 
+A running agent that may be stuck (T-523) has `!` and a word after it: `▸ running ! looping`. With several signs the first here counts: `no output +1`.
+
+| sign | word |
+|---|---|
+| `no_output` | no output |
+| `same_command` | looping |
+| `errors` | many errors |
+| `blocked` | refused |
+| `no_change` | no change |
+
 Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ticket is the cause.
 
 | code | word | code | word |

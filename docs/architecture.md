@@ -53,6 +53,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
 | `run_signals.py` | what a run did so far, from the feed: changed files with a diff preview, test results over time, turns and context, and their texts (pure) |
 | `run_load.py` | CPU and memory of the running agent containers, read from Docker on a thread and given to the dashboard through state.json (`run_load`) |
+| `run_warnings.py`, `engine_parts/run_watch.py` | signs that a running agent loops or hangs: rules and texts (pure) / the watcher of the loop: looks every 30 s, keeps its state in `run_warnings` of the store, tells the owner once per run and sign |
 | `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
 | `run_redact.py` | hides secrets in text of a run that koi copies to the board or the next agent: known values, and what looks like an env dump |
 | `pacing.py` | the pacing limits of the session and the week, where a paused window goes on again (`billing.pace_resume_margin`) and `PaceHold`, the windows koi waits for |

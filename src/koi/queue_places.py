@@ -16,6 +16,7 @@ class Place:
     kind: str  # running | next | waiting | line (in the merge line, without a reason of its own)
     role: str = ""  # running: the role or the work
     model: str = ""  # running
+    activity: str = ""  # running: the key of its activity, `run:7` for an agent run
     work: Any = None  # running without AI: its row, for `activities.label`
     rank: Any = None  # next: the place in the queue
     code: str = ""  # waiting: the wait code
@@ -30,6 +31,7 @@ def places(snap: dict | None) -> dict[str, Place]:
         if _g(r, "ticket", _g(r, "id")):  # agents come first; `other_work` has the work without a ticket
             out.setdefault(str(_g(r, "id")), Place("running", role=str(_g(r, "role") or ""),
                                                    model=str(_g(r, "model") or ""),
+                                                   activity=str(_g(r, "activity") or ""),
                                                    work=None if activities.is_ai(r) else r))
     for e in _g(snap, "next", []) or []:
         out.setdefault(str(_g(e, "id")), Place("next", rank=_g(e, "rank", "-")))
