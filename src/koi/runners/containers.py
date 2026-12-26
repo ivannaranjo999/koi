@@ -123,6 +123,66 @@ def remove_run(own: str, job: str) -> list[str]:
     return names
 
 
+# --- CPU and memory of running containers (T-524) --------------------------------------------------------------
+
+_UNITS = {"b": 1, "kb": 1000, "mb": 1000**2, "gb": 1000**3, "tb": 1000**4,
+          "kib": 1024, "mib": 1024**2, "gib": 1024**3, "tib": 1024**4}
+
+
+def parse_percent(text: str) -> float | None:
+    """`103.5%` as 103.5; None when it cannot be read (Docker prints `--` for a container that just ended)."""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*%\s*", text)
+    return float(m[1]) if m else None
+
+
+def parse_size(text: str) -> int | None:
+    """`1.2GiB` or `640kB` in bytes; None when it cannot be read."""
+    m = re.fullmatch(r"\s*(\d+(?:\.\d+)?)\s*([a-zA-Z]+)\s*", text)
+    unit = _UNITS.get(m[2].lower()) if m else None
+    return round(float(m[1]) * unit) if unit else None
+
+
+def parse_stats(output: str) -> dict[str, dict]:
+    """Lines `name<TAB>103.5%<TAB>1.2GiB / 4GiB` as {name: {cpu, memory, limit}}: percent of one core, and bytes."""
+    found = {}
+    for line in output.splitlines():
+        parts = line.split("\t")
+        if len(parts) != 3:
+            continue
+        name, cpu, usage = parts
+        memory, _, limit = usage.partition("/")
+        found[name] = {"cpu": parse_percent(cpu), "memory": parse_size(memory), "limit": parse_size(limit)}
+    return found
+
+
+def _docker(*args: str) -> subprocess.CompletedProcess | None:
+    """The ended command; None when Docker is missing or hangs."""
+    try:
+        return subprocess.run(["docker", *args], capture_output=True, text=True, timeout=20)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+def stats(names: list[str]) -> dict[str, dict] | None:
+    """CPU and memory of these containers (`parse_stats`); None when Docker does not answer. Takes about 2 s."""
+    if not names:  # without a name Docker would list every container of the machine
+        return {}
+    ask = ("stats", "--no-stream", "--format", "{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}")
+    proc = _docker(*ask, *names)
+    if proc is not None and proc.returncode != 0 and len(names) > 1:  # one that is gone fails the call for all
+        listed = _docker("ps", "--filter", "label=koi.run=1", "--format", "{{.Names}}")
+        if listed is None or listed.returncode != 0:
+            return None
+        alive = set((listed.stdout or "").split())
+        names = [n for n in names if n in alive]
+        if not names:
+            return {}
+        proc = _docker(*ask, *names)
+    if proc is None or proc.returncode != 0:
+        return None
+    return parse_stats(proc.stdout or "")
+
+
 # --- commands running in this process ------------------------------------------------------------------------
 
 def claim(name: str, own: str, job: str) -> str:

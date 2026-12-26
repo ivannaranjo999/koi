@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The run view of the dashboard (**Watch live**) shows the CPU and memory a running agent's Docker container uses, e.g. `CPU 103% · 1.2 of 4 GiB` (T-524).
 
 ## v0.13.13 (2026-12-26)
 - `koi show T-x --full` and the Runs section of the dashboard's ticket view show where a ticket's time went: every run (with `try 2` for a repeated role), merge and wait in order with its duration, and how long koi worked and waited in total (T-520).

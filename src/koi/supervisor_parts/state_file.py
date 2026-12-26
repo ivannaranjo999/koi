@@ -8,7 +8,7 @@ import json
 import os
 from pathlib import Path
 
-from koi import __version__, budget as budget_mod, limit_reasons, paths
+from koi import __version__, budget as budget_mod, limit_reasons, paths, run_load
 from koi import pause as pause_mod
 
 
@@ -108,6 +108,17 @@ class StateMixin:
         return sum(len(e.store.active_runs()) for e in self.engines.values()
                    if self.sub_budget is not None and e.budget is self.sub_budget)
 
+    def container_runs(self) -> list[run_load.Run]:
+        """The active runs in agent containers; none of a project while its Docker gate is closed."""
+        found: list[run_load.Run] = []
+        for name, e in self.engines.items():
+            try:
+                if getattr(getattr(e, "runner", None), "kind", "") == "docker" and not e._runner_gate_closed():
+                    found += run_load.in_containers(name, e.store.active_runs())
+            except Exception:  # noqa: BLE001 - e.g. its database is gone: one project must never stop the others
+                continue
+        return found
+
     def write_state(self, running: bool = True) -> None:
         usage = self.sub_budget._cache if self.sub_budget else None
         data = {
@@ -131,6 +142,7 @@ class StateMixin:
                                 **({"background": bg} if (bg := getattr(e, "background_state", list)()) else {})}
                          for name, e in self.engines.items()},
             **self.tools.state(),
+            **self.load.state(),
         }
         path = state_path()
         path.parent.mkdir(parents=True, exist_ok=True)
