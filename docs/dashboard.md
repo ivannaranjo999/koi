@@ -71,6 +71,12 @@ Click a title anywhere. You see one sentence on where the ticket is and why it w
 (pictures and output the agents left) and the actions, such as Retry, Pause and Mark done. **Details** holds the rest:
 the full text, runs, transcripts, handoffs, cost, branch. Escape closes it.
 
+Under Details, **Runs** starts with where the time went: how long the ticket was worked on and how long it waited, then one
+row per step with a bar. The steps are the runs (`try 2` when the same role ran before), the merges, and `waiting` where nothing
+ran for a minute or more between two steps. A full bar is work, an outlined one a wait; the longest step has the longest bar.
+Long waits mean the ticket needed a free slot or an answer, long runs a faster agent. koi does not store the reason of a past
+wait, and shows `-` when a time was not stored. `koi show T-3 --full` prints the same steps.
+
 A ticket an agent works on has a **Watch live** button: the run as plain sentences, newest last, with the phase koi guesses from the latest steps. It needs no AI; `koi logs RUN` shows the same sentences.
 What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
 

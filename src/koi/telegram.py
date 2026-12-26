@@ -154,7 +154,7 @@ class TelegramBot:
         if cmd == "pause":
             return ops.pause(e.store, e.board, args[0] if args else None) + (self._stops(args[0]) if args else "")
         if cmd == "resume":
-            return ops.resume(e.store, e.board, args[0] if args else None)
+            return ops.resume(e.store, e.board, args[0] if args else None, workflow=e.cfg.workflow)
         if cmd == "cost":
             period = args[0].lower() if args else "month"
             if period not in ops.PERIODS:

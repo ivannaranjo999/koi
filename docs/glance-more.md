@@ -89,8 +89,8 @@ session 36% slow · week 3% ok · week ~21% by reset
 since 12-24 02:13, until 12-25 02:13
 ```
 
-Then, when there is something to say: `koi resumes`, `merged:`, `unreleased`, `cost by role:`, `runs first:`, routines
-and ideas. `failed` counts tickets held because their runs failed. At most 3 needs and 8 rows per list, then `+N more`.
+Then, when there is something to say: `koi resumes`, `merged:`, `unreleased`, `cost by role:`, `runs first:`, routines,
+ideas filed and `35 ideas skipped: open cap reached`. `failed` counts tickets held because their runs failed. At most 3 needs and 8 rows per list, then `+N more`.
 
 ### /status and /usage
 

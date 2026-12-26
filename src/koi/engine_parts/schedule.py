@@ -7,7 +7,7 @@ import random
 from typing import Any
 
 from koi import dropped, gates, limit_reasons, ticket_ids, times
-from koi import budget as budget_mod, executors, fallback, jobs, ops, routines, runner_health, same_files
+from koi import budget as budget_mod, executors, fallback, jobs, ops, quiet_events, routines, runner_health, same_files
 from koi import pause as pause_mod
 from koi import queue as queue_mod
 from koi.board import CLOSED, BrokenTicketError, Ticket
@@ -206,13 +206,11 @@ class ScheduleMixin:
             return False
         g = budget_mod.tool_gate(self.cfg, self.store, tool)
         if g.allowed == 0:
-            if g.reason != self._tool_gate_reason.get(tool):
-                self._tool_gate_reason[tool] = g.reason
-                self.store.event("budget", g.reason)
+            quiet_events.event(self.store, "budget", quiet_events.without_numbers(g.reason), g.reason, slot=tool)
             self._hold("tool_gate", g.reason or f"the {tool} budget is used up", t.id,
                        clears_when=f"at {times.token(g.resume_at)}" if g.resume_at else "")
             return False
-        self._tool_gate_reason.pop(tool, None)
+        quiet_events.forget(self.store, "budget", tool)
         return True
 
     def try_start_unmetered(self, t: Ticket, role: str) -> bool:

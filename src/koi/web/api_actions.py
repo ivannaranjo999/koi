@@ -113,7 +113,7 @@ def post_action(path: str, body: dict) -> dict:
             elif action == "pause":
                 msg = ops.pause(store, board, tid)
             elif action == "resume":
-                msg = ops.resume(store, board, tid)
+                msg = ops.resume(store, board, tid, workflow=cfg.workflow)
             else:
                 msg = ops.set_status(board, tid, "done", "marked done in the dashboard")
             if action in ("pause", "done"):

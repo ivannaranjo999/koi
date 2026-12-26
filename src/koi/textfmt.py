@@ -193,6 +193,16 @@ def when(value, date_only: bool = False) -> str:
         return str(value)
 
 
+def duration(seconds: int | None) -> str:
+    """`40 s`, `12 min`, `1 h 05 min`; "-" when unknown."""
+    if seconds is None:
+        return "-"
+    if seconds < 60:
+        return f"{seconds} s"
+    hours, minutes = divmod(seconds // 60, 60)
+    return f"{hours} h {minutes:02d} min" if hours else f"{minutes} min"
+
+
 def human(n, unit: str = "") -> str:
     """1234567 -> 1.2M (tokens); with unit "B": 3264644 -> 3.1MB."""
     try:

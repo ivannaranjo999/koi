@@ -4,7 +4,7 @@ import datetime as dt
 import os
 import time
 
-from koi import autoideas
+from koi import autoideas, brain_rules, brainsplit, ops
 from test_engine import make_engine
 
 
@@ -182,6 +182,72 @@ def test_done_hotspot_local_time_west_of_utc(cfg, monkeypatch):
     finally:
         monkeypatch.setenv("TZ", "UTC")
         time.tzset()
+
+
+def test_full_decisions_archives_file_no_idea(cfg):
+    """T-447: koi fills archive pages up to the limit itself, so a full one must not become a ticket."""
+    e = eng(cfg)
+    bd = cfg.brain_dir
+    bd.mkdir(parents=True, exist_ok=True)
+    (bd / "Decisions.md").write_text("# Decisions\n\n" + "".join(f"- 2026-12-{i % 28 + 1:02d} T-{i}: choice {i}\n"
+                                                                  for i in range(300)))
+    made = brainsplit.archive(bd, "Decisions.md", 60, "2026-12-26")
+    assert "Decisions 2026-12 part 2.md" in made
+    assert brain_rules.size_warning((bd / "Decisions 2026-12 part 2.md").read_text(), 60)
+    e._scan_ideas()
+    assert ideas(e) == []
+    ops._brain_warnings(cfg, e.store, "T-001")
+    assert not [ev for ev in e.store.events(50) if ev["kind"] == "brain_warning" and "Decisions 2026-12" in ev["message"]]
+
+
+def test_append_only_and_archive_names():
+    for n in ("Log 2026-11", "Decisions 2026-12", "Decisions 2026-12 part 2"):
+        assert brain_rules.is_archive(n) and brain_rules.is_append_only(n)
+    for n in ("Log", "Decisions"):
+        assert brain_rules.is_append_only(n) and not brain_rules.is_archive(n)
+    for n in ("Map - Decisions 2026-12", "Brief", "Map"):
+        assert not brain_rules.is_append_only(n)
+
+
+def test_full_archive_pages_file_no_idea(cfg):
+    """koi fills archive pages up to the limit itself, so a full page is not a finding (T-448)."""
+    from koi import brainsplit
+    bd = cfg.brain_dir
+    bd.mkdir(parents=True, exist_ok=True)
+    entries = "\n".join(f"- 2026-12-{i % 28 + 1:02d} T-{i}: decision [[Gone {i}]]" for i in range(200))
+    (bd / "Decisions.md").write_text(f"---\nupdated: 2026-12-26\n---\n# Decisions\n\n{entries}\n")
+    made = brainsplit.archive(bd, "Decisions.md", cfg.brain.max_note_lines, "2026-12-26")
+    assert "Decisions 2026-12 part 3.md" in made
+    e = eng(cfg)
+    e._scan_ideas()
+    assert ideas(e) == []
+
+
+def test_decisions_archive_skipped():
+    names = ["Decisions", "Decisions 2026-12", "Decisions 2026-12 part 3", "Log 2026-11 part 2"]
+    assert autoideas.brain_findings(names, [f"{n}: [[Nope]]" for n in names], []) == []
+
+
+def test_full_decisions_archives_are_no_idea_and_no_warning(cfg):
+    """koi fills archive pages close to the limit: that is no finding, and nobody could fix it (T-449).
+    A normal note near its limit still gets its warning."""
+    e = eng(cfg)
+    bd = cfg.brain_dir
+    bd.mkdir(parents=True, exist_ok=True)
+    (bd / "Decisions.md").write_text("# Decisions\n\n" + "".join(f"- 2026-12-01 T-{i}: d\n" for i in range(150)))
+    brainsplit.archive(bd, "Decisions.md", cfg.brain.max_note_lines, "2026-12-26")
+    full = [f.stem for f in bd.glob("Decisions 2026-12*.md")
+            if brain_rules.size_warning(f.read_text(), cfg.brain.max_note_lines)]
+    assert "Decisions 2026-12" in full
+    e._scan_ideas()
+    assert ideas(e) == []
+    ops._brain_warnings(cfg, e.store, "T-1")
+    warned = [r[0] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'brain_warning'")]
+    assert not any("Decisions 2026-12" in w for w in warned)
+    (bd / "Map.md").write_text("x\n" * 55)
+    ops._brain_warnings(cfg, e.store, "T-1")
+    warned = [r[0] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'brain_warning'")]
+    assert "Map is near" in warned[-1]
 
 
 def test_log_archive_skipped():
