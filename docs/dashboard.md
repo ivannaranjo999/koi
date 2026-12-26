@@ -92,6 +92,15 @@ Above the sentences stands what the run did so far, also without AI:
 What an agent's tool does not report is left out: only Claude tells turns and context, and Codex names changed files without their lines.
 The numbers add up every edit, so they can differ from `git diff`. Files changed by a shell command (`sed -i`) or by a helper agent are not listed.
 
+While the agent works, its view has two more buttons, which ask first and keep the work so far:
+
+- **Stop** pauses the ticket, which ends its agent. **Resume** on the ticket goes on from the saved work.
+- **Restart** ends the agent and leaves the ticket where it is, so the same stage starts again when a slot is free (in a
+  paused project after **Resume**). It counts as no attempt. koi must be running.
+
+They only act on the run you look at: when it has already ended, koi says so and stops nothing. An agent that finishes at
+the same moment keeps its result. In the terminal, use `koi pause T-3` and `koi resume T-3`.
+
 **Drop this ticket** says that it will not be done: write why, and for a split ticket choose whether its open parts go too.
 **Undrop** puts it back in Ideas ([what dropping does](cli.md#dropping-a-ticket)).
 
