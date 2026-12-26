@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## v0.13.14 (2026-12-26)
+
 - koi no longer stands still while it tests a release (often 4 to 9 minutes): the tests run in the background, so kAI opens, agents start and stop, and requests from the dashboard and Telegram are answered at once. Only merges wait, so that what was tested is what is released. While koi is busy with another step, the kAI panel says with what.
 
 ## v0.13.13 (2026-12-26)
