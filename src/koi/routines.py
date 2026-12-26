@@ -19,7 +19,7 @@ from koi import arch_review, deploy_jobs, jobs, remote_data_jobs
 
 CHIPS = ("ok", "off", "failing", "never ran", "overdue")
 GRACE_HOURS = 1.0  # overdue = next run passed by more than half the interval plus this
-SINCE_KEY = "routines_since"
+SINCE_KEY = "watched_since"  # store key: {name: when koi first saw this routine switched on}, JSON
 
 
 @dataclass
@@ -190,13 +190,29 @@ def report(engine, name: str, ok: bool, result: str = "", duration_s: float | No
         pass
 
 
-def watch(engine, now=None) -> dt.datetime:
-    """Stamp when koi first started watching (so "never ran" needs a full interval of observation)."""
-    since = _parse(engine.store.get(SINCE_KEY))
-    if since is None:
-        since = _now(now)
-        engine.store.set(SINCE_KEY, _iso(since))
-    return since
+def _switched_on(engine) -> dict[str, bool]:
+    """Every job and routine with a fixed interval: is it on?"""
+    on = {job.name: jobs.enabled(engine, job) for job in jobs.REGISTRY.values() if job.when == "every"}
+    return on | {r.name: bool(r.enabled_fn(engine.cfg)[0]) for r in ROUTINES if r.every_hours and not r.since_key}
+
+
+def watch(engine, now=None) -> dict[str, dt.datetime]:
+    """When koi first saw each routine switched on; new ones are stamped now. "never ran" needs a full interval since
+    then, so a routine that an update brings or a person turns on is not reported at once. Names this koi does not
+    know are kept: the CLI, the dashboard and the supervisor may run different versions."""
+    try:
+        saved = json.loads(engine.store.get(SINCE_KEY) or "{}")
+    except (ValueError, TypeError):
+        saved = {}
+    stamps = {k: v for k, v in saved.items() if _parse(v)} if isinstance(saved, dict) else {}
+    for name, on in _switched_on(engine).items():
+        if on:
+            stamps.setdefault(name, _iso(_now(now)))
+        else:
+            stamps.pop(name, None)
+    if stamps != saved:
+        engine.store.set(SINCE_KEY, json.dumps(stamps))
+    return {name: _parse(v) for name, v in stamps.items()}
 
 
 # ------------------------------------------------------------------ view
@@ -246,13 +262,14 @@ def overview(engine, now=None) -> list[dict]:
         out.append({**row, "kind": "job", "reason": reason, "setting": setting,
                     "last_error": None if st.get("last_ok", True) else st.get("last_result"),
                     "duration_s": st.get("duration_s"), "runnable": True,
-                    "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, interval, since, now)})
+                    "chip": _chip(on, st.get("last_ok"), st.get("last_run"), nxt, interval,
+                                  since.get(job.name, now), now)})
     for r in ROUTINES:
         on, reason, setting = r.enabled_fn(engine.cfg)
         st = load_state(engine, r.name)
         last = _parse(st.get("last_run"))
         step = _step(r, engine.cfg)
-        start = (_parse(engine.store.get(r.since_key)) or now) if r.since_key else since
+        start = (_parse(engine.store.get(r.since_key)) or now) if r.since_key else since.get(r.name, now)
         begin = last or (start if r.since_key else None)
         nxt = begin + dt.timedelta(hours=step) if begin and step else None
         out.append({"name": r.name, "title": r.title, "kind": "routine", "schedule": r.trigger, "enabled": on,

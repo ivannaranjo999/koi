@@ -1,6 +1,7 @@
 """Routines registry (T-261): overview rows, chips, report hooks in the engine, run, history."""
 
 import datetime as dt
+import json
 
 import pytest
 
@@ -80,6 +81,39 @@ def test_chips(cfg):
     jobs.run_now(e, "selfcheck", now=t0 + dt.timedelta(hours=30))
     assert row(e, "selfcheck", t0 + dt.timedelta(hours=31))["chip"] == "ok"
     assert row(e, "selfcheck", t0 + dt.timedelta(hours=30 + 24 + 14))["chip"] == "overdue"
+
+
+def test_a_new_job_is_not_reported_right_after_the_update(cfg):
+    """T-536: koi watched the project for weeks when an update brought `home_cleanup`; it was "never ran" at once."""
+    e = eng(cfg)
+    cfg.jobs.disabled = []
+    e.store.set("routines_since", (NOW - dt.timedelta(days=30)).isoformat())  # the one stamp of older versions
+    routines.watch(e, NOW - dt.timedelta(days=30))
+    stamps = json.loads(e.store.get(routines.SINCE_KEY))
+    del stamps["home_cleanup"]  # the version before the update did not have it
+    e.store.set(routines.SINCE_KEY, json.dumps(stamps | {"job_of_a_newer_koi": stamps["selfcheck"]}))
+    assert row(e, "home_cleanup")["chip"] == "ok" and row(e, "selfcheck")["chip"] == "never ran"
+    assert row(e, "home_cleanup", NOW + dt.timedelta(hours=23))["chip"] == "ok"
+    assert row(e, "home_cleanup", NOW + dt.timedelta(hours=25))["chip"] == "never ran"
+    assert "job_of_a_newer_koi" in json.loads(e.store.get(routines.SINCE_KEY))
+
+
+def test_the_clock_starts_when_a_routine_is_turned_on(cfg):
+    e = eng(cfg)
+    cfg.jobs.disabled, cfg.brain.enabled = ["backup"], False
+    assert row(e, "backup")["chip"] == row(e, "weekly_overhead")["chip"] == "off"
+    cfg.jobs.disabled, cfg.brain.enabled = [], True
+    later = NOW + dt.timedelta(days=30)
+    assert row(e, "backup", later)["chip"] == row(e, "weekly_overhead", later)["chip"] == "ok"
+    assert row(e, "backup", later + dt.timedelta(hours=25))["chip"] == "never ran"
+
+
+@pytest.mark.parametrize("bad", ["2026-12-01T00:00:00+00:00", "[]", '{"selfcheck": 5}', '{"selfcheck": "x"}'])
+def test_an_unreadable_stamp_starts_again(cfg, bad):
+    e = eng(cfg)
+    e.store.set(routines.SINCE_KEY, bad)
+    assert row(e, "selfcheck")["chip"] == "ok"
+    assert row(e, "selfcheck", NOW + dt.timedelta(hours=25))["chip"] == "never ran"
 
 
 def test_sweep_next_run_from_config(cfg):
