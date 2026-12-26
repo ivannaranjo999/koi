@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.1 (2026-12-26)
 - While koi waits for tokens it refreshes the agent image (job `image_refresh`, no AI): it rebuilds the image when the base image has an update, with the same tool versions, and builds a due tool update ahead. The agent runs of a project now share pip's and npm's downloads, so they no longer fetch the same packages every time (`runner.package_cache_gb`, default 5, 0 = off) (T-154).
 
 ## v0.14.0 (2026-12-26)
