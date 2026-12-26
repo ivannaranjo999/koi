@@ -2,16 +2,19 @@
 
 import pytest
 
-from koi import ops
+from koi import cli, ops
 from koi.board import Ticket
+from koi.cli import main
 from koi.engine_parts.common import building_status, role_for, stage_of
 from koi.plan_queue import plan_queue
-from koi.web import api_board
+from koi.telegram import TelegramBot
+from koi.web import api_actions, api_board, common
 from koi.workflow import parse_workflow, preset
 
 from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from test_engine_builder import builder_agent, lean
+from test_person_stop import engine as working_engine
 
 
 def ticket(status="backlog", **meta):
@@ -140,6 +143,95 @@ def test_pause_and_resume_return_to_ideas(cfg):
     ops.pause(e.store, e.board, tid)
     ops.resume(e.store, e.board, tid)
     assert e.board.get(tid).status == "backlog"
+
+
+def start_working(cfg):
+    """A builder started from Ideas that works until it is stopped or put in `runner.ended`."""
+    e = working_engine(lean(cfg), builder_agent([]))
+    t = e.board.create("Job", status="backlog")
+    e.schedule()
+    return e, t.id
+
+
+def resume_ops(e, tid):
+    ops.resume(e.store, e.board, tid, workflow=e.cfg.workflow)
+
+
+def resume_telegram(e, tid):
+    assert TelegramBot(e, [1], None).handle(f"/resume {tid}") == f"{tid} resumed"
+
+
+def resume_dashboard(e, tid):
+    assert api_actions.post_action(f"/api/projects/{e.cfg.name}/tickets/{tid}/resume", {})["ok"]
+
+
+def resume_cli(e, tid):
+    assert main(["-p", e.cfg.name, "resume", tid]) == 0
+
+
+@pytest.mark.parametrize("resume", [resume_ops, resume_telegram, resume_dashboard, resume_cli])
+def test_resume_while_the_builder_still_runs_stays_in_building(cfg, monkeypatch, resume):
+    monkeypatch.setattr(cli, "_cfg", lambda args: cfg)
+    monkeypatch.setattr(common, "load_project", lambda name: cfg)
+    e, tid = start_working(cfg)
+    ops.pause(e.store, e.board, tid)
+    assert "started_from" not in e.board.get(tid).meta
+    resume(e, tid)
+    t = e.board.get(tid)
+    assert (t.status, t.origin, t.meta["return_to"]) == ("in_progress", "backlog", None)
+    e.stop_by_person()
+    assert [r["role"] for r in e.store.active_runs()] == ["builder"] and not e.runner.stopped
+    e.runner.ended.add(e.store.active_runs()[0]["handle"])
+    e.check_runs()
+    t = e.board.get(tid)
+    assert t.status == "review" and "started_from" not in t.meta
+
+
+def test_builder_that_went_on_after_a_resume_may_still_split(cfg):
+    e, tid = start(cfg, builder_agent([], split="first"))
+    ops.pause(e.store, e.board, tid)
+    resume_ops(e, tid)
+    e.check_runs()
+    assert e.board.get(tid).status == "split"
+
+
+def test_resume_after_the_run_was_stopped_goes_back_to_ideas(cfg):
+    e, tid = start_working(cfg)
+    ops.pause(e.store, e.board, tid)
+    e.stop_by_person()
+    assert len(e.runner.stopped) == 1 and not e.store.active_runs()
+    resume_ops(e, tid)
+    assert (e.board.get(tid).status, "started_from" in e.board.get(tid).meta) == ("backlog", False)
+    e.schedule()
+    assert (e.board.get(tid).status, e.board.get(tid).origin) == ("in_progress", "backlog")
+
+
+def test_resume_looks_only_at_the_runs_of_this_ticket(cfg):
+    e, tid = start(cfg, builder_agent([]))
+    other = e.board.create("Other", status="backlog")
+    ops.pause(e.store, e.board, other.id)
+    resume_ops(e, other.id)
+    assert e.store.active_runs() and e.board.get(other.id).status == "backlog"
+
+
+def test_resume_while_the_planner_runs_stays_in_ideas(cfg):
+    cfg.workflow = preset("standard")
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Job", status="backlog")
+    e.schedule()
+    ops.pause(e.store, e.board, t.id)
+    resume_ops(e, t.id)
+    assert [r["role"] for r in e.store.active_runs()] == ["planner"]
+    assert e.board.get(t.id).status == "backlog" and "started_from" not in e.board.get(t.id).meta
+
+
+@pytest.mark.parametrize("status", ["planned", "in_progress", "review"])
+def test_resume_returns_to_a_stage_past_ideas(cfg, status):
+    e = make_engine(lean(cfg), builder_agent([]))
+    t = e.board.create("Job", status=status)
+    ops.pause(e.store, e.board, t.id)
+    resume_ops(e, t.id)
+    assert e.board.get(t.id).status == status and "started_from" not in e.board.get(t.id).meta
 
 
 def test_limits_do_not_count_a_ticket_in_building_as_planned_ahead(cfg):

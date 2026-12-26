@@ -223,8 +223,9 @@ def cmd_pause(args) -> int:
 
 
 def cmd_resume(args) -> int:
-    store, board = cli._stores(cli._cfg(args))
-    print(ops.resume(store, board, args.id, args.force))
+    cfg = cli._cfg(args)
+    store, board = cli._stores(cfg)
+    print(ops.resume(store, board, args.id, args.force, workflow=cfg.workflow))
     return 0
 
 

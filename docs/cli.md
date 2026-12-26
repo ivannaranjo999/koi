@@ -93,7 +93,8 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 
 - The work so far is committed to the ticket's branch, its cost is recorded, and no failed attempt counts.
 - The run's outcome, the ticket's log and the notification say why: `stopped: the ticket was closed`.
-- `koi resume T-3` goes on from the saved branch. A closed ticket does not start again by itself.
+- `koi resume T-3` goes on from the saved branch. When you resume before koi stopped the agent, that run simply goes on
+  and the ticket returns to where it was: Building when it is being built. A closed ticket does not start again by itself.
 - A run that ends by itself at that moment keeps its result, but no next stage starts.
 - Only your decision stops a run, never a status koi sets itself. When koi is not running, only the status changes.
 
