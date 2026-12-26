@@ -21,7 +21,7 @@ class ArchitectureMixin:
         try:
             now = dt.datetime.now(dt.timezone.utc)
             since = self.store.get(arch_review.SINCE_KEY)
-            if not since:  # not `routines_since`: an update of an old project must not start a review at once
+            if not since:  # an update of an old project must not start a review at once
                 self.store.set(arch_review.SINCE_KEY, since := now.isoformat(timespec="seconds"))
             asked = self.store.get(arch_review.ASKED_KEY) == "1"
             last = routines.load_state(self, arch_review.NAME).get("last_run")
