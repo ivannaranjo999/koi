@@ -85,7 +85,7 @@ def children(e, t):
 # ---------------------------------------------------------------- filing
 def test_the_first_review_is_a_week_after_koi_first_could_run_it(twins):
     e = engine(twins, budget=FixedBudget(allowed=0))
-    e.store.set(routines.SINCE_KEY, iso(300))  # an old project that just got the update
+    e.store.set("routines_since", iso(300))  # an old project that just got the update
     e.tick()
     assert e.board.tickets() == []
     r = row(e)
