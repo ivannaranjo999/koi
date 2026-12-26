@@ -83,7 +83,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.board.ensure()
         self.runner = runner or runners_mod.make(cfg)
         self.set_budget(budget or budget_mod.make(cfg, self.store))
-        self._tool_gate_reason: dict[str, str] = {}
         self.notify = notifier or Notifier(self.store, cfg.telegram.chat_ids, project=cfg.name)
         self.stop_event = threading.Event()
         self.background = BackgroundPool(cfg.limits.max_background)
@@ -94,7 +93,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self.bot = bot
         self._last_remote_sync = dt.datetime.min.replace(tzinfo=dt.timezone.utc)
         self._ready_seen: set[str] = set()  # the ready_to_merge tickets of the last `sync_remote`
-        self._last_gate_reason: str | None = None
         self._timing_warned: dict[str, bool] = {}  # warning kind -> currently flagged
         self._usage_warned = False  # the "can't read your usage" warning is out and not yet resolved
         self._work_branch_checked = False
