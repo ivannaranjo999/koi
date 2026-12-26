@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- Fixed: koi no longer files a "Split the brain note" ticket, or warns after a merge, about the monthly archives of the brain's decisions (`Decisions 2026-12 part 3`): koi fills those pages up to the line limit itself, so there is nothing to split (T-448).
 
 ## v0.13.12 (2026-12-25)
 - After a pause for the pace of the session or the week, koi goes on only when usage is 2 points under the limit where it paused (new setting `billing.pace_resume_margin`), so it works longer at a time. The resume time follows the same rule, a pause whose time is up but still has no room goes on quietly instead of resuming and pausing again at once, and the pause says where it goes on (T-326).

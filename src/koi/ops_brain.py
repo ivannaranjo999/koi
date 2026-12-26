@@ -11,11 +11,12 @@ from koi.store import Store
 
 
 def _brain_warnings(cfg, store: Store, tid: str) -> None:
-    """Warn (event only) about broken wikilinks and notes near the line limit. Never raises."""
+    """Warn (event only) about broken wikilinks and notes near the line limit (not archives: koi fills those
+    itself). Never raises."""
     try:
         parts = [f"broken link {b}" for b in brain_mod.broken_links(cfg.brain_dir)]
         for f in sorted(cfg.brain_dir.glob("*.md")):
-            if brain_mod.size_warning(f.read_text(), cfg.brain.max_note_lines):
+            if not brain_mod.is_archive(f.name) and brain_mod.size_warning(f.read_text(), cfg.brain.max_note_lines):
                 parts.append(f"{f.stem} is near the {cfg.brain.max_note_lines}-line limit; koi splits it when it goes over")
         if parts:
             store.event("brain_warning", "; ".join(parts)[:1000], tid)

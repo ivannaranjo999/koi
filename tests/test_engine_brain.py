@@ -321,6 +321,20 @@ def test_brain_warning_after_merge_for_broken_links_and_big_notes(cfg):
     assert "Brief is near the 60-line limit" in ev[0]["message"]
 
 
+def test_no_brain_warning_after_merge_for_full_archives(cfg):
+    from koi import ops
+    cfg.brain_dir.mkdir(parents=True, exist_ok=True)
+    for name in ("Decisions 2026-12 part 3", "Log 2026-11"):
+        (cfg.brain_dir / f"{name}.md").write_text("- 2026-12-01 line\n" * 59)
+    e = make_engine(cfg, happy_agent)
+    ops._brain_warnings(cfg, e.store, "T-1")
+    assert not [x for x in e.store.events(50) if x["kind"] in ("brain_warning", "brain_error")]
+    (cfg.brain_dir / "Decisions.md").write_text("- 2026-12-01 line\n" * 55)  # a live note still warns
+    ops._brain_warnings(cfg, e.store, "T-1")
+    (ev,) = [x for x in e.store.events(50) if x["kind"] == "brain_warning"]
+    assert ev["message"].startswith("Decisions is near the 60-line limit")
+
+
 def test_brain_unstage_and_partial_decisions_through_the_engine(cfg):
     pend = cfg.brain_pending_dir
     cfg.brain_dir.mkdir()
