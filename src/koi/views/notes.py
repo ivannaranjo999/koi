@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from koi import activities, gates, glance, queue_places
+from koi import activities, gates, glance, queue_places, run_warnings
 from koi.textfmt import clip
 
 WIDE = 100  # from this many columns on, the tables of docs/glance.md have their wide layout
@@ -22,12 +22,14 @@ class Note:
     who: str = ""  # the role or the work that runs
     rank: int = 0  # place in the queue; 0 = none
     work: Any = None  # the snapshot row of work without AI
+    warn: str = ""  # the short word of what may be wrong with the running agent
 
     def text(self, unicode: bool, wide: bool = False) -> str:
         if wide and self.work:
             return f"{glance.symbol(self.symbol, unicode)} {activities.label_for(self.work, unicode)}"
         who = f" {self.who}" if wide and self.who else ""
-        return f"{glance.symbol(self.symbol, unicode)} {self.word}{who}"
+        warn = f" {glance.symbol('you', unicode)} {self.warn}" if self.warn else ""
+        return f"{glance.symbol(self.symbol, unicode)} {self.word}{who}{warn}"
 
 
 def stage(status: str) -> str:
@@ -47,11 +49,12 @@ def _short(doing: str) -> str:
     return clip(doing.split(" (")[0], 22)
 
 
-def _of_place(p: queue_places.Place) -> Note:
+def _of_place(p: queue_places.Place, warned: dict[str, dict]) -> Note:
     if p.kind == "running" and p.work:
         return Note("now", _short(p.work.get("doing") or activities.doing(p.role)), work=p.work)
     if p.kind == "running":
-        return Note("now", "running", p.role.replace("_", " "))
+        warnings = run_warnings.of_run(warned, p.activity.removeprefix("run:"))
+        return Note("now", "running", p.role.replace("_", " "), warn=glance.warning_word(warnings))
     if p.kind == "next":
         return Note("waits", f"next {p.rank or '-'}", rank=p.rank if isinstance(p.rank, int) else 0)
     if p.kind == "waiting":
@@ -60,10 +63,10 @@ def _of_place(p: queue_places.Place) -> Note:
     return Note("now", now) if now else _wait("merge_lane")
 
 
-def of(snap: dict | None, tickets, alive: bool = True) -> dict[str, Note]:
+def of(snap: dict | None, tickets, alive: bool = True, warned: dict[str, dict] | None = None) -> dict[str, Note]:
     """Ticket id -> `Note`, from the saved queue snapshot, the one source for what runs. A stopped koi (`alive`
-    False) runs nothing, whatever its last snapshot says."""
-    notes = {i: _of_place(p) for i, p in queue_places.places(snap).items()}
+    False) runs nothing, whatever its last snapshot says. `warned`: `run_warnings.saved`, to mark the agents that may be stuck."""
+    notes = {i: _of_place(p, warned or {}) for i, p in queue_places.places(snap).items()}
     if not alive:
         notes = {i: Note("off", "stopped") if n.symbol == "now" else n for i, n in notes.items()}
     for t in tickets:

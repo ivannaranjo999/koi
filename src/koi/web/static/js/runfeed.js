@@ -51,7 +51,7 @@ function openRun(project, r){
   const base = `/api/projects/${encodeURIComponent(project)}/runs/${r.id}`;
   const scroller = $("#drawer .bd");
   const phase = el("p",{class:"phase",role:"status"}, "Loading…"), facts = el("div",{class:"tags"});
-  const told = el("div",{class:"tags told"}), changed = el("ul",{class:"changed","aria-label":"changed files"});
+  const warned = el("div",{class:"tags warned",hidden:true}), told = el("div",{class:"tags told"}), changed = el("ul",{class:"changed","aria-label":"changed files"});
   const list = el("ol",{class:"feed"}), pre = el("pre",{class:"rawfeed",tabindex:0,"aria-label":"raw output"});
   const note = el("p",{class:"muted small"}), shots = el("div",{});
   let raw = false, first = true, live = r.status==="running", timer = 0, asked = 0;
@@ -64,7 +64,7 @@ function openRun(project, r){
   const newest = el("button",{type:"button",class:"newest",hidden:true,onclick:()=>toEnd()}, "↓ Newest");
   const box = el("div",{class:"runfeed"},
     from ? el("button",{type:"button",class:"ghost",onclick:()=>openTicket(from.project, from.id, {details:true})}, "← Back to the ticket") : null,
-    el("div",{class:"runhead"}, phase, controls, rawBtn, facts, told), changed, shots, note, list, pre, newest);
+    el("div",{class:"runhead"}, phase, controls, rawBtn, warned, facts, told), changed, shots, note, list, pre, newest);
   pre.hidden = true;
   const shown = ()=>document.contains(box) && $("#drawer").classList.contains("open");
   const toEnd = ()=>{ scroller.scrollTop = scroller.scrollHeight; newest.hidden = true; };
@@ -82,13 +82,15 @@ function openRun(project, r){
       first = false; live = running;
       if (phase.textContent!==d.phase) phase.textContent = d.phase;  // read out only when it changes
       phase.classList.toggle("live", running);
-        controls.hidden = !running;
-        fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)),
-          d.load ? el("span",{class:"tag"}, d.load) : null);
-        const words = d.signals.texts;
-        fill(told, ...[words.tests, words.turns, words.context, words.files].filter(Boolean).map(x=>el("span",{class:"tag"}, x)));
-        told.hidden = !told.firstChild;
-        drawFeed(changed, d.signals.files.map(f=>({...f, id:f.path})), changedRow);
+      controls.hidden = !running;
+      fill(facts, ...d.facts.map(([k,v])=>el("span",{class:"tag"}, el("span",{class:"muted"}, k+" "), v)),
+        d.load ? el("span",{class:"tag"}, d.load) : null);
+      fill(warned, ...(d.warnings||[]).map(w=>el("span",{class:"tag warn"}, "! "+w.text)));
+      warned.hidden = !warned.firstChild;
+      const words = d.signals.texts;
+      fill(told, ...[words.tests, words.turns, words.context, words.files].filter(Boolean).map(x=>el("span",{class:"tag"}, x)));
+      told.hidden = !told.firstChild;
+      drawFeed(changed, d.signals.files.map(f=>({...f, id:f.path})), changedRow);
       note.textContent = d.note;
       drawFeed(list, d.items);
       if (t && pre.textContent!==t.text) pre.textContent = t.text;

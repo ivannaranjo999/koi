@@ -161,6 +161,11 @@ def held(tid: str, why: str, todo: str) -> str:
     return _todo(line, todo, _show(tid, line))
 
 
+def run_warning(tid: str, text: str) -> str:
+    """A running agent loops or is stuck (`koi.run_warnings`). It goes on: only the person knows whether that is fine."""
+    return _todo(_line("you", tid, text, ": "), f"look: koi logs {tid}", f"stop it: /pause {tid}")
+
+
 def failed(tid: str, attempts: int, fault: str, todo: str) -> str:
     line = _line("failed", f"{tid} failed · {_plural(attempts, 'attempt')}", fault)
     return _todo(line, todo, _show(tid, line))

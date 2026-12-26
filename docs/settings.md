@@ -173,6 +173,8 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 | `runner.app_command` | str | `""` |  | no | project and machine-wide | shell command that starts the project's app inside the agent container before each agent run (docker only; empty = none). See docs/data.md |
 | `runner.app_url` | str | `""` |  | no | project and machine-wide | where that app answers inside the container, e.g. `http://localhost:3000` |
 | `limits.run_timeout_min` | int | `45` | ≥ 1 | no | project and machine-wide | minutes before a run is stopped |
+| `limits.warn_quiet_min` | int | `10` | ≥ 0 | no | project and machine-wide | warn when a running agent has written nothing for this many minutes; koi does not stop it (0 = off) |
+| `limits.warn_no_change_min` | int | `20` | ≥ 0 | no | project and machine-wide | warn when a running agent that writes code has changed no file for this many minutes; koi does not stop it (0 = off) |
 | `limits.max_attempts` | int | `2` | ≥ 1 | no | project and machine-wide | failed runs per stage before a human is asked |
 | `limits.max_bounces` | int | `3` | ≥ 0 | no | project and machine-wide | review/test rejections before re-planning |
 | `limits.max_conflict_retries` | int | `3` | ≥ 0 | no | project and machine-wide | merge conflicts sent back for a rebase before a human is asked |
