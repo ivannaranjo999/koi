@@ -209,6 +209,25 @@ def test_append_only_and_archive_names():
         assert not brain_rules.is_append_only(n)
 
 
+def test_full_archive_pages_file_no_idea(cfg):
+    """koi fills archive pages up to the limit itself, so a full page is not a finding (T-448)."""
+    from koi import brainsplit
+    bd = cfg.brain_dir
+    bd.mkdir(parents=True, exist_ok=True)
+    entries = "\n".join(f"- 2026-12-{i % 28 + 1:02d} T-{i}: decision [[Gone {i}]]" for i in range(200))
+    (bd / "Decisions.md").write_text(f"---\nupdated: 2026-12-26\n---\n# Decisions\n\n{entries}\n")
+    made = brainsplit.archive(bd, "Decisions.md", cfg.brain.max_note_lines, "2026-12-26")
+    assert "Decisions 2026-12 part 3.md" in made
+    e = eng(cfg)
+    e._scan_ideas()
+    assert ideas(e) == []
+
+
+def test_decisions_archive_skipped():
+    names = ["Decisions", "Decisions 2026-12", "Decisions 2026-12 part 3", "Log 2026-11 part 2"]
+    assert autoideas.brain_findings(names, [f"{n}: [[Nope]]" for n in names], []) == []
+
+
 def test_log_archive_skipped():
     assert autoideas.brain_findings(["Log 2026-11"], ["Log 2026-11: [[Nope]]"], []) == []
     out = autoideas.brain_findings(["Log 2026-11", "Map - Engine"], ["Log 2026-11: [[Nope]]"], [])
