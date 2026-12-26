@@ -61,7 +61,7 @@ def test_release_gate_counts_resolver_and_parked(cfg, tmp_path):
     orig = routines.report
     routines.report = monkeypatch_report
     try:
-        e.release = lambda *a, **k: pytest.fail("released while a resolver works")
+        e._start_release = lambda *a, **k: pytest.fail("released while a resolver works")
         e.auto_release()
     finally:
         routines.report = orig

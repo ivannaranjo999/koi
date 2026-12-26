@@ -74,7 +74,7 @@ def _state(e):
         return re.sub(r"\b[0-9a-f]{12,40}\b", "SHA", re.sub(r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d", "TIME", str(text)))
     seen = Counter()
     for t in e.board.tickets():
-        seen.update(f"{t.id} {k}: {v}" for k, v in t.meta.items() if k not in ("updated", "created"))
+        seen.update(f"{t.id} {k}: {plain(v)}" for k, v in t.meta.items() if k not in ("updated", "created"))
         seen.update(f"{t.id} body: {plain(line)}" for line in t.body.splitlines())
         seen.update(f"{t.id} handoff {h.name}" for h in e.board.handoffs(t.id))
     seen.update(f"event {ev['kind']}: {plain(ev['message'])}" for ev in e.store.events(limit=500)

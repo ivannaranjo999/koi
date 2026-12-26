@@ -151,7 +151,7 @@ class IdleMixin:
                 routines.report(self, "test_sweep", True, "skipped: no test command (set commands.verify)")
             return
         self.store.set("sweep_no_command", None)
-        if self._merges:  # merges go first: both need the CPUs
+        if self._merges or self._release_job:  # they go first: both need the CPUs
             return
         if self._sweep_jobs:  # queued, running, or finished but not yet recorded by poll_background
             return

@@ -82,6 +82,8 @@ class QueueStateMixin:
             elif self._landing:
                 hold("merge_lane", f"one lane: {self._landing} is landing", f"{self._landing} has landed",
                      {"waits_for": [str(self._landing)]})
+            elif self._release_job:
+                hold("merge_lane", f"{self._release_job['tag']} is being tested for its release", "the release is out")
             elif self._merges:
                 hold("merge_lane", f"one lane: {', '.join(sorted(self._merges, key=ticket_ids.sort_key))} merging", "that merge ends",
                      {"waits_for": sorted(self._merges, key=ticket_ids.sort_key)})

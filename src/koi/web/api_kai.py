@@ -78,7 +78,8 @@ def kai_view() -> dict:
     if not _koi_runs():
         return view("stopped", "koi is stopped: run `koi up` or `koi chat`")
     if requests.pending():
-        return view("starting", "starting kAI")
+        busy = common.read_state()["supervisor"].get("activity")  # koi takes requests between its steps
+        return view("starting", f"koi is busy ({busy}); kAI starts after that" if busy else "starting kAI")
     state, message, age = requests.read_status()
     if state == "starting":
         if age < requests.STALE:

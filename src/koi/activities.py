@@ -14,7 +14,7 @@ _KINDS = {"rules": "merge", "mcp": "mcp check"}
 
 # the plain words of each kind of work without AI (docs/queue.md); any other kind says its own name
 _DOING = {"check": "full tests", "merge": "merging", "refresh": "refreshing branch", "deploy": "deploying",
-          "sweep": "test sweep"}
+          "sweep": "test sweep", "release": "release tests"}
 # background jobs whose key says more than their kind: both count as a merge
 _JOB_DOING = {"merge": "merge tests", "rules": "resolving conflicts (rules)"}
 NO_AI = "no AI"
