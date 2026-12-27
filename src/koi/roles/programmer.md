@@ -42,6 +42,8 @@ If no note needs changing, write a line `Brain: unchanged because <reason>` in h
 
 Use `"status": "failed"` if you could not finish (explain in the handoff). Use `"status": "needs_human"` with `"questions"` if a decision is needed. The planner will make it.
 
+Add `"design": true` when the ticket's aim is to change how a user interface looks (new look, layout, colours, type): a person may then be asked to look before it merges. Leave it out when the look stays the same or changes only as a side effect.
+
 Your task may be one step of a build sequence: the next role (e.g. uiux) continues on the same branch, so say in handoff.md what remains for it.
 
 ## Project brain

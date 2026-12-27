@@ -141,7 +141,7 @@ A stage of `kind: approve` holds a ticket until a person says OK. Use it for wha
   on_fail: in_progress    # where your answer goes; default in_progress, must be a stage with a coding role
 ```
 
-- **Who is asked about:** `when: design` asks only for tickets with the role `uiux` or with an image in their latest proof (needs `proof.mode` other than `off`); every other ticket goes on, with the reason in its log. Once koi has asked about a ticket, it asks again after every later change by an agent, also when that change has no screenshots.
+- **Who is asked about:** `when: design` asks only about design work: tickets with the role `uiux` (also when it was only one of the roles that built it), and tickets whose coding agent wrote `"design": true` in its `result.json` because their aim is to change how a user interface looks. koi keeps that mark as `design: true` in the ticket; it is needed because the builder takes ideas that nobody gave a role. Screenshots in the proof or changed UI files are no reason to ask. Every other ticket goes on; `koi why T-12` and the ticket's log say why it was not asked about. Once koi has asked about a ticket, it asks again after every later change by an agent.
 - **The question** has an id (`G1`, `G2`, …). koi sends it once (Telegram too, when set up), also after a restart, and it has no timeout.
 - **Answering it:** in the terminal (also in kAI):
   - `koi todo` lists open gates first; `koi todo show T-12 G1` prints the checklist, the branch and the paths of the latest screenshots.
