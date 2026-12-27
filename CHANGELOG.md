@@ -1,9 +1,12 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.5 (2026-12-27)
 - "Your OK" with `when: design` (preset `design`) asks only about design work: tickets with the role `uiux`, and tickets whose agent marked them as a design change (`"design": true` in result.json). A screenshot in the proof is no longer a reason to ask, and `proof.mode` no longer matters for it; `koi why T-3` says why a ticket was not asked about ([docs](docs/workflow.md#approval-gates)) (T-575).
 - Removed the planner questions with ids and defaults (`Q1`): `koi todo answer T-3 Q1`, `--defaults`, their card in Needs you, their line in `koi cost --overhead`, the `default` and `question` values of `koi todo --json`, and the setting `planner.questions`. An agent that needs your decision holds its ticket as before; answer it in Needs you or with `koi retry T-3 --note "…"` ([docs](docs/workflow.md#when-an-agent-asks-you)) (T-554).
 - The dashboard and the pairing page have a new look: Newsreader headings and Schibsted Grotesk text (served by koi itself), water colours by day and night, fewer boxes, and koi red only where it means something.
+- The built-in `tester` role and the full check that only it started are gone; the merge still runs `commands.verify` on the merged code, now also when somebody pushed meanwhile. For a test step write [your own role](docs/workflow.md#your-own-stages-and-roles) (it may be called `tester`). Before you update, open your config files with `koi config edit` and delete `limits.max_checks`, `git.check_command`, `git.check_timeout_min` and `models.effort.tester`: koi does not load a config that has one of them. A left-over `commands.check` does nothing.
 
 ## v0.14.4 (2026-12-27)
 - koi removes the branches finished tickets leave behind (daily job `home_cleanup`, no AI): a `koi/T-…` branch of a done, dropped or split ticket whose commits are all in the work or release branch, on the remote only when koi pushed it, and worktree entries of koi whose folder is gone. The event `branch_cleanup` keeps the commits, and `koi doctor` lists finished tickets with commits that were never merged (T-541).
@@ -11,7 +14,6 @@
 ## v0.14.3 (2026-12-27)
 - kAI knows the step "Your OK" for design changes: when it sets up a project with a UI it asks "Do you want to see design changes before they merge?" (default no), and it turns the step on or off later when you say so ([docs](docs/kai.md#setup-mode-koi-init)) (T-568).
 - Agents that build a ticket which changes a user interface now get a design guide in their prompt (Anthropic's `frontend-design`, Apache-2.0, about 2,300 tokens per run), whatever the workflow or AI tool. koi recognises such tickets by role, files or clear words. Your own skill named `frontend-design` replaces the guide; `skills.design_guide: false` switches it off (T-560).
-- The built-in `tester` role and the full check that only it started are gone; the merge still runs `commands.verify` on the merged code, now also when somebody pushed meanwhile. For a test step write [your own role](docs/workflow.md#your-own-stages-and-roles) (it may be called `tester`). Before you update, open your config files with `koi config edit` and delete `limits.max_checks`, `git.check_command`, `git.check_timeout_min` and `models.effort.tester`: koi does not load a config that has one of them. A left-over `commands.check` does nothing.
 - Fixed: a ticket in Ready that the builder takes now waits for the agent tool set on the `planned` stage. Before, koi checked the usage limits and picked the model for the tool of the Ideas stage, so with `tool: codex` on `planned` the ticket waited for Claude's usage. koi's own tests now run on the `default` workflow (T-552).
 - Change the workflow by talking to kAI: "add a tester after the review" or "go back to the default". It shows the steps before and after and saves only after your yes ([docs](docs/kai.md#change-the-workflow)). New: `koi workflow set|preset --dry-run`; a saved change prints the steps before and after too (T-551).
 - T-561: a test now fails when the dashboard loses a tag, a usage line or an action (`tests/test_dashboard_parity.py`; an inventory entry leaves only when the owner says so).
