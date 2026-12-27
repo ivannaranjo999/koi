@@ -13,7 +13,7 @@ RAISED = ("high", "xhigh", "max")
 LEVELS = (DEFAULT, *LOWER, *RAISED)
 SIZES = ("small", "medium", "large")
 BUG = "bug"  # extra row of the roles that investigate a bug; used instead of the size for `kind: bug`
-BUG_ROLES = ("planner", "builder")
+BUG_ROLES = ("builder",)
 
 
 def default_table() -> dict[str, dict[str, str]]:

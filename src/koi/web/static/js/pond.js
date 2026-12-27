@@ -7,7 +7,7 @@ const FISH = `<svg viewBox="0 0 72 40" focusable="false" aria-hidden="true"><g c
 <path class="body" d="M17 20c6-8 17-12 30-11 12 1 21 7 22 11-1 4-10 10-22 11-13 1-24-3-30-11z"/>
 <path class="patch" d="M35 10c7-2 13-1 14 3-2 5-9 3-10 7s-9 4-9-2c0-4 2-6 5-8zM55 24c3-2 7-1 8 1-2 2-6 4-10 4z"/>
 <circle class="eye" cx="61" cy="16" r="1.8"/></g></svg>`;
-const POND_TINT = {planner:"role-planner", programmer:"role-programmer", uiux:"role-uiux", reviewer:"role-reviewer"};
+const POND_TINT = {programmer:"role-programmer", uiux:"role-uiux", reviewer:"role-reviewer"};
 const pondCards = new Map();  // key -> {sig, node}: an unchanged card is not rebuilt, so it keeps swimming
 const pondOpen = new Set();   // cards whose "why" is open
 let pondAsked = 0;

@@ -1,4 +1,4 @@
-"""The builder: what happens after its run, and the plan results it shares with the planner."""
+"""The builder: what happens after its run: a split, a bug that is none, or a plan and its build."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ class BuilderMixin:
                 if commits:
                     self._once("unused", lambda: self.store.event(
                         "builder_split", "builder split; branch left unused", t.id))
-                self._split_from(t, result, workdir, "builder")
+                self._split_from(t, result, workdir)
                 return
         elif tickets:
             self._once("ignored", lambda: self.store.event(
@@ -38,7 +38,7 @@ class BuilderMixin:
         self._after_coding(self.board.get(t.id), result, workdir, run_id, "builder")
 
     def _has_plan(self, t: Ticket) -> bool:
-        """Re-planned, or a planner left a handoff (from before a switch to a builder workflow): built, never split."""
+        """Re-planned, or a planner left a handoff (an old ticket, or a planner role of your own): built, never split."""
         return bool(t.meta.get("replans")) or any(h.stem.endswith("-planner") for h in self.board.handoffs(t.id))
 
     def _keep_summary(self, workdir: Path) -> None:
@@ -46,8 +46,8 @@ class BuilderMixin:
         if summary.exists():
             shutil.copy(summary, self.board.summary_path)
 
-    def _split_from(self, t: Ticket, result: dict, workdir: Path, who: str) -> bool:
-        """What a planning run may do instead of a plan: close as not a bug, or split into new tickets.
+    def _split_from(self, t: Ticket, result: dict, workdir: Path) -> bool:
+        """What the builder may do instead of building: close as not a bug, or split into new tickets.
         Also keeps its project summary and investigation. True: the ticket is dealt with."""
         out = workdir / "out"
         self._keep_summary(workdir)
@@ -55,19 +55,19 @@ class BuilderMixin:
         if found:
             self._once("investigation", lambda: self.board.set_body(
                 t.id, investigation.with_section(self.board.get(t.id).body, found),
-                log=f"{who}: investigation recorded") and None)
+                log="builder: investigation recorded") and None)
         new_files = sorted((out / "tickets").glob("*.md"))
         if not new_files and investigation.normalize_resolution(result.get("resolution")) == "not_a_bug":
             why = str(result.get("summary") or "").strip() or "no explanation given"
             self.board.update(t.id, status="done", resolution="not_a_bug", attempts=0,
-                              log=f"{who}: closed as not a bug")
+                              log="builder: closed as not a bug")
             self._decide("investigate", "not_a_bug", why, t.id)
             self.notify(f"{t.id} “{t.title}” was closed as not a bug: {why}", t.id, kind="planned", push=False)
             return True
         if not new_files:
             return False
         created = self._import_tickets(t, new_files)
-        self.board.update(t.id, status="split", attempts=0, log=f"{who}: split into {', '.join(created)}")
+        self.board.update(t.id, status="split", attempts=0, log=f"builder: split into {', '.join(created)}")
         reasons = [str(self.board.get(c).meta.get("split_reason") or "") for c in created]
         reasons = list(dict.fromkeys(r for r in reasons if r))  # children usually share one reason
         why = " / ".join(reasons) if reasons else "no reason given"

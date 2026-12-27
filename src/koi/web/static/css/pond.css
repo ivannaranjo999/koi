@@ -31,7 +31,6 @@
 .pondgrid{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
 .pcard{--tint:var(--run);position:relative;display:flex;flex-direction:column;gap:8px;min-width:0;padding:14px;border:1px solid var(--line);border-radius:var(--r);
   background:linear-gradient(160deg,var(--card),var(--card-end));box-shadow:var(--shadow);overflow-wrap:anywhere}
-.pcard.role-planner{--tint:var(--idle)}
 .pcard.role-programmer{--tint:var(--koi)}
 .pcard.role-uiux{--tint:var(--gold)}
 .pcard.role-reviewer{--tint:var(--info)}

@@ -13,7 +13,6 @@ from koi import arch_review, brain as brain_mod
 from koi.board import Board, Ticket
 from koi.executors import Usage, parse_stream_json
 from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
-from koi.workflow import PLAN_ROLES  # noqa: F401  (used by the mixins)
 
 
 def active_statuses(wf: Workflow) -> tuple[str, ...]:
@@ -23,8 +22,10 @@ def active_statuses(wf: Workflow) -> tuple[str, ...]:
 
 
 def holding_statuses(wf: Workflow) -> tuple[str, ...]:
-    """Active stages whose ticket holds a branch in flight (everything except planning and pick-up)."""
-    return tuple(s.id for s in wf.stages if s.id != END and s.kind == "agent" and "planner" not in s.roles)
+    """Active stages whose ticket holds a branch in flight: the agent stages from the first one that writes code on
+    (all of them when none does). What comes before it, such as a planning stage of your own, holds nothing."""
+    first = next((i for i, s in enumerate(wf.stages) if s.writes_code), 0)
+    return tuple(s.id for s in wf.stages[first:] if s.id != END and s.kind == "agent")
 
 
 def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
@@ -74,7 +75,7 @@ def parse_stream(path: Path) -> StreamStats:
 
 MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
 MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
-MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never the planner, never a bigger model)
+MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never a re-plan, never a bigger model)
 RUN_COPIES = ("data", "knowledge", "repo", "home")  # what a run's folder holds only while it runs; ctx/ and out/ stay
 # Run outcomes that say nothing about the model: they never count for attempts, escalation or a kept floor.
 INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential", "outage"})
@@ -109,7 +110,7 @@ def _builds(stage: Stage | None) -> bool:
 
 def building_status(t: Ticket, role: str, wf: Workflow) -> str | None:
     """Where a ticket goes when a run of `role` starts on it in Ideas: Building, when the role writes code and the
-    workflow has such a stage. None: it stays where it is (a planner, or any other stage)."""
+    workflow has such a stage. None: it stays where it is (a role that writes no code, or any other stage)."""
     if t.status == "backlog" and role in BUILD_ROLES and _builds(wf.get("in_progress")):
         return "in_progress"
     return None
@@ -155,9 +156,9 @@ def startable_roles(wf: Workflow, ticket_statuses: Iterable[str] = ()) -> set[st
 
 
 def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
-    """Priority of a split child: the parent's, unless the planner gives a `priority_reason` (then its 1-5 value).
+    """Priority of a split child: the parent's, unless its file gives a `priority_reason` (then its 1-5 value).
 
-    Returns (priority, log line or None). Without a valid reason the planner's `priority` is ignored.
+    Returns (priority, log line or None). Without a valid reason the file's `priority` is ignored.
     """
     reason = str(meta.get("priority_reason") or "").strip()
     try:
@@ -165,17 +166,17 @@ def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
     except (TypeError, ValueError):
         value = 0
     if reason and 1 <= value <= 5:
-        return value, f"planner: priority {value} (parent P{parent.priority}): {reason}"
+        return value, f"priority {value} (parent P{parent.priority}): {reason}"
     return parent.priority, None
 
 
 def _coding_complexity(role: str, complexity: str | None) -> str | None:
-    """Planner-set complexity for a coding ticket: `large` is for planning only, so it is stored as `medium`."""
+    """The complexity an agent gave a coding ticket: never `large` (that is work to split), so it is stored as `medium`."""
     return "medium" if role in CODING_ROLES and complexity == "large" else complexity
 
 
 def _brain_areas(raw: Any) -> list[str]:
-    """Area names (without `Map - `) from planner output; anything that is not a valid note name is dropped."""
+    """Area names (without `Map - `) from agent output; anything that is not a valid note name is dropped."""
     if isinstance(raw, str):
         raw = [raw]
     if not isinstance(raw, list):

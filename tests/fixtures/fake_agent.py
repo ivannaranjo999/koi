@@ -37,9 +37,7 @@ def play_role(who, out, repo):
     with its proof (koi commits what a run leaves in the repository)."""
     ticket, role = os.environ.get("KOI_TICKET", "T-000"), os.environ.get("KOI_ROLE", "programmer")
     result = {"status": "success", "summary": who}
-    if role == "planner":
-        result["next_role"] = "programmer"
-    elif role == "reviewer":
+    if role == "reviewer":
         result["verdict"] = "approve"
     elif role == "tester":
         result["verdict"] = "pass"

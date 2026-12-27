@@ -23,7 +23,6 @@ const CARDS = {
   asks:ticket({status:"needs_human", waiting_since:"2026-01-05T10:00+00:00", no_proof:"tests only"}),
   stuck:ticket({status:"needs_human"}),
   approve:ticket({status:"approve", waits_ok:true}),
-  unplanned:ticket({status:"backlog", waiting_to_plan:true}),
   waits:ticket({wait:{label:"waits for T-2", why:"T-2 is not merged yet"}}),
   merging:ticket({status:"ready_to_merge", merge_stage:{stage:"tests", label:"running tests", no_ai:true}}),
   working:ticket({work:{label:"merge tests · no AI"}}),

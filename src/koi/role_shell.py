@@ -1,4 +1,4 @@
-"""Shell commands of roles that do not get the whole shell (reviewer, planner): the allow rules and the prompt text.
+"""Shell commands of roles that do not get the whole shell (reviewer, architect): the allow rules and the prompt text.
 
 A role with plain `Bash` may run anything. A role with only `Bash(<command>:*)` rules gets every other command
 refused, and each refusal costs a turn, so its prompt lists what it may run."""

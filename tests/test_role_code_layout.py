@@ -14,8 +14,7 @@ def test_common_has_rule():
     assert "`code.max_file_lines`" in _t("_common")
 
 
-def test_planner_programmer_uiux_have_rule():
-    assert "new focused module" in _t("planner")
+def test_programmer_and_uiux_have_the_rule():
     for r in ("programmer", "uiux"):
         assert "one responsibility per file" in _t(r)
         assert "Decisions and why" in _t(r)

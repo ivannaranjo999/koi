@@ -99,13 +99,13 @@ and the reason's own text. All server text goes in as text nodes.
 `src/koi/limit_reasons.py` words every limit, always with its current numbers and the config key that changes it, and
 `limit_reasons.summary` picks the main one. `koi status` and Telegram's `/status` show its short word; `koi ls --queue`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
-`src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: planner 1/1,
+`src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: reviewer 2/2,
 programmer 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else an AI service that does not answer
   (`ai_outage`; `now.changes_at` is then the time of the next try), else the main limit while agents are free.
   `now.limit.text` is the headline; `now.limit.detail` (limits only) keeps the long text.
-- The limit that holds the most tickets leads. `plan_ahead` leads only when nothing else holds a ticket.
+- The limit that holds the most tickets leads.
 - A failed start (`start_retry`) is no limit: it is listed under `WAITS FOR` only, and Telegram says `0 of 5 agents: 1 ready ticket waits. See koi ls.` (`koi status`: `0/5 waiting`)
 - Each `waiting` group has a `summary` with the numbers of its limit, or null when its code is no numbered limit.
 - `now.agents_used` counts agents only; `now.work` counts the rest.
@@ -144,7 +144,6 @@ title and icon (optional). A rule that forgets to explain itself shows up as `un
 | `resolver_reserved` | the free slot is kept for the conflict resolver |
 | `wip_full` | more than `limits.max_merging` tickets in Merging |
 | `depends_on` | open `depends_on` tickets |
-| `plan_ahead` | enough tickets planned ahead |
 | `same_files` | `limits.max_same_file` tickets already hold a file it touches; `text` names the file and the ticket, e.g. `src/a.py (T-003 has it first)` (`data`: `files`, `holders`, `cap`) |
 | `pingpong` | files of a pair that conflicted twice |
 | `image_rebuild` | the agent image is being rebuilt |

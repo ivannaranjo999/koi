@@ -72,7 +72,7 @@ def test_every_surface_names_the_same_limit(cfg, monkeypatch):
 
 
 def test_no_slot_names_the_agent_total(cfg):
-    e = _engine(cfg, slots=1, planner=1, programmer=2)
+    e = _engine(cfg, slots=1, builder=2)
     for n in "AB":
         e.board.create(n, status="planned", role="programmer")
     e.tick()
@@ -136,9 +136,6 @@ def test_gate_leads_only_when_its_agents_are_used_up():
 def test_main_limit_and_the_others():
     same = {"code": "same_files", "role": "", "used": None, "limit": None, "setting": "limits.max_same_file",
             "text": "x", "count": 9}
-    plan = {"code": "plan_ahead", "role": "", "used": None, "limit": None, "setting": "limits.plan_ahead", "text": "", "count": 99}
-    info = ops.speed_info(None, 1, 5, held=HELD + [plan])
-    assert info["cause"] == "role_limit" and "also plan-ahead limit" in info["detail"]  # it follows from builds that wait
     assert ops.speed_info(None, 1, 5, held=HELD + [same])["cause"] == "same_file_cap"
     assert limit_reasons.summary([]) is None and limit_reasons.summary(None) is None  # old state.json
 

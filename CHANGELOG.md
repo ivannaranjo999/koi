@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The built-in `planner` role is gone; the builder plans, splits, re-plans and closes "not a bug" as before, and `limits.plan_ahead` (with its wait reason) went with it. For a planning step write [your own role](docs/workflow.md#your-own-stages-and-roles) (it may be called `planner`); koi then plans every idea, one at a time unless you raise that role's `max_parallel`. Before you update, open your config files with `koi config edit` and delete `limits.plan_ahead`, `models.effort.planner`, `models.routing.planner` and a `planner:` entry under `roles:` you no longer use: koi does not load a config with an unknown `limits` or `models.effort` key (T-555).
 
 - The dashboard's Pond page shows water seen from above with one koi per running agent; a fish's label opens its ticket or run. It stands still with reduced motion and stops drawing when unseen (T-563).
 

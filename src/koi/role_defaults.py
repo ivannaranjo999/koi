@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-ROLES = ("planner", "builder", "programmer", "uiux", "reviewer", "resolver", "architect")
+ROLES = ("builder", "programmer", "uiux", "reviewer", "resolver", "architect")
 
 
 @dataclass
@@ -17,7 +17,6 @@ class RoleConfig:
 
 
 DEFAULT_ROLES: dict[str, RoleConfig] = {
-    "planner": RoleConfig("auto", 1, 40, ["Read", "Glob", "Grep", "Write", "Bash(git log:*)", "Bash(git show:*)", "Bash(ls:*)"]),
     # the default workflow's one session from idea to checked branch
     "builder": RoleConfig("auto", 2, 60, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
     "programmer": RoleConfig("auto", 2, 30, ["Read", "Glob", "Grep", "Edit", "Write", "Bash"]),
@@ -36,7 +35,6 @@ def _default_routing() -> dict[str, dict[str, str]]:
     # role -> ticket complexity -> model tier. The cheap table: coding roles use medium even for large tickets;
     # failures step up (see ModelsConfig.escalate_after). `models.quality_bias` lifts cells on top (quality_bias.py).
     return {
-        "planner": {"small": "medium", "medium": "medium", "large": "large"},
         "builder": {"small": "medium", "medium": "large", "large": "large"},
         "programmer": {"small": "small", "medium": "medium", "large": "medium"},
         "uiux": {"small": "small", "medium": "medium", "large": "medium"},

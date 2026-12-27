@@ -85,7 +85,7 @@ def test_defaults_come_from_the_dataclasses():
         else:
             assert settings.REGISTRY[f.name].default == getattr(g, f.name)
     assert settings.REGISTRY["roles.programmer.max_turns"].default == config_mod.DEFAULT_ROLES["programmer"].max_turns
-    assert settings.REGISTRY["models.routing.planner.large"].default == config_mod._default_routing()["planner"]["large"]
+    assert settings.REGISTRY["models.routing.builder.large"].default == config_mod._default_routing()["builder"]["large"]
     src = Path(settings.__file__).read_text()
     assert "koi-agent:latest" not in src and "24000" not in src  # no duplicated default literals
 
