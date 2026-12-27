@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from koi import coauthor, conflicts, gitops, push_text, ticket_ids
+from koi import coauthor, conflicts, finished_branches, gitops, push_text, ticket_ids
 from koi.board import CLOSED, Ticket
 from koi.dropped import DROPPED
 from koi.engine_parts.common import _pr_body
@@ -103,6 +103,7 @@ class ShippingMixin:
         if g.push and branch and gitops.has_remote(self.cfg.repo, g.remote):
             try:
                 gitops.push(self.cfg.repo, g.remote, branch)
+                finished_branches.note_pushed(self.store, branch)
                 slug = gitops.github_slug(self.cfg.repo, g.remote)
                 token = self.cfg.secret("GITHUB_TOKEN")
                 if t.meta.get("pr"):
