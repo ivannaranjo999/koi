@@ -6,6 +6,7 @@ import pytest
 
 from koi import cli, config as config_mod, escalation, projects
 from koi.store import Store
+from koi.workflow import parse_workflow
 from test_engine import happy_agent, make_engine
 from test_modelstats import seed
 
@@ -62,7 +63,10 @@ def test_one_rejection_with_escalate_after_1(e):
 
 def test_a_rejecting_role_of_ones_own_is_named(e):
     e.cfg.models.escalate_after = 1
-    t = e.board.create("X", complexity="medium", role="programmer")
+    e.cfg.workflow = parse_workflow([
+        {"id": "in_progress", "roles": ["programmer"]}, {"id": "testing", "roles": ["tester"], "on_fail": "in_progress"},
+        {"id": "ready_to_merge", "kind": "human"}, {"id": "done", "kind": "automatic"}])
+    t = e.board.create("X", complexity="medium", role="programmer", status="testing")
     rid, model = _run(e, t, "tester")[:2]
     e._reject(e.board.get(t.id), "tester", "tests failed")
     assert _run(e, t, "programmer")[2].endswith(f"after 1 rejection (tests failed, tester {model}, run {rid})")
