@@ -10,7 +10,7 @@ from typing import Any
 from koi import investigation
 from koi.board import Ticket, normalize_kind
 from koi.config import TIERS
-from koi.engine_parts.common import CODING_ROLES, RISKS, _brain_areas, _coding_complexity
+from koi.engine_parts.common import RISKS, _brain_areas, _coding_complexity
 
 
 class BuilderMixin:
@@ -31,7 +31,7 @@ class BuilderMixin:
             self._once("ignored", lambda: self.store.event(
                 "builder_tickets_ignored",
                 "builder wrote ticket files for a ticket that is already planned; ignored", t.id))
-        meta = self._plan_meta(t, result, t.role if t.role in CODING_ROLES else "programmer")
+        meta = self._plan_meta(t, result)
         if "plan_touches" not in t.meta:  # the plan from before the first build run, [] = none; a build run lists
             meta["plan_touches"] = list(t.touches)  # what it changed, and that never widens the plan (damage gate)
         self.board.update(t.id, **meta)
@@ -75,10 +75,10 @@ class BuilderMixin:
         self.notify(f"{t.id} “{t.title}” was split into {', '.join(created)}", t.id, kind="planned", push=False)
         return True
 
-    def _plan_meta(self, t: Ticket, result: dict, role: str) -> dict[str, Any]:
+    def _plan_meta(self, t: Ticket, result: dict) -> dict[str, Any]:
         """Board fields from a planning result: complexity (always present), risk, touches, brain_areas, kind."""
         complexity = result.get("complexity") if result.get("complexity") in TIERS else t.meta.get("complexity")
-        meta: dict[str, Any] = {"complexity": _coding_complexity(role, complexity)}
+        meta: dict[str, Any] = {"complexity": _coding_complexity(complexity)}
         if result.get("risk") in RISKS:
             meta["risk"] = result["risk"]
         touches = result.get("touches")

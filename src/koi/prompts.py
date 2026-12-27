@@ -158,7 +158,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 rules_files: list[str] | None = None, max_turns: int | None = None,
                 has_skeleton: bool = False, has_attention: bool = False,
                 has_stages: bool = False, has_code_skeleton: bool = False,
-                mcp_servers: Sequence[tuple[str, str]] = (), solo: bool = False,
+                mcp_servers: Sequence[tuple[str, str]] = (),
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
                 followups: bool = False, continued: bool = False,
                 proof: tuple[str, str] | None = None, has_data: bool = False,
@@ -226,10 +226,6 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
             lines.append(f"How to run the product: `{run_command}`")
         if url:
             lines.append(f"Page to check: {url} (koi-shot)")
-    if solo:  # only for solo-lane tickets: other prompts stay byte for byte
-        lines += ["", "Solo lane: this ticket is small and not sensitive, so you plan, build and test it yourself and "
-                      "no reviewer follows. Keep the change minimal. If the scope turns out bigger or sensitive, stop "
-                      "and report `needs_human` with questions so the builder can re-plan."]
     if mcp_servers:  # only when the stage has servers: runs without MCP keep their prompt byte for byte
         lines += ["", "MCP servers available to you in this run:"]
         lines += [f"- {n}: {d}" if d else f"- {n}" for n, d in mcp_servers]

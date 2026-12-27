@@ -365,20 +365,20 @@ git.release_branch    main         null        project  where releases live (nul
 
 ```text w80
 PICKS NOW
-ROLE        SIZE    PICKS  EFFORT   WHY           OK    RUNS
-programmer  medium  opus   default  quality bias  100%     3
-reviewer    medium  opus   default  quality bias  100%     3
-uiux        small   haiku  low      too few runs  50%      2
+ROLE      SIZE    PICKS  EFFORT   WHY           OK    RUNS
+builder   medium  opus   default  quality bias  100%     3
+reviewer  medium  opus   default  quality bias  100%     3
+uiux      small   haiku  low      too few runs  50%      2
 
 Scores, effort, damage and reasons: koi -p shop models -a
 ```
 
 ```text w120
 PICKS NOW
-ROLE        SIZE    PICKS  EFFORT   WHY           OK                         RUNS  AVG COST
-programmer  medium  opus   default  quality bias  ████████████████████ 100%     3     $0.36
-reviewer    medium  opus   default  quality bias  ████████████████████ 100%     3     $0.43
-uiux        small   haiku  low      too few runs  ██████████░░░░░░░░░░  50%     2     $0.40
+ROLE      SIZE    PICKS  EFFORT   WHY           OK                         RUNS  AVG COST
+builder   medium  opus   default  quality bias  ████████████████████ 100%     3     $0.36
+reviewer  medium  opus   default  quality bias  ████████████████████ 100%     3     $0.43
+uiux      small   haiku  low      too few runs  ██████████░░░░░░░░░░  50%     2     $0.40
 
 Scores, effort, damage and reasons: koi -p shop models -a
 ```

@@ -62,7 +62,7 @@ def test_a_run_that_just_ended_keeps_its_result(cfg):
     assert "just ended by itself" in run_control.restart(e, run["id"])
     assert e.runner.stopped == [] and not e.store.events_of_kind("run_restarted")
     e.tick()
-    assert e.store.run(run["id"])["outcome"] == "success" and _run(e, t.id)["role"] != "programmer"
+    assert e.store.run(run["id"])["outcome"] == "success" and _run(e, t.id)["role"] != "builder"
 
 
 @pytest.mark.parametrize("pause", [False, True])
@@ -100,7 +100,7 @@ def test_an_agent_that_was_killed_after_it_wrote_a_result_is_restarted(cfg):
 def test_refused_while_it_starts_or_when_a_person_took_the_ticket(cfg):
     e = engine(cfg)
     t = _planned(e)
-    rid = e.store.add_run(t.id, "programmer", "haiku")
+    rid = e.store.add_run(t.id, "builder", "haiku")
     with pytest.raises(ValueError, match="still starting, try again"):
         run_control.restart(e, rid)
     e.store.update_run(rid, handle="fake:1")
@@ -186,7 +186,7 @@ def page(web):  # noqa: F811
     cfg = config.load("webby")
     store, board = Store(cfg.db_path), Board.for_config(cfg)
     t = board.create("Job", status="in_progress")
-    rid = store.add_run(t.id, "programmer", "haiku")
+    rid = store.add_run(t.id, "builder", "haiku")
     store.update_run(rid, handle="fake:1")
 
     def post(path, body=None, **k):
@@ -207,7 +207,7 @@ def test_restart_endpoint(page):
     _koi_runs()
     assert post(f"/runs/{rid}/restart", token=None)[0] == 403
     assert post("/runs/999/restart")[0] == 404 and _queued() == []
-    assert post(f"/runs/{rid}/restart") == (200, f"restarting the programmer on {tid}…")
+    assert post(f"/runs/{rid}/restart") == (200, f"restarting the builder on {tid}…")
     (queued,) = _queued()
     assert queued == {"type": "restart_run", "project": "webby", "run": rid}
     store.update_run(rid, status="finished")

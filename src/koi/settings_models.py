@@ -47,7 +47,7 @@ def build(setting) -> list:
     for role in ROLES:
         for complexity in TIERS:
             out.append(setting(f"models.routing.{role}.{complexity}", "project", "enum", routing[role][complexity],
-                               "model tier this role uses for tickets of this complexity; unset, builder, programmer "
+                               "model tier this role uses for tickets of this complexity; unset, builder "
                                "and reviewer follow `models.quality_bias`", "models",
                                choices=TIERS, family="models.routing.<role>.<complexity>"))
     for role, row in effort_mod.default_table().items():

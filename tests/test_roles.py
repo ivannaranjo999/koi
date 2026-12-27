@@ -10,7 +10,7 @@ def test_builder_prompt_rates_split_parts_small_or_medium():
 
 
 def test_reading_rules_and_turn_budget_in_prompts():
-    for role in ("programmer", "uiux", "reviewer", "builder"):
+    for role in ("builder", "uiux", "reviewer"):
         text = prompts.system_prompt(role)
         assert "Read files by line range or grep, never whole large files" in text
         assert "`-q` and pipe through `| tail`" in text
@@ -18,7 +18,7 @@ def test_reading_rules_and_turn_budget_in_prompts():
 
 
 def test_user_prompt_states_turn_budget():
-    kw = dict(role="programmer", ticket_id="T-1", root="/r", handoffs=[], has_summary=False, branch="b",
+    kw = dict(role="builder", ticket_id="T-1", root="/r", handoffs=[], has_summary=False, branch="b",
               has_diff=False)
     text = prompts.user_prompt(**kw, max_turns=30)
     assert "You have 30 turns. At turn 24 stop new work" in text
@@ -28,23 +28,23 @@ def test_user_prompt_states_turn_budget():
 
 def test_every_builtin_role_mentions_human_actions():
     roles = prompts.builtin_roles()
-    assert {"builder", "programmer", "uiux", "reviewer", "resolver"} <= set(roles)
+    assert {"builder", "uiux", "reviewer", "resolver"} <= set(roles)
     for role in roles:
         assert "human_actions" in prompts.system_prompt(role), role
 
 
 def test_human_actions_prompt_documents_the_fields_koi_reads():
     from koi import human_actions
-    text = prompts.system_prompt("programmer")
+    text = prompts.system_prompt("builder")
     for field in ("what", "why", "how", "blocking", "setting", "name"):
         assert f'"{field}"' in text
     item = {"what": "x", "why": "y", "how": "z", "blocking": True,
             "setting": {"scope": "global", "key": "k", "value": "v"}}
-    out = human_actions.normalize([item], "programmer")[0]
+    out = human_actions.normalize([item], "builder")[0]
     assert out["setting"] == {"scope": "global", "key": "k", "value": "v"}
     assert out["blocking"] is True
     item["setting"] = {"scope": "project", "name": "p", "key": "work_branch", "value": "koi/dev"}
-    out = human_actions.normalize([item], "programmer")[0]
+    out = human_actions.normalize([item], "builder")[0]
     assert out["setting"]["name"] == "p"
 
 
@@ -79,6 +79,6 @@ def test_reviewer_and_builder_use_screenshots_not_human_actions():
 
 
 def test_roles_carry_the_runtimes_rule():
-    for role in ("builder", "programmer", "reviewer"):
+    for role in ("builder", "reviewer"):
         assert "Runtimes" in prompts.system_prompt(role), role
     assert "## Runtimes this change affects" in prompts.system_prompt("builder")

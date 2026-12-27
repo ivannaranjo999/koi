@@ -14,10 +14,10 @@ def test_common_has_rule():
     assert "`code.max_file_lines`" in _t("_common")
 
 
-def test_programmer_and_uiux_have_the_rule():
-    for r in ("programmer", "uiux"):
+def test_builder_and_uiux_have_the_rule():
+    for r in ("builder", "uiux"):
         assert "one responsibility per file" in _t(r)
-        assert "Decisions and why" in _t(r)
+        assert "saying why" in _t(r)
 
 
 def test_reviewer_rule_and_hotfix_exception():

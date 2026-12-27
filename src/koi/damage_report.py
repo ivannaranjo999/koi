@@ -68,10 +68,11 @@ def _merge_times(store) -> dict[str, str]:
 
 
 def _build_runs(store) -> dict[str, list]:
-    marks = ",".join("?" * len(BUILD_ROLES))
+    roles = (*BUILD_ROLES, "programmer")  # old runs: a role koi had until T-556
+    marks = ",".join("?" * len(roles))
     out: dict[str, list] = {}
     for r in store.db.execute(f"SELECT id, ticket_id, role, model, quality, started_at FROM runs WHERE role IN ({marks})"
-                              " AND status = 'finished' AND model IS NOT NULL ORDER BY id", BUILD_ROLES):
+                              " AND status = 'finished' AND model IS NOT NULL ORDER BY id", roles):
         out.setdefault(r["ticket_id"], []).append(r)
     return out
 

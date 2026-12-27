@@ -9,7 +9,7 @@ from koi import cli, config as config_mod, modelstats, projects, settings, textf
 from koi.store import Store
 
 
-def seed(store, role="programmer", model="haiku", good=6, bad=0, complexity="small", risk="normal"):
+def seed(store, role="reviewer", model="haiku", good=6, bad=0, complexity="small", risk="normal"):
     for i in range(good + bad):
         rid = store.add_run("T-1", role, model, complexity=complexity, risk=risk, model_reason="why not")
         store.db.execute("UPDATE runs SET quality=?, cost_usd=? WHERE id=?", (1 if i < good else 0, 0.5, rid))
@@ -41,14 +41,14 @@ def test_models_populated_text_and_json(proj, capsys):
     seed(store, model="haiku", good=6)
     seed(store, model="sonnet", good=6)
     seed(store, role="tester", model="haiku", good=1, complexity="medium")
-    assert cli.main(["models", "-a", "--role", "programmer"]) == 0
+    assert cli.main(["models", "-a", "--role", "reviewer"]) == 0
     out = capsys.readouterr().out
-    row = next(ln.split() for ln in out.splitlines() if ln.startswith("programmer  claude  haiku"))
+    row = next(ln.split() for ln in out.splitlines() if ln.startswith("reviewer  claude  haiku"))
     assert row[5:8] == ["6", "6", "100%"] and "PICKS NOW" in out
     assert "tester" not in out
     cli.main(["models", "--json"])
     d = json.loads(capsys.readouterr().out)
-    pick = next(p for p in d["picks"] if p["role"] == "programmer")
+    pick = next(p for p in d["picks"] if p["role"] == "reviewer")
     assert pick["model"] == "haiku" and pick["reason"].startswith("learned:")
     assert "tester" not in {p["role"] for p in d["picks"]}  # koi has no such role any more; its runs still count
     row = next(r for r in d["rows"] if r["role"] == "tester")
@@ -57,7 +57,7 @@ def test_models_populated_text_and_json(proj, capsys):
 
 def test_unjudged_runs_listed_without_scores(proj):
     store = Store(proj.db_path)
-    store.add_run("T-1", "programmer", "haiku")
+    store.add_run("T-1", "reviewer", "haiku")
     rep = modelstats.report(store, proj)
     assert rep["rows"][0]["judged"] == 0 and rep["rows"][0]["total"] == 1 and rep["rows"][0]["success_rate"] is None
     assert rep["picks"] == []
@@ -65,7 +65,7 @@ def test_unjudged_runs_listed_without_scores(proj):
 
 def test_show_prints_model_reason(proj, capsys):
     t = Board(proj.board_dir).create("Thing")
-    Store(proj.db_path).add_run(t.id, "programmer", "haiku", model_reason="default routing: x")
+    Store(proj.db_path).add_run(t.id, "reviewer", "haiku", model_reason="default routing: x")
     assert cli.main(["show", t.id, "--full"]) == 0
     assert "(last run haiku: default routing: x)" in capsys.readouterr().out
 
@@ -94,7 +94,7 @@ def test_short_view_has_picks_only(proj, capsys):
     seed(store, model="sonnet", good=1, bad=5)
     assert cli.main(["-p", "demo", "models"]) == 0
     out = capsys.readouterr().out
-    row = next(ln for ln in out.splitlines() if ln.startswith("programmer "))
+    row = next(ln for ln in out.splitlines() if ln.startswith("reviewer "))
     assert "haiku" in row and "learned" in row and "100%" in row and "$0.50" in row
     assert "SCORES" not in out and "QUALITY BIAS" not in out
     assert out.rstrip().endswith("koi -p demo models -a")
@@ -120,7 +120,7 @@ def test_no_line_is_too_wide(proj, capsys, monkeypatch, columns):
     for model in ("haiku", "sonnet", "opus"):
         for risk in ("normal", "sensitive"):
             seed(store, model=model, good=6, complexity="medium", risk=risk)
-            seed(store, role="programmer", model=model, good=1, complexity="large", risk=risk)
+            seed(store, role="reviewer", model=model, good=1, complexity="large", risk=risk)
     store.db.execute("UPDATE runs SET status='finished'")
     store.db.commit()
     for args in (["models"], ["models", "-a"]):
@@ -128,4 +128,4 @@ def test_no_line_is_too_wide(proj, capsys, monkeypatch, columns):
         out = capsys.readouterr().out
         wide = [ln for ln in out.splitlines() if len(ln) > columns]
         assert not wide, wide
-    assert "programmer" in out
+    assert "reviewer" in out
