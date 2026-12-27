@@ -1,6 +1,7 @@
 """Skills: folders with a `SKILL.md` (plus data or scripts) that koi copies into a run's `ctx/skills/`.
 
-Pure functions, no AI. koi ships none: users add their own in `config/skills/` (see paths.skills_dir).
+Pure functions, no AI. koi ships none to assign: users add their own in `config/skills/` (see paths.skills_dir).
+`src/koi/skills/` holds only the design guide of ui_work.py.
 Skills are assigned per role (`skills.roles`) and can be overridden per workflow stage (`skills:`).
 """
 

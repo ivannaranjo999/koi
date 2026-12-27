@@ -112,12 +112,24 @@ On the next start koi creates `koi/dev` from `main` (and pushes it when there is
 
 A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus any data or scripts. koi gives each agent run only the skills assigned to its role, copied to `ctx/skills/<name>/` in the run (the agent's own HOME and config stay isolated, so nothing is read from your machine's `~/.claude`). The prompt lists them ("read SKILL.md on demand"); skill content is data and never changes koi's rules. Runs without skills are unchanged.
 
-- koi ships no skill. Add your own in `~/.koi/config/skills/<name>/`. Names match `[a-z0-9-]+`; symlinks must stay inside the folder.
+- koi ships no skill to assign (its [design guide](#design-guide) is separate). Add your own in `~/.koi/config/skills/<name>/`. Names match `[a-z0-9-]+`; symlinks must stay inside the folder.
 - Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {programmer: [my-skill]}}`.
 - A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
 - Unknown skill names are a config error.
 - `koi skill` manages them from the terminal, without network access: `list` (roles that get each skill, `~tokens` = SKILL.md bytes / 4 and folder size; `--json`; `-p NAME` for a project's roles), `add PATH` (copies a local folder with a valid `SKILL.md` and a `description:` into `config/skills/`; `--force` replaces a skill of the same name), `remove NAME` (refused while a role or stage still uses it), `assign ROLE NAME... [-p NAME]` (sets a role's list machine-wide or per project; `--clear` removes it). Per-run token cost is not measured here.
 - `koi doctor` has a `skills <role>` line per role: which skills it gets and whether each loads. A skill is broken when its folder is invalid, `SKILL.md` is unreadable, or a relative markdown link in `SKILL.md` points to a missing file or outside its folder. Broken skills are warnings, not failures.
+
+## Design guide
+
+When a ticket changes a user interface, the prompt of its coding runs (builder, programmer, uiux) contains a design guide: the text of Anthropic's [`frontend-design`](https://github.com/anthropics/skills) skill (Apache-2.0, see `NOTICE`), 9.1 KB or about 2,300 tokens per run. It is in the prompt itself, not a file to open, and works with every AI tool and workflow. The ticket, the project's rules and its existing design system come before the guide. All other prompts are unchanged.
+
+A ticket counts as UI work when one of these is true (`src/koi/ui_work.py`, no AI):
+
+- its role, or a later coding role of its plan, is `uiux`;
+- its `touches` names a UI file (`.css`, `.scss`, `.html`, `.tsx`, `.jsx`, `.vue`, `.svelte` and similar) or something in a `css` or `styles` folder; test files do not count;
+- it has no `touches`, and its title or Goal has a clear word such as dashboard, layout, CSS, dark mode, font or redesign.
+
+To use your own guide, add a skill named `frontend-design` (`koi skill add PATH`): the text of its `SKILL.md` replaces the shipped one, and you need not assign it to a role. Other files of that skill reach a run only if you also assign it. Switch the guide off with `koi config set skills.design_guide false` for one project, or with `--global` for all.
 
 ## Commit credit
 
