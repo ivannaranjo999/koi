@@ -14,8 +14,8 @@ from koi.executors import human
 KINDS = ("agent", "human", "automatic", "approve")
 PERSON_KINDS = ("human", "approve")  # a ticket there waits for a person: no run, no role
 WHENS = ("all", "design")  # which tickets an approve stage asks about (`when`)
-CODING_ROLES = ("programmer", "uiux")  # the roles a ticket can have
-BUILD_ROLES = CODING_ROLES + ("builder",)  # the roles whose runs write code on the ticket's branch
+CODING_ROLES = ("programmer", "uiux")  # the values `role` of a ticket can have; `programmer` means the builder
+BUILD_ROLES = ("builder", "uiux")  # the roles whose runs write code on the ticket's branch
 MODELS = ("auto", "small", "medium", "large")
 END = "done"
 NEEDS_HUMAN = "needs_human"
@@ -28,7 +28,7 @@ PRESETS = ("default", "design")
 LANES: dict[str, tuple[str, str]] = {
     "backlog": ("Ideas", "waiting for the builder"),
     "planned": ("Ready", "planned, waiting for a free agent slot"),
-    "in_progress": ("Building", "the programmer is working on it"),
+    "in_progress": ("Building", "the builder is working on it"),
     "review": ("Review", "the reviewer checks the change"),
     "testing": ("Testing", "the change is tested"),
     "approve": ("Your OK", "waits for your OK"),
@@ -124,18 +124,6 @@ def default_workflow() -> Workflow:
         _s("ready_to_merge", "Merging", "human", [], END, "in_progress"),
         _s(END, "Done", "automatic", [], END),
     ], "default")
-
-
-def _standard() -> Workflow:
-    """A programmer and a reviewer in turn. Not a preset: only `Engine._stage` uses it, until the built-in
-    programmer is gone too (T-540, part 08)."""
-    return Workflow([
-        _s("planned", "Ready", "automatic", [], "in_progress"),
-        _s("in_progress", "Building", "agent", ["programmer"], "review"),
-        _s("review", "Review", "agent", ["reviewer"], "ready_to_merge", "in_progress"),
-        _s("ready_to_merge", "Merging", "human", [], END, "in_progress"),
-        _s(END, "Done", "automatic", [], END),
-    ], "standard")
 
 
 def _design() -> Workflow:

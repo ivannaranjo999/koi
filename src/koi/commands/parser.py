@@ -87,7 +87,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = add("idea", "give the team an idea; the builder takes it from there",
             epilog="Examples: koi idea \"Dark mode\" -P 2 | koi idea \"Login fails on Safari\" --bug --details \"...\" | "
-                   "koi idea \"Bump deps\" --ready --role programmer (already planned). " + cli.HINT)
+                   "koi idea \"New icons\" --ready --role uiux (already planned). " + cli.HINT)
     s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
     s.add_argument("--details", help="more text for the builder")
     s.add_argument("--details-file", dest="body_file", metavar="FILE", help="read the ticket body from FILE")
@@ -261,7 +261,7 @@ def _build_parser() -> argparse.ArgumentParser:
                      "machine-wide, or with -p NAME for one project (--clear removes it). "
                      "`koi doctor` shows what each role gets and flags broken skills.")
     s.epilog = ("Examples: koi skill ls --json | koi skill add ~/src/my-skill | "
-                "koi skill assign programmer my-skill -p demo | koi skill assign programmer --clear")
+                "koi skill assign builder my-skill -p demo | koi skill assign builder --clear")
     _args_skills(s)
 
     s = add("job", "routines (housekeeping, the weekly architecture review), deploys and data fetches: ls, show NAME, run NAME",

@@ -8,7 +8,7 @@ from koi import friction_doctor
 from koi.board import Board
 from koi.store import Store
 from koi.workflow import parse_workflow, preset
-from workflows import old_roles
+from workflows import planner_roles
 
 
 def _bad_runs(cfg, tmp_path, role):
@@ -35,10 +35,11 @@ def _warned(cfg):
     ("default", "architect", True),  # the weekly review, in no stage's role list
     ("default", "programmer", False),  # the builder builds programmer parts
     ("default", "tester", False),
-    ("old roles", "builder", False),
+    ("old roles", "builder", True),
+    ("old roles", "programmer", False),
 ])
 def test_warns_only_for_roles_of_the_workflow(cfg, tmp_path, name, role, warns):
-    cfg.workflow = old_roles() if name == "old roles" else preset(name)
+    cfg.workflow = planner_roles() if name == "old roles" else preset(name)
     _bad_runs(cfg, tmp_path, role)
     assert _warned(cfg) == ([role] if warns else [])
 
@@ -61,7 +62,7 @@ def test_a_ticket_in_a_stage_nothing_leads_to_keeps_its_role(cfg, tmp_path):
 
 
 def test_custom_role_warns_until_it_leaves_the_workflow(cfg, tmp_path):
-    build = {"id": "in_progress", "roles": ["programmer"]}
+    build = {"id": "in_progress", "roles": ["builder"]}
     end = {"id": "done", "kind": "automatic"}
     cfg.workflow = parse_workflow([build, {"id": "audit", "roles": ["auditor"]}, end])
     _bad_runs(cfg, tmp_path, "auditor")

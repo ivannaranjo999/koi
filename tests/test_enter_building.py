@@ -14,7 +14,7 @@ from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from test_engine_builder import builder_agent, default_flow
 from test_person_stop import engine as working_engine
-from workflows import old_roles, own_planner
+from workflows import planner_roles, own_planner
 
 
 def ticket(status="backlog", **meta):
@@ -245,11 +245,11 @@ def test_max_merging_holds_builds_from_ideas(cfg):
 
 def test_custom_workflow_keeps_the_ideas_stage_rules(cfg):
     """Ideas builds, then uiux polishes in Building: the first run shows in Building, its pass still leads there."""
-    cfg.workflow = custom({"id": "backlog", "roles": ["programmer"], "max_turns": 7},
+    cfg.workflow = custom({"id": "backlog", "roles": ["builder"], "max_turns": 7},
                           {"id": "in_progress", "roles": ["reviewer"]})
-    assert building_status(ticket(), "programmer", cfg.workflow) is None  # Building does not write code here
-    cfg.workflow = custom({"id": "backlog", "roles": ["programmer"], "max_turns": 7, "on_pass": "in_progress"},
-                          {"id": "in_progress", "roles": ["programmer"]})
+    assert building_status(ticket(), "builder", cfg.workflow) is None  # Building does not write code here
+    cfg.workflow = custom({"id": "backlog", "roles": ["builder"], "max_turns": 7, "on_pass": "in_progress"},
+                          {"id": "in_progress", "roles": ["builder"]})
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Job", status="backlog")
     e.schedule()
@@ -263,12 +263,12 @@ def test_custom_workflow_keeps_the_ideas_stage_rules(cfg):
 
 
 def test_rules_without_an_engine():
-    wf, std = preset("default"), old_roles()
+    wf, std = preset("default"), planner_roles()
     assert building_status(ticket(), "builder", wf) == "in_progress"
     assert building_status(ticket(), "planner", std) is None
     assert building_status(ticket("planned"), "builder", wf) is None
-    assert building_status(ticket(), "programmer", custom({"id": "backlog", "roles": ["programmer"]})) is None
+    assert building_status(ticket(), "builder", custom({"id": "backlog", "roles": ["builder"]})) is None
     shown = ticket("in_progress", started_from="backlog")
     assert role_for(shown, wf) == "builder"
-    assert role_for(shown, std) == "programmer"  # preset switched: Building's own role, not the planner
+    assert role_for(shown, std) == "builder"  # preset switched: Building's own role, not the planner
     assert ticket("review", started_from="backlog").origin == "review"  # status edited by hand

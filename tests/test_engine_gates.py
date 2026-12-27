@@ -11,7 +11,7 @@ from koi.workflow import Stage, parse_workflow, preset
 from conftest import git, write_result
 from engine_helpers import FixedBudget, make_engine, run_until_quiet
 
-CODERS = ("builder", "uiux", "programmer")
+CODERS = ("builder", "uiux")
 
 
 def script(role, spec, shot=None, extra=None):
@@ -94,9 +94,9 @@ def test_a_builder_marks_its_ticket_as_a_design_change(design):
 
 
 def test_a_ticket_uiux_worked_on_before_another_role_is_design_work(design):
-    design.workflow.get("in_progress").roles = ["programmer"]
+    design.workflow.get("in_progress").roles = ["builder"]
     e, tid = start(design, then_roles=["programmer"])
-    assert coders(e) == ["uiux", "programmer"] and e.board.get(tid).role == "programmer"
+    assert coders(e) == ["uiux", "builder"] and e.board.get(tid).role == "programmer"
     assert e.board.get(tid).status == "approve"
 
 
@@ -256,7 +256,7 @@ def test_a_waiting_gate_holds_a_release_like_needs_human(design):
 
 
 def test_kind_human_is_unchanged(cfg):
-    cfg.workflow = parse_workflow([{"id": "in_progress", "roles": ["programmer"]}, {"id": "look", "kind": "human"},
+    cfg.workflow = parse_workflow([{"id": "in_progress", "roles": ["builder"]}, {"id": "look", "kind": "human"},
                                    {"id": "done", "kind": "automatic"}])
     e, tid = start(cfg, role="programmer", status="in_progress")
     t = e.board.get(tid)

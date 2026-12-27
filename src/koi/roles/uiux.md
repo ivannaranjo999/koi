@@ -56,7 +56,7 @@ If no note needs changing, write a line `Brain: unchanged because <reason>` in h
 
 Use `"failed"` or `"needs_human"` (with `"questions"`) when appropriate.
 
-You may be one step of a build sequence: read the previous handoff (e.g. the programmer's) first, and say in handoff.md what remains for any next role.
+You may be one step of a build sequence: read the previous handoff (e.g. the builder's) first, and say in handoff.md what remains for any next role.
 
 ## Project brain
 

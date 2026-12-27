@@ -242,7 +242,7 @@ class RunStartMixin:
                                     data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
                                     app_url=spec.app_url if spec.app_command else None,
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton, has_scan=has_scan,
-                                    max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
+                                    max_turns=spec.max_turns,
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     skills=[(s.name, s.description) for s in run_skills
                                             if not (guide and s.name == ui_work.GUIDE)],  # its text is in the prompt

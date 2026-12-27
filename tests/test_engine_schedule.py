@@ -124,7 +124,7 @@ def test_touches_from_split_and_builder_result(cfg):
 def test_an_own_planner_plans_every_idea_in_priority_order(cfg):
     """No cap on how much is planned ahead: only the role limit holds an idea."""
     own_planner(cfg)
-    cfg.roles["programmer"].max_parallel = 0  # keep planned tickets planned
+    cfg.roles["builder"].max_parallel = 0  # keep planned tickets planned
     e = make_engine(cfg, happy_agent)
     ideas = [e.board.create(f"Idea {p}", priority=p) for p in (3, 4, 1)]
     run_until_quiet(e, 8)

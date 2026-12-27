@@ -9,7 +9,7 @@ from koi import arch_review
 from koi.board import Ticket
 from koi.engine_parts.common import role_for
 from koi.workflow import Stage, Workflow, parse_workflow, preset
-from workflows import old_roles, short
+from workflows import planner_roles, short
 
 NOW = dt.datetime(2026, 12, 24, 12, 0, tzinfo=dt.timezone.utc)
 DAY = dt.timedelta(days=1)
@@ -54,7 +54,7 @@ def test_skip_reason(tickets, changed, why):
     assert got is None if why is None else why in got
 
 
-@pytest.mark.parametrize("wf", [preset("default"), preset("design"), old_roles(), parse_workflow(short())],
+@pytest.mark.parametrize("wf", [preset("default"), preset("design"), planner_roles(), parse_workflow(short())],
                          ids=["default", "design", "old roles", "short"])
 def test_the_architect_runs_the_review_in_the_first_stage_only(wf):
     assert role_for(review(), wf) == "architect"

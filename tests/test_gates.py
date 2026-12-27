@@ -10,7 +10,7 @@ from koi.mcp_assign_cli import _materialize
 
 def flow(**stage):
     """in_progress → ok (approve) → done; `stage` changes the approve stage."""
-    return [{"id": "in_progress", "roles": ["programmer"]}, {"id": "ok", "kind": "approve", **stage},
+    return [{"id": "in_progress", "roles": ["builder"]}, {"id": "ok", "kind": "approve", **stage},
             {"id": "done", "kind": "automatic"}]
 
 

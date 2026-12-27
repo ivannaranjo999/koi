@@ -70,7 +70,7 @@ def held(reasons: Iterable, project: str = "") -> list[dict[str, Any]]:
 
 
 def _numbers(entries: list[dict[str, Any]]) -> str:
-    """`reviewer 1/1, programmer 2/2 (roles.<role>.max_parallel)`; without numbers the first reason's own text."""
+    """`reviewer 1/1, builder 2/2 (roles.<role>.max_parallel)`; without numbers the first reason's own text."""
     if any(e.get("limit") is None for e in entries):
         return str(entries[0].get("text") or "")
     parts = [" ".join(x for x in (e.get("project"), e.get("role"), f"{e.get('used')}/{e['limit']}") if x)

@@ -4,7 +4,7 @@ from conftest import git, write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from koi import codesize
 from koi.config import CodeConfig
-from workflows import old_roles
+from workflows import planner_roles
 
 
 def _commit(repo, name, text, msg="c"):
@@ -128,7 +128,7 @@ def test_engine_hotfix_note_is_informational(cfg):
 
 
 def test_engine_solo_lane_records_decision_without_handoff(cfg):
-    cfg.workflow = old_roles()
+    cfg.workflow = planner_roles()
     cfg.lane.solo = True
     seen = []
     e = _big_engine(cfg, seen)

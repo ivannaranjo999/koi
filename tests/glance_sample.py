@@ -92,7 +92,7 @@ def _history(store: Store, ids: dict[str, list[str]]) -> None:
     done = ids["done"]
     for model, count, good in models:
         for i in range(count):
-            role = ("programmer", "reviewer", "uiux")[i % 3]
+            role = ("builder", "reviewer", "uiux")[i % 3]
             rid = store.add_run(done[i % len(done)], role, model, complexity="medium")
             store.update_run(rid, status="finished", outcome="success" if i < count * good else "failed",
                              cost_usd=round(0.15 + i * 0.07, 2), input_tokens=4000 + i * 300, output_tokens=900,

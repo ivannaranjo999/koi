@@ -7,7 +7,7 @@ from koi import arch_review, needs, push_text
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
-from koi.engine_parts.common import BUILD_ROLES, build_role, MAX_INFRA_FAILURES
+from koi.engine_parts.common import BUILD_ROLES, MAX_INFRA_FAILURES, run_role
 
 
 class VerdictsMixin:
@@ -110,9 +110,9 @@ class VerdictsMixin:
             why = f"{why} (docs only)"
         if bounces >= self.cfg.limits.max_bounces:
             self._replan(self._count_to_limit(t, f"{why} ({bounces}x)", bounces=bounces, **extra), f"{why}, {bounces} times in a row",
-                         floor_role=build_role(t, self.cfg.workflow))
+                         floor_role=run_role(t.role))
         else:
-            self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {build_role(t, self.cfg.workflow)}")
+            self.board.update(t.id, status=target, bounces=bounces, attempts=0, **extra, log=f"{why}, back to the {run_role(t.role)}")
             self._decide("retry", f"bounce {bounces}", why, t.id, {"kind": kind, "why": why, **self._run_data(t.id, by)})
 
     def _run_data(self, tid: str, role: str | None) -> dict:
@@ -120,7 +120,7 @@ class VerdictsMixin:
         return {"by": role, "run": run["id"], "model": run["model"]} if run is not None else {}
 
     def _conflict(self, t: Ticket, why: str, base_sha: str | None = None) -> None:
-        """A merge conflict is not the programmer's fault: count it apart from bounces.
+        """A merge conflict is not the fault of who built it: count it apart from bounces.
 
         With `base_sha`: if the base moved since the last counted conflict, the earlier rebase worked and the base
         simply raced ahead again. That is not counted (hard cap: 3x the retry limit, then needs_human)."""
@@ -129,7 +129,7 @@ class VerdictsMixin:
             key = f"conflict_base:{t.id}"
             last = self.store.get(key)
             self.store.set(key, base_sha)
-            role = build_role(t, self.cfg.workflow)
+            role = run_role(t.role)
             if last and last != base_sha:
                 rkey = f"conflict_races:{t.id}"
                 races = int(self.store.get(rkey) or 0) + 1
@@ -147,7 +147,7 @@ class VerdictsMixin:
             self._needs_human(self.board.get(t.id), f"{why}, {n} times in a row")
         else:
             self.board.update(t.id, status="in_progress", conflicts=n, attempts=0,
-                              log=f"{why}, back to the {build_role(t, self.cfg.workflow)} to rebase")
+                              log=f"{why}, back to the {run_role(t.role)} to rebase")
 
     def _infra_fail(self, t: Ticket, role: str, reason: str) -> None:
         """The agent never ran properly (Docker, start error, machine): no attempt, no judging, no escalation, no replan."""
@@ -204,7 +204,7 @@ class VerdictsMixin:
             "public actions (then set \"human_only\": true in result.json).\n"
             "- Write a corrected, more concrete plan, then build it. Work already on the "
             "branch is kept; say what to keep or undo.\n"))
-        role = floor_role or (t.role if t.role in self.cfg.roles else "programmer")
+        role = floor_role or run_role(t.role)
         floors: dict = {}  # normal routing again, unless the failure was about model quality: then floor that role only
         fwhy = dict(t.meta.get("floor_why") or {}) if isinstance(t.meta.get("floor_why"), dict) else {}
         stall = "without progress" in why.lower()

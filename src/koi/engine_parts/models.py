@@ -44,7 +44,7 @@ class ModelsMixin:
         """The kept tier floor of `role` on this ticket (`min_tiers[role]`; the old single `min_tier` counts for the current role)."""
         floors = t.meta.get("min_tiers")
         kept = floors.get(role) if isinstance(floors, dict) else None
-        if kept not in TIERS and (role == t.role or role in BUILD_ROLES):
+        if kept not in TIERS and role in BUILD_ROLES:
             kept = t.meta.get("min_tier")
         return TIERS.index(kept) if kept in TIERS else None
 

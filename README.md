@@ -59,7 +59,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 - **The pipeline koi ships is `default`** (one builder session and a cheap diff review); `design` adds your OK on design work, or write [your own stages and roles](docs/workflow.md#your-own-stages-and-roles).
 - **The builder is the product owner.** Agents' questions and stuck tickets go back to it; you are asked only when a wrong guess is costly or permanent, and only that ticket waits ([when an agent asks you](docs/workflow.md#when-an-agent-asks-you)).
 - **Planning is just in time**, models are picked per ticket, and runs are paced around your usage limits or API budget ([workflow](docs/workflow.md)).
-- **koi merges by itself** once the review and the tests of the merged code pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the programmer) and releases are tagged for you ([merging](docs/merging.md)).
+- **koi merges by itself** once the review and the tests of the merged code pass: conflicts are escalated cheaply (git, rules, a small resolver agent, the builder) and releases are tagged for you ([merging](docs/merging.md)).
 - **Once a week one strong-model run reviews the whole code** for things built twice and growing files, and files at most one cleanup ticket. It uses tokens; `koi config set architecture_review.enabled false` turns it off ([architecture review](docs/routines.md#weekly-architecture-review)).
 - **No AI in the coordinator.** Plain code does the scheduling, git work and budgets.
 
