@@ -78,7 +78,8 @@ function pondMeasure(){
   }
 }
 function pondLabels(){
-  const text = $("#pondEmpty"), blocked = [{x0:text.offsetLeft, y0:text.offsetTop, x1:text.offsetLeft + text.offsetWidth, y1:text.offsetTop + text.offsetHeight}];
+  // the sentence and the idea box: each is a box no label may cover
+  const blocked = [...$("#pondFront").children].filter(n=>n.offsetWidth).map(n=>({x0:n.offsetLeft, y0:n.offsetTop, x1:n.offsetLeft + n.offsetWidth, y1:n.offsetTop + n.offsetHeight}));
   const marks = [...pondTags.children].map(li=>pondMarks.get(li.dataset.key));
   const items = marks.map(mark=>{
     const [x, y] = fishAnchor(pondKois.get(mark.key));
@@ -108,10 +109,8 @@ function pondDraw(now, dt){
                            time:dt ? (now / 1000) % 1000 : 8, drops:dt ? pondDrops : [], now});
   pondLabels();
 }
-// The agents of the newest answer. rows: {key, order, title, meta, brief, warned, open()}; say: the sentence on the water.
-function pondShowAgents(rows, say){
-  const text = $("#pondEmpty");
-  if (text.textContent !== say) text.textContent = say;
+// The agents of the newest answer. rows: {key, order, title, meta, brief, warned, open()}.
+function pondShowAgents(rows){
   const keys = new Set(rows.map(r=>r.key));
   for (const [key, mark] of pondMarks) if (!keys.has(key)){
     mark.node.parentElement.remove(); pondMarks.delete(key);

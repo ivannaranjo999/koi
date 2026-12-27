@@ -1,4 +1,4 @@
-"""T-482: addresses of the removed dashboard pages open Home or Board, and nothing of those pages is left."""
+"""T-482: addresses of the removed dashboard pages open the Pond or the Board, and nothing of those pages is left."""
 import json
 import re
 import shutil
@@ -20,14 +20,16 @@ const document = {body:mk(), querySelector:$, querySelectorAll:()=>[]}, window =
 const location = {hash:""}, replaced = [];
 const history = {replaceState(_s, _t, h){ replaced.push(h); location.hash = h; }};
 function setTitle(){}
+function loadPond(){}
 """
 
-HOME = ["", "#", "#/", "#/home", "#/activity", "#/activity/runs", "#/activity/history", "#/activity/release", "#/insights",
+OLD = ["", "#", "#/", "#/home", "#/activity", "#/activity/runs", "#/activity/history", "#/activity/release", "#/insights",
         "#/insights/models", "#/settings", "#/settings/settings", "#/settings/workflow", "#/settings/mcp",
-        "#/settings/maintenance", "#/settings/summary", "#/nothing", "#/home/x", "#/constructor", "#/__proto__/x"]
+        "#/settings/maintenance", "#/settings/summary", "#/nothing", "#/home/x", "#/pond/x", "#/summary/x", "#/constructor", "#/__proto__/x"]
+PLACED = {"#/pond": ("pond", "Pond"), "#/summary": ("summary", "Today so far")}
 BOARD = {"#/board": "board", "#/board/board": "board", "#/board/deps": "deps", "#/board/queue": "queue",
          "#/board/runs": "board", "#/board/nothing": "board", "#/board/constructor": "board", "#/board/queue/x": "queue"}
-FINE = {"", "#", "#/home", "#/board", "#/board/board", "#/board/deps", "#/board/queue"}
+FINE = {"#/pond", "#/summary", "#/board", "#/board/board", "#/board/deps", "#/board/queue"}
 
 
 @pytest.fixture(scope="module")
@@ -36,7 +38,7 @@ def routes():
         pytest.skip("node not installed")
     script = DOM + ROUTING + f"""
 const out = {{}};
-for (const h of {json.dumps(HOME + list(BOARD))}){{
+for (const h of {json.dumps(OLD + list(PLACED) + list(BOARD))}){{
   location.hash = h; replaced.length = 0; applyRoute(true);
   const first = [...replaced], place = document.body.dataset.place;
   applyRoute(true);  // the new address is a good one: nothing to replace any more
@@ -49,12 +51,18 @@ console.log(JSON.stringify(out));"""
     return json.loads(r.stdout)
 
 
-@pytest.mark.parametrize("address", HOME)
-def test_old_and_unknown_addresses_open_home(routes, address):
+@pytest.mark.parametrize("address", OLD)
+def test_old_and_unknown_addresses_open_a_real_place(routes, address):
     got = routes[address]
-    assert (got["place"], got["title"], got["again"]) == ("home", "Home", 0)
-    if address not in FINE and address != "#/":
-        assert got["replaced"] == ["#/home"]  # replaced, so Back does not return to the old address
+    place = "summary" if address.startswith("#/summary") else "pond"
+    assert (got["place"], got["again"]) == (place, 0)
+    assert got["replaced"] == [f"#/{place}"]  # replaced, so Back does not return to the old address
+
+
+@pytest.mark.parametrize("address,want", PLACED.items())
+def test_the_places_open_under_their_address(routes, address, want):
+    got = routes[address]
+    assert ((got["place"], got["title"]), got["replaced"]) == (want, [])
 
 
 @pytest.mark.parametrize("address,tab", BOARD.items())

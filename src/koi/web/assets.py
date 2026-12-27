@@ -13,8 +13,8 @@ from pathlib import Path
 STATIC = Path(__file__).resolve().parent / "static"
 CSS_DIR = STATIC / "css"
 JS_DIR = STATIC / "js"
-JS_PARTS = ["core.js", "markdown.js", "glance.js", "speed.js", "lists.js", "home.js", "needs.js", "ruleneed.js", "deps.js", "queue.js", "groups.js", "board.js", "donecol.js", "ticket.js", "tickettimes.js", "runcontrol.js", "runfeed.js", "drop.js", "water.js", "fish.js", "pondlabels.js", "pondloop.js", "pond.js", "data.js", "gates.js", "holds.js", "pictures.js", "kai.js", "phone.js", "barsheet.js", "shell.js", "toolpick.js", "main.js"]
-CSS_PARTS = ["fonts.css", "tokens.css", "base.css", "components.css", "glance.css", "views.css", "board.css", "groups.css", "ticket.css", "tickettimes.css", "runfeed.css", "markdown.css", "home.css", "pond.css", "shell.css", "phonebar.css", "kai.css"]
+JS_PARTS = ["core.js", "markdown.js", "glance.js", "speed.js", "lists.js", "home.js", "needs.js", "ruleneed.js", "deps.js", "queue.js", "groups.js", "board.js", "donecol.js", "ticket.js", "tickettimes.js", "runcontrol.js", "runfeed.js", "drop.js", "water.js", "fish.js", "pondlabels.js", "pondloop.js", "pond.js", "sentence.js", "summary.js", "data.js", "gates.js", "holds.js", "pictures.js", "kai.js", "phone.js", "barsheet.js", "shell.js", "toolpick.js", "main.js"]
+CSS_PARTS = ["fonts.css", "tokens.css", "base.css", "components.css", "glance.css", "views.css", "board.css", "groups.css", "ticket.css", "tickettimes.css", "runfeed.css", "markdown.css", "home.css", "pond.css", "summary.css", "shell.css", "phonebar.css", "kai.css"]
 
 VENDOR_DIR = STATIC / "vendor"
 # Third-party files: the page's fonts and the kAI panel (static/vendor/README.md). Only these names are ever read from disk.

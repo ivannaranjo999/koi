@@ -3,9 +3,8 @@
 .skip:focus{top:8px}
 .placeh{grid-column:1/-1;margin:0;color:var(--navy);font-family:var(--serif);font-size:var(--fs-2xl);font-weight:400;outline:none}
 main:focus{outline:none}
-body:not([data-place=home]) .home-only{display:none}
-body[data-place=home] #projPanel{display:none}
-body:not([data-place=home]) main{grid-template-columns:minmax(0,1fr)}
+body:not([data-place=board]) #projPanel{display:none}
+body:not([data-place=summary]) main{grid-template-columns:minmax(0,1fr)}
 .tabs{overflow-x:auto}
 @media (max-width: 700px){
   .row>#projMeta{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}

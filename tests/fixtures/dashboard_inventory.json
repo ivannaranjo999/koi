@@ -35,6 +35,7 @@
     {"name": "session usage meter", "in": "usage", "class": "bar", "label": "session usage"},
     {"name": "week usage meter", "in": "usage", "class": "bar", "label": "week usage"},
     {"name": "usage stop line", "in": "usage", "tag": "b", "style": "left:80%", "title": "koi stops here (your reserve)"},
+    {"name": "usage even-pace line", "in": "usage", "tag": "b", "style": "left:50%", "title": "Even pace: where usage should be now"},
     {"name": "health alert", "in": "health", "class": "na health", "text": "koi healthpdisk is nearly full"},
     {"name": "health alerts on the board", "in": "boardtop", "tag": "summary", "text": "1 koi health alert"}
   ],

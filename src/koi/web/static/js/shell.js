@@ -23,14 +23,20 @@ function renderStatus(o){
 function barError(text){
   const b = $("#speedPill"); b.className = "status bad say"; b.disabled = true; fill(b, el("span",{class:"stext"}, text));
 }
+// The windows of the bars: what the meter reports, with the time passed from the speed panel's reading.
+function usageWindows(o){
+  const read = o.speed && o.speed.windows || [], metered = o.usage && o.usage.windows;
+  return (metered || read.filter(w=>w.pct != null)).map(w=>({...w,
+    passed: w.passed ?? read.find(x=>x.name===w.name)?.passed ?? null}));
+}
+// Where koi stops: your reserve, as percent of a window; null when no meter reports it.
+function stopAt(o){ return o && o.usage ? (1-(o.usage.reserve_for_me||0))*100 : null; }
 function renderUsage(o){
   const m = $("#meters"); m.replaceChildren();
-  if (o.usage && o.usage.windows){
-    const stop = (1-(o.usage.reserve_for_me||0))*100;
-    for (const w of o.usage.windows){
+  if (usageWindows(o).length){
+    for (const w of usageWindows(o)){
       const pct = Math.round(w.pct), when = w.resets ? `resets ${fmtTime(w.resets)}` : "reset time unknown";
-      const bar = el("span",{class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage","aria-valuetext":`${pct}%, ${when}`});
-      bar.append(el("i",{style:`width:${Math.min(w.pct,100)}%`}), el("b",{style:`left:${stop}%`,title:"koi stops here (your reserve)"}));
+      const bar = usageTrack(w, stopAt(o), {class:"bar",role:"meter","aria-valuemin":0,"aria-valuemax":100,"aria-valuenow":w.pct,"aria-label":w.name+" usage","aria-valuetext":`${pct}%, ${when}`});
       m.append(el("span",{class:"meter",title:when}, el("span",{}, w.name), bar, el("span",{}, `${pct}%`),
         el("span",{class:"mreset"}, w.resets ? `resets ${fmtReset(w.resets)}` : "reset ?")));
     }
@@ -63,23 +69,23 @@ function renderShellSelect(o){
 $("#projSel").addEventListener("change", e=>selectProject(e.target.value));
 function selectProject(name){
   state.newProject = name===NEW_PROJECT;
-  if (state.newProject){ go("home"); if (state.overview) renderHome(state.overview); return; }
+  if (state.newProject){ go("pond"); if (state.overview) renderHome(state.overview); return; }
   state.selected=name; localStorage.setItem("koi.project",name); refresh();
 }
 
-// ---- Routing (T-256, T-477): hash routes #/home, #/board[/<tab>] and #/pond.
+// ---- Routing (T-256, T-564): hash routes #/pond, #/summary and #/board[/<tab>].
 const PLACES = {
-  home:{title:"Home", tabs:[]},
-  board:{title:"Board", tabs:["board","deps","queue"]},
-  pond:{title:"Pond", tabs:[]},
+  pond:{title:"Pond", head:"Pond", tabs:[]},
+  summary:{title:"Summary", head:"Today so far", tabs:[]},
+  board:{title:"Board", head:"Board", tabs:["board","deps","queue"]},
 };
-// Any other address (a bookmark of a removed page, a typo) becomes Home, and an unknown Board tab becomes the Board.
-// `hash` is the address the page should have, or "" when it is fine as it is.
+// Any other address (the old #/home, a bookmark of a removed page, a typo) becomes the Pond, and an unknown Board tab
+// becomes the Board. `hash` is the address the page should have, or "" when it is fine as it is.
 function parseRoute(){
   const [pl, sub, more] = location.hash.replace(/^#\/?/,"").split("/");
-  const place = Object.hasOwn(PLACES, pl) ? pl : "home", tabs = PLACES[place].tabs;
+  const place = Object.hasOwn(PLACES, pl) ? pl : "pond", tabs = PLACES[place].tabs;
   const known = place===pl && more===undefined && (sub===undefined || tabs.includes(sub));
-  return {place, tab: tabs.includes(sub) ? sub : tabs[0], hash: known || !location.hash ? "" : `#/${place}${tabs.includes(sub) ? "/"+sub : ""}`};
+  return {place, tab: tabs.includes(sub) ? sub : tabs[0], hash: known ? "" : `#/${place}${tabs.includes(sub) ? "/"+sub : ""}`};
 }
 function applyRoute(focus){
   const {place, tab, hash} = parseRoute();
@@ -87,10 +93,11 @@ function applyRoute(focus){
   const placeChanged = document.body.dataset.place !== place;
   document.body.dataset.place = place;
   setTitle();
-  $("#placeH").textContent = PLACES[place].title;
+  $("#placeH").textContent = PLACES[place].head;
   $("#pond").hidden = place!=="pond";
-  $("#places").hidden = place==="pond";
-  if (place==="pond") loadPond();  // at once, not at the next refresh
+  $("#summary").hidden = place!=="summary";
+  $("#places").hidden = place!=="board";
+  if (place!=="board") loadPond();  // at once, not at the next refresh
   document.querySelectorAll("a[data-place]").forEach(a=>{ if (a.dataset.place===place) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current"); });
   if (place==="board"){
     document.querySelectorAll(".tabs button").forEach(b=>{
@@ -100,11 +107,14 @@ function applyRoute(focus){
     for (const t of PLACES.board.tabs) $("#tab-"+t).hidden = (t!==tab);
     $("#boardTop").hidden = document.querySelector(".stagebar").hidden = (tab!=="board");
   }
-  if (focus && placeChanged) { const h = $("#placeH"); h.focus({preventScroll:true}); window.scrollTo(0,0); }
+  if (focus && placeChanged) { const h = $(applyRoute.to || "#placeH"); h.focus({preventScroll:true}); window.scrollTo(0,0); }
+  applyRoute.to = null;
 }
 function go(place, tab){ location.hash = "#/"+place+(tab?"/"+tab:""); }
+// From the Pond's sentence: open the Summary with the keyboard on Needs you.
+function goNeeds(){ applyRoute.to = "#needs-h"; go("summary"); }
 window.addEventListener("hashchange", ()=>{ applyRoute(true); });
-// Skip link: focus <main> without touching the hash (a "#main" hash is not a route and would send the user Home).
+// Skip link: focus <main> without touching the hash (a "#main" hash is not a route and would send the person to the Pond).
 $("#skipLink").addEventListener("click", e=>{ e.preventDefault(); const m=$("#main"); m.focus(); m.scrollIntoView(); });
 document.querySelectorAll(".tabs button").forEach((b, i, all)=>{
   b.addEventListener("click",()=>go("board", b.dataset.tab));
@@ -114,6 +124,6 @@ document.querySelectorAll(".tabs button").forEach((b, i, all)=>{
   });
 });
 function setTitle(){
-  const place = document.body.dataset.place || "home", n = showNeedsCount.n;
+  const place = document.body.dataset.place || "pond", n = showNeedsCount.n;
   document.title = (n ? `(${n}) ` : "") + PLACES[place].title + " · koi";
 }

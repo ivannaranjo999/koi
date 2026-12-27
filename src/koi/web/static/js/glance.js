@@ -15,18 +15,23 @@ function speedParts(sp){
   return [...head, sp.resume_at ? "until " + fmtWhen(sp.resume_at) : null].filter(Boolean);
 }
 function speedNodes(sp){ return speedParts(sp).flatMap((p,i)=>i ? [" · ", ...[p].flat()] : [p].flat()); }
+const clampPct = v => Math.max(0, Math.min(100, v));
+// The one bar of a usage window: used, the even-pace line (time passed; none when unknown) and where koi stops.
+function usageTrack(w, stop, attrs){
+  return el("span", attrs, el("i",{style:`width:${clampPct(w.pct || 0)}%`}),
+    w.passed == null ? null : el("b",{class:"upassed",style:`left:${clampPct(Math.round(w.passed))}%`,title:"Even pace: where usage should be now"}),
+    stop == null ? null : el("b",{class:"ustop",style:`left:${clampPct(stop)}%`,title:"koi stops here (your reserve)"}));
+}
 // One usage window: name, bar (used, with a line for the time passed), number, pace, state word, reset.
-function usageBar(w){
+function usageBar(w, stop = stopAt(state.overview)){
   const used = w.pct == null ? null : Math.round(w.pct), passed = w.passed == null ? null : Math.round(w.passed);
   const state = w.state && w.state !== "?" ? w.state : "";
   const label = [`${w.name} ${used == null ? "usage unknown" : used + "% used"}`,
     passed == null ? "time passed unknown" : `${passed}% of the time passed`, state].filter(Boolean).join(", ");
   const pace = w.ahead == null ? "?" : (w.ahead > 0 ? "+" : "") + w.ahead;
-  const clamp = v => Math.max(0, Math.min(100, v));
   return el("span",{class:"ubar" + (state ? " " + state : "")},
     el("span",{class:"uname","aria-hidden":"true"}, w.name),
-    el("span",{class:"utrack",role:"img","aria-label":label}, el("i",{style:`width:${clamp(used || 0)}%`}),
-      passed == null ? null : el("b",{style:`left:${clamp(passed)}%`})),
+    usageTrack(w, stop, {class:"utrack",role:"img","aria-label":label}),
     el("span",{class:"upct","aria-hidden":"true"}, used == null ? "?" : used + "%"),
     el("span",{class:"upace",title:"points used ahead (+) or behind (-) the time passed"}, pace),
     el("span",{class:"uword","aria-hidden":"true"}, state),

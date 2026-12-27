@@ -395,3 +395,8 @@ scores, effort, damage and reasons.
 agent text and is not checked. A command that fails it gets shorter words; the checks do not get weaker. A new status
 command goes into the test's `COMMANDS`. Cut and pad text with `textfmt.clip`, `pad` and `table`, not
 with `len`.
+
+## Usage lines on the dashboard
+
+A usage bar has a line where koi stops (your reserve) and a line for the even pace (the time passed). The top bar,
+Summary and the speed panel draw the same bar; a line koi cannot know is left out. The states have no new words.

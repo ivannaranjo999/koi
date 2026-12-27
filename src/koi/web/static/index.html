@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>koi · the pond</title>
+<title>koi</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -13,19 +13,22 @@
 <link rel="stylesheet" href="/koi.css">
 
 </head>
-<body data-place="home">
+<body data-place="pond">
 <a class="skip" id="skipLink" href="#main">Skip to content</a>
 <header>
-  <a class="brand" href="#/home" data-place="home" aria-label="koi home"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle class="w" cx="32" cy="32" r="30"/><path class="f" d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z"/><circle class="w" cx="24" cy="31" r="2"/><path class="l" d="M30 27c3 2 3 6 0 8" stroke-width="2" fill="none" opacity=".7"/></svg></span> <span>koi</span></a>
-  <label class="projsel"><span class="sr">Project</span> <select id="projSel" aria-label="Project"></select></label>
+  <a class="brand" href="#/pond" data-place="pond" aria-label="koi, to the pond"><span class="koi-logo" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false" aria-hidden="true"><circle class="w" cx="32" cy="32" r="30"/><path class="f" d="M14 33c6-9 18-12 28-7l8-6-2 10 2 10-8-6c-10 5-22 2-28-7z"/><circle class="w" cx="24" cy="31" r="2"/><path class="l" d="M30 27c3 2 3 6 0 8" stroke-width="2" fill="none" opacity=".7"/></svg></span> <span>koi</span></a>
+  <nav class="places" aria-label="Places">
+    <a href="#/pond" data-place="pond">Pond</a>
+    <a href="#/summary" data-place="summary">Summary</a>
+    <a href="#/board" data-place="board" id="boardBtn">Board</a>
+  </nav>
+  <label class="projsel" id="projWrap"><span class="sr">Project</span> <select id="projSel" aria-label="Project"></select></label>
   <button id="speedPill" class="status" type="button" aria-haspopup="dialog" aria-controls="speedPanel" disabled><span>…</span></button>
   <div class="meters" id="meters" aria-label="Claude usage"></div>
-  <nav class="controls" aria-label="Places and controls">
+  <nav class="controls" aria-label="Controls">
     <button id="pauseBtn" type="button" disabled>Pause</button>
     <button id="stopall" type="button" class="danger" title="Stop every running agent and pause all projects">Stop all</button>
     <button id="phoneBtn" type="button" aria-haspopup="dialog" aria-controls="phoneDlg">Phone <span id="lan" class="pill lanbadge" hidden></span></button>
-    <a class="btn" id="boardBtn" href="#/board" data-place="board">Board</a>
-    <a class="btn" id="pondBtn" href="#/pond" data-place="pond">Pond</a>
   <button id="kaiBtn" class="ghost kaibtn" type="button" aria-expanded="false" aria-controls="kaiPanel" aria-keyshortcuts="Control+Shift+K" title="kAI, the koi assistant (Ctrl+Shift+K)" data-v="__KOI_VERSION__">kAI</button>
     <button id="themeBtn" class="themebtn" type="button" aria-label="Switch between light and dark" title="Switch between light and dark"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg><span class="tlabel">Switch between light and dark</span></button>
     <button id="moreBtn" type="button" aria-haspopup="dialog" aria-controls="barSheet" aria-label="More controls"><svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" focusable="false" fill="currentColor"><circle cx="2.5" cy="8" r="1.5"/><circle cx="8" cy="8" r="1.5"/><circle cx="13.5" cy="8" r="1.5"/></svg></button>
@@ -62,10 +65,9 @@
 </div></dialog>
 
 <main id="main" tabindex="-1">
-  <h1 id="placeH" class="placeh" tabindex="-1">Home</h1>
-  <div id="home" class="home home-only">
-    <div id="homeNote" role="status"></div>
-    <div id="newProj" class="newproj" hidden>
+  <h1 id="placeH" class="placeh" tabindex="-1">Pond</h1>
+  <div id="homeNote" role="status"></div>
+  <div id="newProj" class="newproj" hidden>
       <form id="newForm">
         <h2><label for="newIdea">What do you want to build?</label></h2>
         <textarea id="newIdea" rows="3" placeholder="For example: a small app to track habits"></textarea>
@@ -75,21 +77,34 @@
         <button class="primary" id="newSend">Create project</button>
       </form>
       <p class="muted small">Already have code? Run <code>koi init</code> in its folder, or <code>koi project add PATH</code>.</p>
-    </div>
+  </div>
 
-    <div id="homeMain" class="homemain">
-      <form class="card idea" id="ideaForm">
-        <h2><label for="ideaText">What should the team do next?</label></h2>
+  <section id="pond" class="pond" aria-label="The pond">
+    <div id="pondStage" class="pondstage">
+      <canvas id="pondWater" aria-hidden="true"></canvas>
+      <canvas id="pondShoal" aria-hidden="true"></canvas>
+      <div id="pondFront" class="pondfront">
+        <h2 id="pondSentence" class="pondtext" aria-live="polite"></h2>
+        <form class="idea" id="ideaForm">
+        <label class="sr" for="ideaText">What should the team do next?</label>
         <div class="idealine">
-          <textarea id="ideaText" rows="1" placeholder="For example: add a dark mode" aria-keyshortcuts="Control+Enter"></textarea>
+          <textarea id="ideaText" rows="1" placeholder="What should the team do next?" aria-keyshortcuts="Control+Enter"></textarea>
           <button class="primary" id="ideaSend">Send</button>
         </div>
         <details class="ideaopts"><summary>Options</summary>
           <label>Priority <select id="ideaPriority"></select></label>
           <label class="check"><input type="checkbox" id="ideaBug"> It is a bug</label>
         </details>
-      </form>
+        </form>
+      </div>
+      <ul id="pondTags" class="pondtags" aria-label="Agents in the pond"></ul>
+    </div>
+  </section>
 
+  <div id="summary" class="home" hidden>
+    <p id="homeEmpty" class="card homeempty" hidden></p>
+    <div id="homeCols" class="homecols">
+      <div class="sumcol">
       <section id="needs" aria-labelledby="needs-h" hidden>
         <h2 id="needs-h" tabindex="-1">Needs you <span id="needsN" class="pill"></span></h2>
         <p id="gatesErr" class="muted small" role="status"></p>
@@ -104,25 +119,19 @@
       </section>
       <p id="needsSay" class="sr" role="status"></p>
 
-      <p id="homeEmpty" class="card homeempty" hidden></p>
-      <div id="homeCols" class="homecols">
-        <section class="card" aria-labelledby="now-h"><h2 id="now-h">Now</h2><ul id="nowList" class="homelist"></ul><a class="more" href="#/pond">See all agents in the pond</a></section>
-        <section class="card" aria-labelledby="next-h"><h2 id="next-h">Next</h2><ol id="nextList" class="homelist"></ol><a class="more" href="#/board/queue">See the whole queue</a></section>
-        <section class="card" aria-labelledby="done-h"><h2 id="done-h">Done today</h2><ul id="doneList" class="homelist"></ul></section>
+        <section id="sumUsageBox" aria-labelledby="usage-h" hidden><h2 id="usage-h">Usage</h2><div id="sumUsage"></div>
+          <p class="ulegend muted small"><span><i class="lpace" aria-hidden="true"></i>Even pace</span> <span><i class="lstop" aria-hidden="true"></i>koi stops here</span></p></section>
+      </div>
+      <div class="sumcol">
+        <section aria-labelledby="now-h"><h2 id="now-h">Now</h2><p id="nowNotes" class="muted small" role="status"></p><ul id="nowList" class="homelist"></ul></section>
+        <section aria-labelledby="next-h"><h2 id="next-h">Next</h2><ol id="nextList" class="homelist"></ol><a class="more" href="#/board/queue">See the whole queue</a></section>
+      </div>
+      <div class="sumcol">
+        <section aria-labelledby="done-h"><h2 id="done-h">Done today</h2><ul id="doneList" class="homelist"></ul></section>
+        <section id="releasedBox" aria-labelledby="rel-h" hidden><h2 id="rel-h">Released</h2><ul id="releasedList" class="homelist"></ul></section>
       </div>
     </div>
   </div>
-
-  <section id="pond" class="pond" aria-labelledby="placeH" hidden>
-    <p id="pondSay" class="muted small" role="status"></p>
-    <div id="pondStage" class="pondstage">
-      <canvas id="pondWater" aria-hidden="true"></canvas>
-      <canvas id="pondShoal" aria-hidden="true"></canvas>
-      <p id="pondEmpty" class="pondtext"></p>
-      <ul id="pondTags" class="pondtags" aria-label="Agents in the pond"></ul>
-    </div>
-    <ul id="pondList" class="pondgrid"></ul>
-  </section>
 
   <section id="places">
     <div class="card" style="margin-top:20px" id="projPanel" hidden>

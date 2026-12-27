@@ -8,7 +8,7 @@ import pytest
 from koi.web import assets
 
 node = pytest.mark.skipif(not shutil.which("node"), reason="node is not installed")
-FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondlabels.js", "pondloop.js", "pond.js")}
+FILES = {n: (assets.JS_DIR / n).read_text() for n in ("water.js", "fish.js", "pondlabels.js", "pondloop.js", "pond.js", "summary.js")}
 
 
 def run_js(code):
@@ -96,10 +96,10 @@ def test_labels_never_cover_each_other_or_the_text():
     assert [row for row in run_js(code) if not row[3]] == []
 
 
-def test_the_water_is_behind_the_cards_and_hidden_from_screen_readers():
+def test_the_water_is_behind_the_words_and_hidden_from_screen_readers():
     page = assets.page_source()
     assert '<canvas id="pondWater" aria-hidden="true">' in page and '<canvas id="pondShoal" aria-hidden="true">' in page
-    assert page.index('id="pondStage"') < page.index('id="pondList"')
+    assert page.index('id="pondStage"') < page.index('id="pondTags"')
     parts = assets.JS_PARTS
     assert parts.index("fish.js") < parts.index("pondloop.js") < parts.index("pond.js")
     for name in ("water.js", "fish.js", "pondlabels.js", "pondloop.js"):
@@ -109,22 +109,23 @@ def test_the_water_is_behind_the_cards_and_hidden_from_screen_readers():
 def test_label_text_has_a_solid_ground_so_the_water_cannot_lower_its_contrast():
     # --text and --muted on --card meet AA in both themes (test_dashboard_design)
     css = (assets.CSS_DIR / "pond.css").read_text()
-    assert ".pondtext,.fishtag{background:var(--card);color:var(--text);" in css
+    assert ".pondtext,.pondfront .idea,.fishtag{background:var(--card);color:var(--text)}" in css
     assert ".fishtag .meta{color:var(--muted)" in css
 
 
 @node
-def test_the_label_and_the_card_share_the_warning_mark():
+def test_the_label_and_now_share_the_warning_mark():
     out = run_js("""
     const el = (tag, attrs, ...kids)=>({tag, cls:attrs.class || "", kids, style:{setProperty(){}}, dataset:{}});
     const text = (n)=>n == null ? "" : typeof n === "string" ? n : n.kids.map(text).join("");
     const find = (n, cls)=>n == null || typeof n === "string" ? [] : [...(n.cls.includes(cls) ? [n] : []), ...n.kids.flatMap(k=>find(k, cls))];
     const parseTs = ()=>null, forTime = ()=>"5 min", runButtons = ()=>[];
-    """ + FILES["pond.js"] + """
+    """ + FILES["pond.js"] + FILES["summary.js"] + """
+    const state = {};
     const a = {project:"p", run:1, ticket:"T-1", role:"builder", role_name:"builder", title:"t", warnings:["w"], warning_word:"looping",
                signals:{}, running:true, cost:"", model:""};
     const row = pondRow(a), calm = pondRow({...a, warnings:[], warning_word:""});
-    console.log(JSON.stringify([row.meta, row.brief, find(pondCard(a, "k", false), "pbadge").map(text), calm.meta, calm.brief]));
+    console.log(JSON.stringify([row.meta, row.brief, find(nowAgent(a, "k", false), "pbadge").map(text), calm.meta, calm.brief]));
     """)
     mark = "!\u00a0"
     assert out == [f"T-1, builder, 5 min, {mark}looping", f"{mark}T-1, builder", [f"{mark}looping"], "T-1, builder, 5 min", "T-1, builder"]
