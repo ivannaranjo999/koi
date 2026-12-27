@@ -41,6 +41,27 @@ def test_brain_broken_stale_skip_logs(cfg):
     assert len(ideas(e)) == 2  # deduped; the long Map note is no idea (T-537)
 
 
+def test_long_note_files_no_idea_because_upkeep_splits_it(cfg):
+    """T-538: a note near the limit needs no work, and one over it is split by koi without an agent."""
+    e = eng(cfg)
+    bd = cfg.brain_dir
+    bd.mkdir(parents=True, exist_ok=True)
+    limit = cfg.brain.max_note_lines
+    head = "---\nupdated: 2026-01-01\ntags: [x]\n---\n# Note\n[[Map]]\n"
+    (bd / "Map.md").write_text("---\nupdated: 2026-01-01\n---\n# Map\n[[Map - CLI]] [[Map - Web]]\n")
+    near = head + "row\n" * (limit - 8)
+    (bd / "Map - CLI.md").write_text(near)
+    (bd / "Map - Web.md").write_text(head + "".join(f"## Part {i}\n" + "row\n" * 20 for i in range(4)))
+    assert brain_rules.size_warning(near, limit)
+    e._scan_ideas()
+    assert ideas(e) == []
+    split = e.brain_housekeeping(force=True)["split"]
+    assert [s.split(":")[0] for s in split] == ["Map - Web"]
+    assert (bd / "Map - CLI.md").read_text().count("row\n") == limit - 8
+    rescan(e)
+    assert ideas(e) == []
+
+
 def test_stuck_needs_human(cfg):
     e = eng(cfg)
     old = e.board.create("Pick a db", "b", status="needs_human")
