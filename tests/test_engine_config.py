@@ -7,6 +7,7 @@ from koi import workflow as w
 
 from conftest import FakeRunner
 from engine_helpers import FixedBudget, happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 
 def _write_cfg(cfg, text):
@@ -53,7 +54,7 @@ def _tools_by_role(e, tid):
 
 
 def test_stage_tool_overrides_the_project_tool(cfg, fake_tool):
-    wf = w.preset("standard")
+    wf = old_roles()
     wf.get("planned").tool = "fake"  # the pick-up stage is where the programmer run starts
     cfg.workflow = wf
     e = make_engine(cfg, happy_agent)
@@ -66,7 +67,7 @@ def test_stage_tool_overrides_the_project_tool(cfg, fake_tool):
 
 def test_project_tool_applies_and_a_stage_can_pin_claude(cfg, fake_tool):
     cfg.tool = "fake"
-    wf = w.preset("standard")
+    wf = old_roles()
     wf.get("planned").tool = "claude"
     cfg.workflow = wf
     e = make_engine(cfg, happy_agent)

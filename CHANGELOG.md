@@ -2,10 +2,12 @@
 
 ## Unreleased
 - koi removes the branches finished tickets leave behind (daily job `home_cleanup`, no AI): a `koi/T-…` branch of a done, dropped or split ticket whose commits are all in the work or release branch, on the remote only when koi pushed it, and worktree entries of koi whose folder is gone. The event `branch_cleanup` keeps the commits, and `koi doctor` lists finished tickets with commits that were never merged (T-541).
+- Change the workflow by talking to kAI: "add a tester after the review" or "go back to the default". It shows the steps before and after and saves only after your yes ([docs](docs/kai.md#change-the-workflow)). New: `koi workflow set|preset --dry-run`; a saved change prints the steps before and after too (T-551).
 - T-561: a test now fails when the dashboard loses a tag, a usage line or an action (`tests/test_dashboard_parity.py`; an inventory entry leaves only when the owner says so).
 - The workflow koi ships is now called `default` (before: `lean`), in settings, commands and docs, and has no `testing` stage. Before you update, open each project file with `koi config edit`: delete the line `workflow: lean`, and in a stage list copied from `lean` delete the `testing` stage; neither loads any more. Move tickets that are still in `testing` to another stage too (`koi edit T-3 --status in_progress`). `koi workflow show` calls a stage list `custom`, and `koi cost --overhead` calls old tickets without a label `unlabelled` (T-549).
 
 - T-557: koi no longer ships a skill: `ui-ux-pro-max` and the notion of bundled skills are removed, the `uiux` role gets no skill by default, and `koi skill ls` has no source column. Your own skills (`koi skill add`, `assign`) work as before; a config that still names `ui-ux-pro-max` under `skills:` does not load.
+- The workflow presets are now only `default` and `design`: `standard`, `solo`, `strict` and `docs-only` are gone, and so is the `security` role; a config that names one does not load. For other steps, write [your own stages and roles](docs/workflow.md#your-own-stages-and-roles). Fixed: a role of your own without `tools` in the config could not start with Claude Code (T-550).
 
 ## v0.14.2 (2026-12-26)
 - Fixed: after an update koi reported a new daily job as `never ran` at once and filed a ticket for it (`koi health: routines: home_cleanup (never ran)`). The time now counts per routine, from when koi first saw it switched on; a routine you turn on later gets its full interval too (T-536).

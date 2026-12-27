@@ -42,7 +42,7 @@ from koi.commands.rule_cmd import cmd_rule  # noqa: E402,F401
 from koi.commands.workflow_cmd import (  # noqa: E402,F401
     _workflow_problems, _workflow_table, cmd_workflow_show, _workflow_removal, _workflow_apply,
     cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
-    cmd_skills, cmd_workflow_yaml, cmd_workflow_set, _unknown_roles,
+    cmd_skills, cmd_workflow_yaml, cmd_workflow_set, _unknown_roles, _other_changes, _workflow_change_text,
 )
 from koi.commands.cli_help import (  # noqa: E402,F401
     _verbs, _with_verbs, top_help, commands_hint,
@@ -273,17 +273,13 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "workflow": {
         "action": {
             "show": "print the project's stages and whether the workflow is valid (`--yaml`: the full text for `set`)",
-            "set": "replace the workflow with a file: `koi workflow set --from FILE`, - = standard input (`--move-to STAGE` for removed stages)",
+            "set": "replace the workflow with a file: `koi workflow set --from FILE`, - = standard input (`--dry-run`: only show the steps before and after; `--move-to STAGE` for removed stages)",
             "edit": "open the workflow in $VISUAL/$EDITOR; saved only when valid (`--move-to STAGE` for removed stages)",
-            "preset": "switch to a preset: `koi workflow preset NAME` (`--move-to STAGE` for removed stages)",
+            "preset": "switch to a preset: `koi workflow preset NAME` (`--dry-run`: only show the steps before and after; `--move-to STAGE` for removed stages)",
         },
         "arg": {
             "default": "one builder session, a small diff review, merge (also without a `workflow:` key)",
             "design": "default, and design work waits for your OK before it merges",
-            "standard": "planner, programmer, reviewer, tester, merge",
-            "solo": "plan, then build: no review or test stages",
-            "strict": "standard plus a security review after review",
-            "docs-only": "plan, write, review: no test stage",
         },
     },
     "move": {"status": {

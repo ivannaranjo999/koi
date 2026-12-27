@@ -15,6 +15,7 @@ from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from test_engine_builder import builder_agent, default_flow
 from test_person_stop import engine as working_engine
+from workflows import old_roles
 
 
 def ticket(status="backlog", **meta):
@@ -129,7 +130,7 @@ def test_run_that_cannot_start_leaves_the_ticket_in_ideas(cfg):
 
 
 def test_planner_stays_in_ideas(cfg):
-    cfg.workflow = preset("standard")
+    cfg.workflow = old_roles()
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Job", status="backlog")
     e.schedule()
@@ -215,7 +216,7 @@ def test_resume_looks_only_at_the_runs_of_this_ticket(cfg):
 
 
 def test_resume_while_the_planner_runs_stays_in_ideas(cfg):
-    cfg.workflow = preset("standard")
+    cfg.workflow = old_roles()
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Job", status="backlog")
     e.schedule()
@@ -264,7 +265,7 @@ def test_custom_workflow_keeps_the_ideas_stage_rules(cfg):
 
 
 def test_rules_without_an_engine():
-    wf, std = preset("default"), preset("standard")
+    wf, std = preset("default"), old_roles()
     assert building_status(ticket(), "builder", wf) == "in_progress"
     assert building_status(ticket(), "planner", std) is None
     assert building_status(ticket("planned"), "builder", wf) is None

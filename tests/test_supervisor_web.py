@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 
 import pytest
+import yaml
 
 from koi import config as config_mod
 from koi import paths
@@ -19,6 +20,7 @@ from koi.web.assets import page_source
 
 from conftest import FakeRunner, git, write_result
 from test_engine import happy_agent
+from workflows import old_stages
 
 
 @pytest.fixture
@@ -49,7 +51,7 @@ HIGH = LOW.replace("10% used · resets 3pm", "95% used · resets 3pm")
 def standard(name):
     """These tests drive the planner -> tester pipeline, not the default one."""
     with paths.project_config(name).open("a") as f:
-        f.write("workflow: standard\n")
+        f.write(yaml.safe_dump({"workflow": old_stages()}))
 
 
 def supervisor(usage_text=LOW, agent=happy_agent):
