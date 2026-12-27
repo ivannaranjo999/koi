@@ -209,9 +209,11 @@ def _args_ci_check(s) -> None:
 
 def _args_skills(s) -> None:
     s.add_argument("action", nargs="?", choices=_verbs(["ls", "add", "rm", "assign"], {"ls": "list", "rm": "remove"}))
-    s.add_argument("names", nargs="*", metavar="ARG", help="add: PATH; rm: NAME; assign: ROLE then skill NAMEs")
+    s.add_argument("names", nargs="*", metavar="ARG", help="add: PATH or GitHub address; rm: NAME; assign: ROLE then skill NAMEs")
     s.add_argument("--json", action="store_true", help="ls: print JSON")
     s.add_argument("--force", action="store_true", help="add: replace a user skill of the same name")
+    s.add_argument("--yes", "-y", action="store_true",
+                   help="add: copy from GitHub without asking; needs the address with the commit that add printed")
     s.add_argument("--clear", action="store_true", help="assign: remove the role's skill list")
     s.add_argument("-p", "--project", dest="project", metavar="NAME", default=argparse.SUPPRESS,
                    help="assign/ls: this project's level (same as the global -p NAME); without it: machine-wide")

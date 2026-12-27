@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 from koi import mcp_health
-from koi import mcp as mcp_mod, skills as skills_mod
+from koi import mcp as mcp_mod, skill_runs, skills as skills_mod
 from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts, remote_data
 from koi import brain as brain_mod
 from koi import stagectx
@@ -266,6 +266,7 @@ class RunStartMixin:
                                   outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed")
             mount_copy.remove_run_copies(workdir, RUN_COPIES)  # a retry gets a new folder
             raise
+        skill_runs.started(self.store, run_id, t.id, [s.name for s in run_skills])
         if mcp_servers:
             try:
                 known = mcp_health.load(self.store)
