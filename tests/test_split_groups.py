@@ -139,8 +139,8 @@ GROUPS = [{"id": "T-1", "done": 1, "total": 2, "text": "1 of 2 done", "asking": 
 
 def draw(page, *ids):
     d = {"groups": GROUPS, "tickets": [{"id": i, "title": f"Idea {i}", "status": "split"} for i in ids]}
-    return page.evaluate("""d => { opened.length = 0; const c = splitColumn("p", "Split", d);
-        document.body.replaceChildren(...(c ? [c] : [])); return !!c; }""", json.loads(json.dumps(d)))
+    return page.evaluate("""d => { opened.length = 0; document.body.replaceChildren(splitColumn("p", "Split", d));
+        return shownGroups(d).length > 0; }""", json.loads(json.dumps(d)))
 
 
 def test_the_column_counts_groups_and_chips_open_their_ticket(page):
