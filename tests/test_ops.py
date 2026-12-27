@@ -6,11 +6,11 @@ import sys
 
 import pytest
 
+from koi.workflow import parse_workflow
 from koi.views import cost as cost_view
 from koi import ops
 from koi.board import Board
 from koi.store import Store
-from workflows import old_roles
 
 
 @pytest.fixture
@@ -104,8 +104,9 @@ def test_retry_resets_and_picks_target(env):
     assert t.status == "review" and t.meta["attempts"] == 0 and t.meta["bounces"] == 0
     assert "human note: try again" in t.path.read_text()
     assert ops.retry(board, t.id, to="in_progress") == f"{t.id} moved to in_progress"
+    own = parse_workflow([{"id": "testing", "roles": ["my-tester"]}, {"id": "done", "kind": "automatic"}])
     assert ops.retry(board, t.id, to="testing") == f"{t.id} moved to planned"  # the default workflow has no such stage
-    assert ops.retry(board, t.id, to="testing", workflow=old_roles()) == f"{t.id} moved to testing"
+    assert ops.retry(board, t.id, to="testing", workflow=own) == f"{t.id} moved to testing"
     board.update(t.id, status="needs_human", return_to="done", branch="koi/x")
     assert ops.retry(board, t.id).endswith("in_progress")
     board.update(t.id, status="needs_human", return_to=None, branch=None)
