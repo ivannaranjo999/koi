@@ -23,14 +23,14 @@ from koi import config as config_mod
 from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
 from koi.store import Store
-from koi.workflow import BUILD_ROLES, END, Stage, default_workflow
+from koi.workflow import BUILD_ROLES, END, Stage
 from koi.telegram import TelegramBot, UrllibTransport, describe_error
 from koi.engine_parts.common import (  # noqa: F401  re-exports
     ACTIVE_STATUSES, CODING_ROLES, DIGEST_EVERY_H, DIGEST_HOUR, HOLDING_STATUSES, IDLE_STATES,
     INFRA_OUTCOMES, INTEGRATE_STATUSES, LIMIT_TEXT, MAX_CONTINUATIONS, MAX_HOST_RESTARTS,
     MAX_INFRA_FAILURES, RESOLVER_TRIES, RISKS, StreamStats, USAGE_WARN_AFTER, _brain_areas, _child_priority,
     _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
-    integrate_statuses, parse_stream, read_result, role_for, run_role, stage_of, touches_overlap,
+    integrate_statuses, parse_stream, read_result, role_for, run_role, run_stage, stage_of, touches_overlap,
 )
 from koi.engine_parts.architecture import ArchitectureMixin
 from koi.engine_parts.deploying import DeployMixin
@@ -353,12 +353,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
 
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
         workflow's stage for it stands in, so its result has somewhere to go."""
-        stage = stage_of(t, self.cfg.workflow)
-        fits = stage and (role in stage.roles or role == self.role_for(t) or (role in BUILD_ROLES and stage.writes_code))
-        if role and not fits:
-            stage = next((s for s in default_workflow().stages
-                          if role in s.roles or (role in BUILD_ROLES and s.writes_code)), stage)
-        return stage or Stage(id=t.status)
+        return run_stage(t, self.cfg.workflow, role)
 
     def _role_cfg(self, role: str) -> RoleConfig:
         """Settings of a role; a custom role without a `roles:` entry gets the defaults."""
