@@ -300,7 +300,7 @@ The settings table below is generated from the tables in `src/koi/settings_secti
 
 | source | finding | priority |
 | --- | --- | --- |
-| brain | note near its line limit, broken `[[link]]`, pending brain notes left unapplied for more than 7 days (`Log`, `Decisions` and their `YYYY-MM` archives skipped) | 4 |
+| brain | broken `[[link]]`, pending brain notes left unapplied for more than 7 days (`Log`, `Decisions` and their `YYYY-MM` archives skipped). A long note is no idea: koi splits it itself, without AI, once it is over `brain.max_note_lines` | 4 |
 | stuck | ticket in `needs_human` for more than 7 days ("decide or drop") | 3 |
 | overhead | one run costing at least $1 and over 3x the median of the last 14 days (needs 5 runs; each run is filed once, even after its idea is done), or open tickets sharing a `touches` entry with 3 or more bounces together | 4 |
 | conflicts | one file in 3 or more merge conflicts in the last 30 days (refactor idea; after that idea is done only later conflicts count) | 4 |
