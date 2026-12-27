@@ -65,9 +65,9 @@ def test_sensitive_risk_floors_every_role_at_medium(cfg):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("Runner", complexity="small", risk="sensitive")
     n = e.board.create("Docs", complexity="small")
-    for role in ("builder", "programmer", "reviewer"):
+    for role in ("builder", "reviewer"):
         assert e.model_for(t, role) == cfg.models.medium
-    assert e.model_for(n, "programmer") == cfg.models.small
+    assert e.model_for(n, "uiux") == cfg.models.small
     cfg.models.routing["reviewer"] = {"small": "small", "medium": "small", "large": "small"}
     assert e.model_for(t, "reviewer") == cfg.models.medium
     fixed = e.board.create("Pinned", complexity="small", risk="sensitive", model="claude-x")
@@ -77,20 +77,20 @@ def test_sensitive_risk_floors_every_role_at_medium(cfg):
 def test_replan_keeps_escalated_tier(cfg):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("Big", complexity="small")
-    e.board.update(t.id, attempts=4, role="programmer")
+    e.board.update(t.id, attempts=4, role="uiux")
     t = e.board.get(t.id)
-    assert e.model_for(t, "programmer") == cfg.models.large
+    assert e.model_for(t, "uiux") == cfg.models.large
     e._replan(t, "stuck")
     t = e.board.get(t.id)
-    assert t.meta["min_tiers"] == {"programmer": "large"} and t.meta["attempts"] == 0
-    assert e.model_for(t, "programmer") == cfg.models.large
+    assert t.meta["min_tiers"] == {"uiux": "large"} and t.meta["attempts"] == 0
+    assert e.model_for(t, "uiux") == cfg.models.large
     assert e.model_for(t, "reviewer") == cfg.models.small  # only the failing role keeps its floor (T-290)
 
 
 def test_risk_from_a_result_is_validated(cfg):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("X")
-    risks = [e._plan_meta(t, {"risk": risk}, "programmer").get("risk") for risk in ("sensitive", "bogus", "normal")]
+    risks = [e._plan_meta(t, {"risk": risk}).get("risk") for risk in ("sensitive", "bogus", "normal")]
     assert risks == ["sensitive", None, "normal"]  # None: the ticket keeps what it has
 
 
@@ -153,7 +153,7 @@ def test_split_child_priority_helper_edge_cases():
 def test_kind_of_a_result_is_stored_unless_human_marked_bug(cfg, human, planned, expected):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("Thing", kind=human)
-    e.board.update(t.id, **e._plan_meta(t, {"kind": planned} if planned else {}, "programmer"))
+    e.board.update(t.id, **e._plan_meta(t, {"kind": planned} if planned else {}))
     assert e.board.get(t.id).kind == expected
 
 

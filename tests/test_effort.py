@@ -19,7 +19,7 @@ from test_modelstats import test_old_database_is_migrated as migrated
 
 
 def spec(tmp_path, **kw):
-    return RunSpec(1, "T-001", "programmer", "sonnet", tmp_path, ["Read"], 5, **kw)
+    return RunSpec(1, "T-001", "uiux", "sonnet", tmp_path, ["Read"], 5, **kw)
 
 
 def test_claude_gets_the_flag_only_when_set_and_codex_never(tmp_path):
@@ -30,11 +30,11 @@ def test_claude_gets_the_flag_only_when_set_and_codex_never(tmp_path):
 
 
 @pytest.mark.parametrize("role,size,kw,want", [
-    ("programmer", "small", {}, "low"), ("programmer", "medium", {}, "default"), ("programmer", "large", {}, "default"),
+    ("uiux", "small", {}, "low"), ("uiux", "medium", {}, "default"), ("uiux", "large", {}, "default"),
     ("reviewer", "medium", {}, "default"), ("resolver", "small", {}, "default"),
     ("builder", "medium", {}, "default"), ("builder", "large", {}, "high"),
-    ("builder", "small", {"bug": True}, "high"), ("programmer", "small", {"bug": True}, "low"),
-    ("programmer", "small", {"sensitive": True}, "default"), ("reviewer", "small", {"escalated": True}, "default"),
+    ("builder", "small", {"bug": True}, "high"), ("uiux", "small", {"bug": True}, "low"),
+    ("uiux", "small", {"sensitive": True}, "default"), ("reviewer", "small", {"escalated": True}, "default"),
     ("builder", "large", {"sensitive": True, "escalated": True}, "high"),
 ])
 def test_default_levels(role, size, kw, want):
@@ -70,11 +70,11 @@ def test_engine_records_and_passes_the_effort(cfg):
     specs = []
     real = e.runner.start
     e.runner.start = lambda s: (specs.append(s), real(s))[1]
-    assert start(e, "programmer", complexity="small")[0]["effort"] == "low"
-    assert start(e, "programmer", complexity="medium")[0]["effort"] == "default"
-    assert start(e, "programmer", complexity="small", risk="sensitive")[0]["effort"] == "default"
+    assert start(e, "uiux", complexity="small")[0]["effort"] == "low"
+    assert start(e, "uiux", complexity="medium")[0]["effort"] == "default"
+    assert start(e, "uiux", complexity="small", risk="sensitive")[0]["effort"] == "default"
     assert start(e, "builder", complexity="small", kind="bug")[0]["effort"] == "high"
-    assert start(e, "programmer", complexity="small", attempts=1)[0]["effort"] == "default"  # escalated
+    assert start(e, "uiux", complexity="small", attempts=1)[0]["effort"] == "default"  # escalated
     assert [s.effort for s in specs] == ["low", "", "", "high", ""]
     started = [r["message"] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'run_started' ORDER BY id")]
     assert ", low effort, " in started[0] and "effort" not in started[1]
@@ -82,11 +82,11 @@ def test_engine_records_and_passes_the_effort(cfg):
 
 def test_tool_without_levels_records_nothing(cfg):
     e = make_engine(cfg, happy_agent)
-    t = e.board.create("X", role="programmer", complexity="small")
-    assert e._effort(t, "programmer", "codex") is None and e._effort(t, "programmer", "claude") == "low"
+    t = e.board.create("X", role="uiux", complexity="small")
+    assert e._effort(t, "uiux", "codex") is None and e._effort(t, "uiux", "claude") == "low"
 
 
-def add(store, level, good, bad, tokens, role="programmer", cx="small", tid="T-1", **kw):
+def add(store, level, good, bad, tokens, role="uiux", cx="small", tid="T-1", **kw):
     for i in range(good + bad):
         rid = store.add_run(tid, role, "sonnet", complexity=cx, risk="normal", effort=level, **kw)
         store.update_run(rid, status="finished", cost_usd=0.5, input_tokens=tokens)
@@ -106,8 +106,8 @@ def test_stats_compare_levels_and_count_old_runs_as_default(tmp_path, cfg):
     base, low = effortstats.rows(s)
     assert (base["effort"], base["judged"], base["sent_back"], base["success_rate"]) == ("default", 10, 1, 0.9)
     assert (low["effort"], low["sent_back"], low["avg_tokens"], low["avg_cost"]) == ("low", 4, 400, 0.5)
-    assert sugg(s, cfg) == {"models.effort.programmer.small"}
-    cfg.models.effort["programmer"]["small"] = "default"  # no longer in use: nothing to suggest
+    assert sugg(s, cfg) == {"models.effort.uiux.small"}
+    cfg.models.effort["uiux"]["small"] = "default"  # no longer in use: nothing to suggest
     assert sugg(s, cfg) == set()
     later = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=effortstats.DAYS + 1)
     assert effortstats.rows(s, now=later) == []
@@ -137,7 +137,7 @@ def test_models_view_shows_effort_and_suggestion(tmp_path, cfg):
     json.dumps(rep)
     assert next(p for p in rep["picks"])["effort"] == "low"
     out = models_view.render(rep, True)
-    assert "THINKING EFFORT (last 90 days)" in out and "koi config set models.effort.programmer.small default" in out
+    assert "THINKING EFFORT (last 90 days)" in out and "koi config set models.effort.uiux.small default" in out
 
 
 def test_old_database_gets_the_column(tmp_path):
@@ -162,7 +162,7 @@ def test_release_model_call_uses_low_effort(monkeypatch):
     ("high", "last run sonnet, high effort: why"), ("default", "last run sonnet: why"), (None, "last run sonnet: why")])
 def test_ticket_views_show_the_effort_of_a_run(cfg, level, shown):
     e = make_engine(cfg, happy_agent)
-    t = e.board.create("X", role="programmer")
-    rid = e.store.add_run(t.id, "programmer", "sonnet", effort=level, model_reason="why")
+    t = e.board.create("X", role="uiux")
+    rid = e.store.add_run(t.id, "uiux", "sonnet", effort=level, model_reason="why")
     assert run_row(e.store.run(rid))["effort"] == level
     assert shown in ticket_view.render(cfg, e.board, e.store, t.id)

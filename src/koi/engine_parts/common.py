@@ -40,7 +40,7 @@ INTEGRATE_STATUSES = integrate_statuses(default_workflow())
 DIGEST_HOUR = 8  # local hour from which the daily digest may go out (T-174)
 DIGEST_EVERY_H = 20
 USAGE_WARN_AFTER = 3  # consecutive failed reads of /usage before koi says it can't read your usage (T-119)
-RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the programmer rebases
+RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the builder rebases
 
 
 def _norm_path(p: str) -> str:
@@ -95,13 +95,10 @@ def _coding_roles(raw: Any) -> list[str]:
     return list(dict.fromkeys(r for r in (str(x).strip() for x in items) if r in CODING_ROLES))
 
 
-def build_role(t: Ticket, wf: Workflow) -> str:
-    """The role that builds (or reworks) a ticket: `builder` where the Building stage runs one, else the
-    ticket's own coding role."""
-    stage = wf.get("in_progress")
-    if stage and stage.roles[:1] == ["builder"] and t.role != "uiux":
-        return "builder"
-    return t.role if t.role in CODING_ROLES else "programmer"
+def run_role(ticket_role: str) -> str:
+    """The role whose runs build (or rework) a ticket with this `role`: `uiux`, else `builder`. The one place that
+    turns the value on a ticket (`programmer`, `auto`, ...) into a role koi can run."""
+    return "uiux" if ticket_role == "uiux" else "builder"
 
 
 def _builds(stage: Stage | None) -> bool:
@@ -127,8 +124,8 @@ def stage_of(t: Ticket, wf: Workflow) -> Stage | None:
 
 
 def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
-    """The role whose run a ticket needs next, from its stage: the stage's first role (a coding role is the
-    ticket's own `role`); a roleless pick-up stage runs the ticket's coding role."""
+    """The role whose run a ticket needs next, from its stage: the stage's first role (in a stage that
+    writes code: `run_role` of the ticket); a roleless pick-up stage runs the ticket's `run_role`."""
     stage = stage_of(t, wf or default_workflow())
     if stage is None or stage.id == END or stage.waits_for_person:
         return None
@@ -136,15 +133,8 @@ def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
         first = stage.roles[0] if stage.roles else None
         if first is None and stage.tool == "command":
             return "command"  # a shell-command stage has no role prompt
-        if first == "builder":  # split parts with role programmer are built by the builder too
-            return "uiux" if t.role == "uiux" else first
-        if first in CODING_ROLES:
-            return t.role if t.role in CODING_ROLES else first
-        return first
-    nxt = (wf or default_workflow()).get(stage.on_pass)  # pick-up stage
-    if nxt and nxt.roles[:1] == ["builder"]:
-        return "uiux" if t.role == "uiux" else "builder"
-    return t.role if t.role in CODING_ROLES else "programmer"
+        return run_role(t.role) if first in BUILD_ROLES and t.role in CODING_ROLES else first
+    return run_role(t.role)  # pick-up stage
 
 
 def startable_roles(wf: Workflow, ticket_statuses: Iterable[str] = ()) -> set[str]:
@@ -170,9 +160,9 @@ def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
     return parent.priority, None
 
 
-def _coding_complexity(role: str, complexity: str | None) -> str | None:
+def _coding_complexity(complexity: str | None) -> str | None:
     """The complexity an agent gave a coding ticket: never `large` (that is work to split), so it is stored as `medium`."""
-    return "medium" if role in CODING_ROLES and complexity == "large" else complexity
+    return "medium" if complexity == "large" else complexity
 
 
 def _brain_areas(raw: Any) -> list[str]:

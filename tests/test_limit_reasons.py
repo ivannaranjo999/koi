@@ -42,7 +42,7 @@ def _role_limited(cfg):
     for i in range(4):
         e.board.create(f"Screen {i}", status="planned", role="uiux")
     for i in range(4):
-        e.board.create(f"Build {i}", status="planned", role="programmer")
+        e.board.create(f"Build {i}", status="planned", role="builder")
     e.tick()
     assert len(e.store.active_runs()) == 3
     return e
@@ -74,7 +74,7 @@ def test_every_surface_names_the_same_limit(cfg, monkeypatch):
 def test_no_slot_names_the_agent_total(cfg):
     e = _engine(cfg, slots=1, builder=2)
     for n in "AB":
-        e.board.create(n, status="planned", role="programmer")
+        e.board.create(n, status="planned", role="builder")
     e.tick()
     g = _group(_snap(e), "no_slot")
     assert g["summary"] == "Agent limit: 1/1 (billing.max_parallel)"
@@ -88,7 +88,7 @@ def test_role_limit_is_not_blamed_when_the_candidate_itself_had_no_slot(cfg):
     e.board.create("Screen", status="planned", role="uiux", priority=1)
     e.tick()
     assert [r["role"] for r in e.store.active_runs()] == ["uiux"]
-    a, b = (e.board.create(n, status="planned", role="programmer") for n in "AB")
+    a, b = (e.board.create(n, status="planned", role="builder") for n in "AB")
     e._solo_supervisor().schedule()
     e.save_queue_snapshot()
     snap = _snap(e)
@@ -96,16 +96,16 @@ def test_role_limit_is_not_blamed_when_the_candidate_itself_had_no_slot(cfg):
 
 
 def test_usage_slowdown_is_not_called_a_busy_slot(cfg):
-    e = _engine(cfg, slots=5, budget=FixedBudget(1), programmer=3)
-    a, b = (e.board.create(n, status="planned", role="programmer") for n in "AB")
+    e = _engine(cfg, slots=5, budget=FixedBudget(1), builder=3)
+    a, b = (e.board.create(n, status="planned", role="builder") for n in "AB")
     e.tick()
     snap = _snap(e)
     assert len(e.store.active_runs()) == 1 and _code_of(snap, b.id) == "usage_slow"
 
 
 def test_failed_start_is_not_called_a_busy_slot(cfg, monkeypatch):
-    e = _engine(cfg, programmer=3)
-    a = e.board.create("A", status="planned", role="programmer")
+    e = _engine(cfg, builder=3)
+    a = e.board.create("A", status="planned", role="builder")
     monkeypatch.setattr(e, "try_start", lambda *x, **k: False)
     e.tick()
     snap = _snap(e)
@@ -149,7 +149,7 @@ def test_projects_are_named_when_koi_runs_several(cfg):
 
 def test_waiting_for_an_mcp_server_is_named(cfg, monkeypatch):
     e = _engine(cfg)
-    a = e.board.create("A", status="planned", role="programmer")
+    a = e.board.create("A", status="planned", role="builder")
     monkeypatch.setattr(e, "_stage_mcp_names", lambda stage: ["docs"])
     monkeypatch.setattr(e, "_mcp_probe_submit", lambda *x: True)
     e.tick()
@@ -162,9 +162,9 @@ def test_usage_slowdown_has_the_same_headline_in_queue_and_status(cfg):
                 numbers="week 38% used, 14% of the week passed", setting="billing.pace_week_slow")
     budget = FixedBudget(1)
     budget.gate = lambda *a, **k: gate
-    e = _engine(cfg, slots=5, budget=budget, programmer=3)
+    e = _engine(cfg, slots=5, budget=budget, builder=3)
     for n in "AB":
-        e.board.create(n, status="planned", role="programmer")
+        e.board.create(n, status="planned", role="builder")
     e.tick()
     limit = _snap(e)["now"]["limit"]
     assert limit["text"] == "1 of 5 agents: week usage ahead of pace. Full speed when it catches up."

@@ -9,7 +9,7 @@ from koi import activities, cli, config as config_mod, glance, paths, projects, 
 from koi.board import Board
 from koi.store import Store
 from koi.views import ticket_card
-from workflows import old_roles
+from workflows import planner_roles
 
 
 @pytest.fixture

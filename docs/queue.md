@@ -100,7 +100,7 @@ and the reason's own text. All server text goes in as text nodes.
 `limit_reasons.summary` picks the main one. `koi status` and Telegram's `/status` show its short word; `koi ls --queue`, the
 dashboard's speed sentence and its queue all read it, so they name the same cause in one short headline (T-377,
 `src/koi/reason.py`): `3 of 5 agents: role limits, 5 tickets wait.` The numbers and the setting, `Role limits: reviewer 2/2,
-programmer 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
+builder 2/2 (roles.<role>.max_parallel)`, are in `koi why`, `now.limit.detail` and the dashboard's speed details.
 
 - `now.limit` is the global reason (a pause, Docker), else a full agent total, else an AI service that does not answer
   (`ai_outage`; `now.changes_at` is then the time of the next try), else the main limit while agents are free.

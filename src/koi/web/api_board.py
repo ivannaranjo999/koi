@@ -69,7 +69,7 @@ def merge_stage(t, store: Store, background: list | None = None) -> dict | None:
     """Where a ready-to-merge ticket is in the merge queue, or None for other tickets (no AI, read only).
 
     `background` is the engine's state.json list (kind rules | merge | hotfix | landing per ticket); a parked
-    merge is the `merge_parked:<id>` key. `no_ai` is True while no AI resolver or programmer took part."""
+    merge is the `merge_parked:<id>` key. `no_ai` is True while no AI resolver or builder took part."""
     if t.status != "ready_to_merge":
         return None
     kind = next((b.get("kind") for b in background or [] if b.get("ticket") == t.id), None)

@@ -28,10 +28,10 @@ LOOP = loop("c")
 class Watched:
     """One run that goes on, a clock and what the owner was told."""
 
-    def __init__(self, cfg, role="programmer"):
+    def __init__(self, cfg, role="builder"):
         self.cfg, self.told = cfg, []
         self.start_engine()
-        t = self.e.board.create("A", "text", status="in_progress", role="programmer")
+        t = self.e.board.create("A", "text", status="in_progress", role="builder")
         self.rid = self.e.start_run(t, role)
         self.tid, run = t.id, self.e.store.run(self.rid)
         self.path = self.e.cfg.runs_dir / run["workdir"] / "out" / "stream.jsonl"
@@ -120,8 +120,8 @@ def test_a_run_that_ended_is_dropped_without_a_message(w):
 
 
 def test_a_run_that_cannot_be_read_hides_no_other(w, monkeypatch):
-    t = w.e.board.create("B", "text", status="in_progress", role="programmer")
-    other = w.e.start_run(t, "programmer")
+    t = w.e.board.create("B", "text", status="in_progress", role="builder")
+    other = w.e.start_run(t, "builder")
     out = w.e.cfg.runs_dir / w.e.store.run(other)["workdir"] / "out" / "stream.jsonl"
     out.write_text("".join(json.dumps(e) + "\n" for e in LOOP))
     w.write(*LOOP)
@@ -156,10 +156,10 @@ def test_the_run_view_and_koi_status_show_it(w, monkeypatch):
     assert [x["text"] for x in got] == ["Same command 3 times, no edit between: cat a.txt"]
     monkeypatch.setattr(status.textfmt, "width", lambda: 120)
     store = Store(w.cfg.db_path)
-    row = {"id": w.tid, "ticket": w.tid, "role": "programmer", "ai": True, "activity": f"run:{w.rid}"}
+    row = {"id": w.tid, "ticket": w.tid, "role": "builder", "ai": True, "activity": f"run:{w.rid}"}
     store.set("queue", json.dumps({"running": [row]}))
     board = Board.for_config(w.cfg)
-    assert "running programmer ! looping" in status.work(store, board, [], True)
+    assert "running builder ! looping" in status.work(store, board, [], True)
     assert "looping" not in status.work(store, board, [], False)  # koi is stopped
     store.set("queue", json.dumps({"running": [{**row, "activity": "run:99"}]}))
     assert "looping" not in status.work(store, board, [], True)  # the next run of the ticket

@@ -210,14 +210,13 @@ def test_split_children_large_is_clamped_small_and_medium_kept(cfg):
 
 def test_every_role_prompt_mentions_the_brain():
     from koi import prompts
-    for role in ("builder", "programmer", "uiux", "reviewer"):
+    for role in ("builder", "uiux", "reviewer"):
         text = prompts.system_prompt(role)
         assert "ctx/brain" in text
         assert "Brief.md" in text
     assert "stale map rows" in prompts.system_prompt("reviewer")
     assert "ctx/brain-staged/" in prompts.system_prompt("reviewer")
-    for role in ("programmer", "uiux"):
-        assert "ctx/brain-staged/" in prompts.system_prompt(role)
+    assert "ctx/brain-staged/" in prompts.system_prompt("uiux")
     assert "brain_areas" in prompts.system_prompt("builder")
 
 

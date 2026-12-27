@@ -215,7 +215,7 @@ class RunsMixin:
             if role == "builder":
                 self._after_builder(t, result, workdir, run["id"])
             elif role in BUILD_ROLES:
-                self._after_coding(t, result, workdir, run["id"])
+                self._after_coding(t, result, workdir, run["id"], role)
             elif role == "architect":
                 self._after_architect(t, result, workdir, run["id"])
             elif role == "reviewer":

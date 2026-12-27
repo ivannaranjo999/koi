@@ -9,14 +9,14 @@ from workflows import own_planner
 
 @pytest.fixture(autouse=True)
 def old_workflow(cfg):
-    """The solo lane skips the reviewer after the programmer: it needs both."""
+    """The solo lane skips the reviewer after the builder: it needs both."""
     own_planner(cfg)
 
 
 def _agent(complexity, risk):
     def agent(role, spec):
         if role == "planner":
-            write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan",
+            write_result(spec, {"status": "success", "summary": "plan",
                                 "complexity": complexity, "risk": risk}, "# plan\n")
         else:
             happy_agent(role, spec)
@@ -36,31 +36,24 @@ def test_on_by_default(cfg):
     from koi.config import LaneConfig
     assert LaneConfig().solo is True and cfg.lane.solo_review == "sensitive_or_medium"
     _, t, roles = _roles(cfg, "small", "normal")
-    assert roles == ["planner", "programmer", "reviewer"]  # the cfg fixture turns it off
+    assert roles == ["planner", "builder", "reviewer"]  # the cfg fixture turns it off
 
 
 def test_small_normal_skips_reviewer(cfg):
     e, t, roles = _roles(cfg, "small", "normal", solo=True)
-    assert roles == ["planner", "programmer"] and t.status == "ready_to_merge"
+    assert roles == ["planner", "builder"] and t.status == "ready_to_merge"
     assert any(d["kind"] == "lane" and d["choice"] == "solo" for d in e.store.decisions(t.id))
 
 
 @pytest.mark.parametrize("complexity,risk", [("medium", "normal"), ("small", "sensitive")])
 def test_medium_or_sensitive_keeps_reviewer(cfg, complexity, risk):
     _, t, roles = _roles(cfg, complexity, risk, solo=True)
-    assert roles == ["planner", "programmer", "reviewer"]
+    assert roles == ["planner", "builder", "reviewer"]
 
 
 def test_solo_review_always_keeps_reviewer(cfg):
     _, t, roles = _roles(cfg, "small", "normal", solo=True, solo_review="always")
     assert "reviewer" in roles
-
-
-def test_prompt_note_only_when_solo():
-    from koi import prompts
-    args = ("programmer", "T-1", "/work", [], True, "b", False)
-    assert "Solo lane" in prompts.user_prompt(*args, solo=True)
-    assert "Solo lane" not in prompts.user_prompt(*args)
 
 
 def test_missing_lane_section_loads_defaults():

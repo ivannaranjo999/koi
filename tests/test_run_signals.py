@@ -133,8 +133,8 @@ def test_an_older_database_gets_the_column(tmp_path):
 
 def test_the_engine_saves_the_turn_cap(cfg):
     e = make_engine(cfg, happy_agent)
-    t = e.board.create("A", "text", status="planned", role="programmer")
-    rid = e.start_run(t, "programmer")
+    t = e.board.create("A", "text", status="planned", role="builder")
+    rid = e.start_run(t, "builder")
     cap = e.store.run(rid)["max_turns"]
     assert cap and f"{cap} turns" in e.store.events_of_kind("run_started")[0]["message"]
 

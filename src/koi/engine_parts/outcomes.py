@@ -10,7 +10,7 @@ from koi import codesize, executors, gitops, house_rules, run_recovery, run_reda
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
 from koi.workflow import Stage
-from koi.engine_parts.common import BUILD_ROLES, CODING_ROLES, MAX_CONTINUATIONS, RISKS, _brain_areas, _child_priority, _coding_complexity, _coding_roles
+from koi.engine_parts.common import BUILD_ROLES, CODING_ROLES, MAX_CONTINUATIONS, RISKS, _brain_areas, _child_priority, _coding_complexity, _coding_roles, run_role
 
 
 class OutcomesMixin:
@@ -25,7 +25,7 @@ class OutcomesMixin:
         for key, meta, body in pending:
             role = meta.get("role") if meta.get("role") in CODING_ROLES else "programmer"
             complexity = meta.get("complexity") if meta.get("complexity") in TIERS else None
-            complexity = _coding_complexity(role, complexity)
+            complexity = _coding_complexity(complexity)
             raw = meta.get("touches") or []
             touches = [str(x).strip() for x in (raw if isinstance(raw, list) else [raw]) if str(x).strip()]
             extra = {"touches": touches} if touches else {}
@@ -160,8 +160,7 @@ class OutcomesMixin:
         fw[role] = "out of turns without progress"
         return floors, fw, names[idx + 1] or "the tool's default model", used
 
-    def _after_coding(self, t: Ticket, result: dict, workdir: Path, run_id: int, role: str | None = None) -> None:
-        role = role or t.role
+    def _after_coding(self, t: Ticket, result: dict, workdir: Path, run_id: int, role: str) -> None:
         if t.meta.get("continuations"):
             self.board.update(t.id, continuations=0)
         if result.get("design") is True and not t.meta.get("design"):  # never taken back: it only adds a question
@@ -181,9 +180,9 @@ class OutcomesMixin:
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]
-            self._once("floor", lambda: self._decay_floor(t, t.role))
+            self._once("floor", lambda: self._decay_floor(t, role))
             self.board.update(t.id, role=nxt, then_roles=rest[1:], attempts=0,
-                              log=f"{role}: {count} commit(s) on {branch}, {nxt} continues")
+                              log=f"{role}: {count} commit(s) on {branch}, {run_role(nxt)} continues")
             return
         if not self._once("proof_gate", lambda: self._proof_gate(t, role)):  # passing it resets what it counts
             return
@@ -219,7 +218,7 @@ class OutcomesMixin:
         """The stage after the reviewer when a solo ticket skips it, else None."""
         if not self._solo(t) or self.cfg.lane.solo_review == "always":
             return None
-        nxt = self.cfg.workflow.get(self._stage(t, t.role).on_pass)
+        nxt = self.cfg.workflow.get(self._stage(t, run_role(t.role)).on_pass)
         if nxt is None or nxt.kind != "agent" or nxt.roles != ["reviewer"]:
             return None
         return nxt.on_pass

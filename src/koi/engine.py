@@ -23,14 +23,14 @@ from koi import config as config_mod
 from koi.config import TIERS, Config, RoleConfig
 from koi.notify import Notifier
 from koi.store import Store
-from koi.workflow import END, Stage, _standard, default_workflow
+from koi.workflow import BUILD_ROLES, END, Stage, default_workflow
 from koi.telegram import TelegramBot, UrllibTransport, describe_error
 from koi.engine_parts.common import (  # noqa: F401  re-exports
     ACTIVE_STATUSES, CODING_ROLES, DIGEST_EVERY_H, DIGEST_HOUR, HOLDING_STATUSES, IDLE_STATES,
     INFRA_OUTCOMES, INTEGRATE_STATUSES, LIMIT_TEXT, MAX_CONTINUATIONS, MAX_HOST_RESTARTS,
     MAX_INFRA_FAILURES, RESOLVER_TRIES, RISKS, StreamStats, USAGE_WARN_AFTER, _brain_areas, _child_priority,
     _coding_complexity, _coding_roles, _norm_path, _now, _pr_body, _tail, active_statuses, holding_statuses,
-    integrate_statuses, parse_stream, read_result, role_for, stage_of, touches_overlap,
+    integrate_statuses, parse_stream, read_result, role_for, run_role, stage_of, touches_overlap,
 )
 from koi.engine_parts.architecture import ArchitectureMixin
 from koi.engine_parts.deploying import DeployMixin
@@ -159,8 +159,8 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     continue
                 floors = t.meta.get("min_tiers")
                 roles = set(floors) if isinstance(floors, dict) else set()
-                if t.meta.get("min_tier") in TIERS and t.role:
-                    roles.add(t.role)
+                if t.meta.get("min_tier") in TIERS:
+                    roles.add(run_role(t.role))
                 if not roles:
                     continue
                 runs = self.store.runs(t.id, limit=500)
@@ -176,7 +176,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     kept = dict(cur.meta.get("min_tiers") or {})
                     tier = kept.pop(role, None)
                     fields: dict = {"min_tiers": kept}
-                    if role == cur.role and cur.meta.get("min_tier"):
+                    if role == run_role(cur.role) and cur.meta.get("min_tier"):
                         tier = tier or cur.meta.get("min_tier")
                         fields["min_tier"] = ""
                     if not tier:
@@ -352,11 +352,12 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         """The workflow stage a ticket is in (a made-up agent stage if the status is not in the workflow).
 
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
-        workflow's stage for it stands in (else the programmer's own), so its result has somewhere to go."""
+        workflow's stage for it stands in, so its result has somewhere to go."""
         stage = stage_of(t, self.cfg.workflow)
-        fits = stage and (role in stage.roles or role == self.role_for(t) or (role in CODING_ROLES and not stage.waits_for_person))
+        fits = stage and (role in stage.roles or role == self.role_for(t) or (role in BUILD_ROLES and stage.writes_code))
         if role and not fits:
-            stage = next((s for s in [*default_workflow().stages, *_standard().stages] if role in s.roles), stage)
+            stage = next((s for s in default_workflow().stages
+                          if role in s.roles or (role in BUILD_ROLES and s.writes_code)), stage)
         return stage or Stage(id=t.status)
 
     def _role_cfg(self, role: str) -> RoleConfig:
@@ -385,7 +386,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
 
     def _first_coding_status(self) -> str | None:
         wf = self.cfg.workflow
-        return next((s.id for s in wf.stages if any(r in CODING_ROLES or r == "builder" for r in s.roles)), None)
+        return next((s.id for s in wf.stages if any(r in BUILD_ROLES for r in s.roles)), None)
 
     IMAGE_ROLES = ("uiux", "builder")  # roles that need the browser in the agent image
 

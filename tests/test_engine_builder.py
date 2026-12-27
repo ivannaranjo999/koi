@@ -161,7 +161,7 @@ def test_prompt_names_the_absolute_tickets_path():
         return user_prompt(role, "T-1", "/work", [], False, "b", False, max_turns=60)
 
     assert "- /work/out/tickets/*.md" in prompt("builder") and "- /work/out/project-summary.md" in prompt("builder")
-    assert "/work/out/tickets" not in prompt("programmer")
+    assert "/work/out/tickets" not in prompt("uiux")
 
 
 def test_run_prompt_names_the_folder_koi_reads_and_summary_is_kept(cfg):
