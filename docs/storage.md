@@ -60,11 +60,12 @@ The daily job `run_cleanup` (no AI, also runs beside agents) keeps `runs/` small
 
 `koi config set runs.keep_days 30` deletes sooner, `0` keeps the folders forever (the first two steps still run). Running agents are never touched, nor folders that do not belong to a run koi knows. Costs, turns and outcomes are in `koi.db` and stay; the proof of a ticket is on the board and stays too. For a deleted run `koi logs` and the dashboard say that its files are gone, and `koi cost --overhead` no longer counts its turns before the first edit. `koi doctor` shows the size of the folder, `koi job show run_cleanup` what the last runs did, `koi job run run_cleanup` runs it now. It also keeps the [package cache](executors.md#package-cache) under its limit. Turn it off with `run_cleanup` in `jobs.disabled`.
 
-#### Cleaning up ~/.koi and Docker
+#### Cleaning up ~/.koi, Docker and old branches
 
 The daily job `home_cleanup` (no AI) waits until no agent of the project works, so it runs while koi is paused for tokens or between two runs:
 
 - **Docker** (runner `docker`): removes this project's containers that stopped or never started, and koi's untagged images older than a day. Running containers, tagged images and everything that is not koi's stay.
+- **Branches**: in the project's repository, removes the branches finished tickets left. A `koi/T-…` branch goes when its ticket is done, dropped or split **and** all its commits are in the work branch or the release branch. The same branch on the remote goes only when koi pushed it and `git.push` is on. Branches with other commits, of open or paused tickets, of tickets koi cannot find, checked-out branches and names that are not `koi/T-…` stay; `git.delete_merged_branch: false` keeps all of them. Worktree entries of git whose folder under `~/.koi` is gone are removed too; for all others there is `git worktree prune`. The event `branch_cleanup` (`koi logs --events`) names each removed branch with its commit, so `git branch NAME COMMIT` brings it back. `koi doctor` lists the finished tickets whose commits were never merged, with the command that shows them; koi never deletes those.
 - **Databases**: gives free space in `koi.db` (the project's and the shared one) back to the disk, when it is at least 1 MB and 5% of the file.
 - **Log**: a `koi.log` over 10 MB is compressed to `koi.log.1.gz`; the newest 3 stay.
 - **Size limit**: `koi config set home_max_gb 20` keeps `~/.koi` under 20 GB. When it is bigger, koi deletes run folders of done and dropped tickets, oldest first and in every project, until it fits. Folders of open tickets, runs that ended in the last day, boards, brains, settings, databases and backups are never deleted for it. The default `0` means no limit.

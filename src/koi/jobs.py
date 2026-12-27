@@ -124,7 +124,7 @@ def _home_cleanup(engine, deadline) -> str:
     return home_cleanup.job(engine.cfg, deadline)
 
 
-register(Job("home_cleanup", "Clean up ~/.koi and Docker", "every", _home_cleanup, every_hours=24, max_minutes=10))
+register(Job("home_cleanup", "Clean up ~/.koi, Docker and old branches", "every", _home_cleanup, every_hours=24, max_minutes=10))
 
 
 def _backup(engine, deadline, by_hand: bool = False) -> str:

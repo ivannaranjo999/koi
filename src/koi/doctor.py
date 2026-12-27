@@ -168,13 +168,14 @@ def run_checks(cfg: Config) -> list[Check]:
 
 
 def doctor(cfg: Config, show_all: bool = False) -> tuple[str, int]:
-    from koi import local_probe
+    from koi import finished_branches, local_probe
     checks = run_checks(cfg)
     checks += local_probe.prompt_checks(cfg, checks)  # not in run_checks: the hourly health scan must not load a model
     bad = [c for c in checks if c.required and not c.ok]
     warn = sum(1 for c in checks if not c.ok and not c.required)
     lines = [table(checks, show_all), "",
              f"{cfg.name}: {len(checks)} checks, {len(bad)} failed, {warn} warning(s)"]
+    lines += finished_branches.doctor_lines(cfg)
     lines += _idea_lines(cfg, checks)
     return "\n".join(lines), (1 if bad else 0)
 
