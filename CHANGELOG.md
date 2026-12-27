@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.4 (2026-12-27)
 - koi removes the branches finished tickets leave behind (daily job `home_cleanup`, no AI): a `koi/T-…` branch of a done, dropped or split ticket whose commits are all in the work or release branch, on the remote only when koi pushed it, and worktree entries of koi whose folder is gone. The event `branch_cleanup` keeps the commits, and `koi doctor` lists finished tickets with commits that were never merged (T-541).
 
 ## v0.14.3 (2026-12-27)
