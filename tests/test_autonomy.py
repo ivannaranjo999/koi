@@ -104,7 +104,7 @@ def test_stuck_ticket_is_replanned_then_escalated(cfg):
     t = e.board.get(t.id)
     assert t.status == "needs_human"
     assert t.meta["replans"] == 1
-    assert [r for r, _ in e.runner.started]== ["builder"] * 2 * cfg.limits.max_attempts  # both plans were tried
+    assert [r for r, _ in e.runner.started] == ["builder"] * 2 * cfg.limits.max_attempts  # both plans were tried
 
 
 # -------------------------------------------------------------- auto-merge
