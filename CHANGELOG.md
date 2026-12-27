@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- koi removes the branches finished tickets leave behind (daily job `home_cleanup`, no AI): a `koi/T-…` branch of a done, dropped or split ticket whose commits are all in the work or release branch, on the remote only when koi pushed it, and worktree entries of koi whose folder is gone. The event `branch_cleanup` keeps the commits, and `koi doctor` lists finished tickets with commits that were never merged (T-541).
 - T-561: a test now fails when the dashboard loses a tag, a usage line or an action (`tests/test_dashboard_parity.py`; an inventory entry leaves only when the owner says so).
 - The workflow koi ships is now called `default` (before: `lean`), in settings, commands and docs, and has no `testing` stage. Before you update, open each project file with `koi config edit`: delete the line `workflow: lean`, and in a stage list copied from `lean` delete the `testing` stage; neither loads any more. Move tickets that are still in `testing` to another stage too (`koi edit T-3 --status in_progress`). `koi workflow show` calls a stage list `custom`, and `koi cost --overhead` calls old tickets without a label `unlabelled` (T-549).
 
