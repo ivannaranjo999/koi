@@ -115,8 +115,13 @@
 
   <section id="pond" class="pond" aria-labelledby="placeH" hidden>
     <p id="pondSay" class="muted small" role="status"></p>
+    <div id="pondStage" class="pondstage">
+      <canvas id="pondWater" aria-hidden="true"></canvas>
+      <canvas id="pondShoal" aria-hidden="true"></canvas>
+      <p id="pondEmpty" class="pondtext"></p>
+      <ul id="pondTags" class="pondtags" aria-label="Agents in the pond"></ul>
+    </div>
     <ul id="pondList" class="pondgrid"></ul>
-    <div id="pondEmpty" class="card pondempty" hidden></div>
   </section>
 
   <section id="places">

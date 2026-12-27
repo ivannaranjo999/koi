@@ -59,6 +59,10 @@ when it ends` while the tool tells none), the model and, when known, turns, chan
 that may be stuck has a badge such as `! looping`; **why** says what koi saw. Those come first, then the longest running.
 The project name shows only when agents of more than one project run.
 
+The water at the top of the page has one koi for each running agent. A new agent swims in, an ended one swims out. Each fish has a label (title, ticket, role, running time; only ticket and role when room is short; a fish with a warning keeps its `!`). Click it, or reach it with Tab and press Enter, to open the ticket (the run view when the run has no ticket). Moving or tapping on the water makes ripples.
+
+The water stands still while another page is open, the browser tab is hidden or the pond is scrolled away. With reduced motion it is one still picture. Without WebGL it is plain water colour with the same fish. A slow device first gets a less sharp picture, then 30 frames a second.
+
 A click (or Enter) on a card opens its live feed; **Stop** and **Restart** are the same as there. The list is what the
 [queue](queue.md) lists as running with an AI; checks and merges stay in Home and the Queue tab.
 

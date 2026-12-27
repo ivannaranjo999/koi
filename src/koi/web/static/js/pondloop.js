@@ -1,0 +1,180 @@
+// ---- The living pond (T-563): when it moves, how fast and how sharp, and its labels. The one file of the page
+// that asks for animation frames: none while another place is open, the tab is hidden, the pond is scrolled
+// away, or motion is reduced (then one still picture, redrawn when agents, size or theme change).
+const POND_LEVELS = [{sharp:1, fps:60}, {sharp:.75, fps:60}, {sharp:.5, fps:60}, {sharp:.5, fps:30}];
+// Slow frames: lower the resolution first, then draw 30 times a second. It only goes down.
+function pondSlower(level, frameMs){
+  return level < POND_LEVELS.length - 1 && frameMs > 1000 / POND_LEVELS[level].fps * 1.35 ? level + 1 : level;
+}
+const pondStage = $("#pondStage"), pondSurface = $("#pondWater"), pondShoal = $("#pondShoal"), pondTags = $("#pondTags");
+const pondReduce = matchMedia("(prefers-reduced-motion: reduce)");
+const pondKois = new Map();  // key -> fish
+const pondMarks = new Map();   // key -> {node, sig, full, short, prev, open}
+let pondGl = null, pondFrame = 0, pondLast = 0, pondInView = true, pondLevel = 0, pondSeen = false;
+let pondWidth = 0, pondHeight = 0, pondSharp = 1, pondNight = null, pondDrops = [], pondSpent = 0, pondCounted = 0;
+
+function pondShown(){ return document.body.dataset.place === "pond" && !document.hidden && pondInView; }
+// Start or stop the loop; without motion, draw the one still picture instead.
+function pondSync(){
+  const move = pondShown() && !pondReduce.matches;
+  if (move && !pondFrame){ pondLast = 0; pondSpent = pondCounted = 0; pondFrame = requestAnimationFrame(pondTick); }
+  if (!move && pondFrame){ cancelAnimationFrame(pondFrame); pondFrame = 0; }
+  if (!move && pondShown()){
+    for (const [key, f] of pondKois) if (f.leaving) pondKois.delete(key);
+    pondDraw(performance.now(), 0);
+  }
+}
+function pondTick(now){
+  pondFrame = requestAnimationFrame(pondTick);
+  const gap = pondLast ? now - pondLast : 0;
+  if (pondLast && gap < 1000 / POND_LEVELS[pondLevel].fps - 3) return;
+  pondLast = now;
+  if (gap && gap < 1000){ pondSpent += gap; pondCounted++; }
+  if (pondCounted >= 60 || (pondSpent > 3000 && pondCounted >= 8)){  // very slow frames do not wait for 60
+    const average = pondSpent / pondCounted;
+    pondStage.dataset.frameMs = average.toFixed(1);
+    pondLevel = pondSlower(pondLevel, average);
+    pondStage.dataset.level = pondLevel;
+    pondSpent = pondCounted = 0;
+    pondResize();
+  }
+  pondDraw(now, Math.min(.05, gap / 1000 || .016));
+}
+function pondResize(){
+  const width = pondStage.clientWidth, height = pondStage.clientHeight;
+  if (!width || !height) return false;
+  const sharp = Math.min(window.devicePixelRatio || 1, 1.5) * POND_LEVELS[pondLevel].sharp;
+  if (width === pondWidth && height === pondHeight && sharp === pondSharp) return true;
+  const resized = width !== pondWidth || height !== pondHeight;
+  [pondWidth, pondHeight, pondSharp] = [width, height, sharp];
+  for (const c of [pondSurface, pondShoal]){ c.width = Math.round(width * sharp); c.height = Math.round(height * sharp); }
+  if (resized){
+    pondHome(true);
+    pondMeasure();
+  }
+  return true;
+}
+// Give every fish its water and size; `move` puts them there at once (first picture, or a stage of another size).
+function pondHome(move){
+  const stay = [...pondKois.values()].filter(f=>!f.leaving).sort((a, b)=>a.order - b.order);
+  const scale = fishScale(stay.length, pondWidth);
+  stay.forEach((f, i)=>{
+    const zone = fishZone(i, stay.length, pondWidth, pondHeight);
+    f.zone = zone;
+    f.k = scale * (.9 + fishSeed(f.hash, 2) * .2);
+    if (!move && !f.fresh) return;
+    const made = fishMake(f.key, zone, scale);
+    Object.assign(f, made, {order:f.order, fresh:f.fresh});
+    for (let n = 0; n < 90; n++) fishSwim(f, .03);
+  });
+}
+function pondMeasure(){
+  for (const mark of pondMarks.values()){
+    for (const size of ["short", "full"]){
+      mark.node.classList.toggle("short", size === "short");
+      mark[size] = [mark.node.offsetWidth, mark.node.offsetHeight];
+    }
+    mark.prev = null;
+  }
+}
+function pondLabels(){
+  const text = $("#pondEmpty"), blocked = [{x0:text.offsetLeft, y0:text.offsetTop, x1:text.offsetLeft + text.offsetWidth, y1:text.offsetTop + text.offsetHeight}];
+  const marks = [...pondTags.children].map(li=>pondMarks.get(li.dataset.key));
+  const items = marks.map(mark=>{
+    const [x, y] = fishAnchor(pondKois.get(mark.key));
+    return {x, y, full:mark.full, short:mark.short, prev:mark.prev};
+  });
+  placeLabels(items, {x0:8, y0:8, x1:pondWidth - 8, y1:pondHeight - 8}, blocked).forEach((p, i)=>{
+    const mark = marks[i];
+    mark.prev = p.hidden ? null : [p.x, p.y];
+    mark.node.classList.toggle("short", p.short);
+    mark.node.style.visibility = p.hidden ? "hidden" : "";
+    mark.node.style.transform = `translate(${p.x}px,${p.y}px)`;
+  });
+}
+function pondDraw(now, dt){
+  if (!pondResize()) return;
+  const night = themeNow() === "dark" ? 1 : 0;
+  pondNight = pondNight === null || !dt ? night : pondNight + (night - pondNight) * Math.min(1, dt * 3);
+  const g = pondShoal.getContext("2d");
+  g.setTransform(pondSharp, 0, 0, pondSharp, 0, 0);
+  g.clearRect(0, 0, pondWidth, pondHeight);
+  for (const [key, f] of pondKois){
+    if (dt) fishSwim(f, dt);
+    if (fishGone(f, pondWidth)) pondKois.delete(key); else fishPaint(g, f);
+  }
+  pondDrops = pondDrops.filter(d=>now - d[2] < 5000);
+  if (pondGl) pondGl.draw({fish:pondShoal, width:pondWidth, height:pondHeight, scale:pondSharp, night:pondNight,
+                           time:dt ? (now / 1000) % 1000 : 8, drops:dt ? pondDrops : [], now});
+  pondLabels();
+}
+// The agents of the newest answer. rows: {key, order, title, meta, brief, warned, open()}; say: the sentence on the water.
+function pondShowAgents(rows, say){
+  const text = $("#pondEmpty");
+  if (text.textContent !== say) text.textContent = say;
+  const keys = new Set(rows.map(r=>r.key));
+  for (const [key, mark] of pondMarks) if (!keys.has(key)){
+    mark.node.parentElement.remove(); pondMarks.delete(key);
+    fishLeave(pondKois.get(key), pondWidth);
+  }
+  let changed = false;
+  rows.slice().sort((a, b)=>a.order.localeCompare(b.order)).forEach((row, i)=>{
+    let mark = pondMarks.get(row.key);
+    if (!mark){
+      const node = el("button", {type:"button", class:"fishtag", "data-fk":"fish " + row.key, "data-ticket":"fish:" + row.key,
+                                 onclick:()=>pondMarks.get(row.key).open()});
+      pondTags.insertBefore(el("li", {"data-key":row.key}, node), pondTags.children[i] || null);
+      pondMarks.set(row.key, mark = {key:row.key, node, sig:"", prev:null, full:[0,0], short:[0,0]});
+      const old = pondKois.get(row.key);
+      if (old) old.leaving = false;
+      else pondKois.set(row.key, Object.assign(fishMake(row.key, [0,0,0,0], 1), {fresh:true}));
+      changed = true;
+    }
+    mark.open = row.open;
+    pondKois.get(row.key).order = i;
+    const sig = JSON.stringify([row.title, row.meta, row.brief, row.warned]);
+    if (mark.sig !== sig){
+      mark.sig = sig; changed = true;
+      mark.node.classList.toggle("warned", row.warned);
+      fill(mark.node, el("b", {}, row.title), el("span", {class:"meta"}, row.meta), el("span", {class:"brief"}, row.brief));
+    }
+  });
+  if (pondResize()){
+    const arriving = pondSeen && !pondReduce.matches;
+    pondHome(false);
+    for (const f of pondKois.values()){
+      if (f.fresh && arriving) fishEnter(f, pondWidth);
+      f.fresh = false;
+    }
+    if (changed) pondMeasure();
+    pondSeen = true;
+  }
+  pondSync();
+}
+function pondRipple(e, strength){
+  if (!pondFrame) return;
+  const box = pondStage.getBoundingClientRect();
+  pondDrops = [...pondDrops.slice(-9), [e.clientX - box.left, e.clientY - box.top, performance.now(), strength]];
+}
+(function pondSetUp(){
+  const water = ()=>{ pondGl = pondWater(pondSurface); pondStage.classList.toggle("flat", !pondGl); };
+  water();
+  pondSurface.addEventListener("webglcontextlost", e=>{ e.preventDefault(); pondGl = null; pondStage.classList.add("flat"); pondSync(); });
+  pondSurface.addEventListener("webglcontextrestored", ()=>{ water(); pondSync(); });
+  let lastMove = [0,0,0];
+  pondStage.addEventListener("pointermove", e=>{
+    const now = performance.now();
+    if (now - lastMove[2] > 170 && Math.hypot(e.clientX - lastMove[0], e.clientY - lastMove[1]) > 46){
+      lastMove = [e.clientX, e.clientY, now]; pondRipple(e, .35);
+    }
+  });
+  pondStage.addEventListener("pointerdown", e=>pondRipple(e, 1.2));
+  new MutationObserver(pondSync).observe(document.body, {attributes:true, attributeFilter:["data-place"]});
+  new MutationObserver(pondSync).observe(document.documentElement, {attributes:true, attributeFilter:["data-theme"]});
+  matchMedia("(prefers-color-scheme: light)").addEventListener("change", pondSync);
+  pondReduce.addEventListener("change", pondSync);
+  document.addEventListener("visibilitychange", pondSync);
+  new ResizeObserver(pondSync).observe(pondStage);
+  new IntersectionObserver(seen=>{ pondInView = seen[seen.length - 1].isIntersecting; pondSync(); }).observe(pondStage);
+  document.fonts.ready.then(()=>{ pondMeasure(); pondSync(); });
+})();
