@@ -105,7 +105,7 @@ async function api(path, body){
   if (!r.ok) throw new Error(data.error||r.statusText);
   return data;
 }
-function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--koi)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
+function toast(msg, bad){ const t=$("#toast"); t.textContent=msg; t.style.borderColor=bad?"var(--bad)":"var(--muted)"; t.style.display="block"; clearTimeout(toast.h); toast.h=setTimeout(()=>t.style.display="none",3800); }
 async function act(path, body, okMsg){
   const on = document.activeElement;
   try{ const r=await api(path, body||{}); toast(okMsg||r.message||"done"); refresh(); return r; }
