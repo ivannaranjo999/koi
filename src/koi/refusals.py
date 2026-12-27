@@ -30,6 +30,6 @@ def is_refusal(answer: str) -> bool:
     return bool(_REFUSAL.match(_TAGS.sub("", answer).strip()))
 
 
-def why(role: str = "") -> str:
-    """The reason people read next to a refused call."""
-    return f"Not allowed for the {role or 'agent'}; it goes on another way"
+def why(role: str = "", calls: int = 0) -> str:
+    """The reason people read next to a refused call; with `calls` the warning about that many of them in one run."""
+    return (f"{calls} tool calls not" if calls else "Not") + f" allowed for the {role or 'agent'}; it goes on another way"

@@ -12,13 +12,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from koi import feed_words
+from koi import feed_words, refusals
 from koi.feed import PHASES, Feed
 from koi.feed_words import Action
 
 KEY = "run_warnings"  # {run id: {size, grown_at, edits, edited_at, seen, warnings: [{code, text, since}], told}}
 RECENT, SAME = 10, 3  # the same command SAME times among the last RECENT actions
-FINISHED, FAILED = 8, 5  # FAILED of the last FINISHED answered actions
+FINISHED, FAILED = 8, 5  # FAILED of the last FINISHED answered actions; a refused call did not fail, REFUSED counts it
 REFUSED = 2
 COMMAND = 60  # characters of a command shown in a sentence
 CLOSING = (PHASES["commit"], PHASES["handoff"])  # phases in which no file has to change any more
@@ -56,15 +56,16 @@ def _repeated(actions: list[Action], clean: Callable[[str], str]) -> str:
     return f"Same command {len(most)} times, no edit between: {_command(most[0], clean)}" if len(most) >= SAME else ""
 
 
-def from_feed(feed: Feed, clean: Callable[[str], str] = str) -> dict[str, Any]:
+def from_feed(feed: Feed, clean: Callable[[str], str] = str, role: str = "") -> dict[str, Any]:
     """What only the transcript tells, as plain data to keep until it grows again: `found` = its warnings, `open` = the
-    call that still runs, `closing` = the agent commits or writes its handoff. `clean` hides secrets in a command."""
+    call that still runs, `closing` = the agent commits or writes its handoff. `clean` hides secrets in a command;
+    `role`: who the run is, for the sentence about refused calls."""
     finished = [a for a in feed.actions if a.done][-FINISHED:]
-    failed, denied = sum(a.error for a in finished), sum(a.refused for a in feed.actions)
+    failed, denied = sum(a.error and not a.refused for a in finished), sum(a.refused for a in feed.actions)
     found = {
         "same_command": _repeated(feed.actions, clean),
         "errors": f"{failed} of the last {len(finished)} steps failed" if failed >= FAILED else "",
-        "blocked": f"{denied} tool calls refused: no permission" if denied >= REFUSED else "",
+        "blocked": refusals.why(role, denied) if denied >= REFUSED else "",
     }
     pending = [a for a in feed.actions if a.pending]
     return {"found": [{"code": c, "text": t} for c, t in found.items() if t],

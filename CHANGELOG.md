@@ -1,7 +1,7 @@
 # Changelog
 
 ## Unreleased
-- The reviewer, planner and architect get fewer refused commands: `timeout N` before the test command, `git -C` for the run's own repository and edits in the run's `out/` folder are allowed now. The live view and `koi logs` say `Not allowed for the reviewer; it goes on another way` instead of "requires approval", because a run never waits for one ([docs](docs/roles.md#commands-of-limited-roles)) (T-569).
+- The reviewer, planner and architect get fewer refused commands: `timeout N` before the test command, `git -C` for the run's own repository and edits in the run's `out/` folder are allowed now, and their Write tool works only in that folder. The live view and `koi logs` say `Not allowed for the reviewer; it goes on another way` instead of "requires approval", because a run never waits for one; refused calls no longer count as failed steps in the "may be stuck" warning ([docs](docs/roles.md#commands-of-limited-roles)) (T-569).
 
 ## v0.14.5 (2026-12-27)
 - "Your OK" with `when: design` (preset `design`) asks only about design work: tickets with the role `uiux`, and tickets whose agent marked them as a design change (`"design": true` in result.json). A screenshot in the proof is no longer a reason to ask, and `proof.mode` no longer matters for it; `koi why T-3` says why a ticket was not asked about ([docs](docs/workflow.md#approval-gates)) (T-575).

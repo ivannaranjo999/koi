@@ -110,6 +110,9 @@ def check(role: str) -> int:
                   ("Edit", {"file_path": f"{root}/out/brain/n.md", "old_string": "old", "new_string": "new"}),
                   ("Edit", {"file_path": f"{root}/repo/a.txt", "old_string": "a", "new_string": "b"})]
         want += [("Read out/", False), ("Read repo/", False), ("Edit out/", False), ("Edit repo/", True)]
+        for path, no in cases.WRITE_TOOL.items():
+            calls.append(("Write", {"file_path": path.format(root=root), "content": "x"}))
+            want.append((f"Write {path}", no))
         got = refused(root, tools, calls)
         wrong = [(c, g) for (c, w), g in zip(want, got) if w != g]
         for command, was in wrong:

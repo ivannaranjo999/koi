@@ -238,7 +238,7 @@ def test_the_run_uses_the_large_tier_its_own_prompt_and_read_only_tools(twins):
     once(e)
     (spec,) = agent.specs
     assert spec.model == twins.models.large and twins.roles["architect"].max_turns == 60
-    assert "Write" in spec.tools and not {"Edit", "Bash"} & set(spec.tools)
+    assert f"Edit(/{spec.workdir}/out/**)" in spec.tools and not {"Edit", "Write", "Bash"} & set(spec.tools)
     prompt = (spec.workdir / "ctx" / "prompt.md").read_text()
     assert "ctx/architecture.md" in prompt and "out/tickets/01-cleanup.md" in prompt and "read-only for you" in prompt
     assert "# Role: architect" in (spec.workdir / "ctx" / "system.md").read_text()

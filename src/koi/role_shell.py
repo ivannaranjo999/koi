@@ -5,8 +5,9 @@ refused, and each refusal costs a turn, so its prompt lists what it may run.
 
 How Claude Code reads a rule (checked with `scripts/shell_rules_check.py`, which asks the real CLI): `Bash(git log:*)`
 is a prefix, a line joined with `;`, `|` or `&&` needs a rule for each part, and a redirect needs an `Edit(...)` rule for
-the file. By itself it allows commands that only read (`git grep`, `sort`, `diff`, `sed -n`, `ls`), without the options
-that write or start a program, and it looks past a `timeout N` in front, but not past a variable before that.
+the file. `Edit(<folder>/**)` covers the Write tool too, while a plain `Write` allows every file.
+By itself it allows commands that only read (`git grep`, `sort`, `diff`, `sed -n`, `ls`), without the options that write
+or start a program, and it looks past a `timeout N` in front, but not past a variable before that.
 
 Left out on purpose:
 - `git grep`: the CLI allows it by itself, and a rule would also allow `git grep -O<program>`, so it has none with `-C`.
@@ -16,6 +17,7 @@ Left out on purpose:
 
 from __future__ import annotations
 
+import os
 import re
 from collections.abc import Sequence
 
@@ -50,18 +52,22 @@ def verify_rules(verify: str | None) -> list[str]:
 
 def folder_rules(tools: Sequence[str], root: str | None) -> list[str]:
     """Rules that name the run's own folders: the git commands of `tools` with `git -C <root>/repo`, and changing files
-    in `out/` with the Edit tool or a redirect. None when the path could mean something else inside a rule."""
-    if not root or not _PLAIN_PATH.fullmatch(root):
+    in `out/` with the Edit or Write tool or a redirect. For a folder behind a symlink (a moved `~/.koi`) also with its
+    real path: the CLI wants a rule for both. None when a path could mean something else inside a rule."""
+    roots = list(dict.fromkeys((root, os.path.realpath(root)))) if root else []
+    if not roots or not all(_PLAIN_PATH.fullmatch(r) for r in roots):
         return []
     git = [c.removeprefix("git ") for c in allowed_commands(tools) or [] if c.startswith("git ")]
-    return [*(f"Bash(git -C {root}/repo {c}:*)" for c in git), f"Edit(/{root}/out/**)"]  # `//` = from the root of the disk
+    return [rule for r in roots for rule in (  # `//` = from the root of the disk
+        *(f"Bash(git -C {r}/repo {c}:*)" for c in git), f"Edit(/{r}/out/**)")]
 
 
 def tools_for(role: str, configured: Sequence[str], stage_tools: Sequence[str] | None, verify: str | None,
               root: str | None = None) -> list[str]:
     """The run's tools. A default list without the whole shell also gets `git ls-files` and the rules for the run's
     folders below `root`, the reviewer's the project's test command too; a list the user wrote (for the role or the
-    stage) is used exactly as written."""
+    stage) is used exactly as written. The rule for `out/` replaces the plain `Write`, which would allow every file, the
+    repository's too; `Write` stays only when `root` cannot be written as a rule, or the run could not leave its result."""
     if stage_tools is not None:
         return list(stage_tools)
     tools = list(configured)
@@ -69,7 +75,10 @@ def tools_for(role: str, configured: Sequence[str], stage_tools: Sequence[str] |
     if default is None or tools != default.tools or "Bash" in tools:
         return tools
     tools.append("Bash(git ls-files:*)")
-    more = folder_rules(tools, root) + (verify_rules(verify) if role == "reviewer" else [])
+    folders = folder_rules(tools, root)
+    if folders:
+        tools.remove("Write")
+    more = folders + (verify_rules(verify) if role == "reviewer" else [])
     return tools + [r for r in more if r not in tools]
 
 

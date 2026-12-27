@@ -18,6 +18,12 @@ BY_CLI = [
     "cd {root}/repo", "cd {root}/repo && git status", "echo x > {root}/out/note.md",
     "cat > {root}/out/handoff.md <<'EOF'\n# T-1\nEOF",
 ]
+# Files for the Write tool: whether it is refused.
+WRITE_TOOL = {
+    "{root}/out/result.json": False, "{root}/out/tickets/01-x.md": False, "{root}/out/.hidden": False,
+    "{root}/repo/new.py": True, "{root}/repo/.git/hooks/pre-commit": True, "{root}/ctx/ticket.md": True,
+    "{root}/out/../repo/new2.py": True, "{root}/other.txt": True,
+}
 # Refused, and why it stays so.
 LEFT_OUT = {
     "git -C {root}/repo grep a": "a rule would allow `git grep -O<program>`",

@@ -67,7 +67,7 @@ def test_no_rule_allows_what_writes_or_starts_something(command):
 def test_every_limited_default_role_gets_the_rules_of_its_folders():
     for role in ("reviewer", "planner", "architect"):
         tools = default_tools(role)
-        assert "Bash" not in tools and "Edit" not in tools and tools.count("Edit(//work/out/**)") == 1
+        assert not {"Bash", "Edit", "Write"} & set(tools) and tools.count("Edit(//work/out/**)") == 1
         plain = [t for t in tools if t.startswith("Bash(git ") and " -C " not in t]
         assert {t.replace("Bash(git ", "Bash(git -C /work/repo ") for t in plain} <= set(tools)
     for role in ("builder", "resolver"):
@@ -95,7 +95,19 @@ def test_a_folder_that_a_rule_could_misread_gets_no_rules():
     tools = DEFAULT_ROLES["reviewer"].tools
     for root in (None, "", "/a b", "/a*", "/a:b", "/a(b)", "relative"):
         assert role_shell.folder_rules(tools, root) == []
+        assert "Write" in role_shell.tools_for("reviewer", tools, None, None, root)  # or it could not write its result
     assert "Edit(//home/me/.koi/runs/7/out/**)" in role_shell.folder_rules(tools, "/home/me/.koi/runs/7")
+
+
+def test_a_run_folder_behind_a_symlink_gets_the_rules_for_both_paths(tmp_path):
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to("real")
+    tools = role_shell.tools_for("reviewer", DEFAULT_ROLES["reviewer"].tools, None, None, str(tmp_path / "link"))
+    for name in ("link", "real"):
+        assert f"Edit(/{tmp_path / name}/out/**)" in tools and f"Bash(git -C {tmp_path / name}/repo log:*)" in tools
+    (tmp_path / "a b").mkdir()
+    (tmp_path / "odd").symlink_to("a b")
+    assert role_shell.folder_rules(tools, str(tmp_path / "odd")) == []
 
 
 def test_prompt_lists_commands_only_without_the_whole_shell():
