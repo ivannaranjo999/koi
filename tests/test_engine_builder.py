@@ -70,7 +70,6 @@ def test_idea_is_built_reviewed_and_merged(cfg):
 
 def test_small_normal_ticket_is_still_reviewed(cfg):
     seen = []
-    cfg.lane.solo, cfg.lane.solo_review = True, "never"
     e = make_engine(default_flow(cfg), builder_agent(seen, extra={"complexity": "small", "risk": "normal"}))
     e.board.create("Tiny", status="backlog")
     run_until_quiet(e)

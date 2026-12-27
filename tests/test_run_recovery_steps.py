@@ -42,7 +42,6 @@ def _agent(tickets=None, investigation="", **result):
 CASES = {
     "coding": ("builder", _agent(), FLOOR),
     "coding, next coding role": ("builder", _agent(), {**FLOOR, "then_roles": ["uiux"]}),
-    "coding, solo lane": ("builder", _agent(), {"complexity": "small"}),
     "failed": ("builder", _agent(status="failed"), {}),
     "failed, attempts used up": ("builder", _agent(status="failed"), {"attempts": 9}),
     "asks a person": ("builder", _agent(status="needs_human", human_only=True, questions=["Pay?"]), {}),
@@ -149,8 +148,6 @@ def test_nothing_twice_and_nothing_lost(project, tmp_path, monkeypatch, name):
 
     def one(folder, kill):
         cfg = project(folder)
-        if name == "coding, solo lane":
-            cfg.lane.solo, cfg.lane.solo_review = True, "never"
         if fields is LOOP:
             stage = cfg.workflow.get("review")
             stage.on_fail, stage.max_loops = "backlog", 1

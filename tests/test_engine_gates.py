@@ -38,7 +38,6 @@ def marked(role, spec):
 def design(cfg):
     cfg.workflow = preset("design")
     cfg.git.auto_merge = True
-    cfg.lane.solo = False
     return cfg
 
 
@@ -227,12 +226,9 @@ def test_a_split_part_cannot_bring_its_own_gate(design):
 
 
 @pytest.mark.parametrize("meta", [{"hotfix": True}, {"complexity": "small", "risk": "normal"}])
-def test_hotfix_and_solo_lane_keep_the_gate(design, meta):
-    design.lane.solo = True
-    design.workflow.get("review").roles = ["reviewer"]  # the solo lane skips a plain review
+def test_hotfix_and_small_tickets_keep_the_gate(design, meta):
     e, tid = start(design, **meta)
     assert e.board.get(tid).status == "approve"
-    assert ("reviewer" in [r for r, _ in e.runner.started]) == bool(meta.get("hotfix"))
 
 
 def test_one_broken_ticket_does_not_stop_the_others(design, monkeypatch):

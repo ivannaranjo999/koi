@@ -276,17 +276,17 @@ def test_check_tools_claude_only_adds_nothing(cfg):
     assert doctor.check_tools(cfg) == []
 
 
-def test_sweep_lane_sources(cfg):
+def test_sweep_sources(cfg):
     import yaml
     (c,) = by_name(cfg, "sweep.enabled")
     assert c.ok and not c.required and "true" in c.detail and "built-in default" in c.detail
     paths.global_config().parent.mkdir(parents=True, exist_ok=True)
-    paths.global_config().write_text("defaults:\n  lane:\n    solo: false\n")
-    (s,) = by_name(cfg, "lane.solo")
+    paths.global_config().write_text("defaults:\n  sweep:\n    enabled: false\n")
+    (s,) = by_name(cfg, "sweep.enabled")
     assert "machine-wide defaults" in s.detail
     paths.project_config("p").parent.mkdir(parents=True, exist_ok=True)
-    paths.project_config("p").write_text(yaml.safe_dump({"lane": {"solo": True}}))
-    (s,) = by_name(cfg, "lane.solo")
+    paths.project_config("p").write_text(yaml.safe_dump({"sweep": {"enabled": True}}))
+    (s,) = by_name(cfg, "sweep.enabled")
     assert "project koi.yaml" in s.detail
 
 
