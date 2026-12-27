@@ -14,10 +14,11 @@ STATIC = Path(__file__).resolve().parent / "static"
 CSS_DIR = STATIC / "css"
 JS_DIR = STATIC / "js"
 JS_PARTS = ["core.js", "markdown.js", "glance.js", "speed.js", "lists.js", "home.js", "needs.js", "ruleneed.js", "deps.js", "queue.js", "groups.js", "board.js", "donecol.js", "ticket.js", "tickettimes.js", "runcontrol.js", "runfeed.js", "drop.js", "pond.js", "data.js", "gates.js", "holds.js", "pictures.js", "kai.js", "phone.js", "barsheet.js", "shell.js", "toolpick.js", "main.js"]
-CSS_PARTS = ["tokens.css", "base.css", "components.css", "glance.css", "views.css", "board.css", "groups.css", "ticket.css", "tickettimes.css", "runfeed.css", "markdown.css", "home.css", "pond.css", "shell.css", "phonebar.css", "kai.css"]
+CSS_PARTS = ["fonts.css", "tokens.css", "base.css", "components.css", "glance.css", "views.css", "board.css", "groups.css", "ticket.css", "tickettimes.css", "runfeed.css", "markdown.css", "home.css", "pond.css", "shell.css", "phonebar.css", "kai.css"]
 
 VENDOR_DIR = STATIC / "vendor"
-# Third-party files of the kAI panel (static/vendor/README.md). Only these names are ever read from disk.
+# Third-party files: the page's fonts and the kAI panel (static/vendor/README.md). Only these names are ever read from disk.
+PAGE_FONTS = ("Newsreader.woff2", "SchibstedGrotesk.woff2")  # also served before pairing: the pairing page uses them
 VENDOR = {
     "xterm.js": "text/javascript; charset=utf-8",
     "addon-fit.js": "text/javascript; charset=utf-8",
@@ -25,6 +26,7 @@ VENDOR = {
     "JetBrainsMono-Regular.woff2": "font/woff2",
     "JetBrainsMono-Bold.woff2": "font/woff2",
     "NerdSymbols.woff2": "font/woff2",
+    **{name: "font/woff2" for name in PAGE_FONTS},
 }
 
 

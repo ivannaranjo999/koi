@@ -1,0 +1,4 @@
+/* The page's two fonts, served by koi itself (vendor/README.md). Newsreader is for headings, Schibsted Grotesk for everything else;
+   characters they lack come from the system stack in --font and --serif. */
+@font-face{font-family:"Schibsted Grotesk";font-style:normal;font-weight:400 700;font-display:swap;src:url(/vendor/SchibstedGrotesk.woff2) format("woff2")}
+@font-face{font-family:Newsreader;font-style:normal;font-weight:300 500;font-display:swap;src:url(/vendor/Newsreader.woff2) format("woff2")}

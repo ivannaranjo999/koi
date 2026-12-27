@@ -105,15 +105,16 @@ def test_light_token_copies_cannot_drift():
     assert _decls(forced) and _decls(forced) == _decls(auto)
 
 
-# T-276: the pastel koi carp palette. Mirrors the brain note "Map - Design System".
+# T-562: the water palette, day and night. Mirrors the brain note "Map - Design System".
 PALETTE = {
-    "dark": {"--bg": "#24344d", "--card": "#2d3f5c", "--koi": "#f2a093", "--text": "#f4efe6", "--koi2": "#f5e6cc",
-             "--warn": "#f0cd8c", "--ok": "#8fd0b9"},
-    "light": {"--bg": "#faf6ee", "--card": "#fffdf8", "--koi": "#e8907f", "--text": "#232a35", "--navy": "#2f4566",
-              "--koi-ink": "#a8473a", "--ok": "#28705b"},
+    "dark": {"--bg": "#12292f", "--card": "#152c32", "--card2": "#1d383f", "--text": "#e8f1ee", "--muted": "#a3bab6",
+             "--line": "#2f4c53", "--koi": "#ff8263", "--ok": "#86cfae"},
+    "light": {"--bg": "#cbdcd6", "--card": "#f1f6f4", "--text": "#11271f", "--muted": "#456058", "--line": "#c3d3cd",
+              "--koi": "#c8331a", "--ok": "#25694f"},
 }
-# pre-T-255 and T-255 values that looked unchanged to the owner
-OLD = {"--bg": {"#071b21", "#0d2330", "#f6f2ea"}, "--card": {"#16394a", "#fffdf9"}, "--koi": {"#ff8a5b", "#ff9b73", "#e0673a"}}
+# the palettes before this one (pre-T-255, T-255, T-276)
+OLD = {"--bg": {"#071b21", "#0d2330", "#f6f2ea", "#24344d", "#faf6ee"}, "--card": {"#16394a", "#2d3f5c", "#fffdf8"},
+       "--koi": {"#ff8a5b", "#ff9b73", "#e0673a", "#f2a093", "#e8907f"}}
 
 
 def _themes():
@@ -121,7 +122,7 @@ def _themes():
             "light": _tokens(CSS[CSS.index(":root[data-theme=light]"):CSS.index("@media (prefers-color-scheme:light)")])}
 
 
-def test_palette_is_the_documented_pastel_koi_palette_not_the_old_one():
+def test_palette_is_the_documented_water_palette_not_the_old_one():
     for name, t in _themes().items():
         for tok, val in PALETTE[name].items():
             assert t[tok] == val, (name, tok, t[tok])
@@ -136,7 +137,7 @@ def test_every_text_surface_pair_meets_aa_in_both_themes():
             for fg in fgs:
                 assert _ratio(t[fg], t[surface]) >= 4.5, (name, fg, surface, _ratio(t[fg], t[surface]))
         assert _ratio(t["--on-koi"], t["--koi"]) >= 4.5, name
-        # header and nav re-scope text tokens onto the --hdr-bg layer (frosted navy in dark, cream in light)
+        # header and nav re-scope text tokens onto the --hdr-bg layer (the frosted sheet in both themes)
         hdr = "#" + "".join(f"{int(x):02x}" for x in re.search(
             r"--hdr-bg:rgba\((\d+),(\d+),(\d+)", CSS[CSS.index(":root{" if name == "dark" else ":root[data-theme=light]"):]).groups())
         for fg in ("--nav-text", "--nav-muted", "--nav-ink", "--nav-ok", "--nav-warn", "--nav-bad"):
@@ -193,4 +194,17 @@ def test_light_header_and_nav_are_light_not_navy():
     for nav, normal in (("--nav-panel", "--panel"), ("--nav-panel2", "--panel2")):
         for block in (forced, auto):
             assert re.search(nav + r":(rgba\([^)]*\))", block).group(1) == re.search(normal + r":(rgba\([^)]*\))", block).group(1)
-    assert "--hdr-bg:rgba(36,52,77,.82)" in CSS[CSS.index(":root{"):CSS.index(":root[data-theme=light]")]
+    assert "--hdr-bg:rgba(21,44,50,.86)" in CSS[CSS.index(":root{"):CSS.index(":root[data-theme=light]")]
+
+
+def test_fonts_come_from_koi_itself_and_headings_use_the_serif():
+    assert assets.CSS_PARTS[0] == "fonts.css"
+    faces = re.findall(r"@font-face\{([^}]*)\}", CSS)
+    assert len(faces) == 2
+    for face in faces:
+        assert "font-display:swap" in face
+        name = re.search(r"src:url\(/vendor/([^)]+)\)", face).group(1)
+        assert name in assets.PAGE_FONTS and assets.vendor_file(name)[0][:4] == b"wOF2"
+    assert re.search(r'--font:"Schibsted Grotesk",-apple-system,', CSS) and "--serif:Newsreader,Georgia," in CSS
+    assert "h1,h2,h3,h4,h5,h6{font-family:var(--serif)" in CSS
+    assert "text-transform:uppercase" not in "".join(re.findall(r"h[1-6][^{}]*\{[^}]*\}", CSS))
