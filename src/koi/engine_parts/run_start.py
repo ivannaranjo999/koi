@@ -13,7 +13,7 @@ from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, house_rules, local_ai, prompts, role_shell
-from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work
+from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
@@ -220,6 +220,7 @@ class RunStartMixin:
             )
             root = self.runner.agent_root(spec)
             if tool != "command":
+                spec.project_env = verify_env.for_run(self.cfg, f"{root}/repo", (*spec.env, *spec.secret_env))
                 (ctx / "system.md").write_text(prompts.system_prompt(
                     stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
             has_data, notes, has_rules = False, [], False
@@ -251,6 +252,7 @@ class RunStartMixin:
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),
+                                    project_env=list(spec.project_env),
                                     commands=role_shell.allowed_commands(spec.tools),
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))

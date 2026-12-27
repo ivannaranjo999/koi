@@ -62,6 +62,20 @@ pip's and npm's downloads (`PIP_CACHE_DIR`, `npm_config_cache`), with the docker
 `~/.koi/state/projects/<n>/package-cache`, is never shared between projects, and `koi ci-check` does not use it. `run_cleanup` deletes
 once a day what was not used for longest until the folder is under `runner.package_cache_gb` (default 5; 0 turns the cache off and empties it).
 
+### Variables of the test command
+Many projects only run with some variables set, and their test command shows them: `PYTHONPATH=src python3 -m pytest -q`,
+`NODE_ENV=test npm test`. koi reads the `NAME=value` words in front of the commands in `commands.verify` and sets them for every agent
+run (builder, uiux, reviewer, conflict resolver, your own roles), with the docker and the local runner, so an agent's own command has them
+too. The prompt names them. There is nothing to configure (`src/koi/verify_env.py`).
+
+- **Paths:** relative entries of search paths (`PYTHONPATH`, `NODE_PATH`, `CLASSPATH` and similar) become absolute, so they also work in a
+  subfolder; `cd api && PYTHONPATH=src pytest` gives `api/src`. Every other value stays as written.
+- **Left out:** values with `$`, backticks, `~` or a backslash; a name that gets two different values (`A=1 x && A=2 y`); a command line with a
+  subshell `( )`; names koi, the agent tool or the shell need (`HOME`, `PATH`, `LD_PRELOAD`, `NODE_OPTIONS`, proxies, `GIT_*`, `CLAUDE_*`,
+  ...); and anything that looks like a secret, by name (`SECRET_KEY`, `DB_PASSWORD`) or value (a password in a URL). Agents still see those
+  in the test command itself.
+- **Unchanged:** the commands koi runs itself (merge and release tests), a stage with `tool: command`, and the app of `runner.app_command`.
+
 A new tool in `IMAGE_TOOLS` also needs a line in `PACKAGES` (`src/koi/tool_versions.py`): npm package, build argument, binary.
 
 ## The contract (`koi.executors.Executor`)
