@@ -42,7 +42,7 @@ from koi.commands.rule_cmd import cmd_rule  # noqa: E402,F401
 from koi.commands.workflow_cmd import (  # noqa: E402,F401
     _workflow_problems, _workflow_table, cmd_workflow_show, _workflow_removal, _workflow_apply,
     cmd_workflow_preset, cmd_workflow_stage_tool, cmd_workflow_edit, cmd_workflow, cmd_mcp,
-    cmd_skills, cmd_workflow_yaml, cmd_workflow_set, _unknown_roles,
+    cmd_skills, cmd_workflow_yaml, cmd_workflow_set, _unknown_roles, _other_changes, _workflow_change_text,
 )
 from koi.commands.cli_help import (  # noqa: E402,F401
     _verbs, _with_verbs, top_help, commands_hint,
