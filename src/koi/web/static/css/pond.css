@@ -15,10 +15,10 @@
 .pondstage .fishtag:focus-visible{outline:2px solid var(--koi-ink);outline-offset:2px;z-index:1}
 .pondstage .fishtag.warned{border:2px solid var(--warn)}
 .fishtag b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:600}
-.fishtag .meta{max-width:100%;overflow:hidden;text-overflow:ellipsis}
-.fishtag .meta{color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.fishtag .meta{color:var(--muted);font-size:var(--fs-sm);max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.fishtag.warned .meta{white-space:normal}  /* the warning word is never cut off */
 .fishtag .brief,.fishtag.short b,.fishtag.short .meta{display:none}
-.fishtag.short .brief{display:inline;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.fishtag.short .brief{display:inline;font-size:var(--fs-sm)}
 @media (max-width:640px){
   .pondstage{height:clamp(460px,70vh,600px)}
   .pondstage .fishtag{max-width:220px}

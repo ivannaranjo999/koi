@@ -53,11 +53,13 @@ function pondTime(a){
 function pondRun(a){
   openRun(a.project, {id:a.run, role:a.role_name, ticket:a.ticket || a.project, status:a.running ? "running" : "finished"});
 }
+// Who a row is, in words: the title of a run without one, on the water and on the card.
+function pondWho(a){ return a.ticket ? `${a.role_name} on ${a.ticket}` : a.role_name; }
 // The label of one fish. brief is what stays when there is no room for the rest.
 function pondRow(a){
   const brief = [a.ticket, a.role_name].filter(Boolean).join(", "), warned = a.warnings.length > 0;
-  const meta = [brief, pondTime(a), a.warning_word ? "! " + a.warning_word : null].filter(Boolean).join(", ");
-  return {key:pondKey(a), order:`${a.started_at || ""} ${pondKey(a)}`, title:a.title || (a.ticket ? `${a.role_name} on ${a.ticket}` : a.role_name), meta, brief, warned,
+  const meta = [brief, pondTime(a), warned && a.warning_word ? "!\u00a0" + a.warning_word : null].filter(Boolean).join(", ");
+  return {key:pondKey(a), order:`${a.started_at || ""} ${pondKey(a)}`, title:a.title || pondWho(a), meta, brief:warned ? "!\u00a0" + brief : brief, warned,
     open:()=>a.ticket ? openTicket(a.project, a.ticket) : a.run != null && pondRun(a)};
 }
 function koiFish(extra){
@@ -67,7 +69,7 @@ function koiFish(extra){
   return s;
 }
 function pondCard(a, key, several){
-  const who = a.ticket ? `${a.role_name} on ${a.ticket}` : a.role_name, title = a.title || who;
+  const who = pondWho(a), title = a.title || who;
   const open = a.run == null ? null : el("button",{type:"button",class:"ptitle","data-fk":"open "+key,"data-ticket":"pond:"+key,
     "aria-label":`${title}: watch the ${who}`,
     onclick:()=>pondRun(a)}, title);
