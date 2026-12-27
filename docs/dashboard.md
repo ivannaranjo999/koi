@@ -2,6 +2,13 @@
 
 A local web page to send ideas, answer koi and see the results.
 
+## Look
+
+Headings are set in Newsreader, everything else in Schibsted Grotesk. koi serves both fonts itself, so nothing is loaded from
+outside; characters they lack (such as "≥" or "✓") come from the system font. The colours are pale water by day and deep
+water by night; koi follows the system setting until you press the theme button. Koi red marks the current place, urgent
+tickets, danger and what needs you. The pairing page looks the same.
+
 ## Open it
 
 `koi up` starts it in Docker on **http://localhost:7777**, and `koi down` stops it. `koi dash` starts it on its own,

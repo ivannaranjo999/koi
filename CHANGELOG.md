@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The dashboard and the pairing page have a new look: Newsreader headings and Schibsted Grotesk text (served by koi itself), water colours by day and night, fewer boxes, and koi red only where it means something.
 
 ## v0.14.3 (2026-12-27)
 - kAI knows the step "Your OK" for design changes: when it sets up a project with a UI it asks "Do you want to see design changes before they merge?" (default no), and it turns the step on or off later when you say so ([docs](docs/kai.md#setup-mode-koi-init)) (T-568).

@@ -8,7 +8,7 @@
 .chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
 .chip{--st:var(--muted);display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:1px 8px;border:1px solid var(--st);border-radius:var(--r-pill);background:var(--card);color:var(--st);font:inherit;font-size:11px;cursor:pointer}
 .chip:hover{background:var(--inset2)}
-.chip[data-stage=planned]{--st:var(--koi-ink)}
+.chip[data-stage=planned]{--st:var(--text)}
 .chip[data-stage=in_progress]{--st:var(--info)}
 .chip[data-stage=review]{--st:var(--idle)}
 .chip[data-stage=testing],.chip[data-stage=ready_to_merge]{--st:var(--run)}

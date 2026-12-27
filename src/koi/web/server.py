@@ -170,6 +170,9 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
             if method == "GET" and path == "/koi.css":  # static styles, no data: the pair page needs them before pairing
                 self._send(200, assets.css_bundle(), "text/css; charset=utf-8")
                 return True
+            if method == "GET" and path.startswith("/vendor/") and path[len("/vendor/"):] in assets.PAGE_FONTS:
+                self._vendor(path)
+                return True
             if method == "GET" and path in STATIC_OPEN:  # Add to Home Screen reads these before the login
                 self._static_open(path)
                 return True
@@ -196,6 +199,12 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                 return True
             return False
 
+        def _vendor(self, path):
+            found = assets.vendor_file(path[len("/vendor/"):])
+            if found is None:
+                return self._json(404, {"error": "not found"})
+            return self._send(200, *found, cache="private, max-age=31536000, immutable")
+
         def do_GET(self):
             path = urlparse(self.path).path
             if self._gate("GET", path):
@@ -208,10 +217,7 @@ def make_handler(token: str, lan: "LanConfig | None" = None):
                     html = (STATIC / "index.html").read_text().replace("__KOI_TOKEN__", token).replace("__KOI_VERSION__", __version__)
                     return self._send(200, html.encode(), "text/html; charset=utf-8")
                 if path.startswith("/vendor/"):  # fixed names only; the page asks with ?v=<version>, so cache for long
-                    found = assets.vendor_file(path[len("/vendor/"):])
-                    if found is None:
-                        return self._json(404, {"error": "not found"})
-                    return self._send(200, *found, cache="private, max-age=31536000, immutable")
+                    return self._vendor(path)
                 if path in STATIC_OPEN:
                     return self._static_open(path)
                 if path == "/koi.css":  # design system stylesheet (after the pairing gate, so LAN devices need a cookie too)

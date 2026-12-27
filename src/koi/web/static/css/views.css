@@ -1,7 +1,7 @@
 /* ---------- places (T-256, T-477) ---------- */
 .skip{position:absolute;left:12px;top:-60px;z-index:var(--z-toast);padding:10px 14px;border-radius:var(--r-sm);background:var(--koi);color:var(--on-koi);font-weight:600;text-decoration:none}
 .skip:focus{top:8px}
-.placeh{grid-column:1/-1;margin:0;color:var(--navy);font-size:var(--fs-xl);font-weight:700;outline:none}
+.placeh{grid-column:1/-1;margin:0;color:var(--navy);font-family:var(--serif);font-size:var(--fs-2xl);font-weight:400;outline:none}
 main:focus{outline:none}
 body:not([data-place=home]) .home-only{display:none}
 body[data-place=home] #projPanel{display:none}
