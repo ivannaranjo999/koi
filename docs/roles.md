@@ -116,8 +116,38 @@ A skill is a folder with a `SKILL.md` (front matter `name`, `description`) plus 
 - Assign by role with the setting `skills.roles` (machine-wide in `defaults:` or per project; a project's list for a role replaces the global one), e.g. `skills: {roles: {programmer: [my-skill]}}`.
 - A workflow stage can set `skills: [names]`, which beats `skills.roles` (`skills: []` = none).
 - Unknown skill names are a config error.
-- `koi skill` manages them from the terminal, without network access: `list` (roles that get each skill, `~tokens` = SKILL.md bytes / 4 and folder size; `--json`; `-p NAME` for a project's roles), `add PATH` (copies a local folder with a valid `SKILL.md` and a `description:` into `config/skills/`; `--force` replaces a skill of the same name), `remove NAME` (refused while a role or stage still uses it), `assign ROLE NAME... [-p NAME]` (sets a role's list machine-wide or per project; `--clear` removes it). Per-run token cost is not measured here.
+- `koi skill` manages them from the terminal; `koi chat` does the same when you ask [kAI](kai.md#skills). `rm NAME` is refused while a role or stage still uses the skill. `assign ROLE NAME... [-p NAME]` sets the whole list of a role, machine-wide or for one project; `--clear` removes it.
 - `koi doctor` has a `skills <role>` line per role: which skills it gets and whether each loads. A skill is broken when its folder is invalid, `SKILL.md` is unreadable, or a relative markdown link in `SKILL.md` points to a missing file or outside its folder. Broken skills are warnings, not failures.
+
+### Who gets a skill, and is it used: `koi skill ls`
+
+| Column | Meaning |
+|---|---|
+| USED BY | the roles whose runs really get it: role lists, stage overrides and the workflow together. `builder (in_progress)`: only in that stage. Projects that differ are named (`shop: uiux`) |
+| RUNS | runs that got it in the last 30 days (counted since the koi version that added this column) |
+| OPENED | those whose agent read a file of it. A run that still works, or left no readable transcript, is not known (`?` when that is all of them) |
+| TOKENS, SIZE | size of `SKILL.md` / 4, loaded when a run opens it; size of the folder |
+
+Many RUNS and no OPENED means the skill is not used: its `description:` may not say when it helps. Below the table koi names roles that have a skill
+in their list but never get it (the `default` workflow builds with `builder`, so a skill of `programmer` reaches nobody there), and the
+address of skills from GitHub. Without `-p` it covers all projects; `--json` has the same per project.
+
+### Add one: `koi skill add`
+
+```sh
+koi skill add ~/src/my-skill                                             # a local folder, copied at once
+koi skill add https://github.com/OWNER/REPO/tree/main/skills/my-skill    # a folder on GitHub: shown first
+```
+
+The folder needs a `SKILL.md` with a `description:`. `--force` replaces a skill of the same name.
+
+From GitHub, koi shows the whole `SKILL.md`, the name, licence, size, files, scripts and commit, and asks before it copies. Read the text: it
+steers the agents that get the skill. koi runs nothing of it, but an agent may later run its scripts.
+
+- **The commit is fixed.** koi copies the commit it showed and keeps its address in `.koi-source.json` in the skill's folder. The skill never changes by itself; add it again with `--force` for a newer version.
+- **Without a terminal** (a script, kAI) nothing is copied. koi prints the command for after your yes: the address with the commit, and `--yes`. `--yes` works only with such an address.
+- An address of a whole repository works when its `SKILL.md` is at the top; otherwise koi lists the folders that have one.
+- Links, unusual file names, more than 300 files or 20 MB are refused. Private repositories need git access on your computer; kAI sees only public ones.
 
 ## Commit credit
 

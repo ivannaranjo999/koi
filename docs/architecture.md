@@ -26,6 +26,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `ops_status.py`, `ops_brain.py`, `ops_cost.py` | behind `ops.py`, which keeps the actions: texts about tickets; the brain steps when a ticket ends; the cost and usage texts |
 | `gitcore.py`, `gitworkspace.py`, `gitremote.py`, `gitmerge.py` | behind `gitops.py`, which keeps the history questions and `delete_branch`: run git, refs and trees; the scratch repo of a run; fetch, push and pull requests; merges |
 | `runner_doctor.py`, `project_doctor.py`, `skills_doctor.py` | `koi doctor` checks behind `doctor.py`: where runs happen (runner, image, parity, CI); a project's own data; the skills of each role |
+| `skills_add.py`, `skill_github.py`, `skill_users.py`, `skill_runs.py`, `store_skills.py` | behind `skills_cli.py` (`koi skill`): `add`; a skill folder on GitHub, fetched with git and never run; who gets each skill, by the engine's own `role_for` and `run_stage`; what a run got and opened, and its table |
 | `brain_rules.py`, `brain_log.py`, `brainparse.py` | behind `brain.py` and `brainsplit.py`: what a valid note is and how it is read; writing the append-only notes and the atomic write of notes; reading an oversize note for a split |
 | `envedit.py`, `filewrite.py` | behind `yamledit.py`: edits of `.env` text (no file access); atomic writes and config backups |
 | `release_decide.py` | behind `release.py`: the pure rules of when to release, and the small model's question and answer |

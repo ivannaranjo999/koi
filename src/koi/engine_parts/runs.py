@@ -8,15 +8,13 @@ from pathlib import Path
 from typing import Any
 from koi import agent_output, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, push_text, rule_proposals, run_folders, run_recovery
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, push_text, rule_proposals, run_folders, run_recovery, skill_runs
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
 from koi.executors.credentials import login_help
 from koi.runners import RunSpec
 from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, PLAN_ROLES, RUN_COPIES, _now, limit_hit, read_result
-
-
 
 
 class RunsMixin:
@@ -103,6 +101,7 @@ class RunsMixin:
             summary=str(result.get("summary") or stats.text)[:500],
         )
         self._record_mcp_usage(run, workdir, stats)
+        skill_runs.ended(self.store, run, workdir)
         try:
             t = self.board.get(tid)
         except KeyError:
