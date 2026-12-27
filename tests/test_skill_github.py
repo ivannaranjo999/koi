@@ -74,7 +74,7 @@ def test_without_a_terminal_it_shows_and_copies_nothing(hub, capsys):
     assert run("add", URL) == 1
     out = capsys.readouterr().out
     pinned = f"https://github.com/acme/skills/tree/{sha}/design/pond"
-    for part in ("Use blue.", "pond", f"{sha} (now main)", "MIT License (LICENSE)", "3 files", "SKILL.md (",
+    for part in ("Use blue.", "pond", f"{sha} of 20", "(now main)", "MIT License (LICENSE)", "3 files", "SKILL.md (",
                  "scripts/draw.py\n", "scripts/go\n", f"koi skill add {pinned} --yes"):
         assert part in out, part
     assert not paths.skills_dir().exists() or not list(paths.skills_dir().iterdir())

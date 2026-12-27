@@ -59,6 +59,7 @@ class Found:
     ref: str  # the branch or tag the commit was read from; "" = the address named the commit
     files: list[File] = field(default_factory=list)
     licence: str = ""
+    date: str = ""  # of the commit, YYYY-MM-DD
 
     @property
     def url(self) -> str:
@@ -188,6 +189,7 @@ def fetch(a: Address) -> Found:
         commit, ref, inside = _resolve(tmp, remote, a)
         _git(tmp, "remote", "add", "origin", remote)
         _git(tmp, "fetch", "-q", "--depth", "1", "--no-tags", "--filter=blob:none", "origin", commit)
+        date = _git(tmp, "show", "-s", "--format=%cs", commit).decode().strip()
         entries = []  # (mode, sha, path)
         for row in _git(tmp, "ls-tree", "-r", "-z", commit).decode(errors="replace").split("\0"):
             if row:
@@ -217,6 +219,7 @@ def fetch(a: Address) -> Found:
                   [File(p, blobs[sha], mode == "100755") for mode, sha, p in sorted(mine, key=lambda e: e[2])])
     if found.size > MAX_BYTES:
         raise ValueError(f"the skill is larger than {MAX_BYTES // 1024 ** 2} MB")
+    found.date = date
     found.licence = _licence({p: blobs[sha] for sha, p in licences}, found.text)
     return found
 

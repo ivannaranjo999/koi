@@ -68,7 +68,7 @@ class RunStartMixin:
 
     def _design_guide(self, t: Ticket, role: str) -> str:
         """The design guide for a coding run of a ticket that changes a user interface, else ''."""
-        if role not in BUILD_ROLES or not self.cfg.skills.design_guide:
+        if not ui_work.gives_guide(self.cfg, role):
             return ""
         try:
             return ui_work.design_guide() if ui_work.is_ui(t) else ""

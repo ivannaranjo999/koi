@@ -130,7 +130,7 @@ def show(found: skill_github.Found) -> str:
     files = [f"{f.path} ({textfmt.size_text(len(f.data))})" for f in found.files]
     more = len(files) - SHOWN_FILES
     facts = [("Skill", found.name), ("From", f"github.com/{found.repo}" + (f", folder {found.folder}" if found.folder else "")),
-             ("Commit", found.commit + (f" (now {found.ref})" if found.ref else " (from the address)")),
+             ("Commit", f"{found.commit} of {found.date} " + (f"(now {found.ref})" if found.ref else "(from the address)")),
              ("Licence", found.licence or "none found: ask its author before you use it"),
              ("Size", f"{len(files)} file{'' if len(files) == 1 else 's'}, {textfmt.size_text(found.size)}"),
              ("Files", files[:SHOWN_FILES] + ([f"and {more} more"] if more > 0 else [])),
