@@ -1,7 +1,7 @@
 """Who gets each skill: the role lists and stage overrides of a project, applied the way the engine starts runs.
 
 A role list alone does not tell it: a stage can override it, and a workflow may never run that role (a list left over
-for `programmer`, a role koi no longer has, reaches nobody)."""
+for `programmer`, a role koi no longer has, reaches nobody). The design guide needs no list: see `koi.ui_work`."""
 
 from __future__ import annotations
 
@@ -9,13 +9,14 @@ import datetime as dt
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from koi import arch_review, config as config_mod, skills
+from koi import arch_review, config as config_mod, skills, ui_work
 from koi.board import Ticket
 from koi.engine_parts.common import role_for, run_stage
 from koi.store import Store
 from koi.workflow import CODING_ROLES, Workflow, reachable
 
 RECENT_DAYS = 30
+FAIR_RUNS = 10  # so many runs without one that opened the skill: it is not used
 
 
 @dataclass
@@ -24,6 +25,7 @@ class Users:
     gets: list[str] = field(default_factory=list)  # roles; `role (stage)` when only some of its stages give it
     roles: list[str] = field(default_factory=list)
     idle: list[str] = field(default_factory=list)  # roles that have it in their list, but no run of them gets it
+    guide: bool | None = None  # only for the design guide: whether UI tickets get its text in the prompt
 
 
 def _runs(wf: Workflow) -> dict[str, dict]:
@@ -43,9 +45,10 @@ def _runs(wf: Workflow) -> dict[str, dict]:
 
 
 def of_project(cfg) -> dict[str, Users]:
-    """skill -> who gets it in this project."""
-    out: dict[str, Users] = {}
-    for role, stages in sorted(_runs(cfg.workflow).items()):
+    """skill -> who gets it in this project; always with the design guide."""
+    runs = _runs(cfg.workflow)
+    out = {ui_work.GUIDE: Users(guide=any(ui_work.gives_guide(cfg, role) for role in runs))}
+    for role, stages in sorted(runs.items()):
         given: dict[str, list[str]] = {}
         for sid, stage in stages.items():
             for name in skills.for_stage(cfg, stage, role):
@@ -87,6 +90,17 @@ def recent(cfgs: list, now: dt.datetime | None = None) -> dict[str, tuple[int, i
         finally:
             store.db.close()
     return total
+
+
+def never_opened(cfg) -> dict[str, int]:
+    """skill -> its recent runs, for skills this project still gives out and none of a fair number of runs opened."""
+    out = {}
+    counts = recent([cfg])
+    for name, users in of_project(cfg).items():
+        runs, opened, unknown = counts.get(name, (0, 0, 0))
+        if users.gets and not users.guide and not opened and runs - unknown >= FAIR_RUNS:  # nobody has to open the guide
+            out[name] = runs - unknown
+    return out
 
 
 def words(per_project: dict[str, list[str]]) -> str:

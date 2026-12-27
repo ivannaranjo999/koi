@@ -11,7 +11,7 @@ import json
 import shutil
 import sys
 
-from koi import config as config_mod, paths, prompts, settings, skill_users, skills as sk, textfmt, workflow as w, yamledit
+from koi import config as config_mod, paths, prompts, settings, skill_users, skills as sk, textfmt, ui_work, workflow as w, yamledit
 from koi.skills_add import cmd_add, fail as _fail  # noqa: F401 (cmd_add: called by name in `run`)
 
 ACTIONS = ("list", "add", "remove", "assign")
@@ -55,28 +55,55 @@ def cmd_list(args) -> int:
         return 0
     if not rows:
         return textfmt.empty("No skills (add one with koi skill add PATH or a GitHub address).")
-    print(textfmt.table(["NAME", "USED BY", "RUNS", "OPENED", "TOKENS", "SIZE", "DESCRIPTION"],
-                        [(r["name"], skill_users.words(r["projects"]), r["runs"],
-                          "?" if r["runs"] and r["runs"] == r["unknown"] else r["opened"],
+    print(textfmt.table(["NAME", "FROM", "USED BY", "RUNS", "OPENED", "TOKENS", "SIZE", "DESCRIPTION"],
+                        [(r["name"], "built in" if r["built_in"] else "yours", skill_users.words(_used_by(r)), *_counts(r),
                           textfmt.human(r["approx_tokens"]), textfmt.human(r["folder_bytes"], "B"),
                           textfmt.plain(r["description"])) for r in rows],
-                        flex=6, right=[2, 3, 4, 5], wrap=[1]))
-    notes = [f"{r['name']}: assigned to {', '.join(roles)}, but no run in {project} gives it to that role "
+                        flex=7, right=[3, 4, 5, 6], wrap=[2]))
+    notes = [_guide_note(r) for r in rows if r["design_guide"]]
+    notes += [f"{r['name']}: assigned to {', '.join(roles)}, but no run in {project} gives it to that role "
              f"(koi -p {project} workflow show)" for r in rows for project, roles in r["idle"].items()]
     notes += [f"{r['name']}: from {r['from']}" for r in rows if r["from"]]
     if notes:
         print("\n" + "\n".join(notes))
     where = f"project {pname}" if pname else "all projects (-p NAME for one)"
-    print(f"\nUSED BY: the roles whose runs get it, in {where}. RUNS: runs that got it in the last "
-          f"{skill_users.RECENT_DAYS} days; OPENED: those that read it (? = not known). TOKENS: SKILL.md size / 4, "
-          "loaded when a run opens it.", file=sys.stderr)
+    print(f"\nUSED BY: the roles whose runs get it, in {where}; every UI ticket: in the prompt of its coding runs. "
+          f"RUNS: runs that got it in the last {skill_users.RECENT_DAYS} days; OPENED: those that read it (? = not known). "
+          "TOKENS: SKILL.md size / 4, loaded when a run opens it.", file=sys.stderr)
     return 0
 
 
+def _used_by(row: dict) -> dict[str, list[str]]:
+    """project -> who gets the skill there, in words."""
+    guide = row["design_guide"]
+    return {p: gets + (["every UI ticket"] if guide.get(p) else ["off"] if p in guide and not gets else [])
+            for p, gets in row["projects"].items()}
+
+
+def _counts(row: dict) -> tuple:
+    """RUNS and OPENED. The text of the design guide is in the prompt: only runs that also got its folder count."""
+    if row["design_guide"] and not row["runs"]:
+        return "-", "-"
+    return row["runs"], "?" if row["runs"] and row["runs"] == row["unknown"] else row["opened"]
+
+
+def _guide_note(row: dict) -> str:
+    if row["built_in"]:
+        return ui_work.BUILT_IN
+    if ui_work.guide_folder() == ui_work.BUNDLED:
+        return f"{row['name']}: your SKILL.md has no text, so UI tickets get koi's built-in design guide"
+    return f"{row['name']}: your skill replaces koi's built-in design guide"
+
+
 def _rows(users: dict[str, dict], counts: dict) -> list[dict]:
-    """One row per skill. `users`: project -> skill -> `skill_users.Users`."""
+    """One row per skill, with the design guide koi ships unless the user has their own.
+    `users`: project -> skill -> `skill_users.Users`."""
+    known = sk.discover()
+    built_in = bool(users) and ui_work.GUIDE not in known
+    if built_in:
+        known[ui_work.GUIDE] = sk.load(ui_work.BUNDLED)
     rows = []
-    for name, s in sorted(sk.discover().items()):
+    for name, s in sorted(known.items()):
         md_bytes = (s.path / "SKILL.md").stat().st_size
         mine = {project: u[name] for project, u in users.items() if name in u}
         runs, opened, unknown = counts.get(name, (0, 0, 0))
@@ -85,6 +112,8 @@ def _rows(users: dict[str, dict], counts: dict) -> list[dict]:
             "description": s.description,
             "roles": sorted({r for u in mine.values() for r in u.roles}),
             "projects": {project: mine[project].gets if project in mine else [] for project in users},
+            "built_in": built_in and name == ui_work.GUIDE,
+            "design_guide": {project: u.guide for project, u in mine.items() if u.guide is not None},
             "idle": {project: u.idle for project, u in mine.items() if u.idle},
             "runs": runs, "opened": opened, "unknown": unknown,
             "skill_md_bytes": md_bytes,
@@ -124,6 +153,8 @@ def cmd_remove(args) -> int:
     if not sk.NAME_RE.match(name):
         raise _fail(f"skill name {name!r} must match [a-z0-9-]+")
     target = paths.skills_dir() / name
+    if name == ui_work.GUIDE and not target.exists():
+        raise _fail(ui_work.BUILT_IN)
     if not target.is_dir() or target.is_symlink():
         raise _fail(f"no user skill {name!r} in {paths.skills_dir()}")
     refs = _references(name)
@@ -131,7 +162,7 @@ def cmd_remove(args) -> int:
         raise _fail(f"{name!r} is still used by {'; '.join(refs)}; unassign it there first "
                     f"(`koi skill assign ROLE ...` without it, or `koi workflow edit`). Nothing was removed.")
     shutil.rmtree(target)
-    print(f"removed user skill {name}")
+    print(f"removed user skill {name}" + ("; koi's built-in one takes its place" if name == ui_work.GUIDE else ""))
     return 0
 
 
@@ -149,6 +180,8 @@ def cmd_assign(args) -> int:
         raise _fail("koi skill assign --clear takes only ROLE (it removes the role's list)")
     if not args.clear and not wanted:
         raise _fail(f"koi skill assign {role}: give skill names (see `koi skill ls`), or --clear to remove the list")
+    if ui_work.GUIDE in wanted and ui_work.GUIDE not in sk.discover():
+        raise _fail(ui_work.BUILT_IN)
     errs = sk.check_names(f"skills.roles.{role}", wanted) if wanted else []
     if errs:
         raise _fail("; ".join(errs))

@@ -68,9 +68,12 @@ def test_add_then_list_json_shows_roles_and_size(proj, tmp_path, capsys):
     assert row["folder_bytes"] == (paths.skills_dir() / "my-skill" / "SKILL.md").stat().st_size + len("data")
 
 
-def test_list_empty_then_text_of_own_skill(proj, folder, capsys):
+def test_list_is_empty_only_without_a_project(folder, capsys):
     assert run("list") == 0
     assert "No skills" in capsys.readouterr().err
+
+
+def test_list_text_of_own_skill(proj, folder, capsys):
     mk(folder, "mine", desc="Own one")
     assert run("list") == 0
     out = capsys.readouterr().out
