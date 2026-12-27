@@ -11,7 +11,7 @@ from koi import cli, config as config_mod, paths, projects, prompts, settings, w
 from koi.board import Board
 from koi.store import Store
 
-STAGES = ("- id: backlog\n  roles: [planner]\n  on_pass: in_progress\n"
+STAGES = ("- id: backlog\n  roles: [builder]\n  on_pass: in_progress\n"
           "- id: in_progress\n  roles: [programmer]\n  on_pass: done\n"
           "- id: done\n  kind: automatic\n")
 

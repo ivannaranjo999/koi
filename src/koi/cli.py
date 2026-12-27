@@ -283,7 +283,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         },
     },
     "move": {"status": {
-        "backlog": "needs a plan (the planner picks it up)",
+        "backlog": "an idea (the builder picks it up)",
         "planned": "plan ready, waiting for a programmer",
         "in_progress": "a programmer or uiux is working, or rework after review or tests",
         "review": "waiting for the reviewer",

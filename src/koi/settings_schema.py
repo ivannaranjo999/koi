@@ -110,7 +110,7 @@ LABELS = {
     "runner.package_cache_gb": "Package cache (GB)", "runner.app_command": "App start command", "runner.app_url": "App address",
     "limits.run_timeout_min": "Run timeout (minutes)", "limits.max_attempts": "Attempts per stage",
     "limits.warn_quiet_min": "Warn after minutes without output", "limits.warn_no_change_min": "Warn after minutes without a file change",
-    "limits.max_bounces": "Review rejections allowed", "limits.plan_ahead": "Tickets planned ahead",
+    "limits.max_bounces": "Review rejections allowed",
     "git.auto_merge": "Merge automatically", "git.push": "Push branches", "git.open_pr": "Open pull requests",
     "git.release": "Release mode", "git.work_branch": "Work branch", "git.release_branch": "Release branch",
     "git.base_branch": "Base branch", "commands.verify": "Verify command",

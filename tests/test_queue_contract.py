@@ -80,18 +80,6 @@ def s_same_files(cfg):
     return e, "same_files"
 
 
-def s_plan_ahead(cfg):
-    cfg.workflow = old_roles()
-    cfg.limits.plan_ahead = 1
-    cfg.roles["programmer"].max_parallel = 0
-    cfg.billing.max_parallel = 3
-    cfg.roles["planner"].max_parallel = 3
-    e = make_engine(cfg, happy_agent, FixedBudget(3))
-    for i in range(3):
-        e.board.create(f"Idea {i}", status="backlog")
-    return e, "plan_ahead"
-
-
 def s_no_slot(cfg):
     cfg.billing.max_parallel = 1
     e = make_engine(cfg, happy_agent, FixedBudget(1))
@@ -101,7 +89,7 @@ def s_no_slot(cfg):
 
 
 SCENARIOS = [s_paused, s_usage, s_depends, s_needs_human, s_role_limit, s_wip_full, s_same_files,
-             s_plan_ahead, s_no_slot]
+             s_no_slot]
 
 
 @pytest.mark.parametrize("build", SCENARIOS, ids=lambda f: f.__name__[2:])

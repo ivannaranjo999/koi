@@ -29,11 +29,11 @@ def board(proj) -> Board:
 
 
 # ------------------------------------------------------------------ idea (was idea, goal and new)
-def test_idea_goes_to_the_planner_and_ready_skips_it(proj, capsys):
+def test_idea_goes_to_the_builder_and_ready_skips_it(proj, capsys):
     assert koi("idea", "Dark", "mode", "-P", "2") == 0
     assert koi("idea", "Bump", "deps", "--ready", "--role", "programmer", "--depends", "1", "--bug") == 0
     out = capsys.readouterr().out
-    assert "T-1 created; the planner picks it up next" in out
+    assert "T-1 created; the builder picks it up next" in out
     assert "T-2 created [planned] as a bug" in out
     t1, t2 = board(proj).get("T-1"), board(proj).get("T-2")
     assert (t1.status, t1.priority, t1.kind) == ("backlog", 2, "feature")

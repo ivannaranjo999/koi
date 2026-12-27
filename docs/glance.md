@@ -81,9 +81,9 @@ Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ti
 | `resolver_reserved` | resolver | `merge_retry` | merge retry |
 | `wip_full` | merge queue | `no_branch` | no branch |
 | `depends_on` | `T-461` | `release_wait` | release |
-| `plan_ahead` | planned enough | `release_failed` | release failed |
-| `same_files` | same files | `release_merge_in_flight` | merging |
-| `pingpong` | same files | `status:<status>` | you |
+| `same_files` | same files | `release_failed` | release failed |
+| `pingpong` | same files | `release_merge_in_flight` | merging |
+| | | `status:<status>` | you |
 
 Two merge queue stages have no queue code and have their own word:
 

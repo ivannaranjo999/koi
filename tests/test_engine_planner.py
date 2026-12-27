@@ -1,4 +1,4 @@
-"""Planner outcomes, splits, tiers, risk, kind, build roles."""
+"""What a planning result gives a ticket: splits, tiers, risk, kind, roles in a row."""
 
 import pytest
 
@@ -8,7 +8,7 @@ from engine_helpers import happy_agent, make_engine, run_until_quiet
 from workflows import old_roles
 
 
-def test_planner_split_creates_dependent_tickets(cfg):
+def test_split_creates_dependent_tickets(cfg):
     def splitter(role, spec):
         if role == "builder":
             d = spec.workdir / "out" / "tickets"
@@ -18,7 +18,7 @@ def test_planner_split_creates_dependent_tickets(cfg):
 
     e = make_engine(cfg, splitter)
     goal = e.board.create("Big goal")
-    e.tick()  # start planner
+    e.tick()  # start builder
     e.tick()  # collect result
     assert e.board.get(goal.id).status == "split"
     assert e.board.split_summary(e.board.get(goal.id)) == "split into T-2, T-3, 0 of 2 done"
@@ -29,14 +29,15 @@ def test_planner_split_creates_dependent_tickets(cfg):
     assert b.meta["parent"] == goal.id
 
 
-def test_build_roles_run_in_sequence_before_review(cfg):
-    cfg.workflow = old_roles()
+def test_a_part_with_then_runs_its_roles_in_sequence_before_review(cfg):
+    seen = []
+
     def agent(role, spec):
-        if role == "planner":
-            write_result(spec, {"status": "success", "build_roles": ["programmer", "uiux", "bogus", "uiux"],
-                                "summary": "plan"}, "plan\n")
+        if spec.ticket_id == "T-1":
+            (spec.workdir / "out" / "tickets" / "01-x.md").write_text("---\ntitle: X\nthen: [uiux, nope]\n---\n## Goal\n")
+            write_result(spec, {"status": "success", "summary": "split"}, "split\n")
         elif role == "uiux":
-            assert "02-programmer.md" in [p.name for p in (spec.workdir / "ctx" / "handoffs").glob("*.md")]
+            seen.extend(p.name for p in (spec.workdir / "ctx" / "handoffs").glob("*.md"))
             repo = spec.workdir / "repo"
             (repo / "ui.css").write_text("a{}\n")
             git("add", ".", cwd=repo)
@@ -45,33 +46,12 @@ def test_build_roles_run_in_sequence_before_review(cfg):
         else:
             happy_agent(role, spec)
     e = make_engine(cfg, agent)
-    t = e.board.create("Mixed")
+    e.board.create("Mixed")
     e.tick(); e.tick()
-    t = e.board.get(t.id)
-    assert (t.role, t.meta["then_roles"]) == ("programmer", ["uiux"])
+    assert e.board.get("T-2").meta["then_roles"] == ["uiux"]  # unknown roles are dropped
     run_until_quiet(e)
-    assert [r for r, _ in e.runner.started] == ["planner", "programmer", "uiux", "reviewer"]
-    assert e.board.get(t.id).status == "ready_to_merge"
-
-
-def test_no_build_roles_is_unchanged_and_import_honours_then(cfg):
-    cfg.workflow = old_roles()
-    def agent(role, spec):
-        if role == "planner" and spec.ticket_id == "T-1":
-            out = spec.workdir / "out"
-            (out / "tickets").mkdir(parents=True, exist_ok=True)
-            (out / "tickets" / "01-x.md").write_text("---\ntitle: X\nthen: [uiux, nope]\n---\n## Goal\n")
-            write_result(spec, {"status": "success", "summary": "split"}, "split\n")
-        else:
-            happy_agent(role, spec)
-    e = make_engine(cfg, agent)
-    e.board.create("Big")
-    e.tick(); e.tick()
-    assert e.board.get("T-2").meta["then_roles"] == ["uiux"]
-    e.board.create("Plain")
-    e.tick(); e.tick()
-    t = e.board.get("T-3")
-    assert t.role == "programmer" and not t.meta.get("then_roles")
+    assert [r for r, tid in e.runner.started if tid == "T-2"] == ["builder", "uiux", "reviewer"]
+    assert "01-builder.md" in seen and e.board.get("T-2").status == "ready_to_merge"
 
 
 def test_bounce_log_names_actual_role(cfg):
@@ -86,7 +66,7 @@ def test_sensitive_risk_floors_every_role_at_medium(cfg):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("Runner", complexity="small", risk="sensitive")
     n = e.board.create("Docs", complexity="small")
-    for role in ("planner", "programmer", "reviewer"):
+    for role in ("builder", "programmer", "reviewer"):
         assert e.model_for(t, role) == cfg.models.medium
     assert e.model_for(n, "programmer") == cfg.models.small
     cfg.models.routing["reviewer"] = {"small": "small", "medium": "small", "large": "small"}
@@ -104,22 +84,15 @@ def test_replan_keeps_escalated_tier(cfg):
     e._replan(t, "stuck")
     t = e.board.get(t.id)
     assert t.meta["min_tiers"] == {"programmer": "large"} and t.meta["attempts"] == 0
-    e._after_planner(t, {"status": "success", "complexity": "small"}, cfg.runs_dir)
-    t = e.board.get(t.id)
-    assert t.meta["complexity"] == "small"
     assert e.model_for(t, "programmer") == cfg.models.large
     assert e.model_for(t, "reviewer") == cfg.models.small  # only the failing role keeps its floor (T-290)
 
 
-def test_risk_from_planner_result_is_sticky_and_validated(cfg):
+def test_risk_from_a_result_is_validated(cfg):
     e = make_engine(cfg, lambda r, s: None)
     t = e.board.create("X")
-    e._after_planner(e.board.get(t.id), {"status": "success", "risk": "sensitive"}, cfg.runs_dir)
-    assert e.board.get(t.id).meta["risk"] == "sensitive"
-    e._after_planner(e.board.get(t.id), {"status": "success", "risk": "bogus"}, cfg.runs_dir)
-    assert e.board.get(t.id).meta["risk"] == "sensitive"
-    e._after_planner(e.board.get(t.id), {"status": "success", "risk": "normal"}, cfg.runs_dir)
-    assert e.board.get(t.id).meta["risk"] == "normal"
+    risks = [e._plan_meta(t, {"risk": risk}, "programmer").get("risk") for risk in ("sensitive", "bogus", "normal")]
+    assert risks == ["sensitive", None, "normal"]  # None: the ticket keeps what it has
 
 
 def test_split_children_inherit_or_set_risk(cfg, tmp_path):
@@ -137,14 +110,14 @@ def test_split_children_inherit_parent_priority_by_default(cfg, tmp_path):
     e = make_engine(cfg, lambda r, s: None)
     parent = e.board.create("P", priority=3)
     d = tmp_path / "tk"; d.mkdir()
-    (d / "01-a.md").write_text("---\ntitle: A\npriority: 1\n---\nbody\n")  # planner value without a reason: ignored
+    (d / "01-a.md").write_text("---\ntitle: A\npriority: 1\n---\nbody\n")  # a value without a reason: ignored
     (d / "02-b.md").write_text("---\ntitle: B\n---\nbody\n")
     ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
     assert [e.board.get(i).priority for i in ids] == [3, 3]
     assert "priority" not in e.board.get(ids[0]).body
 
 
-def test_split_child_keeps_planner_priority_with_reason_and_logs_it(cfg, tmp_path):
+def test_split_child_keeps_its_priority_with_reason_and_logs_it(cfg, tmp_path):
     e = make_engine(cfg, lambda r, s: None)
     parent = e.board.create("P", priority=3)
     d = tmp_path / "tk"; d.mkdir()
@@ -154,8 +127,8 @@ def test_split_child_keeps_planner_priority_with_reason_and_logs_it(cfg, tmp_pat
     ids = e._import_tickets(e.board.get(parent.id), sorted(d.glob("*.md")))
     a, b, c = (e.board.get(i) for i in ids)
     assert a.priority == 1
-    assert "planner: priority 1 (parent P3): other parts need it" in a.body
-    assert b.priority == 3 and "planner:" not in b.body
+    assert "priority 1 (parent P3): other parts need it" in a.body
+    assert b.priority == 3 and "(parent P3)" not in b.body
     assert c.priority == 3
 
 
@@ -171,30 +144,18 @@ def test_split_child_priority_helper_edge_cases():
     assert _child_priority({"priority": 5, "priority_reason": "  x  "}, parent)[0] == 5
 
 
-def _planner_kind(kind_out):
-    def agent(role, spec):
-        if role == "planner":
-            result = {"status": "success", "summary": "plan"}
-            if kind_out is not None:
-                result["kind"] = kind_out
-            write_result(spec, result, "plan\n")
-    return agent
-
-
 @pytest.mark.parametrize("human, planned, expected", [
-    ("feature", "bug", "bug"),        # the planner classifies a plain idea as a bug
+    ("feature", "bug", "bug"),        # the builder classifies a plain idea as a bug
     ("bug", "feature", "bug"),        # a human's bug is never downgraded
     ("feature", "chore", "chore"),
     ("feature", "epic", "feature"),   # unknown values are ignored
     ("feature", None, "feature"),     # no kind in the result: the ticket keeps its kind
 ])
-def test_planner_kind_is_stored_unless_human_marked_bug(cfg, human, planned, expected):
-    cfg.workflow = old_roles()
-    e = make_engine(cfg, _planner_kind(planned))
-    e.board.create("Thing", kind=human)
-    e.tick(); e.tick()  # planner runs and its result is collected
-    assert e.board.get("T-1").kind == expected
-    assert e.board.get("T-1").status != "backlog"
+def test_kind_of_a_result_is_stored_unless_human_marked_bug(cfg, human, planned, expected):
+    e = make_engine(cfg, lambda r, s: None)
+    t = e.board.create("Thing", kind=human)
+    e.board.update(t.id, **e._plan_meta(t, {"kind": planned} if planned else {}, "programmer"))
+    assert e.board.get(t.id).kind == expected
 
 
 def test_split_parts_take_their_own_kind_or_the_parents(cfg):
@@ -211,7 +172,7 @@ def test_split_parts_take_their_own_kind_or_the_parents(cfg):
     e.tick(); e.tick()
     assert e.board.get("T-2").kind == "bug"
     assert e.board.get("T-3").kind == "chore"  # unknown part kind: inherits the parent's
-    assert e.board.get("T-1").kind == "chore"  # a split parent keeps its kind (the planner's kind is for one ticket)
+    assert e.board.get("T-1").kind == "chore"  # a split parent keeps its kind (the result's kind is for one ticket)
 
 
 def test_split_parent_becomes_done_when_all_children_are(cfg):

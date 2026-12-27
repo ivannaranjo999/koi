@@ -16,7 +16,7 @@ def test_routing_by_complexity_and_escalation(cfg, cost_bias):
     t = e.board.create("Small fix", complexity="small")
     assert e.model_for(t, "programmer") == "haiku"
     assert e.model_for(t, "reviewer") == "haiku"
-    assert e.model_for(t, "planner") == "sonnet"
+    assert e.model_for(t, "builder") == "sonnet"
     t = e.board.update(t.id, attempts=1)
     assert e.model_for(t, "programmer") == "sonnet"  # the last allowed attempt (max_attempts 2) always runs one tier up (T-358)
     t = e.board.update(t.id, attempts=2)
@@ -25,7 +25,7 @@ def test_routing_by_complexity_and_escalation(cfg, cost_bias):
     assert e.model_for(t, "programmer") == "opus"  # capped at the top tier
     big = e.board.create("Big feature", complexity="large")
     assert e.model_for(big, "programmer") == "sonnet"  # cheap default: large -> medium
-    assert e.model_for(big, "planner") == "opus"
+    assert e.model_for(big, "builder") == "opus"
 
 
 def test_fixed_models_win(cfg):
@@ -35,22 +35,6 @@ def test_fixed_models_win(cfg):
     assert e.model_for(t, "reviewer") == "sonnet"
     t = e.board.update(t.id, model="opus")
     assert e.model_for(t, "programmer") == "opus"
-
-
-def test_planner_complexity_is_recorded_and_used(cfg):
-    cfg.workflow = old_roles()
-    def agent(role, spec):
-        if role == "planner":
-            write_result(spec, {"status": "success", "next_role": "programmer", "complexity": "small", "summary": "p"})
-        else:
-            happy_agent(role, spec)
-
-    e = make_engine(cfg, agent)
-    t = e.board.create("Tiny")
-    run_until_quiet(e, 3)
-    assert e.board.get(t.id).meta["complexity"] == "small"
-    models = {r["role"]: r["model"] for r in e.store.runs(t.id)}
-    assert models["planner"] == "sonnet" and models["programmer"] == "haiku"
 
 
 # ---------------------------------------------------------------- autonomy

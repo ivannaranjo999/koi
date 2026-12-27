@@ -352,7 +352,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         """The workflow stage a ticket is in (a made-up agent stage if the status is not in the workflow).
 
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
-        workflow's stage for it stands in (else the planner's or programmer's own), so its result has somewhere to go."""
+        workflow's stage for it stands in (else the programmer's own), so its result has somewhere to go."""
         stage = stage_of(t, self.cfg.workflow)
         fits = stage and (role in stage.roles or role == self.role_for(t) or (role in CODING_ROLES and not stage.waits_for_person))
         if role and not fits:

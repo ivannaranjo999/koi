@@ -1,4 +1,4 @@
-"""Stage outcomes of Engine: what happens after the planner, coder, reviewer and custom stages."""
+"""Stage outcomes of Engine: what happens after the coder, reviewer and custom stages."""
 
 from __future__ import annotations
 
@@ -9,44 +9,12 @@ from koi import transcript
 from koi import codesize, executors, gitops, house_rules, run_recovery, run_redact, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
-from koi.workflow import END, Stage
+from koi.workflow import Stage
 from koi.engine_parts.common import BUILD_ROLES, CODING_ROLES, MAX_CONTINUATIONS, RISKS, _brain_areas, _child_priority, _coding_complexity, _coding_roles
 
 
 class OutcomesMixin:
     # ------------------------------------------------------------ transitions
-    def _after_planner(self, t: Ticket, result: dict, workdir: Path) -> None:
-        if self._split_from(t, result, workdir, "planner"):
-            return
-        next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
-        role = t.role if t.role in CODING_ROLES else next_role
-        chain = _coding_roles(result.get("build_roles"))
-        then_roles: list[str] = []
-        if chain:
-            role, then_roles = chain[0], chain[1:]
-        status = self._after_plan_status(t)
-        extra = self._plan_meta(t, result, role)
-        complexity = extra.pop("complexity")
-        if "plan_touches" in t.meta and "touches" in extra:
-            extra["plan_touches"] = list(extra["touches"])  # a new plan replaces the one from before a builder's run
-        if result.get("hotfix") is True and not self.board.get(t.id).meta.get("branch"):
-            extra["hotfix"] = True  # a branch already cut from the work branch cannot switch lanes
-        self._once("single", lambda: self._decide(
-            "split", "single", str(t.meta.get("split_reason") or "") or "single ticket", t.id))
-        then_note = f" then {', '.join(then_roles)}" if then_roles else ""
-        self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
-                          complexity=complexity, **extra,
-                          log=f"planner: plan ready for {role}{then_note} ({complexity or 'unrated'})")
-
-    def _after_plan_status(self, t: Ticket) -> str:
-        """Where a planned ticket goes: the planner stage's on_pass; a ticket with a branch skips the pick-up stage."""
-        wf = self.cfg.workflow
-        target = self._stage(t, "planner").on_pass
-        nxt = wf.get(target)
-        if t.meta.get("branch") and nxt is not None and nxt.kind == "automatic" and not nxt.roles and nxt.id != END:
-            target = nxt.on_pass
-        return target
-
     def _import_tickets(self, parent: Ticket, files: list[Path]) -> list[str]:
         mapping: dict[str, str] = {}
         pending: list[tuple[str, dict, str]] = []

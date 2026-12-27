@@ -104,7 +104,6 @@ function boardCard(name, t){
     t.status==="dropped" ? [el("span",{class:"tag"}, "dropped"), t.dropped_reason ? el("span",{}, t.dropped_reason) : null] : null,
     t.status==="needs_human" ? el("span",{class:"tag warn"+(t.waiting_since?" since":"")}, t.waiting_since ? sinceNodes("waits for your answer since ", t.waiting_since) : "waiting for you") : null,
     t.waits_ok ? el("span",{class:"tag warn"}, "waits for your OK") : null,
-    t.waiting_to_plan && !t.wait ? el("span",{class:"tag wait"}, "waiting to be planned") : null,
     showStage ? el("span",{class:"tag merge-"+t.merge_stage.stage, title:"Merge queue"}, t.merge_stage.label) : null].flat().filter(Boolean);
   return el("div",{class:"tk"+(blocked?" blk":""),tabindex:0,role:"button","data-ticket":t.id,onclick:()=>openTicket(name,t.id),onkeydown:e=>{if(e.key==="Enter")openTicket(name,t.id);}},
     el("div",{class:"t"}, cardTitle(t)),

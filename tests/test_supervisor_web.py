@@ -20,7 +20,7 @@ from koi.web.assets import page_source
 
 from conftest import FakeRunner, git, write_result
 from test_engine import happy_agent
-from workflows import old_stages
+from workflows import old_stages, write_planner
 
 
 @pytest.fixture
@@ -52,6 +52,7 @@ def standard(name):
     """These tests drive the planner -> tester pipeline, not the default one."""
     with paths.project_config(name).open("a") as f:
         f.write(yaml.safe_dump({"workflow": old_stages()}))
+    write_planner(paths.project_roles_dir(name))
 
 
 def supervisor(usage_text=LOW, agent=happy_agent):
@@ -708,7 +709,6 @@ def test_supervisor_max_merging_holds_builds_not_planning(home, tmp_path):
     sup, started, merged = _fin_sup(home, tmp_path, total=3, max_parallel=3)
     e = sup.engines["alpha"]
     e.cfg.limits.max_merging = 0
-    e.cfg.limits.plan_ahead = 10
     e.board.create("Merging", status="ready_to_merge", role="programmer", branch="koi/m")
     e.board.create("Build", status="planned", role="programmer", priority=1)
     e.board.create("Idea", status="backlog", priority=3)

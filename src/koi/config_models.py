@@ -38,7 +38,7 @@ class ModelsConfig:
     small: str = "haiku"  # small, medium, large: the Claude models
     medium: str = "sonnet"
     large: str = "opus"
-    default_complexity: str = "medium"  # for tickets the planner has not rated
+    default_complexity: str = "medium"  # for tickets no agent has rated
     escalate: bool = True  # failed attempts or rejections move the next run up a tier
     escalate_after: int = 2  # failures per tier step (1 = one tier up per failure)
     quality_bias: str = bias_mod.DEFAULT  # cost | balanced | quality, see koi.quality_bias

@@ -64,7 +64,6 @@ CODES: dict[str, CodeInfo] = {
     "resolver_reserved": CodeInfo("Slot kept for the conflict resolver", "capacity", "🔧"),
     "wip_full": CodeInfo("Too many tickets in Merging", "wip", "🚧"),
     "depends_on": CodeInfo("Waiting for another ticket", "dependency", "🔗"),
-    "plan_ahead": CodeInfo("Enough tickets planned ahead", "wip", "📋"),
     "same_files": CodeInfo("Same-file cap", "files", "📄"),
     "pingpong": CodeInfo("Files of a conflicting pair", "files", "📄"),
     "image_rebuild": CodeInfo("Agent image rebuilding", "gate", "🐳"),

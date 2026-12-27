@@ -21,8 +21,7 @@ from koi.ops_cost import (CONFLICT_KINDS, PERIODS, conflict_totals, period_start
                           usage_text)
 from koi.ops_status import (_STEP_ORDER, CUSTOM_ICON, STATUS_ICON, decision_text, decisions_text,  # noqa: F401  (re-exported)
                             merge_timing_text, resolution_text, show_text, status_text)
-from koi.plan_queue import plan_queue
-from koi.same_files import effective_touches, planning_credit, shares_lines, shares_with  # noqa: F401 (re-exports)
+from koi.same_files import effective_touches, shares_lines, shares_with  # noqa: F401 (re-exports)
 from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.engine_parts.common import building_status
 from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
@@ -41,8 +40,8 @@ def create_goal(board: Board, text: str, details: str | None = None, priority: i
     t = board.create(title, body, status="backlog", priority=priority, kind=kind,
                      **({"requested_by": requested_by} if requested_by else {}))
     if t.kind == "bug":
-        return f"{t.id} created as a bug; the planner picks it up next"
-    return f"{t.id} created; the planner picks it up next"
+        return f"{t.id} created as a bug; the builder picks it up next"
+    return f"{t.id} created; the builder picks it up next"
 
 
 def retry(board: Board, tid: str, note: str | None = None, to: str | None = None, workflow=None) -> str:

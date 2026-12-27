@@ -15,7 +15,7 @@ WORDS = {
     "ai_outage": "AI service",
     "agents_total": "agents busy", "no_slot": "agents busy", "usage_slow": "usage", "mcp_wait": "MCP",
     "start_retry": "retry", "role_limit": "role limit", "resolver_reserved": "resolver", "wip_full": "merge queue",
-    "depends_on": "other ticket", "plan_ahead": "planned enough", "same_files": "same files", "pingpong": "same files",
+    "depends_on": "other ticket", "same_files": "same files", "pingpong": "same files",
     "image_rebuild": "image build", "ticket_budget": "budget", "no_role": "no agent",
     "merge_lane": "merge queue", "merge_check": "verifying", "parked_resolver": "resolver",
     "ships_with": "other ticket", "approval": "you: OK", "auto_merge_off": "you: merge", "merge_retry": "merge retry",

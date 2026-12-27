@@ -4,7 +4,7 @@ from koi.workflow import Workflow, parse_workflow
 
 
 def old_stages() -> list[dict]:
-    """A planner, a programmer and a reviewer in turn, as a project file has them."""
+    """A planner of the project's own, a programmer and a reviewer in turn, as a project file has them."""
     return [
         {"id": "backlog", "title": "Ideas", "roles": ["planner"]},
         {"id": "planned", "title": "Ready", "kind": "automatic"},
@@ -22,8 +22,19 @@ def old_roles() -> Workflow:
     return wf
 
 
+def own_planner(cfg) -> None:
+    """`old_roles` in a project that has the planner's role file: koi ships no such role, so a run of it needs one."""
+    write_planner(cfg.roles_dir)
+    cfg.workflow = old_roles()
+
+
+def write_planner(folder) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "planner.md").write_text("# Role: planner\nWrite the plan into handoff.md. Do not write code.\n")
+
+
 def short() -> list[dict]:
-    """A planner and a programmer, no review, as a project file has them."""
-    return [{"id": "backlog", "roles": ["planner"], "on_pass": "in_progress"},
+    """A builder and a programmer, no review, as a project file has them."""
+    return [{"id": "backlog", "roles": ["builder"], "on_pass": "in_progress"},
             {"id": "in_progress", "roles": ["programmer"], "on_pass": "done"},
             {"id": "done", "kind": "automatic"}]

@@ -85,15 +85,15 @@ def _build_parser() -> argparse.ArgumentParser:
                      "(needs Docker and your Claude login) and continues the last chat. It is one chat for all projects.")
     s.set_defaults(fn=cli.cmd_chat)
 
-    s = add("idea", "give the team an idea; the planner takes it from there",
+    s = add("idea", "give the team an idea; the builder takes it from there",
             epilog="Examples: koi idea \"Dark mode\" -P 2 | koi idea \"Login fails on Safari\" --bug --details \"...\" | "
-                   "koi idea \"Bump deps\" --ready --role programmer (skips the planner). " + cli.HINT)
+                   "koi idea \"Bump deps\" --ready --role programmer (already planned). " + cli.HINT)
     s.add_argument("text", nargs="*", help="the idea (asked for when missing, in a terminal)")
-    s.add_argument("--details", help="more text for the planner")
+    s.add_argument("--details", help="more text for the builder")
     s.add_argument("--details-file", dest="body_file", metavar="FILE", help="read the ticket body from FILE")
     s.add_argument("-P", "--priority", type=int, default=3, help="1 (most urgent) to 5; default 3")
     s.add_argument("--bug", action="store_true", help="a bug: released on its own as a hotfix when done")
-    s.add_argument("--ready", action="store_true", help="already planned: skip the planner")
+    s.add_argument("--ready", action="store_true", help="already planned: it is built, never split")
     s.add_argument("--role", default="auto", help="--ready: who builds it (default: koi decides)")
     s.add_argument("--depends", metavar="IDS", help="comma-separated ticket ids it must wait for")
     s.add_argument("--hotfix", action="store_true",
@@ -174,7 +174,7 @@ def _build_parser() -> argparse.ArgumentParser:
             epilog="`new` and `add` without a name/path: " + cli.HINT)
     s.add_argument("action", choices=_verbs(["ls", "new", "add"], {"ls": "list"}))
     s.add_argument("target", nargs="?", help="new: project name; add: path to a git repository")
-    s.add_argument("--idea", help="new: the first idea for the planner")
+    s.add_argument("--idea", help="new: the first idea for the builder")
     s.add_argument("--name", help="add: project name (default: the folder name)")
     s.add_argument("--auto-merge", action="store_true", help="add: koi merges by itself")
     s.add_argument("--no-auto-merge", action="store_true", help="new: you merge instead of koi")

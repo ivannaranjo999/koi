@@ -37,14 +37,12 @@ def test_old_database_without_the_table_opens(tmp_path):
     assert s.decisions()[0]["choice"] == "merged"
 
 
-def test_flow_records_start_model_split_and_merge(cfg):
-    cfg.workflow = old_roles()
+def test_flow_records_start_and_model(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Add feature")
     run_until_quiet(e)
     got = e.store.decisions(t.id, limit=100)
-    assert {"start", "model", "split"} <= {d["kind"] for d in got}
-    assert any(d["kind"] == "split" and d["choice"] == "single" and d["reason"] == "single ticket" for d in got)
+    assert {"start", "model"} <= {d["kind"] for d in got}
     assert all(d["reason"] for d in got)
 
 
@@ -93,7 +91,6 @@ def test_pacing_pause_is_recorded(cfg):
 
 def test_same_file_wait_is_recorded_once(cfg):
     cfg.limits.max_same_file = 1
-    cfg.limits.plan_ahead = 5
     e = make_engine(cfg, lambda r, s: None)
     e.board.create("Holder", status="in_progress", role="programmer", branch="koi/T-001-h", touches=["a.py"])
     w = e.board.create("Waiter", status="planned", role="programmer", touches=["a.py"])
