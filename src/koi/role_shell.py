@@ -21,6 +21,7 @@ import os
 import re
 from collections.abc import Sequence
 
+from koi import verify_env
 from koi.role_defaults import DEFAULT_ROLES
 
 _RULE = re.compile(r"Bash\((.+?)(?::\*)?\)")
@@ -41,7 +42,7 @@ def verify_rules(verify: str | None) -> list[str]:
         part = part.strip()
         if not part or re.search(r"[|<>()`$&:*]", part) or part.split()[0] in ("cd", "export", "set"):
             continue
-        for cmd in (part, _ENV.sub("", part)):
+        for cmd in (part, verify_env.without(part)):
             rule = f"Bash({cmd}:*)"
             if cmd and rule not in rules:
                 rules.append(rule)
