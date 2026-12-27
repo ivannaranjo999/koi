@@ -4,8 +4,8 @@
 .sheet .bd{min-width:0;overflow-x:hidden;overflow-y:auto;scroll-timeline:--sheet block}
 .sheetprog{position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--koi);transform-origin:left;transform:scaleX(0);pointer-events:none}
 .sheet .sec{margin:0 0 20px;min-width:0}
-.sheet .sec h2{font-size:15px;margin:0 0 8px}
-.sheet .sec h3{font-size:13px;margin:14px 0 6px}
+.sheet .sec h2{font-size:var(--fs-xl);margin:0 0 8px}
+.sheet .sec h3{font-size:var(--fs-lg);margin:14px 0 6px}
 .sheet .details>summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .sheet .details>summary::before{content:"+";width:1.1em}
 .sheet .details[open]>summary::before{content:"−"}

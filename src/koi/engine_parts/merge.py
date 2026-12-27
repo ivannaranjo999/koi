@@ -27,7 +27,7 @@ class MergeMixin:
         if t.id in self._merges or self._runner_gate_closed():
             return False  # its tests or rules run in the background, or Docker is broken
         if not self._merge_slot_free():
-            self._lane_held.add(t.id)  # it still lands before an overlapping check (merge_lane.py)
+            self._lane_held.add(t.id)  # tried again as soon as the slot is free (merge_lane.py)
             return False
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(repo, f"refs/heads/{branch}"):
@@ -42,9 +42,6 @@ class MergeMixin:
         busy = {r["ticket_id"] for r in self.store.active_runs()}
         if any(m.id in busy for m in members):
             return False  # e.g. its conflict resolver is still running
-        if self._merge_blocked_by(members):
-            self._lane_held.add(t.id)  # landing now would spoil a running check (merge_lane.py)
-            return False
         self._lane_held.discard(t.id)
         remote = g.remote if gitops.has_remote(repo, g.remote) else None
         ws = self.cfg.runs_dir / f"merge-{t.id}"
@@ -93,9 +90,8 @@ class MergeMixin:
                 self._conflict_to_programmer(m, members, i, list(res))
                 return False
         ctx = {"info": info, "base": base, "timings": {"fetch_merge": time.monotonic() - t0}}
-        reused = self._reusable_check(members, ws, base)
-        if reused or not self.cfg.git.verify_command:
-            return self._complete_merge(t, members, ws, remote, ctx, 0, "", reused=reused)
+        if not self.cfg.git.verify_command:
+            return self._complete_merge(t, members, ws, remote, ctx, 0, "")
         self._submit_verify("merge", t, ws, remote, members=members, **ctx)
         return False  # `poll_background` lands it when the tests end
 
@@ -240,12 +236,6 @@ class MergeMixin:
             if fin.key.startswith("refresh:"):
                 self._finish_refresh(fin)
                 continue
-            if fin.key.startswith("check:"):
-                try:
-                    self._finish_check(fin)
-                except Exception as e:  # noqa: BLE001
-                    self.store.event("check_error", f"finishing the check failed: {e}", fin.ticket_id)
-                continue
             if fin.key.startswith("mcp:"):
                 self._finish_mcp_probe(fin)
                 continue
@@ -290,14 +280,13 @@ class MergeMixin:
 
     def background_state(self) -> list[dict]:
         """What runs in the background, for state.json (so koi is not reported as idle or stopped)."""
-        checks = [{"kind": "check", "ticket": tid, "state": "running the full check"} for tid in sorted(self._checks, key=ticket_ids.sort_key)]
         merges = [{"kind": c["kind"], "ticket": c["ticket"],
                    "state": "resolving conflicts" if c["kind"] == "rules" else "running tests"}
                   for c in self._merges.values()]
         landing = [{"kind": "landing", "ticket": self._landing, "state": "pushing to the base branch"}] \
             if self._landing else []
         release = [{"kind": "release", "ticket": None, "state": f"testing {self._release_job['tag']}"}] if self._release_job else []
-        return merges + landing + checks + release
+        return merges + landing + release
 
     def merges_under_test(self) -> bool:
         return bool(self._merges or self._landing or self._release_job)
@@ -310,17 +299,16 @@ class MergeMixin:
                 shutil.rmtree(stale, ignore_errors=True)
 
     def stop_background(self) -> None:
-        """koi stops or restarts itself: end the background commands (merge tests, full checks, sweeps), whose result
+        """koi stops or restarts itself: end the background commands (merge tests, sweeps), whose result
         nobody would read. Agent runs are not touched; tickets keep their status, so the next start runs them again."""
-        job_of = {"merge": "merge", "rules": "merge", "check": "check"}  # background key -> `run_command` job name
         stop = getattr(self.runner, "stop_command", lambda name: None)
 
         def stop_job(key: str) -> None:
             kind, _, tid = key.partition(":")
             if key == "release":
                 stop("release")
-            if kind in job_of:
-                stop(f"{job_of[kind]}-{tid}")
+            if kind in ("merge", "rules"):
+                stop(f"merge-{tid}")
 
         self.background.cancel_all(stop_job)
         getattr(self.runner, "stop_commands", lambda: None)()  # the unnamed ones too (sweeps)

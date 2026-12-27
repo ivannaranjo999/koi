@@ -86,7 +86,7 @@ def render(d: dict, all_rows: bool = False) -> str:
 
 
 def overhead(rep: dict, all_rows: bool = False) -> str:
-    from koi import pipeline_compare, question_stats
+    from koi import pipeline_compare
     from koi.overhead import _na
 
     parts = []
@@ -113,8 +113,7 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
                                              right=list(range(1, len(pc.HEADERS))))))
     o = rep["overlap"]
     facts = [("Parallel overlap", f"{len(o['pairs'])} pair(s) touching the same files, {o['conflicts']} conflict(s), "
-                                  f"{o['resolver_runs']} resolver run(s), {usd(o['resolver_cost'])}"),
-             ("Verify reused", f"{rep.get('verify_saved_min', 0)} min saved")]
+                                  f"{o['resolver_runs']} resolver run(s), {usd(o['resolver_cost'])}")]
     if rep.get("resolver"):
         facts.append(("Resolver, 7 days", f"{usd(rep['resolver']['weekly_cost'])}, "
                                           f"{rep['resolver']['redone_resolutions']} redone"))
@@ -123,8 +122,6 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
         share = _na(None if mo["opus_share"] is None else round(mo["opus_share"] * 100), "{}%")
         facts.append(("Opus share", f"{share} of the cost ({usd(mo['opus_cost'])} of {usd(mo['cost'])})"))
     parts.append(kv(facts))
-    if rep.get("questions"):
-        parts.append(question_stats.line(rep["questions"]))
     if mo and mo["per_model"]:
         parts.append(section("By model", table(["MODEL", "RUNS", "COST", "ESCALATED", "ESCALATED COST"],
                                                [(k, m["runs"], usd(m["cost"]), m["escalated_runs"], usd(m["escalated_cost"]))

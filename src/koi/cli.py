@@ -216,7 +216,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
     "actions": {"action": {"list": "show what agents asked you to do (default)",
                            "show": "one item in full: koi todo show DATA A1, or a gate: koi todo show T-12 G1",
                            "resolve": "mark one done, or say OK: koi todo done T-12 A1 (gate: G1)",
-                           "answer": 'answer a planner question (Q1; --defaults for all) or send a gate (G1) back: koi todo answer T-12 Q1 "text"',
+                           "answer": 'send a gate back with what to change: koi todo answer T-12 G1 "smaller title"',
                            "apply": "write the setting it asks for, then mark it done: koi todo apply T-12 A1"}},
     "service": {"action": {
         "install": "start koi at login (systemd user unit) and start it now",
@@ -287,7 +287,7 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "planned": "plan ready, waiting for a programmer",
         "in_progress": "a programmer or uiux is working, or rework after review or tests",
         "review": "waiting for the reviewer",
-        "testing": "waiting for the tester",
+        "testing": "waiting for the test step of your own workflow",
         "ready_to_merge": "reviewed and tested; you merge the branch",
         "split": "split into children; becomes done when they all are (set by koi)",
         "done": "finished",

@@ -14,8 +14,7 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 
 ## What to go through
 
-- Commands: `koi -p {{name}} config set commands.verify "COMMAND"` (tests that run before every merge) and
-  `koi -p {{name}} config set commands.check "COMMAND"` (the full check; empty means koi picks it).
+- Commands: `koi -p {{name}} config set commands.verify "COMMAND"` (tests that run before every merge).
   If the project has a UI: `runner.app_command` and `runner.app_url`.
 - Gates: who merges and releases (`git.auto_merge`, `git.release`). Leave `git.auto_merge` off unless the human wants
   koi to merge by itself. Without a git remote, propose `koi -p {{name}} config set git.push false`.
@@ -35,8 +34,8 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 - Tools: mention MCP servers and skills only if they matter for this project.
 - Deploys: only if the human asks. koi runs the environments in `commands.deploy` on their computer, with their keys.
   You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
-- Only if the human asks: no setting lists topics agents must always ask about. `planner.questions` says whether the
-  planner's questions hold a ticket; the default workflow has no planner.
+- Only if the human asks: no setting lists topics agents must always ask about. They ask only
+  when a person must decide (money, security, legal, privacy, irreversible or public steps).
 
 {{build}}
 

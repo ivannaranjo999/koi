@@ -10,15 +10,15 @@ def _e(cfg):
     return e
 
 
-def test_escalated_programmer_does_not_escalate_tester(cfg, cost_bias):
+def test_escalated_programmer_does_not_escalate_reviewer(cfg, cost_bias):
     e = _e(cfg)
     t = e.board.create("X", complexity="medium")
     t = e.board.update(t.id, attempts=2, last_failure="boom")
     model, why, esc = e._model_plan(t, "programmer")
     assert model == "opus" and esc and why.startswith("escalated: sonnet → opus after 2 failed attempts (last: boom)")
     t = e.board.update(t.id, attempts=0)  # the stage advanced: failures are per stage
-    model, why, esc = e._model_plan(t, "tester")
-    assert model == "haiku" and not esc and why.startswith("default routing")
+    model, why, esc = e._model_plan(t, "reviewer")
+    assert model == "sonnet" and not esc and why.startswith("default routing")
 
 
 def test_reason_for_routing_and_floor(cfg, cost_bias):
@@ -55,10 +55,10 @@ def test_replan_resets_after_non_quality_failure(cfg):
 def test_learning_ignores_escalated_and_out_of_turns_runs(cfg):
     e = _e(cfg)
     for i in range(6):
-        r = e.store.add_run("T-1", "tester", "opus", complexity="medium", risk="normal", escalated=True)
+        r = e.store.add_run("T-1", "reviewer", "opus", complexity="medium", risk="normal", escalated=True)
         e.store.set_quality(r, 1)
     assert modelstats.scores(e.store) == {}
-    r = e.store.add_run("T-2", "tester", "sonnet")
+    r = e.store.add_run("T-2", "reviewer", "sonnet")
     e.store.update_run(r, status="finished", outcome="max_turns_continue")
     e.store.mark_good("T-2")
     assert e.store.db.execute("SELECT quality FROM runs WHERE id=?", (r,)).fetchone()[0] is None
@@ -67,7 +67,7 @@ def test_learning_ignores_escalated_and_out_of_turns_runs(cfg):
 def test_overhead_models_section(cfg):
     e = _e(cfg)
     a = e.store.add_run("T-1", "programmer", "opus", escalated=True)
-    b = e.store.add_run("T-1", "tester", "sonnet")
+    b = e.store.add_run("T-1", "reviewer", "sonnet")
     e.store.update_run(a, status="finished", cost_usd=3.0)
     e.store.update_run(b, status="finished", cost_usd=1.0)
     m = overhead.report(e.store)["models"]
@@ -202,7 +202,7 @@ def test_last_allowed_attempt_runs_one_tier_up(cfg, cost_bias):
     assert model == "opus" and esc and "last allowed attempt" in why
     t = e.board.create("Y", complexity="small")
     t = e.board.update(t.id, attempts=1)
-    assert e._model_plan(t, "tester")[0] == "sonnet"
+    assert e._model_plan(t, "reviewer")[0] == "sonnet"
 
 
 def test_more_attempts_keep_old_steps_until_last(cfg):
@@ -231,19 +231,19 @@ def _stall(e, t, role, model):
     return e._out_of_turns(t, role, run, type("S", (), {"cost_usd": 0.0})(), out, Path("/nonexistent"), out / "handoff.md")
 
 
-def test_stalled_haiku_tester_next_run_sonnet_and_replan_keeps_floor(cfg):
+def test_stalled_haiku_reviewer_next_run_sonnet_and_replan_keeps_floor(cfg):
     e = _e(cfg)
     t = e.board.create("X", complexity="small")
-    t = e.board.update(t.id, role="tester")
-    assert _stall(e, t, "tester", "haiku") is True
+    t = e.board.update(t.id, role="reviewer")
+    assert _stall(e, t, "reviewer", "haiku") is True
     t = e.board.get(t.id)
-    assert t.meta["min_tiers"]["tester"] == "medium" and not t.meta.get("stalled")
-    model, why, esc = e._model_plan(t, "tester")
+    assert t.meta["min_tiers"]["reviewer"] == "medium" and not t.meta.get("stalled")
+    model, why, esc = e._model_plan(t, "reviewer")
     assert model == "sonnet" and esc and "out of turns without progress" in why
-    e._replan(t, "tester failed 2 times; last: out of turns 2 times without progress")
+    e._replan(t, "reviewer failed 2 times; last: out of turns 2 times without progress")
     t = e.board.get(t.id)
-    assert t.meta["min_tiers"]["tester"] == "medium"
-    assert e.model_for(t, "tester") == "sonnet"
+    assert t.meta["min_tiers"]["reviewer"] == "medium"
+    assert e.model_for(t, "reviewer") == "sonnet"
 
 
 def test_stall_on_top_tier_is_not_escalated(cfg):

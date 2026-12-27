@@ -5,8 +5,8 @@
 /* Full width (T-477): a content column and a side column that collapses below the breakpoint. */
 main{padding:20px 24px;display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 @media (max-width:1100px){main{grid-template-columns:minmax(0,1fr)}}
-.card{background:linear-gradient(180deg,var(--card),var(--card-end));border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--shadow)}
-h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy);margin:0 0 12px;font-weight:600}
+.card{background:var(--card);border-radius:var(--r);padding:16px}
+h2{font-size:var(--fs-xl);line-height:1.2;color:var(--navy);margin:0 0 12px}
 .idea{display:grid;gap:10px}
 .toolpick{display:grid;gap:8px}
 .toolpick label{display:grid;gap:4px}
@@ -34,20 +34,12 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:1.2px;color:var(--navy
 .datapick{margin:8px 0 0}
 .datapick summary{cursor:pointer;font-size:12.5px;min-height:28px}
 .datarow{display:flex;gap:4px 10px;align-items:center;min-height:44px;padding:4px 0}
-.datarow input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:var(--koi)}
+.datarow input[type=checkbox]{flex:none;width:20px;height:20px;accent-color:var(--text)}
 .datatxt{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline}
 .datapick .datarow{padding:0}
-/* planner questions (T-409): in Needs you and in the ticket view */
-.question .qtext{margin:6px 0 8px;font-weight:600;overflow-wrap:anywhere}
-.question .why{margin:0 0 8px}
-.qans{display:flex;gap:8px;flex-wrap:wrap}
-.qans input{flex:1 1 240px;width:auto;min-width:0}
-.qans button{flex:none;min-width:72px;min-height:var(--tap)}
-@media (max-width:700px){.qans input{flex-basis:100%}.qans button{flex:1 1 0}}
-#questionsErr{margin:0 0 8px}#questionsErr:empty{display:none}
-.questions .na{padding:10px 0;border-top:1px solid var(--line)}
-.questions .na:first-child{border-top:0}
-.questions .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+/* a gate inside the ticket view */
+.ingate .na{padding:10px 0}
+.ingate .head{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #needs .howrow{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .gate .what,.deploy .what,.hold .what,.hold .why{overflow-wrap:anywhere}
 .gate .tag,.hold .tag{white-space:normal}
@@ -85,13 +77,14 @@ pre{white-space:pre-wrap;word-break:break-word;background:var(--code);border:1px
 .drawer.open{transform:none;visibility:visible}
 .drawer .hd{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
 .drawer .hd strong{min-width:0;overflow-wrap:anywhere}
+.drawer .hd strong{font-family:var(--serif);font-weight:400;font-size:var(--fs-2xl);line-height:1.2;letter-spacing:-.01em}
 .drawer .hd button{flex:none}
 .drawer .bd{padding:16px 18px;overflow:auto;flex:1}
-details{border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--panel)}
+details{border:1px solid var(--line-soft);border-radius:10px;padding:8px 10px;margin:8px 0;background:var(--panel)}
 summary{cursor:pointer;color:var(--koi2)}
 table{width:100%;border-collapse:collapse;font-size:12.5px}
 td,th{padding:6px 6px;border-bottom:1px solid var(--line-soft);text-align:left}
 th{color:var(--muted);font-weight:500}
-.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--koi);padding:10px 16px;border-radius:12px;z-index:30;box-shadow:var(--shadow);display:none;max-width:90vw}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--card2);border:1px solid var(--line);padding:10px 16px;border-radius:12px;z-index:30;box-shadow:var(--shadow);display:none;max-width:90vw}
 .empty{color:var(--muted);text-align:center;padding:24px 10px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}

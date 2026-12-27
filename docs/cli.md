@@ -34,12 +34,11 @@ tickets go on with plain numbers. Both are found by number: `7`, `T-7` and `T-00
 | `koi logs --list [T-3] [-n N]` | Recent runs (number, ticket, role, status, cost, start), newest first, without a question; default 15 |
 | `koi logs --events [T-3] [-n N]` | Every event koi recorded (time, ticket, kind, whole text), also the internal ones `koi status` leaves out; newest last, default 15. A pacing or budget message that only changes its numbers, and the summary of skipped ideas, come at most once an hour |
 | `koi edit T-3 [-P N] [--kind bug\|feature\|chore] [--title "…"] [--without T-1] [--status S]` | Change a ticket, like the dashboard's ticket actions. The priority changes only while the ticket is backlog or planned. `--status done` closes it; any other status moves it (a workflow's own stage ids work too). Closing it [stops its agent](#closing-or-pausing-a-ticket). `--without T-1` takes T-1 out of what the ticket waits for and merges with. |
-| `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` is how you answer an agent's question; for a planner question with an id (`Q1`) use [`koi todo answer`](#answer-planner-questions). |
+| `koi retry T-3 [--to STAGE] [--note "…"]` | Send a ticket back to work, usually after Needs you. `--note` is how you answer an agent's question. |
 | `koi pause [T-3]` · `koi resume [T-3] [--force]` | Pause or resume a project, or one ticket. Pausing a project starts no new runs and lets the running ones finish; pausing a ticket [stops its agent](#closing-or-pausing-a-ticket). `--force` also ends a usage or budget pause: koi then checks the real Claude usage and pauses again only when it is still too high. |
 | `koi drop T-3 [--reason "…"] [--parts\|--no-parts]` · `koi undrop T-3` | Say that a ticket [will not be done](#dropping-a-ticket), or put it back in Ideas. |
 | `koi todo [-v] [--json]` · `koi todo done T-3 A1` · `koi todo apply T-3 A1 [-y]` | Needs you: [everything that waits for you](#what-koi-todo-lists). For what an agent asked a person to do (`A1`), `done` marks one done; `apply` writes the setting it asks for (after a confirmation), then marks it done. `koi todo show T-3 A1` prints one item in full. Rows of the pseudo ticket `DATA` are data paths for agents ([data](data.md#choosing-later-koi-todo)): `koi todo show DATA A1` lists them numbered, `koi todo apply DATA A1 [--only 1,3]` allows them, `koi todo done DATA A1` skips them for good. Rows of `RULES` are house rules agents propose: `koi todo apply RULES NAME [-y]` accepts one, `koi todo done RULES NAME` dismisses it for good ([house rules](roles.md#house-rules)). |
 | `koi todo show T-3 G1` · `koi todo done T-3 G1` · `koi todo answer T-3 G1 "…"` | An [approval gate](workflow.md#approval-gates): look at it, say OK, or send it back with what to change. See [approval gates](#approval-gates). |
-| `koi todo answer T-3 Q1 "…"` · `koi todo answer T-3 Q1` · `koi todo answer T-3 --defaults` | Answer a planner question: with text, in a prompt (Enter takes the default), or every open question with its default. See [answering planner questions](#answer-planner-questions). |
 
 #### What koi todo lists
 
@@ -56,12 +55,11 @@ The kinds:
 - approval gates (`G1`), see [below](#approval-gates);
 - held tickets: every ticket in Needs you (`needs_human`), with the reason and the command that lets it go on;
 - tickets that depend on a [dropped](#dropping-a-ticket) one, with the command that lets them go on without it;
-- actions for a person (`A1`), and the rows `DEPLOY` (a failed deploy), `TOOLS` (a failed update of the agent tools), `DATA` (data for agents) and `RULES` (a [house rule](roles.md#house-rules) an agent proposes);
-- planner questions (`Q1`), see [below](#answer-planner-questions).
+- actions for a person (`A1`), and the rows `DEPLOY` (a failed deploy), `TOOLS` (a failed update of the agent tools), `DATA` (data for agents) and `RULES` (a [house rule](roles.md#house-rules) an agent proposes).
 
-The command for a held ticket depends on the reason. It is `koi retry T-3 --note "your answer"` when an agent asked something and `koi retry T-3` after a failure (a note is welcome there too). When a retry alone would stop at the same point, the command also removes the cause, for example `koi config set billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own planner question or blocking action shows as that `Q1` or `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
+The command for a held ticket depends on the reason. It is `koi retry T-3 --note "your answer"` when an agent asked something and `koi retry T-3` after a failure (a note is welcome there too). When a retry alone would stop at the same point, the command also removes the cause, for example `koi config set billing.per_ticket_usd 13 && koi retry T-3` for a used-up ticket budget. A ticket held only by its own blocking action shows as that `A1`, not twice. Answered, closed and paused tickets leave the list; a done ticket keeps its open actions, and a paused one its approval gate.
 
-`-v` prints each item in full, with one line on what to do. `--json` prints one list of `{kind, ticket, id, title, text, command, waits, blocks, blocks_tickets, blocks_release, todo, since, why, how, default}`; `kind` is `gate`, `hold`, `dropped`, `question`, `action`, `deploy`, `tools`, `data`, `fetch` or `rule`, and `waits` says whether work is held, `blocks` is the sentence above and `todo` what to do.
+`-v` prints each item in full, with one line on what to do. `--json` prints one list of `{kind, ticket, id, title, text, command, waits, blocks, blocks_tickets, blocks_release, todo, since, why, how}`; `kind` is `gate`, `hold`, `dropped`, `action`, `deploy`, `tools`, `data`, `fetch` or `rule`, and `waits` says whether work is held, `blocks` is the sentence above and `todo` what to do.
 
 `koi status`, `koi digest`, Telegram `/status` and the dashboard's Needs you show the same items with the same count. `koi status` says it in short in its YOU rows (`blocks T-166 +1`, `blocks release +1`, `blocks itself`, `blocks nothing`); failed deploys, data fetches and tool updates stand there as problems and block nothing. Telegram's `/status` lists the first five and the digest the first three, then how many more there are.
 
@@ -70,25 +68,15 @@ The command for a held ticket depends on the reason. It is `koi retry T-3 --note
 A ticket in an approve stage waits for your OK. `koi todo` lists these gates first: ticket, gate id, since when, branch and title. `-v` and `koi todo show T-3 G1` print the checklist, the branch and the paths of the latest screenshots.
 
 - `koi todo done T-3 G1` says OK.
-- `koi todo answer T-3 G1 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`. `--defaults` never answers a gate.
+- `koi todo answer T-3 G1 "make the title smaller"` sends the ticket back to the agent with the text. Without text it asks in a terminal, and otherwise fails with `missing answer`.
 
 A ticket without an open gate, a gate already decided or an older gate id changes nothing (exit 1). `koi done`, `koi edit --status done` and `koi move … done` refuse while a gate is open. See [approval gates](workflow.md#approval-gates).
-
-#### Answer planner questions
-
-`koi todo` lists open [planner questions](workflow.md#planner-questions-and-assumptions) under the actions: ticket, question id, kind, question and default. A question that `waits` holds its ticket until you answer; for one that `goes on`, work has started on the default. `-v` prints each in full, with the time a ticket has been waiting for you.
-
-- `koi todo answer T-3 Q1 "keep it"` stores the answer. A yes/no question takes `y`, `yes`, `n` or `no` (or its exact default).
-- `koi todo answer T-3 Q1` asks in the terminal, with the default in brackets (Enter takes it). Without a terminal or with `--no-input` it fails with `missing answer`.
-- `koi todo answer T-3 --defaults` takes the default of every open question. If one has no default, nothing is stored and koi names it.
-
-An unknown ticket or question, or one already answered, changes nothing (exit 1). The command only stores the answer; a running koi acts on it at its next tick ([what an answer does](workflow.md#planner-questions-and-assumptions)). Questions of finished tickets are not listed, but you can still answer them: a different answer becomes a follow-up ticket.
 
 ### Closing or pausing a ticket
 
 When you close a ticket (`koi edit T-3 --status done`, `koi done T-3`), pause it (`koi pause T-3`) or move it to
 another status koi does not work on (e.g. `needs_human`), the running koi stops what works on that ticket within a
-tick or two: its agent (any AI tool, any runner), its command stage, its full check and its merge tests. The same
+tick or two: its agent (any AI tool, any runner), its command stage and its merge tests. The same
 holds for the dashboard, Telegram and kAI. The answer says so when something was running.
 
 - The work so far is committed to the ticket's branch, its cost is recorded, and no failed attempt counts.
@@ -133,7 +121,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 | Command | What it does |
 |---|---|
 | `koi usage [--full]` | Your subscription windows as bars: used, time passed (the mark `\|` in the bar), pace (used minus passed), `ok` / `slow` / `stop`, and the reset time; a wide terminal also shows how many agents each window allows. `--full` adds Claude's own `/usage` text |
-| `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, the opus runs by cause (escalation, default, learned, fixed, other), merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. It also lists the damage per ticket and per model: reverts, later bugs, lines outside the plan, deleted tests, times sent back ([what counts](roles.md#damage-what-a-change-broke-besides-its-job)). `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. It ends the ticket numbers with a [pipeline comparison](#compare-pipelines) and says [how often the planner asks](#how-often-the-planner-asks). |
+| `koi cost [today\|week\|month] [-a] [--overhead] [--json]` | Spend per role (with the brain's effect on tokens per run), the 10 most expensive tickets (`-a` for all), the 5 most expensive runs, the opus runs by cause (escalation, default, learned, fixed, other), merge conflicts by kind with their cost, an `MCP (estimated)` line, and average tokens per run with and without the brain. It also lists the damage per ticket and per model: reverts, later bugs, lines outside the plan, deleted tests, times sent back ([what counts](roles.md#damage-what-a-change-broke-besides-its-job)). `--overhead` prints the multi-agent overhead report instead: tokens, cache-read share and turns per ticket and stage, turns before the first edit, split against unsplit tickets, the merge verify minutes saved by reusing a koi check, and tickets that ran at the same time on shared files. It ends the ticket numbers with a [pipeline comparison](#compare-pipelines). |
 | `koi models [--role R] [-a] [--json]` | The picks in short: model per role and size (`opus, not sonnet` when it differs from the configured model), thinking effort, why as a short word, success rate and judged runs (from 100 columns also a bar and the average cost), then suggested effort changes with their commands. `-a` shows every table with all rows: the picks with their full reason, then what `models.quality_bias` is expected to cost per week compared with `cost` (model before and after, cost per run and runs per week from the last 30 days; `~` = from runs of other sizes), then the learned scores (judged and total runs, success rate, damage in the good runs, average cost and tokens) and the damage per model; then success, sent-back runs, cost and tokens per thinking effort level with suggested changes; last, for the last 7 days, the newest escalated run per role with its reason and the opus runs by cause. The overhead report is `koi cost --overhead`. | |
 | `koi digest [--mark]` | Digest in [short lines](glance-more.md#telegram): tickets merged since the last digest (default 24 h), unreleased count, cost, what needs you, when koi resumes, what runs first, and a week-usage forecast; `--mark` makes now the start of the next digest. koi also pushes it when it pauses for usage and daily after 08:00 local time. |
 
@@ -144,14 +132,6 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 - A ticket records its `pipeline` (the workflow name, `custom` for a stage list) at its first run and keeps it, also when that name no longer exists. Tickets without the label count as `unlabelled`.
 - Only `done` tickets with a run in the period count, with the cost of all their runs. A split parent and its parts are one ticket, in the parent's pipeline.
 - A revert is a commit on the work branch whose subject starts with `Revert "T-xxx` (what `git revert` writes). If the repo or branch cannot be read, reverts show `n/a`.
-
-#### How often the planner asks
-
-`koi cost --overhead` prints one line such as `Planner questions: asked on 2 of 40 plans (1 waited); re-plans per ticket 0.4 -> 0.2, bounces 0.9 -> 0.6` (`questions` in `--json`).
-
-- The first part counts the planner runs in the period: how many had a question, and how many of those made the ticket wait for you.
-- The averages compare tickets first planned before koi recorded planner questions with those planned since, over all time (`n/a` when there are none). Tickets still in progress count with what happened to them so far, so the second number can still rise.
-- Only the `planner` role counts, not the `default` workflow's builder. Before the first such plan the line says `no plans yet`.
 
 ### System
 
@@ -166,7 +146,7 @@ holds for the dashboard, Telegram and kAI. The answer says so when something was
 | `koi system tool [NAME[,NAME...]]` | Choose the AI tool of new projects and show its login step; without a name it shows the saved choice or asks once ([getting started](getting-started.md#the-ai-tool-of-this-machine)) |
 | `koi system brain maintain` | Brain upkeep without AI: split oversize notes into an index plus sub-notes, archive old Log/Decisions entries, correct the paths of moved files and add unlisted files in the map notes, refresh code outlines, list what needs a person |
 | `koi system issues sync` | Push every ticket to the issue mirror now ([storage](storage.md)) |
-| `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). koi runs it as the full check. |
+| `koi system ci-check [--ref REF] [--python 3.12]` | Replay the repo's CI locally: clean clone, scrubbed env, one run per runtime version (exit 0 ok, 1 failed, 3 install failed, 4 runtime missing). |
 | `koi system uninstall [--purge] [--dry-run]` | Remove koi ([getting started](getting-started.md#uninstall)) |
 
 **Older names still work** and are hidden from help, so scripts keep working: `goal` and `new` (now `idea`,
@@ -183,7 +163,7 @@ The words, symbols and bars are those of [glance.md](glance.md). `koi status` sh
 - the state (`running`, `stopped`, `paused by you`, `paused: week pace until Tue 19:00`), busy agents of all projects (AI agents only, the same list as `NOW`), and how many items wait for you. A word after the agents says why fewer run, unless a usage bar says it; `1/2 1 check` = a check without AI uses the other slot; `koi ls --queue` has the numbers and the setting;
 - problems, each with its command: broken ticket files, failed deploys, tool updates and data fetches, health alerts;
 - usage bars, as in `koi usage`. With API billing: the money of today and this month against its caps. `usage ?` = koi has no reading yet;
-- `NOW` what runs (work without AI by name: `full tests · no AI · 4 min`, short under 100 columns), `YOU` the first 3 items of `koi todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait. `! looping` or `! no output` after a running ticket: [its agent may be stuck](glance.md#words);
+- `NOW` what runs (work without AI by name: `merge tests · no AI · 4 min`, short under 100 columns), `YOU` the first 3 items of `koi todo`, `NEXT` the first tickets in the queue, then one ticket per reason to wait. `! looping` or `! no output` after a running ticket: [its agent may be stuck](glance.md#words);
 - `SPLIT` one line per split idea with work left, closest to finished first: `2 of 3 done`, and `! you: T-75` when a part waits for you (`! you: T-75 +1`: one more does);
 - the open tickets by stage, and `RECENT`: runs that started, ended or failed, merges, releases, deploys, pauses and what needed you. Repeats are one line (`paused x3`).
 

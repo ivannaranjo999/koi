@@ -20,7 +20,6 @@ SECTION_CLASSES = {
     "jobs": config_mod.JobsConfig,
     "code": config_mod.CodeConfig,
     "proof": config_mod.ProofConfig,
-    "planner": config_mod.PlannerConfig,
 }
 
 
@@ -86,7 +85,7 @@ def test_defaults_come_from_the_dataclasses():
         else:
             assert settings.REGISTRY[f.name].default == getattr(g, f.name)
     assert settings.REGISTRY["roles.programmer.max_turns"].default == config_mod.DEFAULT_ROLES["programmer"].max_turns
-    assert settings.REGISTRY["models.routing.tester.large"].default == config_mod._default_routing()["tester"]["large"]
+    assert settings.REGISTRY["models.routing.planner.large"].default == config_mod._default_routing()["planner"]["large"]
     src = Path(settings.__file__).read_text()
     assert "koi-agent:latest" not in src and "24000" not in src  # no duplicated default literals
 
@@ -167,9 +166,9 @@ def test_apply_changes_validates_all_before_writing(demo):
     assert path.read_text() == before
     assert not paths.config_backups_dir().exists()
     settings.apply_changes("project", demo, {"billing.max_parallel": 3, "runner.kind": "local",
-                                             "roles.tester.model": "opus", "git.auto_merge": RESET})
+                                             "roles.reviewer.model": "opus", "git.auto_merge": RESET})
     cfg = config_mod.load(demo)
-    assert (cfg.billing.max_parallel, cfg.runner.kind, cfg.roles["tester"].model) == (3, "local", "opus")
+    assert (cfg.billing.max_parallel, cfg.runner.kind, cfg.roles["reviewer"].model) == (3, "local", "opus")
     assert len(list(paths.config_backups_dir().iterdir())) == 1  # one write for the whole batch
 
 

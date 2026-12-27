@@ -1,26 +1,27 @@
 /* koi.css: the dashboard design system. Tokens first, then base components, motion presets, then the page rules.
-   Fonts: system stack only (no webfont download, works offline on the LAN). Palette notes and checked contrast pairs: brain note "Map - Design System".
+   Fonts: Newsreader and Schibsted Grotesk from koi itself (fonts.css; works offline on the LAN). Palette notes and checked contrast pairs: brain note "Map - Design System".
    Motion rule: scroll-linked and reveal animation is pure CSS, inside @supports (animation-timeline: view()), off under prefers-reduced-motion. */
 :root{
   color-scheme:dark;
-  /* colour: dark = softened navy pond, pastel koi carp (coral/kohaku, gold, cream), jade; ink-black only in shadows */
-  --bg:#24344d; --bg2:#293b57; --card:#2d3f5c; --card-end:#2a3b57; --card2:#34486a; --line:#4f6688; --line-soft:rgba(79,102,136,.55);
-  --text:#f4efe6; --muted:#bcc6d3; --koi:#f2a093; --koi2:#f5e6cc; --koi-ink:#f4a89b; --on-koi:#232a35;
-  --navy:#f5e6cc; --cream:#f5e6cc; --gold:#f0cd8c; --done-text:#b0bac8;
-  --ok:#8fd0b9; --warn:#f0cd8c; --bad:#f7a6ad; --info:#a9caf2; --idle:#cdbcf2; --run:#93d3da;
-  --ok-line:#548f7c; --warn-line:#8f7a50; --bad-line:#94596a; --idle-line:#6d6197;
-  --ok-bg:rgba(143,208,185,.12); --warn-bg:rgba(240,205,140,.12); --bad-bg:rgba(247,166,173,.12); --idle-bg:rgba(205,188,242,.12);
-  --inset:#1f2d44; --inset2:#26374f; --code:#1b283c; --panel:rgba(31,45,68,.55); --panel2:rgba(31,45,68,.35);
-  --hdr-bg:rgba(36,52,77,.82); --nav-text:#f4efe6; --nav-muted:#bcc6d3; --nav-ink:#f4a89b; --nav-line:#4f6688; --nav-btn:#34486a;
-  --nav-ok:#8fd0b9; --nav-warn:#f0cd8c; --nav-bad:#f7a6ad; --nav-panel:rgba(31,45,68,.55); --nav-panel2:rgba(31,45,68,.35);
-  --group-sl:60% 74%;  /* saturation and lightness of the split groups' colours (groups.js) */
-  --edge:rgba(12,16,24,.45); --ripple:rgba(242,160,147,.3);
-  --koi-glow:rgba(242,160,147,.32);
-  --logo-water:#1f2d44; --logo-line:#f5e6cc;
-  --page-bg:radial-gradient(1200px 600px at 20% -10%,#3a5378 0%,var(--bg) 60%);
-  --shadow:0 6px 24px rgba(12,16,24,.3); --shadow-drawer:-20px 0 40px rgba(12,16,24,.45);
-  /* type: system fonts only */
-  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Ubuntu,Cantarell,"Helvetica Neue",Arial,"Liberation Sans","DejaVu Sans",sans-serif;  /* no system-ui: monospace on some Linux desktops */
+  /* colour: night water. Deep teal pond and sheet, pale ink; koi red only for the current place, the stop line, danger and what needs you */
+  --bg:#12292f; --bg2:#152c32; --card:#152c32; --card-end:#152c32; --card2:#1d383f; --line:#2f4c53; --line-soft:rgba(163,186,182,.18);
+  --text:#e8f1ee; --muted:#a3bab6; --koi:#ff8263; --koi2:#e8f1ee; --koi-ink:#ff8263; --on-koi:#12292f;
+  --navy:#e8f1ee; --cream:#f1f6f4; --gold:#e5c07b; --done-text:#a3bab6;
+  --ok:#86cfae; --warn:#e5c07b; --bad:#ff8f74; --info:#96c3ea; --idle:#c6b5ee; --run:#7fd0d6;
+  --ok-line:#4c8a72; --warn-line:#8a7447; --bad-line:#a85c4c; --idle-line:#6f649c;
+  --ok-bg:rgba(134,207,174,.12); --warn-bg:rgba(229,192,123,.12); --bad-bg:rgba(255,130,99,.12); --idle-bg:rgba(198,181,238,.12);
+  --inset:#1d383f; --inset2:#0f2227; --code:#0f2227; --panel:rgba(29,56,63,.55); --panel2:rgba(29,56,63,.35);
+  --hdr-bg:rgba(21,44,50,.86); --nav-text:#e8f1ee; --nav-muted:#a3bab6; --nav-ink:#ff8263; --nav-line:#2f4c53; --nav-btn:#1d383f;
+  --nav-ok:#86cfae; --nav-warn:#e5c07b; --nav-bad:#ff8f74; --nav-panel:rgba(29,56,63,.55); --nav-panel2:rgba(29,56,63,.35);
+  --group-sl:45% 70%;  /* saturation and lightness of the split groups' colours (groups.js) */
+  --edge:rgba(3,20,18,.5); --ripple:rgba(232,241,238,.18);
+  --koi-glow:rgba(255,130,99,.32);
+  --logo-water:#2f4c53; --logo-line:#e8f1ee;
+  --page-bg:var(--bg);
+  --shadow:0 8px 28px -10px rgba(3,20,18,.55); --shadow-drawer:-20px 0 40px rgba(3,20,18,.5);
+  /* type: two fonts served by koi (fonts.css), the system stack behind them */
+  --font:"Schibsted Grotesk",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans",Ubuntu,Cantarell,"Helvetica Neue",Arial,"Liberation Sans","DejaVu Sans",sans-serif;  /* no system-ui: monospace on some Linux desktops */
+  --serif:Newsreader,Georgia,"Noto Serif","DejaVu Serif",serif;
   --mono:ui-monospace,SFMono-Regular,Menlo,monospace;
   --fs-xs:11px; --fs-sm:12px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px; --fs-2xl:26px;
   /* space, radii, layers, touch */
@@ -32,42 +33,42 @@
   --dur-1:.18s; --dur-2:.4s; --dur-3:.8s;
   font-family:var(--font);
 }
-/* light = off-white paper, ink text, coral accent */
+/* light = day water, white-green sheet, dark ink; keep the two copies equal */
 :root[data-theme=light]{
   color-scheme:light;
-  --bg:#faf6ee; --bg2:#fffdf8; --card:#fffdf8; --card-end:#fbf6ec; --card2:#f5ead6; --line:#c9b99c; --line-soft:rgba(120,105,80,.22);
-  --text:#232a35; --muted:#525d6b; --koi:#e8907f; --koi2:#9c4434; --koi-ink:#a8473a; --on-koi:#232a35;
-  --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e; --done-text:#5d6572;
-  --ok:#28705b; --warn:#85601c; --bad:#a83a40; --info:#2c5f99; --idle:#674aa6; --run:#1d6670;
-  --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
-  --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
-  --inset:#fffdf8; --inset2:#f3e8d3; --code:#f5ecdc; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
-  --hdr-bg:rgba(255,253,248,.86); --nav-text:#232a35; --nav-muted:#525d6b; --nav-ink:#a8473a; --nav-line:#c9b99c; --nav-btn:#f5ead6;
-  --nav-ok:#28705b; --nav-warn:#85601c; --nav-bad:#a83a40; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
-  --group-sl:55% 40%;
-  --edge:rgba(35,42,53,.18); --ripple:rgba(232,144,127,.28);
-  --koi-glow:rgba(232,144,127,.35);
-  --logo-water:#24344d; --logo-line:#f5e6cc;
-  --page-bg:radial-gradient(1200px 600px at 20% -10%,#fdf0dc 0%,var(--bg) 62%);
-  --shadow:0 6px 22px rgba(35,42,53,.1); --shadow-drawer:-20px 0 40px rgba(35,42,53,.18);
+  --bg:#cbdcd6; --bg2:#f1f6f4; --card:#f1f6f4; --card-end:#f1f6f4; --card2:#ffffff; --line:#c3d3cd; --line-soft:rgba(69,96,88,.2);
+  --text:#11271f; --muted:#456058; --koi:#c8331a; --koi2:#11271f; --koi-ink:#9c2712; --on-koi:#ffffff;
+  --navy:#11271f; --cream:#f1f6f4; --gold:#8a6200; --done-text:#456058;
+  --ok:#25694f; --warn:#6e4a00; --bad:#9c2712; --info:#1a507a; --idle:#573f8c; --run:#0d5660;
+  --ok-line:#7fb39d; --warn-line:#c5a35c; --bad-line:#d98a7b; --idle-line:#ab9bd6;
+  --ok-bg:rgba(37,105,79,.09); --warn-bg:rgba(138,98,0,.1); --bad-bg:rgba(200,51,26,.08); --idle-bg:rgba(87,63,140,.08);
+  --inset:#ffffff; --inset2:#e1ebe7; --code:#e6efec; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
+  --hdr-bg:rgba(241,246,244,.86); --nav-text:#11271f; --nav-muted:#456058; --nav-ink:#9c2712; --nav-line:#c3d3cd; --nav-btn:#ffffff;
+  --nav-ok:#25694f; --nav-warn:#6e4a00; --nav-bad:#9c2712; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
+  --group-sl:50% 36%;
+  --edge:rgba(6,24,24,.3); --ripple:rgba(17,39,31,.16);
+  --koi-glow:rgba(200,51,26,.3);
+  --logo-water:#11271f; --logo-line:#f1f6f4;
+  --page-bg:var(--bg);
+  --shadow:0 8px 28px -12px rgba(8,35,30,.35); --shadow-drawer:-20px 0 40px rgba(8,35,30,.2);
 }
 @media (prefers-color-scheme:light){
   :root:not([data-theme=dark]){
     color-scheme:light;
-    --bg:#faf6ee; --bg2:#fffdf8; --card:#fffdf8; --card-end:#fbf6ec; --card2:#f5ead6; --line:#c9b99c; --line-soft:rgba(120,105,80,.22);
-    --text:#232a35; --muted:#525d6b; --koi:#e8907f; --koi2:#9c4434; --koi-ink:#a8473a; --on-koi:#232a35;
-    --navy:#2f4566; --cream:#f5e6cc; --gold:#b8862e; --done-text:#5d6572;
-    --ok:#28705b; --warn:#85601c; --bad:#a83a40; --info:#2c5f99; --idle:#674aa6; --run:#1d6670;
-    --ok-line:#86c4ae; --warn-line:#dcbb7a; --bad-line:#e2a0a4; --idle-line:#b9a6e0;
-    --ok-bg:rgba(47,127,104,.08); --warn-bg:rgba(184,134,46,.12); --bad-bg:rgba(168,58,64,.07); --idle-bg:rgba(103,74,166,.07);
-    --inset:#fffdf8; --inset2:#f3e8d3; --code:#f5ecdc; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
-    --hdr-bg:rgba(255,253,248,.86); --nav-text:#232a35; --nav-muted:#525d6b; --nav-ink:#a8473a; --nav-line:#c9b99c; --nav-btn:#f5ead6;
-    --nav-ok:#28705b; --nav-warn:#85601c; --nav-bad:#a83a40; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
-    --group-sl:55% 40%;
-    --edge:rgba(35,42,53,.18); --ripple:rgba(232,144,127,.28);
-    --koi-glow:rgba(232,144,127,.35);
-    --logo-water:#24344d; --logo-line:#f5e6cc;
-    --page-bg:radial-gradient(1200px 600px at 20% -10%,#fdf0dc 0%,var(--bg) 62%);
-    --shadow:0 6px 22px rgba(35,42,53,.1); --shadow-drawer:-20px 0 40px rgba(35,42,53,.18);
+    --bg:#cbdcd6; --bg2:#f1f6f4; --card:#f1f6f4; --card-end:#f1f6f4; --card2:#ffffff; --line:#c3d3cd; --line-soft:rgba(69,96,88,.2);
+    --text:#11271f; --muted:#456058; --koi:#c8331a; --koi2:#11271f; --koi-ink:#9c2712; --on-koi:#ffffff;
+    --navy:#11271f; --cream:#f1f6f4; --gold:#8a6200; --done-text:#456058;
+    --ok:#25694f; --warn:#6e4a00; --bad:#9c2712; --info:#1a507a; --idle:#573f8c; --run:#0d5660;
+    --ok-line:#7fb39d; --warn-line:#c5a35c; --bad-line:#d98a7b; --idle-line:#ab9bd6;
+    --ok-bg:rgba(37,105,79,.09); --warn-bg:rgba(138,98,0,.1); --bad-bg:rgba(200,51,26,.08); --idle-bg:rgba(87,63,140,.08);
+    --inset:#ffffff; --inset2:#e1ebe7; --code:#e6efec; --panel:rgba(255,255,255,.6); --panel2:rgba(255,255,255,.4);
+    --hdr-bg:rgba(241,246,244,.86); --nav-text:#11271f; --nav-muted:#456058; --nav-ink:#9c2712; --nav-line:#c3d3cd; --nav-btn:#ffffff;
+    --nav-ok:#25694f; --nav-warn:#6e4a00; --nav-bad:#9c2712; --nav-panel:rgba(255,255,255,.6); --nav-panel2:rgba(255,255,255,.4);
+    --group-sl:50% 36%;
+    --edge:rgba(6,24,24,.3); --ripple:rgba(17,39,31,.16);
+    --koi-glow:rgba(200,51,26,.3);
+    --logo-water:#11271f; --logo-line:#f1f6f4;
+    --page-bg:var(--bg);
+    --shadow:0 8px 28px -12px rgba(8,35,30,.35); --shadow-drawer:-20px 0 40px rgba(8,35,30,.2);
   }
 }

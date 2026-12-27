@@ -31,7 +31,7 @@ LANES: dict[str, tuple[str, str]] = {
     "planned": ("Ready", "planned, waiting for a free agent slot"),
     "in_progress": ("Building", "the programmer is working on it"),
     "review": ("Review", "the reviewer checks the change"),
-    "testing": ("Testing", "the tester runs the checks"),
+    "testing": ("Testing", "the change is tested"),
     "approve": ("Your OK", "waits for your OK"),
     "ready_to_merge": ("Merging", "the change is merged into the work branch"),
     "split": ("Split", "split into smaller tickets; done when they all are"),
@@ -77,6 +77,13 @@ class Stage:
     def writes_code(self) -> bool:
         return self.kind == "agent" and bool(self.roles) and self.roles[0] in BUILD_ROLES
 
+    @property
+    def asks_about(self) -> str:
+        """Which tickets an approve stage asks a person about, in words (the rule: `ui_work.is_design`)."""
+        if self.when == "design":
+            return "design work (uiux tickets, and tickets their agent marked as a design change)"
+        return "every ticket"
+
 
 @dataclass
 class Workflow:
@@ -121,21 +128,20 @@ def default_workflow() -> Workflow:
 
 
 def _standard() -> Workflow:
-    """A planner, a programmer, a reviewer and a tester in turn. Not a preset: only `Engine._stage` uses it, until
-    the built-in planner, programmer and tester are gone too (T-540, parts 05, 07 and 08)."""
+    """A planner, a programmer and a reviewer in turn. Not a preset: only `Engine._stage` uses it, until the
+    built-in planner and programmer are gone too (T-540, parts 07 and 08)."""
     return Workflow([
         _s("backlog", "Ideas", "agent", ["planner"], "planned"),
         _s("planned", "Ready", "automatic", [], "in_progress"),
         _s("in_progress", "Building", "agent", ["programmer"], "review"),
-        _s("review", "Review", "agent", ["reviewer"], "testing", "in_progress"),
-        _s("testing", "Testing", "agent", ["tester"], "ready_to_merge", "in_progress"),
+        _s("review", "Review", "agent", ["reviewer"], "ready_to_merge", "in_progress"),
         _s("ready_to_merge", "Merging", "human", [], END, "in_progress"),
         _s(END, "Done", "automatic", [], END),
     ], "standard")
 
 
 def _design() -> Workflow:
-    """`default`, and design work (a uiux ticket, or one with screenshots) waits for a person's OK before it merges."""
+    """`default`, and design work (`ui_work.is_design`) waits for a person's OK before it merges."""
     wf = default_workflow()
     i = wf.ids.index("review")
     wf.stages[i].on_pass = "approve"

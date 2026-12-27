@@ -6,13 +6,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from koi import activities, gates, glance, queue_places, run_warnings
+from koi import activities, gates, glance, needs, queue_places, run_warnings, times
 from koi.textfmt import clip
 
 WIDE = 100  # from this many columns on, the tables of docs/glance.md have their wide layout
 _STAGE = {"in_progress": "building", "ready_to_merge": "merge", "needs_human": "-", "paused": "-", "done": "-", "dropped": "-"}
-_NOW_CODES = ("merge_check", "check_running")  # wait codes of work that runs right now
-_NOW_STAGES = {"landing": "merging", "merging": "merging", "checking": "checking", "merge_check": "verifying"}
+_NOW_CODES = ("merge_check",)  # wait codes of work that runs right now
+_NOW_STAGES = {"landing": "merging", "merging": "merging", "merge_check": "verifying"}
 
 
 @dataclass(frozen=True)
@@ -83,3 +83,14 @@ def of(snap: dict | None, tickets, alive: bool = True, warned: dict[str, dict] |
         elif t.status == "needs_human":
             notes[t.id] = Note("you", "you")
     return notes
+
+
+def with_waits(notes: dict[str, str], tickets) -> dict[str, str]:
+    """`notes` of `koi ls --json` (ticket id -> sentence) where a ticket held for an answer or an OK says so, unless
+    an agent runs on it."""
+    def wait(t) -> str:
+        since = needs.answer_since(t)  # the host's local time already
+        return f"waits for your answer since {since}" if since else times.localize(gates.wait_note(t))
+
+    waits = {t.id: note for t in tickets if not notes.get(t.id, "").startswith("running") and (note := wait(t))}
+    return {**notes, **waits}

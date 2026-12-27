@@ -2,6 +2,13 @@
 
 A local web page to send ideas, answer koi and see the results.
 
+## Look
+
+Headings are set in Newsreader, everything else in Schibsted Grotesk. koi serves both fonts itself, so nothing is loaded from
+outside; characters they lack (such as "≥" or "✓") come from the system font. The colours are pale water by day and deep
+water by night; koi follows the system setting until you press the theme button. Koi red marks the current place, urgent
+tickets, danger and what needs you. The pairing page looks the same.
+
 ## Open it
 
 `koi up` starts it in Docker on **http://localhost:7777**, and `koi down` stops it. `koi dash` starts it on its own,
@@ -28,7 +35,7 @@ Home answers "what do I need to do?".
 
 | Card in Needs you | What you do |
 |---|---|
-| Question | Answer it, or **Use default**. A question that *goes on with the default* holds nothing up. An answer cannot be changed later |
+| Question | An agent asks something only you can decide. Write your answer and press **Answer**: the ticket goes on with it |
 | Your OK | Look at the pictures, then **Approve**, or write what to change and press **Answer** |
 | Stuck | **Retry**, with a note if something should change. When a retry alone cannot help, the card shows the command to run |
 | Step for you | Do the step, then **Done**. **Apply** writes the setting for you |
@@ -60,7 +67,7 @@ A click (or Enter) on a card opens its live feed; **Stop** and **Restart** are t
 **Board** shows what koi is doing and why, in three tabs:
 
 - **Board**: one column per stage, sorted by priority. A green badge is a running agent, a blue one
-  work without AI and its time (`full tests · no AI · 4 min`); a card that waits says for what (`waiting · paced`,
+  work without AI and its time (`merge tests · no AI · 4 min`); a card that waits says for what (`waiting · paced`,
   `waiting for a free slot`), with the full reason in the ticket view. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
   When the columns do not fit, swipe sideways on the touchpad or use shift+wheel anywhere over the board.
   **Done** holds the finished and the dropped tickets, the last closed first; the number counts both. More load as you

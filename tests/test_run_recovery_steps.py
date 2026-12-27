@@ -47,7 +47,7 @@ CASES = {
     "failed, attempts used up": ("programmer", _agent(status="failed"), {"attempts": 9}),
     "asks a person": ("programmer", _agent(status="needs_human", human_only=True, questions=["Pay?"]), {}),
     "plan": ("planner", _agent(investigation="found it"), {"status": "backlog"}),
-    "plan with a question": ("planner", _agent(questions=["Which one?"]), {"status": "backlog"}),
+    "plan with a question": ("planner", _agent(status="needs_human", questions=["Which one?"]), {"status": "backlog"}),
     "split": ("planner", _agent(PARTS), {"status": "backlog", "priority": 3}),
     "build": ("builder", _agent(PARTS), {**FLOOR, "status": "in_progress"}),
     "build that splits": ("builder", _agent(PARTS, "found it"), STARTED),
@@ -55,7 +55,6 @@ CASES = {
     "approved": ("reviewer", _agent(verdict="approve"), FLOOR),
     "rejected, bounces used up": ("reviewer", _agent(verdict="changes_requested"), {"bounces": 9}),
     "rejected, loops used up": ("reviewer", _agent(verdict="changes_requested"), LOOP),
-    "tested, full check": ("tester", _agent(verdict="pass"), {"status": "testing"}),
     "closed by a person": ("programmer", _agent(), {}),
     "AI service outage": ("programmer", _down, {}),
 }
@@ -149,20 +148,17 @@ def _both(tmp_path, one):
 @pytest.mark.parametrize("name", CASES)
 def test_nothing_twice_and_nothing_lost(project, tmp_path, monkeypatch, name):
     role, agent, fields = CASES[name]
-    monkeypatch.setattr(Engine, "resume_checks", lambda self: None)  # the check itself runs on a thread
 
     def one(folder, kill):
         cfg = project(folder)
         if name == "coding, solo lane":
             cfg.lane.solo, cfg.lane.solo_review = True, "never"
-        if name == "tested, full check":
-            cfg.git.check_command = "true"
         if fields is LOOP:
             stage = cfg.workflow.get("review")
             stage.on_fail, stage.max_loops = "backlog", 1
         e = make_engine(cfg, happy_agent)
         t = _planned(e)
-        if role in ("reviewer", "tester"):  # they look at a branch
+        if role == "reviewer":  # it looks at a branch
             e.start_run(t, "programmer")
             e.check_runs()
         e.board.update(t.id, **fields)

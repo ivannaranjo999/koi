@@ -24,6 +24,7 @@ def ticket(title="Job", goal="Do it", **meta):
 @pytest.mark.parametrize("meta", [
     {"role": "uiux"},
     {"role": "programmer", "then_roles": ["uiux"]},
+    {"role": "programmer", "design": True, "touches": ["src/app.py"]},
     {"role": "builder", "touches": ["src/app.py", "web/static/css/board.css"]},
     {"touches": ["src/Button.TSX"]},
     {"touches": ["web/static/css/*"]},

@@ -19,7 +19,6 @@ BUG_ROLES = ("planner", "builder")
 def default_table() -> dict[str, dict[str, str]]:
     """role -> ticket size (or `bug`) -> level."""
     table = {role: {"small": "low", "medium": DEFAULT, "large": DEFAULT} for role in ROLES}
-    table["tester"] = dict.fromkeys(SIZES, "low")
     table["resolver"] = dict.fromkeys(SIZES, DEFAULT)  # a conflict is not easier because the ticket is small
     table["architect"] = dict.fromkeys(SIZES, DEFAULT)  # it judges the whole code, whatever the ticket's size
     for role in BUG_ROLES:  # planning large ideas and finding root causes

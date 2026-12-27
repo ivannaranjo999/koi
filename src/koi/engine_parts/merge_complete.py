@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import datetime as dt
-import json
 import shutil
 import time
 from pathlib import Path
 
-from koi import check_reuse, gitops, push_text, ticket_ids
+from koi import gitops, push_text, ticket_ids
 from koi.board import Ticket
 from koi.engine_parts.common import BUILD_ROLES
 
@@ -17,55 +16,9 @@ MERGE_TIMEOUTS = 3  # test runs of one merge that may time out before a human lo
 
 
 class MergeCompleteMixin:
-    def _verify_saved_s(self) -> float:
-        """Median seconds of the last 5 verifies that ran (earlier merge decisions); 0 when none."""
-        import statistics
-        durs: list[float] = []
-        try:
-            for d in self.store.decisions(None, 300):
-                data = d.get("data") or {}
-                if d.get("kind") != "merge" or data.get("verify") != "ran":
-                    continue
-                v = (data.get("timings") or {}).get("verify")
-                if isinstance(v, (int, float)):
-                    durs.append(float(v))
-                if len(durs) >= 5:
-                    break
-        except Exception:  # noqa: BLE001 - a statistic must not stop a merge
-            return 0.0
-        return round(statistics.median(durs), 1) if durs else 0.0
-
-    def _reusable_check(self, members: list[Ticket], ws: Path, base: str) -> int:
-        """The number of the koi check whose result covers this merge onto `base`, else 0. One ticket,
-        the verify command is the command that ran (or one the CI check ran green: `covers`), and either the merged
-        tree (computed here, by koi) is the tree that passed, or `check_reuse.still_valid` says the check still
-        counts for this branch tip and base. Anything else verifies again."""
-        g = self.cfg.git
-        if len(members) != 1 or not g.verify_command or self._hotfix_lane(members[0]):
-            return 0
-        try:
-            rec = json.loads(self.store.get(f"check_result:{members[0].id}") or "null")
-            vc = g.verify_command.strip()
-            if not rec:
-                return 0
-            if rec.get("tree") != gitops.tree_id(ws, "HEAD") and not check_reuse.still_valid(
-                    self.cfg.repo, rec, gitops.git("rev-parse", "HEAD^2", cwd=ws), base):  # HEAD^2: the branch tip
-                return 0
-            if rec.get("cmd") != vc and vc not in (rec.get("covers") or []):
-                return 0
-            return int(rec.get("n") or 0)
-        except (ValueError, TypeError, gitops.GitError):
-            return 0
-
-    def _base_moved(self, t: Ticket, members: list[Ticket], ws: Path, old: str, new: str) -> bool:
-        """Somebody pushed while the merge was tested green: start over. The result is kept as a check result, so the
-        tests run again only when the new commits touch the same files."""
+    def _base_moved(self, t: Ticket, old: str, new: str) -> bool:
+        """Somebody pushed while the merge was tested green: start over, tests included."""
         self.store.event("merge", f"base moved ({old[:8]} -> {new[:8]}): merging again", t.id)
-        if len(members) == 1 and self.cfg.git.verify_command:
-            self.store.set(f"check_result:{members[0].id}", json.dumps({
-                "tree": gitops.tree_id(ws), "sha": gitops.git("rev-parse", "HEAD^2", cwd=ws), "base": old,
-                "cmd": self.cfg.git.verify_command.strip(), "n": int(self.store.get("check_seq") or 0) + 1}))
-            self.store.set("check_seq", str(int(self.store.get("check_seq") or 0) + 1))
         return self.merge(t)
 
     def _merge_timed_out(self, t: Ticket) -> None:
@@ -82,9 +35,9 @@ class MergeCompleteMixin:
                              "(limits.verify_cpus)")
 
     def _complete_merge(self, t: Ticket, members: list[Ticket], ws: Path, remote: str | None, ctx: dict, code: int,
-                        output: str, reused: int = 0) -> bool:
+                        output: str) -> bool:
         """The merge in ws was tested (`code`/`output`; `ctx`: info = its commit, base, timings): land it, or say who
-        fixes it. When the base moved meanwhile the merge starts over; `_reusable_check` may keep the test result."""
+        fixes it. When the base moved meanwhile the merge starts over."""
         g, repo = self.cfg.git, self.cfg.repo
         info, grouped = ctx["info"], len(members) > 1
         if code != 0 and self._infra_command(code, output, t.id):
@@ -115,7 +68,7 @@ class MergeCompleteMixin:
                 self._bounce(self.board.get(members[-1].id), why)
             return False
         if (now := self._base_sha()) and now != ctx["base"]:
-            return self._base_moved(t, members, ws, ctx["base"], now)
+            return self._base_moved(t, ctx["base"], now)
         p0 = time.monotonic()
         self._landing = t.id
         try:
@@ -127,16 +80,14 @@ class MergeCompleteMixin:
             now = self._base_sha()
             if not now or now == ctx["base"]:
                 raise
-            return self._base_moved(t, members, ws, ctx["base"], now)
+            return self._base_moved(t, ctx["base"], now)
         finally:
             self._landing = None
         timings = {**ctx["timings"], "push": time.monotonic() - p0}
         timings = {k: round(v, 1) for k, v in timings.items()}
         extra_data: dict = {"timings": timings}
         if g.verify_command:
-            extra_data["verify"] = "reused" if reused else "ran"
-            if reused:
-                extra_data["saved_s"] = self._verify_saved_s()
+            extra_data["verify"] = "ran"
         ids = [m.id for m in members]
         for m in members:
             solved_by = self.store.get(f"resolution:{m.id}")
@@ -152,13 +103,8 @@ class MergeCompleteMixin:
             self._unpark_merge(m.id)
             self.board.update(m.id, status="done", merged=info[:12], **extra,
                               log=f"merged into {g.work_branch} ({info[:12]}{together}{while_})")
-            if reused:
-                self.store.event("check", f"verify reused from koi check {reused}", m.id)
-            self.store.set(f"check_result:{m.id}", None)
-            self._decide("merge", "merged", (f"verify reused from koi check {reused}, " if reused else "checks passed, ")
-                         + f"merged into {g.work_branch}{together}", m.id,
-                         {"sha": info[:12], "conflict": solved_by or "none",
-                          **({"verify_reused": reused} if reused else {}), **extra_data})
+            self._decide("merge", "merged", f"checks passed, merged into {g.work_branch}{together}", m.id,
+                         {"sha": info[:12], "conflict": solved_by or "none", **extra_data})
             if (why := self._blocking_why(m.id)):
                 self._needs_human(self.board.get(m.id), why, return_to="done")
         short = push_text.merged(ids, sum(self.store.cost_for_ticket(i) for i in ids))

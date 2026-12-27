@@ -51,7 +51,6 @@ def test_stage_fallback_finds_a_stage_for_every_built_in_role(cfg):
     t = e.board.create("Job")
     e.board.update(t.id, status="needs_human")
     for role, stage, on_pass in (("builder", "backlog", "review"), ("reviewer", "review", "ready_to_merge"),
-                                 ("planner", "backlog", "planned"), ("programmer", "in_progress", "review"),
-                                 ("tester", "testing", "ready_to_merge")):
+                                 ("planner", "backlog", "planned"), ("programmer", "in_progress", "review")):
         found = e._stage(e.board.get(t.id), role)
         assert (found.id, found.on_pass) == (stage, on_pass)

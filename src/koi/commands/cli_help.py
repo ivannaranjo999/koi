@@ -24,7 +24,7 @@ SECTIONS: list[tuple[str, list[tuple[str, str]]]] = [
         ("pause", "Pause koi, or one ticket"),
         ("resume", "Resume koi, or one ticket"),
         ("drop", "Say that a ticket will not be done (undrop: take it back)"),
-        ("todo", "What agents asked you: things to do (done) and questions (answer)"),
+        ("todo", "What waits for you: steps to do (done), work to OK (done, answer)"),
     ]),
     ("Management commands", [
         ("project", "Projects: ls, new, add"),

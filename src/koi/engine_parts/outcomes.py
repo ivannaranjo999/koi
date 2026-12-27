@@ -1,4 +1,4 @@
-"""Stage outcomes of Engine: what happens after the planner, coder, reviewer, tester and custom stages."""
+"""Stage outcomes of Engine: what happens after the planner, coder, reviewer and custom stages."""
 
 from __future__ import annotations
 
@@ -184,7 +184,7 @@ class OutcomesMixin:
         idx = names.index(used) if used in names else None
         if idx is None or idx >= len(TIERS) - 1:
             return None
-        if str(t.meta.get("model") or "auto") != "auto" or self.cfg.roles[role].model != "auto":
+        if str(t.meta.get("model") or "auto") != "auto" or self._role_cfg(role).model != "auto":
             return None
         floors = dict(t.meta.get("min_tiers") or {})
         floors[role] = TIERS[idx + 1]
@@ -196,6 +196,8 @@ class OutcomesMixin:
         role = role or t.role
         if t.meta.get("continuations"):
             self.board.update(t.id, continuations=0)
+        if result.get("design") is True and not t.meta.get("design"):  # never taken back: it only adds a question
+            self.board.update(t.id, design=True, log=f"{role}: marked as a design change")
         branch = t.meta.get("branch")
         if not branch or not gitops.ref_exists(self.cfg.repo, f"refs/heads/{branch}"):
             self._fail(t, role, "no branch with commits was produced")
@@ -263,14 +265,6 @@ class OutcomesMixin:
             if broken := house_rules.violated(result.get("house_rules"), house_rules.load(self.cfg)[0]):
                 kind, why = "code", f"{why} (house rule: {', '.join(broken)})"
             self._reject(t, "reviewer", why, kind=kind)
-
-    def _after_tester(self, t: Ticket, result: dict, workdir: Path) -> None:
-        if result.get("verdict") == "pass":
-            if not self._once("check", lambda: self._start_check(t)):
-                self._pass(t, "tester", "tester: passed")
-        else:
-            self._judge(t.id, "reviewer", 0)  # the reviewer approved what the tester then rejected
-            self._reject(t, "tester", "tests failed")
 
     def _after_custom(self, t: Ticket, result: dict, stage: Stage) -> None:
         """A run of a role without built-in result handling: `verdict` approve/pass (or none) passes, else fails."""

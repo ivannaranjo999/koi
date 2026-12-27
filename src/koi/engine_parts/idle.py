@@ -36,7 +36,7 @@ class IdleMixin:
 
     def _scan_outcomes(self) -> None:
         """Every tick, paused or not: refresh the routine-outcome alerts (T-305) in the stored health scan so
-        `koi status` and the dashboard show "full check not running: <why>" without waiting for the paused-only
+        `koi status` and the dashboard show them without waiting for the paused-only
         doctor scan. Store reads only (no doctor, no docker). Doctor alerts already stored are kept. A new alert
         files a koi-repo ticket. Never raises."""
         try:

@@ -4,47 +4,13 @@ from __future__ import annotations
 
 import datetime as dt
 import json
-import time
 
-from koi import glance, limit_reasons, merge_queue, ticket_ids
+from koi import glance, merge_queue, ticket_ids
 from koi import queue as queue_mod
 from koi.workflow import END
 
 
 class QueueStateMixin:
-    def _check_holds(self) -> None:
-        """Why each ticket with a pending full check waits: its check runs, or what keeps it from starting."""
-        cap = max(1, int(self.cfg.limits.max_checks or 1))
-        for t in self.board.tickets():
-            raw = self.store.get(f"check:{t.id}")
-            if not raw:
-                continue
-            if t.id in self._checks:
-                self._hold("check_running", "the full check is running; the ticket moves on when it ends",
-                           t.id, clears_when="when the check finishes")
-            elif self._runner_gate_closed():
-                self._hold("docker_gate", "Docker is not working: no full check can start", t.id,
-                           clears_when="when Docker answers again")
-            elif self._check_after(raw) > time.time():
-                self._hold("check_retry", "its full check could not finish; koi runs it again in a moment", t.id,
-                           clears_when="when the short wait after the last try is over")
-            elif len(self._checks) >= cap:
-                self._hold("check_slot", tid=t.id,
-                           **limit_reasons.reason("check_slot", len(self._checks), cap, who=self._checks))
-            elif files := self._check_blocked_by(t):
-                self._hold("check_lane", f"its full check waits for {', '.join(files)}: both change the same files",
-                           t.id, clears_when="when that merge or check ends", data={"waits_for": files})
-            else:
-                self._hold("check_waiting", "waits for the full check", t.id,  # `_merge_line` adds its number
-                           clears_when="when its turn comes")
-
-    @staticmethod
-    def _check_after(raw: str) -> float:
-        try:
-            return float(json.loads(raw).get("after") or 0)
-        except (ValueError, TypeError, AttributeError):
-            return 0.0
-
     def _merge_holds(self) -> None:
         """Say why every ready_to_merge ticket is still not merged (blocks="merge"), and why the release waits
         (blocks="release"). Read-only: derived from the state the merge path leaves behind; decisions unchanged."""
@@ -59,7 +25,7 @@ class QueueStateMixin:
             if not t.meta.get("branch"):
                 hold("no_branch", "ready to merge but it has no branch", "a person fixes the ticket")
                 continue
-            todo, waiting = self.ship_state(t)
+            waiting = self.ship_state(t)[1]
             if t.id in in_check:
                 hold("merge_check", "its merge is prepared and being verified in the background",
                      "the verify command ends")
@@ -76,9 +42,6 @@ class QueueStateMixin:
                 hold("auto_merge_off", "git.auto_merge is off: needs you to merge it", "you merge the branch")
             elif self._runner_gate_closed():
                 hold("docker_gate", "Docker is not working: no merge can start", "Docker works again")
-            elif t.id in self._lane_held and (checking := self._merge_blocked_by(todo or [t])):
-                hold("merge_lane", f"waits for the full check of {', '.join(checking)}: both change the same files",
-                     "when that check ends", {"checks": checking})
             elif self._landing:
                 hold("merge_lane", f"one lane: {self._landing} is landing", f"{self._landing} has landed",
                      {"waits_for": [str(self._landing)]})
@@ -109,32 +72,22 @@ class QueueStateMixin:
             pass
 
     def _merge_line(self, tickets: list) -> list[dict]:
-        """The merge queue for display: every ready merge and pending full check, in order, with its recorded reason.
-        No git merge is tried here, so only a merge that is already parked counts as conflicted."""
+        """The merge queue for display: every ready merge, in order, with its recorded reason. No git merge is tried
+        here, so only a merge that is already parked counts as conflicted."""
         merging = {m for c in self._merges.values() for m in c["members"]} | set(self._merges)
-        items, unnumbered = [], {}
+        items = []
         for t in tickets:
-            ready = t.status == "ready_to_merge"
-            if not ready and not (t.status == "testing" and self.store.get(f"check:{t.id}")):
+            if t.status != "ready_to_merge":
                 continue
-            stage = merge_queue.stage(t.id, ready, self._landing, merging, self._checks)
-            r = next((r for r in self.reasons.all() if t.id in r.tickets and (r.blocks == "merge") == ready), None)
-            blocked = []
-            if stage == "waiting_check":  # also while the reason is another one, e.g. no free slot
-                blocked = self._check_blocked_by(t)
-            elif stage == "waiting_merge" and r:
-                blocked = merge_queue.blocked_by(r.data)
-            if r and r.code == "check_waiting":
-                unnumbered[t.id] = r
+            stage = merge_queue.stage(t.id, self._landing, merging)
+            r = next((r for r in self.reasons.all() if t.id in r.tickets and r.blocks == "merge"), None)
             items.append({"id": t.id, "title": t.title, "stage": stage, "text": r.text if r else "",
-                          "blocked_by": blocked,
-                          "rank": merge_queue.merge_rank(t, self._hotfix_lane(t), ready and t.id in self._parked_merge,
-                                                         ready and self._resolver_budget_spent(t.id))})
+                          "blocked_by": merge_queue.blocked_by(r.data) if r and stage == "waiting_merge" else [],
+                          "rank": merge_queue.merge_rank(t, self._hotfix_lane(t), t.id in self._parked_merge,
+                                                         self._resolver_budget_spent(t.id))})
         line = merge_queue.build(items)
         for e in line:
             e["short"] = glance.line_word(e["stage"], e["blocked_by"])
-            if (r := unnumbered.get(e["id"])):
-                e["text"] = r.text = merge_queue.waiting_text(e["pos"])
         return line
 
     def save_queue_snapshot(self) -> None:
@@ -143,7 +96,6 @@ class QueueStateMixin:
         try:
             self._merge_holds()
             tickets = self.board.tickets()
-            line = self._merge_line(tickets)  # before the snapshot: it numbers the `check_waiting` reasons
             until = None
             try:
                 until = self.paused_until()
@@ -157,7 +109,7 @@ class QueueStateMixin:
                  "changes_at": until.isoformat() if until and until > dt.datetime.now(dt.timezone.utc) else None,
                  "statuses": [s.id for s in self.cfg.workflow.stages if s.id != END],
                  "active": self.active})
-            snap["merge_queue"] = line
+            snap["merge_queue"] = self._merge_line(tickets)
             self.store.set("queue", json.dumps(snap))
             self._shows_queue = True
         except Exception as e:

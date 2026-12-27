@@ -198,10 +198,7 @@ class RunsMixin:
         if t.meta.get("infra_failures"):
             self.board.update(t.id, infra_failures=0)
         self._record_extras(run, t, result)
-        if (role == "planner" and (ok or result.get("status") == "needs_human")
-                and self._planner_questions(t, result)):
-            pass  # the ticket waits for an answer, or goes on with the planner's defaults
-        elif result.get("status") == "needs_human":
+        if result.get("status") == "needs_human":
             qs = result.get("questions") or []
             why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
             if role in PLAN_ROLES or result.get("human_only"):
@@ -225,8 +222,6 @@ class RunsMixin:
                 self._after_architect(t, result, workdir, run["id"])
             elif role == "reviewer":
                 self._after_reviewer(t, result, workdir)
-            elif role == "tester":
-                self._after_tester(t, result, workdir)
             else:
                 self._after_custom(t, result, stage)
 

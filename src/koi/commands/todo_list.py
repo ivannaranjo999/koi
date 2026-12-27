@@ -5,7 +5,7 @@ import json
 import sys
 
 from koi import needs, textfmt, times
-from koi.commands import answers_cmd, gate_todo
+from koi.commands import gate_todo
 
 
 def show(cfg, items: list[needs.Need], args) -> int:
@@ -18,8 +18,7 @@ def show(cfg, items: list[needs.Need], args) -> int:
     verbose = getattr(args, "verbose", False)
     parts = [([n for n in items if n.kind == "gate"], lambda rows: gate_todo.show_open(cfg, rows, verbose)),
              ([n for n in items if n.kind in ("hold", "dropped")], lambda rows: _show_holds(rows, verbose)),
-             ([n for n in items if n.kind not in ("gate", "hold", "dropped", "question")], lambda rows: _show_actions(rows, verbose)),
-             ([n for n in items if n.kind == "question"], lambda rows: answers_cmd.show_open(rows, verbose))]
+             ([n for n in items if n.kind not in ("gate", "hold", "dropped")], lambda rows: _show_actions(rows, verbose))]
     first = True
     for rows, show in parts:
         if not rows:

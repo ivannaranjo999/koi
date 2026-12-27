@@ -10,7 +10,7 @@ import pytest
 HTML = page_source()
 START = HTML.index("function cleanTicketText")
 BLOCK = HTML[START:HTML.index("// Only http(s) becomes a link", START)]
-OPEN = HTML[HTML.index("// ---- Ticket view"):HTML.index("// --- questions.js ---")]
+OPEN = HTML[HTML.index("// ---- Ticket view"):HTML.index("// --- gates.js ---")]
 
 TEXT = "---\nid: T-1\nbranch: null\npr: null\nreturn_to: ~\nlast_failure: ''\ndepends_on: []\nstatus: planned\nnote: 'a\n  null'\n---\n\n## Goal\nbranch: null stays in the body\n"
 

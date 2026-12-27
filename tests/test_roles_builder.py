@@ -15,6 +15,11 @@ def test_builder_prompt_loads_with_common():
     assert "At 80%" in text
 
 
+def test_coding_prompts_say_when_to_mark_a_design_change():
+    for role in ("builder", "programmer"):
+        assert '"design": true' in prompts.system_prompt(role), role
+
+
 def test_diffreview_follows_reviewer():
     text = prompts.system_prompt(["reviewer", "diffreview"])
     assert text.index("# Role: reviewer") < text.index("# Add-on: diff review")

@@ -66,7 +66,7 @@ def test_workflow_set_invalid_changes_nothing(proj, monkeypatch, capsys, text, s
 
 
 def test_workflow_set_does_not_strand_tickets(proj, monkeypatch, capsys):
-    pipe(monkeypatch, STAGES.replace("on_pass: done", "on_pass: testing\n- id: testing\n  roles: [tester]"))
+    pipe(monkeypatch, STAGES.replace("on_pass: done", "on_pass: testing\n- id: testing\n  roles: [reviewer]"))
     assert koi("workflow", "set", "--from", "-") == 0
     board = Board.for_config(proj)
     t = board.create("Being tested", "", status="testing")
@@ -97,8 +97,8 @@ def test_workflow_yaml_is_the_same_workflow_when_set_again(proj, monkeypatch, ca
 
 @pytest.mark.parametrize("argv", [
     ["workflow", "set"], ["workflow", "show", "--from", "x"], ["workflow", "set", "--from", "x", "--yaml"],
-    ["workflow", "set", "default", "--from", "x"], ["role", "set", "tester"], ["role", "set"], ["role", "show"],
-    ["role", "show", "tester", "--from", "x"]])
+    ["workflow", "set", "default", "--from", "x"], ["role", "set", "reviewer"], ["role", "set"], ["role", "show"],
+    ["role", "show", "reviewer", "--from", "x"]])
 def test_wrong_flags_are_usage_errors(proj, argv):
     with pytest.raises(SystemExit) as e:
         koi(*argv)
@@ -108,20 +108,20 @@ def test_wrong_flags_are_usage_errors(proj, argv):
 def test_a_file_that_cannot_be_read(proj, tmp_path):
     (tmp_path / "bin").write_bytes(b"\xff\xfe\x00")
     for name in ("missing", "bin"):
-        for argv in (["workflow", "set"], ["role", "set", "tester"]):
+        for argv in (["workflow", "set"], ["role", "set", "reviewer"]):
             with pytest.raises(SystemExit, match="cannot read"):
                 koi(*argv, "--from", str(tmp_path / name))
 
 
 # ------------------------------------------------------------------ roles
 def test_role_show_prints_the_text_in_use(proj, monkeypatch, capsys):
-    assert koi("role", "show", "tester") == 0
+    assert koi("role", "show", "reviewer") == 0
     out, err = capsys.readouterr()
-    assert out == prompts.builtin_text("tester") and "built-in" in err
+    assert out == prompts.builtin_text("reviewer") and "built-in" in err
     pipe(monkeypatch, "Test it.")
-    assert koi("role", "set", "tester", "--from", "-") == 0
+    assert koi("role", "set", "reviewer", "--from", "-") == 0
     capsys.readouterr()
-    assert koi("role", "show", "tester") == 0
+    assert koi("role", "show", "reviewer") == 0
     out, err = capsys.readouterr()
     assert out == "Test it.\n" and "project's own" in err
     assert koi("role", "show", "ghost") == 1 and "no role 'ghost'" in capsys.readouterr().err
@@ -139,9 +139,9 @@ def test_role_set_makes_a_custom_role(proj, tmp_path):
 @pytest.mark.parametrize("text", ["", " \n", "x" * 200_001])
 def test_role_set_refuses_empty_and_huge_text(proj, monkeypatch, capsys, text):
     pipe(monkeypatch, text)
-    assert koi("role", "set", "tester", "--from", "-") == 1
-    assert "tester was not changed" in capsys.readouterr().err
-    assert not (paths.project_roles_dir("demo") / "tester.md").exists()
+    assert koi("role", "set", "reviewer", "--from", "-") == 1
+    assert "reviewer was not changed" in capsys.readouterr().err
+    assert not (paths.project_roles_dir("demo") / "reviewer.md").exists()
 
 
 # ------------------------------------------------------------------ runs, summary, release

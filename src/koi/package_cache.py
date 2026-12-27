@@ -1,8 +1,8 @@
 """The downloads of pip and npm that agent runs of one project share (T-154). Every run starts with an empty HOME, so
 without this folder each one downloaded the same packages again.
 
-One folder per project, never shared between projects. koi's own full check does not use it (it has its own,
-`runners.docker._cache_args`), so nothing an agent leaves here reaches the check that guards a merge."""
+One folder per project, never shared between projects. `koi ci-check` does not use it (it has its own,
+`runners.docker._cache_args`), so nothing an agent leaves here reaches it."""
 from __future__ import annotations
 
 import os

@@ -9,7 +9,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 #boardTop{flex:none}
 .boardbar{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;margin:0 0 8px}
 .boardbar .chk,#tab-deps .chk{display:inline-flex;gap:8px;align-items:center;min-height:var(--tap);font-size:13px;cursor:pointer}
-.boardbar .chk input,#tab-deps .chk input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--koi)}
+.boardbar .chk input,#tab-deps .chk input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--text)}
 .health{margin:0;padding:0 10px;font-size:13px;border-color:var(--warn-line);background:var(--card2)}
 .health[open]{flex:1 1 100%;max-height:35vh;overflow-y:auto;padding-bottom:8px}
 .health summary{min-height:var(--tap);display:flex;align-items:center;cursor:pointer;color:var(--warn);font-weight:600}
@@ -22,7 +22,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .board{flex:1;min-height:0;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);grid-template-rows:minmax(0,1fr);align-items:stretch;gap:8px;overflow-x:auto;overflow-y:hidden;padding-bottom:6px}
 .board{background:linear-gradient(90deg,var(--bg),transparent) left/16px 100% no-repeat local,linear-gradient(270deg,var(--edge),transparent) right/16px 100% no-repeat scroll}  /* edge shadow hints at more columns to scroll to */
 .col{position:relative;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
-.col h3{flex:none;margin:0 0 8px;font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;text-transform:uppercase;letter-spacing:.06em}
+.col h3{flex:none;margin:0 0 8px;font-size:17px;color:var(--text);display:flex;justify-content:space-between;gap:6px;}
 .cards{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:auto contain;padding:1px;scrollbar-width:thin}
 .cards:focus-visible{outline-offset:-2px}  /* the Done list takes the keyboard; the column would clip an outer ring */
 .col .more:empty{display:none}
@@ -30,7 +30,7 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 
 /* cards: title first, then why it waits, then small facts */
 .tk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:9px;margin-bottom:8px;cursor:pointer;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
-.tk:hover{border-color:var(--koi)}
+.tk:hover{border-color:var(--muted)}
 .tk .t{font-weight:600}
 .tk .why{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-size:12px}
 .tk .idline{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px;margin-top:6px;font-size:11px;color:var(--muted)}
@@ -42,10 +42,10 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .tk.blk{border-color:var(--bad-line);box-shadow:inset 3px 0 0 var(--bad)}
 .tk.crit{border-color:var(--koi);box-shadow:0 0 0 1px var(--koi)}
 .tk.done{color:var(--done-text);border-color:var(--line-soft)}  /* T-276: a token colour, not opacity, so done text stays AA */
-.tag.auto{color:var(--koi-ink);border-color:var(--koi);font-weight:600;margin-right:2px;white-space:nowrap}
+.tag.auto{color:var(--text);border-color:var(--muted);font-weight:600;margin-right:2px;white-space:nowrap}
 .tag.crit{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
 .tag.merge-tests{color:var(--ok);border-color:var(--ok-line)}
-.tag.merge-landing{color:var(--koi-ink);border-color:var(--koi);font-weight:600}
+.tag.merge-landing{color:var(--text);border-color:var(--muted);font-weight:600}
 .tag.merge-resolver{color:var(--warn);border-color:var(--warn-line)}
 .tk .tag.work{animation:pulse 1.6s infinite}
 @media (prefers-reduced-motion:reduce){.tk .tag.work{animation:none}}
@@ -87,14 +87,14 @@ body[data-place=board] #projPanel{background:none;border:0;box-shadow:none;paddi
 .qgate{display:inline-flex;align-items:center;color:var(--warn)}
 .qsecs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:14px;align-items:start}
 .qsec{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
-.qsec h3{margin:0 0 8px;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.qsec h3{margin:0 0 8px;font-size:17px;color:var(--text)}
 .qgrp h4{margin:10px 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .qgrp>p{margin:0 0 6px}
 .qrow{border:0;border-top:1px solid var(--line-soft);border-radius:0;background:none;margin:0;padding:0}
 .qrow>summary{cursor:pointer;padding:8px 0;min-height:var(--tap);display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--text)}
 .qrow>summary::before{content:"▸";color:var(--muted);flex:none}
 .qrow[open]>summary::before{content:"▾"}
-.qrow .id{color:var(--koi-ink);font-weight:600;display:inline-flex;align-items:center;min-width:24px;min-height:24px}
+.qrow .id{color:var(--text);font-weight:600;display:inline-flex;align-items:center;min-width:24px;min-height:24px}
 .qrow .qt{flex:1 1 160px;min-width:0}
 .qrow .tag{white-space:normal}
 .qrank{font-weight:600;min-width:1.6em;color:var(--muted)}

@@ -50,8 +50,7 @@ def test_models_populated_text_and_json(proj, capsys):
     d = json.loads(capsys.readouterr().out)
     pick = next(p for p in d["picks"] if p["role"] == "programmer")
     assert pick["model"] == "haiku" and pick["reason"].startswith("learned:")
-    tp = next(p for p in d["picks"] if p["role"] == "tester")
-    assert tp["reason"].startswith("default routing: too few samples")
+    assert "tester" not in {p["role"] for p in d["picks"]}  # koi has no such role any more; its runs still count
     row = next(r for r in d["rows"] if r["role"] == "tester")
     assert row["judged"] == 1 and row["total"] == 1
 
