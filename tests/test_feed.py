@@ -287,3 +287,57 @@ def test_the_page_reads_thoughts_as_markdown_and_keeps_them_closed():
     script = (assets.JS_DIR / "runfeed.js").read_text()
     assert "think ? mdInline(i.text)" in script and "think ? mdView(i.details[0])" in script
     assert 'el("details",{}, el("summary"' in script  # no `open`
+
+
+def refused_call(key, name, args, text, event=True):
+    """What Claude writes when it refuses a call: the call, an event of its own (newer versions), the failed answer."""
+    return [{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": key, "name": name, "input": args}]}},
+            *([{"type": "system", "subtype": "permission_denied", "tool_name": name, "tool_use_id": key, "message": text}] if event else []),
+            {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": key, "content": text, "is_error": True}]}}]
+
+
+NEEDS_OK = "This command requires approval"
+REFUSED = [
+    ("Bash", {"command": "ruby x.rb"}, NEEDS_OK, False, "Tried to run ruby"),
+    ("Bash", {"command": "ruby x.rb", "description": "Print the first column"}, NEEDS_OK, False, "Print the first column"),
+    ("Bash", {"command": "X=1 pytest -q"}, NEEDS_OK, True, "Tried to run the tests"),
+    ("Bash", {"command": "git commit -m x"}, "This Bash command contains multiple operations. The following part requires approval: git commit -m x",
+     False, "Tried to commit"),
+    ("Bash", {"command": "echo $(cat a)", "description": "Show a"}, "A nested command in this command can't be checked before it runs", True, "Show a"),
+    ("Edit", {"file_path": "/work/repo/a.py", "old_string": "a", "new_string": "b"},
+     "Claude requested permissions to write to /work/repo/a.py, but you haven't granted it yet.", False, "Tried to edit a.py"),
+    ("Read", {"file_path": "/etc/x"}, "Claude requested permissions to read from /etc/x, but you haven't granted it yet.", False, "Tried to read x"),
+    ("WebFetch", {"url": "https://a.example/b"}, "Claude requested permissions to use WebFetch, but you haven't granted it yet.", True,
+     "Tried to look at the web: a.example"),
+]
+
+
+@pytest.mark.parametrize("name, args, answer, event, line", REFUSED)
+def test_a_refused_call_does_not_read_as_if_koi_waited(tmp_path, name, args, answer, event, line):
+    path = write(tmp_path, *refused_call("a", name, args, answer, event))
+    shown = feed.read(path, role="reviewer")
+    [row] = [i.row() for i in shown.items]
+    assert (row["text"], row["why"]) == (line, "Not allowed for the reviewer; it goes on another way")
+    assert row["error"] and not row["pending"]
+    for word in ("approval", "granted", "can't be checked"):
+        assert word not in json.dumps(row) and word not in feed.render(shown, 1)
+    assert shown.actions[0].refused and shown.actions[0].tested is None  # a refused test run is no test result
+
+
+def test_a_command_that_failed_is_not_a_refused_one(tmp_path):
+    path = write(tmp_path, *refused_call("a", "Bash", {"command": "cat a"}, "cat: a: Permission denied", event=False))
+    shown = feed.read(path, role="reviewer")
+    assert not shown.actions[0].refused and shown.items[0].row()["why"] == "cat: a: Permission denied"
+
+
+def test_the_live_view_and_koi_logs_name_the_role_of_a_refused_call(run, capsys):
+    from koi.web import server
+
+    _, store, out = run
+    rid = store.add_run("T-12", "reviewer", "opus")
+    (out / "stream.jsonl").write_text("\n".join(map(json.dumps, refused_call("a", "Bash", {"command": "ruby x.rb"}, NEEDS_OK))))
+    store.update_run(rid, workdir=str(out.parent))
+    [row] = server.run_feed("demo", rid)["items"]
+    assert row["why"] == "Not allowed for the reviewer; it goes on another way"
+    assert cli.main(["-p", "demo", "logs", str(rid)]) == 0
+    assert "Tried to run ruby - Not allowed for the reviewer; it goes on another way" in " ".join(capsys.readouterr().out.split())

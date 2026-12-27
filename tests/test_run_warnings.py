@@ -24,8 +24,8 @@ def bash(key, command, text="ok", error=False):
     return [use(key, "Bash", {"command": command}), answer(key, text, error)]
 
 
-def found(tmp_path, *events, clean=str):
-    return {w["code"]: w["text"] for w in run_warnings.from_feed(read(tmp_path, *events), clean)["found"]}
+def found(tmp_path, *events, clean=str, role=""):
+    return {w["code"]: w["text"] for w in run_warnings.from_feed(read(tmp_path, *events), clean, role)["found"]}
 
 
 def many(n, command="cat a.txt", start=0):
@@ -74,8 +74,16 @@ def test_errors(tmp_path, failed, warns):
                                   "Permission to use Bash with command git push has been denied."])
 def test_blocked(tmp_path, text):
     twice = [*bash("a", "x 1", text, True), *bash("b", "x 2", text, True)]
-    assert found(tmp_path, *twice) == {"blocked": "2 tool calls refused: no permission"}
+    assert found(tmp_path, *twice, role="reviewer") == {"blocked": "2 tool calls not allowed for the reviewer; it goes on another way"}
+    assert found(tmp_path, *twice) == {"blocked": "2 tool calls not allowed for the agent; it goes on another way"}
     assert found(tmp_path, *twice[:2]) == {}
+
+
+def test_refused_calls_are_no_failed_steps(tmp_path):
+    refused = [e for i in range(4) for e in bash(f"r{i}", f"x {i}", NEEDS_OK, True)]
+    failed = [e for i in range(5) for e in bash(f"f{i}", f"cat {i}", "cat: no such file", True)]
+    assert set(found(tmp_path, *refused, *failed[:8])) == {"blocked"}  # 8 errors, only 4 of them failed
+    assert set(found(tmp_path, *refused, *failed)) == {"blocked", "errors"}
 
 
 @pytest.mark.parametrize("text, error", [
