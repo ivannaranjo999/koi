@@ -25,8 +25,8 @@ const CARDS = {
   approve:ticket({status:"approve", waits_ok:true}),
   unplanned:ticket({status:"backlog", waiting_to_plan:true}),
   waits:ticket({wait:{label:"waits for T-2", why:"T-2 is not merged yet"}}),
-  merging:ticket({status:"ready_to_merge", merge_stage:{stage:"checking", label:"full check", no_ai:true}}),
-  working:ticket({work:{label:"full tests · no AI"}}),
+  merging:ticket({status:"ready_to_merge", merge_stage:{stage:"tests", label:"running tests", no_ai:true}}),
+  working:ticket({work:{label:"merge tests · no AI"}}),
   dropped:ticket({status:"dropped", dropped_reason:"not needed"}),
 };
 const SPLIT = {tickets:[ticket({id:"T-9", title:"A split idea", status:"split"})],
@@ -96,13 +96,13 @@ const SCENES = {
   "needs fetch": async ()=>[box(dataNeedRow(action({item:"fetch", id:"f1", source:"db"})))],
   "needs rule": async ()=>[box(ruleNeedRow(action({id:"my-rule", text:"a rule"})))],
   "needs dropped": async ()=>[box(droppedNeedRow(action({id:"T-2"})))],
-  "ticket view": ()=>ticketView({run:{id:7, role:"tester", ticket:"T-1"}, gate:null}),
+  "ticket view": ()=>ticketView({run:{id:7, role:"reviewer", ticket:"T-1"}, gate:null}),
   "ticket view, backlog": ()=>ticketView({status:"backlog"}),
   "ticket view, paused": ()=>ticketView({status:"paused"}),
   "ticket view, dropped": ()=>ticketView({status:"dropped"}),
   "ticket view, blocked": ()=>ticketView({status:"needs_human", blocked:{reason:"why", questions:["which?"]}}),
-  "run view": async ()=>{ openRun("p", {id:7, role:"tester", ticket:"T-1", status:"running"}); return [$("#drawer")]; },
-  "pond": async ()=>[box(pondCard({project:"p", run:7, ticket:"T-1", role:"tester", role_name:"tester", running:true, warnings:[], signals:{}}, "k", false))],
+  "run view": async ()=>{ openRun("p", {id:7, role:"reviewer", ticket:"T-1", status:"running"}); return [$("#drawer")]; },
+  "pond": async ()=>[box(pondCard({project:"p", run:7, ticket:"T-1", role:"reviewer", role_name:"reviewer", running:true, warnings:[], signals:{}}, "k", false))],
   "phone": async ()=>{
     LAN.status = {on:true, url:"http://192.168.0.2:8642"}; LAN.devices = [{id:"ph1", label:"mine", expires:1}];
     redrawPhone(); return [$("#phoneBody")];

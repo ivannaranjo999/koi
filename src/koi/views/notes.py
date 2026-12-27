@@ -11,8 +11,8 @@ from koi.textfmt import clip
 
 WIDE = 100  # from this many columns on, the tables of docs/glance.md have their wide layout
 _STAGE = {"in_progress": "building", "ready_to_merge": "merge", "needs_human": "-", "paused": "-", "done": "-", "dropped": "-"}
-_NOW_CODES = ("merge_check", "check_running")  # wait codes of work that runs right now
-_NOW_STAGES = {"landing": "merging", "merging": "merging", "checking": "checking", "merge_check": "verifying"}
+_NOW_CODES = ("merge_check",)  # wait codes of work that runs right now
+_NOW_STAGES = {"landing": "merging", "merging": "merging", "merge_check": "verifying"}
 
 
 @dataclass(frozen=True)

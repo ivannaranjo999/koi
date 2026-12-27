@@ -14,8 +14,7 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 
 ## What to go through
 
-- Commands: `koi -p {{name}} config set commands.verify "COMMAND"` (tests that run before every merge) and
-  `koi -p {{name}} config set commands.check "COMMAND"` (the full check; empty means koi picks it).
+- Commands: `koi -p {{name}} config set commands.verify "COMMAND"` (tests that run before every merge).
   If the project has a UI: `runner.app_command` and `runner.app_url`.
 - Gates: who merges and releases (`git.auto_merge`, `git.release`). Leave `git.auto_merge` off unless the human wants
   koi to merge by itself. Without a git remote, propose `koi -p {{name}} config set git.push false`.

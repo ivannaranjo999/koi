@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- BREAKING: the built-in `tester` role and the full check that only it started are gone; the merge still runs `commands.verify` on the merged code, now also when somebody pushed meanwhile. For a test step write [your own role](docs/workflow.md#your-own-stages-and-roles) (it may be called `tester`). Before you update, open your config files with `koi config edit` and delete `limits.max_checks`, `git.check_command`, `git.check_timeout_min` and `models.effort.tester`: koi does not load a config that has one of them. A left-over `commands.check` does nothing.
 - Fixed: a ticket in Ready that the builder takes now waits for the agent tool set on the `planned` stage. Before, koi checked the usage limits and picked the model for the tool of the Ideas stage, so with `tool: codex` on `planned` the ticket waited for Claude's usage. koi's own tests now run on the `default` workflow (T-552).
 - Change the workflow by talking to kAI: "add a tester after the review" or "go back to the default". It shows the steps before and after and saves only after your yes ([docs](docs/kai.md#change-the-workflow)). New: `koi workflow set|preset --dry-run`; a saved change prints the steps before and after too (T-551).
 - T-561: a test now fails when the dashboard loses a tag, a usage line or an action (`tests/test_dashboard_parity.py`; an inventory entry leaves only when the owner says so).

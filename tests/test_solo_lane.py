@@ -9,7 +9,7 @@ from workflows import old_roles
 
 @pytest.fixture(autouse=True)
 def old_workflow(cfg):
-    """The solo lane skips the reviewer before the tester: it needs both."""
+    """The solo lane skips the reviewer after the programmer: it needs both."""
     cfg.workflow = old_roles()
 
 
@@ -36,19 +36,19 @@ def test_on_by_default(cfg):
     from koi.config import LaneConfig
     assert LaneConfig().solo is True and cfg.lane.solo_review == "sensitive_or_medium"
     _, t, roles = _roles(cfg, "small", "normal")
-    assert roles == ["planner", "programmer", "reviewer", "tester"]  # the cfg fixture turns it off
+    assert roles == ["planner", "programmer", "reviewer"]  # the cfg fixture turns it off
 
 
 def test_small_normal_skips_reviewer(cfg):
     e, t, roles = _roles(cfg, "small", "normal", solo=True)
-    assert roles == ["planner", "programmer", "tester"] and t.status == "ready_to_merge"
+    assert roles == ["planner", "programmer"] and t.status == "ready_to_merge"
     assert any(d["kind"] == "lane" and d["choice"] == "solo" for d in e.store.decisions(t.id))
 
 
 @pytest.mark.parametrize("complexity,risk", [("medium", "normal"), ("small", "sensitive")])
 def test_medium_or_sensitive_keeps_reviewer(cfg, complexity, risk):
     _, t, roles = _roles(cfg, complexity, risk, solo=True)
-    assert roles == ["planner", "programmer", "reviewer", "tester"]
+    assert roles == ["planner", "programmer", "reviewer"]
 
 
 def test_solo_review_always_keeps_reviewer(cfg):

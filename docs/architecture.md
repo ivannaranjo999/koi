@@ -19,7 +19,6 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `broken_tickets.py` | ticket files koi cannot use: `BrokenTicket` (file, line, error, its fix), `BrokenTicketError`, the header/id/file name check; `Board` calls it when it reads a file |
 | `archscan.py`, `archtwins.py` | starting points for an architecture review, no AI: changed and growing files at a git revision and the capped markdown report; pairs of functions that look built twice (Python by syntax tree, JS/TS by name; pure). Hints only, nothing calls it yet |
 | `arch_review.py`, `engine_parts/architecture.py` | the weekly architecture review: when it is due or skipped, its stage, the one cleanup ticket (pure); `ArchitectureMixin` files the ticket, gives the run the scan and acts on the result |
-| `check_reuse.py` | when a passed full check still counts after branches moved, and the one file-overlap rule (git only, no engine import) |
 | `settings_schema.py`, `settings_sections.py`, `settings_registry.py`, `settings_values.py`, `settings_text.py` | behind `settings.py`: what a `Setting` is; the tables of settings (add one here); the registry and lookup; parsing, validation and scopes of values; values and the docs table as text |
 | `config_sections.py`, `config_builders.py`, `config_secrets.py`, `config_template.py` | behind `config.py`: the sections of a project yaml as dataclasses with defaults; building and checking the sections that need more; secret names, `.env` files and precedence (patch `_from_files` here); the yaml a new project starts from |
 | `supervisor_parts/` | mixins of `Supervisor` (they never import `koi.supervisor`): `scheduling.py` (which agents start across projects, the shared usage gate), `state_file.py` (`state.json`, paths and request files of `koi up`), `restart.py` (smoke test of koi's new code, then restart) |
@@ -33,7 +32,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/schedule.py` | `ScheduleMixin`: candidates, `try_start`, fallbacks, `schedule`, `prepare_schedule`, `ready` |
 | `engine_parts/models.py` | `ModelsMixin`: `choose_model`, floors, tiers, exploration, `_tool` |
 | `engine_parts/gate.py` | `GateMixin`: runner gate, infra failures, pauses (`is_paused`, `usage_paused`) |
-| `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `checks.py`, `verdicts.py` | run lifecycle, stage outcomes, full check, verdicts |
+| `engine_parts/run_start.py`, `runs.py`, `outcomes.py`, `verdicts.py` | run lifecycle, stage outcomes, verdicts |
 | `run_recovery.py` | goes on with a run on which koi was killed while it started it (a running row without a `handle`) or processed its result (the note `run_finishing:<run id>` in the state store: what the ticket looked like, which steps are done). A new step of finishing a run that must not happen twice goes through `Engine._once`, also when it only writes a log line, an event or a decision before the ticket moves on (`tests/test_run_recovery_steps.py` compares each outcome with and without a kill). `end_interrupted` is the one ending of a run that was cut off or stopped by a person (row, ticket log, event, notice); `finished_event` is the one `run_finished` event of a run that came to its own end |
 | `engine_parts/drops.py` | `DropsMixin`: turns the branch of a dropped ticket into the tag `dropped/T-x`; the rules are in `dropped.py`, drop, undrop and `--without` in `drop_ops.py` |
 | `engine_parts/person_stops.py` | `PersonStopsMixin`: stops the work on a ticket a person closed, paused or moved away; the rules are in `person_stop.py` (field `human_status`) |
@@ -42,7 +41,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `runners/containers.py` | container names (`RUN_PREFIX`), labels (`RUN_LABEL`, ownership), removal of leftover containers, and CPU and memory of running ones (`stats`) (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
-| `engine_parts/merge_lane.py` | which full checks and merges wait because their files overlap |
+| `engine_parts/merge_lane.py` | one merge at a time: the ready tickets that wait for the slot are tried again when it is free |
 | `engine_parts/activity.py`, `activities.py` | `ActivityMixin`: the one list of what runs now, with and without AI; its kinds, words and counts (pure) |
 | `engine_parts/queue_state.py` | merge and release holds, the queue snapshot |
 | `limit_reasons.py` | the wording of every limit a ticket waits for, and `summary`: the one status, queue and dashboard name (pure) |

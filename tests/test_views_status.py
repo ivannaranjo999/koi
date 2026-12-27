@@ -29,7 +29,7 @@ def gate():
 
 FACTS = {"running": 1, "max": 2, "windows": windows()}
 AGENT = {"id": "T-1", "ticket": "T-1", "role": "builder", "ai": True}
-CHECK = {"id": "T-2", "ticket": "T-2", "role": "check", "ai": False, "activity": "run:2"}
+CHECK = {"id": "T-2", "ticket": "T-2", "role": "merge", "ai": False, "activity": "run:2"}
 
 
 def runs(store, *rows):
@@ -104,14 +104,14 @@ def test_a_command_stage_is_no_agent(one):
     cfg, store, board = one
     board.create("Second", status="planned")
     store.add_run("T-1", "builder", "opus")
-    store.add_run("T-2", "check", "")
+    store.add_run("T-2", "merge", "")
     runs(store, AGENT, CHECK)
     facts = {"running": 2, "max": 2, "windows": windows("ok")}
     out = status.render(*one, True, speed=facts)
-    assert out.splitlines()[0] == "koi test  * running   agents #- 1/2 1 check   needs you 0"
-    assert out.count("> running") == 1 and "> full tests, no AI" in out
+    assert out.splitlines()[0] == "koi test  * running   agents #- 1/2 1 merge   needs you 0"
+    assert out.count("> running") == 1 and "> merging, no AI" in out
     runs(store, CHECK)
-    assert "agents -- 0/2 1 check" in status.render(*one, True, speed=facts)
+    assert "agents -- 0/2 1 merge" in status.render(*one, True, speed=facts)
     runs(store, AGENT, {**AGENT, "id": "T-2", "ticket": "T-2"})  # newer than the facts: no word beside 2/2
     assert "agents ## 2/2   needs" in status.render(*one, True, speed={**facts, "running": 1})
 

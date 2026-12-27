@@ -19,9 +19,10 @@ def data(name):
 
 
 def test_fold_raw_new_name_wins_and_input_is_not_changed():
-    raw = {"git": {"verify_command": "old", "check_command": "c"}, "commands": {"verify": "new"}}
-    assert settings_aliases.fold_raw(raw)["commands"] == {"verify": "new", "check": "c"}
-    assert raw["commands"] == {"verify": "new"}
+    raw = {"git": {"verify_command": "old"}, "commands": {"verify": "new"}}
+    assert settings_aliases.fold_raw(raw)["commands"] == {"verify": "new"}
+    assert settings_aliases.fold_raw({"git": {"verify_command": "old"}, "commands": {}})["commands"] == {"verify": "old"}
+    assert raw == {"git": {"verify_command": "old"}, "commands": {"verify": "new"}}
 
 
 def test_new_project_writes_commands(demo):
@@ -30,21 +31,21 @@ def test_new_project_writes_commands(demo):
 
 
 @pytest.mark.parametrize("extra", [
-    "git: {verify_command: make v, check_command: make c}\n",
-    "commands: {verify: make v, check: make c}\n",
-    "git: {verify_command: x, check_command: y}\ncommands: {verify: make v, check: make c}\n",
+    "git: {verify_command: make v}\n",
+    "commands: {verify: make v}\n",
+    "git: {verify_command: x}\ncommands: {verify: make v}\n",
 ])
 def test_project_file_loads(demo, repo, extra):
     write(demo, repo, extra)
     g = config_mod.load(demo).git
-    assert (g.verify_command, g.check_command) == ("make v", "make c")
+    assert g.verify_command == "make v"
 
 
 def test_defaults_layer_and_project_precedence(demo, repo):
-    paths.global_config().write_text("defaults:\n  git: {verify_command: machine, check_command: mc}\n")
+    paths.global_config().write_text("defaults:\n  git: {verify_command: machine}\n")
     write(demo, repo, "")
     g = config_mod.load(demo).git
-    assert (g.verify_command, g.check_command) == ("machine", "mc")
+    assert g.verify_command == "machine"
     paths.global_config().write_text("defaults:\n  commands: {verify: machine}\n")
     write(demo, repo, "git: {verify_command: mine}\n")
     assert config_mod.load(demo).git.verify_command == "mine"
@@ -64,11 +65,11 @@ def test_get_reads_either_name(demo, repo):
     assert settings.read_path("project", demo, ["commands", "verify"]) == (True, "make v")
 
 
-@pytest.mark.parametrize("key", ["git.check_command", "commands.check"])
+@pytest.mark.parametrize("key", ["git.verify_command", "commands.verify"])
 def test_set_moves_the_key_and_leaves_no_empty_section(demo, repo, key):
-    write(demo, repo, "git:\n  check_command: make old\n")
+    write(demo, repo, "git:\n  verify_command: make old\n")
     settings.set_value("project", demo, key, "off")
-    assert data(demo)["commands"] == {"check": "off"}
+    assert data(demo)["commands"] == {"verify": "off"}
     assert "git" not in data(demo)
 
 
@@ -85,6 +86,5 @@ def test_machine_wide_set_moves_the_key(demo):
 
 
 def test_place(demo):
-    for key in ("commands.check", "commands.verify"):
-        assert settings.find(key).group == "commands"
-        assert places.place_of(key, settings.find(key).group) == "commands"
+    assert settings.find("commands.verify").group == "commands"
+    assert places.place_of("commands.verify", "commands") == "commands"

@@ -42,11 +42,10 @@ def _init_keys() -> set[str]:
 
 def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, object]:
     """(rows in registry order, whether project settings were left out, the project's config or None)."""
-    repo, verify, cfg = None, "", None
+    cfg = None
     if project is not None:
         try:
             cfg = config_mod.load(project, with_secrets=False)
-            repo, verify = cfg.repo, cfg.git.verify_command
         except Exception:  # noqa: BLE001 - a broken file must not stop the listing
             pass
     out, skipped, written = [], False, _init_keys()
@@ -60,8 +59,7 @@ def rows(project: str | None, group: str | None) -> tuple[list[Row], bool, objec
             value, default = inside.secret_state(info["set"]), "-"
             changed = bool(info["set"])
         else:
-            raw, origin = places.detected(repo, s.key, info["value"], origin, verify)
-            value = settings.show(raw)
+            value = settings.show(info["value"])
             default = "(required)" if s.key == "project.repo" else settings.show(info["default"])
             missing = s.key == "project.repo" and not info["value"]
             from_init = origin == "project" and s.key in written and info["value"] == info["default"]

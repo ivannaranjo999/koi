@@ -64,8 +64,8 @@ class VerdictsMixin:
         self._once(f"limit {t.id}", write)
         return self.board.get(t.id)
 
-    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code", by_run: bool = True) -> None:
-        """A stage failed its check: follow `on_fail`. `by_run=False`: koi itself found it, not the last run of `role`. Back to a coding stage is a bounce (limit: limits.max_bounces,
+    def _reject(self, t: Ticket, role: str, why: str, kind: str = "code") -> None:
+        """A stage failed its check: follow `on_fail`. Back to a coding stage is a bounce (limit: limits.max_bounces,
         then re-plan); any other loop counts against the stage's `max_loops` (then needs_human)."""
         stage = self._stage(t, role)
         target = stage.on_fail
@@ -74,7 +74,7 @@ class VerdictsMixin:
             return
         tstage = self.cfg.workflow.get(target)
         if tstage is not None and tstage.writes_code:
-            self._bounce(t, why, kind=kind, target=target, by=role if by_run else None)
+            self._bounce(t, why, kind=kind, target=target, by=role)
             return
         loops = dict(t.meta.get("loops") or {})
         n = self._once(f"count {t.id}", lambda: int(loops.get(stage.id) or 0) + 1)
@@ -203,7 +203,7 @@ class VerdictsMixin:
                   else "Write a corrected, more concrete plan. Split the ticket if it is too big.")
         self.board.add_handoff(t.id, "coordinator", (
             f"# {t.id} · coordinator\n## Why this ticket is back with the {who}\n{why}\n\n"
-            f"## What the {who} should do\n- Read every handoff, including reviewer and tester reports.\n"
+            f"## What the {who} should do\n- Read every handoff, including the reports of the review.\n"
             "- Answer any open questions yourself as the product owner. Choose the simplest reasonable option and "
             "write the decision down. Ask a human only for money, security, legal, privacy or irreversible or "
             "public actions (then set \"human_only\": true in result.json).\n"

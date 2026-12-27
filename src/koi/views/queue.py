@@ -12,8 +12,8 @@ _CAUSES = (("week usage ahead of pace", "week_pace"), ("session usage ahead of p
            ("week pacing", "week_pace"), ("session pacing", "session_pace"),
            ("usage near", "usage_line"), ("usage over", "usage_line"), ("cannot read your", "unknown_usage"),
            ("api budget", "api_cap"), ("paused by you", "by you"))
-_IN_LINE = ("merge_check", "merge_lane", "check_running", "check_slot", "check_waiting")  # MERGING says these
-_RUNNING_STAGES = ("landing", "merging", "checking", "merge_check")
+_IN_LINE = ("merge_check", "merge_lane")  # MERGING says these
+_RUNNING_STAGES = ("landing", "merging", "merge_check")
 _g = queue._g
 
 

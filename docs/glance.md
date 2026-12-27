@@ -68,25 +68,22 @@ Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ti
 
 | code | word | code | word |
 |---|---|---|---|
-| `paused` | paused | `check_running` | checking |
-| `docker_gate` | no docker | `check_slot` | check queue |
-| `usage_gate` | usage | `check_waiting` | check queue |
-| `tool_gate` | tool budget | `check_retry` | check retry |
-| `agents_total` | agents busy | `check_lane` | same files |
-| `no_slot` | agents busy | `no_role` | no agent |
-| `usage_slow` | usage | `merge_lane` | merge queue |
-| `mcp_wait` | MCP | `merge_check` | verifying |
-| `start_retry` | retry | `parked_resolver` | resolver |
-| `role_limit` | role limit | `ships_with` | `T-461` |
-| `resolver_reserved` | resolver | `approval` | you: OK |
-| `wip_full` | merge queue | `auto_merge_off` | you: merge |
-| `depends_on` | `T-461` | `merge_retry` | merge retry |
-| `plan_ahead` | planned enough | `no_branch` | no branch |
-| `same_files` | same files | `release_wait` | release |
-| `pingpong` | same files | `release_failed` | release failed |
-| `image_rebuild` | image build | `release_merge_in_flight` | merging |
-| `ticket_budget` | budget | `status:<status>` | you |
-| `ai_outage` | AI service | | |
+| `paused` | paused | `image_rebuild` | image build |
+| `docker_gate` | no docker | `ticket_budget` | budget |
+| `usage_gate` | usage | `ai_outage` | AI service |
+| `tool_gate` | tool budget | `no_role` | no agent |
+| `agents_total` | agents busy | `merge_lane` | merge queue |
+| `no_slot` | agents busy | `merge_check` | verifying |
+| `usage_slow` | usage | `parked_resolver` | resolver |
+| `mcp_wait` | MCP | `ships_with` | `T-461` |
+| `start_retry` | retry | `approval` | you: OK |
+| `role_limit` | role limit | `auto_merge_off` | you: merge |
+| `resolver_reserved` | resolver | `merge_retry` | merge retry |
+| `wip_full` | merge queue | `no_branch` | no branch |
+| `depends_on` | `T-461` | `release_wait` | release |
+| `plan_ahead` | planned enough | `release_failed` | release failed |
+| `same_files` | same files | `release_merge_in_flight` | merging |
+| `pingpong` | same files | `status:<status>` | you |
 
 Two merge queue stages have no queue code and have their own word:
 
@@ -95,12 +92,12 @@ Two merge queue stages have no queue code and have their own word:
 | landing | landing |
 | merging | merging |
 
-Work without AI says what it is, `no AI` and how long it takes (T-272): `▸ full tests · no AI · 4 min`, under 100 columns
-`▸ full tests`. The words are in [queue.md](queue.md#what-runs-now-t-441).
+Work without AI says what it is, `no AI` and how long it takes (T-272): `▸ merge tests · no AI · 4 min`, under 100 columns
+`▸ merge tests`. The words are in [queue.md](queue.md#what-runs-now-t-441).
 
 Tags of the board cards (T-272) put `waiting` before the word: `waiting · T-461`, `waiting for you: merge`. Three differ:
-`no_slot` and `agents_total` say `waiting for a free slot`, `usage_slow` says `waiting · paced`, and a check or merge that
-waits for a free worker (`check_running`, `merge_check`) says `waiting · check queue` or `waiting · merge queue`.
+`no_slot` and `agents_total` say `waiting for a free slot`, `usage_slow` says `waiting · paced`, and a merge that waits
+for a free worker (`merge_check`) says `waiting · merge queue`.
 
 Speed causes (`speed.py`); a held limit uses its code's word above.
 

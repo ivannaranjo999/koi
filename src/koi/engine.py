@@ -49,7 +49,6 @@ from koi.engine_parts.run_start import RunStartMixin
 from koi.engine_parts.builder import BuilderMixin
 from koi.engine_parts.runs import RunsMixin
 from koi.engine_parts.outcomes import OutcomesMixin
-from koi.engine_parts.checks import ChecksMixin
 from koi.engine_parts.verdicts import VerdictsMixin
 from koi.engine_parts.schedule import ScheduleMixin
 from koi.engine_parts.models import ModelsMixin
@@ -68,7 +67,7 @@ from koi.engine_parts.drops import DropsMixin
 
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
-             ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
+             VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
              MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate, QuestionsMixin,
              DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
@@ -99,14 +98,13 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         self._floors_checked = False
         self.release_model_fn = None  # (prompt, model) -> text; None = `claude -p` (tests inject a fake)
         self._cfg_mtime = self._cfg_stamp()  # koi.yaml mtime_ns last loaded (or last reported as broken)
-        self._checks: set[str] = set()  # tickets whose full check runs in the background pool (memory only)
         self._stopped_jobs: dict[str, str] = {}  # background jobs stopped for a person's decision -> why
         self.unsure_starts: set[int] = set()  # runs cut while starting whose container Docker could not tell (T-517)
         self._parked_merge: dict[str, dict] = {}  # ready tickets waiting for the conflict resolver (memory only)
         # prepared merges by ticket id (the lead of a ships_with group): ws, base sha, verify in the background
         # (memory only: after a restart ready tickets simply prepare again)
         self._merges: dict[str, dict] = {}
-        self._lane_held: set[str] = set()  # ready tickets waiting for an overlapping check or a merge slot
+        self._lane_held: set[str] = set()  # ready tickets waiting for a merge slot
         self._landing: str | None = None  # ticket whose merge is being pushed right now (memory only, for the dashboard)
         self._refreshing: dict[str, dict] = {}  # ticket id -> branch refresh running in the background
         self.issue_provider = None  # tests inject a provider; None = built from issues.* and the git remote
@@ -264,7 +262,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.poll_background, "finishing merges"),
                     (self._process_answers, "reading answers"),
                     (self.approvals_tick, "reading approvals"),
-                    (self.resume_checks, "starting full checks"),
                     (self.sync_remote, "updating in-flight branches"),
                     (self.runner_gate_tick, "probing Docker"),
                     (self.mcp_health_tick, "checking MCP servers")]
@@ -357,7 +354,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         """The workflow stage a ticket is in (a made-up agent stage if the status is not in the workflow).
 
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
-        workflow's stage for it stands in (else the planner's, programmer's or tester's own), so its result has somewhere to go."""
+        workflow's stage for it stands in (else the planner's or programmer's own), so its result has somewhere to go."""
         stage = stage_of(t, self.cfg.workflow)
         fits = stage and (role in stage.roles or role == self.role_for(t) or (role in CODING_ROLES and not stage.waits_for_person))
         if role and not fits:
@@ -392,7 +389,7 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         wf = self.cfg.workflow
         return next((s.id for s in wf.stages if any(r in CODING_ROLES or r == "builder" for r in s.roles)), None)
 
-    IMAGE_ROLES = ("uiux", "tester", "builder")  # roles that need the browser in the agent image
+    IMAGE_ROLES = ("uiux", "builder")  # roles that need the browser in the agent image
 
     def retry(self, tid: str) -> Ticket:
         ops.retry(self.board, tid, workflow=self.cfg.workflow)

@@ -113,8 +113,7 @@ def overhead(rep: dict, all_rows: bool = False) -> str:
                                              right=list(range(1, len(pc.HEADERS))))))
     o = rep["overlap"]
     facts = [("Parallel overlap", f"{len(o['pairs'])} pair(s) touching the same files, {o['conflicts']} conflict(s), "
-                                  f"{o['resolver_runs']} resolver run(s), {usd(o['resolver_cost'])}"),
-             ("Verify reused", f"{rep.get('verify_saved_min', 0)} min saved")]
+                                  f"{o['resolver_runs']} resolver run(s), {usd(o['resolver_cost'])}")]
     if rep.get("resolver"):
         facts.append(("Resolver, 7 days", f"{usd(rep['resolver']['weekly_cost'])}, "
                                           f"{rep['resolver']['redone_resolutions']} redone"))

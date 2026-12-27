@@ -171,7 +171,7 @@ class RunStartMixin:
                     self.store.event("brain_error", f"could not copy skeleton: {e}", t.id)
             has_stages, has_code_skeleton = self._write_stage_context(t, ctx, workdir / "repo", base, tool)
             has_scan = self._write_architecture(t, role, ctx, workdir / "repo")
-            if role in ("reviewer", "tester"):
+            if role == "reviewer":
                 try:
                     proof.copy_latest(paths.proofs_dir(self.cfg.name) / t.id, ctx / "proof")
                 except Exception as e:  # noqa: BLE001  never stops a run

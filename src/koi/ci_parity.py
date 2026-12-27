@@ -311,7 +311,7 @@ def main(argv: list[str] | None = None, runner=subprocess.run) -> int:
     args = ap.parse_args(argv)
     res = run(Path(args.repo), args.ref, runner=runner, pythons=args.pythons, cpus=args.cpus)
     print(res.output)
-    if res.covers:  # machine-readable, last line: koi's engine reads it to skip a verify the check already ran
+    if res.covers:  # machine-readable, last line: the test commands that ran green in every environment
         print(COVERS_PREFIX + json.dumps(res.covers))
     return res.code
 

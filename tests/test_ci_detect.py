@@ -64,26 +64,14 @@ def test_malformed_yaml(tmp_path):
     assert not i.found
 
 
-def test_detected_check_command(tmp_path):
-    wf(tmp_path, "jobs:\n  t:\n    steps:\n      - run: pytest -q\n")
-    d = detect(tmp_path)
-    assert d.check_command == "koi ci-check" and "ci.yml" in d.check_source
-    (tmp_path / ".github" / "workflows" / "ci.yml").unlink()
-    (tmp_path / "Makefile").write_text("test:\n\techo\n")
-    d = detect(tmp_path)
-    assert d.check_command == "make test"
-
-
 def test_doctor_check_ci(repo, tmp_path, monkeypatch):
     from koi.config import Config
     wf(repo, "jobs:\n  t:\n    strategy:\n      matrix:\n        python-version: ['3.99']\n    steps:\n      - run: pytest -q\n")
     monkeypatch.setattr("shutil.which", lambda n: None)
-    monkeypatch.setattr(doctor, "smoke_check_command", lambda cfg, runner=None: (False, "cannot start: no docker"))
     cfg = Config(name="p", repo=repo, dir=tmp_path)
     cfg.runner.kind = "local"  # the host's pythons count only with the local runner
     cs = {c.name: c for c in doctor.check_ci(cfg)}
-    assert "koi ci-check" in cs["check command"].detail
-    assert not cs["check command"].ok and "no docker" in cs["check command"].detail
+    assert "check command" not in cs
     assert "3.99" in cs["ci python"].detail
     assert not cs["ci python installed"].ok and not cs["ci python installed"].required
     cfg.runner.kind = "docker"  # docker runner: asked inside the agent image instead (docker down: no check)

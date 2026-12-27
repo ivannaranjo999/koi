@@ -1,7 +1,7 @@
 // Queue (T-332): why tickets run or wait, from /api/queue. Text nodes only (server text is never parsed as markup).
 // Known codes get nicer titles/icons; any other code renders with a generic icon and the reason's own text.
-const Q_CODES = {paused:["⏸","Paused"], usage_gate:["⏳","Paused for usage"], docker_gate:["🐳","Docker is down"], no_slot:["🚦","All agent slots busy"], role_limit:["👥","Role limit reached"], depends_on:["🔗","Waiting on other tickets"], plan_ahead:["📋","Enough planned ahead"], same_files:["📄","Same files in use"], wip_full:["📦","Merging is full"], check_waiting:["🧪","Waiting for its full check"]};
-const Q_MERGE_RULE = "Order: what lands, merges or is checked now, then ready merges, then waiting checks; in each group bug fixes first, then priority, then ticket number. A merge with a conflict goes after clean ones.";
+const Q_CODES = {paused:["⏸","Paused"], usage_gate:["⏳","Paused for usage"], docker_gate:["🐳","Docker is down"], no_slot:["🚦","All agent slots busy"], role_limit:["👥","Role limit reached"], depends_on:["🔗","Waiting on other tickets"], plan_ahead:["📋","Enough planned ahead"], same_files:["📄","Same files in use"], wip_full:["📦","Merging is full"]};
+const Q_MERGE_RULE = "Order: what lands or merges now, then ready merges; bug fixes first, then priority, then ticket number. A merge with a conflict goes after clean ones.";
 const Q_RULE = "Order: bug fixes first, then priority, then closer to done, then fewer overlapping files, then ticket number.";
 const Q_PART = {bug:"bug fix", priority:"priority", depth:"closeness to done", overlap:"overlapping files", number:"ticket number"};
 function qInfo(code, r){ const k = Q_CODES[code]; return {icon: k ? k[0] : ((r && r.icon) || "•"), title: k ? k[1] : ((r && r.title) || code)}; }
@@ -12,7 +12,7 @@ function qNowSentence(now){
   let t = now.agents_max!=null ? `${used} of ${now.agents_max} agents in use` : `${used} agent${used===1?"":"s"} in use`;
   return t;
 }
-function qWork(now){  // what runs without AI, counted apart from the agents: "1 check, 2 merges" (T-441)
+function qWork(now){  // what runs without AI, counted apart from the agents: "1 sweep, 2 merges" (T-441)
   return Object.entries((now||{}).work||{}).map(([k,n])=>`${n} ${k.replace(/_/g," ")}${n===1?"":/(s|sh|ch|x)$/.test(k)?"es":"s"}`).join(", ");
 }
 function qDetail(e){
@@ -33,7 +33,7 @@ function qRow(name, e, lead, ...after){
     el("div",{class:"qdet"}, ...qDetail(e)));
 }
 const qWaits = (ids)=> ids.length ? "Waits for "+ids.join(", ") : "";
-// One ticket in line for the full check or the merge (T-446). Its own data-id: the ticket also has a row in another section.
+// One ticket in line for the merge (T-446). Its own data-id: the ticket also has a row in another section.
 function qMergeRow(name, e){
   // Like `koi ls --queue`: the tickets it waits for lead when the text does not name them.
   const by = e.blocked_by||[], named = String(e.text||"").match(/\w+-\d+/g)||[];

@@ -31,10 +31,10 @@ def test_claude_gets_the_flag_only_when_set_and_codex_never(tmp_path):
 
 @pytest.mark.parametrize("role,size,kw,want", [
     ("programmer", "small", {}, "low"), ("programmer", "medium", {}, "default"), ("programmer", "large", {}, "default"),
-    ("tester", "large", {}, "low"), ("reviewer", "medium", {}, "default"), ("resolver", "small", {}, "default"),
+    ("reviewer", "medium", {}, "default"), ("resolver", "small", {}, "default"),
     ("planner", "medium", {}, "default"), ("planner", "large", {}, "high"),
     ("planner", "small", {"bug": True}, "high"), ("programmer", "small", {"bug": True}, "low"),
-    ("programmer", "small", {"sensitive": True}, "default"), ("tester", "small", {"escalated": True}, "default"),
+    ("programmer", "small", {"sensitive": True}, "default"), ("reviewer", "small", {"escalated": True}, "default"),
     ("planner", "large", {"sensitive": True, "escalated": True}, "high"),
 ])
 def test_default_levels(role, size, kw, want):

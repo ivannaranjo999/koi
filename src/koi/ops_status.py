@@ -40,12 +40,7 @@ def merge_timing_text(d: dict) -> str:
     parts = [f"{k} {v:.0f}s" if v >= 1 else f"{k} <1s" for k, v in sorted(merge_timings(d).items(), key=lambda kv: _STEP_ORDER.get(kv[0], 9))]
     if not parts:
         return ""
-    data, note = d["data"], ""
-    if data.get("verify") == "reused":
-        saved = data.get("saved_s")
-        note = " (verify reused" + (f", saved ~{saved / 60:.1f} min" if isinstance(saved, (int, float)) and saved else "") + ")"
-    elif data.get("verify") == "ran":
-        note = " (verify ran)"
+    note = " (verify ran)" if d["data"].get("verify") == "ran" else ""
     return "Merge timing: " + ", ".join(parts) + note
 
 

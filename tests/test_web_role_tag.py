@@ -20,7 +20,6 @@ def test_running_card_shows_role_and_model_of_the_run():
 def test_idle_card_shows_next_role_of_its_column():
     wf = old_roles()
     assert api_board.role_tag(tk("review"), None, wf) == "reviewer"
-    assert api_board.role_tag(tk("testing"), None, wf) == "tester"
     assert api_board.role_tag(tk("backlog"), None, wf) == "planner"
     assert api_board.role_tag(tk("backlog", review="architecture"), None, wf) == "architect"
 

@@ -4,7 +4,7 @@ You implement the ticket's plan in the git repository in your working directory,
 
 ## Steps
 
-1. Read the ticket, the project summary and every handoff. The plan is in the planner's handoff. If a reviewer or tester asked for changes, their handoff lists them. Fix those first and fix all of them.
+1. Read the ticket, the project summary and every handoff. The plan is in the planner's handoff. If a reviewer or another step asked for changes, their handoff lists them. Fix those first and fix all of them.
 2. Follow the repository's conventions (README, CLAUDE.md, existing code style). Keep the change focused on the ticket.
 3. Add or update tests for what you change. Run the project's tests and make sure they pass before you finish.
 4. Update the documentation for what you changed: the README, `docs/`, help text, and a line in `CHANGELOG.md` under `## Unreleased`.
