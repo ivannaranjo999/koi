@@ -11,7 +11,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from koi import knowledge as knowledge_mod, role_shell
+from koi import knowledge as knowledge_mod, role_shell, verify_env
 
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
 
@@ -107,7 +107,7 @@ def _house_rules_line(root: str) -> str:
 
 
 def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None,
-                    house_rules: bool = False) -> str:
+                    house_rules: bool = False, project_env: Sequence[str] = ()) -> str:
     """User prompt for the merge-conflict resolver (its context is only ctx/conflicts.md and ctx/tickets.md)."""
     lines = [f"Your job: act as koi's merge-conflict **resolver** for ticket {ticket_id}.", "",
              "Context (read these first, nothing else is provided):",
@@ -124,6 +124,8 @@ def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command:
                      "it whole: run only the tests related to the conflicted files (none for documentation).")
     else:
         lines.append("This project has no verify command: check your resolution by reading it carefully.")
+    if project_env:
+        lines.append(verify_env.prompt_line(project_env))
     lines += ["", "When you are done, write these files:", f"- {root}/out/handoff.md", f"- {root}/out/result.json"]
     return "\n".join(lines) + "\n"
 
@@ -165,7 +167,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
                 data_is_original: bool = False, app_url: str | None = None,
                 commands: Sequence[str] | None = None,
                 knowledge: Sequence[knowledge_mod.Copy] = (), house_rules: bool = False,
-                has_scan: bool = False, design_guide: str = "") -> str:
+                has_scan: bool = False, design_guide: str = "", project_env: Sequence[str] = ()) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     lines += _knowledge_lines(knowledge, root)  # nothing without sources: the prompt stays byte for byte
@@ -247,6 +249,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     elif browser is False:
         lines += ["", "This agent image has no `koi-shot`: do not plan or promise screenshot checks; "
                       "raise one human action for a visual check."]
+    if project_env:  # only when the test command sets some: other prompts stay byte for byte
+        lines += ["", verify_env.prompt_line(project_env)]
     if commands:  # only roles without the whole shell: other prompts stay byte for byte
         lines += ["", role_shell.prompt_line(commands)]
     if followups:  # only for the last AI stage: other prompts stay byte for byte
