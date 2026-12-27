@@ -19,7 +19,6 @@
     {"name": "no proof", "in": "asks", "class": "tag", "text": "no proof", "title": "tests only", "label": "no proof: tests only"},
     {"name": "waiting for you", "in": "stuck", "class": "tag warn", "text": "waiting for you"},
     {"name": "waits for your OK", "in": "approve", "class": "tag warn", "text": "waits for your OK"},
-    {"name": "waiting to be planned", "in": "unplanned", "class": "tag wait", "text": "waiting to be planned"},
     {"name": "waiting reason", "in": "waits", "class": "tag wait", "text": "waits for T-2", "title": "T-2 is not merged yet"},
     {"name": "merge stage", "in": "merging", "class": "tag merge-tests", "text": "running tests", "title": "Merge queue"},
     {"name": "no AI", "in": "merging", "class": "tag", "text": "no AI"},

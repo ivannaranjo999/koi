@@ -105,18 +105,3 @@ def clears_when(blocked: dict[str, list[str]], cap: int) -> str:
     if len(ids) == 1:
         return f"when {ids[0]} merges"
     return f"when {', '.join(ids)} merge" if cap <= 1 else f"when enough of {', '.join(ids)} merge"
-
-
-def planning_credit(cfg, tickets: list) -> int:
-    """How many `planned` tickets wait for a file and so do not use up a `limits.plan_ahead` slot: koi can plan work on
-    other files meanwhile. At most `billing.max_parallel`, so a busy file never gets the whole backlog planned."""
-    ready = [t for t in tickets if t.status == "planned" and t.touches and not t.meta.get("branch")]
-    held = holders(cfg, tickets) if ready else []
-    if not held:
-        return 0
-    most, n = max(0, int(cfg.billing.max_parallel)), 0
-    for t in ready:
-        if n >= most:
-            break
-        n += bool(blockers(t.id, effective_touches(cfg.repo, t), held, int(cfg.limits.max_same_file), tickets))
-    return n

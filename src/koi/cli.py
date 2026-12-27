@@ -265,8 +265,8 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         "assign": "set a stage's servers: koi mcp assign STAGE [SERVER ...] -p NAME (none clears it; comments inside the workflow block are lost)",
     }},
     "skills": {"action": {
-        "list": "every skill with the roles that get it, its token cost and folder size (`--json`; `-p NAME` shows a project's roles)",
-        "add": "copy a local folder with SKILL.md into your skills folder: koi skill add PATH (`--force` replaces one of the same name)",
+        "list": "every skill with the roles whose runs get it, recent runs that got and opened it, token cost, size (`--json`; `-p NAME`: one project)",
+        "add": "copy a folder with SKILL.md, local or on GitHub, into your skills folder: koi skill add PATH|ADDRESS (GitHub: shows it and asks; `--force` replaces one of the same name)",
         "remove": "delete one of your own skills: koi skill rm NAME (refused while a role or stage still uses it)",
         "assign": "set the skills a role gets: koi skill assign ROLE NAME... [-p NAME] (`--clear` removes the role's list)",
     }},
@@ -283,9 +283,9 @@ CHOICE_HELP: dict[str, dict[str, dict[str, str]]] = {
         },
     },
     "move": {"status": {
-        "backlog": "needs a plan (the planner picks it up)",
-        "planned": "plan ready, waiting for a programmer",
-        "in_progress": "a programmer or uiux is working, or rework after review or tests",
+        "backlog": "an idea (the builder picks it up)",
+        "planned": "plan ready, waiting for the builder",
+        "in_progress": "the builder or uiux is working, or rework after review or tests",
         "review": "waiting for the reviewer",
         "testing": "waiting for the test step of your own workflow",
         "ready_to_merge": "reviewed and tested; you merge the branch",

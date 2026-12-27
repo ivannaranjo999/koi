@@ -187,7 +187,9 @@ function fillStageSelect(board){
   const key = ids.join(",");
   if (sel.dataset.ids === key) return;
   sel.dataset.ids = key;
+  const picked = sel.value;
   sel.replaceChildren(...ids.map(st=>el("option",{value:st}, stageLabel(st))));
+  if (ids.includes(picked)) sel.value = picked;  // another column came or went: the choice stays
 }
 // Jump to a stage: the board snaps to that column. Reduced-motion users get an instant jump.
 $("#stageSel").addEventListener("change", e=>{

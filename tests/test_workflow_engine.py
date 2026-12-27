@@ -6,7 +6,7 @@ from koi.workflow import Stage, Workflow, default_workflow, parse_workflow, vali
 
 from conftest import git, write_result
 from test_engine import happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
+from workflows import planner_roles
 
 
 def test_status_tuples_come_from_the_default_workflow():
@@ -18,10 +18,26 @@ def test_status_tuples_come_from_the_default_workflow():
         active_statuses(wf), holding_statuses(wf), integrate_statuses(wf))
 
 
+def _agents(*roles):
+    stages = [{"id": f"s{n}", **({"roles": [r]} if r != "command" else {"tool": "command", "command": "true"})}
+              for n, r in enumerate(roles)]
+    wf = parse_workflow([*stages, {"id": "done", "kind": "automatic"}])
+    assert validate(wf) == []
+    return wf
+
+
+def test_agent_stages_before_the_first_that_writes_code_hold_no_branch():
+    assert holding_statuses(planner_roles()) == ("in_progress", "review")
+    for planner in ("planner", "my-planner", "command"):  # the rule looks at the stages, never at a name
+        assert holding_statuses(_agents(planner, "builder", "reviewer")) == ("s1", "s2")
+    assert holding_statuses(_agents("planner", "auditor", "uiux", "planner")) == ("s2", "s3")
+    assert holding_statuses(_agents("writer", "reviewer")) == ("s0", "s1")  # no stage writes code: all of them
+
+
 def test_role_for_follows_the_stage(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x", status="backlog")
-    assert role_for(t) == "builder" and role_for(t, old_roles()) == "planner"
+    assert role_for(t) == "builder" and role_for(t, planner_roles()) == "planner"
     cfg.workflow = parse_workflow([{"id": "backlog", "roles": ["planner"]}, {"id": "audit", "roles": ["auditor"]},
                                    {"id": "done", "kind": "automatic"}])
     t.meta["status"] = "audit"
@@ -37,6 +53,7 @@ def test_a_builder_ticket_in_ready_uses_the_settings_of_ready(cfg):
     assert e.role_for(ready) == "builder" and e._stage(ready, "builder").tool == "codex"
     moved = e.board.create("y", status="review", role="programmer")  # by hand, while its builder still ran
     assert e._stage(moved, "builder").on_pass == "review"  # its result is still reviewed
+    assert e._stage(moved, "uiux").on_pass == "review"
 
 
 def _custom_roles(cfg, *names):
@@ -48,7 +65,7 @@ def _custom_roles(cfg, *names):
 def _three_stage():
     wf = parse_workflow([
         {"id": "plan", "roles": ["planner"]},
-        {"id": "build", "roles": ["programmer"]},
+        {"id": "build", "roles": ["builder"]},
         {"id": "done", "kind": "automatic"},
     ])
     assert validate(wf) == []
@@ -57,11 +74,12 @@ def _three_stage():
 
 def test_custom_three_stage_workflow_runs_to_the_end(cfg):
     cfg.workflow = _three_stage()
+    _custom_roles(cfg, "planner")
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Add feature", status="plan")
     run_until_quiet(e)
     t = e.board.get(t.id)
-    assert [r for r, _ in e.runner.started] == ["planner", "programmer"]  # no reviewer, no tester
+    assert [r for r, _ in e.runner.started] == ["planner", "builder"]  # no reviewer, no tester
     assert t.status in ("done", "ready_to_merge")
     assert t.meta["branch"]
 

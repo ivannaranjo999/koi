@@ -11,7 +11,7 @@ import re
 from collections.abc import Sequence
 from pathlib import Path
 
-from koi import knowledge as knowledge_mod, role_shell
+from koi import knowledge as knowledge_mod, role_shell, verify_env
 
 PACKAGE_ROLES = Path(__file__).resolve().parent / "roles"
 
@@ -107,7 +107,7 @@ def _house_rules_line(root: str) -> str:
 
 
 def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command: str | None,
-                    house_rules: bool = False) -> str:
+                    house_rules: bool = False, project_env: Sequence[str] = ()) -> str:
     """User prompt for the merge-conflict resolver (its context is only ctx/conflicts.md and ctx/tickets.md)."""
     lines = [f"Your job: act as koi's merge-conflict **resolver** for ticket {ticket_id}.", "",
              "Context (read these first, nothing else is provided):",
@@ -124,6 +124,8 @@ def resolver_prompt(ticket_id: str, root: str, files: list[str], verify_command:
                      "it whole: run only the tests related to the conflicted files (none for documentation).")
     else:
         lines.append("This project has no verify command: check your resolution by reading it carefully.")
+    if project_env:
+        lines.append(verify_env.prompt_line(project_env))
     lines += ["", "When you are done, write these files:", f"- {root}/out/handoff.md", f"- {root}/out/result.json"]
     return "\n".join(lines) + "\n"
 
@@ -154,18 +156,18 @@ def _knowledge_lines(copies: Sequence[knowledge_mod.Copy], root: str) -> list[st
 
 def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_summary: bool,
                 branch: str | None, has_diff: bool, has_brain: bool = False,
-                brain_missing: bool = False, has_staged_brain: bool = False,
+                has_staged_brain: bool = False,
                 rules_files: list[str] | None = None, max_turns: int | None = None,
                 has_skeleton: bool = False, has_attention: bool = False,
                 has_stages: bool = False, has_code_skeleton: bool = False,
-                mcp_servers: Sequence[tuple[str, str]] = (), solo: bool = False,
+                mcp_servers: Sequence[tuple[str, str]] = (),
                 skills: Sequence[tuple[str, str]] = (), browser: bool | None = None,
                 followups: bool = False, continued: bool = False,
                 proof: tuple[str, str] | None = None, has_data: bool = False,
                 data_is_original: bool = False, app_url: str | None = None,
                 commands: Sequence[str] | None = None,
                 knowledge: Sequence[knowledge_mod.Copy] = (), house_rules: bool = False,
-                has_scan: bool = False, design_guide: str = "") -> str:
+                has_scan: bool = False, design_guide: str = "", project_env: Sequence[str] = ()) -> str:
     lines = [f"Your job: act as the koi **{role}** for ticket {ticket_id}.", "", "Context (read these first):"]
     lines.append(f"- Ticket: {root}/ctx/ticket.md")
     lines += _knowledge_lines(knowledge, root)  # nothing without sources: the prompt stays byte for byte
@@ -193,9 +195,6 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     if has_attention:
         lines.append(f"- Brain items needing attention: {root}/ctx/brain-attention.md; mention the ones you fixed "
                      "in your handoff.")
-    if brain_missing and role == "planner":
-        lines.append("- This project has no brain yet (no Brief.md). Make the first new ticket \"Build the project brain\" "
-                     "(see your role instructions).")
     if has_data:  # only with runner.mounts or data.remote: other prompts stay byte for byte
         lines.append(f"- Real data for this run: see {root}/ctx/data.md " +
                      ("(some paths are the originals: do not change or delete them unless the ticket asks)."
@@ -229,10 +228,6 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
             lines.append(f"How to run the product: `{run_command}`")
         if url:
             lines.append(f"Page to check: {url} (koi-shot)")
-    if solo:  # only for solo-lane tickets: other prompts stay byte for byte
-        lines += ["", "Solo lane: this ticket is small and not sensitive, so you plan, build and test it yourself and "
-                      "no reviewer follows. Keep the change minimal. If the scope turns out bigger or sensitive, stop "
-                      "and report `needs_human` with questions so the planner can re-plan."]
     if mcp_servers:  # only when the stage has servers: runs without MCP keep their prompt byte for byte
         lines += ["", "MCP servers available to you in this run:"]
         lines += [f"- {n}: {d}" if d else f"- {n}" for n, d in mcp_servers]
@@ -254,6 +249,8 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
     elif browser is False:
         lines += ["", "This agent image has no `koi-shot`: do not plan or promise screenshot checks; "
                       "raise one human action for a visual check."]
+    if project_env:  # only when the test command sets some: other prompts stay byte for byte
+        lines += ["", verify_env.prompt_line(project_env)]
     if commands:  # only roles without the whole shell: other prompts stay byte for byte
         lines += ["", role_shell.prompt_line(commands)]
     if followups:  # only for the last AI stage: other prompts stay byte for byte
@@ -271,7 +268,7 @@ def user_prompt(role: str, ticket_id: str, root: str, handoffs: list[str], has_s
         if continued:
             lines.append("This is a continued run: earlier handoffs hold the progress so far. Read them and "
                          "carry on from the next step; do not start over.")
-    if role in ("planner", "builder"):  # the working directory is repo/, so the paths must be absolute
+    if role == "builder":  # the working directory is repo/, so the paths must be absolute
         lines.append(f"- {root}/out/tickets/*.md (only if you split the work)")
         lines.append(f"- {root}/out/project-summary.md (only if it is missing or out of date)")
     elif role == "architect":

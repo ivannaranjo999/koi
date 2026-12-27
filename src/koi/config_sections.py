@@ -53,11 +53,10 @@ class LimitsConfig:
     max_conflict_retries: int = 3  # merge conflicts sent back to a rebase before a human is asked (not bounces)
     max_background: int = 2  # non-AI commands (tests, rule commands) that may run at once in the background pool
     verify_cpus: str = ""  # CPUs of the merge verify container ("" = half the machine's cores, min 1)
-    max_merging: int = 2  # more tickets than this waiting in Merging hold new programmer/uiux starts (finish before starting)
-    conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the programmer
+    max_merging: int = 2  # more tickets than this waiting in Merging hold new builder/uiux starts (finish before starting)
+    conflict_resolver: bool = True  # at merge time: auto rules, then a small resolver agent, before the builder
     max_resolver_runs: int = 3  # resolver runs per ticket (any outcome but an AI service outage, never reset); then it merges without one (0 = unlimited)
-    max_replans: int = 1  # times the planner re-plans a stuck ticket before a human is asked
-    plan_ahead: int = 1  # planned-but-not-started tickets per project; other backlog tickets wait to be planned
+    max_replans: int = 1  # times the builder re-plans a stuck ticket before a human is asked
     max_same_file: int = 3  # in-flight tickets that may touch the same file: 3 for projects from before T-389, new ones get 1
     learn_turns: bool = True  # size each run's turn cap from past turns of this role and complexity (role max_turns is the floor)
     max_turns_cap: int = 0  # highest learned turn cap (0 = 3x the role's max_turns)

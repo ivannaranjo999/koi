@@ -87,7 +87,7 @@ class MergeMixin:
                 info = gitops.conclude_merge(ws)
             else:
                 gitops.abort_merge(ws)
-                self._conflict_to_programmer(m, members, i, list(res))
+                self._conflict_to_builder(m, members, i, list(res))
                 return False
         ctx = {"info": info, "base": base, "timings": {"fetch_merge": time.monotonic() - t0}}
         if not self.cfg.git.verify_command:
@@ -116,7 +116,7 @@ class MergeMixin:
         return False
 
     def _after_rules(self, t: Ticket, members: list[Ticket], at: int, ws: Path, files: list[str], rules) -> bool:
-        """The rules ran in the mid-merge ws: save and go on, or start the resolver, or ask the programmer."""
+        """The rules ran in the mid-merge ws: save and go on, or start the resolver, or ask the builder."""
         m = members[at]
         if not rules.remaining:
             base_ids = conflicts.base_ticket_ids(ws, files)  # needs MERGE_HEAD: before the merge is concluded
@@ -134,7 +134,7 @@ class MergeMixin:
         if state == "later":
             self.store.event("conflict", f"merge conflict in {left}: resolver cannot start now, will retry", m.id)
         elif state == "exhausted":
-            self._conflict_to_programmer(m, members, at, files)
+            self._conflict_to_builder(m, members, at, files)
         return False
 
     def _save_resolution(self, m: Ticket, ws: Path, how: str, files: list[str], base_ids: list[str],

@@ -9,7 +9,7 @@ import time
 
 from koi import finished_branches, gitops, merge_queue, routines
 from koi.board import BrokenTicketError, Ticket
-from koi.engine_parts.common import integrate_statuses
+from koi.engine_parts.common import integrate_statuses, run_role
 
 
 class IntegrateMixin:
@@ -228,7 +228,7 @@ class IntegrateMixin:
                 routines.report(self, "branch_refresh", False, f"refreshing in-flight branches failed: {e}")
 
     def _check_conflicts(self, base: str) -> None:
-        """Send tickets whose branch no longer merges onto the base back to the programmer."""
+        """Send tickets whose branch no longer merges onto the base back to the builder."""
         busy = {r["ticket_id"] for r in self.store.active_runs()}
         for t in self.board.tickets():
             branch = t.meta.get("branch")
@@ -237,7 +237,7 @@ class IntegrateMixin:
                 continue
             lane = self._hotfix_lane(t)
             if self.cfg.git.auto_merge and self.cfg.limits.conflict_resolver and not lane:
-                continue  # merge() handles it (rules, resolver, then the programmer), also for review/testing
+                continue  # merge() handles it (rules, resolver, then the builder), also for review/testing
             onto = self.cfg.git.release_branch if lane else self.cfg.git.work_branch
             ref = self._base_ref(t) if lane else base
             if gitops.merges_cleanly(self.cfg.repo, branch, ref) is False:
@@ -246,7 +246,7 @@ class IntegrateMixin:
                 except gitops.GitError:
                     sha = None
                 self._conflict(t, f"branch {branch} no longer merges cleanly onto {onto}: "
-                                  f"programmer, rebase onto {onto} (in your workspace it is also called "
+                                  f"{run_role(t.role)}, rebase onto {onto} (in your workspace it is also called "
                                   "origin/main) and resolve the conflicts", sha)
                 self.notify(f"{t.id} “{t.title}” conflicts with {onto}; sent back to rebase",
                             t.id, kind="conflict", push=False)

@@ -55,6 +55,21 @@ later, say "ask me before a design merges" or "stop asking me about designs". If
 
 If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
 
+### Skills
+
+Ask "which skills do I have and who uses them?" and kAI answers with a short table (`koi skill ls`). It can also add, assign and remove
+[skills](roles.md#skills): "add this design skill for whoever builds the UI", with a GitHub address or a folder. For a skill from
+GitHub it first tells you what the text asks agents to do, the licence and the scripts, and adds exactly that version after your yes.
+A folder works when it is in a project's repository or in `~/.koi`; kAI cannot see others and gives you the command to run on your computer.
+
+Ask "which skills would help here?" and kAI looks at the languages, frameworks and kind of project and suggests at most three, each with
+what it does, why it fits and which role gets it. "None needed" is a normal answer. In a setup chat it suggests one only if it clearly fits.
+
+- **Public skills** are looked up at that moment: address, licence, scripts and the date of the last commit.
+- **Your own Claude skills and plugins**: kAI asks first, and it never sees `~/.claude`, because settings and keys are in the same
+  folder. It gives you a command that lists only the file names, and then the `koi skill add PATH` line for one that fits. After that it
+  tells you what the skill says before a role gets it.
+
 ### A new project from the dashboard
 
 "What do you want to build?" on Home creates the project, files your idea as a ticket and then opens the same kind of chat
@@ -112,7 +127,7 @@ kAI runs the same `koi` command, with `KOI_KAI=1` set. `src/koi/kai/inside.py` l
 | `status`, `ls`, `show`, `logs`, `usage`, `cost`, `models`, `digest` | `up`, `down`, `chat`, `dash`, `init`, `update`, `release`, `system ...` |
 | `idea`, `edit`, `retry`, `pause`, `resume`, `todo` | `project new`, `project add` |
 | `project ls`, `job ls`, `job show` | `job run` |
-| `config`, `workflow`, `role`, `skill` | the ones that open an editor, unless `$EDITOR` is set |
+| `config`, `workflow`, `role`, `skill` | the ones that open an editor, unless `$EDITOR` is set; `skill add` of a folder kAI cannot see |
 | `mcp`, without the health check after `add` and `edit` | `mcp test` |
 | `doctor`, for what can be checked there | setting a secret, `config edit secrets` |
 
@@ -264,7 +279,7 @@ Chat history and everything else in the folder is never touched.
 ## What runs without a question
 
 Only koi commands that read: `status`, `ls`, `show` (also `show summary`), `logs` (also `logs --list`), `todo ls`, `todo show`, `project ls`,
-`workflow show`, `role show`, `config ls`, `config get`, `config path`, `usage`, `cost`, `models`, `digest` (without
+`workflow show`, `role show`, `config ls`, `config get`, `config path`, `skill ls`, `usage`, `cost`, `models`, `digest` (without
 flags) and `-h`. Each also exists as `koi -p NAME ...` for every project. Everything that changes
 something gets Claude Code's permission question, which is your confirmation. `koi doctor` asks too,
 because it calls Claude to check your usage.

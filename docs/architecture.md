@@ -12,9 +12,8 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `config_models.py`, `config_build.py`, `settings_models.py` | the `models:` section: tiers, model names per agent tool, learning, validation (re-exported by `config.py`); building one config dataclass; the generated `models.*` settings |
 | `escalation.py` | why a run got a stronger model: the wording of the failures, the run a retry starts from, opus runs by cause; no AI |
 | `quality_bias.py`, `quality_cost.py` | `models.quality_bias`: which roles and sizes run on the strongest tier (pure); its expected cost per week for `koi models` |
-| `plan_queue.py` | `plan_queue`: which fresh backlog tickets may be planned now and which wait (re-exported by `ops.py`) |
 | `same_files.py` | which tickets hold which files (`touches`), who must wait for a file and the sentence that says so (`limits.max_same_file`); no AI, no store (partly re-exported by `ops.py`) |
-| `agent_output.py` | checks of files an agent wrote (planner ticket files) before koi acts on them; no engine import |
+| `agent_output.py` | checks of files an agent wrote (ticket files of a split) before koi acts on them; no engine import |
 | `ticket_ids.py` | how a ticket id is written and sorted: plain numbers for new tickets, padded ids of older boards; `Board.resolve` finds the real id from any spelling |
 | `broken_tickets.py` | ticket files koi cannot use: `BrokenTicket` (file, line, error, its fix), `BrokenTicketError`, the header/id/file name check; `Board` calls it when it reads a file |
 | `archscan.py`, `archtwins.py` | starting points for an architecture review, no AI: changed and growing files at a git revision and the capped markdown report; pairs of functions that look built twice (Python by syntax tree, JS/TS by name; pure). Hints only, nothing calls it yet |
@@ -24,7 +23,8 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `supervisor_parts/` | mixins of `Supervisor` (they never import `koi.supervisor`): `scheduling.py` (which agents start across projects, the shared usage gate), `state_file.py` (`state.json`, paths and request files of `koi up`), `restart.py` (smoke test of koi's new code, then restart) |
 | `ops_status.py`, `ops_brain.py`, `ops_cost.py` | behind `ops.py`, which keeps the actions: texts about tickets; the brain steps when a ticket ends; the cost and usage texts |
 | `gitcore.py`, `gitworkspace.py`, `gitremote.py`, `gitmerge.py` | behind `gitops.py`, which keeps the history questions and `delete_branch`: run git, refs and trees; the scratch repo of a run; fetch, push and pull requests; merges |
-| `runner_doctor.py`, `project_doctor.py`, `skills_doctor.py` | `koi doctor` checks behind `doctor.py`: where runs happen (runner, image, parity, CI); a project's own data; the skills of each role |
+| `runner_doctor.py`, `project_doctor.py`, `skills_doctor.py` | `koi doctor` checks behind `doctor.py`: where runs happen (runner, image, parity, CI); a project's own data; the skills of each role and those no run opens |
+| `skills_add.py`, `skill_github.py`, `skill_users.py`, `skill_runs.py`, `store_skills.py` | behind `skills_cli.py` (`koi skill`): `add`; a skill folder on GitHub, fetched with git and never run; who gets each skill, by the engine's own `role_for` and `run_stage`; what a run got and opened, and its table |
 | `brain_rules.py`, `brain_log.py`, `brainparse.py` | behind `brain.py` and `brainsplit.py`: what a valid note is and how it is read; writing the append-only notes and the atomic write of notes; reading an oversize note for a split |
 | `ui_work.py` | which tickets are design work (`is_design`, for `when: design` gates) or change a user interface, and the design guide `run_start.py` puts in their prompt (pure) |
 | `envedit.py`, `filewrite.py` | behind `yamledit.py`: edits of `.env` text (no file access); atomic writes and config backups |
@@ -38,7 +38,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `engine_parts/drops.py` | `DropsMixin`: turns the branch of a dropped ticket into the tag `dropped/T-x`; the rules are in `dropped.py`, drop, undrop and `--without` in `drop_ops.py` |
 | `engine_parts/person_stops.py` | `PersonStopsMixin`: stops the work on a ticket a person closed, paused or moved away; the rules are in `person_stop.py` (field `human_status`) |
 | `run_control.py` | `restart`: ends one running agent for a person so that its stage starts again; the supervisor calls it for the dashboard's `restart_run` request |
-| `engine_parts/builder.py` | `BuilderMixin`: what happens after a builder run; holds `_split_from` and `_plan_meta`, shared with the planner |
+| `engine_parts/builder.py` | `BuilderMixin`: what happens after a builder run; `_split_from` splits or closes a ticket, `_plan_meta` reads what the run rated |
 | `runners/containers.py` | container names (`RUN_PREFIX`), labels (`RUN_LABEL`, ownership), removal of leftover containers, and CPU and memory of running ones (`stats`) (no engine import) |
 | `agent_images.py` | agent image state, stale rebuilds and tags in use (re-exported by `lifecycle.py`) |
 | `engine_parts/merge.py`, `merge_complete.py` | merge queue and merge completion |
@@ -53,6 +53,8 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `feed.py`, `feed_words.py`, `feed_shell.py` | a run's `stream.jsonl` as readable lines (words, thoughts, steps) with its phase, for `koi logs` and the live view; one tool call as a sentence; what a shell command is about (pure). `transcript.py` is the raw view |
 | `run_signals.py` | what a run did so far, from the feed: changed files with a diff preview, test results over time, turns and context, and their texts (pure) |
 | `run_load.py` | CPU and memory of the running agent containers, read from Docker on a thread and given to the dashboard through state.json (`run_load`) |
+| `refusals.py` | how a call the agent's tool refused is told from one that failed, and the sentence people read about it (pure) |
+| `role_shell.py` | shell rules and prompt line of the roles without the whole shell (pure); `scripts/shell_rules_check.py` checks them against the installed `claude` CLI |
 | `run_warnings.py`, `engine_parts/run_watch.py` | signs that a running agent loops or hangs: rules and texts (pure) / the watcher of the loop: looks every 30 s, keeps its state in `run_warnings` of the store, tells the owner once per run and sign |
 | `run_folders.py`, `streamfile.py`, `disksize.py` | how long run folders stay (`runs.keep_days`, the job `run_cleanup`, the doctor line); a transcript on disk, plain or compressed, for every reader; the size of a folder (no engine import) |
 | `home_cleanup.py`, `home_backup.py`, `upkeep_lock.py` | the daily jobs `home_cleanup` (stopped containers, old images, branches of finished tickets, databases, koi.log, `home_max_gb`) and `backup` (archives of settings, boards and brains); the lock that lets one project at a time do machine-wide work (no engine import) |
@@ -79,6 +81,7 @@ Where a module was split, callers keep importing the old module (`settings`, `co
 | `tool_update.py`, `tool_smoke.py`, `tool_versions.py` | the weekly job that updates the agent CLIs in the image: build, swap and last result; the check of the new image; packages, pins and the npm registry |
 | `image_refresh.py` | the job of a usage pause: agent image on an updated base, next tool update built ahead |
 | `package_cache.py` | the pip and npm downloads the runs of a project share: folder, variables for the runners, size limit |
+| `verify_env.py` | the fixed variables of the project's test command for agent runs: read, filter, prompt sentence |
 | `engine_parts/housekeeping.py`, `idle.py` | mirror, digests, brain upkeep; idle work |
 | `kai/` | the kAI assistant: its home `~/.koi/kai` (`home.py`, `permissions.py`), setup mode for `koi init` (`setup.py`, `setup_prompt.md`; the command's flow is `commands/init_cmd.py`), the `koi-kai` container (`container.py`), what it can see (`mounts.py`), the check from inside (`guard.py`) its start script (`session.sh`, `tmux.conf`), and the `koi` command inside it: what works there (`inside.py`) and its `koi doctor` (`doctor.py`) and the terminal server on a unix socket (`term.py`, WebSocket frames in `ws.py`), and starting it for the dashboard (`requests.py`; the endpoint is `web/api_kai.py`), see [kAI](kai.md) |
 | `web/` | the dashboard: `server.py` (host check, pairing gate, routing), one `api_*.py` per area (`api_board`, `api_closed`, `api_home`, `api_activity`, `api_proof`, `api_gates`, `api_data`, `api_actions`, `api_kai`), `phone_login.py` (pairing, sign-in again and the cookie of the LAN port), `common.py`, `assets.py` and `static/`. It has only the endpoints the page uses; settings, workflow, MCP, models, jobs and releases are `koi` commands, see [dashboard](dashboard.md) |

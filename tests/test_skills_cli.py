@@ -68,9 +68,12 @@ def test_add_then_list_json_shows_roles_and_size(proj, tmp_path, capsys):
     assert row["folder_bytes"] == (paths.skills_dir() / "my-skill" / "SKILL.md").stat().st_size + len("data")
 
 
-def test_list_empty_then_text_of_own_skill(proj, folder, capsys):
+def test_list_is_empty_only_without_a_project(folder, capsys):
     assert run("list") == 0
     assert "No skills" in capsys.readouterr().err
+
+
+def test_list_text_of_own_skill(proj, folder, capsys):
     mk(folder, "mine", desc="Own one")
     assert run("list") == 0
     out = capsys.readouterr().out
@@ -111,7 +114,8 @@ def test_assign_machine_wide_and_project_and_clear(proj, tmp_path, folder, capsy
     assert project() == {"reviewer": ["lint"]}
     capsys.readouterr()
     rows = listing(capsys, "-p", "demo")
-    assert set(rows["lint"]["roles"]) == {"programmer", "reviewer"}
+    assert rows["lint"]["roles"] == ["reviewer"]
+    assert rows["lint"]["idle"] == {"demo": ["programmer"]}  # the default workflow builds with `builder`
     assert run("assign", "reviewer", "--clear", "-p", "demo") == 0
     assert project() == {}
     assert "skills" not in yaml.safe_load(paths.project_config("demo").read_text())

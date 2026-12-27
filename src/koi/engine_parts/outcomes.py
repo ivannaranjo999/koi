@@ -1,4 +1,4 @@
-"""Stage outcomes of Engine: what happens after the planner, coder, reviewer and custom stages."""
+"""Stage outcomes of Engine: what happens after the coder, reviewer and custom stages."""
 
 from __future__ import annotations
 
@@ -9,44 +9,12 @@ from koi import transcript
 from koi import codesize, executors, gitops, house_rules, run_recovery, run_redact, ticket_ids
 from koi.board import Ticket, normalize_kind, parse as parse_ticket
 from koi.config import TIERS
-from koi.workflow import END, Stage
-from koi.engine_parts.common import BUILD_ROLES, CODING_ROLES, MAX_CONTINUATIONS, RISKS, _brain_areas, _child_priority, _coding_complexity, _coding_roles
+from koi.workflow import Stage
+from koi.engine_parts.common import BUILD_ROLES, CODING_ROLES, MAX_CONTINUATIONS, RISKS, _brain_areas, _child_priority, _coding_complexity, _coding_roles, run_role
 
 
 class OutcomesMixin:
     # ------------------------------------------------------------ transitions
-    def _after_planner(self, t: Ticket, result: dict, workdir: Path) -> None:
-        if self._split_from(t, result, workdir, "planner"):
-            return
-        next_role = result.get("next_role") if result.get("next_role") in CODING_ROLES else "programmer"
-        role = t.role if t.role in CODING_ROLES else next_role
-        chain = _coding_roles(result.get("build_roles"))
-        then_roles: list[str] = []
-        if chain:
-            role, then_roles = chain[0], chain[1:]
-        status = self._after_plan_status(t)
-        extra = self._plan_meta(t, result, role)
-        complexity = extra.pop("complexity")
-        if "plan_touches" in t.meta and "touches" in extra:
-            extra["plan_touches"] = list(extra["touches"])  # a new plan replaces the one from before a builder's run
-        if result.get("hotfix") is True and not self.board.get(t.id).meta.get("branch"):
-            extra["hotfix"] = True  # a branch already cut from the work branch cannot switch lanes
-        self._once("single", lambda: self._decide(
-            "split", "single", str(t.meta.get("split_reason") or "") or "single ticket", t.id))
-        then_note = f" then {', '.join(then_roles)}" if then_roles else ""
-        self.board.update(t.id, status=status, role=role, then_roles=then_roles, attempts=0, bounces=0, docs_bounces=0, conflicts=0,
-                          complexity=complexity, **extra,
-                          log=f"planner: plan ready for {role}{then_note} ({complexity or 'unrated'})")
-
-    def _after_plan_status(self, t: Ticket) -> str:
-        """Where a planned ticket goes: the planner stage's on_pass; a ticket with a branch skips the pick-up stage."""
-        wf = self.cfg.workflow
-        target = self._stage(t, "planner").on_pass
-        nxt = wf.get(target)
-        if t.meta.get("branch") and nxt is not None and nxt.kind == "automatic" and not nxt.roles and nxt.id != END:
-            target = nxt.on_pass
-        return target
-
     def _import_tickets(self, parent: Ticket, files: list[Path]) -> list[str]:
         mapping: dict[str, str] = {}
         pending: list[tuple[str, dict, str]] = []
@@ -57,7 +25,7 @@ class OutcomesMixin:
         for key, meta, body in pending:
             role = meta.get("role") if meta.get("role") in CODING_ROLES else "programmer"
             complexity = meta.get("complexity") if meta.get("complexity") in TIERS else None
-            complexity = _coding_complexity(role, complexity)
+            complexity = _coding_complexity(complexity)
             raw = meta.get("touches") or []
             touches = [str(x).strip() for x in (raw if isinstance(raw, list) else [raw]) if str(x).strip()]
             extra = {"touches": touches} if touches else {}
@@ -192,8 +160,7 @@ class OutcomesMixin:
         fw[role] = "out of turns without progress"
         return floors, fw, names[idx + 1] or "the tool's default model", used
 
-    def _after_coding(self, t: Ticket, result: dict, workdir: Path, run_id: int, role: str | None = None) -> None:
-        role = role or t.role
+    def _after_coding(self, t: Ticket, result: dict, workdir: Path, run_id: int, role: str) -> None:
         if t.meta.get("continuations"):
             self.board.update(t.id, continuations=0)
         if result.get("design") is True and not t.meta.get("design"):  # never taken back: it only adds a question
@@ -213,9 +180,9 @@ class OutcomesMixin:
         rest = _coding_roles(t.meta.get("then_roles"))
         if rest:
             nxt = rest[0]
-            self._once("floor", lambda: self._decay_floor(t, t.role))
+            self._once("floor", lambda: self._decay_floor(t, role))
             self.board.update(t.id, role=nxt, then_roles=rest[1:], attempts=0,
-                              log=f"{role}: {count} commit(s) on {branch}, {nxt} continues")
+                              log=f"{role}: {count} commit(s) on {branch}, {run_role(nxt)} continues")
             return
         if not self._once("proof_gate", lambda: self._proof_gate(t, role)):  # passing it resets what it counts
             return
@@ -251,7 +218,7 @@ class OutcomesMixin:
         """The stage after the reviewer when a solo ticket skips it, else None."""
         if not self._solo(t) or self.cfg.lane.solo_review == "always":
             return None
-        nxt = self.cfg.workflow.get(self._stage(t, t.role).on_pass)
+        nxt = self.cfg.workflow.get(self._stage(t, run_role(t.role)).on_pass)
         if nxt is None or nxt.kind != "agent" or nxt.roles != ["reviewer"]:
             return None
         return nxt.on_pass

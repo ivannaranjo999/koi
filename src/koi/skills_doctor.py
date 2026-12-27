@@ -1,4 +1,4 @@
-"""`koi doctor` check for the skills assigned to roles: whether each would load in a run.
+"""`koi doctor` checks for skills: whether each one assigned to a role would load in a run, and whether runs open it.
 
 `koi.doctor` re-exports it; it is imported inside functions because it imports this module."""
 
@@ -41,6 +41,17 @@ def _skill_problems(folder: Path) -> list[str]:
         if not (folder / rel).exists():
             errs.append(f"link {rel} not found")
     return errs
+
+
+def check_skill_use(cfg: Config) -> list[Check]:
+    """A hint per skill that none of a fair number of runs opened. Only for `koi doctor`: what to do about it is the
+    person's choice, so the hourly health scan must not file it."""
+    from koi import skill_users
+    from koi.doctor import Check
+    return [Check(f"skill use {name}", False,
+                  f"none of the {runs} runs that got {name} in the last {skill_users.RECENT_DAYS} days opened it",
+                  "say in the description: of its SKILL.md when it helps, or take it from the role (koi skill ls)",
+                  required=False) for name, runs in sorted(skill_users.never_opened(cfg).items())]
 
 
 def check_skills(cfg: Config) -> list[Check]:

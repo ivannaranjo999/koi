@@ -81,9 +81,9 @@ Waiting reasons (codes of `queue.py`). A ticket id replaces the word when one ti
 | `resolver_reserved` | resolver | `merge_retry` | merge retry |
 | `wip_full` | merge queue | `no_branch` | no branch |
 | `depends_on` | `T-461` | `release_wait` | release |
-| `plan_ahead` | planned enough | `release_failed` | release failed |
-| `same_files` | same files | `release_merge_in_flight` | merging |
-| `pingpong` | same files | `status:<status>` | you |
+| `same_files` | same files | `release_failed` | release failed |
+| `pingpong` | same files | `release_merge_in_flight` | merging |
+| `status:<status>` | you | | |
 
 Two merge queue stages have no queue code and have their own word:
 
@@ -365,20 +365,20 @@ git.release_branch    main         null        project  where releases live (nul
 
 ```text w80
 PICKS NOW
-ROLE        SIZE    PICKS  EFFORT   WHY           OK    RUNS
-programmer  medium  opus   default  quality bias  100%     3
-reviewer    medium  opus   default  quality bias  100%     3
-uiux        small   haiku  low      too few runs  50%      2
+ROLE      SIZE    PICKS  EFFORT   WHY           OK    RUNS
+builder   medium  opus   default  quality bias  100%     3
+reviewer  medium  opus   default  quality bias  100%     3
+uiux      small   haiku  low      too few runs  50%      2
 
 Scores, effort, damage and reasons: koi -p shop models -a
 ```
 
 ```text w120
 PICKS NOW
-ROLE        SIZE    PICKS  EFFORT   WHY           OK                         RUNS  AVG COST
-programmer  medium  opus   default  quality bias  ████████████████████ 100%     3     $0.36
-reviewer    medium  opus   default  quality bias  ████████████████████ 100%     3     $0.43
-uiux        small   haiku  low      too few runs  ██████████░░░░░░░░░░  50%     2     $0.40
+ROLE      SIZE    PICKS  EFFORT   WHY           OK                         RUNS  AVG COST
+builder   medium  opus   default  quality bias  ████████████████████ 100%     3     $0.36
+reviewer  medium  opus   default  quality bias  ████████████████████ 100%     3     $0.43
+uiux      small   haiku  low      too few runs  ██████████░░░░░░░░░░  50%     2     $0.40
 
 Scores, effort, damage and reasons: koi -p shop models -a
 ```

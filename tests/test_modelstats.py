@@ -12,7 +12,7 @@ MODELS = ["haiku", "sonnet", "opus"]
 NOW = dt.datetime(2026, 12, 10, tzinfo=dt.timezone.utc)
 
 
-def add(store, model, good, n, cost=0.1, days_ago=1, role="programmer", cx="medium", risk="normal"):
+def add(store, model, good, n, cost=0.1, days_ago=1, role="uiux", cx="medium", risk="normal"):
     for _ in range(n):
         rid = store.add_run("T-001", role, model, complexity=cx, risk=risk)
         ts = (NOW - dt.timedelta(days=days_ago)).isoformat()
@@ -27,7 +27,7 @@ def history(store, haiku=(9, 1), sonnet=(10, 0), hcost=0.1, scost=0.4, **kw):
 
 def pick(store, risk="normal", default=1, roll=1.0, failures=0, cfg=None, **kw):
     table = modelstats.scores(store, NOW, 30)
-    return modelstats.choose(table, "claude", "programmer", "medium", risk, MODELS, default,
+    return modelstats.choose(table, "claude", "uiux", "medium", risk, MODELS, default,
                              cfg or LearningConfig(**kw), roll, failures)
 
 
@@ -92,15 +92,15 @@ def test_recency_weighting(tmp_path):
     add(s, "haiku", True, 10, days_ago=1)
     add(s, "sonnet", True, 10)
     t = modelstats.scores(s, NOW, 30)
-    assert t[("claude", "programmer", "medium", "normal", "haiku")].rate > 0.99
+    assert t[("claude", "uiux", "medium", "normal", "haiku")].rate > 0.99
     assert pick(s).tier == 0  # old failures hardly count
     flat = modelstats.scores(s, NOW, 100000)
-    assert flat[("claude", "programmer", "medium", "normal", "haiku")].rate < 0.51
+    assert flat[("claude", "uiux", "medium", "normal", "haiku")].rate < 0.51
 
 
 def test_unjudged_runs_are_ignored(tmp_path):
     s = Store(tmp_path / "k.db")
-    s.add_run("T-1", "programmer", "haiku")
+    s.add_run("T-1", "uiux", "haiku")
     assert modelstats.scores(s, NOW) == {}
 
 
@@ -115,14 +115,14 @@ def seed(e, **kw):
 def test_engine_uses_learned_model_and_records_reason(cfg, cost_bias):
     e = make_engine(cfg, happy_agent)
     seed(e, cx="small")
-    t = e.board.create("X", complexity="small", role="programmer")
+    t = e.board.create("X", complexity="small", role="uiux")
     e._explore_roll = lambda: 1.0
-    # default for small programmer is haiku already; use medium to see a downgrade
+    # default for small uiux is haiku already; use medium to see a downgrade
     seed(e, cx="medium")
     t = e.board.create("Y", complexity="medium")
-    model, why = e.choose_model(t, "programmer")
+    model, why = e.choose_model(t, "uiux")
     assert model == "haiku" and why.startswith("learned:")
-    rid = e.start_run(t, "programmer")
+    rid = e.start_run(t, "uiux")
     row = e.store.run(rid)
     assert row["model"] == "haiku" and row["model_reason"] == why
     assert row["complexity"] == "medium" and row["risk"] == "normal" and row["tool"] == "claude"
@@ -134,17 +134,17 @@ def test_engine_default_disabled_fixed_and_floors(cfg, cost_bias):
     seed(e)
     t = e.board.create("Y", complexity="medium")
     cfg.models.learning.enabled = False
-    model, why = e.choose_model(t, "programmer")
+    model, why = e.choose_model(t, "uiux")
     assert model == "sonnet" and why.startswith("default routing")
     cfg.models.learning.enabled = True
     fixed = e.board.create("F", complexity="medium", model="opus")
-    assert e.choose_model(fixed, "programmer") == ("opus", "fixed by ticket")
+    assert e.choose_model(fixed, "uiux") == ("opus", "fixed by ticket")
     t2 = e.board.update(t.id, attempts=2)  # escalation floor: default is opus, learned never lowers it
-    assert e.choose_model(t2, "programmer")[0] == "opus"
+    assert e.choose_model(t2, "uiux")[0] == "opus"
     t3 = e.board.update(t.id, attempts=0, min_tier="large")
-    assert e.choose_model(t3, "programmer")[0] == "opus"
+    assert e.choose_model(t3, "uiux")[0] == "opus"
     s = e.board.create("S", complexity="medium", risk="sensitive")
-    assert e.choose_model(s, "programmer")[0] == "sonnet"  # history has no sensitive rows
+    assert e.choose_model(s, "uiux")[0] == "sonnet"  # history has no sensitive rows
 
 
 def test_old_config_without_learning_block():
@@ -194,7 +194,7 @@ def test_quality_on_bounce_and_tester_failure(cfg):
 
 def test_quality_on_failure_replan_and_interrupt(cfg):
     e = make_engine(cfg, happy_agent)
-    t = e.board.create("X", status="in_progress", role="programmer")
+    t = e.board.create("X", status="in_progress", role="uiux")
     a = e.store.add_run(t.id, "builder", "sonnet")
     e.store.update_run(a, status="failed")
     e._fail(t, "builder", "boom")
@@ -211,7 +211,7 @@ def test_quality_on_failure_replan_and_interrupt(cfg):
 
 def test_set_quality_only_downgrades(tmp_path):
     s = Store(tmp_path / "k.db")
-    r = s.add_run("T-1", "programmer", "haiku")
+    r = s.add_run("T-1", "uiux", "haiku")
     s.set_quality(r, 1); s.set_quality(r, 0)
     assert s.run(r)["quality"] == 0
     s.set_quality(r, 1)
@@ -220,7 +220,7 @@ def test_set_quality_only_downgrades(tmp_path):
 
 # --- turn budgets and out-of-turns runs (T-281) ---
 
-def add_turns(store, turns, role="programmer", cx="medium", model="sonnet", outcome="success", days_ago=1):
+def add_turns(store, turns, role="uiux", cx="medium", model="sonnet", outcome="success", days_ago=1):
     for n in turns:
         rid = store.add_run("T-001", role, model, complexity=cx)
         store.update_run(rid, started_at=(NOW - dt.timedelta(days=days_ago)).isoformat(), status="finished",
@@ -230,36 +230,36 @@ def add_turns(store, turns, role="programmer", cx="medium", model="sonnet", outc
 def test_turn_cap_without_history_uses_complexity_factor(tmp_path):
     from koi.config import LimitsConfig
     s, lim = Store(tmp_path / "k.db"), LimitsConfig()
-    assert modelstats.turn_cap(s, "programmer", "small", 30, lim, NOW)[0] == 30
-    assert modelstats.turn_cap(s, "programmer", "medium", 30, lim, NOW)[0] == 38
+    assert modelstats.turn_cap(s, "reviewer", "small", 30, lim, NOW)[0] == 30
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, lim, NOW)[0] == 38
     assert modelstats.turn_cap(s, "uiux", "small", 30, lim, NOW)[0] == 45
 
 
 def test_turn_cap_grows_with_p90_and_is_bounded(tmp_path):
     from koi.config import LimitsConfig
     s, lim = Store(tmp_path / "k.db"), LimitsConfig()
-    add_turns(s, [20, 22, 24, 26, 28, 30, 32, 34, 36, 40])
-    assert modelstats.turn_cap(s, "programmer", "medium", 30, lim, NOW)[0] == 45  # ceil(1.25 * 36)
-    add_turns(s, [200] * 5, outcome="max_turns")  # ran-out runs count with their turns...
-    assert modelstats.turn_cap(s, "programmer", "medium", 30, lim, NOW)[0] == 90  # ...but 3x base is the ceiling
-    assert modelstats.turn_cap(s, "programmer", "medium", 30, LimitsConfig(max_turns_cap=60), NOW)[0] == 60
-    assert modelstats.turn_cap(s, "programmer", "medium", 30, LimitsConfig(learn_turns=False), NOW)[0] == 30
+    add_turns(s, [20, 22, 24, 26, 28, 30, 32, 34, 36, 40], role="reviewer")
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, lim, NOW)[0] == 45  # ceil(1.25 * 36)
+    add_turns(s, [200] * 5, outcome="max_turns", role="reviewer")  # ran-out runs count with their turns...
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, lim, NOW)[0] == 90  # ...but 3x base is the ceiling
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, LimitsConfig(max_turns_cap=60), NOW)[0] == 60
+    assert modelstats.turn_cap(s, "reviewer", "medium", 30, LimitsConfig(learn_turns=False), NOW)[0] == 30
     s2 = Store(tmp_path / "k2.db")
-    add_turns(s2, [5] * 6)
-    assert modelstats.turn_cap(s2, "programmer", "medium", 30, lim, NOW)[0] == 30  # never below base
+    add_turns(s2, [5] * 6, role="reviewer")
+    assert modelstats.turn_cap(s2, "reviewer", "medium", 30, lim, NOW)[0] == 30  # never below base
     old = Store(tmp_path / "k3.db")
-    add_turns(old, [50] * 6, days_ago=90)
-    assert modelstats.turn_cap(old, "programmer", "medium", 30, lim, NOW)[0] == 38  # too old: no history
+    add_turns(old, [50] * 6, days_ago=90, role="reviewer")
+    assert modelstats.turn_cap(old, "reviewer", "medium", 30, lim, NOW)[0] == 38  # too old: no history
 
 
 def test_out_of_turns_runs_do_not_lower_quality(tmp_path):
     s = Store(tmp_path / "k.db")
     add(s, "sonnet", True, 5)
-    before = modelstats.scores(s, NOW, 30)[("claude", "programmer", "medium", "normal", "sonnet")]
+    before = modelstats.scores(s, NOW, 30)[("claude", "uiux", "medium", "normal", "sonnet")]
     add(s, "sonnet", False, 4)
     for r in s.db.execute("SELECT id FROM runs WHERE quality = 0").fetchall():
         s.update_run(r["id"], outcome="max_turns")
-    after = modelstats.scores(s, NOW, 30)[("claude", "programmer", "medium", "normal", "sonnet")]
+    after = modelstats.scores(s, NOW, 30)[("claude", "uiux", "medium", "normal", "sonnet")]
     assert (after.rate, after.samples) == (before.rate, before.samples)
 
 
@@ -270,7 +270,7 @@ def test_model_that_runs_out_of_turns_is_not_routed_down_to(tmp_path):
     add_turns(s, [30] * 12, model="haiku", outcome="max_turns_continue")
     stuck = modelstats.out_of_turns(s, NOW)
     table = modelstats.scores(s, NOW, 30)
-    c = modelstats.choose(table, "claude", "programmer", "medium", "normal", MODELS, 1, LearningConfig(), 1.0, 0, stuck)
+    c = modelstats.choose(table, "claude", "uiux", "medium", "normal", MODELS, 1, LearningConfig(), 1.0, 0, stuck)
     assert c.tier == 1 and "skipped haiku: ran out of turns" in c.reason
     rep = modelstats.report(s, type("C", (), {"models": ModelsConfig(),
                                               "roles": {}})(), NOW)
@@ -284,6 +284,6 @@ def test_no_lower_keeps_the_default_tier(tmp_path):
     table = modelstats.scores(store, NOW, 30)
 
     def choose(**kw):
-        return modelstats.choose(table, "claude", "programmer", "medium", "normal", MODELS, 1, LearningConfig(), 0.0, **kw)
+        return modelstats.choose(table, "claude", "uiux", "medium", "normal", MODELS, 1, LearningConfig(), 0.0, **kw)
     assert choose().tier == 0
     assert choose(no_lower=True) is None  # neither learned down nor explored down

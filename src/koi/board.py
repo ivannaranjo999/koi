@@ -18,9 +18,9 @@ from koi.broken_tickets import BrokenTicket, BrokenTicketError, broken_from, che
 from koi.ticket_ids import normalize_id, spellings
 
 STATUSES = (
-    "backlog",  # needs a plan (planner)
-    "planned",  # plan ready, waiting for a programmer
-    "in_progress",  # programmer / uiux working, or rework after review/test
+    "backlog",  # an idea: the builder plans it
+    "planned",  # plan ready, waiting for the builder
+    "in_progress",  # builder / uiux working, or rework after review/test
     "review",  # reviewer
     "testing",  # a test step of an own workflow
     "ready_to_merge",  # human merges the branch

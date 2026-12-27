@@ -13,7 +13,6 @@ from koi import arch_review, brain as brain_mod
 from koi.board import Board, Ticket
 from koi.executors import Usage, parse_stream_json
 from koi.workflow import BUILD_ROLES, CODING_ROLES, END, Stage, Workflow, default_workflow, reachable
-from koi.workflow import PLAN_ROLES  # noqa: F401  (used by the mixins)
 
 
 def active_statuses(wf: Workflow) -> tuple[str, ...]:
@@ -23,8 +22,10 @@ def active_statuses(wf: Workflow) -> tuple[str, ...]:
 
 
 def holding_statuses(wf: Workflow) -> tuple[str, ...]:
-    """Active stages whose ticket holds a branch in flight (everything except planning and pick-up)."""
-    return tuple(s.id for s in wf.stages if s.id != END and s.kind == "agent" and "planner" not in s.roles)
+    """Active stages whose ticket holds a branch in flight: the agent stages from the first one that writes code on
+    (all of them when none does). What comes before it, such as a planning stage of your own, holds nothing."""
+    first = next((i for i, s in enumerate(wf.stages) if s.writes_code), 0)
+    return tuple(s.id for s in wf.stages[first:] if s.id != END and s.kind == "agent")
 
 
 def integrate_statuses(wf: Workflow) -> tuple[str, ...]:
@@ -39,7 +40,7 @@ INTEGRATE_STATUSES = integrate_statuses(default_workflow())
 DIGEST_HOUR = 8  # local hour from which the daily digest may go out (T-174)
 DIGEST_EVERY_H = 20
 USAGE_WARN_AFTER = 3  # consecutive failed reads of /usage before koi says it can't read your usage (T-119)
-RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the programmer rebases
+RESOLVER_TRIES = 2  # resolver runs per merge conflict (its tier, then one up) before the builder rebases
 
 
 def _norm_path(p: str) -> str:
@@ -74,7 +75,7 @@ def parse_stream(path: Path) -> StreamStats:
 
 MAX_CONTINUATIONS = 3  # runs per stage that ran out of turns (max_turns): continued on the same model, not failed
 MAX_HOST_RESTARTS = 3  # consecutive host_restart runs before a lost run counts as a failure
-MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never the planner, never a bigger model)
+MAX_INFRA_FAILURES = 3  # infrastructure failures in a row before a human is asked (never a re-plan, never a bigger model)
 RUN_COPIES = ("data", "knowledge", "repo", "home")  # what a run's folder holds only while it runs; ctx/ and out/ stay
 # Run outcomes that say nothing about the model: they never count for attempts, escalation or a kept floor.
 INFRA_OUTCOMES = frozenset({"infra", "start_failed", "host_restart", "stopped", "limit", "no_credential", "outage"})
@@ -94,13 +95,10 @@ def _coding_roles(raw: Any) -> list[str]:
     return list(dict.fromkeys(r for r in (str(x).strip() for x in items) if r in CODING_ROLES))
 
 
-def build_role(t: Ticket, wf: Workflow) -> str:
-    """The role that builds (or reworks) a ticket: `builder` where the Building stage runs one, else the
-    ticket's own coding role."""
-    stage = wf.get("in_progress")
-    if stage and stage.roles[:1] == ["builder"] and t.role != "uiux":
-        return "builder"
-    return t.role if t.role in CODING_ROLES else "programmer"
+def run_role(ticket_role: str) -> str:
+    """The role whose runs build (or rework) a ticket with this `role`: `uiux`, else `builder`. The one place that
+    turns the value on a ticket (`programmer`, `auto`, ...) into a role koi can run."""
+    return "uiux" if ticket_role == "uiux" else "builder"
 
 
 def _builds(stage: Stage | None) -> bool:
@@ -109,7 +107,7 @@ def _builds(stage: Stage | None) -> bool:
 
 def building_status(t: Ticket, role: str, wf: Workflow) -> str | None:
     """Where a ticket goes when a run of `role` starts on it in Ideas: Building, when the role writes code and the
-    workflow has such a stage. None: it stays where it is (a planner, or any other stage)."""
+    workflow has such a stage. None: it stays where it is (a role that writes no code, or any other stage)."""
     if t.status == "backlog" and role in BUILD_ROLES and _builds(wf.get("in_progress")):
         return "in_progress"
     return None
@@ -125,9 +123,22 @@ def stage_of(t: Ticket, wf: Workflow) -> Stage | None:
     return first if t.origin == t.status or _builds(first) else wf.get(t.status)
 
 
+def run_stage(t: Ticket, wf: Workflow, role: str | None = None) -> Stage:
+    """The stage whose settings a run on this ticket has (a made-up agent stage if the status is not in the workflow).
+
+    With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
+    workflow's stage for it stands in, so its result has somewhere to go."""
+    stage = stage_of(t, wf)
+    fits = stage and (role in stage.roles or role == role_for(t, wf) or (role in BUILD_ROLES and stage.writes_code))
+    if role and not fits:
+        stage = next((s for s in default_workflow().stages
+                      if role in s.roles or (role in BUILD_ROLES and s.writes_code)), stage)
+    return stage or Stage(id=t.status)
+
+
 def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
-    """The role whose run a ticket needs next, from its stage: the stage's first role (a coding role is the
-    ticket's own `role`); a roleless pick-up stage runs the ticket's coding role."""
+    """The role whose run a ticket needs next, from its stage: the stage's first role (in a stage that
+    writes code: `run_role` of the ticket); a roleless pick-up stage runs the ticket's `run_role`."""
     stage = stage_of(t, wf or default_workflow())
     if stage is None or stage.id == END or stage.waits_for_person:
         return None
@@ -135,15 +146,8 @@ def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
         first = stage.roles[0] if stage.roles else None
         if first is None and stage.tool == "command":
             return "command"  # a shell-command stage has no role prompt
-        if first == "builder":  # split parts with role programmer are built by the builder too
-            return "uiux" if t.role == "uiux" else first
-        if first in CODING_ROLES:
-            return t.role if t.role in CODING_ROLES else first
-        return first
-    nxt = (wf or default_workflow()).get(stage.on_pass)  # pick-up stage
-    if nxt and nxt.roles[:1] == ["builder"]:
-        return "uiux" if t.role == "uiux" else "builder"
-    return t.role if t.role in CODING_ROLES else "programmer"
+        return run_role(t.role) if first in BUILD_ROLES and t.role in CODING_ROLES else first
+    return run_role(t.role)  # pick-up stage
 
 
 def startable_roles(wf: Workflow, ticket_statuses: Iterable[str] = ()) -> set[str]:
@@ -155,9 +159,9 @@ def startable_roles(wf: Workflow, ticket_statuses: Iterable[str] = ()) -> set[st
 
 
 def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
-    """Priority of a split child: the parent's, unless the planner gives a `priority_reason` (then its 1-5 value).
+    """Priority of a split child: the parent's, unless its file gives a `priority_reason` (then its 1-5 value).
 
-    Returns (priority, log line or None). Without a valid reason the planner's `priority` is ignored.
+    Returns (priority, log line or None). Without a valid reason the file's `priority` is ignored.
     """
     reason = str(meta.get("priority_reason") or "").strip()
     try:
@@ -165,17 +169,17 @@ def _child_priority(meta: dict, parent: Ticket) -> tuple[int, str | None]:
     except (TypeError, ValueError):
         value = 0
     if reason and 1 <= value <= 5:
-        return value, f"planner: priority {value} (parent P{parent.priority}): {reason}"
+        return value, f"priority {value} (parent P{parent.priority}): {reason}"
     return parent.priority, None
 
 
-def _coding_complexity(role: str, complexity: str | None) -> str | None:
-    """Planner-set complexity for a coding ticket: `large` is for planning only, so it is stored as `medium`."""
-    return "medium" if role in CODING_ROLES and complexity == "large" else complexity
+def _coding_complexity(complexity: str | None) -> str | None:
+    """The complexity an agent gave a coding ticket: never `large` (that is work to split), so it is stored as `medium`."""
+    return "medium" if complexity == "large" else complexity
 
 
 def _brain_areas(raw: Any) -> list[str]:
-    """Area names (without `Map - `) from planner output; anything that is not a valid note name is dropped."""
+    """Area names (without `Map - `) from agent output; anything that is not a valid note name is dropped."""
     if isinstance(raw, str):
         raw = [raw]
     if not isinstance(raw, list):

@@ -110,7 +110,7 @@ def test_builder_cannot_widen_a_plan_by_listing_what_it_changed(cfg):
 
 
 def unplanned(cfg, runs, status="backlog", **meta):
-    """A ticket no planner named files for, built by the builder."""
+    """A ticket nobody named files for, built by the builder."""
     (cfg.repo / "old.py").write_text(OLD)
     git("add", ".", cwd=cfg.repo)
     git("commit", "-q", "-m", "old", cwd=cfg.repo)
@@ -159,12 +159,3 @@ def test_builder_rewriting_a_file_it_did_not_list_goes_back(cfg):
 def test_ticket_touches_from_before_the_build_are_the_plan(cfg):
     e, t = unplanned(cfg, [({"old.py": None}, {"touches": ["feature.py"]})], touches=["feature.py", "old.py"])
     assert t.meta["plan_touches"] == ["feature.py", "old.py"] and choices(e, t.id) == []
-
-
-def test_a_new_planner_plan_replaces_the_old_one(cfg):
-    e = make_engine(cfg, agent([]))
-    t = e.board.create("Job", touches=["a.py"], plan_touches=["a.py"])
-    out = cfg.repo.parent / "wd"
-    (out / "out").mkdir(parents=True)
-    e._after_planner(t, {"touches": ["b.py"]}, out)
-    assert e.board.get(t.id).meta["plan_touches"] == ["b.py"]

@@ -88,7 +88,7 @@ def test_command_stage_gets_no_mounts(cfg, data, monkeypatch):
     monkeypatch.setattr(mounts, "for_run", lambda *a: called.append(a))
     engine = make_engine(cfg, lambda role, spec: None)
     t = engine.board.create("thing", body="do it")
-    engine.start_run(engine.board.get(t.id), "programmer", tool_override="command")
+    engine.start_run(engine.board.get(t.id), "builder", tool_override="command")
     assert not called
 
 
@@ -100,7 +100,7 @@ def test_snapshot_line_in_prompt():
 def spec(tmp_path, **kw):
     for d in ("ctx", "out", "home", "repo"):
         (tmp_path / d).mkdir(parents=True, exist_ok=True)
-    return RunSpec(1, "T-001", "programmer", "sonnet", tmp_path, ["Read"], 5, **kw)
+    return RunSpec(1, "T-001", "builder", "sonnet", tmp_path, ["Read"], 5, **kw)
 
 
 def docker_argv(monkeypatch, s):
@@ -205,7 +205,7 @@ def test_a_run_that_fails_to_start_leaves_no_copies(cfg, data, monkeypatch):
     monkeypatch.setattr(engine.runner, "start", start)
     t = engine.board.create("thing", body="do it")
     with pytest.raises(RuntimeError):
-        engine.start_run(engine.board.get(t.id), "programmer")
+        engine.start_run(engine.board.get(t.id), "builder")
     assert not (seen[0] / "data").exists() and not (seen[0] / "repo").exists()
     assert (data / "snap.txt").is_file() and (cfg.repo / "local.db.txt").is_file()
 

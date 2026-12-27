@@ -4,15 +4,15 @@ import pytest
 
 def test_cheap_defaults_and_overrides():
     from koi import config as c
-    assert c.DEFAULT_ROLES["programmer"].max_turns == 30 and c.DEFAULT_ROLES["uiux"].max_turns == 30
+    assert "programmer" not in c.DEFAULT_ROLES and c.DEFAULT_ROLES["uiux"].max_turns == 30
     assert c.DEFAULT_ROLES["reviewer"].max_turns == 25
-    assert c.DEFAULT_ROLES["planner"].max_turns == 40 and c.DEFAULT_ROLES["resolver"].max_turns == 30
+    assert c.DEFAULT_ROLES["builder"].max_turns == 60 and c.DEFAULT_ROLES["resolver"].max_turns == 30
     r = c._default_routing()
-    assert r["programmer"]["large"] == r["uiux"]["large"] == "medium" and r["planner"]["large"] == "large"
+    assert r["uiux"]["large"] == "medium" and r["builder"]["large"] == "large"
     m = c._build_models({})
     assert m.escalate_after == 2
     assert c._build_models({"escalate_after": 1}).escalate_after == 1
-    assert c._build_models({"routing": {"programmer": {"large": "large"}}}).routing["programmer"]["large"] == "large"
+    assert c._build_models({"routing": {"builder": {"large": "large"}}}).routing["builder"]["large"] == "large"
     import pytest
     with pytest.raises(ValueError):
         c._build_models({"escalate_after": 0})
@@ -79,15 +79,15 @@ def test_project_beats_machine_default_beats_builtin(tmp_path):
     from koi import config as c
     assert _load_yaml(tmp_path).limits.max_attempts == c.LimitsConfig().max_attempts  # built-in
     _global("defaults:\n  billing: {max_parallel: 3}\n  limits: {max_attempts: 7}\n  git: {push: true}\n"
-            "  roles:\n    programmer: {max_parallel: 4}\n")
+            "  roles:\n    builder: {max_parallel: 4}\n")
     cfg = _load_yaml(tmp_path)  # machine default
     assert (cfg.billing.max_parallel, cfg.limits.max_attempts, cfg.git.push) == (3, 7, True)
-    assert cfg.roles["programmer"].max_parallel == 4
-    assert cfg.roles["programmer"].model == c.DEFAULT_ROLES["programmer"].model  # other leaves untouched
+    assert cfg.roles["builder"].max_parallel == 4
+    assert cfg.roles["builder"].model == c.DEFAULT_ROLES["builder"].model  # other leaves untouched
     cfg = _load_yaml(tmp_path, "billing: {max_parallel: 1}\nlimits: {max_attempts: 2}\ngit: {push: false}\n"
-                               "roles:\n  programmer: {max_parallel: 2}\n")  # project wins
+                               "roles:\n  builder: {max_parallel: 2}\n")  # project wins
     assert (cfg.billing.max_parallel, cfg.limits.max_attempts, cfg.git.push) == (1, 2, False)
-    assert cfg.roles["programmer"].max_parallel == 2
+    assert cfg.roles["builder"].max_parallel == 2
 
 
 def test_old_global_max_parallel_is_a_per_project_default_not_a_total(tmp_path):

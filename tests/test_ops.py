@@ -90,7 +90,7 @@ def test_create_goal(env):
     _, _, board = env
     msg = ops.create_goal(board, " Add thing ", details="more", priority=2)
     t = board.tickets()[0]
-    assert msg == f"{t.id} created; the planner picks it up next"
+    assert msg == f"{t.id} created; the builder picks it up next"
     assert t.status == "backlog" and t.meta["priority"] == 2
     assert "## Details\nmore" in t.path.read_text()
 
@@ -264,12 +264,12 @@ def test_conflict_kinds_counted_with_cost_and_old_db_opens(env, tmp_path):
     rid = store.add_run("T-5", "programmer", "sonnet")  # after the handoff
     store.update_run(rid, cost_usd=0.50)
     tot = ops.conflict_totals(store)
-    assert {k: v["count"] for k, v in tot.items()} == {"none": 1, "auto": 1, "resolver": 1, "programmer": 1}
-    assert tot["resolver"]["cost"] == pytest.approx(0.10) and tot["programmer"]["cost"] == pytest.approx(0.50)
+    assert {k: v["count"] for k, v in tot.items()} == {"none": 1, "auto": 1, "resolver": 1, "builder": 1}
+    assert tot["resolver"]["cost"] == pytest.approx(0.10) and tot["builder"]["cost"] == pytest.approx(0.50)
     assert tot["none"]["cost"] == 0 and tot["auto"]["cost"] == 0
     text = cost_view.render(cost_view.data(cfg, store, board, "month"))
     assert "MERGES, BY HOW CONFLICTS" in text and "resolver" in text and "$0.50" in text
-    assert "resolver 1 ($0.10), programmer 1 ($0.50)" in cost_view.phone(cost_view.data(cfg, store, board, "month"))
+    assert "resolver 1 ($0.10), builder 1 ($0.50)" in cost_view.phone(cost_view.data(cfg, store, board, "month"))
     assert "resolved by resolver, $0.10 in a.py, b.py" in ops.resolution_text(store.resolutions(ticket_id="T-3")[0])
     board.create("x")
     # a database from before this change (no new columns were needed) still opens
@@ -290,7 +290,7 @@ def test_cost_text_without_merges_has_no_conflict_section(env):
 def test_create_goal_kind_bug_and_default_feature(env):
     _, _, board = env
     msg = ops.create_goal(board, "Crash on save", kind="bug")
-    assert msg == "T-1 created as a bug; the planner picks it up next"
+    assert msg == "T-1 created as a bug; the builder picks it up next"
     ops.create_goal(board, "Nicer export")
     kinds = {t.title: t.kind for t in board.tickets()}
     assert kinds == {"Crash on save": "bug", "Nicer export": "feature"}

@@ -11,6 +11,7 @@ from typing import Any, Iterable
 
 from koi.store_damage import DAMAGE_SCHEMA, DamageStoreMixin
 from koi.store_mcp import MCP_SCHEMA, McpStoreMixin
+from koi.store_skills import SKILL_SCHEMA, SkillStoreMixin
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
@@ -90,13 +91,13 @@ def utcnow() -> str:
     return dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
 
 
-class Store(McpStoreMixin, DamageStoreMixin):
+class Store(McpStoreMixin, DamageStoreMixin, SkillStoreMixin):
     def __init__(self, path: Path):
         path.parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(path, timeout=30, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
-        self.db.executescript(MCP_SCHEMA)
+        self.db.executescript(MCP_SCHEMA + SKILL_SCHEMA)
         self.db.executescript(DAMAGE_SCHEMA)
         self._migrate()
         self.db.commit()
@@ -249,10 +250,10 @@ class Store(McpStoreMixin, DamageStoreMixin):
         ).fetchall()
 
     def resolutions(self, since_iso: str | None = None, ticket_id: str | None = None) -> list[dict]:
-        """Merge outcomes by conflict kind, from `conflict` events (auto | resolver | programmer; failed
+        """Merge outcomes by conflict kind, from `conflict` events (auto | resolver | builder; failed
         resolver tries are skipped) and `merge` events (kind=none, clean merges). Each: ts, ticket, kind,
         files, cost. Each resolver run (successful or failed try) is counted once, on the ticket's first
-        resolver/programmer outcome at or after the run's start; programmer cost adds the ticket's non-resolver runs
+        resolver/builder outcome at or after the run's start; builder cost adds the ticket's non-resolver runs
         after the handoff, up to its next conflict/merge event."""
         q, args = "SELECT * FROM events WHERE kind IN ('conflict', 'merge')", []
         if since_iso:
@@ -265,14 +266,15 @@ class Store(McpStoreMixin, DamageStoreMixin):
         out: list[dict] = []
         for i, e in enumerate(rows):
             m = re.match(r"(?:resolution|kind)=(\w+)(?: files=(\S*))?", e["message"])
-            if not m or m[1] not in ("none", "auto", "resolver", "programmer") or "failed:" in e["message"]:
+            kind = "" if not m else "builder" if m[1] == "programmer" else m[1]  # programmer: until T-556, one kind
+            if kind not in ("none", "auto", "resolver", "builder") or "failed:" in e["message"]:
                 continue
-            out.append({"ts": e["ts"], "ticket": e["ticket_id"], "kind": m[1], "files": m[2] or "", "cost": 0.0,
+            out.append({"ts": e["ts"], "ticket": e["ticket_id"], "kind": kind, "files": m[2] or "", "cost": 0.0,
                         "end": next((x["ts"] for x in rows[i + 1:] if x["ticket_id"] == e["ticket_id"]), None)})
-        # Each resolver run is counted once: on the ticket's first resolver/programmer outcome at or after its start.
+        # Each resolver run is counted once: on the ticket's first resolver/builder outcome at or after its start.
         takers: dict[str, list[dict]] = {}
         for r in out:
-            if r["kind"] in ("resolver", "programmer"):
+            if r["kind"] in ("resolver", "builder"):
                 takers.setdefault(r["ticket"], []).append(r)
         for tid, rs in takers.items():
             for run in self.db.execute("SELECT started_at, cost_usd FROM runs WHERE ticket_id = ? AND role = 'resolver'",
@@ -281,7 +283,7 @@ class Store(McpStoreMixin, DamageStoreMixin):
                 if r is not None:
                     r["cost"] += float(run["cost_usd"] or 0)
         for r in out:
-            if r["kind"] == "programmer":
+            if r["kind"] == "builder":
                 r["cost"] += float(self.db.execute(
                     "SELECT COALESCE(SUM(cost_usd), 0) FROM runs WHERE ticket_id = ? AND role != 'resolver' "
                     "AND started_at >= ? AND (? IS NULL OR started_at < ?)",
@@ -338,10 +340,10 @@ class Store(McpStoreMixin, DamageStoreMixin):
                                (kind, limit)).fetchall()
 
     def ai_merged(self, ticket_id: str) -> bool:
-        """True when an AI (conflict resolver or programmer) took part in this ticket's merges."""
+        """True when an AI (conflict resolver or builder) took part in this ticket's merges."""
         return self.db.execute(
-            "SELECT 1 FROM events WHERE ticket_id = ? AND kind = 'conflict' AND "
-            "(message LIKE 'resolution=resolver%' OR message LIKE 'resolution=programmer%') LIMIT 1",
+            "SELECT 1 FROM events WHERE ticket_id = ? AND kind = 'conflict' AND (message LIKE 'resolution=resolver%' "
+            "OR message LIKE 'resolution=builder%' OR message LIKE 'resolution=programmer%') LIMIT 1",
             (ticket_id,)).fetchone() is not None
 
     # decisions ----------------------------------------------------------

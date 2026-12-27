@@ -5,10 +5,9 @@ from types import SimpleNamespace as N
 
 import pytest
 
-from koi import cli, config as config_mod, ops, paths, projects, same_files
+from koi import cli, config as config_mod, paths, projects, same_files
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
-from workflows import old_roles
 
 
 def _engine(cfg, cap=1, script=happy_agent, parallel=4):
@@ -131,28 +130,6 @@ def test_union_files_and_tickets_without_touches_never_wait(cfg):
 
 
 # ------------------------------------------------------------------ planning ahead
-def test_a_blocked_plan_does_not_stop_planning(cfg):
-    cfg.workflow = old_roles()
-    cfg.limits.plan_ahead = 1
-    e = _engine(cfg)
-    h = _holder(e, "src/a.py")
-    _planned(e, "Blocked", "src/a.py")
-    idea, second = (e.board.create(n, priority=3) for n in ("Idea", "Second"))
-    assert idea.id in _can_start(e) and second.id not in _can_start(e)
-    assert ops.planning_credit(cfg, e.board.tickets()) == 1
-    e.board.update(h.id, status="done")  # nothing waits for a file: as before
-    assert ops.planning_credit(cfg, e.board.tickets()) == 0
-    assert idea.id not in _can_start(e)
-
-
-def test_planning_credit_is_capped(cfg):
-    e = _engine(cfg, parallel=2)
-    _holder(e, "src/a.py")
-    for n in "ABC":
-        _planned(e, n, "src/a.py")
-    assert ops.planning_credit(cfg, e.board.tickets()) == 2
-
-
 # ------------------------------------------------------------------ koi ls
 def test_ls_names_the_file_even_when_the_role_is_full(repo, monkeypatch, capsys):
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)

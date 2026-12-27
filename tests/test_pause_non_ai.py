@@ -30,7 +30,7 @@ def test_usage_pause_blocks_ai_stage(cfg):
 
 def test_usage_pause_candidates_keep_only_commands(cfg):
     e, t = engine_with_stage(cfg, "true")
-    e.board.create("AI work")  # backlog: planner
+    e.board.create("AI work")  # backlog: builder
     usage_pause(e)
     assert [(c.id, r) for c, r in e.candidates()] == [(t.id, "command")]
 

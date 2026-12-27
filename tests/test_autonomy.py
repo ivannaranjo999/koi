@@ -5,7 +5,6 @@ import pytest
 from conftest import git, write_result
 from koi import detect
 from test_engine import happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
 
 pytestmark = pytest.mark.usefixtures("manual_release")
 
@@ -14,18 +13,18 @@ pytestmark = pytest.mark.usefixtures("manual_release")
 def test_routing_by_complexity_and_escalation(cfg, cost_bias):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Small fix", complexity="small")
-    assert e.model_for(t, "programmer") == "haiku"
+    assert e.model_for(t, "uiux") == "haiku"
     assert e.model_for(t, "reviewer") == "haiku"
-    assert e.model_for(t, "planner") == "sonnet"
+    assert e.model_for(t, "builder") == "sonnet"
     t = e.board.update(t.id, attempts=1)
-    assert e.model_for(t, "programmer") == "sonnet"  # the last allowed attempt (max_attempts 2) always runs one tier up (T-358)
+    assert e.model_for(t, "uiux") == "sonnet"  # the last allowed attempt (max_attempts 2) always runs one tier up (T-358)
     t = e.board.update(t.id, attempts=2)
-    assert e.model_for(t, "programmer") == "sonnet"
+    assert e.model_for(t, "uiux") == "sonnet"
     t = e.board.update(t.id, attempts=1, bounces=3)
-    assert e.model_for(t, "programmer") == "opus"  # capped at the top tier
+    assert e.model_for(t, "uiux") == "opus"  # capped at the top tier
     big = e.board.create("Big feature", complexity="large")
-    assert e.model_for(big, "programmer") == "sonnet"  # cheap default: large -> medium
-    assert e.model_for(big, "planner") == "opus"
+    assert e.model_for(big, "uiux") == "sonnet"  # cheap default: large -> medium
+    assert e.model_for(big, "builder") == "opus"
 
 
 def test_fixed_models_win(cfg):
@@ -34,23 +33,7 @@ def test_fixed_models_win(cfg):
     t = e.board.create("x", complexity="small", model="auto")
     assert e.model_for(t, "reviewer") == "sonnet"
     t = e.board.update(t.id, model="opus")
-    assert e.model_for(t, "programmer") == "opus"
-
-
-def test_planner_complexity_is_recorded_and_used(cfg):
-    cfg.workflow = old_roles()
-    def agent(role, spec):
-        if role == "planner":
-            write_result(spec, {"status": "success", "next_role": "programmer", "complexity": "small", "summary": "p"})
-        else:
-            happy_agent(role, spec)
-
-    e = make_engine(cfg, agent)
-    t = e.board.create("Tiny")
-    run_until_quiet(e, 3)
-    assert e.board.get(t.id).meta["complexity"] == "small"
-    models = {r["role"]: r["model"] for r in e.store.runs(t.id)}
-    assert models["planner"] == "sonnet" and models["programmer"] == "haiku"
+    assert e.model_for(t, "uiux") == "opus"
 
 
 # ---------------------------------------------------------------- autonomy
@@ -205,21 +188,21 @@ def test_escalate_after_defaults_and_overrides(cfg, cost_bias):
     assert cfg.models.escalate_after == 2
     e = make_engine(cfg, happy_agent)
     big = e.board.create("Big", complexity="large")
-    assert _tiers(e, big, "programmer") == ["sonnet", "opus", "opus", "opus", "opus"]  # T-358: the last allowed attempt is one up
+    assert _tiers(e, big, "uiux") == ["sonnet", "opus", "opus", "opus", "opus"]  # T-358: the last allowed attempt is one up
     small = e.board.create("Small", complexity="small")
     assert _tiers(e, small, "uiux") == ["haiku", "sonnet", "sonnet", "sonnet", "opus"]
     cfg.models.escalate_after = 1
-    assert _tiers(e, small, "programmer") == ["haiku", "sonnet", "opus", "opus", "opus"]
+    assert _tiers(e, small, "uiux") == ["haiku", "sonnet", "opus", "opus", "opus"]
     cfg.models.escalate = False
-    assert _tiers(e, small, "programmer") == ["haiku"] * 5
+    assert _tiers(e, small, "uiux") == ["haiku"] * 5
 
 
 def test_sensitive_floor_and_min_tier_with_slow_escalation(cfg):
     e = make_engine(cfg, happy_agent)
     s = e.board.create("Sens", complexity="small", risk="sensitive")
-    assert _tiers(e, s, "programmer", 4) == ["sonnet", "opus", "opus", "opus"]
+    assert _tiers(e, s, "uiux", 4) == ["sonnet", "opus", "opus", "opus"]
     k = e.board.create("Kept", complexity="small", min_tier="large")
-    assert _tiers(e, k, "programmer", 2) == ["opus", "opus"]
+    assert _tiers(e, k, "uiux", 2) == ["opus", "opus"]
 
 
 # ------------------------------------------------- reviewer blocking_kind (T-081)
@@ -235,7 +218,7 @@ def test_docs_bounces_never_escalate_above_medium(cfg):
     for _ in range(6):
         t = _review_bounce(e, t.id, blocking_kind="docs")
     assert t.meta["bounces"] == 6 and t.meta["docs_bounces"] == 6
-    assert e.model_for(t, "programmer") == "sonnet"
+    assert e.model_for(t, "uiux") == "sonnet"
 
 
 def test_code_bounces_escalate_and_missing_or_invalid_kind_is_code(cfg):
@@ -243,13 +226,13 @@ def test_code_bounces_escalate_and_missing_or_invalid_kind_is_code(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Small fix", complexity="small")
     t = _review_bounce(e, t.id)  # field missing
-    assert e.model_for(t, "programmer") == "haiku"
+    assert e.model_for(t, "uiux") == "haiku"
     t = _review_bounce(e, t.id, blocking_kind="weird")
     assert "docs_bounces" not in t.meta or not t.meta["docs_bounces"]
-    assert e.model_for(t, "programmer") == "sonnet"  # two code bounces: one tier
+    assert e.model_for(t, "uiux") == "sonnet"  # two code bounces: one tier
     t = _review_bounce(e, t.id, blocking_kind="code")
     t = _review_bounce(e, t.id, blocking_kind="code")
-    assert e.model_for(t, "programmer") == "opus"
+    assert e.model_for(t, "uiux") == "opus"
 
 
 def test_docs_bounces_do_not_hide_code_bounces(cfg):
@@ -258,7 +241,7 @@ def test_docs_bounces_do_not_hide_code_bounces(cfg):
     t = e.board.create("Small fix", complexity="small")
     for kind in ("docs", "docs", "code", "code"):
         t = _review_bounce(e, t.id, blocking_kind=kind)
-    assert e.model_for(t, "programmer") == "sonnet"
+    assert e.model_for(t, "uiux") == "sonnet"
     for _ in range(2):
         t = _review_bounce(e, t.id, blocking_kind="code")
-    assert e.model_for(t, "programmer") == "opus"
+    assert e.model_for(t, "uiux") == "opus"

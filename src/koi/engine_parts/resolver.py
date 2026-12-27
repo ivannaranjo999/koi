@@ -6,7 +6,7 @@ import json
 import shutil
 from pathlib import Path
 
-from koi import outage, times
+from koi import outage, times, verify_env
 from koi import budget as budget_mod
 from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery
 from koi.executors import credentials
@@ -20,12 +20,12 @@ from koi.runners import RunSpec
 class ResolverMixin:
     # ------------------------------------------------------ merge conflicts
     def _conflict_event(self, tid: str, how: str, files: list[str], detail: str = "") -> None:
-        """One `conflict` event per resolution: how=auto|resolver|programmer (+ files, cost, …) for reports."""
+        """One `conflict` event per resolution: how=auto|resolver|builder (+ files, cost, …) for reports."""
         self.store.event("conflict", f"resolution={how} files={','.join(files)}" + (f" {detail}" if detail else ""),
                          tid)
 
-    def _conflict_to_programmer(self, m: Ticket, members: list[Ticket], at: int, files: list[str]) -> None:
-        """Step d: today's handoff to the programmer to rebase. Counts in `conflicts`, never in `bounces`."""
+    def _conflict_to_builder(self, m: Ticket, members: list[Ticket], at: int, files: list[str]) -> None:
+        """Step d: today's handoff to the builder (or uiux) to rebase. Counts in `conflicts`, never in `bounces`."""
         g = self.cfg.git
         tries = int(json.loads(self.store.get(f"resolver:{m.id}") or "{}").get("tries") or 0)
         self.store.set(f"resolver:{m.id}", None)
@@ -37,7 +37,7 @@ class ResolverMixin:
             f"{g.work_branch}. Conflicting files:\n" + "\n".join(files) + f"\n{before}{tried}\n## Next step\n"
             f"Rebase onto {g.work_branch} (in your workspace that branch is called `origin/main`): run `git rebase origin/main`, resolve the conflicts keeping both sides' intent, run the tests and "
             "commit.\n"))
-        self._conflict_event(m.id, "programmer", files, f"resolver_tries={tries}")
+        self._conflict_event(m.id, "builder", files, f"resolver_tries={tries}")
         self._conflict(self.board.get(m.id), "merge conflict with the base branch")
 
     def _resolver_blocker(self, active: list | None = None) -> str | None:
@@ -75,7 +75,7 @@ class ResolverMixin:
 
     def _start_resolver(self, t: Ticket, members: list[Ticket], at: int, ws: Path, files: list[str]) -> str:
         """Start a resolver run IN the mid-merge ws (moved into the run's repo/). Returns "started", "later"
-        (paused, no free slot: the merge is retried later) or "exhausted" (tries used up: the programmer)."""
+        (paused, no free slot: the merge is retried later) or "exhausted" (tries used up: the builder)."""
         m = members[at]
         key = f"resolver:{m.id}"
         tries = int(json.loads(self.store.get(key) or "{}").get("tries") or 0)
@@ -116,10 +116,12 @@ class ResolverMixin:
                 package_cache=package_cache.for_run(self.cfg),
             )
             root = self.runner.agent_root(spec)
+            spec.project_env = verify_env.for_run(self.cfg, f"{root}/repo", (*spec.env, *spec.secret_env))
             (ctx / "system.md").write_text(prompts.system_prompt("resolver", self.cfg.roles_dir))
             has_rules = house_rules.for_run(self.cfg, ctx, lambda kind, msg: self.store.event(kind, msg, m.id))
             (ctx / "prompt.md").write_text(prompts.resolver_prompt(m.id, root, files, self.cfg.git.verify_command,
-                                                                   house_rules=has_rules))
+                                                                   house_rules=has_rules,
+                                                                   project_env=list(spec.project_env)))
             self.store.set(key, json.dumps({
                 "tries": tries, "run": run_id, "trigger": t.id, "members": [x.id for x in members], "at": at,
                 "files": files, "theirs": theirs, "base_ids": base_ids, "pre": pre}))
@@ -207,7 +209,7 @@ class ResolverMixin:
         return "\n".join(parts) + "\n"
 
     def _resolver_failed(self, t: Ticket, problem: str, retry: bool = True, output: str = "") -> None:
-        """Count a failed resolver try (nothing was pushed); retry the merge: next tier, then the programmer."""
+        """Count a failed resolver try (nothing was pushed); retry the merge: next tier, then the builder."""
         key = f"resolver:{t.id}"
         state = json.loads(self.store.get(key) or "{}")
         tries = int(state.get("tries") or 0) + 1

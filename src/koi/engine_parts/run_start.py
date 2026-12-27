@@ -7,13 +7,13 @@ import shutil
 from pathlib import Path
 from typing import Any
 from koi import mcp_health
-from koi import mcp as mcp_mod, skills as skills_mod
+from koi import mcp as mcp_mod, skill_runs, skills as skills_mod
 from koi import effort as effort_mod, knowledge, modelstats, mount_copy, mounts, remote_data
 from koi import brain as brain_mod
 from koi import stagectx
 from koi import runner_health
 from koi import executors, gitops, house_rules, local_ai, prompts, role_shell
-from koi import package_cache, pause as pause_mod, paths, proof, ui_work
+from koi import arch_review, package_cache, pause as pause_mod, paths, proof, ui_work, verify_env
 from koi.executors import credentials
 from koi.board import Ticket
 from koi.config import TIERS
@@ -21,7 +21,7 @@ from koi.config_models import shown
 from koi.runners import RunSpec
 from koi.runners import app as app_service
 from koi.workflow import END
-from koi.engine_parts.common import BUILD_ROLES, PLAN_ROLES, RUN_COPIES, _now, building_status
+from koi.engine_parts.common import BUILD_ROLES, RUN_COPIES, _now, building_status
 
 
 class RunStartMixin:
@@ -68,7 +68,7 @@ class RunStartMixin:
 
     def _design_guide(self, t: Ticket, role: str) -> str:
         """The design guide for a coding run of a ticket that changes a user interface, else ''."""
-        if role not in BUILD_ROLES or not self.cfg.skills.design_guide:
+        if not ui_work.gives_guide(self.cfg, role):
             return ""
         try:
             return ui_work.design_guide() if ui_work.is_ui(t) else ""
@@ -124,15 +124,11 @@ class RunStartMixin:
                 (workdir / sub).mkdir(parents=True, exist_ok=True)
 
             branch = None
-            if role not in PLAN_ROLES:
+            if role != arch_review.ROLE:  # it only reads the code
                 branch = t.meta.get("branch") or f"koi/{t.id}-{t.path.stem.split('-', 2)[-1]}"[:60]
             base = self._base_ref(t)
-            existing = t.meta.get("branch")
             author, tr = self._identity([t])
-            if role == "planner" and existing and gitops.ref_exists(self.cfg.repo, f"refs/heads/{existing}"):
-                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, existing, tr, author)  # re-plan: see work so far
-            else:
-                gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
+            gitops.prepare_workspace(self.cfg.repo, workdir / "repo", base, branch, tr, author)
 
             ctx = workdir / "ctx"
             shutil.copy(t.path, ctx / "ticket.md")
@@ -146,10 +142,8 @@ class RunStartMixin:
             has_diff = role == "reviewer"
             has_brain = False
             brain_in_context = False  # Brief.md was copied: the run had the brain (for `koi cost`)
-            brain_missing = False
             has_staged = False  # this ticket's staged brain notes (not applied yet) were copied
             if self.cfg.brain.enabled:
-                brain_missing = role == "planner" and not (self.cfg.brain_dir / "Brief.md").is_file()
                 try:
                     areas = t.meta.get("brain_areas") or []
                     copied = brain_mod.assemble(self.cfg.brain_dir,
@@ -215,7 +209,7 @@ class RunStartMixin:
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
-                tools=role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command),
+                tools=[],  # set below: the rules name the run's own folder
                 max_turns=max_turns, tool=tool, effort=effort_mod.flag(effort),
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
@@ -225,7 +219,9 @@ class RunStartMixin:
                 package_cache=package_cache.for_run(self.cfg),
             )
             root = self.runner.agent_root(spec)
+            spec.tools = role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command, root)
             if tool != "command":
+                spec.project_env = verify_env.for_run(self.cfg, f"{root}/repo", (*spec.env, *spec.secret_env))
                 (ctx / "system.md").write_text(prompts.system_prompt(
                     stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))
             has_data, notes, has_rules = False, [], False
@@ -242,13 +238,13 @@ class RunStartMixin:
             guide = "" if tool == "command" else self._design_guide(t, role)
             (ctx / "prompt.md").write_text("" if tool == "command" else
                 prompts.user_prompt(role, t.id, root, handoffs, has_summary, branch, has_diff, has_brain,
-                                    brain_missing, has_staged_brain=has_staged,
+                                    has_staged_brain=has_staged,
                                     has_skeleton=has_skeleton, has_attention=has_attention,
                                     knowledge=notes, house_rules=has_rules, has_data=has_data,
                                     data_is_original=mounts.reaches_original(spec.mounts, self.cfg),
                                     app_url=spec.app_url if spec.app_command else None,
                                     has_stages=has_stages, has_code_skeleton=has_code_skeleton, has_scan=has_scan,
-                                    max_turns=spec.max_turns, solo=role == "programmer" and self._solo(t),
+                                    max_turns=spec.max_turns,
                                     mcp_servers=[(s.name, s.description) for s, _ in mcp_servers],
                                     skills=[(s.name, s.description) for s in run_skills
                                             if not (guide and s.name == ui_work.GUIDE)],  # its text is in the prompt
@@ -257,6 +253,7 @@ class RunStartMixin:
                                     proof=None if self.cfg.proof.mode == "off" or role not in BUILD_ROLES
                                     else (self.cfg.proof.run_command, self.cfg.proof.url),
                                     continued=bool(t.meta.get("continuations")),
+                                    project_env=list(spec.project_env),
                                     commands=role_shell.allowed_commands(spec.tools),
                                     rules_files=[n for n in ("AGENTS.md", "CONTRIBUTING.md", "CLAUDE.md")
                                                  if (workdir / "repo" / n).is_file()]))
@@ -266,6 +263,7 @@ class RunStartMixin:
                                   outcome="infra" if isinstance(e, runner_health.InfraError) else "start_failed")
             mount_copy.remove_run_copies(workdir, RUN_COPIES)  # a retry gets a new folder
             raise
+        skill_runs.started(self.store, run_id, t.id, [s.name for s in run_skills])
         if mcp_servers:
             try:
                 known = mcp_health.load(self.store)

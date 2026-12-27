@@ -6,7 +6,6 @@ from koi import cli, ops
 from koi.board import Ticket
 from koi.cli import main
 from koi.engine_parts.common import building_status, role_for, stage_of
-from koi.plan_queue import plan_queue
 from koi.telegram import TelegramBot
 from koi.web import api_actions, api_board, common
 from koi.workflow import parse_workflow, preset
@@ -15,7 +14,7 @@ from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
 from test_engine_builder import builder_agent, default_flow
 from test_person_stop import engine as working_engine
-from workflows import old_roles
+from workflows import planner_roles, own_planner
 
 
 def ticket(status="backlog", **meta):
@@ -130,7 +129,7 @@ def test_run_that_cannot_start_leaves_the_ticket_in_ideas(cfg):
 
 
 def test_planner_stays_in_ideas(cfg):
-    cfg.workflow = old_roles()
+    own_planner(cfg)
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Job", status="backlog")
     e.schedule()
@@ -216,7 +215,7 @@ def test_resume_looks_only_at_the_runs_of_this_ticket(cfg):
 
 
 def test_resume_while_the_planner_runs_stays_in_ideas(cfg):
-    cfg.workflow = old_roles()
+    own_planner(cfg)
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Job", status="backlog")
     e.schedule()
@@ -235,23 +234,22 @@ def test_resume_returns_to_a_stage_past_ideas(cfg, status):
     assert e.board.get(t.id).status == status and "started_from" not in e.board.get(t.id).meta
 
 
-def test_limits_do_not_count_a_ticket_in_building_as_planned_ahead(cfg):
-    e, tid = start(cfg, builder_agent([]))
+def test_max_merging_holds_builds_from_ideas(cfg):
+    e, _ = start(cfg, builder_agent([]))
     idea = e.board.create("Next", status="backlog", priority=3)
-    allowed, waiting = plan_queue(e.board.tickets(), {tid}, 1, cfg.workflow)
-    assert [t.id for t in allowed] == [idea.id] and waiting == []
+    assert [t.id for t, _ in e.candidates()] == [idea.id]
     for n in range(cfg.limits.max_merging + 1):
         e.board.create(f"Ready {n}", status="ready_to_merge")
-    assert e.candidates() == []  # max_merging holds builds from Ideas as before
+    assert e.candidates() == []  # max_merging holds builds from Ideas
 
 
 def test_custom_workflow_keeps_the_ideas_stage_rules(cfg):
     """Ideas builds, then uiux polishes in Building: the first run shows in Building, its pass still leads there."""
-    cfg.workflow = custom({"id": "backlog", "roles": ["programmer"], "max_turns": 7},
+    cfg.workflow = custom({"id": "backlog", "roles": ["builder"], "max_turns": 7},
                           {"id": "in_progress", "roles": ["reviewer"]})
-    assert building_status(ticket(), "programmer", cfg.workflow) is None  # Building does not write code here
-    cfg.workflow = custom({"id": "backlog", "roles": ["programmer"], "max_turns": 7, "on_pass": "in_progress"},
-                          {"id": "in_progress", "roles": ["programmer"]})
+    assert building_status(ticket(), "builder", cfg.workflow) is None  # Building does not write code here
+    cfg.workflow = custom({"id": "backlog", "roles": ["builder"], "max_turns": 7, "on_pass": "in_progress"},
+                          {"id": "in_progress", "roles": ["builder"]})
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Job", status="backlog")
     e.schedule()
@@ -265,12 +263,12 @@ def test_custom_workflow_keeps_the_ideas_stage_rules(cfg):
 
 
 def test_rules_without_an_engine():
-    wf, std = preset("default"), old_roles()
+    wf, std = preset("default"), planner_roles()
     assert building_status(ticket(), "builder", wf) == "in_progress"
     assert building_status(ticket(), "planner", std) is None
     assert building_status(ticket("planned"), "builder", wf) is None
-    assert building_status(ticket(), "programmer", custom({"id": "backlog", "roles": ["programmer"]})) is None
+    assert building_status(ticket(), "builder", custom({"id": "backlog", "roles": ["builder"]})) is None
     shown = ticket("in_progress", started_from="backlog")
     assert role_for(shown, wf) == "builder"
-    assert role_for(shown, std) == "programmer"  # preset switched: Building's own role, not the planner
+    assert role_for(shown, std) == "builder"  # preset switched: Building's own role, not the planner
     assert ticket("review", started_from="backlog").origin == "review"  # status edited by hand

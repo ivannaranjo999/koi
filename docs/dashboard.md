@@ -66,14 +66,15 @@ A click (or Enter) on a card opens its live feed; **Stop** and **Restart** are t
 
 **Board** shows what koi is doing and why, in three tabs:
 
-- **Board**: one column per stage, sorted by priority. A green badge is a running agent, a blue one
+- **Board**: one column per stage, sorted by priority. *Your OK* (any [approval gate](workflow.md#approval-gates)), *Split*,
+  *Needs you* and *Paused* show only with a ticket in them; the other columns always show. A green badge is a running agent, a blue one
   work without AI and its time (`merge tests · no AI · 4 min`); a card that waits says for what (`waiting · paced`,
   `waiting for a free slot`), with the full reason in the ticket view. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
   When the columns do not fit, swipe sideways on the touchpad or use shift+wheel anywhere over the board.
   **Done** holds the finished and the dropped tickets, the last closed first; the number counts both. More load as you
   scroll down, also with the arrow keys, Page Down, End or Tab. A dropped ticket has the tag `dropped` and its reason:
   nothing was built. Open it to put it back. Cards there leave out the stage, and the tags share one row.
-  **Split** (`Split · 4 groups waiting`, shown only when used) has one card per split idea: a progress bar with
+  **Split** (`Split · 4 groups waiting`) has one card per split idea: a progress bar with
   `2 of 3 done` and its parts as chips with their stage; a click on a chip opens that ticket. The idea closest to
   finished comes first, `! you: T-75 +1` names the first part that waits for you and counts the others (their chips are
   marked too), and an idea leaves the column with its last part. The parts carry the tag `part of T-73` in the colour of
@@ -99,6 +100,8 @@ A ticket an agent works on has a **Watch live** button: the run as plain sentenc
 For a run in a Docker container the header also shows what the container uses now, e.g. `CPU 103% · 1.2 of 4 GiB`: 100% is one
 full core, so more is normal while tests run, and the second memory number is the limit (`runner.memory`). koi asks Docker every
 10 seconds or so. Nothing is shown for a local run, after the run, or when the last reading is older than a minute.
+A step marked `Not allowed for the reviewer; it goes on another way` is a call the role may not make ([what limited roles may run](roles.md#commands-of-limited-roles)).
+Nothing waits for you: nobody can approve a call inside a run, and the agent goes on by itself. `koi logs RUN --raw` keeps the tool's own words.
 What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
 
 Badges with `!` at the top say that the agent may be stuck. koi finds this without AI, looks every 30 seconds and never stops the agent for it:
@@ -107,7 +110,7 @@ Badges with `!` at the top say that the agent may be stuck. koi finds this witho
 |---|---|
 | `Same command 3 times, no edit between: ...` | the same shell command 3 times or more in the last 10 steps, without an edit in between |
 | `5 of the last 8 steps failed` | 5 or more of the last 8 finished steps failed |
-| `2 tool calls refused: no permission` | the agent's tool refused 2 or more calls in this run |
+| `2 tool calls not allowed for the reviewer; it goes on another way` | the agent's tool refused 2 or more calls in this run; they do not count as failed steps |
 | `No output for 12 min, still running: pytest -q` | nothing new for `limits.warn_quiet_min` minutes (default 10); a long test run is the usual harmless reason |
 | `No file changed for 21 min` | a role that writes code edited nothing for `limits.warn_no_change_min` minutes (default 20), unless it commits or writes its handoff |
 

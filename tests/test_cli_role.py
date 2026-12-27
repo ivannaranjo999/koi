@@ -51,7 +51,7 @@ def test_list_shows_built_in_override_and_custom(proj, capsys):
     lines = capsys.readouterr().out.splitlines()
     rows = {ln.split()[0]: ln.split()[1] for ln in lines[1:]}
     assert rows["reviewer"] == "override" and rows["docs"] == "custom"
-    assert rows["builder"] == "built-in" and rows["planner"] == "built-in"
+    assert rows["builder"] == "built-in" and rows["architect"] == "built-in"
     assert lines[0].split() == ["ROLE", "SOURCE"]
 
 

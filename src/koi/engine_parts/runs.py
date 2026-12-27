@@ -6,15 +6,15 @@ import datetime as dt
 import json
 from pathlib import Path
 from typing import Any
-from koi import agent_output, autoideas
+from koi import agent_output, arch_review, autoideas
 from koi import brain as brain_mod
-from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, push_text, rule_proposals, run_folders, run_recovery
+from koi import executors, mcp_usage, gitops, human_actions, mount_copy, ops, paths, push_text, rule_proposals, run_folders, run_recovery, skill_runs
 from koi import runners as runners_mod
 from koi.board import BrokenTicketError, Ticket
 from koi.executors import Usage
 from koi.executors.credentials import login_help
 from koi.runners import RunSpec
-from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, PLAN_ROLES, RUN_COPIES, _now, limit_hit, read_result
+from koi.engine_parts.common import BUILD_ROLES, MAX_HOST_RESTARTS, RUN_COPIES, _now, limit_hit, read_result
 
 
 
@@ -103,6 +103,7 @@ class RunsMixin:
             summary=str(result.get("summary") or stats.text)[:500],
         )
         self._record_mcp_usage(run, workdir, stats)
+        skill_runs.ended(self.store, run, workdir)
         try:
             t = self.board.get(tid)
         except KeyError:
@@ -172,7 +173,7 @@ class RunsMixin:
             return
 
         ok = not stats.is_error and result.get("status") == "success"
-        bad_tickets = agent_output.check_tickets(out) if ok and (role in PLAN_ROLES or (role == "builder" and t.origin == "backlog")) else None
+        bad_tickets = agent_output.check_tickets(out) if ok and (role == arch_review.ROLE or (role == "builder" and t.origin == "backlog")) else None
         if bad_tickets:
             ok = False
         out_of_turns = False
@@ -201,7 +202,7 @@ class RunsMixin:
         if result.get("status") == "needs_human":
             qs = result.get("questions") or []
             why = f"{role} has questions: " + "; ".join(map(str, qs)) if qs else f"{role} needs a decision"
-            if role in PLAN_ROLES or result.get("human_only"):
+            if role == arch_review.ROLE or result.get("human_only"):
                 self._needs_human(t, why)
             else:
                 self._replan(t, why)
@@ -215,9 +216,7 @@ class RunsMixin:
             if role == "builder":
                 self._after_builder(t, result, workdir, run["id"])
             elif role in BUILD_ROLES:
-                self._after_coding(t, result, workdir, run["id"])
-            elif role == "planner":
-                self._after_planner(t, result, workdir)
+                self._after_coding(t, result, workdir, run["id"], role)
             elif role == "architect":
                 self._after_architect(t, result, workdir, run["id"])
             elif role == "reviewer":

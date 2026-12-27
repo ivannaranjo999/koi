@@ -22,18 +22,18 @@ def engine(cfg, roll=1.0):
 
 @pytest.mark.parametrize("bias, medium, large", [("cost", False, False), ("balanced", False, True), ("quality", True, True)])
 def test_lifted_cells(bias, medium, large):
-    for role in ("builder", "programmer", "reviewer"):
+    for role in ("builder", "reviewer", "reviewer"):
         assert [quality_bias.lifted(bias, role, s) for s in ("small", "medium", "large")] == [False, medium, large]
-    assert not any(quality_bias.lifted(bias, r, "large") for r in ("planner", "uiux", "resolver"))
+    assert not any(quality_bias.lifted(bias, r, "large") for r in ("uiux", "resolver", "architect"))
 
 
 def test_apply_routing_copies_and_lifts():
     base = _default_routing()
     out = quality_bias.apply_routing(base, "quality")
-    assert out["programmer"] == out["reviewer"] == {"small": "small", "medium": "large", "large": "large"}
+    assert out["reviewer"] == out["reviewer"] == {"small": "small", "medium": "large", "large": "large"}
     assert base == _default_routing() and quality_bias.apply_routing(base, "cost") == base
-    assert {r: out[r] for r in ("planner", "uiux", "resolver")} == \
-        {r: base[r] for r in ("planner", "uiux", "resolver")}
+    assert {r: out[r] for r in ("uiux", "resolver", "architect")} == \
+        {r: base[r] for r in ("uiux", "resolver", "architect")}
 
 
 def test_config_default_and_validation():
@@ -49,11 +49,11 @@ def test_config_default_and_validation():
 def test_default_models_per_role_and_size(cfg):
     e = engine(cfg)
     small, medium = (e.board.create(s, complexity=s) for s in ("small", "medium"))
-    assert e.choose_model(medium, "programmer") == \
-        ("opus", "default routing: programmer medium/normal → opus (quality_bias quality)")
+    assert e.choose_model(medium, "reviewer") == \
+        ("opus", "default routing: reviewer medium/normal → opus (quality_bias quality)")
     assert e.model_for(medium, "reviewer") == e.model_for(medium, "builder") == "opus"
-    assert e.model_for(small, "programmer") == e.model_for(small, "reviewer") == "haiku"
-    assert e.model_for(medium, "planner") == e.model_for(medium, "uiux") == "sonnet"
+    assert e.model_for(small, "reviewer") == e.model_for(small, "reviewer") == "haiku"
+    assert e.model_for(medium, "uiux") == "sonnet"
 
 
 def test_balanced_lifts_only_large(cfg):
@@ -63,7 +63,7 @@ def test_balanced_lifts_only_large(cfg):
 
 
 @pytest.mark.parametrize("roll", [1.0, 0.0])
-@pytest.mark.parametrize("role", ["builder", "programmer", "reviewer"])
+@pytest.mark.parametrize("role", ["builder", "reviewer", "reviewer"])
 def test_learning_never_goes_below_a_lifted_tier(cfg, role, roll):
     e = engine(cfg, roll)
     seed(e.store, role, "medium", "sonnet")
@@ -77,20 +77,20 @@ def test_learning_never_goes_below_a_lifted_tier(cfg, role, roll):
 
 
 def test_routing_set_by_the_user_wins(cfg):
-    cfg.models = _build_models({"routing": {"programmer": {"medium": "medium"}}})
+    cfg.models = _build_models({"routing": {"reviewer": {"medium": "medium"}}})
     e = engine(cfg)
     t = e.board.create("X", complexity="medium")
-    assert e.choose_model(t, "programmer") == ("sonnet", "default routing: programmer medium/normal → sonnet")
-    seed(e.store, "programmer", "medium", "sonnet", cost=1.0)
-    seed(e.store, "programmer", "medium", "haiku")
-    assert e.model_for(t, "programmer") == "haiku"  # and learning works there as before
-    assert e.model_for(t, "reviewer") == "opus"
+    assert e.choose_model(t, "reviewer") == ("sonnet", "default routing: reviewer medium/normal → sonnet")
+    seed(e.store, "reviewer", "medium", "sonnet", cost=1.0)
+    seed(e.store, "reviewer", "medium", "haiku")
+    assert e.model_for(t, "reviewer") == "haiku"  # and learning works there as before
+    assert e.model_for(t, "builder") == "opus"
 
 
 def test_setting_moves_the_shown_routing_default(repo, tmp_path, monkeypatch):
     monkeypatch.setenv("KOI_HOME", str(tmp_path / "koi"))
     projects.init_project(repo, "demo")
-    key = "models.routing.programmer.medium"
+    key = "models.routing.reviewer.medium"
     assert settings.find("models.quality_bias").choices == quality_bias.BIASES
     assert settings.resolve("demo", key)["value"] == "large" == settings.get("global_default", None, key)["default"]
     settings.set_value("global_default", None, "models.quality_bias", "cost")
@@ -98,6 +98,6 @@ def test_setting_moves_the_shown_routing_default(repo, tmp_path, monkeypatch):
     settings.set_value("project", "demo", "models.quality_bias", "quality")
     assert settings.resolve("demo", key)["default"] == "large"
     settings.set_value("project", "demo", key, "medium")
-    assert config_mod.load("demo").models.routing["programmer"]["medium"] == "medium"
+    assert config_mod.load("demo").models.routing["reviewer"]["medium"] == "medium"
     with pytest.raises(ValueError):
         settings.set_value("project", "demo", "models.quality_bias", "best")

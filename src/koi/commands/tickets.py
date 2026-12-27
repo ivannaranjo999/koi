@@ -230,7 +230,7 @@ def cmd_resume(args) -> int:
 
 
 def cmd_idea(args) -> int:
-    """`koi idea`: an idea for the planner, or (--ready, --role, --depends, --hotfix, --details-file) a ticket
+    """`koi idea`: an idea for the builder, or (--ready, --role, --depends, --hotfix, --details-file) a ticket
     that is already planned or needs exact fields: the one place to add work."""
     exact = args.ready or args.role != "auto" or args.depends or args.hotfix or args.body_file
     if not exact:

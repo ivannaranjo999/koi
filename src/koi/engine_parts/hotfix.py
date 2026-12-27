@@ -37,7 +37,7 @@ class HotfixMixin:
                 f"# {t.id} · coordinator\n## Merge conflict\nThis hotfix no longer merges into {rel}. "
                 f"Conflicting files:\n{res}\n\n## Next step\nRebase onto origin/{rel} (not {work}), resolve the "
                 "conflicts keeping both sides' intent, run the tests and commit.\n"))
-            self._conflict_event(t.id, "programmer", str(res).split(), "hotfix")
+            self._conflict_event(t.id, "builder", str(res).split(), "hotfix")
             self._conflict(self.board.get(t.id), f"hotfix conflicts with {rel}")
             return False
         last = gitops.last_tag(repo, rel_ref)

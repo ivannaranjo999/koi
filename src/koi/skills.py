@@ -7,6 +7,7 @@ Skills are assigned per role (`skills.roles`) and can be overridden per workflow
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 from dataclasses import dataclass
@@ -16,7 +17,8 @@ from typing import Any
 from koi import paths
 
 NAME_RE = re.compile(r"^[a-z0-9-]+$")
-SKIP = {"__pycache__", ".git"}
+SOURCE_FILE = ".koi-source.json"  # where a skill from the internet came from; stays out of the runs
+SKIP = {"__pycache__", ".git", SOURCE_FILE}
 
 
 @dataclass(frozen=True)
@@ -30,22 +32,18 @@ def user_dir() -> Path:
     return paths.skills_dir()
 
 
-def _description(skill_md: Path) -> str:
-    """`description:` of the SKILL.md front matter (one line), else ''."""
-    try:
-        text = skill_md.read_text(errors="replace")
-    except OSError:
-        return ""
+def front_matter(text: str, key: str) -> str:
+    """The value of `key:` in the front matter of a SKILL.md (one line), else ''."""
     if not text.startswith("---"):
         return ""
-    head = text.split("\n---", 1)[0]
-    for i, line in enumerate(head.splitlines()):
-        m = re.match(r"description:\s*(.*)$", line)
+    lines = text.split("\n---", 1)[0].splitlines()
+    for i, line in enumerate(lines):
+        m = re.match(rf"{re.escape(key)}:\s*(.*)$", line)
         if m:
             val = m.group(1).strip()
             if val in (">", "|", ">-", "|-"):  # block scalar: join the indented lines
                 rest = []
-                for nxt in head.splitlines()[i + 1:]:
+                for nxt in lines[i + 1:]:
                     if nxt[:1] in (" ", "\t"):
                         rest.append(nxt.strip())
                     else:
@@ -53,6 +51,28 @@ def _description(skill_md: Path) -> str:
                 val = " ".join(rest)
             return " ".join(val.strip("\"'").split())
     return ""
+
+
+def _description(skill_md: Path) -> str:
+    try:
+        return front_matter(skill_md.read_text(errors="replace"), "description")
+    except OSError:
+        return ""
+
+
+def files(folder: Path) -> list[Path]:
+    """Regular files of a skill folder, without caches and git data (what a run copies)."""
+    return [p for p in folder.rglob("*") if p.is_file() and not p.is_symlink()
+            and not any(part in SKIP for part in p.relative_to(folder).parts)]
+
+
+def source(folder: Path) -> str | None:
+    """The address (with the commit) a skill was copied from; None for one from a local folder."""
+    try:
+        url = json.loads((folder / SOURCE_FILE).read_text())["url"]
+        return url if isinstance(url, str) else None
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
 
 
 def problems(folder: Path) -> list[str]:
@@ -74,6 +94,10 @@ def problems(folder: Path) -> list[str]:
     return errs
 
 
+def load(folder: Path) -> Skill:
+    return Skill(folder.name, folder, _description(folder / "SKILL.md"))
+
+
 def discover() -> dict[str, Skill]:
     """name -> Skill, from the user skills folder. Invalid folders are skipped."""
     base = user_dir()
@@ -83,7 +107,7 @@ def discover() -> dict[str, Skill]:
     for d in sorted(base.iterdir()):
         if d.name in SKIP or d.name.startswith(".") or not d.is_dir() or problems(d):
             continue
-        out[d.name] = Skill(d.name, d, _description(d / "SKILL.md"))
+        out[d.name] = load(d)
     return out
 
 

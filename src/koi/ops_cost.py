@@ -23,7 +23,7 @@ def period_start(period: str) -> dt.datetime:
     return starts[period]
 
 
-CONFLICT_KINDS = ("none", "auto", "resolver", "programmer")
+CONFLICT_KINDS = ("none", "auto", "resolver", "builder")
 
 
 def conflict_totals(store: Store, since_iso: str | None = None) -> dict[str, dict]:

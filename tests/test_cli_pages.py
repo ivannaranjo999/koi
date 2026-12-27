@@ -11,8 +11,8 @@ from koi import cli, config as config_mod, paths, projects, prompts, settings, w
 from koi.board import Board
 from koi.store import Store
 
-STAGES = ("- id: backlog\n  roles: [planner]\n  on_pass: in_progress\n"
-          "- id: in_progress\n  roles: [programmer]\n  on_pass: done\n"
+STAGES = ("- id: backlog\n  roles: [builder]\n  on_pass: in_progress\n"
+          "- id: in_progress\n  roles: [uiux]\n  on_pass: done\n"
           "- id: done\n  kind: automatic\n")
 
 
@@ -55,7 +55,7 @@ def test_workflow_set_from_a_file_and_from_stdin(proj, tmp_path, monkeypatch):
 @pytest.mark.parametrize("text, says", [
     ("", "is empty"), ("- id: [", "not valid YAML"), ("nonsense\n", "nonsense"), ("7\n", ""), ("- 7\n", ""),
     (STAGES.replace("on_pass: done", "on_pass: nowhere"), "nowhere"),
-    (STAGES.replace("[programmer]", "[ghost]"), "unknown role 'ghost'")])
+    (STAGES.replace("[uiux]", "[ghost]"), "unknown role 'ghost'")])
 def test_workflow_set_invalid_changes_nothing(proj, monkeypatch, capsys, text, says):
     before = saved()
     pipe(monkeypatch, text)

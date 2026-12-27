@@ -18,7 +18,7 @@ from test_conflicts import LINES, _replace, _scenario, resolving_agent
 from test_outage import _down
 from test_run_recovery import EXTRAS, Killed
 
-FLOOR = {"complexity": "small", "min_tiers": {"programmer": "large", "reviewer": "large", "builder": "large"}}
+FLOOR = {"complexity": "small", "min_tiers": {"builder": "large", "reviewer": "large", "builder": "large"}}
 STARTED = {"status": "in_progress", "started_from": "backlog", "priority": 3}
 LOOP = {"loops": {"review": 1}}
 PARTS = {f"0{n}-part.md": f"---\ntitle: Part {n}\nrole: programmer\npriority: {n}\npriority_reason: because\n---\nbody\n"
@@ -27,8 +27,8 @@ PARTS = {f"0{n}-part.md": f"---\ntitle: Part {n}\nrole: programmer\npriority: {n
 
 def _agent(tickets=None, investigation="", **result):
     def play(role, spec):
-        if role in ("programmer", "builder"):
-            happy_agent("programmer", spec)
+        if role in ("builder", "builder"):
+            happy_agent("builder", spec)
         out = spec.workdir / "out"
         for name, text in (tickets or {}).items():
             (out / "tickets" / name).write_text(text)
@@ -40,23 +40,21 @@ def _agent(tickets=None, investigation="", **result):
 
 # name: role, agent, the ticket's fields before the run
 CASES = {
-    "coding": ("programmer", _agent(), FLOOR),
-    "coding, next coding role": ("programmer", _agent(), {**FLOOR, "then_roles": ["uiux"]}),
-    "coding, solo lane": ("programmer", _agent(), {"complexity": "small"}),
-    "failed": ("programmer", _agent(status="failed"), {}),
-    "failed, attempts used up": ("programmer", _agent(status="failed"), {"attempts": 9}),
-    "asks a person": ("programmer", _agent(status="needs_human", human_only=True, questions=["Pay?"]), {}),
-    "plan": ("planner", _agent(investigation="found it"), {"status": "backlog"}),
-    "plan with a question": ("planner", _agent(status="needs_human", questions=["Which one?"]), {"status": "backlog"}),
-    "split": ("planner", _agent(PARTS), {"status": "backlog", "priority": 3}),
+    "coding": ("builder", _agent(), FLOOR),
+    "coding, next coding role": ("builder", _agent(), {**FLOOR, "then_roles": ["uiux"]}),
+    "coding, solo lane": ("builder", _agent(), {"complexity": "small"}),
+    "failed": ("builder", _agent(status="failed"), {}),
+    "failed, attempts used up": ("builder", _agent(status="failed"), {"attempts": 9}),
+    "asks a person": ("builder", _agent(status="needs_human", human_only=True, questions=["Pay?"]), {}),
+    "a question koi answers with a re-plan": ("builder", _agent(status="needs_human", questions=["Which one?"]), {}),
     "build": ("builder", _agent(PARTS), {**FLOOR, "status": "in_progress"}),
     "build that splits": ("builder", _agent(PARTS, "found it"), STARTED),
     "architecture review": ("architect", _agent(PARTS), {"status": "backlog", "review": "architecture"}),
     "approved": ("reviewer", _agent(verdict="approve"), FLOOR),
     "rejected, bounces used up": ("reviewer", _agent(verdict="changes_requested"), {"bounces": 9}),
     "rejected, loops used up": ("reviewer", _agent(verdict="changes_requested"), LOOP),
-    "closed by a person": ("programmer", _agent(), {}),
-    "AI service outage": ("programmer", _down, {}),
+    "closed by a person": ("builder", _agent(), {}),
+    "AI service outage": ("builder", _down, {}),
 }
 RESOLVERS = {
     "resolved": resolving_agent(extra=EXTRAS),
@@ -159,7 +157,7 @@ def test_nothing_twice_and_nothing_lost(project, tmp_path, monkeypatch, name):
         e = make_engine(cfg, happy_agent)
         t = _planned(e)
         if role == "reviewer":  # it looks at a branch
-            e.start_run(t, "programmer")
+            e.start_run(t, "builder")
             e.check_runs()
         e.board.update(t.id, **fields)
         e.runner.script = agent
@@ -202,7 +200,7 @@ def test_a_person_who_took_the_ticket_at_the_limit_keeps_it(cfg, monkeypatch):
 
 
 def test_a_waiting_question_still_reaches_the_phone(cfg, monkeypatch):
-    role, agent, fields = CASES["plan with a question"]
+    role, agent, fields = CASES["asks a person"]
     e = make_engine(cfg, agent)
     t = e.board.update(_planned(e).id, **fields)
     e.start_run(t, role)

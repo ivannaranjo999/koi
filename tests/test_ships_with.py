@@ -204,7 +204,7 @@ def test_split_import_maps_ships_with_symmetrically(cfg):
 def test_role_prompts_teach_ships_with_and_backward_compatibility():
     from koi import prompts
 
-    planner = prompts.system_prompt("planner")
-    assert "ships_with: [02]" in planner and "old AND the new" in planner
+    builder = prompts.system_prompt("builder")
+    assert "ships_with: [02]" in builder and "keep working with existing user data" in builder
     reviewer = prompts.system_prompt("reviewer")
     assert "old format" in reviewer and "ships_with" in reviewer
