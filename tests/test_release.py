@@ -314,7 +314,7 @@ def test_single_branch_local_repo_tags_main(cfg):
 
 # ------------------------------------------------------------------ automatic releases
 def changelog_agent(role, spec):
-    if role == "programmer":
+    if role in ("programmer", "builder"):
         repo = spec.workdir / "repo"
         log = repo / "CHANGELOG.md"
         log.write_text(log.read_text().replace("## Unreleased\n", f"## Unreleased\n\n- Fix {spec.ticket_id}\n", 1))

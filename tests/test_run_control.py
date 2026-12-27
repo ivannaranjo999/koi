@@ -40,11 +40,11 @@ def test_restart_starts_the_same_stage_again_with_the_work_kept(cfg):
     e.tick()
     first = _run(e, t.id)
     said = run_control.restart(e, first["id"])
-    assert "its work is kept. The programmer starts again when a slot is free." in said
+    assert "its work is kept. The builder starts again when a slot is free." in said
     e.tick()
     second, old, t = _run(e, t.id), e.store.run(first["id"]), e.board.get(t.id)
     assert (old["status"], old["outcome"]) == ("interrupted", "stopped")
-    assert second["id"] != first["id"] and (second["role"], second["status"]) == ("programmer", "running")
+    assert second["id"] != first["id"] and (second["role"], second["status"]) == ("builder", "running")
     assert (t.status, t.meta["attempts"], t.meta["bounces"]) == ("in_progress", 0, 0)
     assert seen == [[], [f"wip{first['id']}.py"]]
     assert len(e.store.events_of_kind("run_restarted")) == 1

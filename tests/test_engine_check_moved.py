@@ -6,6 +6,13 @@ import pytest
 from conftest import git, settle
 from test_engine import run_until_quiet
 from test_engine_check import _flow
+from workflows import old_roles
+
+
+@pytest.fixture(autouse=True)
+def old_workflow(cfg):
+    """The full check runs after the tester passes."""
+    cfg.workflow = old_roles()
 
 
 def _to_marker(e, t):

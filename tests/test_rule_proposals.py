@@ -54,7 +54,7 @@ def test_prefix_read_takes_the_underscore_literally(tmp_path):
 def test_a_run_gives_one_row_and_one_notification(cfg):
     def agent(role, spec):
         happy_agent(role, spec)
-        if role in ("programmer", "tester"):  # the tester proposes the same again
+        if role in ("builder", "reviewer"):  # the reviewer proposes the same again
             path = spec.workdir / "out" / "result.json"
             path.write_text(json.dumps({**json.loads(path.read_text()), "house_rules_proposed": [ONE, {"name": 1}]}))
     e = make_engine(cfg, agent)

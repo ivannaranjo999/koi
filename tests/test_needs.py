@@ -159,7 +159,7 @@ def test_an_agents_question_from_a_real_run(cfg):
     t = e.board.create("Job", status="planned", role="programmer")
     run_until_quiet(e, 3)
     [n] = needs.items(cfg, e.store, e.board.tickets())
-    assert (n.ticket, n.text) == (t.id, "programmer has questions: Which key? The old one?") and n.since
+    assert (n.ticket, n.text) == (t.id, "builder has questions: Which key? The old one?") and n.since
     assert n.command in e.store.events(20)[0]["message"] or any(n.command in x["message"] for x in e.store.events(50))
 
 

@@ -29,7 +29,7 @@ def agent(shared=False):
     """Each ticket adds its own file; with shared=True both also write the same file differently (conflict)."""
     def play(role, spec):
         repo = spec.workdir / "repo"
-        if role == "programmer":
+        if role in ("programmer", "builder"):
             (repo / f"{spec.ticket_id}.py").write_text(f"x = {spec.run_id}\n")
             if shared:
                 (repo / "shared.py").write_text(f"owner = '{spec.ticket_id}'\n")
@@ -136,7 +136,7 @@ def test_group_conflict_pushes_nothing_and_routes_the_conflicting_ticket(cfg, tm
     a, b = _pair(e)
     run_until_quiet(e, 8)
     e.board.update(b.id, status="planned")
-    for _ in range(4):  # b: programmer, reviewer, tester, then the group merge
+    for _ in range(3):  # b: builder, reviewer, then the group merge
         e.tick()
     a, b = e.board.get(a.id), e.board.get(b.id)
     assert pushes == []
@@ -157,7 +157,7 @@ def test_group_verify_failure_pushes_nothing_and_bounces_the_last(cfg, tmp_path,
     a, b = _pair(e)
     run_until_quiet(e, 8)
     e.board.update(b.id, status="planned")
-    for _ in range(4):
+    for _ in range(3):  # the same
         e.tick()
     a, b = e.board.get(a.id), e.board.get(b.id)
     assert pushes == [] and e.runner.verified == ["make test"]
@@ -183,9 +183,9 @@ def test_publish_without_auto_merge_waits_then_publishes_all(cfg, tmp_path):
     assert sum("merge together with" in m for m in _msgs(e)) == 2
 
 
-def test_planner_import_maps_ships_with_symmetrically(cfg):
+def test_split_import_maps_ships_with_symmetrically(cfg):
     def splitter(role, spec):
-        if role == "planner":
+        if role == "builder":
             d = spec.workdir / "out" / "tickets"
             (d / "01-reader.md").write_text("---\ntitle: Reader\nrole: programmer\n---\n## Plan\nx\n")
             (d / "02-migration.md").write_text(

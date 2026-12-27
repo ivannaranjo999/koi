@@ -1,0 +1,64 @@
+"""Tickets that change how a user interface looks, and the design guide their coding runs get in the prompt.
+
+Pure rules, no AI. The guide is the text of the skill `frontend-design`: the user's own one from `config/skills/`,
+else the copy koi ships in `src/koi/skills/frontend-design/`. It goes into the prompt itself because agents did
+not open a file they were only told about. It is not a skill of `koi skill`: it is never assigned to a role.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path, PurePosixPath
+
+from koi import skills
+from koi.board import Ticket
+from koi.brain_rules import _split_frontmatter
+from koi.issues.mirror import _section
+
+GUIDE = "frontend-design"
+BUNDLED = Path(__file__).resolve().parent / "skills" / GUIDE
+
+UI_SUFFIXES = frozenset(".css .scss .sass .less .styl .pcss .html .htm .tsx .jsx .vue .svelte .astro .qml .xaml "
+                        ".storyboard .xib".split())
+UI_FOLDERS = frozenset(("css", "styles", "stylesheets"))  # `static/css/*` names no suffix
+TEST_FOLDERS = frozenset(("test", "tests", "__tests__", "fixtures"))
+_TEST_FILE = re.compile(r"\.(test|spec)\.\w+$")
+
+# Only words that name the look of a screen. Not here because they mostly mean something else: look, design, page,
+# style, theme, screen, view, colour. A word inside a path or a longer name (`dashboard.py`, `ui-check`) does not count.
+_WORDS = re.compile(
+    r"(?<![\w./-])(?:"
+    r"dashboards?|css|stylesheets?|ui|user interfaces?|(?:dark|light)[ -](?:mode|theme)|fonts?|typography|"
+    r"re-?design(?:s|ed|ing)?|restyl(?:es?|ed|ing)|(?:new|fresh|modern) look|look and feel|landing pages?|"
+    r"colou?r (?:scheme|palette)s?|"
+    r"(?<!file )(?<!files )(?<!folder )(?<!directory )(?<!disk )(?<!repo )(?<!repository )(?<!code )(?<!data )"
+    r"(?<!memory )(?<!keyboard )(?<!module )(?<!package )(?<!project )layouts?"
+    r")(?![\w/-]|\.\w)", re.I)
+
+
+def _ui_file(name: str) -> bool:
+    path = PurePosixPath(name.lower())
+    if TEST_FOLDERS & set(path.parts) or _TEST_FILE.search(path.name):
+        return False
+    return path.suffix in UI_SUFFIXES or bool(UI_FOLDERS & set(path.parts))
+
+
+def is_ui(ticket: Ticket) -> bool:
+    """Whether the ticket changes how a user interface looks: by its roles, else by the files it names, and only
+    without files by clear words in its title or Goal."""
+    then = ticket.meta.get("then_roles")
+    if "uiux" in (ticket.role, *(then if isinstance(then, list) else [then])):
+        return True
+    if ticket.touches:
+        return any(_ui_file(f) for f in ticket.touches)
+    return bool(_WORDS.search(f"{ticket.title}\n{_section(ticket.body, 'Goal')}"))
+
+
+def design_guide() -> str:
+    """The guide without its front matter: the user's own `frontend-design` skill, else the shipped one."""
+    own = skills.discover().get(GUIDE)
+    for folder in ([own.path] if own else []) + [BUNDLED]:
+        text = _split_frontmatter((folder / "SKILL.md").read_text(encoding="utf-8", errors="replace"))[1].strip()
+        if text:
+            return text
+    return ""

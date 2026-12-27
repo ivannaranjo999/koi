@@ -34,7 +34,7 @@ def happy_agent(role, spec, verdicts=None):
     repo = spec.workdir / "repo"
     if role == "planner":
         write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan"}, "# plan\nstep 1\n")
-    elif role == "programmer":
+    elif role in ("programmer", "builder"):
         (repo / "feature.py").write_text(f"print('hi')  # run {spec.run_id}\n")
         git("add", ".", cwd=repo)
         git("commit", "-q", "-m", f"{spec.ticket_id}: feature", cwd=repo)

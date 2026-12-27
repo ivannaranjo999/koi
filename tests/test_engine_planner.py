@@ -5,11 +5,12 @@ import pytest
 
 from conftest import git, write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
+from workflows import old_roles
 
 
 def test_planner_split_creates_dependent_tickets(cfg):
     def splitter(role, spec):
-        if role == "planner":
+        if role == "builder":
             d = spec.workdir / "out" / "tickets"
             (d / "01-model.md").write_text("---\ntitle: Data model\nrole: programmer\npriority: 1\n---\n## Plan\nx\n")
             (d / "02-ui.md").write_text("---\ntitle: Screen\nrole: uiux\ndepends_on: [01]\n---\n## Plan\ny\n")
@@ -29,6 +30,7 @@ def test_planner_split_creates_dependent_tickets(cfg):
 
 
 def test_build_roles_run_in_sequence_before_review(cfg):
+    cfg.workflow = old_roles()
     def agent(role, spec):
         if role == "planner":
             write_result(spec, {"status": "success", "build_roles": ["programmer", "uiux", "bogus", "uiux"],
@@ -53,6 +55,7 @@ def test_build_roles_run_in_sequence_before_review(cfg):
 
 
 def test_no_build_roles_is_unchanged_and_import_honours_then(cfg):
+    cfg.workflow = old_roles()
     def agent(role, spec):
         if role == "planner" and spec.ticket_id == "T-1":
             out = spec.workdir / "out"
@@ -186,6 +189,7 @@ def _planner_kind(kind_out):
     ("feature", None, "feature"),     # no kind in the result: the ticket keeps its kind
 ])
 def test_planner_kind_is_stored_unless_human_marked_bug(cfg, human, planned, expected):
+    cfg.workflow = old_roles()
     e = make_engine(cfg, _planner_kind(planned))
     e.board.create("Thing", kind=human)
     e.tick(); e.tick()  # planner runs and its result is collected
@@ -195,7 +199,7 @@ def test_planner_kind_is_stored_unless_human_marked_bug(cfg, human, planned, exp
 
 def test_split_parts_take_their_own_kind_or_the_parents(cfg):
     def splitter(role, spec):
-        if role == "planner":
+        if role == "builder":
             d = spec.workdir / "out" / "tickets"
             d.mkdir(parents=True, exist_ok=True)
             (d / "01-fix.md").write_text("---\ntitle: Fix\nkind: bug\n---\n## Goal\nx\n")
