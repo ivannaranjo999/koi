@@ -1,7 +1,8 @@
-"""Housekeeping of `~/.koi` and Docker, the job `home_cleanup`. No AI.
+"""Housekeeping of `~/.koi`, Docker and finished ticket branches, the job `home_cleanup`. No AI.
 
-Removes stopped containers of the project and old untagged koi images, gives free space in the databases back, rotates
-koi.log and keeps `~/.koi` under `home_max_gb`. It waits until no agent of the project works. Every step stands alone:
+Removes stopped containers of the project and old untagged koi images, the merged branches finished tickets left
+(`koi.finished_branches`), gives free space in the databases back, rotates koi.log and keeps `~/.koi` under
+`home_max_gb`. It waits until no agent of the project works. Every step stands alone:
 one that fails is named in the result and the others still run. How long run folders stay by age is `koi.run_folders`."""
 from __future__ import annotations
 
@@ -10,7 +11,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-from koi import disksize, paths, run_folders, streamfile, textfmt, upkeep_lock
+from koi import disksize, finished_branches, gitops, paths, run_folders, streamfile, textfmt, upkeep_lock
 from koi.runners import containers
 
 JOB = "home_cleanup"
@@ -134,10 +135,11 @@ def job(cfg, deadline: dt.datetime, now: dt.datetime | None = None) -> str:
     def step(what: str, fn) -> None:
         try:
             done.extend(fn())
-        except (OSError, sqlite3.Error, ValueError) as e:
+        except (OSError, sqlite3.Error, ValueError, gitops.GitError) as e:
             failed.append(f"{what} failed: {e}")
 
     step("Docker cleanup", lambda: _docker(cfg))
+    step("cleaning up branches", lambda: finished_branches.clean(cfg, deadline))
     step("compacting koi.db", lambda: databases(cfg.db_path))
     with upkeep_lock.hold(JOB) as mine:
         if mine:  # else another project does the shared part right now

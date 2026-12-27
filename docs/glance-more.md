@@ -5,7 +5,8 @@ The rules, symbols, bar and words are in [glance.md](glance.md).
 ## koi doctor
 
 Problems first (failures, then warnings), each with its fix on a line of its own, never wrapped or cut, so a command
-can be copied. Passing checks collapse to one line; `koi doctor -a` (`--all`) lists them. A summary line follows.
+can be copied. Passing checks collapse to one line; `koi doctor -a` (`--all`) lists them. A summary line follows, then finished tickets
+whose commits were never merged, each with the command that shows them.
 
 ```text w80
 ✗ fail  docker    not reachable

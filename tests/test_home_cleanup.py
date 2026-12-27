@@ -13,6 +13,7 @@ from koi.runners import containers
 from tests.test_engine import make_engine
 from tests.test_run_folders import NOW, add, ticket
 
+RUN = subprocess.run
 LATER = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=1)
 
 
@@ -23,6 +24,8 @@ class Docker:
         self.rows, self.reclaimed, self.code, self.calls = rows, reclaimed, code, []
 
     def __call__(self, cmd, **kw):
+        if cmd[0] == "git":  # the branch step (T-541); the patch replaces subprocess.run for every module
+            return RUN(cmd, **kw)
         assert cmd[0] == "docker"
         self.calls.append(cmd[1:])
         out = "\n".join("\t".join(r) for r in self.rows) if cmd[1] == "ps" else ""
