@@ -9,9 +9,8 @@ from typing import Any
 
 from koi import executors, skills as skills_mod
 from koi.config_build import build as _build
-from koi.config_sections import (ISSUE_EVENTS, PROOF_MODES, IssuesConfig, McpConfig, PlannerConfig, ProofConfig,
+from koi.config_sections import (ISSUE_EVENTS, PROOF_MODES, IssuesConfig, McpConfig, ProofConfig,
                                  SkillsConfig)
-from koi.questions import MODES as QUESTION_MODES
 from koi.workflow import Workflow, parse_workflow, validate
 
 
@@ -66,13 +65,6 @@ def _build_proof(raw: Any) -> ProofConfig:
     p.mode = _yaml_off(p.mode)
     if p.mode not in PROOF_MODES:
         raise ValueError(f"proof.mode must be one of {', '.join(PROOF_MODES)}, not {p.mode!r}")
-    return p
-
-
-def _build_planner(raw: Any) -> PlannerConfig:
-    p = _build(PlannerConfig, raw)
-    if p.questions not in QUESTION_MODES:
-        raise ValueError(f"planner.questions must be one of {', '.join(QUESTION_MODES)}, not {p.questions!r}")
     return p
 
 

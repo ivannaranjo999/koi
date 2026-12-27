@@ -58,7 +58,6 @@ from koi.engine_parts.mcp_gate import McpGateMixin
 from koi.engine_parts.merge_lane import MergeLaneMixin
 from koi.engine_parts.queue_state import QueueStateMixin
 from koi.engine_parts.damage_gate import DamageGate
-from koi.engine_parts.questions import QuestionsMixin
 from koi.engine_parts.activity import ActivityMixin
 from koi.engine_parts.approvals import ApprovalMixin
 from koi.engine_parts.proof_gate import ProofGate
@@ -69,7 +68,7 @@ from koi.engine_parts.drops import DropsMixin
 class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoReleaseMixin, ResolverMixin,
              ShippingMixin, HotfixMixin, MergeMixin, MergeCompleteMixin, RunStartMixin, RunsMixin, OutcomesMixin,
              ChecksMixin, VerdictsMixin, ScheduleMixin, ModelsMixin, GateMixin, McpGateMixin,
-             MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate, QuestionsMixin,
+             MergeLaneMixin, QueueStateMixin, BuilderMixin, DropsMixin, ProofGate, DamageGate,
              DeployMixin, RemoteFetchMixin, ApprovalMixin, ActivityMixin, PersonStopsMixin, ArchitectureMixin):
     def __init__(self, cfg: Config, runner=None, budget=None, notifier=None, store: Store | None = None,
                  bot=None):
@@ -262,7 +261,6 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
                     (self.stop_by_person, "stopping agents"),
                     (self.check_runs, "checking runs"),
                     (self.poll_background, "finishing merges"),
-                    (self._process_answers, "reading answers"),
                     (self.approvals_tick, "reading approvals"),
                     (self.resume_checks, "starting full checks"),
                     (self.sync_remote, "updating in-flight branches"),

@@ -17,7 +17,6 @@ from koi.web.api_data import data_action
 from koi.web.api_drop import PATH as DROP_PATH, drop_action
 from koi.web.api_gates import gate_action
 from koi.web.api_kai import open_kai
-from koi.web.api_questions import answer_action
 
 
 def _kind(body: dict, required: bool = False) -> str:
@@ -85,8 +84,6 @@ def restart_run(project: str, run_id: int) -> dict:
 def post_action(path: str, body: dict) -> dict:
     if path.startswith("/api/data/"):
         return data_action(path, body)
-    if path.startswith("/api/questions/"):
-        return answer_action(path, body)
     if path.startswith(("/api/gates/", "/api/deploys/")):
         return gate_action(path, body)
     if path == "/api/kai/open":

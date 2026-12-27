@@ -2,7 +2,7 @@
 
 Planning, scheduling, models, pacing, queue reasons and idle jobs. Merging and releases are in [merging.md](merging.md).
 
-- **Product decisions:** the planner is the product owner. Agents' questions and stuck tickets go back to it. You're asked only when a wrong guess is costly or permanent (see [Planner questions](#planner-questions-and-assumptions)).
+- **Product decisions:** the planner is the product owner. Agents' questions and stuck tickets go back to it. You're asked only when a wrong guess is costly or permanent (see [When an agent asks you](#when-an-agent-asks-you)).
 - **When a ticket enters Building:** as soon as a run of a role that writes code (programmer, uiux, builder) starts on it. A `planned` ticket moves to the next stage at that moment, and a `backlog` ticket moves to `in_progress` if its Ideas stage runs such a role and the workflow has an `in_progress` stage for one (the `default` and `design` presets, or a custom workflow; without that stage it stays in Ideas). A planner works in Ideas, so its ticket stays there. A ticket that started from Ideas carries `started_from: backlog` in its front matter: the Ideas stage's settings and `on_pass` still apply, and the builder may still split it. A failed, interrupted or restarted run leaves it in Building and koi runs the same role again; if it needs you, `koi retry` sends it back to Ideas. koi removes the field when the ticket changes status. A pause ends it too; when you resume while that run still works, the ticket goes back to Building with the field, else to Ideas until the next run starts.
 - **Just-in-time planning** (`limits.plan_ahead`, default 1): koi plans a backlog ticket only when it will be worked on soon. At most `plan_ahead` tickets per project are planned but not yet started (planner runs in progress and split children count); the rest show as "waiting to be planned" in `koi status` and on the dashboard, and are picked by priority, then age. Re-planned (stuck) tickets, tickets that come back with your answers and priority 1/2 tickets are never limited. When nothing is planned, the top idea goes to the planner first, so a big idea can still be split. `max_agents_total` in `config/koi.yaml` (optional) caps all agents across projects.
 
@@ -33,32 +33,11 @@ Planning, scheduling, models, pacing, queue reasons and idle jobs. Merging and r
 - **Start at login (Linux):** `koi system service install` writes a systemd user unit (`~/.config/systemd/user/koi.service`) that runs `python -m koi up`, enables it and starts it (`--no-start` only enables). `koi system service status` shows enabled/active (exit 1 if not running); `koi system service uninstall` removes it. The unit contains only your `PATH` (so `claude`, `docker` and `git` are found) and `KOI_HOME` if set, never secrets (those stay in `~/.koi/config/*.env`); re-run `install` if your PATH or tools change (it restarts a running service so the change applies; with `--no-start` run `systemctl --user restart koi` yourself). Run `loginctl enable-linger $USER` to start at boot without logging in. Logs: `journalctl --user -u koi`. `koi down` stops it cleanly and systemd does not restart it; stop it for good with `koi system service uninstall`. If you started `koi up` by hand, `install` only enables the unit: run `koi down` first, then `systemctl --user start koi`.
 - **Self-update:** with `git.self_update: true` (only for koi's own repo), koi fast-forwards its checkout after a merge. With separate work and release branches (dev/main) a merge does not restart koi; a successful release does, provided koi's checkout is on the release branch (otherwise koi says so and leaves it). It checks that the new code imports and runs it read-only against your real `~/.koi` (hidden `koi smoke`: every project the running koi loaded must still load), then restarts itself. If the smoke test fails, koi does not restart: it notifies you once per update and keeps running the old version until a fix is merged (or you restart it by hand). Running agents keep going.
 
-## Planner questions and assumptions
+## When an agent asks you
 
-The planner works alone by default (T-407). Before it plans, it interviews itself: up to 8 questions a careful engineer would ask, each answered with evidence (`found`) or a best choice (`guess`). koi writes this into the ticket as `## Decisions`, and what the plan rests on as `## Assumptions`; `koi show T-123 --full` prints both. Each planner run replaces what an earlier run wrote there (`None.` when it has nothing to say); a section you wrote yourself stays unless the planner has text for it.
+Agents decide by themselves and write down why. An agent stops with a question only when a person must decide: money, security, legal, privacy, irreversible or public actions. Only that ticket goes to Needs you (`needs_human`, one notification, no timeout); all other tickets go on. Any other question of an agent goes back to planning, not to you.
 
-It asks you rarely: at most 3 questions, in one round, each with a default answer.
-
-| kind | when | what happens |
-| --- | --- | --- |
-| `go` | the normal case | work starts at once on the default; answer whenever you like |
-| `wait` | a wrong guess is costly or permanent: deleting data, a public API or data format, money, security, a big product choice | only this ticket goes to `needs_human` (one notification, no timeout); all other tickets go on |
-
-**How to answer:** in the dashboard, in **Needs you** or on the ticket ([dashboard.md](dashboard.md)): a text box with the proposed answer, or Yes and No. Or in the terminal: `koi todo` lists the open questions; `koi todo answer T-123 Q1 "yes"` stores your answer, `koi todo answer T-123 --defaults` takes every default ([all forms](cli.md#answer-planner-questions)). Either way koi stores it as the answer to that question; the rules below say what happens then. `koi status` and `koi ls` show `waits for your answer since …` on a ticket that is held.
-
-You can also send a note for a `wait` question: `koi retry T-123 --note "Q1: yes, delete it"`, or `/retry T-123 yes, delete it` in Telegram. The ticket goes back to planning and the planner reads your note. If it asked several questions, answer all of them in one note. Without a note, `koi retry` tells the planner nothing: it plans again, will usually ask the same question, and the ticket waits again without a second notification. `--to planned` skips planning, so work starts although the question is still open; use it only if you have settled the point in the ticket yourself. A note is text for the planner: koi does not store it as the answer to `Q1`, so the rules below are only for stored answers (dashboard or `koi todo answer`).
-
-
-What a stored answer does, at the next tick (while an agent works on the ticket or it is being merged, right after that):
-
-- **Every `wait` question of the ticket is answered:** it goes back to planning with your answers.
-- **Same as the default:** nothing changes; the log says `Q1 confirmed`.
-- **Different, before the merge:** the ticket goes back to planning. Work on the branch is kept, and it does not count as a failure or a re-plan.
-- **The ticket needs you for another reason** (say, the builder asks about a key): answering a `go` question does not end that wait. koi uses the answer once you have dealt with the ticket (`koi retry T-123`).
-- **Different, after the ticket is done or split:** koi files a follow-up ticket with the question, the assumption and your answer.
-- **Paused ticket:** the answer is used once you resume it.
-
-`planner.questions` changes who waits: `never_wait` makes every question `go`, `always_wait` makes every question `wait` ([settings.md](settings.md)). A planner that stops with plain-text questions, or without saying `go`, still waits for you. Each planner run records a `questions` decision (`none`, `go` or `wait`); `koi cost --overhead` shows [how often it asks](cli.md#how-often-the-planner-asks). This is for the `planner` role; the `default` workflow's builder decides by itself and asks as before.
+**How to answer:** write in the card in **Needs you** or on the ticket ([dashboard.md](dashboard.md)), or run `koi retry T-123 --note "yes, delete it"`, or send `/retry T-123 yes, delete it` in Telegram. The ticket goes on and the next agent reads your answer as a note. If it asked several questions, answer all of them in one note. Without a note `koi retry` tells the agent nothing, and it will usually ask again. `koi todo` lists the questions with the command.
 
 ## Idle jobs
 

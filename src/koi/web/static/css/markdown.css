@@ -1,4 +1,4 @@
-/* ---------- markdown reader (T-189): .md holds what mdView() builds; code marks also show in questions ---------- */
+/* ---------- markdown reader (T-189): .md holds what mdView() builds; code marks also show in reasons and questions ---------- */
 .md{line-height:1.55;overflow-wrap:anywhere;min-width:0;max-width:80ch}
 .md>:first-child{margin-top:0}
 .md>:last-child{margin-bottom:0}
@@ -17,7 +17,7 @@
 .md li.task>div{min-width:0;flex:1}
 .mdbox{flex:none;width:16px;height:16px;margin-top:3px;border:1px solid var(--muted);border-radius:4px;font-size:12px;line-height:14px;text-align:center;font-weight:700}
 .mdbox.on{color:var(--ok);border-color:var(--ok);background:var(--ok-bg)}
-.md code,.about code,.qtext code,.why code,.blocked code,.checklist code{font:.9em/1.45 var(--mono);background:var(--code);border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
+.md code,.about code,.why code,.blocked code,.checklist code{font:.9em/1.45 var(--mono);background:var(--code);border:1px solid var(--line-soft);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere}
 .md pre code{font:inherit;background:none;border:0;padding:0}
 .md blockquote{border-left:3px solid var(--koi);padding:2px 0 2px var(--sp-3);color:var(--muted)}
 .md blockquote>:last-child{margin-bottom:0}

@@ -28,7 +28,7 @@ Home answers "what do I need to do?".
 
 | Card in Needs you | What you do |
 |---|---|
-| Question | Answer it, or **Use default**. A question that *goes on with the default* holds nothing up. An answer cannot be changed later |
+| Question | An agent asks something only you can decide. Write your answer and press **Answer**: the ticket goes on with it |
 | Your OK | Look at the pictures, then **Approve**, or write what to change and press **Answer** |
 | Stuck | **Retry**, with a note if something should change. When a retry alone cannot help, the card shows the command to run |
 | Step for you | Do the step, then **Done**. **Apply** writes the setting for you |

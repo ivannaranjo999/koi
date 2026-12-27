@@ -11,7 +11,7 @@ from koi.workflow import NEEDS_HUMAN
 
 WIDE = 100  # from this width on the card also names priority, kind, risk and the title of the ticket it waits for
 GAP = "   "
-_PERSON_WORDS = {"gate": "you: OK", "question": "you: answer"}  # any other need: "you"
+_PERSON_WORDS = {"gate": "you: OK"}  # any other need: "you"
 _LEADS = ("when ", "at ", "after ", "until ", "once ")
 
 

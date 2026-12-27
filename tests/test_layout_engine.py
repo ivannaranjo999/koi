@@ -34,7 +34,6 @@ MIXINS = {
     "gate": "GateMixin",
     "merge_lane": "MergeLaneMixin",
     "queue_state": "QueueStateMixin",
-    "questions": "QuestionsMixin",
     "deploying": "DeployMixin",
     "remote_fetch": "RemoteFetchMixin",
 }

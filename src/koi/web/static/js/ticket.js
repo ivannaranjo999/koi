@@ -36,7 +36,6 @@ function queueEntry(snap, id){
 // One sentence: where the ticket is and why it waits.
 function whereSentence(t, snap){
   if (t.gate) return t.gate.since ? sinceNodes("It waits for your OK since ", t.gate.since).concat(".") : ["It waits for your OK."];
-  if (t.waiting_since) return nextStepText(t);
   if (t.status==="needs_human"){
     const why = t.blocked && t.blocked.reason;
     return why ? mdInline("It stopped and waits for you: "+clip(why, 200)) : ["It stopped and waits for you."];
@@ -58,13 +57,9 @@ function whereSentence(t, snap){
   return nextStepText(t);
 }
 
-// The answer field of a ticket that stopped (needs_human), or the planner's own questions that hold it.
+// The answer field of a ticket that stopped (needs_human).
 function ticketNeed(t, base){
-  const asked = ticketQuestions(t);
-  const own = t.waiting_since && asked && t.blocked && t.blocked.reason.startsWith("planner has questions");
-  if (own) return [el("div",{class:"blocked"}, el("h3",{},"Needs your decision"),
-    el("p",{}, "It goes back to planning when every question that waits is answered."), asked)];
-  if (!t.blocked) return asked ? [asked] : [];
+  if (!t.blocked) return [];
   const b = t.blocked;
   const ans = el("textarea",{id:"blockedAnswer","aria-label":"Your answer",placeholder:"Your answer to the agents"});
   const send = async ()=>{
@@ -77,7 +72,7 @@ function ticketNeed(t, base){
     b.questions.length ? el("ul",{}, ...b.questions.map(q=>el("li",{}, ...mdInline(q)))) : null,
     el("p",{class:"muted small"}, `Your answer goes to the agents as a note and the ticket continues from ${b.return_to||"planned"}.`),
     el("label",{for:"blockedAnswer"},"Your answer"), ans,
-    el("div",{class:"row"}, el("button",{type:"button",class:"fit primary",onclick:send},"Send answer & continue"))), asked];
+    el("div",{class:"row"}, el("button",{type:"button",class:"fit primary",onclick:send},"Send answer & continue")))];
 }
 
 // The action that fits the state comes first; the rest stay quiet. A successful action redraws the view.
@@ -92,7 +87,7 @@ function ticketActions(t, project, base){
     : t.status==="paused" ? [pause, retry, done]
     : t.status==="needs_human" || t.status==="failed" ? [retry, done, pause]
     : [pause, retry, done];
-  if (!t.blocked && !t.gate && !t.waiting_since && t.status!=="done" && t.status!=="dropped") list[0].className = "fit primary";
+  if (!t.blocked && !t.gate && t.status!=="done" && t.status!=="dropped") list[0].className = "fit primary";
   let prio = null;
   if (t.status==="backlog" || t.status==="planned"){
     const sel = prioSelect("Ticket priority", t.priority);

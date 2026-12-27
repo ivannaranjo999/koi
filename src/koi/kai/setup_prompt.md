@@ -35,8 +35,8 @@ Setup mode: {{began}}. Set up the koi project `{{name}}` with them, in this chat
 - Tools: mention MCP servers and skills only if they matter for this project.
 - Deploys: only if the human asks. koi runs the environments in `commands.deploy` on their computer, with their keys.
   You cannot set them: propose the text and let the human add it with `koi -p {{name}} config edit` on their computer.
-- Only if the human asks: no setting lists topics agents must always ask about. `planner.questions` says whether the
-  planner's questions hold a ticket; the default workflow has no planner.
+- Only if the human asks: no setting lists topics agents must always ask about. They ask only
+  when a person must decide (money, security, legal, privacy, irreversible or public steps).
 
 {{build}}
 

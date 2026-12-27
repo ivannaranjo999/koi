@@ -127,9 +127,8 @@ def _args_undrop(s) -> None:
 def _args_todo(s) -> None:
     s.add_argument("action", nargs="?", default="ls", choices=_Choices(["ls", "answer", "show", "done", "apply"], ["list", "resolve"]))
     s.add_argument("id", nargs="?", help="ticket id, DATA or RULES (show, done, apply), DEPLOY or TOOLS (show, done)")
-    s.add_argument("action_id", nargs="?", help="item id such as A1, a deploy environment or a rule name (show, done, apply), question Q1 (answer) or gate G1")
-    s.add_argument("text", nargs="*", help="answer: your answer or change (asked for when missing, in a terminal)")
-    s.add_argument("--defaults", action="store_true", help="answer: take the default of every open question")
+    s.add_argument("action_id", nargs="?", help="item id such as A1, a deploy environment or a rule name (show, done, apply), or gate G1 (also answer)")
+    s.add_argument("text", nargs="*", help="answer: what to change (asked for when missing, in a terminal)")
     s.add_argument("--only", metavar="N,N", help="apply DATA A1: only these numbers of its list (or none)")
     s.add_argument("--yes", "-y", action="store_true", help="apply without asking")
     s.add_argument("-v", "--verbose", action="store_true", help="ls: why and how for each item")
