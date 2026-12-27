@@ -30,8 +30,8 @@ def _workflow_table(wf: w.Workflow) -> str:
     lines = ["  ".join(c.ljust(widths[i]) for i, c in enumerate(r)).rstrip() for r in rows]
     for s in wf.stages:
         if s.kind == "approve":
-            lines.append(f"{s.id} asks for your OK on {'design tickets' if s.when == 'design' else 'every ticket'}"
-                         f" (when: {s.when or 'all'})" + ("; checklist:" if s.checklist else ""))
+            lines.append(f"{s.id} (when: {s.when or 'all'}) asks for your OK about {s.asks_about}"
+                         + ("; checklist:" if s.checklist else ""))
             lines += [f"  - {item}" for item in s.checklist or []]
     return "\n".join(lines)
 

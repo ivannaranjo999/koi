@@ -159,7 +159,6 @@ def test_config_ls_and_doctor(board, capsys):
     [ok] = gate_doctor.check_gates(cfg)
     assert ok.ok and "design work" in ok.detail
     cfg.proof.mode = "off"
-    [warn] = gate_doctor.check_gates(cfg)
-    assert not warn.ok and not warn.required and "proof.mode is off" in warn.detail
+    assert gate_doctor.check_gates(cfg) == [ok]  # the gate does not look at the proof
     cfg.workflow = preset("default")
     assert gate_doctor.check_gates(cfg) == [] and places.gate_lines(cfg.workflow) == []

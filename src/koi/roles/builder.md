@@ -73,6 +73,7 @@ At 80% of your turn budget stop new work, commit, and write `handoff.md` and `re
 - `kind`: `feature`, `bug` (a fix of existing misbehaviour) or `chore`.
 - `complexity`: `small` or `medium`, never `large`. `risk`: `normal` or `sensitive`.
 - `touches`: the files or globs you changed. `brain_areas`: area names without `Map - `.
+- `design`: add `"design": true` when the ticket's aim is to change how a user interface looks (new look, layout, colours, type). A person may then be asked to look before it merges. Leave it out when the look stays the same or changes only as a side effect: a removed or added field, a fixed bug, a screenshot as proof.
 - `caused_by`: for a bug, the id of the merged ticket that introduced it (`"T-123"`), only when you know it.
 - `human_actions`: steps only a person can take outside the repository (koi settings, accounts, publishing), each `{"what", "why", "how", "blocking"}`.
 - `followups`: work you saw but left out of scope, one short line each.
