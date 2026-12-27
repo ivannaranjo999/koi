@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- koi no longer files "Split the brain note …" ideas: brain upkeep splits a long note itself, without AI, and now does so in the same pass that made the note too long ([docs](docs/settings.md)).
 - `koi skill ls` also shows koi's built-in design guide (`frontend-design`): that every UI ticket gets it, that it is off, or that your own skill replaces it; `rm` and `assign` say how to switch it off or replace it. `koi doctor` warns about a skill that none of at least 10 recent runs opened, and kAI suggests up to three skills that fit your project when you ask, or at setup if one clearly fits ([docs](docs/kai.md#skills)) (T-577).
 - Agents get the variables of the project's test command: with `commands.verify: PYTHONPATH=src python3 -m pytest -q` every command an agent starts has `PYTHONPATH`, also in a subfolder, so it no longer fails on "module not found". Nothing to configure; values with shell syntax, secrets and koi's own variables are left out ([docs](docs/executors.md#variables-of-the-test-command)) (T-572).
 - Skills are easier to add and to judge: `koi skill add` also takes the address of a folder on GitHub (it shows the text, licence, files and scripts, asks, and keeps the commit; it runs nothing of it), and `koi skill ls` shows which roles really get each skill, how many runs got it in the last 30 days and how many opened it. kAI does all of it when you ask. In `koi skill ls --json`, `roles` now lists only roles whose runs get the skill (T-534).

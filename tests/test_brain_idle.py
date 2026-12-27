@@ -117,6 +117,30 @@ def test_housekeeping_splits_oversize_notes(cfg):
     assert e.brain_housekeeping(force=True)["split"] == []
 
 
+def test_note_that_upkeep_fills_past_the_limit_is_split_in_the_same_pass(cfg):
+    """T-537: the rows koi adds for new files push a note over the limit; upkeep splits it itself."""
+    e = _setup(cfg)
+    b, limit = cfg.dir / "brain", cfg.brain.max_note_lines
+    name = "Map - Architecture review - Unlisted files"
+    fm = "---\nupdated: 2026-12-01\ntags: [x]\n---\n"
+    rows = [f"| `src/mod/f{i:02d}.py` | {'does ' + str(i) if i % 9 == 0 else brainmaint.PLACEHOLDER} |" for i in range(60)]
+    (cfg.repo / "src/mod").mkdir(parents=True)
+    for i in range(60):
+        (cfg.repo / f"src/mod/f{i:02d}.py").write_text(f"x = {i}\n")
+    git("add", "-A", cwd=cfg.repo)
+    git("commit", "-qm", "files", cwd=cfg.repo)
+    note = fm + f"# {name}\nUp: [[Map]]\n\n## Unlisted files\n| path | purpose |\n| --- | --- |\n" + "\n".join(rows[:45]) + "\n"
+    (b / "Map.md").write_text(fm + f"# Map\n[[{name}]]\n")
+    (b / f"{name}.md").write_text(note)
+    assert limit * 0.8 < len(note.splitlines()) <= limit
+    res = e.brain_housekeeping(force=True)
+    assert res["split"] and res["fixed"]
+    rep = brainmaint.check(b, cfg.repo, limit)
+    assert not (rep.oversize or rep.broken_links or rep.unlisted)
+    after = [ln for f in b.glob("*.md") for ln in f.read_text().splitlines()]
+    assert all(after.count(r) == 1 for r in rows[:45])
+
+
 def test_brain_maintain_prints_split(cfg, capsys, monkeypatch):
     e = _setup(cfg)
     _oversize_brain(cfg.dir / "brain")
