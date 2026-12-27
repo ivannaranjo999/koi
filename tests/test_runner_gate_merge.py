@@ -69,37 +69,6 @@ def test_hotfix_waits_on_docker_failure(cfg, tmp_path):
     assert git("tag", "-l", "v0.1.1", cwd=remote) == "" and runner_health.load_gate()["closed"]
 
 
-def test_check_job_waits_on_docker_failure_then_reruns(cfg):
-    cfg.workflow = old_roles()
-    import json
-    from test_engine_check import _flow
-    cfg.runner.kind = "docker"
-    e, t = _flow(cfg, auto_merge=False)
-    e.runner.verify_result = (125, VETH)
-    for _ in range(12):
-        e.tick()
-        settle(e)
-        if e.runner.verified:
-            break
-    assert e.runner.verified == ["make test"]
-    cur = e.board.get(t.id)
-    assert cur.status == "testing" and int(cur.meta.get("bounces") or 0) == 0
-    st = json.loads(e.store.get(f"check:{t.id}"))
-    assert st["tries"] == 0 and runner_health.load_gate()["closed"]
-    assert _closed(e) == 1
-    st["after"] = 0
-    e.store.set(f"check:{t.id}", json.dumps(st))
-    e.tick()
-    settle(e)
-    assert e.runner.verified == ["make test"]  # gate closed: no rerun
-    runner_health.open_gate()
-    e.runner.verify_result = (0, "ok")
-    e.tick()
-    settle(e)
-    assert e.runner.verified == ["make test", "make test"]
-    assert e.board.get(t.id).status == "ready_to_merge" and e.store.get(f"check:{t.id}") is None
-
-
 def test_release_stops_on_docker_failure_without_tag(cfg, tmp_path):
     import json
     import pytest

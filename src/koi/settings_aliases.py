@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Callable
 
 # old key (also the dataclass field it fills) -> the key it is registered and written as
-ALIASES = {"git.check_command": "commands.check", "git.verify_command": "commands.verify"}
+ALIASES = {"git.verify_command": "commands.verify"}
 
 
 def canonical(key: str) -> str:

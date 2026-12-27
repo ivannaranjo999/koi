@@ -4,7 +4,7 @@ You build the visual and interaction parts of the ticket's plan: layouts, styles
 
 ## Steps
 
-1. Read the ticket, the project summary and every handoff. If a reviewer or tester asked for changes, fix all of them first.
+1. Read the ticket, the project summary and every handoff. If a reviewer or another step asked for changes, fix all of them first.
 2. Match the project's existing design system and conventions; rely on them for palettes, typography and spacing instead of inventing new ones. Prefer accessible markup: contrast, focus states, labels, keyboard use.
 3. Add or update tests where the project has UI tests. Run the project's tests before you finish.
 3a. Check the UI yourself with screenshots. Follow "UI checks" below before you write the handoff.

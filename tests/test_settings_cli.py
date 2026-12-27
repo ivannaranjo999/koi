@@ -275,19 +275,6 @@ def test_list_one_place(proj, capsys):
     out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
     lines = out.splitlines()
     assert lines[0] == places.heading("commands")
-    assert [ln.split()[0] for ln in lines[2:]] == ["commands.verify", "commands.check", "commands.deploy"]
+    assert [ln.split()[0] for ln in lines[2:]] == ["commands.verify", "commands.deploy"]
     code, _, err = run(capsys, "-p", "demo", "config", "ls", "--place", "bogus")
     assert code == 2 and all(p in err for p in places.PLACES)
-
-
-def test_list_detected_check_command(proj, repo, capsys):
-    def row():
-        out = run(capsys, "-p", "demo", "config", "ls", "--place", "commands")[1]
-        return next(ln for ln in out.splitlines() if ln.startswith("commands.check "))
-
-    ci = repo / ".github" / "workflows"
-    ci.mkdir(parents=True)
-    (ci / "ci.yml").write_text("on: push\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n")
-    assert "koi ci-check" in row() and row().endswith("detected")
-    run(capsys, "-p", "demo", "config", "set", "git.check_command", "make full")
-    assert "make full" in row() and row().endswith("project")

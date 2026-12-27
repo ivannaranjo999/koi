@@ -18,8 +18,8 @@ class IntegrateMixin:
                         wait: bool = True) -> dict[str, str]:
         """Merge the work branch INTO every other in-flight ticket branch (no AI, never forced, never rebased).
 
-        Tickets with a running agent (their workspace owns the branch) or a running full check are skipped and
-        remembered in the `integrate_pending` state key; `finish_run` / `_finish_check` retry them when their run ends. `only` limits the pass
+        Tickets with a running agent (their workspace owns the branch) are skipped and remembered in the
+        `integrate_pending` state key; `finish_run` retries them when their run ends. `only` limits the pass
         to those ticket ids. With `wait=False` the git work goes to the background pool (`refresh:<id>`,
         `poll_background` applies it) and a ticket's result is "queued" (or "busy"/"running" as below).
         Returns {ticket id: "clean" | "conflict" | "uptodate" | "busy" | "error" | "queued"}."""
@@ -39,7 +39,7 @@ class IntegrateMixin:
                 if only is not None and t.id in only:
                     pending.discard(t.id)
                 continue
-            if t.id in busy or t.id in self._checks:  # a running check keeps its tip
+            if t.id in busy:
                 pending.add(t.id)
                 results[t.id] = "busy"
                 continue

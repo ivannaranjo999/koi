@@ -27,7 +27,6 @@ MIXINS = {
     "run_start": "RunStartMixin",
     "runs": "RunsMixin",
     "outcomes": "OutcomesMixin",
-    "checks": "ChecksMixin",
     "verdicts": "VerdictsMixin",
     "schedule": "ScheduleMixin",
     "models": "ModelsMixin",

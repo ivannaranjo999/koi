@@ -168,7 +168,7 @@ Humans may edit anything except the fields the coordinator owns (`status`, `atte
 | `planned` | Coordinator schedules | Dependencies done and a slot is free → `in_progress` |
 | `in_progress` | programmer / uiux | Branch pushed and handoff written → `review`, or the next coding role of a build sequence (planner `build_roles`, e.g. programmer then uiux; ticket meta `then_roles`) continues on the same branch |
 | `review` | reviewer | Approved → `testing`; changes requested → `in_progress` |
-| `testing` | tester | Pass → `ready_to_merge`; fail → `in_progress` |
+| `testing` | tester (built in until T-553; now a role of your own) | Pass → `ready_to_merge`; fail → `in_progress` |
 | `ready_to_merge` | **Human** | Human merges the PR → `done` |
 | `needs_human` | **Human** | Human answers on Telegram or edits the ticket |
 | `paused` | Coordinator | Budget or usage available again → previous status |
@@ -243,7 +243,7 @@ The Brain gets small, fixed prompts with only the facts it needs (ticket front m
 | **programmer** | Implements the plan, adds tests, commits to branch | Read/write repo, run tests, push branch | Sonnet (Opus for tickets marked hard) |
 | **uiux** | Visual and interaction work, screenshots | Same as programmer, plus browser/screenshot tools | Sonnet |
 | **reviewer** | Reviews the **diff only** against the plan and acceptance criteria | Read repo and diff, write review. **No code changes.** | Sonnet |
-| **tester** | Runs the app and tests (incl. `scripts/ci_check.py`, a local replay of the GitHub CI job), checks acceptance criteria | Run commands, write test report. **No code changes.** | Sonnet |
+| **tester** (built in until T-553; now a role of your own) | Runs the app and tests (incl. `scripts/ci_check.py`, a local replay of the GitHub CI job), checks acceptance criteria | Run commands, write test report. **No code changes.** | Sonnet |
 | **resolver** | Resolves a merge conflict koi's automatic rules could not (auto-merge only), in the conflicted merge checkout | Edit inside conflict regions, run the verify command, commit the merge. Context: only the hunks and both tickets' goals. Never pushes. | Haiku, one tier up on a second try |
 
 Each role is one file, `roles/<role>.md` (system prompt plus allowed tools plus default model), kept **byte-for-byte stable** so prompt caching works.
@@ -516,7 +516,6 @@ roles:
   programmer: { model: sonnet, max_parallel: 2 }
   uiux:       { model: sonnet, max_parallel: 1 }
   reviewer:   { model: sonnet }
-  tester:     { model: sonnet }
 
 telegram:
   allowed_chat_ids: [123456789]
@@ -549,7 +548,7 @@ koi/
     Dockerfile
     entrypoint.sh      # builds the claude -p call from env, writes /out
   roles/
-    planner.md  programmer.md  uiux.md  reviewer.md  tester.md
+    planner.md  programmer.md  uiux.md  reviewer.md
   deploy/
     compose.yaml
     helm/koi/

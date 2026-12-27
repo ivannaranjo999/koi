@@ -99,8 +99,8 @@ class ModelsMixin:
         fixed = str(t.meta.get("model") or "auto")
         if fixed != "auto":
             return self.cfg.models.fixed(fixed, tool), "fixed by ticket", False
-        if self.cfg.roles[role].model != "auto":
-            return self.cfg.models.fixed(self.cfg.roles[role].model, tool), f"fixed by {role} config", False
+        if self._role_cfg(role).model != "auto":
+            return self.cfg.models.fixed(self._role_cfg(role).model, tool), f"fixed by {role} config", False
         m = self.cfg.models
         names = m.names(tool)
         label = [shown(x, tool) for x in names]

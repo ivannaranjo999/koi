@@ -22,7 +22,7 @@ STATUSES = (
     "planned",  # plan ready, waiting for a programmer
     "in_progress",  # programmer / uiux working, or rework after review/test
     "review",  # reviewer
-    "testing",  # tester
+    "testing",  # a test step of an own workflow
     "ready_to_merge",  # human merges the branch
     "split",  # split into children; done when they all are (never scheduled)
     "done",

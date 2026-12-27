@@ -130,16 +130,16 @@ def test_gate_holds_only_image_roles(cfg):
     stale = lambda image: {"exists": True, "stale": True, "browser": True}
     fresh = lambda image: {"exists": True, "stale": False, "browser": True}
     assert e.image_rebuild_holds("uiux", image_state=stale)
-    assert e.image_rebuild_holds("tester", image_state=stale)
+    assert e.image_rebuild_holds("builder", image_state=stale)
     assert not e.image_rebuild_holds("programmer", image_state=stale)
-    assert not e.image_rebuild_holds("tester", image_state=fresh)
-    # no koi.browser label: the job rebuilds it too, so uiux and tester wait for it
+    assert not e.image_rebuild_holds("builder", image_state=fresh)
+    # no koi.browser label: the job rebuilds it too, so uiux and builder wait for it
     nolabel = lambda image: {"exists": True, "stale": False, "browser": False, "label_missing": True}
-    assert e.image_rebuild_holds("tester", image_state=nolabel)
+    assert e.image_rebuild_holds("builder", image_state=nolabel)
     # a recent failed attempt: not due, so the role proceeds
     now = jobs.utcnow()
     jobs._save(e, "image_rebuild", {"last_run": jobs._iso(now), "last_ok": False})
-    assert not e.image_rebuild_holds("tester", now=now + dt.timedelta(minutes=5), image_state=stale)
-    assert e.image_rebuild_holds("tester", now=now + dt.timedelta(hours=2), image_state=stale)
+    assert not e.image_rebuild_holds("builder", now=now + dt.timedelta(minutes=5), image_state=stale)
+    assert e.image_rebuild_holds("builder", now=now + dt.timedelta(hours=2), image_state=stale)
     e.cfg.runner.kind = "local"
-    assert not e.image_rebuild_holds("tester", image_state=stale)
+    assert not e.image_rebuild_holds("builder", image_state=stale)

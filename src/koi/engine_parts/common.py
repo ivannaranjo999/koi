@@ -206,7 +206,7 @@ def limit_hit(stats: Usage, out: Path) -> bool:
 
 
 def _pr_body(t: Ticket, board: Board) -> str:
-    parts = [f"Ticket **{t.id}**: {t.title}", "", "Built by koi 🐟 (planner → programmer → reviewer → tester).", ""]
+    parts = [f"Ticket **{t.id}**: {t.title}", "", "Built by koi 🐟", ""]
     for h in board.handoffs(t.id)[-3:]:
         parts += [f"<details><summary>{h.stem}</summary>", "", h.read_text()[:3000], "", "</details>"]
     return "\n".join(parts)

@@ -34,6 +34,6 @@ def notice(cfg, store, board, tid: str, koi_runs: bool) -> str:
         what = "agent" if any(r["tool"] != "command" for r in runs) else "command"
     else:
         rows = (queue_mod.load(store) or {}).get("running") or []
-        kinds = {r.get("role") for r in rows if isinstance(r, dict) and r.get("ticket") == t.id}
-        what = "full check" if "check" in kinds else "merge tests" if "merge" in kinds else ""
+        merging = any(isinstance(r, dict) and r.get("ticket") == t.id and r.get("role") == "merge" for r in rows)
+        what = "merge tests" if merging else ""
     return f". koi will stop its running {what}; the work so far is kept" if what else ""

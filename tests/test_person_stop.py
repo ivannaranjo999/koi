@@ -168,7 +168,7 @@ def test_reason_covers_every_way_out():
 
     assert why("done") == "the ticket was closed" and why("dropped") == "the ticket was dropped"
     assert why("needs_human") == "the ticket was moved to needs_human"
-    assert [why(s) for s in ("backlog", "planned", "in_progress", "review", "testing", "ready_to_merge")] == [None] * 6
+    assert [why(s) for s in ("backlog", "planned", "in_progress", "review", "ready_to_merge")] == [None] * 5
     assert why("done", human="paused") is None  # edited by hand since
 
 
@@ -187,53 +187,36 @@ def test_command_stage_is_stopped(cfg):
     assert len(e.runner.stopped) == 1 and e.store.runs(t.id)[0]["outcome"] == CLOSED
 
 
-def busy(cfg, auto_merge, key):
-    """A ticket whose full check or merge tests run now."""
-    cfg.git.verify_command, cfg.git.auto_merge = "make test", auto_merge
-    cfg.git.check_command = "make check"
+def busy(cfg):
+    """A ticket whose merge tests run now."""
+    cfg.git.verify_command = "make test"
     e = make_engine(cfg, happy_agent)
-    e.runner.verify_result = lambda cmd: (0, "ok") if cmd == "make check" and key == "merge" else (1, "FAILED x")
     t = e.board.create("Add feature")
-    for _ in range(12):
-        if key == "merge" and e.board.get(t.id).status == "ready_to_merge":
-            break
-        if key == "check" and e.board.get(t.id).status == "testing":
-            e.runner.command_gate = threading.Event()
-        e.tick()
-        if e.background.is_running(f"{key}:{t.id}"):
-            return e, t.id
-        settle(e)
-    # the full check passed: make the merge test again, on a moved base
+    run_until_quiet(e)
     e.runner.command_gate = threading.Event()
-    (cfg.repo / "feature_base.py").write_text("y = 2\n")
-    git("add", ".", cwd=cfg.repo); git("commit", "-q", "-m", "base moved", cwd=cfg.repo)
-    e._reusable_check = lambda *a: False
     e.merge(e.board.get(t.id))
-    assert e.background.is_running(f"{key}:{t.id}")
+    assert e.background.is_running(f"merge:{t.id}")
     return e, t.id
 
 
-@pytest.mark.parametrize("key", ["check", "merge"])
 @pytest.mark.parametrize("quick", [False, True])  # quick: resumed before the stopped command returned
-def test_background_work_is_stopped(cfg, key, quick):
-    if key == "check":  # the check after the tester
-        cfg.workflow = old_roles()
-    e, tid = busy(cfg, False, key)
+def test_background_work_is_stopped(cfg, quick):
+    e, tid = busy(cfg)
     status, starts = e.board.get(tid).status, len(e.runner.started)
     e._shows_queue = True
     e.show_running()
     ops.pause(e.store, e.board, tid)
     said = person_stop.notice(cfg, e.store, e.board, tid, True)
-    assert ("full check" if key == "check" else "merge tests") in said
+    assert "merge tests" in said
     e.stop_by_person()
-    assert f"{key}-{tid}" in e.runner.stopped_commands
+    assert f"merge-{tid}" in e.runner.stopped_commands
     if quick:
         ops.resume(e.store, e.board, tid)
     settle(e)
     t = e.board.get(tid)
     assert t.status == (status if quick else "paused") and (t.meta["attempts"], t.meta["bounces"]) == (0, 0)
     assert any("stopped: the ticket was paused" in n for n in notices(e))
-    assert not e._merges and not e._checks and not e._stopped_jobs and len(e.runner.started) == starts
+    assert not e._merges and not e._stopped_jobs and len(e.runner.started) == starts
 
 
 def test_queued_job_is_dropped():
@@ -306,7 +289,7 @@ def test_resolver_run_of_a_closed_ticket_is_stopped(cfg, tmp_path):
 
 
 def test_merge_stops_when_a_partner_is_closed(cfg):
-    e, tid = busy(cfg, False, "merge")
+    e, tid = busy(cfg)
     other = e.board.create("Partner", status="ready_to_merge")
     e._merges[tid]["members"].append(other.id)
     close(e, other.id)

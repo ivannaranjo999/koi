@@ -73,9 +73,11 @@ def test_a_held_ticket_keeps_its_stage(proj, status):
     assert "+ plan   + build   + review   + merge" in card(proj, t.id)
 
 
-def test_testing_stage_of_the_standard_preset(proj):
+def test_a_test_step_of_an_own_workflow(proj):
     t = proj[1].create("x", status="testing")
-    assert "> test   merge" in ticket_card.stage_line(t, old_roles(), 80, False)
+    own = workflow.parse_workflow([{"id": "in_progress", "roles": ["builder"]}, {"id": "testing", "roles": ["my-tester"]},
+                                   {"id": "ready_to_merge", "kind": "human"}, {"id": "done", "kind": "automatic"}])
+    assert "> test   merge" in ticket_card.stage_line(t, own, 80, False)
 
 
 def test_custom_workflow(proj, narrow):

@@ -13,7 +13,7 @@ from koi.feed import elapsed
 _KINDS = {"rules": "merge", "mcp": "mcp check"}
 
 # the plain words of each kind of work without AI (docs/queue.md); any other kind says its own name
-_DOING = {"check": "full tests", "merge": "merging", "refresh": "refreshing branch", "deploy": "deploying",
+_DOING = {"merge": "merging", "refresh": "refreshing branch", "deploy": "deploying",
           "sweep": "test sweep", "release": "release tests"}
 # background jobs whose key says more than their kind: both count as a merge
 _JOB_DOING = {"merge": "merge tests", "rules": "resolving conflicts (rules)"}
@@ -49,14 +49,14 @@ def is_ai(r: dict[str, Any]) -> bool:
 
 
 def label(r: dict[str, Any], unicode: bool = True) -> str:
-    """`full tests · no AI`: the one label of work without AI, on every surface. The time it takes so far comes after
+    """`merge tests · no AI`: the one label of work without AI, on every surface. The time it takes so far comes after
     it: the browser adds it from `since`, the terminal with `label_for`. Also reads rows of an older koi."""
     words = r.get("doing") or doing(str(r.get("role") or "job"))
     return f"{words}{' · ' if unicode else ', '}{NO_AI}"
 
 
 def label_for(r: dict[str, Any], unicode: bool = True) -> str:
-    """The label for the terminal: `full tests · no AI · 4 min`; without the time when koi does not know it."""
+    """The label for the terminal: `merge tests · no AI · 4 min`; without the time when koi does not know it."""
     took = elapsed(r.get("since"), None)
     return label(r, unicode) + ("" if took == "-" else f"{' · ' if unicode else ', '}{took}")
 

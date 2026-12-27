@@ -222,8 +222,6 @@ class RunsMixin:
                 self._after_architect(t, result, workdir, run["id"])
             elif role == "reviewer":
                 self._after_reviewer(t, result, workdir)
-            elif role == "tester":
-                self._after_tester(t, result, workdir)
             else:
                 self._after_custom(t, result, stage)
 

@@ -125,7 +125,7 @@ def test_human_stage_waits_for_the_user(cfg):
 
 def test_multi_role_stage_gets_the_combined_prompt(cfg):
     cfg.workflow = parse_workflow([
-        {"id": "review", "roles": ["reviewer", "tester"]},
+        {"id": "review", "roles": ["reviewer", "diffreview"]},
         {"id": "done", "kind": "automatic"},
     ])
     prompts = []
@@ -137,4 +137,4 @@ def test_multi_role_stage_gets_the_combined_prompt(cfg):
     e = make_engine(cfg, script)
     e.board.create("x", status="review")
     run_until_quiet(e, 3)
-    assert "reviewer" in prompts[0].lower() and "tester" in prompts[0].lower()
+    assert "reviewer" in prompts[0].lower() and "add-on: diff review" in prompts[0].lower()
