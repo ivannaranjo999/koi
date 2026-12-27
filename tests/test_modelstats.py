@@ -177,33 +177,33 @@ def test_quality_on_bounce_and_tester_failure(cfg):
     e.board.create("Add feature")
     for _ in range(8):
         e.tick()
-        if len(by_role(e, "programmer")) >= 2:
+        if len(by_role(e, "builder")) >= 2:
             break
-    assert by_role(e, "programmer")[0] == 0  # bounced by the reviewer
+    assert by_role(e, "builder")[0] == 0  # bounced by the reviewer
     assert by_role(e, "reviewer")[0] is None  # the reviewer was right
 
     e2 = make_engine(cfg, happy_agent)
     t = e2.board.create("X", status="testing")
-    for role in ("programmer", "reviewer"):
+    for role in ("builder", "reviewer"):
         e2.store.update_run(e2.store.add_run(t.id, role, "sonnet"), status="finished")
     e2._bounce(t, "tests failed")
     e2._judge(t.id, "reviewer", 0)
-    for role in ("programmer", "reviewer"):
+    for role in ("builder", "reviewer"):
         assert e2.store.last_run(t.id, role)["quality"] == 0
 
 
 def test_quality_on_failure_replan_and_interrupt(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("X", status="in_progress", role="programmer")
-    a = e.store.add_run(t.id, "programmer", "sonnet")
+    a = e.store.add_run(t.id, "builder", "sonnet")
     e.store.update_run(a, status="failed")
-    e._fail(t, "programmer", "boom")
+    e._fail(t, "builder", "boom")
     assert e.store.run(a)["quality"] == 0
-    i = e.store.add_run(t.id, "programmer", "sonnet")
+    i = e.store.add_run(t.id, "builder", "sonnet")
     e.store.update_run(i, status="interrupted")
-    e._judge(t.id, "programmer", 0)
+    e._judge(t.id, "builder", 0)
     assert e.store.run(i)["quality"] is None
-    p = e.store.add_run(t.id, "planner", "sonnet")
+    p = e.store.add_run(t.id, "builder", "sonnet")
     e.store.update_run(p, status="finished")
     e._replan(e.board.get(t.id), "stuck")
     assert e.store.run(p)["quality"] == 0

@@ -216,6 +216,8 @@ def busy(cfg, auto_merge, key):
 @pytest.mark.parametrize("key", ["check", "merge"])
 @pytest.mark.parametrize("quick", [False, True])  # quick: resumed before the stopped command returned
 def test_background_work_is_stopped(cfg, key, quick):
+    if key == "check":  # the check after the tester
+        cfg.workflow = old_roles()
     e, tid = busy(cfg, False, key)
     status, starts = e.board.get(tid).status, len(e.runner.started)
     e._shows_queue = True

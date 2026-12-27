@@ -18,7 +18,7 @@ def test_the_last_continuation_still_fails_after_a_kill(cfg, monkeypatch, where)
     """Deciding "too often" resets the counters it is based on: a second look must not say "continue"."""
     e = make_engine(cfg, _max_turns_script())
     t = e.board.update(_planned(e).id, continuations=MAX_CONTINUATIONS)
-    e.start_run(t, "programmer")
+    e.start_run(t, "builder")
     target, name = (run_recovery, "finished_event") if where == "event" else (e, "_fail")
     _kill(monkeypatch, target, name, e.check_runs)
     e = make_engine(cfg, agent)
@@ -32,14 +32,14 @@ def test_a_continued_run_leaves_one_event(cfg, monkeypatch):
     e = make_engine(cfg, agent)
     e.sweep_run_copies()
     assert e.board.get(tid).meta["continuations"] == 1
-    assert _ended(e) == [f"programmer run {e.store.runs(tid)[0]['id']}: max_turns_continue ($0.10)"]
+    assert _ended(e) == [f"builder run {e.store.runs(tid)[0]['id']}: max_turns_continue ($0.10)"]
 
 
 def test_a_run_that_ended_on_a_ticket_a_person_took_leaves_the_same_event(cfg):
     e, tid = _started(cfg)
     ops.mark_done(e.cfg, e.store, e.board, tid, "marked done")
     e.check_runs()
-    assert _ended(e) == [f"programmer run {e.store.runs(tid)[0]['id']}: success ($0.01)"]
+    assert _ended(e) == [f"builder run {e.store.runs(tid)[0]['id']}: success ($0.01)"]
 
 
 def test_a_resolver_run_leaves_the_same_event(cfg, tmp_path):

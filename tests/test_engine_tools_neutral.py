@@ -10,7 +10,7 @@ import pytest
 
 from conftest import FakeRunner, write_result
 from engine_helpers import happy_agent, run_until_quiet
-from koi import budget, config as config_mod, executors, ops, pause, projects, usage
+from koi import autoideas, budget, config as config_mod, executors, ops, pause, projects, usage
 from koi.budget import Gate
 from koi.engine import Engine
 from koi.engine_parts.gate import GateMixin
@@ -83,7 +83,7 @@ def test_codex_project_goes_from_idea_to_done_without_claude(cfg):
     run_until_quiet(e)
     assert e.board.get(t.id).status == "done"
     runs = e.store.runs(t.id)
-    assert {"planner", "programmer", "reviewer", "tester"} <= {r["role"] for r in runs}
+    assert {"builder", "reviewer"} == {r["role"] for r in runs}
     assert {r["tool"] for r in runs} == {"codex"} and {r["model"] for r in runs} <= {"gpt-s", "gpt-m", "gpt-l"}
     assert e.store.get("paused_until") is None
 
@@ -109,7 +109,7 @@ def test_mixed_project_codex_runs_while_claude_is_paused(cfg):
     e = mixed(cfg, running_agent)
     cfg.billing.max_parallel = 2
     cfg.limits.plan_ahead = 9
-    idea = e.board.create("Idea")  # planner stage: claude
+    idea = e.board.create("Idea")  # Ideas stage: claude
     built = [e.board.create(n, status="planned", role="programmer") for n in ("One", "Two", "Three")]
     e.runner.poll = lambda h, w: SimpleNamespace(running=True, exit_code=None)
     e.tick()
@@ -128,7 +128,8 @@ def test_mixed_project_codex_runs_while_claude_is_paused(cfg):
         assert own and all("Claude" not in r.text for r in own)
 
 
-def test_mixed_project_codex_cap_does_not_name_claude(cfg):
+def test_mixed_project_codex_cap_does_not_name_claude(cfg, monkeypatch):
+    monkeypatch.setattr(autoideas, "health_alerts", lambda cfg: [])  # `koi doctor` of a paused Claude project reads its usage
     cfg.tool_limits = {"codex": {"runs_per_day": 1}}
     e = mixed(cfg)
     Store(cfg.db_path).add_run("T-9", "programmer", "m", tool="codex")
@@ -138,8 +139,8 @@ def test_mixed_project_codex_cap_does_not_name_claude(cfg):
     t = e.board.create("Job", status="planned", role="programmer")
     e.tick()
     e.tick()
-    text = e.reasons.for_ticket(t.id)[0].text
-    assert text == "codex: 1 runs today, limit 1 (tool_limits.codex.runs_per_day)"
+    own = [r.text for r in e.reasons.for_ticket(t.id) if r.tickets]  # not the project-wide pause of Claude
+    assert own == ["codex: 1 runs today, limit 1 (tool_limits.codex.runs_per_day)"]
 
 
 def test_a_limit_hit_by_codex_holds_codex_only(cfg):

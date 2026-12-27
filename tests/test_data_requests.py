@@ -230,13 +230,14 @@ def test_engine_records_a_runs_data_paths_without_blocking(pcfg, raw, want):
     pcfg.runner.mounts = []
 
     def script(role, spec):
-        write_result(spec, {"status": "success", "next_role": "programmer", "summary": "plan", "data_paths": raw})
+        happy_agent(role, spec)
+        write_result(spec, {"status": "success", "summary": "built", "data_paths": raw})
 
     e = make_engine(pcfg, script)
     t = e.board.create("Job")
     e.schedule()
     e.check_runs()
-    assert e.board.get(t.id).status == "planned"  # the ticket went on
+    assert e.board.get(t.id).status == "review"  # the ticket went on
     drain(e, DAY)
     assert ids(pcfg, e.store) == want
     assert not e.store.events_of_kind("data_request_error")

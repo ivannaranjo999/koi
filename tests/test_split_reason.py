@@ -6,7 +6,7 @@ from test_engine import make_engine
 
 def _split(cfg, files):
     def splitter(role, spec):
-        if role == "planner":
+        if role == "builder":
             d = spec.workdir / "out" / "tickets"
             for name, text in files.items():
                 (d / name).write_text(text)
