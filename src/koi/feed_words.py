@@ -8,7 +8,7 @@ import posixpath
 import re
 from dataclasses import dataclass, field
 
-from koi import feed_shell
+from koi import feed_shell, refusals
 
 RAW_MAX = 2000  # characters of the raw command or output kept behind "details"
 DIFF_MAX, DIFF_LINE = 40, 200  # the newest diff lines kept of one edit, and the characters of each
@@ -35,6 +35,7 @@ class Action:
     note: str = ""  # commit message, "nothing found"
     error: bool = False
     why: str = ""  # one line, only with error
+    refused: bool = False  # an error too: the tool did not run the call, because the role may not make it
     pending: bool = False  # no answer yet
     raw: list[str] = field(default_factory=list)
     times: int = 1
@@ -192,10 +193,13 @@ def _finish_test(action: Action, text: str) -> None:
         action.why = clip(first.group(1)) if first else _why(text)
 
 
-def finish(action: Action, content: object, is_error: bool, extra: object = None) -> None:
-    """Add the answer of the call: counts, what went wrong."""
+def finish(action: Action, content: object, is_error: bool, extra: object = None, *, refused: bool = False, role: str = "") -> None:
+    """Add the answer of the call: counts, what went wrong. `refused`: the tool said that it did not run the call."""
     text, extra = result_text(content), as_dict(extra)
     action.pending, action.done, action.error = False, True, bool(is_error)
+    if action.error and (refused or refusals.is_refusal(text)):  # its words ask for an approval nobody can give: left out
+        action.refused, action.why = True, refusals.why(role)
+        return
     if action.error and action.kind in ("search", "git", "list") and re.fullmatch(r"\s*(Exit code 1)?\s*", text):
         action.error, action.note = False, "nothing found" if action.kind == "search" else ""  # grep's way to say no match
     if action.kind == "test":
@@ -224,9 +228,23 @@ def _files(targets: list[str]) -> str:
     return "files" if not names else " and ".join(names) if len(names) < 3 else f"{len(names)} files"
 
 
+def _refused(a: Action) -> str:
+    """The line of a call the tool did not run: nothing was read, tested or changed."""
+    if a.kind == "other":
+        return f"Tried to run {a.label[4:]}" if a.label.startswith("Ran ") else a.label
+    pattern = clip(a.targets[0], 80) if a.kind == "search" and a.targets else ""
+    return "Tried to " + {
+        "read": f"read {_files(a.targets)}", "edit": f"edit {_files(a.targets)}",
+        "search": f"search for {pattern}" if pattern else "search the code", "test": "run the tests", "commit": "commit",
+        "web": f"look at the web: {', '.join(a.targets[:3])}", "list": "list files", "git": "look at the git changes",
+        "shot": "take a screenshot", "install": "install packages"}[a.kind]
+
+
 def sentence(a: Action) -> str:
     """The one line people read, in the past, or in the present while the call still runs."""
     now = a.pending
+    if a.refused:
+        return _refused(a)
     if a.kind == "read":
         return f"{'Reading' if now else 'Read'} {_files(a.targets)}"
     if a.kind == "edit":

@@ -62,7 +62,9 @@ def _capped(text: str) -> str:
 
 
 class _Reader:
-    def __init__(self) -> None:
+    def __init__(self, role: str = "") -> None:
+        self.role = role
+        self.refused: set[str] = set()  # calls Claude did not run: it says so in an event before the answer
         self.items: list[Item] = []
         self.calls: dict[str, Action] = {}
         self.usage: dict[str, int] = {}
@@ -89,7 +91,7 @@ class _Reader:
     def answer(self, key: object, content: object, is_error: bool, extra: object = None) -> None:
         action = self.calls.get(str(key))
         if action:
-            feed_words.finish(action, content, is_error, extra)
+            feed_words.finish(action, content, is_error, extra, refused=str(key) in self.refused, role=self.role)
 
     def end(self, at: int, ok: bool, text: str, why: object = "") -> None:
         self.items.append(Item(at, "end", text, not ok, "" if ok else feed_words.clip(why or "no reason given", 300)))
@@ -119,6 +121,8 @@ class _Reader:
             for b in blocks:
                 if b.get("type") == "tool_result":
                     self.answer(b.get("tool_use_id"), b.get("content"), bool(b.get("is_error")), ev.get("tool_use_result"))
+        elif kind == "system" and ev.get("subtype") == "permission_denied":
+            self.refused.add(str(ev.get("tool_use_id")))
         elif kind == "result":
             ok = ev.get("subtype") == "success" and not ev.get("is_error")
             turns, cost = ev.get("num_turns") or 0, textfmt.usd(ev.get("total_cost_usd"))
@@ -187,7 +191,7 @@ def _phase(actions: list[Action]) -> str:
     told = [a for a in actions if a.phase]
     if not told:
         return "Working" if actions else "Starting"
-    tests = [a for a in told if a.kind == "test" and not a.pending]
+    tests = [a for a in told if a.kind == "test" and not a.pending and not a.refused]
     broken = bool(tests) and tests[-1].error
     last = told[-1].phase
     if last == "test":
@@ -202,9 +206,10 @@ def _phase(actions: list[Action]) -> str:
     return PHASES["fix" if broken and best != "ticket" else best]
 
 
-def read(path: Path, running: bool = True) -> Feed:
-    """The feed of a stream.jsonl; empty when the file is not there yet. In a run that ended no call is still open."""
-    reader = _Reader()
+def read(path: Path, running: bool = True, role: str = "") -> Feed:
+    """The feed of a stream.jsonl; empty when the file is not there yet. In a run that ended no call is still open.
+    `role`: who the run is, for the line of a refused call."""
+    reader = _Reader(role)
     gemini: feed_gemini.GeminiFeed | None = None  # set by its first event: the rest of the file is Gemini's too
     try:
         lines = streamfile.lines(path)

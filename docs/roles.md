@@ -16,6 +16,19 @@ Every agent's system prompt is `src/koi/roles/_common.md` plus the role file (`u
 Names are plain (letters, digits, `-`, `_`); a name with `/`, `..` or a leading `_` is refused. A run reads its role file when it starts, so a change applies to the next run. The built-in prompts are not changed by an override; without any override the prompts are the same bytes as before.
 
 
+## Commands of limited roles
+
+The reviewer, the planner and the architect do not write code, so they do not get the whole shell. Their default tool lists allow:
+
+| who | commands |
+|---|---|
+| all three | `git log`, `git show`, `git ls-files`, `ls`, also as `git -C <the run's repo>`; writing and editing files in the run's `out/` folder; the Write and Edit tools work only there |
+| reviewer | also `git diff`, `git status` (with `-C` too), `cat`, `head`, `tail`, `wc`, `grep`, `echo`, and the project's test command (`commands.verify`), also with `timeout N` in front for the usual values of N |
+
+Claude Code itself also allows commands that only read (`git grep`, `sort`, `diff`, `sed -n`). It refuses everything else, for each part of a line joined with `;`, `|` or `&&`: `git commit`, `git push`, `rm`, a redirect into the repository, and `awk`, which can write files and start programs. The run's prompt lists the allowed commands. This applies to Claude; other agent tools do not use these lists.
+
+A refused call costs the agent a step, nothing more: nobody is asked and the run goes on. The live view and `koi logs` show it as `Not allowed for the reviewer; it goes on another way`. A tool list you write yourself (`roles.<role>.tools`, or `tools` of a stage) is used exactly as written. If the path of the run folder has a space or another special character (local runner only), koi cannot write a rule for it: the role then keeps the Write tool for every file. `koi doctor` warns when a role's runs keep getting commands refused.
+
 ## Code layout
 
 The builder's and the architect's `out/tickets/*.md` files are checked before koi acts on them: an unquoted value with `: ` is repaired as text; a file that still does not parse fails the run with outcome `bad_output` naming the file and line (normal retry, no tickets created). If koi itself fails while processing a finished run, the run stays recorded with outcome `finish_error` and the ticket becomes `needs_human` (see `koi why`; `koi retry` resumes).
