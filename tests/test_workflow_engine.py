@@ -18,6 +18,22 @@ def test_status_tuples_come_from_the_default_workflow():
         active_statuses(wf), holding_statuses(wf), integrate_statuses(wf))
 
 
+def _agents(*roles):
+    stages = [{"id": f"s{n}", **({"roles": [r]} if r != "command" else {"tool": "command", "command": "true"})}
+              for n, r in enumerate(roles)]
+    wf = parse_workflow([*stages, {"id": "done", "kind": "automatic"}])
+    assert validate(wf) == []
+    return wf
+
+
+def test_agent_stages_before_the_first_that_writes_code_hold_no_branch():
+    assert holding_statuses(old_roles()) == ("in_progress", "review")
+    for planner in ("planner", "my-planner", "command"):  # the rule looks at the stages, never at a name
+        assert holding_statuses(_agents(planner, "builder", "reviewer")) == ("s1", "s2")
+    assert holding_statuses(_agents("planner", "auditor", "uiux", "planner")) == ("s2", "s3")
+    assert holding_statuses(_agents("writer", "reviewer")) == ("s0", "s1")  # no stage writes code: all of them
+
+
 def test_role_for_follows_the_stage(cfg):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x", status="backlog")
@@ -57,6 +73,7 @@ def _three_stage():
 
 def test_custom_three_stage_workflow_runs_to_the_end(cfg):
     cfg.workflow = _three_stage()
+    _custom_roles(cfg, "planner")
     e = make_engine(cfg, happy_agent)
     t = e.board.create("Add feature", status="plan")
     run_until_quiet(e)

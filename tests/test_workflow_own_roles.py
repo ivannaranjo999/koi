@@ -20,20 +20,31 @@ STAGES = re.search(r"```yaml\n(.*?)```", SECTION, re.S).group(1)
 ROLES = dict(re.findall(r"`(my-[a-z]+)\.md`:\n\n```markdown\n(.*?)```", SECTION, re.S))
 
 
-@pytest.fixture(params=["my-tester", "tester"])
-def tester(request):
-    """The name of the test role: the page's, and the one of a role koi once shipped, which is now a name like any other."""
-    return request.param
+@pytest.fixture(params=["my-", ""], ids=["names of the page", "names koi once shipped"])
+def named(request):
+    """Gives the page's text the names of a case: the page's own, or `planner` and `tester`, which koi once shipped
+    and which are now names like any other."""
+    return lambda text: text.replace("my-planner", f"{request.param}planner").replace("my-tester", f"{request.param}tester")
 
 
 @pytest.fixture
-def own(repo, monkeypatch, tester):
+def tester(named):
+    return named("my-tester")
+
+
+@pytest.fixture
+def planner(named):
+    return named("my-planner")
+
+
+@pytest.fixture
+def own(repo, monkeypatch, named):
     """A project set up with the commands of the page."""
     monkeypatch.setattr(cli, "_pid_alive", lambda cfg=None: None)
     projects.init_project(repo, "demo", work_branch=None)
     for name, text in ROLES.items():
-        _pipe(monkeypatch, "role", "set", name.replace("my-tester", tester), "--from", "-", text=text)
-    _pipe(monkeypatch, "workflow", "set", "--from", "-", text=STAGES.replace("my-tester", tester))
+        _pipe(monkeypatch, "role", "set", named(name), "--from", "-", text=text)
+    _pipe(monkeypatch, "workflow", "set", "--from", "-", text=named(STAGES))
     cfg = config_mod.load("demo", with_secrets=False)
     cfg.git.push = cfg.sweep.enabled = cfg.jobs.enabled = False
     return cfg
@@ -44,11 +55,11 @@ def _pipe(monkeypatch, *argv, text):
     assert cli.main(["-p", "demo", "--no-input", *argv]) == 0
 
 
-def _team(seen, verdicts, tester):
+def _team(seen, verdicts, planner, tester):
     """The agents of the list; the tester answers `verdicts` in turn."""
     def script(role, spec):
         seen.append(spec)
-        if role == "my-planner":
+        if role == planner:
             write_result(spec, {"status": "success", "summary": "planned"}, "# plan\nAdd feature.py\n")
         elif role == tester:
             write_result(spec, {"status": "success", "verdict": verdicts.pop(0), "summary": "tested"}, "# tested\n")
@@ -67,13 +78,15 @@ def test_the_documented_example_is_complete():
 @pytest.mark.parametrize("verdicts, runs", [
     (["pass"], ["my-planner", "builder", "reviewer", "my-tester"]),
     (["fail", "pass"], ["my-planner", "builder", "reviewer", "my-tester", "builder", "reviewer", "my-tester"])])
-def test_idea_to_done(own, tester, verdicts, runs):
+def test_idea_to_done(own, named, planner, tester, verdicts, runs):
     seen = []
-    e = make_engine(own, _team(seen, list(verdicts), tester))
+    e = make_engine(own, _team(seen, list(verdicts), planner, tester))
     t = e.board.create("Add feature")
     run_until_quiet(e)
     t = e.board.get(t.id)
-    assert [s.role for s in seen] == [r.replace("my-tester", tester) for r in runs], t.body
+    assert [s.role for s in seen] == [named(r) for r in runs], t.body
+    plan = seen[1].workdir / "ctx" / "handoffs" / f"01-{planner}.md"
+    assert seen[1].role == "builder" and "Add feature.py" in plan.read_text()
     assert t.body.count(f"{tester} sent it back (fail), back to the builder") == len(runs) // 7
     if t.status == "ready_to_merge":
         assert e.merge(t)
@@ -81,21 +94,21 @@ def test_idea_to_done(own, tester, verdicts, runs):
     assert (own.repo / "feature.py").exists()
 
 
-def test_runs_of_own_roles_have_tools_a_model_and_their_prompt(own, tester):
+def test_runs_of_own_roles_have_tools_a_model_and_their_prompt(own, planner, tester):
     """`claude` refuses to start with an empty --allowedTools."""
     seen = []
-    e = make_engine(own, _team(seen, ["pass"], tester))
+    e = make_engine(own, _team(seen, ["pass"], planner, tester))
     e.board.create("Add feature")
     run_until_quiet(e)
-    for spec in (s for s in seen if s.role in ("my-planner", tester)):
+    for spec in (s for s in seen if s.role in (planner, tester)):
         assert spec.tools == ["Read", "Glob", "Grep", "Write", "Bash"]
         assert spec.model and spec.max_turns > 0
-        assert ROLES[spec.role if spec.role == "my-planner" else "my-tester"] in (spec.workdir / "ctx" / "system.md").read_text()
+        assert ROLES["my-planner" if spec.role == planner else "my-tester"] in (spec.workdir / "ctx" / "system.md").read_text()
 
 
-def test_own_role_keeps_the_tools_the_project_gives_it(own, tester):
+def test_own_role_keeps_the_tools_the_project_gives_it(own, planner, tester):
     path = paths.project_config("demo")
-    path.write_text(path.read_text() + f"roles:\n  {tester}: {{tools: [Read, Write], max_turns: 9}}\n  my-planner: {{max_turns: 5}}\n")
+    path.write_text(path.read_text() + f"roles:\n  {tester}: {{tools: [Read, Write], max_turns: 9}}\n  {planner}: {{max_turns: 5}}\n")
     roles = config_mod.load("demo", with_secrets=False).roles
     assert roles[tester].tools == ["Read", "Write"] and roles[tester].max_turns == 9
-    assert "Bash" in roles["my-planner"].tools
+    assert "Bash" in roles[planner].tools

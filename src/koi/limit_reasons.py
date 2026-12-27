@@ -11,20 +11,18 @@ from typing import Any, Iterable
 SETTING = {"role_limit": "roles.{role}.max_parallel",
            "wip_full": "limits.max_merging",
            "no_slot": "billing.max_parallel", "agents_total": "max_agents_total",
-           "same_files": "limits.max_same_file", "plan_ahead": "limits.plan_ahead"}
+           "same_files": "limits.max_same_file"}
 LABEL = {"role_limit": "Role limit", "wip_full": "Merging limit",
          "no_slot": "Agent limit", "agents_total": "Agent limit of all projects",
-         "same_files": "Same-file cap", "plan_ahead": "Plan-ahead limit"}
+         "same_files": "Same-file cap"}
 # Other waits a setting changes; they have no number to count, so they are no limits for `held` and `summary`.
 _WAIT_SETTING = {"usage_slow": "billing.pace", "usage_gate": "billing.pace", "ticket_budget": "billing.per_ticket_usd",
                  "auto_merge_off": "git.auto_merge", "release_wait": "git.release"}
 # Waits that end by themselves when usage or budget is there again: nothing else holds the ticket (T-151).
 WAITS_FOR_TOKENS = frozenset({"usage_gate", "tool_gate"})
 # Limits that keep an agent from starting, strongest first. Within a tier the one that holds most tickets leads.
-# plan_ahead comes last: it follows from builds that wait.
 _TIER = {"docker_gate": 0, "ai_outage": 0, "role_limit": 1, "same_files": 1, "wip_full": 1, "no_slot": 1, "agents_total": 1,
-         "usage_slow": 1, "tool_gate": 1, "image_rebuild": 1, "resolver_reserved": 1, "pingpong": 1,
-         "plan_ahead": 2}
+         "usage_slow": 1, "tool_gate": 1, "image_rebuild": 1, "resolver_reserved": 1, "pingpong": 1}
 
 
 def reason(code: str, used: int, limit: int, role: str = "") -> dict[str, Any]:
@@ -72,7 +70,7 @@ def held(reasons: Iterable, project: str = "") -> list[dict[str, Any]]:
 
 
 def _numbers(entries: list[dict[str, Any]]) -> str:
-    """`planner 1/1, programmer 2/2 (roles.<role>.max_parallel)`; without numbers the first reason's own text."""
+    """`reviewer 1/1, programmer 2/2 (roles.<role>.max_parallel)`; without numbers the first reason's own text."""
     if any(e.get("limit") is None for e in entries):
         return str(entries[0].get("text") or "")
     parts = [" ".join(x for x in (e.get("project"), e.get("role"), f"{e.get('used')}/{e['limit']}") if x)

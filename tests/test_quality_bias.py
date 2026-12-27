@@ -24,7 +24,7 @@ def engine(cfg, roll=1.0):
 def test_lifted_cells(bias, medium, large):
     for role in ("builder", "programmer", "reviewer"):
         assert [quality_bias.lifted(bias, role, s) for s in ("small", "medium", "large")] == [False, medium, large]
-    assert not any(quality_bias.lifted(bias, r, "large") for r in ("planner", "uiux", "resolver"))
+    assert not any(quality_bias.lifted(bias, r, "large") for r in ("uiux", "resolver", "architect"))
 
 
 def test_apply_routing_copies_and_lifts():
@@ -32,8 +32,8 @@ def test_apply_routing_copies_and_lifts():
     out = quality_bias.apply_routing(base, "quality")
     assert out["programmer"] == out["reviewer"] == {"small": "small", "medium": "large", "large": "large"}
     assert base == _default_routing() and quality_bias.apply_routing(base, "cost") == base
-    assert {r: out[r] for r in ("planner", "uiux", "resolver")} == \
-        {r: base[r] for r in ("planner", "uiux", "resolver")}
+    assert {r: out[r] for r in ("uiux", "resolver", "architect")} == \
+        {r: base[r] for r in ("uiux", "resolver", "architect")}
 
 
 def test_config_default_and_validation():
@@ -53,7 +53,7 @@ def test_default_models_per_role_and_size(cfg):
         ("opus", "default routing: programmer medium/normal → opus (quality_bias quality)")
     assert e.model_for(medium, "reviewer") == e.model_for(medium, "builder") == "opus"
     assert e.model_for(small, "programmer") == e.model_for(small, "reviewer") == "haiku"
-    assert e.model_for(medium, "planner") == e.model_for(medium, "uiux") == "sonnet"
+    assert e.model_for(medium, "uiux") == "sonnet"
 
 
 def test_balanced_lifts_only_large(cfg):

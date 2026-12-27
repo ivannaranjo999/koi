@@ -90,7 +90,7 @@ def test_create_goal(env):
     _, _, board = env
     msg = ops.create_goal(board, " Add thing ", details="more", priority=2)
     t = board.tickets()[0]
-    assert msg == f"{t.id} created; the planner picks it up next"
+    assert msg == f"{t.id} created; the builder picks it up next"
     assert t.status == "backlog" and t.meta["priority"] == 2
     assert "## Details\nmore" in t.path.read_text()
 
@@ -290,7 +290,7 @@ def test_cost_text_without_merges_has_no_conflict_section(env):
 def test_create_goal_kind_bug_and_default_feature(env):
     _, _, board = env
     msg = ops.create_goal(board, "Crash on save", kind="bug")
-    assert msg == "T-1 created as a bug; the planner picks it up next"
+    assert msg == "T-1 created as a bug; the builder picks it up next"
     ops.create_goal(board, "Nicer export")
     kinds = {t.title: t.kind for t in board.tickets()}
     assert kinds == {"Crash on save": "bug", "Nicer export": "feature"}

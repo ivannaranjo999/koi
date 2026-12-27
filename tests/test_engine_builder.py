@@ -118,13 +118,12 @@ def test_rejection_goes_back_to_builder_and_late_tickets_are_ignored(cfg):
     assert merged(e, t.id)
 
 
-def test_plan_ahead_does_not_hold_builder(cfg):
-    cfg.limits.plan_ahead = 1
+def test_only_the_role_limit_holds_fresh_ideas(cfg):
     e = make_engine(default_flow(cfg), builder_agent([]))
     for n in range(3):
         e.board.create(f"Idea {n}", status="backlog", priority=3)
     e.tick()
-    assert [r["role"] for r in e.store.active_runs()] == ["builder", "builder"]  # max_parallel, not plan_ahead
+    assert [r["role"] for r in e.store.active_runs()] == ["builder", "builder"]  # max_parallel
 
 
 def test_planner_handoff_means_no_split(cfg):

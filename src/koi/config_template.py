@@ -46,7 +46,6 @@ limits:
   max_merging: 2            # more tickets than this waiting in Merging: no new builds until the queue drains
   conflict_resolver: true   # auto-merge conflicts: automatic rules, then a small resolver agent, then the programmer
   max_resolver_runs: 3      # resolver runs per ticket (successes count too); then a conflict needs a human (0 = unlimited)
-  plan_ahead: 1             # planned-but-not-started tickets per project; other backlog tickets wait to be planned (re-plans and priority 1/2 are exempt)
   max_same_file: 1          # tickets that may work on the same file at once; the others wait until it merged (CHANGELOG.md never counts)
   learn_turns: true         # size each run's turn cap from past runs (role max_turns is the floor; false = fixed cap)
   max_turns_cap: 0          # highest learned turn cap (0 = 3x the role's max_turns)
@@ -99,7 +98,7 @@ models:                      # koi picks per ticket: small → haiku, medium →
   #   codex: {{ small: NAME, medium: NAME, large: NAME }}
   # effort:                  # thinking effort: default (Claude's own) | low | medium | high | xhigh | max
   #   programmer: {{ small: low, medium: default, large: default }}
-  #   planner: {{ large: high, bug: high }}   # `bug` (planner, builder): bug tickets of any size
+  #   builder: {{ large: high, bug: high }}   # `bug` (builder only): bug tickets of any size
   # learning:                # koi learns from its own run history which model is good enough (all optional)
   #   enabled: true          # false = always use the routing above
   #   max_worse: 0.10        # a cheaper model may score this far below the best one (success rate)
@@ -112,7 +111,7 @@ brain:                       # project brain: short markdown notes agents read f
   enabled: true
   # path: ~/Obsidian/{name}  # default: projects/{name}/brain under KOI_HOME
   # append_only: [Decisions.md, Log.md]  # notes agents only add lines to (never replaced)
-  # skeleton: true         # code outlines per area (no AI) for planners; kept fresh while koi is paused
+  # skeleton: true         # code outlines per area (no AI); kept fresh while koi is paused
 
 # knowledge:                 # notes from outside the repo that agents read first (copies; docs/knowledge.md)
 #   sources:

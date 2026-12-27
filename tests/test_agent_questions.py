@@ -11,7 +11,7 @@ from koi.board import Board
 from koi.store import Store
 from koi.views.notes import with_waits
 from test_supervisor_web import call, home, web  # noqa: F401  (fixtures)
-from workflows import old_roles
+from workflows import own_planner
 
 OLD = [{"id": "Q1", "text": "Delete the old data?", "default": "no", "kind": "wait", "yes_no": True, "status": "open",
         "answer": "", "answered_at": "", "asked": "2026-12-01 10:00", "differs": False, "handled": False, "role": "planner"},
@@ -34,7 +34,7 @@ def _asks_once(asker, seen):
 @pytest.mark.parametrize("asker", ["builder", "planner"])
 def test_a_question_holds_the_ticket_until_the_answer(cfg, asker):
     if asker == "planner":
-        cfg.workflow = old_roles()
+        own_planner(cfg)
     seen, pushed = [], []
     e = make_engine(cfg, _asks_once(asker, seen))
     log = e.notify

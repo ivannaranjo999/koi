@@ -4,13 +4,13 @@ import pytest
 
 from conftest import git
 from test_engine import happy_agent, make_engine, run_until_quiet, write_result
-from workflows import old_roles
+from workflows import own_planner
 
 
 @pytest.fixture(autouse=True)
 def old_workflow(cfg):
     """The solo lane skips the reviewer after the programmer: it needs both."""
-    cfg.workflow = old_roles()
+    own_planner(cfg)
 
 
 def _agent(complexity, risk):
@@ -26,8 +26,8 @@ def _agent(complexity, risk):
 def _roles(cfg, complexity, risk, **lane):
     for k, v in lane.items():
         setattr(cfg.lane, k, v)
-    e = make_engine(cfg, _agent(complexity, risk))
-    t = e.board.create("Add feature")
+    e = make_engine(cfg, happy_agent)
+    t = e.board.create("Add feature", complexity=complexity, risk=risk)
     run_until_quiet(e)
     return e, e.board.get(t.id), [r for r, _ in e.runner.started]
 

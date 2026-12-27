@@ -32,19 +32,19 @@ def test_claude_gets_the_flag_only_when_set_and_codex_never(tmp_path):
 @pytest.mark.parametrize("role,size,kw,want", [
     ("programmer", "small", {}, "low"), ("programmer", "medium", {}, "default"), ("programmer", "large", {}, "default"),
     ("reviewer", "medium", {}, "default"), ("resolver", "small", {}, "default"),
-    ("planner", "medium", {}, "default"), ("planner", "large", {}, "high"),
-    ("planner", "small", {"bug": True}, "high"), ("programmer", "small", {"bug": True}, "low"),
+    ("builder", "medium", {}, "default"), ("builder", "large", {}, "high"),
+    ("builder", "small", {"bug": True}, "high"), ("programmer", "small", {"bug": True}, "low"),
     ("programmer", "small", {"sensitive": True}, "default"), ("reviewer", "small", {"escalated": True}, "default"),
-    ("planner", "large", {"sensitive": True, "escalated": True}, "high"),
+    ("builder", "large", {"sensitive": True, "escalated": True}, "high"),
 ])
 def test_default_levels(role, size, kw, want):
     assert effort.pick(effort.default_table(), role, size, **kw) == want
 
 
 def test_config_overrides_and_validation():
-    m = config_mod._build_models({"effort": {"reviewer": {"large": "xhigh"}, "planner": {"bug": "default"}}})
+    m = config_mod._build_models({"effort": {"reviewer": {"large": "xhigh"}, "builder": {"bug": "default"}}})
     assert m.effort["reviewer"] == {"small": "low", "medium": "default", "large": "xhigh"}
-    assert m.effort["planner"]["bug"] == "default" and m.effort["planner"]["large"] == "high"
+    assert m.effort["builder"]["bug"] == "default" and m.effort["builder"]["large"] == "high"
     assert config_mod._build_models({}).effort == effort.default_table()
     for bad in ({"nobody": {"small": "low"}}, {"tester": {"small": "ultra"}}, {"tester": {"bug": "low"}},
                 {"tester": "low"}, "low"):
@@ -56,8 +56,8 @@ def test_settings_match_the_default_table():
     keys = {k for k in settings.REGISTRY if k.startswith("models.effort.")}
     table = effort.default_table()
     assert keys == {f"models.effort.{r}.{s}" for r in table for s in table[r]}
-    assert settings.REGISTRY["models.effort.planner.bug"].default == "high"
-    assert settings.label_for("models.effort.planner.bug") == "Planner, bugs: thinking effort"
+    assert settings.REGISTRY["models.effort.builder.bug"].default == "high"
+    assert settings.label_for("models.effort.builder.bug") == "Builder, bugs: thinking effort"
 
 
 def start(e, role, **meta):
@@ -73,7 +73,7 @@ def test_engine_records_and_passes_the_effort(cfg):
     assert start(e, "programmer", complexity="small")[0]["effort"] == "low"
     assert start(e, "programmer", complexity="medium")[0]["effort"] == "default"
     assert start(e, "programmer", complexity="small", risk="sensitive")[0]["effort"] == "default"
-    assert start(e, "planner", complexity="small", kind="bug")[0]["effort"] == "high"
+    assert start(e, "builder", complexity="small", kind="bug")[0]["effort"] == "high"
     assert start(e, "programmer", complexity="small", attempts=1)[0]["effort"] == "default"  # escalated
     assert [s.effort for s in specs] == ["low", "", "", "high", ""]
     started = [r["message"] for r in e.store.db.execute("SELECT message FROM events WHERE kind = 'run_started' ORDER BY id")]
@@ -116,10 +116,10 @@ def test_stats_compare_levels_and_count_old_runs_as_default(tmp_path, cfg):
 @pytest.mark.parametrize("good,tokens,suggested", [(8, 2000, True), (10, 2000, False), (8, 900, False)])
 def test_raised_level_must_pay_for_itself(tmp_path, cfg, good, tokens, suggested):
     s = Store(tmp_path / "k.db")
-    add(s, "default", 8, 2, 1000, role="planner", cx="medium", tid="T-9")
-    add(s, "high", good, 10 - good, tokens, role="planner", cx="medium", tid="T-9")
-    assert sugg(s, cfg, bug_ids={"T-9"}) == ({"models.effort.planner.bug"} if suggested else set())
-    assert sugg(s, cfg) == set()  # not a bug: planner medium is `default`
+    add(s, "default", 8, 2, 1000, role="builder", cx="medium", tid="T-9")
+    add(s, "high", good, 10 - good, tokens, role="builder", cx="medium", tid="T-9")
+    assert sugg(s, cfg, bug_ids={"T-9"}) == ({"models.effort.builder.bug"} if suggested else set())
+    assert sugg(s, cfg) == set()  # not a bug: builder medium is `default`
 
 
 def test_too_few_samples_suggest_nothing(tmp_path, cfg):

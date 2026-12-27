@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- The built-in `planner` role is gone; the builder plans, splits, re-plans and closes "not a bug" as before, and `limits.plan_ahead` (with its wait reason) went with it. For a planning step write [your own role](docs/workflow.md#your-own-stages-and-roles) (it may be called `planner`); koi then plans every idea, one at a time unless you raise that role's `max_parallel`. Before you update, open your config files with `koi config edit` and delete `limits.plan_ahead`, `models.effort.planner`, `models.routing.planner` and a `planner:` entry under `roles:` you no longer use: koi does not load a config with an unknown `limits` or `models.effort` key (T-555).
 
 ## v0.14.5 (2026-12-27)
 - "Your OK" with `when: design` (preset `design`) asks only about design work: tickets with the role `uiux`, and tickets whose agent marked them as a design change (`"design": true` in result.json). A screenshot in the proof is no longer a reason to ask, and `proof.mode` no longer matters for it; `koi why T-3` says why a ticket was not asked about ([docs](docs/workflow.md#approval-gates)) (T-575).

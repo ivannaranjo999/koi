@@ -23,9 +23,7 @@ ACTIONS = [
 def agent(actions):
     def script(role, spec):
         repo = spec.workdir / "repo"
-        if role == "planner":
-            write_result(spec, {"status": "success", "next_role": "programmer", "summary": "p"})
-        elif role in ("programmer", "builder"):
+        if role in ("programmer", "builder"):
             (repo / "f.py").write_text("x=1\n")
             git("add", ".", cwd=repo)
             git("commit", "-q", "-m", "f", cwd=repo)

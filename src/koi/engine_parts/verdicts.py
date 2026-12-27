@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from typing import Any
-from koi import needs, push_text
+from koi import arch_review, needs, push_text
 from koi.board import Ticket
 from koi.config import TIERS
 from koi.workflow import END, NEEDS_HUMAN
-from koi.engine_parts.common import BUILD_ROLES, build_role, MAX_INFRA_FAILURES, PLAN_ROLES
+from koi.engine_parts.common import BUILD_ROLES, build_role, MAX_INFRA_FAILURES
 
 
 class VerdictsMixin:
@@ -168,7 +168,7 @@ class VerdictsMixin:
         self.board.update(t.id, last_failure=str(reason)[:200])
         if attempts >= self.cfg.limits.max_attempts:
             t = self._count_to_limit(t, f"{role} failed: {reason}", attempts=attempts)
-            if role in PLAN_ROLES:  # nobody plans for them
+            if role == arch_review.ROLE:  # nobody re-plans a review
                 self._needs_human(t, f"{role} failed {attempts} times; last: {reason}")
             else:
                 self._replan(t, f"{role} failed {attempts} times; last: {reason}")
@@ -188,32 +188,27 @@ class VerdictsMixin:
                                         "could not start:", "machine or container stopped"))
 
     def _replan(self, t: Ticket, why: str, floor_role: str | None = None, judge: bool = True) -> None:
-        """Send a stuck ticket back to the planner (who decides as product owner) before involving a human.
+        """Send a stuck ticket back to the builder (who decides as product owner) before involving a human.
         `judge=False`: the last run did nothing wrong, so it does not count against its model."""
-        ideas = self.cfg.workflow.get("backlog")
-        builds = ideas is not None and ideas.roles[:1] == ["builder"]
-        who = "builder" if builds else "planner"
         if judge:
-            self._judge(t.id, who, 0)
+            self._judge(t.id, "builder", 0)
         replans = int(t.meta.get("replans") or 0)
         if replans >= self.cfg.limits.max_replans:
             self._needs_human(t, f"{why} (already re-planned {replans}x)", return_to=t.status)
             return
-        advice = ("Write a corrected, more concrete plan, then build it." if builds
-                  else "Write a corrected, more concrete plan. Split the ticket if it is too big.")
         self.board.add_handoff(t.id, "coordinator", (
-            f"# {t.id} · coordinator\n## Why this ticket is back with the {who}\n{why}\n\n"
-            f"## What the {who} should do\n- Read every handoff, including the reports of the review.\n"
+            f"# {t.id} · coordinator\n## Why this ticket is back with the builder\n{why}\n\n"
+            f"## What the builder should do\n- Read every handoff, including the reports of the review.\n"
             "- Answer any open questions yourself as the product owner. Choose the simplest reasonable option and "
             "write the decision down. Ask a human only for money, security, legal, privacy or irreversible or "
             "public actions (then set \"human_only\": true in result.json).\n"
-            f"- {advice} Work already on the "
+            "- Write a corrected, more concrete plan, then build it. Work already on the "
             "branch is kept; say what to keep or undo.\n"))
         role = floor_role or (t.role if t.role in self.cfg.roles else "programmer")
         floors: dict = {}  # normal routing again, unless the failure was about model quality: then floor that role only
         fwhy = dict(t.meta.get("floor_why") or {}) if isinstance(t.meta.get("floor_why"), dict) else {}
         stall = "without progress" in why.lower()
-        if role != "planner" and (self._quality_failure(why) or stall):
+        if self._quality_failure(why) or stall:
             floors = {k: v for k, v in dict(t.meta.get("min_tiers") or {}).items() if k != role}
             floors[role] = TIERS[self._tier_index(t, role)]
             if stall:
@@ -225,7 +220,7 @@ class VerdictsMixin:
         self.board.update(t.id, status="backlog", attempts=0, bounces=0, docs_bounces=0, conflicts=0, continuations=0, stalled=0,
                           replans=replans + 1, infra_failures=0,
                           min_tiers=floors, min_tier="", floor_why=fwhy,
-                          log=f"back to the {who}: {why}")
+                          log=f"back to the builder: {why}")
         self.store.event("replan", why, t.id)
         self._decide("retry", "replan", why, t.id, {"replans": replans + 1})
 

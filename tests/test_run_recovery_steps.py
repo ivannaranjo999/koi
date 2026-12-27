@@ -46,9 +46,7 @@ CASES = {
     "failed": ("programmer", _agent(status="failed"), {}),
     "failed, attempts used up": ("programmer", _agent(status="failed"), {"attempts": 9}),
     "asks a person": ("programmer", _agent(status="needs_human", human_only=True, questions=["Pay?"]), {}),
-    "plan": ("planner", _agent(investigation="found it"), {"status": "backlog"}),
-    "plan with a question": ("planner", _agent(status="needs_human", questions=["Which one?"]), {"status": "backlog"}),
-    "split": ("planner", _agent(PARTS), {"status": "backlog", "priority": 3}),
+    "a question koi answers with a re-plan": ("builder", _agent(status="needs_human", questions=["Which one?"]), {}),
     "build": ("builder", _agent(PARTS), {**FLOOR, "status": "in_progress"}),
     "build that splits": ("builder", _agent(PARTS, "found it"), STARTED),
     "architecture review": ("architect", _agent(PARTS), {"status": "backlog", "review": "architecture"}),
@@ -202,7 +200,7 @@ def test_a_person_who_took_the_ticket_at_the_limit_keeps_it(cfg, monkeypatch):
 
 
 def test_a_waiting_question_still_reaches_the_phone(cfg, monkeypatch):
-    role, agent, fields = CASES["plan with a question"]
+    role, agent, fields = CASES["asks a person"]
     e = make_engine(cfg, agent)
     t = e.board.update(_planned(e).id, **fields)
     e.start_run(t, role)

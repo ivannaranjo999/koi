@@ -108,7 +108,6 @@ def test_local_project_runs_and_its_cap_holds_the_next_run(cfg, local_tool):
 def test_mixed_project_codex_runs_while_claude_is_paused(cfg):
     e = mixed(cfg, running_agent)
     cfg.billing.max_parallel = 2
-    cfg.limits.plan_ahead = 9
     idea = e.board.create("Idea")  # Ideas stage: claude
     built = [e.board.create(n, status="planned", role="programmer") for n in ("One", "Two", "Three")]
     e.runner.poll = lambda h, w: SimpleNamespace(running=True, exit_code=None)

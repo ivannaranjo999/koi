@@ -62,9 +62,6 @@ class ScheduleMixin:
         per_role: dict[str, int] = {}
         for r in active:
             per_role[r["role"]] = per_role.get(r["role"], 0) + 1
-        _, waiting = ops.plan_queue(tickets, busy, self.cfg.limits.plan_ahead, self.cfg.workflow,
-                                    same_files.planning_credit(self.cfg, tickets))
-        waiting_ids = {t.id for t in waiting}
         # tickets that hold their files; a fresh ticket waits when max_same_file of them share a file with it
         cap = max(1, int(self.cfg.limits.max_same_file))
         holders = same_files.holders(self.cfg, tickets)
@@ -167,10 +164,6 @@ class ScheduleMixin:
                            clears_when="when both landed", data={"pair": held_by})
                 self._decide("start", "wait", f"{role} waits: its files overlap the ping-pong pair {held_by} "
                              "(they conflicted twice); it starts when both landed", t.id, once=True)
-                continue
-            if t.id in waiting_ids:  # just-in-time planning: enough tickets are planned ahead already
-                self._hold("plan_ahead", f"enough tickets are planned ahead, limit {self.cfg.limits.plan_ahead} (limits.plan_ahead)",
-                           t.id, clears_when="when a planned ticket starts building")
                 continue
             if self.budget.ticket_over_budget(t.id):
                 self._hold("ticket_budget", "the ticket budget is used up", t.id)

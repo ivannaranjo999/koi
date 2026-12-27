@@ -206,7 +206,7 @@ def test_needs_human_after_failures_counts_them(cfg, pushed):
     cfg.limits.max_attempts = 1
     e = real_engine(cfg)
     t = e.board.create("Job")
-    e._fail(e.board.get(t.id), "planner", "exit code 1")
+    e._fail(e.board.get(t.id), "architect", "exit code 1")
     assert pushed == [f"✗ {t.id} failed · 1 attempt · exit code 1\n→ /retry {t.id}"]
     e.board.update(t.id, attempts=0)
     e._needs_human(e.board.get(t.id), "ready to merge but its branch is missing")

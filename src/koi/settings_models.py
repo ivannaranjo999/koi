@@ -54,7 +54,7 @@ def build(setting) -> list:
         for size, level in row.items():
             out.append(setting(f"models.effort.{role}.{size}", "project", "enum", level,
                                "how hard this role thinks on tickets of this complexity (`claude --effort`; other tools ignore it); "
-                               "`default` passes nothing. `bug` exists for planner and builder and replaces the size for bug "
+                               "`default` passes nothing. `bug` exists for the builder and replaces the size for bug "
                                "tickets. Sensitive tickets and escalated runs never go below `default`", "models",
                                choices=effort_mod.LEVELS, family="models.effort.<role>.<complexity>"))
     return out

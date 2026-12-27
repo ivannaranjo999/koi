@@ -23,7 +23,7 @@ def test_only_the_default_reviewer_gets_the_test_command():
     assert "Bash(npm test:*)" not in default  # the shared default is not changed
     assert role_shell.tools_for("reviewer", ["Read"], None, "npm test") == ["Read"]
     assert role_shell.tools_for("reviewer", default, ["Read"], "npm test") == ["Read"]
-    assert role_shell.tools_for("planner", DEFAULT_ROLES["planner"].tools, None, "npm test") == DEFAULT_ROLES["planner"].tools
+    assert role_shell.tools_for("architect", DEFAULT_ROLES["architect"].tools, None, "npm test") == DEFAULT_ROLES["architect"].tools
 
 
 def test_prompt_lists_commands_only_without_the_whole_shell():
