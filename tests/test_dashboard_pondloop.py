@@ -111,3 +111,21 @@ def test_label_text_has_a_solid_ground_so_the_water_cannot_lower_its_contrast():
     css = (assets.CSS_DIR / "pond.css").read_text()
     assert ".pondtext,.fishtag{background:var(--card);color:var(--text);" in css
     assert ".fishtag .meta{color:var(--muted)" in css
+
+
+@node
+def test_the_label_and_the_card_share_the_warning_mark():
+    out = run_js("""
+    const el = (tag, attrs, ...kids)=>({tag, cls:attrs.class || "", kids, style:{setProperty(){}}, dataset:{}});
+    const text = (n)=>n == null ? "" : typeof n === "string" ? n : n.kids.map(text).join("");
+    const find = (n, cls)=>n == null || typeof n === "string" ? [] : [...(n.cls.includes(cls) ? [n] : []), ...n.kids.flatMap(k=>find(k, cls))];
+    const parseTs = ()=>null, forTime = ()=>"5 min", runButtons = ()=>[];
+    """ + FILES["pond.js"] + """
+    const a = {project:"p", run:1, ticket:"T-1", role:"builder", role_name:"builder", title:"t", warnings:["w"], warning_word:"looping",
+               signals:{}, running:true, cost:"", model:""};
+    const row = pondRow(a), calm = pondRow({...a, warnings:[], warning_word:""});
+    console.log(JSON.stringify([row.meta, row.brief, find(pondCard(a, "k", false), "pbadge").map(text), calm.meta, calm.brief]));
+    """)
+    mark = "!\u00a0"
+    assert out == [f"T-1, builder, 5 min, {mark}looping", f"{mark}T-1, builder", [f"{mark}looping"], "T-1, builder, 5 min", "T-1, builder"]
+    assert FILES["pond.js"].count('"!') == 1  # only pondWarn writes the mark

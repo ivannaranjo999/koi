@@ -55,11 +55,13 @@ function pondRun(a){
 }
 // Who a row is, in words: the title of a run without one, on the water and on the card.
 function pondWho(a){ return a.ticket ? `${a.role_name} on ${a.ticket}` : a.role_name; }
+// A warning text with its mark, on the water and on the card; the space does not break, so the mark never stands alone.
+function pondWarn(text){ return "!\u00a0" + text; }
 // The label of one fish. brief is what stays when there is no room for the rest.
 function pondRow(a){
   const brief = [a.ticket, a.role_name].filter(Boolean).join(", "), warned = a.warnings.length > 0;
-  const meta = [brief, pondTime(a), warned && a.warning_word ? "!\u00a0" + a.warning_word : null].filter(Boolean).join(", ");
-  return {key:pondKey(a), order:`${a.started_at || ""} ${pondKey(a)}`, title:a.title || pondWho(a), meta, brief:warned ? "!\u00a0" + brief : brief, warned,
+  const meta = [brief, pondTime(a), warned && a.warning_word ? pondWarn(a.warning_word) : null].filter(Boolean).join(", ");
+  return {key:pondKey(a), order:`${a.started_at || ""} ${pondKey(a)}`, title:a.title || pondWho(a), meta, brief:warned ? pondWarn(brief) : brief, warned,
     open:()=>a.ticket ? openTicket(a.project, a.ticket) : a.run != null && pondRun(a)};
 }
 function koiFish(extra){
@@ -82,7 +84,7 @@ function pondCard(a, key, several){
   return el("li",{class:`pcard ${POND_TINT[a.role] || ""}${a.warnings.length ? " warned" : ""}`},
     el("div",{class:"phead"}, koiFish(""),
       el("div",{class:"pwho"}, el("strong",{}, a.role_name), el("span",{class:"muted"}, [a.ticket, several ? a.project : null].filter(Boolean).join(" · "))),
-      a.warning_word ? el("span",{class:"tag warn pbadge"}, "! " + a.warning_word) : null),
+      a.warning_word ? el("span",{class:"tag warn pbadge"}, pondWarn(a.warning_word)) : null),
     el("h2",{}, open || title),
     a.phase ? el("p",{class:"pphase"}, a.phase) : null,
     el("dl",{class:"pfacts"}, fact("Time", "…", "ptime"), fact("Cost", a.cost), fact("Model", a.model)),
