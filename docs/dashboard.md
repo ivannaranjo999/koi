@@ -70,14 +70,15 @@ A click (or Enter) on a card opens its live feed; **Stop** and **Restart** are t
 
 **Board** shows what koi is doing and why, in three tabs:
 
-- **Board**: one column per stage, sorted by priority. A green badge is a running agent, a blue one
+- **Board**: one column per stage, sorted by priority. *Your OK* (any [approval gate](workflow.md#approval-gates)), *Split*,
+  *Needs you* and *Paused* show only with a ticket in them; the other columns always show. A green badge is a running agent, a blue one
   work without AI and its time (`merge tests · no AI · 4 min`); a card that waits says for what (`waiting · paced`,
   `waiting for a free slot`), with the full reason in the ticket view. On a phone you see one stage at a time: swipe, or pick it under *Stage*.
   When the columns do not fit, swipe sideways on the touchpad or use shift+wheel anywhere over the board.
   **Done** holds the finished and the dropped tickets, the last closed first; the number counts both. More load as you
   scroll down, also with the arrow keys, Page Down, End or Tab. A dropped ticket has the tag `dropped` and its reason:
   nothing was built. Open it to put it back. Cards there leave out the stage, and the tags share one row.
-  **Split** (`Split · 4 groups waiting`, shown only when used) has one card per split idea: a progress bar with
+  **Split** (`Split · 4 groups waiting`) has one card per split idea: a progress bar with
   `2 of 3 done` and its parts as chips with their stage; a click on a chip opens that ticket. The idea closest to
   finished comes first, `! you: T-75 +1` names the first part that waits for you and counts the others (their chips are
   marked too), and an idea leaves the column with its last part. The parts carry the tag `part of T-73` in the colour of

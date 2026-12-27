@@ -12,10 +12,13 @@ function groupColour(id){ return `--gc:var(--group-${id},var(--line))`; }  // no
 function partOfTag(t){
   return t.parent ? el("span",{class:"tag partof",style:groupColour(t.parent),title:`One part of the split idea ${t.parent}`}, `part of ${t.parent}`) : null;
 }
-// The column, or null without a group. `d.tickets` may be filtered: a hidden parent hides its group.
+// The groups to show. `d.tickets` may be filtered: a hidden parent hides its group.
+function shownGroups(d){
+  const ids = new Set(d.tickets.map(t=>t.id));
+  return (d.groups||[]).filter(g=>ids.has(g.id));
+}
 function splitColumn(name, label, d){
-  const byId = new Map(d.tickets.map(t=>[t.id, t])), groups = (d.groups||[]).filter(g=>byId.has(g.id));
-  if (!groups.length) return null;
+  const byId = new Map(d.tickets.map(t=>[t.id, t])), groups = shownGroups(d);
   return el("div",{class:"col","data-st":"split"},
     el("h3",{}, `${label} · ${groups.length} group${groups.length===1?"":"s"} waiting`),
     el("div",{class:"cards","data-st":"split"}, ...groups.map(g=>groupCard(name, g, byId.get(g.id)))));
