@@ -1,6 +1,8 @@
 # Changelog
 
 ## Unreleased
+
+## v0.14.6 (2026-12-27)
 - koi no longer files "Split the brain note …" ideas: brain upkeep splits a long note itself, without AI, and now does so in the same pass that made the note too long ([docs](docs/settings.md)).
 - `koi skill ls` also shows koi's built-in design guide (`frontend-design`): that every UI ticket gets it, that it is off, or that your own skill replaces it; `rm` and `assign` say how to switch it off or replace it. `koi doctor` warns about a skill that none of at least 10 recent runs opened, and kAI suggests up to three skills that fit your project when you ask, or at setup if one clearly fits ([docs](docs/kai.md#skills)) (T-577).
 - Agents get the variables of the project's test command: with `commands.verify: PYTHONPATH=src python3 -m pytest -q` every command an agent starts has `PYTHONPATH`, also in a subfolder, so it no longer fails on "module not found". Nothing to configure; values with shell syntax, secrets and koi's own variables are left out ([docs](docs/executors.md#variables-of-the-test-command)) (T-572).
