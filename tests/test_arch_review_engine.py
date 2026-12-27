@@ -8,6 +8,7 @@ import pytest
 
 from koi import arch_review, needs, routines
 from koi.workflow import preset
+from workflows import old_roles
 
 from conftest import git, write_result
 from engine_helpers import FixedBudget, make_engine
@@ -211,9 +212,9 @@ def test_a_failure_never_breaks_the_tick(twins, monkeypatch):
 
 
 # ---------------------------------------------------------------- the run and its result
-@pytest.mark.parametrize("name", ["default", "standard"])
+@pytest.mark.parametrize("name", ["default", "old roles"])
 def test_end_to_end_one_cleanup_ticket_names_both_functions(twins, name):
-    twins.workflow = preset(name)
+    twins.workflow = preset(name) if name == "default" else old_roles()
     agent = Architect()
     e = engine(twins, agent, FixedBudget(allowed=1))
     e.store.set(arch_review.SINCE_KEY, iso(8))

@@ -1,4 +1,4 @@
-"""`default` is the workflow koi ships and the one of a project without `workflow:`; `standard` stays a preset."""
+"""`default` is the workflow koi ships and the one of a project without `workflow:`."""
 
 import pytest
 
@@ -12,10 +12,6 @@ def _project(cfg, extra=""):
     path = paths.project_config(cfg.name)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"project:\n  name: {cfg.name}\n  repo: {cfg.repo}\n{extra}")
-
-
-def _stages(wf):
-    return [(s.id, s.roles, s.on_pass) for s in wf.stages]
 
 
 def test_stages_of_default():
@@ -38,24 +34,15 @@ def test_missing_workflow_key_loads_default(cfg, extra):
     assert wf == default_workflow() and wf.name == "default"
 
 
-def test_standard_keeps_the_old_stages(cfg):
-    _project(cfg, "workflow: standard\n")
-    wf = config.load(cfg.name).workflow
-    assert wf.name == "standard"
-    assert _stages(wf) == [
-        ("backlog", ["planner"], "planned"), ("planned", [], "in_progress"), ("in_progress", ["programmer"], "review"),
-        ("review", ["reviewer"], "testing"), ("testing", ["tester"], "ready_to_merge"), ("ready_to_merge", [], "done"),
-        ("done", [], "done")]
-
-
 def test_config_dataclass_uses_default(cfg):
     assert config.Config(name="x", repo=cfg.repo, dir=cfg.dir).workflow == default_workflow()
     assert parse_workflow(None) == preset("default")
 
 
-def test_lean_is_not_a_name_any_more():
-    with pytest.raises(ValueError, match="unknown workflow preset 'lean' .use default, design,"):
-        parse_workflow("lean")
+@pytest.mark.parametrize("name", ["lean", "standard", "solo", "strict", "docs-only"])
+def test_removed_names_are_unknown_presets(name):
+    with pytest.raises(ValueError, match=f"unknown workflow preset '{name}' .use default, design.$"):
+        parse_workflow(name)
 
 
 def test_stage_fallback_finds_a_stage_for_every_built_in_role(cfg):

@@ -64,16 +64,86 @@ What a stored answer does, at the next tick (while an agent works on the ticket 
 
 Idle jobs are free housekeeping (no AI tokens) that koi runs when nothing better is going on (`src/koi/jobs.py`). Each job has a trigger: `paused` (koi is waiting for tokens), `idle` (no agent running and nothing to start) or `every N hours`, and a maximum duration. At most one job runs at a time per project, and, except where noted below, never while an agent run is active there. A `paused`/`idle` job waits at least its `every_hours` (default 1 h) between runs. A job that fails, raises or runs too long is recorded and never stops koi. Each result is an event `<name>: ok|failed: <result>`, and the state is kept in the project store under `job:<name>`. Seven jobs ship: `selfcheck` (the board loads), `image_rebuild` (a stale agent image), `image_refresh` (the agent image during a usage pause, [at most once a day](executors.md#during-a-usage-pause)), which also runs beside agents, the daily `run_cleanup` ([old run folders](storage.md#how-long-run-folders-stay)), which also runs beside agents, the daily `home_cleanup` ([Docker, databases, log, size limit](storage.md#cleaning-up-koi-and-docker)), the daily `backup` ([settings, boards and brains](storage.md#backups)), which also runs beside agents, and the weekly `tool_update` ([new agent tool versions](executors.md#tool-versions)), which also runs beside agents and sends a few tiny prompts; more plug in with `jobs.register`. Turn jobs off with `jobs.enabled: false` (set it for every project under `defaults:` in `config/koi.yaml`; a project's own `jobs.enabled` wins) or one by one with `jobs.disabled: [name]`. Old config files without a `jobs:` section keep working. `koi job ls` shows each job's schedule, last run, next run and result; `koi job run NAME` runs one now (exit 1 for an unknown or disabled job, while an agent is active, or when the job fails). `koi job run` refuses routines that are not safe to start by hand.
 
-## Workflow presets: default, design, standard, solo, strict, docs-only
+## Workflow presets: default and design
 
-Set `workflow: <name>` in a project's config, or run `koi workflow preset NAME`; `koi workflow show` lists the stages and calls a list of your own `custom`. For stages of your own, write them with `koi workflow show --yaml > wf.yaml`, change the file and run `koi workflow set --from wf.yaml`, or use `koi workflow edit`.
+Set `workflow: <name>` in a project's config, or run `koi workflow preset NAME`; `koi workflow show` lists the stages and calls a list of your own `custom`. For other steps, write [your own stages and roles](#your-own-stages-and-roles).
 
 - `default` (also used when a project has no `workflow:`): one `builder` session takes a ticket from idea to a checked branch (it plans, builds, runs the product and checks its own work), a cheap diff-only review on the small model follows (turn cap learned from past reviews), then merge. An idea that is too big is split by the builder; split parts are built by the builder, or by `uiux` when the part says so (those parts follow the `uiux` role, without the builder). A rejected review sends the ticket back to the builder on the same branch, where it is not split again. `limits.plan_ahead` does not apply, since planning and building are one run. No tester runs: koi's full check still guards the merge.
 - `design`: `default`, and design work waits for your OK after the review, before it merges (an [approval gate](#approval-gates) with `when: design`). Other tickets merge as in `default`.
-- `standard`: planner, programmer, reviewer, tester, merge. Set `workflow: standard` to use it: pick it when you want a separate plan and an independent tester for each ticket, at a higher cost (compare with `koi cost --overhead`).
-- `solo`: planner, programmer, done.
-- `strict`: `standard` plus a security review.
-- `docs-only`: planner, programmer, reviewer, done.
+
+## Your own stages and roles
+
+A workflow can be a list of stages, and a stage can run a role you write yourself. This example plans first and has a tester of its own: my-planner → builder → reviewer → my-tester → merge.
+
+`my-planner.md`:
+
+```markdown
+# Role: my planner
+
+You plan one ticket. You do not change code.
+
+1. Read the ticket and the parts of the repository it touches.
+2. Write the plan to `out/handoff.md`: the approach, the files to change, a checklist, how to test.
+
+Finish with `result.json`: `{"status": "success", "summary": "one sentence"}`
+```
+
+`my-tester.md`:
+
+```markdown
+# Role: my tester
+
+You test one change that is already built and reviewed. You do not change code.
+
+1. Read the ticket and the handoffs, and look at the change with `git log` and `git diff`.
+2. Run the related tests, then use the product the way a user would.
+3. Write what you ran and what you saw to `out/handoff.md`. When something fails, say how to repeat it.
+
+Finish with `result.json`: `{"status": "success", "verdict": "pass", "summary": "one sentence"}`, or `"verdict": "fail"` to send the ticket back.
+```
+
+`wf.yaml`:
+
+```yaml
+- id: backlog
+  title: Ideas
+  roles: [my-planner]
+- id: planned
+  title: Ready
+  kind: automatic
+- id: in_progress
+  title: Building
+  roles: [builder]
+- id: review
+  title: Review
+  roles: [reviewer]
+  on_fail: in_progress
+- id: testing
+  title: Testing
+  roles: [my-tester]
+  on_fail: in_progress
+- id: ready_to_merge
+  title: Merging
+  kind: human
+  on_fail: in_progress
+- id: done
+  title: Done
+  kind: automatic
+```
+
+Save the roles first, because a stage list that names an unknown role is refused:
+
+```sh
+koi role set my-planner --from my-planner.md
+koi role set my-tester --from my-tester.md
+koi workflow set --from wf.yaml
+koi workflow show
+```
+
+- **Order:** without `on_pass` a stage goes on to the next one in the list; without `on_fail` a failure waits for you. All keys: [settings](settings.md). `koi workflow show --yaml` prints the stages in use as a start for your own, and `koi workflow edit` opens them in your editor.
+- **Result:** a run of your own role passes, unless its `result.json` has a `verdict` other than `pass` or `approve`: then the ticket goes to `on_fail`. Its `out/handoff.md` goes to the next agent.
+- **Code:** only `builder`, `programmer` and `uiux` write code. koi drops what a role of your own changes in the repository.
+- **Limits:** your own role may read and write files and run any shell command, runs one at a time, on the medium model, for at most 60 turns. Change that under `roles.<name>` (`tools`, `max_parallel`, `model`, `max_turns`) in the project's config, or per stage.
 
 ## Approval gates
 
