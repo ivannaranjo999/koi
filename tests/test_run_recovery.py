@@ -38,7 +38,7 @@ def _kill(monkeypatch, target, name, call, after=False):
 
 def agent(role, spec):
     happy_agent(role, spec)
-    if role in ("programmer", "reviewer"):
+    if role in ("builder", "reviewer"):
         verdict = {"verdict": "approve"} if role == "reviewer" else {}
         write_result(spec, {"status": "success", "summary": "ok", **verdict, **EXTRAS}, f"# {role}\nwhat I did\n")
 
@@ -48,10 +48,10 @@ def _roles(e, tid):
 
 
 def _started(cfg, script=agent):
-    """A programmer run that ended, not processed yet."""
+    """A builder run that ended, not processed yet."""
     e = make_engine(cfg, script)
     t = _planned(e)
-    e.start_run(t, "programmer")
+    e.start_run(t, "builder")
     return e, t.id
 
 
@@ -83,8 +83,8 @@ def test_killed_while_starting_the_stage_runs_again(cfg, monkeypatch, where):
     e.tick()
     row = e.store.run(cut["id"])
     assert (row["status"], row["outcome"]) == ("interrupted", "host_restart") and row["ended_at"]
-    assert not (cfg.runs_dir / f"{cut['id']:05d}-{tid}-programmer" / "repo").exists()
-    assert _roles(e, tid) == ["programmer", "programmer"]  # started again in the same tick
+    assert not (cfg.runs_dir / f"{cut['id']:05d}-{tid}-builder" / "repo").exists()
+    assert _roles(e, tid) == ["builder", "builder"]  # started again in the same tick
     t = e.board.get(tid)
     assert t.status == "in_progress" and t.meta["attempts"] == 0 and not t.meta.get("infra_failures")
     e.check_runs()
@@ -104,17 +104,17 @@ def test_every_interrupted_run_ends_with_the_same_words_everywhere(cfg, monkeypa
     e.check_runs()
     assert e.store.run(run["id"])["status"] == "interrupted"
     (event,) = [ev["message"] for ev in e.store.events_of_kind("run_interrupted")]
-    what = event.removeprefix("programmer ")
-    assert what.startswith(f"run {run['id']} ") and e.board.get(tid).body.count(f"programmer: {what}") == 1
+    what = event.removeprefix("builder ")
+    assert what.startswith(f"run {run['id']} ") and e.board.get(tid).body.count(f"builder: {what}") == 1
     assert len([s for s in said if s.startswith(f"{tid}: {event}.")]) == 1
 
 
 def test_a_run_of_an_older_koi_without_folder_or_note(cfg):
     e = make_engine(cfg, agent)
     tid = _planned(e).id
-    rid = e.store.add_run(tid, "programmer", "haiku")  # as an older koi left it: neither workdir nor handle
+    rid = e.store.add_run(tid, "builder", "haiku")  # as an older koi left it: neither workdir nor handle
     e.tick()
-    assert e.store.run(rid)["outcome"] == "host_restart" and _roles(e, tid) == ["programmer"] * 2
+    assert e.store.run(rid)["outcome"] == "host_restart" and _roles(e, tid) == ["builder"] * 2
 
 
 def test_a_half_made_checkout_is_never_saved_to_the_branch(cfg, monkeypatch):
@@ -133,7 +133,7 @@ def test_a_half_made_checkout_is_never_saved_to_the_branch(cfg, monkeypatch):
     with monkeypatch.context() as m:
         m.setattr(gitops, "prepare_workspace", half)
         with pytest.raises(Killed):
-            e.start_run(e.board.get(tid), "programmer")
+            e.start_run(e.board.get(tid), "builder")
     e = make_engine(cfg, agent)
     e.check_runs()
     assert git("rev-parse", branch, cwd=cfg.repo) == head
@@ -147,7 +147,7 @@ def test_a_person_took_the_ticket_while_its_start_was_cut(cfg, monkeypatch, stat
     ops.set_status(e.board, tid, status, "by hand")
     e = make_engine(cfg, agent)
     e.tick()
-    assert e.board.get(tid).status == status and _roles(e, tid) == ["programmer"]
+    assert e.board.get(tid).status == status and _roles(e, tid) == ["builder"]
     assert e.store.active_runs() == []
 
 
@@ -209,11 +209,11 @@ def test_the_ticket_waits_while_docker_cannot_tell(cfg, docker, monkeypatch):
         m.setattr(docker, "_ps", lambda args: docker._out(args, 1, err="Cannot connect to the Docker daemon"))
         for _ in range(3):
             e.tick()
-    assert _roles(e, tid) == ["programmer"] and orphan in docker.containers  # never two agents
+    assert _roles(e, tid) == ["builder"] and orphan in docker.containers  # never two agents
     assert len([n for n in e.store.events_of_kind("notice") if "Docker did not answer" in n["message"]]) == 1
     e.tick()
     assert orphan not in docker.containers and e.store.run(cut["id"])["status"] == "interrupted"
-    assert _roles(e, tid) == ["programmer"] * 2
+    assert _roles(e, tid) == ["builder"] * 2
 
 
 def test_the_usage_of_a_stopped_agent_is_kept(cfg, monkeypatch):
@@ -238,11 +238,11 @@ def test_killed_while_finishing_a_coding_run(cfg, monkeypatch, step, after):
     e = make_engine(cfg, agent)
     e.sweep_run_copies()
     e.check_runs()
-    assert e.board.get(tid).status == "review" and _roles(e, tid) == ["programmer"]
+    assert e.board.get(tid).status == "review" and _roles(e, tid) == ["builder"]
     run = e.store.runs(tid)[0]
     assert (run["status"], run["outcome"], run["cost_usd"]) == ("finished", "success", 0.01)
-    assert not (cfg.runs_dir / f"{run['id']:05d}-{tid}-programmer" / "repo").exists()
-    _once_each(e, tid, "programmer")
+    assert not (cfg.runs_dir / f"{run['id']:05d}-{tid}-builder" / "repo").exists()
+    _once_each(e, tid, "builder")
 
 
 @pytest.mark.parametrize("step", ["_record_human_actions", "_after_reviewer"])
@@ -253,7 +253,7 @@ def test_killed_while_finishing_a_reviewer(cfg, monkeypatch, step):
     _kill(monkeypatch, e, step, e.tick)
     e = make_engine(cfg, agent)
     e.tick()
-    assert _roles(e, tid) == ["programmer", "reviewer", "tester"]  # the next stage, not a second review
+    assert _roles(e, tid) == ["builder", "reviewer"] and e.board.get(tid).status == "ready_to_merge"  # no second review
     _once_each(e, tid, "reviewer")
 
 
@@ -275,7 +275,7 @@ def test_a_half_filed_split_is_completed_not_repeated(cfg, monkeypatch):
         write_result(spec, {"status": "success", "summary": "split"})
     e = make_engine(cfg, splitting)
     tid = e.board.create("Big").id
-    e.start_run(e.board.get(tid), "planner")
+    e.start_run(e.board.get(tid), "builder")
     real, made = e.board.create, []
 
     def create(*a, **k):
@@ -307,7 +307,7 @@ def test_a_person_moved_the_ticket_meanwhile(cfg, monkeypatch, status):
 def test_a_note_left_from_before_a_newer_run_is_only_forgotten(cfg, monkeypatch):
     e, tid = _started(cfg)
     _kill(monkeypatch, e, "_after_coding", e.check_runs)
-    rid = e.store.add_run(tid, "programmer", "haiku")  # an older koi, which does not know the note, ran it again
+    rid = e.store.add_run(tid, "builder", "haiku")  # an older koi, which does not know the note, ran it again
     e.store.update_run(rid, status="failed", outcome="no_result")
     e = make_engine(cfg, agent)
     e.sweep_run_copies()

@@ -3,6 +3,7 @@ from conftest import git, settle
 from koi import runner_health
 from test_merge_background import _pending
 from test_hotfix_lane import _released
+from workflows import old_roles
 
 VETH = ("docker: Error response from daemon: failed to set up container networking: veth pair interfaces: "
         "operation not supported")
@@ -69,6 +70,7 @@ def test_hotfix_waits_on_docker_failure(cfg, tmp_path):
 
 
 def test_check_job_waits_on_docker_failure_then_reruns(cfg):
+    cfg.workflow = old_roles()
     import json
     from test_engine_check import _flow
     cfg.runner.kind = "docker"

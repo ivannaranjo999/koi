@@ -7,7 +7,7 @@ import yaml
 
 from koi import board as board_mod, cli, config as config_mod, paths, projects, settings, workflow as w
 from koi.store import Store
-from workflows import old_roles, short
+from workflows import short
 
 
 @pytest.fixture
@@ -268,6 +268,6 @@ def test_block_text_round_trips_a_stage_list(proj):
 
 
 def test_removed_stages_order_and_content():
-    old, new = old_roles(), w.parse_workflow(short())
+    old, new = w.default_workflow(), w.parse_workflow(short())
     assert w.removed_stages(old, new) == [s for s in old.ids if s not in new.ids]
     assert w.removed_stages(new, new) == []

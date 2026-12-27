@@ -12,7 +12,7 @@ from engine_helpers import FixedBudget, _planned, happy_agent, make_engine
 # ---- T-009: runs lost to a reboot are interrupted, not failed
 def _lost_engine(cfg, write_exit=None, write_res=False):
     def agent(role, spec):
-        if role == "programmer":
+        if role == "builder":
             (spec.workdir / "repo" / "wip.py").write_text("x = 1\n")
         if write_res:
             write_result(spec, {"status": "success", "summary": "ok"})
@@ -223,14 +223,14 @@ def test_max_turns_no_progress_on_branch_with_earlier_commits(cfg):
     stall = _max_turns_script(commit=False, handoff=False)
 
     def script(role, spec):
-        return happy_agent(role, spec) if role == "programmer" else stall(role, spec)
+        return happy_agent(role, spec) if role == "builder" else stall(role, spec)
 
     cfg.models.escalate = False  # a stall would otherwise move the next run a tier up (T-358)
     e = make_engine(cfg, script)
     t = _planned(e)
     e.board.update(t.id, then_roles=["uiux"])
     e.tick()
-    e.tick()  # programmer passes with a commit, uiux starts
+    e.tick()  # the builder passes with a commit, uiux starts
     t = e.board.get(t.id)
     assert t.role == "uiux"
     e.tick()  # uiux run 1: out of turns, nothing new
@@ -270,17 +270,18 @@ def test_a_passing_stage_resets_continuations_and_stalled(cfg):
 
 def test_failure_escalation_reason_and_retry_decision(cfg, cost_bias):
     def script(role, spec):
-        if role == "programmer":
+        if role == "builder":
             write_result(spec, {"status": "failed", "summary": "boom"})
         else:
             happy_agent(role, spec)
     cfg.models.escalate_after = 1
     e = make_engine(cfg, script)
     t = _planned(e)
+    e.board.update(t.id, complexity="small")
     e.tick(); e.tick()
     t = e.board.get(t.id)
     assert int(t.meta.get("attempts") or 0) == 1
-    assert e.choose_model(t, "programmer")[1].startswith("escalated: sonnet → opus after 1 failed attempt (")
+    assert e.choose_model(t, "builder")[1].startswith("escalated: sonnet → opus after 1 failed attempt (")
     assert any("-> escalated to" in (d.get("reason") or d.get("why") or str(dict(d)))
                for d in e.store.decisions(t.id) if d["kind"] == "retry")
 

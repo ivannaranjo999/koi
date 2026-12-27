@@ -16,11 +16,10 @@ def test_goal_goes_all_the_way_to_ready_to_merge(cfg):
     run_until_quiet(e)
     t = e.board.get(t.id)
     assert t.status == "ready_to_merge"
-    assert [r for r, _ in e.runner.started] == ["planner", "programmer", "reviewer", "tester"]
+    assert [r for r, _ in e.runner.started] == ["builder", "reviewer"]
     branch = t.meta["branch"]
     assert git("show", f"{branch}:feature.py", cwd=cfg.repo).startswith("print('hi')")
-    assert [p.name for p in e.board.handoffs(t.id)] == [
-        "01-planner.md", "02-programmer.md", "03-coordinator.md", "04-reviewer.md", "05-tester.md"]  # 03: proof
+    assert [p.name for p in e.board.handoffs(t.id)] == ["01-builder.md", "02-coordinator.md", "03-reviewer.md"]  # 02: proof
     assert e.store.cost_for_ticket(t.id) > 0
     # human merges -> done
     git("merge", "-q", "--no-ff", "-m", "merge", branch, cwd=cfg.repo)
@@ -38,7 +37,7 @@ def test_repeated_failures_escalate_to_human(cfg):
     t = e.board.get(t.id)
     assert t.status == "needs_human"
     assert t.meta["return_to"] == "backlog"
-    assert len(e.runner.started) == cfg.limits.max_attempts
+    assert len(e.runner.started) == cfg.limits.max_attempts * (cfg.limits.max_replans + 1)
 
 
 def test_dependencies_wait_until_done(cfg):
@@ -70,7 +69,7 @@ def test_limit_error_interrupts_without_counting_attempt(cfg):
     e.tick()  # start
     e.tick()  # finish -> interrupted, paused
     t = e.board.get(t.id)
-    assert t.status == "backlog" and int(t.meta.get("attempts") or 0) == 0
+    assert (t.status, t.origin) == ("in_progress", "backlog") and int(t.meta.get("attempts") or 0) == 0
     assert e.paused_until() is not None
     assert e.store.runs(t.id)[0]["status"] == "interrupted"
 
@@ -100,7 +99,7 @@ def test_missing_login_pauses_everything_without_burning_attempts(cfg):
     e.tick()
     e.tick()
     t = e.board.get(t.id)
-    assert t.status == "backlog" and int(t.meta.get("attempts") or 0) == 0
+    assert (t.status, t.origin) == ("in_progress", "backlog") and int(t.meta.get("attempts") or 0) == 0
     assert e.store.get("paused") == "1"
     assert e.store.runs(t.id)[0]["outcome"] == "no_credential"
 

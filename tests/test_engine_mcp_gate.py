@@ -44,7 +44,7 @@ def test_never_checked_probes_then_starts(cfg, monkeypatch):
     e.tick()
     assert e.seen == [] and e.calls and set(e.calls) == {"docs"}
     _ticks(e, 6)
-    assert "programmer" in e.seen
+    assert "builder" in e.seen
 
 
 def test_down_wait_no_attempt_then_recovers(cfg, monkeypatch):
@@ -55,7 +55,7 @@ def test_down_wait_no_attempt_then_recovers(cfg, monkeypatch):
     assert e.board.get(t.id).meta.get("attempts", 0) == 0
     mcp_health.record(e.store, _res())
     _ticks(e, 6)
-    assert "programmer" in e.seen
+    assert "builder" in e.seen
 
 
 def test_down_fail_needs_human(cfg, monkeypatch):
@@ -102,4 +102,4 @@ def test_dashboard_request_consumed(cfg, monkeypatch):
 def test_stage_without_mcp_unaffected(cfg, monkeypatch):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x")
-    assert e.mcp_ready(t, "planner")
+    assert e.mcp_ready(t, "builder")

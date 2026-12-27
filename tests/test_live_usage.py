@@ -128,7 +128,7 @@ def test_run_that_hits_the_limit_is_not_a_failed_attempt(cfg):
     e.tick()
     e.tick()
     t = e.board.get(t.id)
-    assert t.status == "backlog" and int(t.meta.get("attempts") or 0) == 0
+    assert (t.status, t.origin) == ("in_progress", "backlog") and int(t.meta.get("attempts") or 0) == 0
     assert e.store.runs(t.id)[0]["outcome"] == "limit"
     assert e.paused_until() == end
     e.tick()

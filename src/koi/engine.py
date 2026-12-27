@@ -359,9 +359,9 @@ class Engine(IdleMixin, HousekeepingMixin, IntegrateMixin, ReleaseMixin, AutoRel
         With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
         workflow's stage for it stands in (else the planner's, programmer's or tester's own), so its result has somewhere to go."""
         stage = stage_of(t, self.cfg.workflow)
-        if role and (stage is None or (role not in stage.roles and not (role in CODING_ROLES and not stage.waits_for_person))):
-            builtin = [*default_workflow().stages, *_standard().stages]
-            stage = next((s for s in builtin if role in s.roles), stage)
+        fits = stage and (role in stage.roles or role == self.role_for(t) or (role in CODING_ROLES and not stage.waits_for_person))
+        if role and not fits:
+            stage = next((s for s in [*default_workflow().stages, *_standard().stages] if role in s.roles), stage)
         return stage or Stage(id=t.status)
 
     def _role_cfg(self, role: str) -> RoleConfig:

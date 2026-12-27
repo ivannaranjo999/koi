@@ -264,7 +264,7 @@ def test_image_hold_reports(cfg, monkeypatch):
     e = eng(cfg)
     monkeypatch.setattr(e, "image_rebuild_holds", lambda role, **k: True)
     t = e.board.create("x", "## Goal\nx\n")
-    e.board.update(t.id, status="testing")
+    e.board.update(t.id, status="planned")
     e.candidates()
     assert row(e, "image_rebuild_after_release", dt.datetime.now(UTC))["last_ok"] is True
 

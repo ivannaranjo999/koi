@@ -7,7 +7,6 @@ from koi import workflow as w
 
 from conftest import FakeRunner
 from engine_helpers import FixedBudget, happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
 
 
 def _write_cfg(cfg, text):
@@ -54,28 +53,22 @@ def _tools_by_role(e, tid):
 
 
 def test_stage_tool_overrides_the_project_tool(cfg, fake_tool):
-    wf = old_roles()
-    wf.get("planned").tool = "fake"  # the pick-up stage is where the programmer run starts
-    cfg.workflow = wf
+    cfg.workflow.get("planned").tool = "fake"  # the pick-up stage is where the run of a planned ticket starts
     e = make_engine(cfg, happy_agent)
-    t = e.board.create("Add feature")
+    t = e.board.create("Add feature", status="planned", role="programmer")
     run_until_quiet(e)
     assert e.board.get(t.id).status == "ready_to_merge"
-    assert _tools_by_role(e, t.id) == {"planner": "claude", "programmer": "fake", "reviewer": "claude",
-                                       "tester": "claude"}
+    assert _tools_by_role(e, t.id) == {"builder": "fake", "reviewer": "claude"}
 
 
 def test_project_tool_applies_and_a_stage_can_pin_claude(cfg, fake_tool):
     cfg.tool = "fake"
-    wf = old_roles()
-    wf.get("planned").tool = "claude"
-    cfg.workflow = wf
+    cfg.workflow.get("planned").tool = "claude"
     e = make_engine(cfg, happy_agent)
-    t = e.board.create("Add feature")
+    t = e.board.create("Add feature", status="planned", role="programmer")
     run_until_quiet(e)
     assert e.board.get(t.id).status == "ready_to_merge"
-    assert _tools_by_role(e, t.id) == {"planner": "fake", "programmer": "claude", "reviewer": "fake",
-                                       "tester": "fake"}
+    assert _tools_by_role(e, t.id) == {"builder": "claude", "reviewer": "fake"}
 
 
 def test_unknown_tool_at_run_time_sends_ticket_to_needs_human(cfg):
