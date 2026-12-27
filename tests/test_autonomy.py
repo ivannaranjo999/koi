@@ -5,7 +5,6 @@ import pytest
 from conftest import git, write_result
 from koi import detect
 from test_engine import happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
 
 pytestmark = pytest.mark.usefixtures("manual_release")
 

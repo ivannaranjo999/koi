@@ -7,7 +7,6 @@ import pytest
 
 from conftest import write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
 
 
 # ------------------------------------------------------------------ project brain

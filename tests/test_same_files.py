@@ -5,10 +5,9 @@ from types import SimpleNamespace as N
 
 import pytest
 
-from koi import cli, config as config_mod, ops, paths, projects, same_files
+from koi import cli, config as config_mod, paths, projects, same_files
 
 from engine_helpers import FixedBudget, happy_agent, make_engine
-from workflows import old_roles
 
 
 def _engine(cfg, cap=1, script=happy_agent, parallel=4):

@@ -8,7 +8,6 @@ from conftest import git, settle, write_result
 from test_conflicts import _replace, _scenario, resolving_agent
 from test_engine import FixedBudget, happy_agent, make_engine, run_until_quiet
 from test_release import _auto_setup, changelog_agent
-from workflows import old_roles
 
 
 def kinds(e, tid=None):

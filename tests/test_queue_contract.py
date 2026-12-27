@@ -6,7 +6,6 @@ import pytest
 
 from koi import queue
 from test_engine import FixedBudget, happy_agent, make_engine
-from workflows import old_roles
 
 
 def _snap(e):

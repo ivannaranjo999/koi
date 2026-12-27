@@ -5,7 +5,6 @@ import pytest
 
 from conftest import git, write_result
 from engine_helpers import happy_agent, make_engine, run_until_quiet
-from workflows import old_roles
 
 
 def test_split_creates_dependent_tickets(cfg):
