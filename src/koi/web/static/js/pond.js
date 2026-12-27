@@ -1,4 +1,5 @@
-// ---- The Pond (T-526): one card per running agent of every project, asked for only while the page is shown.
+// ---- The Pond (T-526, T-563): the water with one fish per running agent of every project (pondloop.js), and
+// one card for each below it. Asked for only while the page is shown.
 // The words come from the server (api_pond.py); only the running time is counted here.
 const FISH = `<svg viewBox="0 0 72 40" focusable="false" aria-hidden="true"><g class="swim">
 <path class="tail" d="M20 20C14 17 9 9 2 8c3 6 3 8 3 12s0 6-3 12c7-1 12-9 18-12z"/>
@@ -21,13 +22,11 @@ async function loadPond(){
 }
 function pondKey(a){ return a.run != null ? `${a.project}/${a.run}` : `${a.project}/${a.ticket}/${a.role}`; }
 function renderPond(d){
-  const list = $("#pondList"), empty = $("#pondEmpty"), note = d.notes.join(" ");
+  const list = $("#pondList"), note = d.notes.join(" ");
   if ($("#pondSay").textContent !== note) $("#pondSay").textContent = note;
-  empty.hidden = !!d.agents.length; list.hidden = !d.agents.length;
-  if (!d.agents.length && empty.dataset.shown !== d.empty){
-    empty.dataset.shown = d.empty;
-    fill(empty, koiFish("quiet"), el("p",{}, d.empty));
-  }
+  list.hidden = !d.agents.length;
+  const n = d.agents.length;
+  pondShowAgents(d.agents.map(pondRow), n ? `${n} ${n === 1 ? "agent" : "agents"} at work` : d.empty);
   const several = new Set(d.agents.map(a=>a.project)).size > 1, keep = holdFocus(list);
   const keys = new Set(d.agents.map(pondKey));
   for (const [key, card] of pondCards) if (!keys.has(key)){ card.node.remove(); pondCards.delete(key); pondOpen.delete(key); }
@@ -50,6 +49,17 @@ function pondTime(a){
   const from = parseTs(a.started_at), to = parseTs(a.ended_at);
   return (from && to ? forSecs((to - from)/1000) : forTime(a.started_at)) || "unknown";
 }
+// Without a ticket there is no ticket view: the run view opens.
+function pondRun(a){
+  openRun(a.project, {id:a.run, role:a.role_name, ticket:a.ticket || a.project, status:a.running ? "running" : "finished"});
+}
+// The label of one fish. brief is what stays when there is no room for the rest.
+function pondRow(a){
+  const brief = [a.ticket, a.role_name].filter(Boolean).join(", "), warned = a.warnings.length > 0;
+  const meta = [brief, pondTime(a), a.warning_word ? "! " + a.warning_word : null].filter(Boolean).join(", ");
+  return {key:pondKey(a), order:`${a.started_at || ""} ${pondKey(a)}`, title:a.title || (a.ticket ? `${a.role_name} on ${a.ticket}` : a.role_name), meta, brief, warned,
+    open:()=>a.ticket ? openTicket(a.project, a.ticket) : a.run != null && pondRun(a)};
+}
 function koiFish(extra){
   const s = el("span",{class:"pfish " + extra, "aria-hidden":"true"});
   s.innerHTML = FISH;  // a constant of this file, never data
@@ -60,7 +70,7 @@ function pondCard(a, key, several){
   const who = a.ticket ? `${a.role_name} on ${a.ticket}` : a.role_name, title = a.title || who;
   const open = a.run == null ? null : el("button",{type:"button",class:"ptitle","data-fk":"open "+key,"data-ticket":"pond:"+key,
     "aria-label":`${title}: watch the ${who}`,
-    onclick:()=>openRun(a.project, {id:a.run, role:a.role_name, ticket:a.ticket || a.project, status:a.running ? "running" : "finished"})}, title);
+    onclick:()=>pondRun(a)}, title);
   const fact = (name, value, cls)=>value === "" ? null : el("div",{}, el("dt",{}, name), el("dd",{class:cls}, value));
   const buttons = a.running && a.ticket ? runButtons(a.project, {id:a.run, role:a.role_name, ticket:a.ticket}) : [];
   buttons.forEach((b, i)=>{ b.dataset.fk = `run${i} ${key}`; });

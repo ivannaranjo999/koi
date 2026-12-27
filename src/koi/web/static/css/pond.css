@@ -1,4 +1,31 @@
-/* ---------- the Pond (T-526, js/pond.js): one card per running agent; calm water, one koi each ---------- */
+/* ---------- the living pond (T-563, js/pondloop.js): water seen from above, one koi per running agent ---------- */
+.pondstage{position:relative;height:clamp(440px,68vh,640px);margin-bottom:14px;overflow:hidden;border:1px solid var(--line);border-radius:var(--r);background:var(--bg)}
+.pondstage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.pondstage #pondShoal,.pondstage.flat #pondWater{display:none}
+.pondstage.flat #pondShoal{display:block}
+/* text on the water has its own solid ground, so it is as readable over a white fish as over dark water */
+.pondtext,.fishtag{background:var(--card);color:var(--text);border-radius:var(--r-sm)}
+.pondtext{position:absolute;left:12px;top:12px;max-width:calc(100% - 24px);margin:0;padding:8px 14px;font-family:var(--serif);font-size:var(--fs-xl);line-height:1.3}
+.pondtext:empty{display:none}
+.pondtags{position:absolute;inset:0;margin:0;padding:0;list-style:none;pointer-events:none}
+.pondstage .fishtag{position:absolute;left:0;top:0;pointer-events:auto;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;
+  width:max-content;max-width:min(240px,calc(100vw - 60px));min-height:var(--tap);padding:4px 12px;border:1px solid var(--line);box-shadow:var(--shadow);
+  font-size:var(--fs-md);line-height:1.3;text-align:left;white-space:nowrap}
+.pondstage .fishtag:hover{border-color:var(--muted)}
+.pondstage .fishtag:focus-visible{outline:2px solid var(--koi-ink);outline-offset:2px;z-index:1}
+.pondstage .fishtag.warned{border:2px solid var(--warn)}
+.fishtag b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+.fishtag .meta{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.fishtag .meta{color:var(--muted);font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+.fishtag .brief,.fishtag.short b,.fishtag.short .meta{display:none}
+.fishtag.short .brief{display:inline;font-size:var(--fs-sm);font-variant-numeric:tabular-nums}
+@media (max-width:640px){
+  .pondstage{height:clamp(460px,70vh,600px)}
+  .pondstage .fishtag{max-width:220px}
+  .pondtext{font-size:var(--fs-lg)}
+}
+
+/* ---------- the Pond (T-526, js/pond.js): the cards, one koi each ---------- */
 .pond{min-width:0}
 .pond p:empty{display:none}
 .pondgrid{list-style:none;margin:0;padding:0;display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
@@ -37,10 +64,6 @@
 .pfish .fin{fill:currentColor;opacity:.55}
 .pfish .patch{fill:var(--logo-line);opacity:.85}
 .pfish .eye{fill:var(--logo-water)}
-.pondempty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 16px;text-align:center;
-  background:radial-gradient(closest-side,transparent 38%,var(--line-soft) 39%,transparent 41%,transparent 58%,var(--line-soft) 59%,transparent 61%,transparent 80%,var(--line-soft) 81%,transparent 83%) center/100% 100%,var(--card)}
-.pondempty p{margin:0;font-size:var(--fs-lg)}
-.pondempty .pfish{width:112px;height:64px;color:var(--koi)}
 @keyframes koi-swim{0%,100%{transform:translateX(0) rotate(0)}25%{transform:translateX(2px) rotate(2deg)}75%{transform:translateX(-2px) rotate(-2deg)}}
 @media (prefers-reduced-motion:no-preference){
   .pfish .swim{transform-origin:50% 50%;animation:koi-swim 5s ease-in-out infinite;animation-delay:var(--swim-at,0s)}

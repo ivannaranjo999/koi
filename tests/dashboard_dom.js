@@ -35,6 +35,7 @@ class Text extends Node {
   get textContent(){ return this.data; }
 }
 class Element extends Node {
+  getContext(){ return null; }  // no canvas here: the pond draws nothing
   constructor(tag){
     super(); this.tag = tag; this.attrs = {}; this.on = {}; this.dataset = {}; this._value = null;
     const props = [];
@@ -122,7 +123,7 @@ function build(spec){
   e.append(...spec.kids.map(build));
   return e;
 }
-const document = {
+const document = {fonts:{ready:Promise.resolve()}, 
   on:{}, activeElement:null,
   documentElement:build(PAGE),
   addEventListener(type, fn){ (this.on[type] ||= []).push(fn); },
@@ -154,6 +155,7 @@ const innerWidth = 1280;
 const matchMedia = ()=>({matches:false, addEventListener(){}});
 class Watcher { observe(){} unobserve(){} disconnect(){} }
 const MutationObserver = Watcher, IntersectionObserver = Watcher, ResizeObserver = Watcher;
+const requestAnimationFrame = ()=>1, cancelAnimationFrame = ()=>{};
 const KoiQR = {encode:()=>({size:1, modules:[[true]]})};
 const confirm = ()=>true;
 const getComputedStyle = ()=>({scrollSnapType:"none"});
