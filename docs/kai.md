@@ -47,6 +47,8 @@ There is no separate setup command for later. Open `koi chat` and say "set up NA
 Rules are the project's [house rules](roles.md#house-rules): say "add a rule" and kAI proposes one, then runs `koi rule add` after
 your yes. It can also show you the rules agents propose (`koi todo`) and accept or dismiss them as you say. Approval gates have no settings yet; [deploys](deploy.md) have them.
 
+To change the steps a ticket goes through, see [Change the workflow](#change-the-workflow).
+
 If kAI cannot start, or the project uses another AI tool and no Claude credential is set, `koi init` asks [a few questions](getting-started.md#koi-init) instead.
 
 ### A new project from the dashboard
@@ -62,6 +64,40 @@ merges, while the agents can already work. The first time, its image is built, w
 | the project uses another tool and no Claude credential is set | kAI is not opened, and Home says so |
 | the name is taken | nothing is created; the page says so and keeps your text |
 | the dashboard cannot show the terminal (`koi dash --local`) | the setup chat is in `koi chat` |
+
+## Change the workflow
+
+Say what you want in your own words. kAI shows you the steps before and after, and saves nothing until you say yes.
+
+> **You:** Add a tester after the review.
+>
+> **kAI:** That needs a new role. This is the text of `my-tester`: "You test one change that is already built and
+> reviewed. ..." Save it?
+>
+> **You:** Yes.
+>
+> **kAI:** Before: Ideas → Ready → Building → Review → Merging → Done.
+> After: Ideas → Ready → Building → Review → **Testing** → Merging → Done. When the test fails, the ticket goes back to
+> Building. Shall I save it?
+>
+> **You:** Yes.
+>
+> **kAI:** Saved.
+
+And back:
+
+> **You:** Go back to the default.
+>
+> **kAI:** Before: Ideas → Ready → Building → Review → Testing → Merging → Done.
+> After: Ideas → Ready → Building → Review → Merging → Done. Shall I save it?
+>
+> **You:** Yes.
+>
+> **kAI:** Saved. The role `my-tester` is still there, but no step uses it.
+
+kAI gets both lists from `koi workflow set --from - --dry-run` or `koi workflow preset default --dry-run`, which run every
+check and save nothing ([cli.md](cli.md)). Claude Code asks for permission for the preview and again for the command that saves.
+When tickets are in a step that goes away, kAI asks where to put them. By hand: [your own stages and roles](workflow.md#your-own-stages-and-roles).
 
 ## koi commands inside the container
 
