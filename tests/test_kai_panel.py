@@ -67,6 +67,9 @@ def test_lan_without_a_device_is_refused():
     srv, target = serve(lan)
     try:
         assert get(target, "/vendor/xterm.js", host="koi.lan:7778")[0].status == 401
+        for name in assets.PAGE_FONTS:  # the pairing page needs its fonts before the device is paired
+            assert get(target, "/vendor/" + name, host="koi.lan:7778")[0].status == 200
+        assert get(target, "/vendor/NerdSymbols.woff2", host="koi.lan:7778")[0].status == 401
     finally:
         target.shutdown()
         target.server_close()

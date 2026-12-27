@@ -1,6 +1,6 @@
 /* ---------- top bar, footer and Phone dialog (T-477) ---------- */
 header{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 24px;border-bottom:1px solid var(--line);background:var(--hdr-bg);backdrop-filter:blur(6px)}
-.brand{display:flex;align-items:center;gap:8px;min-height:var(--tap);font-weight:700;font-size:18px;color:var(--text);text-decoration:none}
+.brand{display:flex;align-items:center;gap:8px;min-height:var(--tap);font-family:var(--serif);font-weight:400;font-size:var(--fs-2xl);color:var(--text);text-decoration:none}
 .brand .koi-logo svg{display:block;width:28px;height:28px}
 .projsel{display:flex;min-width:0}
 .projsel select{min-height:var(--tap);min-width:120px;max-width:220px}
@@ -16,7 +16,7 @@ button.status:disabled{opacity:1;cursor:default}
 .controls{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
 .controls>*{min-height:var(--tap)}
 .controls .btn{display:inline-flex;align-items:center;justify-content:center;padding:7px 12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card2);color:var(--text);text-decoration:none}
-.controls .btn:hover{border-color:var(--koi)}
+.controls .btn:hover{border-color:var(--muted)}
 .controls .btn[aria-current=page]{border-color:var(--koi);color:var(--koi-ink)}
 .lanbadge{margin-left:4px;font-size:11px;border-color:var(--ok-line);color:var(--ok)}
 .foot{display:flex;flex-wrap:wrap;gap:4px 16px;padding:10px 24px;font-size:12px;color:var(--muted)}
@@ -29,9 +29,9 @@ button.status:disabled{opacity:1;cursor:default}
 .dlghd button{min-width:var(--tap);min-height:var(--tap)}
 .phone button{min-height:var(--tap)}
 .phonetoggle{display:flex;gap:10px;align-items:center;min-height:var(--tap);font-weight:600}
-.phonetoggle input{flex:none;width:20px;height:20px;accent-color:var(--koi)}
+.phonetoggle input{flex:none;width:20px;height:20px;accent-color:var(--text)}
 .phonesub{font-size:12px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:16px 0 8px}
-.pcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:.15em;font-weight:700;text-align:center;padding:10px;border:1px dashed var(--koi);border-radius:12px;margin:12px 0 4px}
+.pcode{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:30px;letter-spacing:.15em;font-weight:700;text-align:center;padding:10px;border:1px dashed var(--line);border-radius:12px;margin:12px 0 4px}
 .phonelogin{margin:8px 0 12px}
 .pairrow{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:10px 0}
 /* a QR code needs pure white behind it to scan, so div.qr keeps #fff on purpose */
