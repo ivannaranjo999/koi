@@ -138,7 +138,6 @@ def test_dashboard_mounts_whole_koi_home(home, monkeypatch):
         returncode, stdout, stderr = 0, "", ""
 
     monkeypatch.setattr(dashboard, "code_hash", lambda: "abc")
-    monkeypatch.setattr(dashboard, "container_code", lambda: None)
     monkeypatch.setattr(dashboard, "image_code", lambda image: "abc")
     monkeypatch.setattr(dashboard, "_docker", lambda *a: calls.append(a) or P())
     dashboard.ensure(config_mod.GlobalConfig())

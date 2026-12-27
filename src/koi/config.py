@@ -7,13 +7,13 @@ from __future__ import annotations
 
 import copy
 import os
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
 
-from koi import deploy_config, effort as effort_mod, executors, local_ai, paths, remote_data_config, skills as skills_mod
+from koi import deploy_config, executors, local_ai, paths, remote_data_config, skills as skills_mod
 from koi.arch_review import ArchitectureReviewConfig
 from koi.config_build import build as _build
 from koi.config_builders import (  # noqa: F401  (re-exported)

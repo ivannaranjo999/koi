@@ -9,23 +9,20 @@ Every function returns plain text and never prints. Unknown ticket ids raise Key
 
 from __future__ import annotations
 
-import json
 
-from koi import dropped, gitops, human_actions, needs
-from koi import pause as pause_mod
+from koi import dropped, human_actions
 from koi import pause_check, tool_hold
 from koi import workflow as workflow_mod
-from koi import usage as usage_mod
 from koi.ops_brain import _brain_warnings, apply_brain, settle_brain, settled_pending  # noqa: F401  (re-exported)
 from koi.ops_cost import (CONFLICT_KINDS, PERIODS, conflict_totals, period_start,  # noqa: F401  (re-exported)
                           usage_text)
-from koi.ops_status import (_STEP_ORDER, CUSTOM_ICON, STATUS_ICON, decision_text, decisions_text,  # noqa: F401  (re-exported)
+from koi.ops_status import (_STEP_ORDER, decision_text, decisions_text,  # noqa: F401  (re-exported)
                             merge_timing_text, resolution_text, show_text, status_text)
 from koi.same_files import effective_touches, shares_lines, shares_with  # noqa: F401 (re-exports)
 from koi.board import HUMAN_STATUS, Board, Ticket
 from koi.engine_parts.common import building_status
-from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, all_projects_speed, gate_info_of,  # noqa: F401 (re-exports)
-                       gate_line, gate_text, speed_info, speed_sentence)
+from koi.speed import (CAUSE_LABEL, _WAY_BACK, _cause_of_kind, _int, gate_info_of,  # noqa: F401 (re-exports)
+                       gate_text, speed_info, speed_sentence)
 from koi.store import Store
 
 PRIORITIES = {1: "urgent", 2: "high", 3: "normal", 4: "low", 5: "someday"}

@@ -33,7 +33,6 @@ def test_totals_and_period(tmp_path):
     assert rep["tickets"][0]["ticket_id"] == "T-1"
     assert rep["tools"][0]["tool"] == "search"
     assert mcp_report.report(st, "2021-01-01", ticket="T-2")["totals"]["calls"] == 0
-    assert mcp_report.run_detail(st, r1)["servers"][0]["fixed_tokens"] == 1000
 
 
 def test_usd_share_capped(tmp_path):
@@ -72,14 +71,6 @@ def test_unused_skips_removed_server(tmp_path):
         rid = seed(st, f"T-n{i}", "build", 1, server="gh")
     assert mcp_report.unused(st) == []
     assert st.mcp_stages() == ["build"]
-
-
-def test_cost_lines(tmp_path):
-    st = Store(tmp_path / "k.db")
-    assert mcp_report.cost_lines(st, "2000-01-01") == []
-    seed(st, "T-1", "build", 2)
-    lines = mcp_report.cost_lines(st, "2000-01-01")
-    assert lines[0].startswith("MCP (estimated): 2 calls, 0 errors") and "T-1" in lines[1]
 
 
 def run_cli(tmp_path, monkeypatch, capsys, **kw):

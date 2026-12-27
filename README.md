@@ -90,7 +90,7 @@ From then on, the only thing koi needs from you is ideas: in the dashboard, with
 
 ## Safety
 
-Agents work in isolated checkouts and never push. The coordinator saves their work to a `koi/T-…` branch. Only after review and tests pass does it push that branch and open a PR (or send you a compare link). **You merge.** Agents get only their AI tool's credential, never your GitHub token.
+Agents work in isolated checkouts and never push. The coordinator saves their work to a `koi/T-…` branch. With `git.auto_merge` on, koi merges after the review and the tests of the merged code pass. With it off, koi pushes the branch after the review and opens a PR (or sends you a compare link), and **you merge**. Agents get only their AI tool's credential, never your GitHub token.
 
 ## License
 

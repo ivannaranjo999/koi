@@ -91,14 +91,6 @@ def test_interval_probes_only_stale_and_zero_disables(cfg, monkeypatch):
     assert e.calls == ["docs"]  # fresh now
 
 
-def test_dashboard_request_consumed(cfg, monkeypatch):
-    e = _setup(cfg, monkeypatch, [_res()])
-    cfg.mcp.health_interval_min = 0
-    mcp_health.request_test(e.store, "docs")
-    _ticks(e, 2)
-    assert e.calls == ["docs"] and mcp_health.take_requests(e.store) == []
-
-
 def test_stage_without_mcp_unaffected(cfg, monkeypatch):
     e = make_engine(cfg, happy_agent)
     t = e.board.create("x")

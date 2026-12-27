@@ -1,6 +1,6 @@
 """The board: a folder of markdown tickets with YAML front matter.
 
-Only the coordinator changes the fields in OWNED; humans may edit everything else.
+Only the coordinator changes `status` and the bookkeeping fields (attempts, bounces, branch, ...); humans may edit everything else.
 """
 
 from __future__ import annotations
@@ -32,8 +32,6 @@ STATUSES = (
 )
 CLOSED = ("done", "dropped")  # statuses of a ticket nobody works on any more
 KINDS = ("feature", "bug", "chore")  # `kind:` in front matter; missing or unknown reads as feature
-OWNED = ("status", "attempts", "bounces", "conflicts", "branch", "pr", "return_to", "updated",
-         "started_from", "integrated", "conflict_with_base", "human_status", "closed_at")
 HUMAN_STATUS = "human_status"  # the status a person set last (`koi.person_stop`); any other status change drops it
 
 _FRONT = re.compile(r"\A---\n(.*?)\n---\n?(.*)\Z", re.S)

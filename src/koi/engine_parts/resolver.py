@@ -9,11 +9,11 @@ from pathlib import Path
 from koi import outage, times, verify_env
 from koi import budget as budget_mod
 from koi import conflicts, effort as effort_mod, gitops, house_rules, local_ai, package_cache, prompts, run_recovery
-from koi.executors import credentials
+from koi.executors import Usage, credentials
 from koi.board import BrokenTicketError, Ticket
 from koi.config import TIERS
 from koi.config_models import shown
-from koi.engine_parts.common import RESOLVER_TRIES, StreamStats, _now, limit_hit
+from koi.engine_parts.common import RESOLVER_TRIES, _now, limit_hit
 from koi.runners import RunSpec
 
 
@@ -246,7 +246,7 @@ class ResolverMixin:
             return "the merge was not finished as one merge commit of the base and the branch"
         return None
 
-    def _finish_resolver(self, run, t: Ticket, stats: StreamStats, result: dict, interrupted: bool,
+    def _finish_resolver(self, run, t: Ticket, stats: Usage, result: dict, interrupted: bool,
                          timed_out: bool, lost: bool) -> None:
         """A resolver run ended: check it, then save the solved conflict in the ticket's branch and merge it."""
         workdir, ws = Path(run["workdir"]), Path(run["workdir"]) / "repo"
