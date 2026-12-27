@@ -92,6 +92,8 @@ A ticket an agent works on has a **Watch live** button: the run as plain sentenc
 For a run in a Docker container the header also shows what the container uses now, e.g. `CPU 103% · 1.2 of 4 GiB`: 100% is one
 full core, so more is normal while tests run, and the second memory number is the limit (`runner.memory`). koi asks Docker every
 10 seconds or so. Nothing is shown for a local run, after the run, or when the last reading is older than a minute.
+A step marked `Not allowed for the reviewer; it goes on another way` is a call the role may not make ([what limited roles may run](roles.md#commands-of-limited-roles)).
+Nothing waits for you: nobody can approve a call inside a run, and the agent goes on by itself. `koi logs RUN --raw` keeps the tool's own words.
 What the agent thought before a step is one shortened line, `Thinking: ...`; **details** opens the whole thought (up to 4,000 characters; `koi logs RUN --full` prints all of it).
 
 Badges with `!` at the top say that the agent may be stuck. koi finds this without AI, looks every 30 seconds and never stops the agent for it:

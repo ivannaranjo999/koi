@@ -24,20 +24,6 @@ COMMAND = 60  # characters of a command shown in a sentence
 CLOSING = (PHASES["commit"], PHASES["handoff"])  # phases in which no file has to change any more
 
 _CD = re.compile(r"^cd\s+\S+\s*(?:&&|;)\s*")
-_TAGS = re.compile(r"</?tool_use_error>")
-# How the agent tools say that a call was refused, from the start of the answer. The `Permission denied` of a program
-# is an ordinary error, and so is one of these sentences somewhere in the output of a command.
-_REFUSAL = re.compile(
-    r"(?:Error: )?(?:"
-    r"Claude requested permissions? to .{1,2000}?but you haven't granted it yet"
-    r"|Permission to use .{1,2000}? has been denied"
-    r"|Permission for this tool use was denied"
-    r"|This (?:Bash )?command (?:requires approval|contains multiple operations.{0,200}? requires? approval)"
-    r"|MCP tool call requires approval"
-    r"|[^\n]{1,2000}? was blocked\. For security, Claude Code may only"
-    r"|Permission denied and could not request permission from user"  # Copilot CLI
-    r"|Tool execution denied by policy"  # Gemini CLI
-    r")", re.S)
 
 
 @dataclass(frozen=True)
@@ -45,13 +31,6 @@ class Limits:
     """Minutes; 0 = the rule is off."""
     quiet_min: int = 0
     no_change_min: int = 0
-
-
-def refused(action: Action) -> bool:
-    """The tool did not run this call because it was not allowed to."""
-    if not action.error or len(action.raw) < 2:  # raw: the call, then the answer of one that failed
-        return False
-    return bool(_REFUSAL.match(_TAGS.sub("", action.raw[-1]).strip()))
 
 
 def _command(action: Action, clean: Callable[[str], str]) -> str:
@@ -81,7 +60,7 @@ def from_feed(feed: Feed, clean: Callable[[str], str] = str) -> dict[str, Any]:
     """What only the transcript tells, as plain data to keep until it grows again: `found` = its warnings, `open` = the
     call that still runs, `closing` = the agent commits or writes its handoff. `clean` hides secrets in a command."""
     finished = [a for a in feed.actions if a.done][-FINISHED:]
-    failed, denied = sum(a.error for a in finished), sum(map(refused, feed.actions))
+    failed, denied = sum(a.error for a in finished), sum(a.refused for a in feed.actions)
     found = {
         "same_command": _repeated(feed.actions, clean),
         "errors": f"{failed} of the last {len(finished)} steps failed" if failed >= FAILED else "",

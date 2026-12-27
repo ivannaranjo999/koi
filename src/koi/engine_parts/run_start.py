@@ -215,7 +215,7 @@ class RunStartMixin:
             spec = RunSpec(
                 run_id=run_id, ticket_id=t.id, role=role, model=model, workdir=workdir,
                 mcp=mcp_doc, mcp_rules=mcp_rules,
-                tools=role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command),
+                tools=[],  # set below: the rules name the run's own folder
                 max_turns=max_turns, tool=tool, effort=effort_mod.flag(effort),
                 command=stage.command if tool == "command" else None,
                 max_budget_usd=None if tool == "command" else self.budget.run_budget_usd(t.id),
@@ -225,6 +225,7 @@ class RunStartMixin:
                 package_cache=package_cache.for_run(self.cfg),
             )
             root = self.runner.agent_root(spec)
+            spec.tools = role_shell.tools_for(role, self.cfg.roles[role].tools, stage.tools, self.cfg.git.verify_command, root)
             if tool != "command":
                 (ctx / "system.md").write_text(prompts.system_prompt(
                     stage.roles if len(stage.roles) > 1 else role, self.cfg.roles_dir))

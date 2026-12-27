@@ -343,7 +343,7 @@ def cmd_logs(args) -> int:
     if not args.raw:
         from koi import feed
 
-        shown = feed.read(path, running=run["status"] == "running")
+        shown = feed.read(path, running=run["status"] == "running", role=run["role"])
         head = feed.summary(run, shown)
         print(kv([("Run", run["id"]), ("Now" if run["status"] == "running" else "Status", head["phase"]), *head["facts"],
                   ("Started", when(run["started_at"]))]) + "\n")
