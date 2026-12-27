@@ -111,7 +111,8 @@ def test_assign_machine_wide_and_project_and_clear(proj, tmp_path, folder, capsy
     assert project() == {"reviewer": ["lint"]}
     capsys.readouterr()
     rows = listing(capsys, "-p", "demo")
-    assert set(rows["lint"]["roles"]) == {"programmer", "reviewer"}
+    assert rows["lint"]["roles"] == ["reviewer"]
+    assert rows["lint"]["idle"] == {"demo": ["programmer"]}  # the default workflow builds with `builder`
     assert run("assign", "reviewer", "--clear", "-p", "demo") == 0
     assert project() == {}
     assert "skills" not in yaml.safe_load(paths.project_config("demo").read_text())

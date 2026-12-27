@@ -255,12 +255,14 @@ def _build_parser() -> argparse.ArgumentParser:
 
     s = add("skill", "manage skills: the folders with a SKILL.md that a role's runs get")
     s.description = ("Skills are folders with a SKILL.md that a role's runs get (see docs/roles.md: Skills). "
-                     "`ls` shows each skill, the roles that get it and its token cost. "
-                     "`add PATH` copies a local folder into config/skills/ (no network). `rm NAME` "
+                     "`ls` shows each skill, the roles whose runs get it, how many recent runs got and opened it, and its "
+                     "token cost. `add PATH` copies a local folder into config/skills/; `add ADDRESS` a folder on GitHub: "
+                     "koi shows its text, licence, files and scripts, asks, and keeps the commit. `rm NAME` "
                      "deletes one of your own skills. `assign ROLE NAME...` sets the list for a role: "
                      "machine-wide, or with -p NAME for one project (--clear removes it). "
                      "`koi doctor` shows what each role gets and flags broken skills.")
     s.epilog = ("Examples: koi skill ls --json | koi skill add ~/src/my-skill | "
+                "koi skill add https://github.com/OWNER/REPO/tree/main/skills/my-skill | "
                 "koi skill assign builder my-skill -p demo | koi skill assign builder --clear")
     _args_skills(s)
 

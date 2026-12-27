@@ -2,25 +2,19 @@
 
 Works on the user skills folder (`config/skills/`, see `paths.skills_dir`) and on the `skills.roles` setting
 (machine-wide under `defaults:` in koi.yaml, or per project with -p NAME). Edits go through koi.yamledit so
-comments survive and the file is checked by the config loader before it is written. No network, no git
-fetch, nothing is run. `list` shows each skill's token cost: `approx_tokens` is SKILL.md bytes / 4, what one
-read costs; the per-run cost is measured elsewhere (T-231).
+comments survive and the file is checked by the config loader before it is written. `add` is in
+`koi.skills_add`; who gets a skill and how many runs opened it comes from `koi.skill_users`.
 """
 from __future__ import annotations
 
 import json
 import shutil
 import sys
-from pathlib import Path
 
-from koi import config as config_mod, paths, prompts, settings, skills as sk, workflow as w, yamledit
+from koi import config as config_mod, paths, prompts, settings, skill_users, skills as sk, textfmt, workflow as w, yamledit
+from koi.skills_add import cmd_add, fail as _fail  # noqa: F401 (cmd_add: called by name in `run`)
 
 ACTIONS = ("list", "add", "remove", "assign")
-
-
-def _fail(msg: str) -> "SystemExit":
-    print(f"koi: {msg}", file=sys.stderr)
-    return SystemExit(1)
 
 
 def _scope(args) -> tuple[str, str | None]:
@@ -43,96 +37,63 @@ def _own_roles(scope: str, pname: str | None) -> dict:
     return dict(v) if ok and isinstance(v, dict) else {}
 
 
-def _effective_roles(pname: str | None) -> dict:
-    """Machine-wide roles with the project's lists replacing them per role (as the loader does)."""
-    merged = dict(_own_roles("global_default", None))
-    if pname:
-        merged.update(_own_roles("project", pname))
-    return merged
-
-
-def _files(folder: Path) -> list[Path]:
-    """Regular files of a skill folder, skipping caches and git data (what a run copies)."""
-    out = []
-    for p in folder.rglob("*"):
-        rel = p.relative_to(folder).parts
-        if p.is_file() and not p.is_symlink() and not any(part in sk.SKIP for part in rel):
-            out.append(p)
-    return out
-
-
-def _folder_bytes(folder: Path) -> int:
-    return sum(p.stat().st_size for p in _files(folder))
-
-
 def cmd_list(args) -> int:
     if args.names:
         raise _fail("koi skill ls takes no arguments")
-    scope, pname = _scope(args)
-    roles = _effective_roles(pname)
+    _, pname = _scope(args)
     for folder in sorted(sk.user_dir().glob("*")):  # invalid user folders are skipped by discovery: say why
         if folder.name.startswith(".") or not folder.is_dir():
             continue
         for p in sk.problems(folder):
             print(f"koi: skipped user skill: {p}", file=sys.stderr)
-    rows = []
-    for name, s in sorted(sk.discover().items()):
-        md = s.path / "SKILL.md"
-        md_bytes = md.stat().st_size if md.is_file() else 0
-        rows.append({
-            "name": name,
-            "description": s.description,
-            "roles": sorted(r for r, names in roles.items() if isinstance(names, list) and name in names),
-            "skill_md_bytes": md_bytes,
-            "approx_tokens": md_bytes // 4,
-            "folder_bytes": _folder_bytes(s.path),
-            "path": str(s.path),
-        })
+    cfgs, bad = skill_users.projects(pname)
+    for problem in bad:
+        print(f"koi: {problem}", file=sys.stderr)
+    rows = _rows({cfg.name: skill_users.of_project(cfg) for cfg in cfgs}, skill_users.recent(cfgs))
     if args.json:
         print(json.dumps(rows, indent=2))
         return 0
-    from koi import textfmt
-
     if not rows:
-        return textfmt.empty("No skills (add one with koi skill add PATH).")
-    print(textfmt.table(["NAME", "ROLES", "TOKENS", "SIZE", "DESCRIPTION"],
-                        [(r["name"], ", ".join(r["roles"]) or "-", textfmt.human(r["approx_tokens"]),
-                          textfmt.human(r["folder_bytes"], "B"), textfmt.plain(r["description"])) for r in rows],
-                        flex=4, right=[2, 3]))
-    where = f"project {pname}" if pname else "machine-wide (-p NAME for a project)"
-    print(f"\nROLES: {where}. TOKENS: SKILL.md size / 4, loaded when a role uses the skill.", file=sys.stderr)
+        return textfmt.empty("No skills (add one with koi skill add PATH or a GitHub address).")
+    print(textfmt.table(["NAME", "USED BY", "RUNS", "OPENED", "TOKENS", "SIZE", "DESCRIPTION"],
+                        [(r["name"], skill_users.words(r["projects"]), r["runs"],
+                          "?" if r["runs"] and r["runs"] == r["unknown"] else r["opened"],
+                          textfmt.human(r["approx_tokens"]), textfmt.human(r["folder_bytes"], "B"),
+                          textfmt.plain(r["description"])) for r in rows],
+                        flex=6, right=[2, 3, 4, 5], wrap=[1]))
+    notes = [f"{r['name']}: assigned to {', '.join(roles)}, but no run in {project} gives it to that role "
+             f"(koi -p {project} workflow show)" for r in rows for project, roles in r["idle"].items()]
+    notes += [f"{r['name']}: from {r['from']}" for r in rows if r["from"]]
+    if notes:
+        print("\n" + "\n".join(notes))
+    where = f"project {pname}" if pname else "all projects (-p NAME for one)"
+    print(f"\nUSED BY: the roles whose runs get it, in {where}. RUNS: runs that got it in the last "
+          f"{skill_users.RECENT_DAYS} days; OPENED: those that read it (? = not known). TOKENS: SKILL.md size / 4, "
+          "loaded when a run opens it.", file=sys.stderr)
     return 0
 
 
-def cmd_add(args) -> int:
-    if len(args.names) != 1:
-        raise _fail("koi skill add PATH: give one folder that holds SKILL.md")
-    src = Path(args.names[0]).expanduser()
-    if not src.is_dir():
-        raise _fail(f"{src} is not a folder")
-    src = src.resolve()
-    errs = sk.problems(src)
-    if not errs and not sk._description(src / "SKILL.md"):
-        errs.append("SKILL.md needs a description: line in its front matter (a run lists it in the prompt)")
-    if errs:
-        raise _fail("; ".join(errs))
-    root = paths.skills_dir()
-    if src.is_relative_to(root.resolve()) or root.resolve().is_relative_to(src):
-        raise _fail(f"that folder overlaps koi's skills folder ({root}); copy it somewhere else first")
-    name = src.name
-    dest = root / name
-    if dest.exists() and not args.force:
-        raise _fail(f"user skill {name!r} already exists in {root}; pass --force to replace it")
-    root.mkdir(parents=True, exist_ok=True)
-    tmp = root / f".{name}.tmp"
-    shutil.rmtree(tmp, ignore_errors=True)
-    shutil.copytree(src, tmp, ignore=shutil.ignore_patterns(*sk.SKIP), symlinks=True)
-    if dest.exists():
-        shutil.rmtree(dest)
-    tmp.rename(dest)
-    print(f"added user skill {name} ({len(_files(dest))} files) to {dest}")
-    print(f"give it to a role: koi skill assign ROLE {name} [-p NAME]")
-    return 0
+def _rows(users: dict[str, dict], counts: dict) -> list[dict]:
+    """One row per skill. `users`: project -> skill -> `skill_users.Users`."""
+    rows = []
+    for name, s in sorted(sk.discover().items()):
+        md_bytes = (s.path / "SKILL.md").stat().st_size
+        mine = {project: u[name] for project, u in users.items() if name in u}
+        runs, opened, unknown = counts.get(name, (0, 0, 0))
+        rows.append({
+            "name": name,
+            "description": s.description,
+            "roles": sorted({r for u in mine.values() for r in u.roles}),
+            "projects": {project: mine[project].gets if project in mine else [] for project in users},
+            "idle": {project: u.idle for project, u in mine.items() if u.idle},
+            "runs": runs, "opened": opened, "unknown": unknown,
+            "skill_md_bytes": md_bytes,
+            "approx_tokens": md_bytes // 4,
+            "folder_bytes": sum(p.stat().st_size for p in sk.files(s.path)),
+            "path": str(s.path),
+            "from": sk.source(s.path),
+        })
+    return rows
 
 
 def _references(name: str) -> list[str]:

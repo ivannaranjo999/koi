@@ -123,6 +123,19 @@ def stage_of(t: Ticket, wf: Workflow) -> Stage | None:
     return first if t.origin == t.status or _builds(first) else wf.get(t.status)
 
 
+def run_stage(t: Ticket, wf: Workflow, role: str | None = None) -> Stage:
+    """The stage whose settings a run on this ticket has (a made-up agent stage if the status is not in the workflow).
+
+    With `role`: if the ticket is not in a stage that runs that role (a hand-edited board), the default
+    workflow's stage for it stands in, so its result has somewhere to go."""
+    stage = stage_of(t, wf)
+    fits = stage and (role in stage.roles or role == role_for(t, wf) or (role in BUILD_ROLES and stage.writes_code))
+    if role and not fits:
+        stage = next((s for s in default_workflow().stages
+                      if role in s.roles or (role in BUILD_ROLES and s.writes_code)), stage)
+    return stage or Stage(id=t.status)
+
+
 def role_for(t: Ticket, wf: Workflow | None = None) -> str | None:
     """The role whose run a ticket needs next, from its stage: the stage's first role (in a stage that
     writes code: `run_role` of the ticket); a roleless pick-up stage runs the ticket's `run_role`."""
