@@ -97,9 +97,6 @@ class IdleMixin:
             self.store.event("idea_error", f"idea scan failed: {e}")
 
     def _brain_signals(self, now: dt.datetime) -> list[autoideas.Finding]:
-        bd, limit = self.cfg.brain_dir, self.cfg.brain.max_note_lines
-        oversize = [f.stem for f in sorted(bd.glob("*.md")) if not brain_mod.is_append_only(f.stem)
-                    and brain_mod.size_warning(f.read_text(), limit)] if bd.is_dir() else []
         pend = self.cfg.brain_pending_dir
         stale = []
         if pend.is_dir():
@@ -107,7 +104,7 @@ class IdleMixin:
                 days = int((now.timestamp() - d.stat().st_mtime) // 86400)
                 if d.is_dir() and days > autoideas.STUCK_DAYS:
                     stale.append((d.name, days))
-        return autoideas.brain_findings(oversize, brain_mod.broken_links(bd), stale)
+        return autoideas.brain_findings(brain_mod.broken_links(self.cfg.brain_dir), stale)
 
     def _overhead_signals(self, tickets: list) -> list[autoideas.Finding]:
         since = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=14)).isoformat()

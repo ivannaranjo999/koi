@@ -261,16 +261,11 @@ HOTSPOT_MIN = 3  # merge conflicts in one file
 SCAN_INTERVAL_S = 3600
 
 
-def brain_findings(oversize: list[str], broken: list[str], stale: list[tuple[str, int]]) -> list[Finding]:
-    """Brain warnings -> priority 4. `oversize` note names, `broken` as `Note: [[Target]]`,
-    `stale` = (ticket id, days) of pending notes that never got applied. Log, Decisions and their
-    `YYYY-MM` archives are skipped."""
+def brain_findings(broken: list[str], stale: list[tuple[str, int]]) -> list[Finding]:
+    """Brain warnings -> priority 4. `broken` as `Note: [[Target]]`, `stale` = (ticket id, days) of pending
+    notes that never got applied. Log, Decisions and their `YYYY-MM` archives are skipped. A long note is no
+    finding: `brainmaint.split_oversize` splits it without AI when it goes over the limit."""
     out: list[Finding] = []
-    for n in oversize:
-        if is_append_only(n):
-            continue
-        out.append(Finding("brain", f"brain:oversize:{n}", f"Split the brain note {n}",
-                           f"The note `{n}` is near or over its line limit.", f"brain note {n}", "chore", "quality"))
     for b in broken:
         if is_append_only(b.split(":", 1)[0]):
             continue

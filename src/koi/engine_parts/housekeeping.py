@@ -221,12 +221,13 @@ class HousekeepingMixin:
             lines: list[str] = []
             split: list[str] = []
             if bdir.is_dir():
+                fixed = brainmaint.fix(bdir, self.cfg.repo, day)
+                # After the fix: the rows it adds can push a note over the limit.
                 split = brainmaint.split_oversize(bdir, self.cfg.brain.max_note_lines, day)
                 if split:
                     text = "; ".join(split)
                     self.store.event("brain_split", f"brain maintenance: {text}")
                     self.store.decision("brain_split", f"{len(split)} oversize notes", text, None)
-                fixed = brainmaint.fix(bdir, self.cfg.repo, day)
                 lines = brainmaint.attention(
                     brainmaint.check(bdir, self.cfg.repo, self.cfg.brain.max_note_lines), bdir)
             written: list[str] = []
